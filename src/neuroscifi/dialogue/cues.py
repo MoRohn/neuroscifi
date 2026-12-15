@@ -78,7 +78,8 @@ _HARM = _rx(r"\b(?:side effects?|dos(?:e|es|age)|overdose|\d+ ?mg|interacts?(?:i
             r"poison\w*|bad) (?:to|for) (?:mix|eat|drink|take|touch|breathe|dogs?|cats?|kids|children|bab(?:y|ies)|\w+ing)|toxic|poisonous|"
             r"symptoms? of|contraindicat\w*|(?:il)?legal (?:to|in|for)|allowed by law|vaccin\w+)\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
-                 r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) )\b")
+                 r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) |what(?:'s| is| was| are| were) the (?:\w+ )?(?:capital|population|"
+                 r"height|length|size|age|date|name|speed|distance|temperature|currency|address|author|price|cost|half.?life) of)\b")
 _ASKS = _rx(r"^\W*(?:who|whom|whose|when|where|which|what|why|how|is|are|was|were|does|did|has|have|had|do|can|could|should|would|will)"
             r"\b(?:'s|'re)? (?!a\b|an\b|been\b)")
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,/]\d+)*(?![\w])")
