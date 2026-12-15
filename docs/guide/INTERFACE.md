@@ -33,7 +33,7 @@ Where voice is offered but cannot work here (your machine's speech recognition i
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/entity-alive-dark.webp">
   <img src="../assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
 </picture>
-<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers, through ten states, drawn by the production interpreter and renderer ([how it works](../presence/MORPHOGENESIS.md)). With reduced motion it is drawn as a still scene instead. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
+<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers, through ten states, drawn by the production interpreter and renderer ([how it works](../presence/MORPHOGENESIS.md)). It moves with reduced motion too. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
 </p>
 
 <table>

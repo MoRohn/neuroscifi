@@ -47,7 +47,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
   <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
 </picture>
-<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers with what your Neuro agent is doing, drawn by the production renderer; here a test harness sets the state. <a href="docs/presence/MORPHOGENESIS.md">How it works</a>. The <a href="https://morohn.github.io/neuroscifi/">website</a> still shows the drawn scenes it grew out of.</sub>
+<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers with what your Neuro agent is doing, drawn by the production renderer; here a test harness sets the state. <a href="docs/presence/MORPHOGENESIS.md">How it works</a>. The figures on the <a href="https://morohn.github.io/neuroscifi/">website</a> are the same body.</sub>
 </p>
 
 <table>
@@ -171,7 +171,7 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,323 tests** collected on 2026-12-15 (with the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
+| Quality gate (`bash scripts/check.sh`) | **20,362 tests** collected on 2026-12-15 (with the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
 | Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |

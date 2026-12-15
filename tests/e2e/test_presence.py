@@ -480,14 +480,14 @@ def test_the_entity_is_alive_and_follows_its_environment(idle_spark, new_page):
     expect(root).to_have_attribute("data-place", "dock")
     halo = page.locator(".nsf-presence .pc-halo")
     expect(halo).to_be_visible()
-    assert 0.3 <= float(halo.get_attribute("opacity")) <= 1
+    assert 0.3 <= float(halo.evaluate("h => getComputedStyle(h).opacity")) <= 1
     page.mouse.move(640, 899)
     page.wait_for_timeout(1500)
-    # alive: with no input at all the figure keeps moving, at about 30 fps once the physics has settled
+    # alive: with no input at all the figure keeps moving, at 60 pictures a second
     f0, d0, o0 = stats(page)["frames"], body_d(page), slot_box(page, "body")
     page.wait_for_timeout(2000)
     s1, d1, o1 = stats(page), body_d(page), slot_box(page, "body")
-    assert s1["running"] is True and s1["frames"] - f0 >= 40, s1
+    assert s1["running"] is True and s1["frames"] - f0 >= 70, s1
     assert d0 != d1 and max(abs(a - b) for a, b in zip(o0, o1)) < 6, "alive, and calm"
     # attention: the eyes turn towards the owner's pointer
     box = page.locator(".nsf-presence .pc-svg").bounding_box()
@@ -542,7 +542,8 @@ def test_the_eye_limit_is_given_on_the_page(idle_spark, new_page):
 
 def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     """The engine's pose rig in the production frame loop (docs/presence/MOTION_ENGINE.md §Pose rig): targets beyond the
-    hard limits are clamped, the body leans and comes back when the hold runs out, and reduced motion ignores it."""
+    hard limits are clamped, the body leans and comes back when the hold runs out, and reduced motion does not stop it
+    (the entity always moves: owner decision 2026-12-15, ADR-148)."""
     page = new_page(1280, 900)
     page.goto(idle_spark.base + "/presence/gallery#token=" + TOKEN)
     expect(page.locator("#gcontent")).to_be_visible()
@@ -566,8 +567,9 @@ def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     assert abs(rig["lean"]["value"]) < 0.05 and rig["lean"]["target"] == 0, rig
     page.emulate_media(reduced_motion="reduce")
     page.wait_for_timeout(300)
-    assert page.evaluate("window.__presenceGallery.pose({lean: 5})") is False
-    assert page.evaluate("window.__nsfPresence.motion()")["rig"]["lean"]["target"] == 0
+    assert page.evaluate("window.__presenceGallery.pose({lean: 5})") is True
+    assert page.evaluate("window.__nsfPresence.motion()")["rig"]["lean"]["target"] == 5
+    assert stats(page)["reduced"] is False
     assert stats(page)["maxConcurrentLoops"] <= 1 and stats(page)["paths"] == 14
     assert page.problems == []
 
@@ -695,54 +697,65 @@ def test_reconnecting_shows_only_while_a_retry_is_in_flight(idle_spark, new_page
     assert page.problems == [] or all("503" in str(x) for x in page.problems), page.problems
 
 
-def test_reduced_motion_plays_no_gesture(idle_spark, new_page):
-    """Under reduced motion the director is silenced: no lean while typing, no nod for an accepted question, the rig
-    stays at rest and the loop draws no frame; the words and the still scene carry the facts."""
+def test_reduced_motion_still_plays_gestures(spark, new_page):
+    """The entity always moves (owner decision 2026-12-15, ADR-148): under the system's reduced motion the director is
+    not silenced, typing leans the figure toward the ask box, an accepted question nods, and the loop draws frames."""
     page = new_page(1280, 900)
     page.emulate_media(reduced_motion="reduce")
-    open_console(page, idle_spark)
-    page.locator("#askObjective").press_sequentially("Where does the okapi live?", delay=20)
-    expect(page.locator("#askObjective")).to_have_value("Where does the okapi live?")   # every key reached the field
-    page.wait_for_timeout(400)
-    assert behaviour(page)["behaviour"]["posture"] == "upright" and behaviour(page)["behaviour"]["silenced"] == "reduced"
-    page.locator("#askObjective").press("Enter")
-    expect(page.locator("#askStatus")).not_to_be_empty(timeout=5000)
+    open_console(page, spark)
+    page.mouse.move(2, 2)
     page.wait_for_timeout(1500)
+    ux, uy = page.evaluate(BOX_DIRECTION)
+    page.locator("#askObjective").click()
+    page.locator("#askObjective").press_sequentially("Where does the okapi live?", delay=40)
+    expect(page.locator("#askObjective")).to_have_value("Where does the okapi live?")   # every key reached the field
+    page.wait_for_timeout(500)
     b = behaviour(page)
-    assert b["played"] == [] and b["behaviour"]["gesture"] is None, b
+    assert b["behaviour"]["posture"] == "lean-in" and b["behaviour"]["silenced"] is None, b["behaviour"]
     rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
-    assert all(c["value"] == c["target"] == (1 if k == "eyeOpen" else 0) for k, c in rig.items()), rig
+    assert rig["shiftX"]["target"] * ux + rig["shiftY"]["target"] * uy > 3, rig    # the body moves toward the box
+    page.locator("#askObjective").press("Enter")
+    deadline = time.monotonic() + 5     # wait_for_function evaluates a string: the console's CSP refuses it
+    while not any(g["event"] == "task.accepted" for g in behaviour(page)["played"]) and time.monotonic() < deadline:
+        page.wait_for_timeout(100)
+    played = behaviour(page)["played"]
+    assert any(g["event"] == "task.accepted" and g["name"] == "nod" for g in played), played
     s = stats(page)
-    assert s["reduced"] is True and s["frames"] == 0, s
+    assert s["reduced"] is False and s["frames"] > 0, s
     assert page.problems == []
 
 # ---- L: reduced motion -----------------------------------------------------------------------------------------------
 
-def test_reduced_motion_is_static_and_distinguishable(idle_spark, new_page):
+def test_reduced_motion_keeps_the_figure_moving_and_the_page_still(idle_spark, new_page):
+    """The entity always moves (owner decision 2026-12-15, ADR-148): under the system's reduced motion it wears the living
+    body, draws frames and still shows each state; the panel has no Motion choice; the page's own CSS stays still."""
     page = new_page(1280, 900)
     page.emulate_media(reduced_motion="reduce")
     open_console(page, idle_spark)
-    shapes = {}
+    concepts = {}
     for name, detail in (("listening", dict(mic_capturing=True, speaking=False)), ("responding", dict(mic_capturing=False, speaking=True)),
                          ("idle", dict(mic_capturing=False, speaking=False))):
         voice(page, **detail, output_muted=False, mode="voice_text", level=0.5)
         page.wait_for_timeout(500)
-        shapes[name] = page.evaluate("[...document.querySelectorAll('.nsf-presence path')].map(p => p.getAttribute('class') + (p.getAttribute('d') || '')).join('|')")
-    s = stats(page)
-    assert s["reduced"] is True and s["frames"] == 0 and s["running"] is False, s
-    assert len(set(shapes.values())) == 3, "each state has its own static geometry"
-    assert page.evaluate("getComputedStyle(document.querySelector('.nsf-presence .pc-figure')).animationName") == "none"
-    # the in-app toggle overrides the system: Full motion animates again, Reduced stops it
-    page.emulate_media(reduced_motion="no-preference")
-    page.locator(".pc-toggle").click()
-    page.get_by_label("Motion", exact=True).select_option("reduced")
-    frozen = stats(page)["frames"]
+        concepts[name] = page.locator(".nsf-presence").get_attribute("data-concept")
+        assert page.evaluate("window.__nsfPresence.living()")["worn"] is True, name
+    assert len(set(concepts.values())) == 3, concepts                       # each state is its own
+    before = stats(page)
     voice(page, mic_capturing=True, speaking=False, output_muted=False, mode="voice_text", level=0.5)
     page.wait_for_timeout(500)
-    assert stats(page)["frames"] == frozen and stats(page)["running"] is False
-    page.get_by_label("Motion", exact=True).select_option("full")
-    page.wait_for_timeout(500)
-    assert stats(page)["frames"] > frozen
+    s = stats(page)
+    assert s["reduced"] is False and s["running"] is True and s["frames"] > before["frames"], (before, s)
+    assert page.evaluate("getComputedStyle(document.querySelector('.nsf-presence .pc-figure')).animationName") == "none"
+    page.locator(".pc-toggle").click()
+    expect(page.locator(".pc-panel")).to_be_visible()
+    expect(page.get_by_label("Motion", exact=True)).to_have_count(0)        # no choice: motion is a requirement
+    expect(page.get_by_label("Motion intensity")).to_be_visible()
+    expect(page.locator(".pc-panel select")).to_have_count(2)                # theme and motion intensity
+    # the page's own CSS still honours the setting: the buttons' transitions are off, and back without it
+    duration = "getComputedStyle(document.querySelector('.pc-close')).transitionDuration"
+    assert set(page.evaluate(duration).split(", ")) == {"0s"}
+    page.emulate_media(reduced_motion="no-preference")
+    assert set(page.evaluate(duration).split(", ")) != {"0s"}
     assert page.problems == []
 
 

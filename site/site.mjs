@@ -20,12 +20,12 @@ const DOING = { present: 'idle', resting: 'resting', listening: 'listening', thi
   growth: 'learning', asking: 'waiting', achievement: 'responding' };
 
 // One figure of the entity in `host`: the same pipeline as the console's (planner -> engine -> living
-// body -> renderer -> player). With reduced motion the product draws a still scene instead, and so does this page.
+// body -> renderer -> player). The figure always moves, as in the product (owner decision 2026-12-15): reduced motion
+// stills the page's other animations, not the figure.
 function figure(host, { size = 'expanded', halo = false } = {}) {
   const svg = createSvg();
   const renderer = new Renderer(svg, { halo });
   const engine = new MotionEngine();
-  engine.reduced = reduceQuery.matches;
   const player = new Player(engine, renderer), living = new Living(engine);
   player.living = living;
   host.replaceChildren(svg);
@@ -43,7 +43,7 @@ function figure(host, { size = 'expanded', halo = false } = {}) {
       living.feel({ ...INTENT, concept: next, activity, intensity: work ? 0.5 : 0, taskId: work ? next : null, label: label ?? next }, { scene });
       living.events([]);
       if (!first) engine.pulse();   // the life layer's one ripple for a change of stage
-      if (engine.reduced) player.renderOnce(); else player.start();
+      player.start();
     },
   };
   // the frame loop runs only while the figure is on screen and the page is visible (the renderer's own rule)
@@ -61,9 +61,6 @@ function whenNear(host, build) {
   io.observe(host);
 }
 document.addEventListener('visibilitychange', () => { for (const f of figures) f.player.setVisible(!document.hidden, f.player.onscreen); });
-reduceQuery.addEventListener?.('change', () => {
-  for (const f of figures) { f.engine.reduced = reduceQuery.matches; if (reduceQuery.matches) { f.player.stop(); f.player.renderOnce(); } else f.player.start(); }
-});
 
 // ---- the hero picture, alive ----
 const heroSection = document.getElementById('hero');

@@ -11,6 +11,8 @@ import { envelope, over, share, pull, expressionErrors, signature } from './expr
 export const CELLS = 16;
 export const STEP = 1 / 60;
 const GAZE = 5.4;                  // how far the eyes go to a pointer, in units
+const GLANCE = 6;                  // how far they go when the work changes
+const PRESS = 0.08;                // the most a run of keystrokes presses the body down, as a share of its height
 const FACE = 8.5;                    // radius of the matter kept about the eyes
 export const AREA = 2620;          // units squared: the drawn figure's own (canonical.mjs presentBody)
 export const LIMIT = Object.freeze({ speed: 95, steps: 5, expressions: 3, floor: 81 });
@@ -31,7 +33,7 @@ export class Organism {
     this.p = new Float64Array(CELLS * 2); this.q = new Float64Array(CELLS * 2); this.v = new Float64Array(CELLS * 2);
     this.size = new Float64Array(CELLS); this.grow = new Float64Array(CELLS).fill(1);
     this.phase = new Float64Array(CELLS); this.warm = new Float64Array(CELLS);
-    this.seat = []; this.mass = 1; this.thin = 1; this.spin = 0; this.flow = 0; this.stray = 0; this.axis = own() * TAU; this.kick = { x: 0, v: 0 }; this.started = -9;
+    this.seat = []; this.mass = 1; this.thin = 1; this.spin = 0; this.flow = 0; this.stray = 0; this.axis = own() * TAU; this.kick = { x: 0, v: 0 }; this.started = -9; this.turn = { x: 0, y: 0, to: 0, side: 1, left: 0 }; this.loud = 0;
     for (let i = 0; i < CELLS; i++) {
       // the nucleus (cell 0) carries the eyes, up and to the right as the individual has always been drawn
       const outer = i > 5, a = i === 0 ? -0.5 : outer ? ((i - 6) / 10) * TAU + 0.12 : ((i - 1) / 5) * TAU + 0.5;
@@ -187,7 +189,12 @@ export class Organism {
       this.mass = clamp(this.mass * (1 + 0.45 * (Math.sqrt(goal / area) - 1)), 0.7, 1.35);
     }
     this.inner += (clamp(0.95 * n.complexity * (0.3 + 0.7 * n.inward) + 0.9 * Math.max(0, cplx - 0.45) - 0.4 * rest, 0, 1) - this.inner) * ease(dt, 1.2);
+    // a voice that falls is let go at once: the body settles by as much as the voice fell
+    const heard = clamp(finite(reflex?.level), 0, 1);
+    if (this.loud - heard > 0.2) { this.kick.v -= 2.2 * (this.loud - heard); this.loud = heard; } else this.loud = heard > this.loud ? heard : this.loud + (heard - this.loud) * ease(dt, 1.5);
     this.kick.v += (-170 * this.kick.x - 13 * this.kick.v) * dt; this.kick.x += this.kick.v * dt;
+    const g = this.turn, there = (g.left -= dt) > 0 ? 1 : 0;       // a glance: there in a tenth of a second, held, then let go
+    g.x += (there * g.side * GLANCE - g.x) * ease(dt, there ? 30 : 2.5); g.y += (there * g.to * GLANCE * 0.6 - g.y) * ease(dt, there ? 30 : 2.5);
     this.look(dt, n, env, rest, calm);
     this.flare(dt, n, nerve, rest, calm);
     this.lively = this.speed > (this.lively ? 4.5 : 8) || level > 0.02 || !!reflex?.excited || (rig && reflex.rigOn);
@@ -195,9 +202,10 @@ export class Organism {
 
   // Attention: the eyes go to the pointer while someone points, else they wander a little; they close when the work
   // is inward or the body rests (with a margin both ways, so they never flutter), and blink now and then.
-  // The work changed: one soft start through the whole body, at once (the matter itself follows at its own pace).
+  // The work changed: one soft start through the whole body and a glance aside, at once (the matter itself follows at
+  // its own pace). The glance is what a living thing does first when something new comes up: it looks.
   // `lift` -1..1: up when there is more to do than before, down when there is less.
-  start(lift) { if (this.t - this.started > 0.8) { this.started = this.t; this.kick.v += 1.1 * clamp(lift, -1, 1); } }
+  start(lift) { if (this.t - this.started > 0.8) { this.started = this.t; this.kick.v += 1.1 * clamp(lift, -1, 1); this.turn.side = -this.turn.side; this.turn.to = lift > 0 ? -1 : 1; this.turn.left = 1.6; } }
 
   look(dt, n, env, rest, calm) {
     const e = this.eye, f = this.face, led = env && env.hold > 0;
@@ -239,7 +247,7 @@ export class Organism {
     const blend = clamp(this.rest / STEP, 0, 1), C = this.cells, n = nerve.now, env = reflex?.env, r = reflex?.rig;
     this.load(this.p, blend);
     // reflexes move the whole figure at once: the gesture rig, a keystroke's squash, the voice, a stage's ripple
-    const q = (r ? r.squash.v : 0) - this.kick.x + (env ? env.squash * 0.035 : 0), ox = this.centre.x, oy = this.centre.y + 26, sxx = 1 + q, syy = 1 / (1 + q), th = r ? (r.lean.v * Math.PI) / 180 : 0, cs = Math.cos(th), sn = Math.sin(th);
+    const q = (r ? r.squash.v : 0) - this.kick.x + (env ? PRESS * Math.tanh((env.squash * 0.45) / PRESS) : 0), ox = this.centre.x, oy = this.centre.y + 26, sxx = 1 + q, syy = 1 / (1 + q), th = r ? (r.lean.v * Math.PI) / 180 : 0, cs = Math.cos(th), sn = Math.sin(th);
     // a reflex does not go through the matter's slow springs: the gaze and a small lean are added as it is drawn
     const gx = env ? env.gx * (1 - 0.6 * this.eye.closed) : 0, gy = env ? env.gy * (1 - 0.6 * this.eye.closed) : 0;
     const mx = (r ? r.shiftX.v : 0) + 1.4 * gx, my = (r ? r.shiftY.v : 0) + 0.8 * gy, swell = 1 + 0.11 * nerve.level;
@@ -250,7 +258,7 @@ export class Organism {
     }
     const f = this.face, e = this.eye, open = (r ? clamp(r.eyeOpen.v * (1 + r.eyeWide.v), 0, 1.25) : 1) * (e.blink > 0 ? Math.abs(e.blink / 0.085 - 1) : 1);
     let [fx, fy] = place(lerp(f.px, f.x, blend), lerp(f.py, f.y, blend));
-    fx += GAZE * gx; fy += 0.7 * GAZE * gy;
+    fx += GAZE * gx + this.turn.x; fy += 0.7 * GAZE * gy + this.turn.y;
     if (r) { fx += r.eyeX.v; fy += r.eyeY.v; }
     const shut = smooth(e.closed * 2 - 1), tall = 3.5 * (1 - smooth(e.closed * 2)) * open, gap = lerp(3.6, 6.4, shut), wide = 3.6 * shut, keen = e.keen * (1 - shut);
     [fx, fy] = this.inside(fx, fy, gap + wide + 1.6 * keen, Math.max(tall, 1.4));

@@ -9,12 +9,14 @@ voice faster than the old one, and it does not slow the agent's answers. It is n
 
 1. **No person has judged it.** Whether it looks alive, graceful and fitting is the point of the whole change, and no
    measurement here answers that. The [protocol](MORPHOGENESIS_EVALUATION.md) is ready.
-2. **Memory (A6) misses its threshold**, by 0.7 MB over a longer run than asked.
-3. **Some reactions are there but hard to see**: new work in 27 of 40 cases within 0.9 s (before: 20), a falling voice in
-   6 of 20 (before: 11), a single keystroke hardly ever (before: never).
+2. **It ran on one machine and in one browser family.** No phone in a hand, no Mac, no Safari or Firefox.
+3. **It always moves.** The owner decided on 2026-12-15 that the figure's motion is part of the product and not a setting.
+   A person whose system asks for less motion gets less of every other animation, but not a still figure. For some people
+   that is a real barrier, and no one affected has tried it.
 
-The last independent review found the first version of this report too kind: it had left out the keystroke and the voice,
-the 30 frames a second at rest and the limits of A12. They are stated below. That reviewer has not seen this version.
+Two independent reviews found earlier versions of this report too kind. What they named is corrected here or stated
+below. Memory, the weak reactions and the frame rate at rest were open then and were corrected afterwards (marked
+"later" in the table).
 
 **The first build did not meet the intent**, although its tests passed and its recordings looked good. Its eyes followed
 the pointer later than the old figure's. The same question asked twice looked as different as two different questions,
@@ -28,29 +30,50 @@ variety of repeats and A1 are also measured in a stricter way than first written
 
 | | What | Accept when | First build | Now | Met |
 |---|---|---|---|---|---|
-| A1 | Pointer, key, voice to a changed picture | median ≤ 34 ms, p95 ≤ 50 (new) | pointer visible after 318 ms, 18 of 40 | first changed picture: 15 / 18, 32 / 33, 16 / 17 ms. **Visible:** pointer 32 / 36 ms, 40 of 40; louder voice 24 / 33 ms, 20 of 20; quieter voice 559 ms, 6 of 20; key 1 of 40 | as written yes; visibly only pointer and louder voice |
-| A2 | New work to a changed picture | ≤ 50 ms (new) | 40 ms | 40 / 41 ms; on a busy machine p95 116–130 ms, like the old figure. **Visible** after 533 ms, 27 of 40 | on a quiet machine |
+| A1 | Pointer, key, voice to a changed picture | median ≤ 34 ms, p95 ≤ 50 (new) | pointer visible after 318 ms, 18 of 40 | first changed picture: 15 / 18, 32 / 33, 16 / 17 ms. **Visible, later:** pointer 33 / 37 ms, 40 of 40; louder voice 17 / 33 ms, 20 of 20; quieter voice 16 / 19 ms, 20 of 20 (6 before the correction, 8 for the old figure in the same run); key 33 / 52 ms, 38 of 40 (1 before, 0 for the old figure) | yes |
+| A2 | New work to a changed picture | ≤ 50 ms (new) | 40 ms | 40 / 41 ms quiet; 50 / 55 ms later, with other work on the machine (old figure in the same run 41 / 47); p95 116 ms on a busy one (old figure 130). **Visible, later:** after 50 ms, 39 of 40 (27 before, 21 for the old figure) | only on a quiet machine |
 | A3 | Frame pacing | p95 ≤ 34 ms, none above 50 | met | p95 16.8–33.4 ms, longest 33.5 ms, also with the processor slowed 4 times | yes |
-| A4 | Largest change in 0.1 s | ≤ 0.12 | 0.10 | 0.10 | yes |
+| A4 | Largest change in 0.1 s | ≤ 0.12 | 0.10 | 0.115 later, with the stronger reactions | yes, close to the limit |
 | A5 | One simulated hour of mixed, contradictory and broken signals | no fault, all lists bounded, area 0.7–1.35 of rest, equally lively at the end | area 0.58 | no fault, area 0.76–1.16, liveliness 1.08 | yes |
-| A6 | Ten real minutes in a browser | heap grows < 2 MB, nodes constant (new) | +2.5 MB | +2.7 MB in 15 minutes, of which 2.2 in the first 1.5; nodes constant, one loop | **no** |
+| A6 | Ten real minutes in a browser | heap grows < 2 MB, nodes constant (new) | +2.5 MB | +2.7 MB in 15 minutes; **later +1.8 MB in 10** (old figure +1.0 in the same run), of which 1.4 in the first minute; nodes constant, one loop | yes, later |
 | A7 | Thirty minutes at rest | < 1 % of moments return; no period | 0 %, none | 0 %; five bodies over an hour echo at most 0.20, each at another delay | yes |
 | A8 | One signal raised in steps | the change grows with it (rank ≥ 0.8); unrelated facts 0 | support 0.54 | 0.94–1.0; 0 | yes |
-| A9 | Two wordings of one question against unrelated ones | closer in ≥ 75 % (new) | 73 % | 84 % in one asking, on twenty new pairs (the same before and after the last correction) | yes |
+| A9 | Two wordings of one question against unrelated ones | closer in ≥ 75 % (new) | 73 % | with the meaning model 84 % and 78 % in one asking, on two sets of twenty unseen pairs. **Without it, later, from the meaning of the words: 82 % and 73 %** (letters alone: 59 and 57 %) | with the model yes; without it on one set of two |
 | A10 | Kind of work told from the body alone | on: well above chance (11 %); off: at chance | 75 % / 0 % | 74 % / 0 %. Off, every kind gives the same body, which is never the right guess: 0 % says nothing is left to read, not that it reads worse than chance | yes |
 | A11 | Late, missing, malformed signals | no fault, no jump, nothing stale | late replies reached the wrong question | none | yes |
-| A12 | Speed of an answer beside about two expression calls a second | ≥ 97 %, with meaning calls and compositions | not measured | 98 %, beside meaning calls. The composing model gave way or was busy 100 of 100 times, as intended, so a composition never ran beside an answer | yes, by giving way |
+| A12 | Speed of an answer beside expression calls | ≥ 97 %, with meaning calls and compositions | not measured | 98 % beside meaning calls. **Later, with compositions that no longer give way:** one beside an answer 97.1 % (median of 20 cycles, 95 % interval 96.9–97.4; first token no later). In an earlier run two gave 94.5 % and compositions without pause 73 %. A run while other work used the machine gave 93 % for one and is not counted | at the limit with one; not with two or more |
 | A13 | Test suites | nothing fails that passed before | | see below | yes, with one open case |
-| A14 | Processor use of the page at rest | ≤ 1.5 times before | 0.85 | 0.57–0.78 in three runs, **because it draws 30 frames a second at rest and the old figure 60**. During research 28–52 % of a core against 32–36 %: no saving | yes |
+| A14 | Processor use of the page at rest | ≤ 1.5 times before | 0.85 | **later, now also 60 frames a second at rest:** 14.7 % of a core against 14.5 % for the old figure; during research 17.3 % against 19.7 % (medians of four rounds in turn, pinned to one kind of core) | yes |
 
-A6: after the first minute and a half the new body grows by 0.5 MB in 13 minutes and the old figure by 0.3. That looks
-like warm-up and not like a leak, but the threshold as written is missed. Measured before the last correction.
+A6: the first fault was a CSS variable for the stroke colour that changed all the time and filled the browser's style
+cache. What still grows comes mostly in the first minute, while the browser compiles the code; from minute 1 to 10 it was
+0.4 MB, and 0.2 MB for the old figure.
 
-**A13.** Final code: 35 browser tests of the entity, 306 Python tests (entity, Pocket's page, site and README) and all
-script checks pass. Just before the last correction (four files of the entity): the whole browser suite, 911 passed, 5
-failed, 7 skipped. Four of the five fail the same way on the original code. The fifth, a question that was never expressed,
-happened once while the machine was busy with other runs; it did not come back in 24 repeats, 8 of them under moderate and
-16 under heavy load, and **its cause is not known**. The wide Python suites ran earlier still: 4,102 passed, none failed.
+A14: earlier versions of this report gave 0.57–0.78 at rest and 28–52 % during research. Those runs were spread over this
+machine's two kinds of cores and are not comparable. The single rounds still vary by a third, so the two figures cost
+about the same; a saving is not shown.
+
+**Variety of the compositions.** The model had a habit: on 72 questions of different kinds, at two moments each, one force
+led 83 % of its compositions, the middle was the place in 95 %, and one tempo in 58 %. Now a short list of forces, places
+and tempi follows from the question, in changing order, and a force that led lately is set back. Goals written down
+before the runs; same questions, real model:
+
+| | Goal | Before | Now |
+|---|---|---|---|
+| Most frequent leading force | ≤ 20 % | 83 % | 16 % |
+| Forces used, of 12 | ≥ 10 | 8 | 12 |
+| Most frequent place | ≤ 25 % | 95 % | 18 % (27 % for the leading force alone) |
+| Most frequent tempo | ≤ 35 % | 58 % | 24 % |
+| Two wordings nearer than unrelated questions | ≥ 70 % | 73 %; 62 % on a second set | 85 %; 82 % |
+| Different codes, of 144 | none set | 46 | 142 |
+
+Most of the meaning comes from the list and not from the model: choosing from the list by chance already gives 71 %.
+
+**A13.** Final code: 993 Python tests (entity, console, Pocket's page, README, site, docs) and 96 browser tests (the
+entity on the console, both website pages) pass, none failed. **Not run on the final code:** the rest of the browser suite
+and the wide Python suites. Their last complete runs were before the last corrections: 911 browser tests passed and 5
+failed, four of them the same way on the original code; 4,102 Python tests passed. The fifth, a question that was never
+expressed, happened once on a busy machine, did not come back in 24 repeats, and **its cause is not known**.
 
 ## Objectives
 
@@ -60,13 +83,14 @@ happened once while the machine was busy with other runs; it did not come back i
 | Recognisable as Neuro | implemented; people have to say | the resting form with four lobes, the eyes, the three strokes; returns to it after work |
 | Several activities at once, from real signals | implemented, verified | A8, A10; no signal is invented; the panel marks each as measured or inferred |
 | Fine signals (work rate, sources, support) | implemented, **weak** | in step with the signal (A8), but by less than the body moves by itself |
-| Expression from meaning | implemented, verified in part | A9 (without the meaning model only 59 %: there the variety comes from the letters and not from the meaning); a question is recognised from the shape in 75 % of askings, chance 11 % (first build 25 %); nine questions, not the ones it was tuned on, but looked at between rounds |
-| The agent composes its own expression | implemented, **limited** | real local model, 9 of 10 valid in 3.7–4.0 s; only where its server reports its load; it favours a few forces |
+| Expression from meaning | implemented, verified in part | A9. The word table knows 18,000 English words, not sentences: order, negation and other languages are lost on it. A question is recognised from the shape in 75 % of askings (`recognise.mjs` with the readings of `real-model-2.json`; chance 11 %, first build 25 %): nine questions, not the ones it was tuned on, but looked at between rounds. Not repeated after the last changes |
+| The agent composes its own expression | implemented | always on since 2026-12-15 (owner's decision): at most once when a question is asked and once when its answer is found, 0.6 s in the median, 144 of 144 valid. The model chooses forces, places, sizes and tempo in about 11 tokens from a short list that suits the question; the rest follows from the question's reading. See "Variety" |
 | No lookup table | partly | two tables of weights written by hand remain (kind of work, relation); they add up and name no shape |
 | Reflex, instinct, deliberation together | implemented, verified in part | A1, A2 with their limits; no frame waits for a model |
-| Smooth 60 frames a second | partly, on purpose | 60 while it moves, 30 at rest |
+| Smooth 60 frames a second | implemented, verified here | 60 at rest and in motion, p95 16.8 ms over ten minutes; 30 on a device that cannot keep up or with a low battery |
 | Continuity over pages and reloads | implemented, verified | browser tests; ten minutes, numbers only |
-| Reduced motion, small sizes, failure | implemented, verified | the drawn scenes return; browser tests |
+| Small sizes, failure | implemented, verified | the drawn scenes return; browser tests |
+| Reduced motion | **not offered for the figure**, by the owner's decision | every other animation still follows the system setting |
 | Memory recall, association, insight | **not shown** | the server reports no such signal of its own, so none is shown |
 | Looks alive to people | **not validated** | nobody has been asked |
 
@@ -102,11 +126,15 @@ simulated hour. Response to what can be seen, the same probe on both, median and
 
 | | Before | Now |
 |---|---|---|
-| Pointer | 82 ms, 39 of 40 | 32 ms, 40 of 40 |
-| Voice gets louder | 190 ms, 20 of 20 | 24 ms, 20 of 20 |
-| Voice gets quieter | 700 ms, 11 of 20 | 559 ms, 6 of 20 |
-| Keystroke | none of 40 | 1 of 40 |
-| New work | 666 ms, 20 of 40 | 533 ms, 27 of 40 |
+| Pointer | 66 ms, 39 of 40 | 33 ms, 40 of 40 |
+| Voice gets louder | 158 ms, 20 of 20 | 17 ms, 20 of 20 |
+| Voice gets quieter | 583 ms, 8 of 20 | 16 ms, 20 of 20 |
+| Keystroke | none of 40 | 33 ms, 38 of 40 |
+| New work | 600 ms, 21 of 40 | 50 ms, 39 of 40 |
+
+Both columns come from one run of the corrected version. Each trial now lasts the full 0.9 s: before, a quick reaction
+cut its trial short and spoiled the start of the next one. "Seen" means a point of the outline or the eyes moved more
+than 1 of the 112 units across the figure beyond its own drift. It says that a camera could see it, not that a person does.
 
 ## What these numbers do not say
 

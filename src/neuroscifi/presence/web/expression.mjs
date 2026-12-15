@@ -1,8 +1,9 @@
 // The visual grammar (docs/presence/MORPHOGENESIS.md §Grammar). An expression is not a picture and has no name in a
 // list: it is a few force fields, a material and a tempo, all continuous, that push on the body the individual already
 // has. Who composes one: the local model ('model'), the meaning of the question measured by the embedding model
-// ('meaning'), or the wording alone when neither is there ('wording', which says nothing about understanding). The
-// same checks hold for all three; anything outside the grammar is refused, never repaired into something else.
+// ('meaning'), the meaning of its words from a small table where that model is not there ('words', presence/words.py),
+// or the wording alone when the server says nothing ('wording', which says nothing about understanding). The same
+// checks hold for all four; anything outside the grammar is refused, never repaired into something else.
 // A pure module: presence/expression.py holds the same schema (tests/presence/test_expression.py compares them).
 import { clamp, finite, hash, lerp, noise, rng, smooth } from './morphology.mjs';
 
@@ -16,7 +17,7 @@ export const OPERATORS = Object.freeze({
   layer: 'matter settles in level bands', wave: 'a swell travels through', bend: 'the body folds around a side',
 });
 export const OPS = Object.freeze(Object.keys(OPERATORS));
-export const SOURCES = Object.freeze(['model', 'meaning', 'wording']);
+export const SOURCES = Object.freeze(['model', 'meaning', 'words', 'wording']);
 export const MAX_OPERATORS = 4;
 const RANGE = Object.freeze({ weight: [0.01, 1], x: [-1, 1], y: [-1, 1], scale: [0, 1], angle: [-180, 180], count: [1, 6], rate: [-1, 1], onset: [0, 1] });
 const UNIT = ['abstraction', 'movement', 'complexity'], MATERIAL = ['viscosity', 'tension', 'elasticity'];

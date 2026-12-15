@@ -51,7 +51,7 @@ drawn).
 `tests/presence/fixtures/cognitive_states.json`, each derived by the aggregator from a real row, lease, event or
 report (`tests/presence/cognitive_fixtures.py`); the check draws each one and finds the state.
 
-| Key | Drawn as | Leads as | Reduced motion | Fixtures |
+| Key | Drawn as | Leads as | Drawn still | Fixtures |
 |---|---|---|---|---|
 | `idle` | `present`, `resting` | `idle` | The same figure, still: no breath, no drifting "z" | `idle_resting`, `idle_ready` |
 | `listening` | `listening` | `communication` | Neuro sits still in its headphones; the bars stand at their drawn heights, the level no longer moves them, the words still say "Listening" | `listening_server`, `listening_local` |
@@ -70,10 +70,12 @@ report (`tests/presence/cognitive_fixtures.py`); the check draws each one and fi
 | `owner` | `asking`, `overlay:question` | `user_critical`, `overlay` | The question mark stands still | `question_fresh`, `question_stale` |
 | `disconnection` | `disconnected`, `recovering` | `overrides`, `foreground`, `background` | The arrow stands at its drawn angle | `connection_lost`, `signed_out`, `task_recovering` |
 
-Under reduced motion (the system setting or the entity's own "Reduced") the motion engine draws each planned shape
-where the planner put it, with no animation and no life layer (`motion.mjs`, `docs/presence/MOTION_ENGINE.md`). The
-same slots, shapes, tones and words are shown: reduced motion changes motion only, never what is shown (test:
-`reduced motion changes motion only`).
+Since 2026-12-15 the entity always moves, with reduced motion too (owner decision, ADR-148), so the live figure is
+never drawn this way. "Drawn still" is the engine's internal still drawing (`engine.reduced`), used only by the
+development gallery's still sheets and the fallback tests: the motion engine draws each planned shape where the
+planner put it, with no animation and no life layer (`motion.mjs`, `docs/presence/MOTION_ENGINE.md`). The same slots,
+shapes, tones and words are shown: drawing still changes motion only, never what is shown (test: `reduced motion
+changes motion only`).
 
 ### What is missing, state by state
 
@@ -197,7 +199,7 @@ the shell (package 4A); nothing calls `cue()` yet.
   the clock`).
 - It never shows a percentage of work done; only a stage, "step 2 of 4", where the task row says so (test: `never a
   percentage`).
-- It never changes what it shows under reduced motion, only how it moves (test: `reduced motion changes motion only`).
+- It never changes what it shows when drawn still, only how it moves (test: `reduced motion changes motion only`).
 - It never draws half a mark: when a question, a failed task, degraded operation or background work is to be shown,
   slots `m5` and `a3` are the mark's; no composition draws in them (the twelve activity scenes keep them free,
   CHARACTER.md), and a scene that did would give them up (test: `the overlay slots are the overlay's`).

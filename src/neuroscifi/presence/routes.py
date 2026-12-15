@@ -7,6 +7,8 @@ re-derives every POLL_STEP seconds on the server and answers as soon as the vers
 Pocket (paired devices, 512-byte bodies, 10 s request deadline): POST /api/presence {"since": <version>} is a
 conditional poll answered at once; the page asks every 2 s while something runs and every 10 s when idle (every 2 s
 for 30 s after it sends a question), and not at all while hidden. Family scope: only the family's own tasks.
+POST /api/presence/expression (both apps): how the entity may express one task (expression.py). Pocket may ask only
+about its family's own tasks; any other task gets the reply of a task that does not exist.
 Each state carries `seq` (aggregator._seq): the clients drop a reading numbered at or below the last one applied.
 """
 from __future__ import annotations
@@ -78,15 +80,23 @@ def console_scene(c, b):
 TASK_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,200}$")
 
 
+def _expression_request(b) -> str | None:
+    """What is wrong with an expression request's body, or None (the same check for both apps)."""
+    from . import expression
+    if set(b) != {"task_id", "moment", "deliberate"} or not isinstance(b["deliberate"], bool):
+        return 'body must be {"task_id": "...", "moment": "asked"|"found", "deliberate": true|false}'
+    if not isinstance(b["task_id"], str) or not TASK_ID.match(b["task_id"]) or b["moment"] not in expression.MOMENTS:
+        return "task_id or moment is not valid"
+    return None
+
+
 def console_expression(c, b):
     """POST /api/presence/expression {"task_id", "moment", "deliberate"}: what the question is about, measured here
     (deliberate false), or a composition by the local model (true); or a status that says why there is none."""
     from ..instance.errors import ValidationError
     from . import expression
-    if set(b) != {"task_id", "moment", "deliberate"} or not isinstance(b["deliberate"], bool):
-        raise ValidationError('body must be {"task_id": "...", "moment": "asked"|"found", "deliberate": true|false}')
-    if not isinstance(b["task_id"], str) or not TASK_ID.match(b["task_id"]) or b["moment"] not in expression.MOMENTS:
-        raise ValidationError("task_id or moment is not valid")
+    if wrong := _expression_request(b):
+        raise ValidationError(wrong)
     if b["deliberate"]:
         return expression.propose(c.db, c.path, b["task_id"], b["moment"])
     return expression.reading(c.db, c.path, b["task_id"])
@@ -116,4 +126,30 @@ def pocket_state(server, token, data):
     return 200, state
 
 
-__all__ = ["console_expression", "console_scene", "console_state", "pocket_state"]
+def pocket_expression(server, token, data):
+    """(status, body) for Pocket's POST /api/presence/expression: console_expression's answers, about the family's own
+    tasks only (as pocket_state shows them). One lookup by id and family decides, so a task of another scope and a task
+    that does not exist take the same path to the same reply. PermissionError (unknown credential) propagates -> 403."""
+    family = server.store.family(token)
+    if wrong := _expression_request(data):
+        raise ValueError(wrong)
+    from ..pocket.server import research_db
+    from ..webcortex import state as wstate
+    from . import expression
+    db = research_db(server)
+    if db is None:
+        return 200, {"status": "unavailable", "reason": "not_shared"}
+    try:
+        task_id = data["task_id"]
+        if db.execute("SELECT 1 FROM web_tasks WHERE id=? AND family=?",
+                      (task_id, wstate.family_digest(db, family))).fetchone() is None:
+            return 200, {"status": "unknown_task"}
+        if data["deliberate"]:
+            out = expression.propose(db, server.instance_db, task_id, data["moment"])
+            return 200, {k: v for k, v in out.items() if k not in ("code", "model")}      # the page uses neither
+        return 200, expression.reading(db, server.instance_db, task_id)
+    finally:
+        db.close()
+
+
+__all__ = ["console_expression", "console_scene", "console_state", "pocket_expression", "pocket_state"]

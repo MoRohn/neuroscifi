@@ -1,7 +1,7 @@
 # The character: Neuro in every scene
 
-> Since 2026-12-15 these scenes show with reduced motion, in the 22 px indicator and as the fallback. While motion is on
-> the figure is [the living body](MORPHOGENESIS.md) (ADR-148).
+> Since 2026-12-15 these scenes show only in the 22 px indicator, as the fallback and on the development gallery's still
+> sheets. The figure is always [the living body](MORPHOGENESIS.md), with reduced motion too (ADR-148).
 
 The owner's decision (ADR-114, 2026-12-08): "The nine object-only drawings are redrawn as Neuro using the object
 (wearing the headphones, on the summit by the flag). The objects from your reference grid stay; the tiny 28 px
@@ -179,10 +179,11 @@ scene has one, outside the creature's outline, the same at every size.
 The figures that are not activities name one where they attend to a mark of their own (asking: its question;
 waiting, error, recovering: their sign); the rest have none.
 
-## Reduced motion
+## Still drawing
 
-Under reduced motion every scene is drawn still, in its drawn pose: the creature looking at its object, the object
-at rest (COGNITIVE_STATE_MAPPING.md, Reduced motion). In *construction* the top cube then hangs still over the
+The live figure no longer draws still scenes under reduced motion (ADR-148). Where a scene is drawn still (the
+gallery's still sheets), it is in its drawn pose: the creature looking at its object, the object
+at rest (COGNITIVE_STATE_MAPPING.md, Drawn still). In *construction* the top cube then hangs still over the
 notch between the two below, lifted clear of them.
 
 ## Known limits

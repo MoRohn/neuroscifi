@@ -1,7 +1,8 @@
 # Motion engine
 
-> Since 2026-12-15 the main figure is [the living body](MORPHOGENESIS.md) while motion is on. This engine still holds the
-> drawn scenes and signs, and its pointer, keystroke, scroll, voice and gesture inputs are the body's reflexes.
+> Since 2026-12-15 the main figure is always [the living body](MORPHOGENESIS.md), with reduced motion too. This engine
+> still holds the drawn scenes and signs, and its pointer, keystroke, scroll, voice and gesture inputs are the body's
+> reflexes.
 
 Source: `src/neuroscifi/presence/web/motion.mjs` (engine) and `renderer.mjs` (`Player`, the frame loop).
 
@@ -56,10 +57,10 @@ stay with the body they sit in (at the velocity limit 25 ms is at most 6.5 units
 target only: until its start the spring keeps following the slot's previous target with its velocity, so nothing
 stops, jumps or loses speed. A newer scene that arrives inside a delay replaces the definition that waits and never
 moves its start later; a scene that comes back to the definition the slot already has cancels what waited. A slot
-waiting for its start counts as motion (the loop runs at the display rate). Instant scenes (first paint) and reduced
-motion have no delay. The velocity and acceleration limits hold for every role; measured under node, the same
-15-unit move reaches 90 % in about 240 ms for the eyes, 250 ms for the body and 330 ms for a spark, counted from
-each start, and the whole change settles in 0.5 s.
+waiting for its start counts as motion (the loop runs at the display rate). Instant scenes (first paint) and still
+drawing (`engine.reduced`) have no delay. The velocity and acceleration limits hold for every role; measured under
+node, the same 15-unit move reaches 90 % in about 240 ms for the eyes, 250 ms for the body and 330 ms for a spark,
+counted from each start, and the whole change settles in 0.5 s.
 
 ## Pose rig
 
@@ -77,8 +78,8 @@ Display-time channels, each on its own spring (sub-stepped like the physics), be
 `engine.pose({lean: 3, squash: 0.04}, {hold: 0.4})` sets the targets of the named channels (others keep theirs),
 clamped to the limits; after `hold` seconds (none: held until `relax()` or another pose) each eases back to rest.
 The body, the eye pair and held objects take the rig's transform; standing objects, sparks and the ground do not.
-A pose is ignored (not stored) under reduced motion and while dim; going dim eases a pose back to rest, and a loop
-restart (`rest()`) drops it. `pose()` returns whether it set any channel; a `hold` that is not a number of seconds
+A pose is ignored (not stored) under still drawing (`engine.reduced`) and while dim; going dim eases a pose back to
+rest, and a loop restart (`rest()`) drops it. `pose()` returns whether it set any channel; a `hold` that is not a number of seconds
 releases at once. While a channel moves the loop answers at `LIFE.responsiveFps`; at rest the rig skips every
 channel and leaves the drawing untouched.
 
@@ -158,10 +159,11 @@ the physics budget is 260). A non-finite input restarts the life layer instead o
   running. The recorded `maxConcurrentLoops` is always 1.
 - While the physics moves (a morph, a scene animation) the loop runs at the display rate. While only the life layer
   moves it is capped: at `LIFE.responsiveFps` (60 fps) while it answers an input (pointer, scroll, keystroke, voice
-  level, ripple), else at `LIFE.ambientFps` (30 fps), where slow motion stays smooth at half the work. The loop pauses
+  level, ripple), also at rest while the living body is worn; the drawn scenes, and a device that cannot keep up, run at
+  `LIFE.ambientFps` (30 fps). The loop pauses
   when the page is hidden (`visibilitychange`) or every view is off screen (`IntersectionObserver`), and does not run
-  at all under reduced motion. `stats().settled` reports whether the physics has settled; `stats().ambientFrames`
-  counts the 30 fps frames.
+  at all under still drawing (`engine.reduced`, used only by the gallery's still sheets and fallback tests).
+  `stats().settled` reports whether the physics has settled; `stats().ambientFrames` counts the 30 fps frames.
 - Battery saver (`navigator.getBattery`, when available, not charging and below 20 %): capped at 30 fps and half
   energy.
 - Rapid state changes are coalesced: at most one scene commit every 220 ms, and the latest state wins. A level
@@ -240,7 +242,6 @@ Guards silence the expression layer (gestures and postures) in these cases:
 
 - while the connection is not live
 - while the state is unknown
-- under reduced motion
 - while dim
 - gestures only: for 600 ms after the end of a gesture
 
@@ -259,7 +260,7 @@ The work-state table:
 | unknown | upright | none | none |
 | (any, while the person types) | lean-in | ask | as the work state |
 
-- **Posture** is upright in every work state. A held posture would be a shape that reduced motion cannot show, so
+- **Posture** is upright in every work state. A held posture would be a shape that a still drawing cannot show, so
   the drawing carries the state. Lean-in is held only while the person types in the ask box.
 - **Gaze:**
   - *free*: the pointer may lead the eyes.
@@ -334,18 +335,22 @@ never narrowed or winked (A4); no gesture widens them. The idle row of DESIGN_EN
 (look-around, blink, shift) is not here: it belongs to L2c, and it never comes from an event. The end of a task
 claims no outcome: a finished task (completed, partial, or not answered) plays the same settle, and a failed one a
 still beat. The details panel's "Last gesture" row says in plain words what the figure did and why ("a nod:
-your question was taken on"; `director.mjs` `PLAIN`), with no internal name and no task id ("none: reduced motion"
-under reduced motion).
+your question was taken on"; `director.mjs` `PLAIN`), with no internal name and no task id.
+Gestures play under reduced motion too (ADR-148).
 `window.__nsfPresence.behaviour()` returns the director's last output, the last events and the gestures played.
 The checks are `tests/presence/behavior_check.mjs` (events, director, gestures) and `fidelity_check.mjs`
 (sequences recorded from the real aggregator, run through the client pipeline).
 
 ## Reduced motion
 
-When `prefers-reduced-motion: reduce` is set (with the preference on "Follow system") or the preference is
-"Reduced", scenes are applied instantly (no start delays), no frame loop runs, and the life layer and the pose rig
-are off (no breath, flow, attention, inertia or pose; the halo stays at its resting strength). The behaviour
-engine's director is silenced: no posture, no gesture (§Behaviour engine). The static geometry
+Since 2026-12-15 the entity always moves (owner decision, ADR-148): `prefers-reduced-motion: reduce` changes nothing
+for the figure, and there is no *Motion* setting. The life layer, the pose rig, postures and gestures run as usual.
+The rest of the interface still honours the system setting.
+
+The engine keeps `engine.reduced` as an internal capability, used only by the development gallery's still sheets and
+the fallback tests. With it set, scenes are applied instantly (no start delays), no frame loop runs, and the life
+layer and the pose rig are off (no breath, flow, attention, inertia or pose; the halo stays at its resting
+strength). The static geometry
 is exactly what it was before the role springs, the rig and held objects existed (`motion_check.mjs` compares a
 digest of every composition at every size). Every state still
 has its own static geometry (tested: listening, responding and idle give three distinct path sets with zero frames).

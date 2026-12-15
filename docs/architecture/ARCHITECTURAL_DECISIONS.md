@@ -11018,16 +11018,32 @@ that expresses what is really going on, without a lookup table, and without harm
    wording, in that order of preference and labelled as such.
 4. **The answer model is never competed with.** A composition starts only when it has nothing else to do and gives way
    when something begins. Models on other machines are never asked.
-5. **The drawn scenes stay** for reduced motion, the 22 px indicator and as the fallback; the signs (question, "!",
-   clock, rings) are still drawn beside the body.
+5. **The drawn scenes stay** for the 22 px indicator and as the fallback; the signs (question, "!", clock, rings) are
+   still drawn beside the body.
+6. **The entity always moves** (owner decision below): reduced motion does not still it, and the local model always
+   composes its expressions where the channel can ask. There is no setting for either.
 
 ## Consequences
 
-With motion on, the twelve activity scenes of ADR-114, which the owner had chosen, are no longer what the hero shows.
+The twelve activity scenes of ADR-114, which the owner had chosen, are no longer what the hero shows.
 What kind of work runs is said by the word under the figure and only suggested by the body. A script-drawn outline
 costs about twice the script time of the old figure per frame and half the frames at rest (less processor time there; no saving while it works).
 The model composes only where its server reports its load; elsewhere the meaning or the wording does. `evidence` joins the
 presence state and its version, so a reading changes when the counts of a running task pass a tenth.
+
+## Owner decision, 2026-12-15: motion is required
+
+The owner decided: "Also update the defaults. Motion is allowed as a requirement, non-optional." And the local model
+that composes expressions is always on, with no setting.
+
+What this means:
+
+- People who ask their system for less motion still see a moving figure, on the console, on Pocket and on the
+  website. Its gestures play too.
+- The rest of the interface still honours their setting: transitions, smooth scrolling, reveals, the website's
+  moving hero picture and its self-advancing tours.
+- The panel's *Motion* select (Follow system, Reduced, Full) and the setting "Let the local model compose how your
+  Neuro agent moves" are gone. A stored old value is ignored. *Motion intensity* and *Theme* stay.
 
 ## Alternatives rejected
 

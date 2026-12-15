@@ -48,7 +48,8 @@ itself recommends the install and asks for it.
 - **The questions**: the same ten, closed.
 - **The figure** is the product's own planner, motion engine, living body, renderer and gestures (`behavior.mjs`), present, as an
   illustration: it nods when another computer is chosen and lifts when a download is clicked. The page never talks
-  to the machine and shows no progress: the installer's window does. Under reduced motion it is drawn once.
+  to the machine and shows no progress: the installer's window does. It moves under reduced motion too, as in the
+  product (ADR-148).
 
 ## The downloads counter
 
@@ -292,8 +293,8 @@ which builds the newest commit). The repository's Pages source must be set to
 ## Fallbacks
 
 - **Reduced motion** (`prefers-reduced-motion: reduce`): the WebGL hero does not start (the hero gets the class
-  `gl-still`) and the picture stays still. Each entity figure is drawn once and does not animate. The tour starts
-  paused, the cycle ring does not run, and the sections appear without the reveal.
+  `gl-still`) and the picture stays still. The entity figures still move, as in the product (owner decision
+  2026-12-15, ADR-148). The tour starts paused, the cycle ring does not run, and the sections appear without the reveal.
 - **No WebGL, or WebGL drawn in software** (no GPU: SwiftShader, llvmpipe): the hero gets `gl-off` and shows the still
   picture with a slow CSS drift. A software renderer would spend tens of milliseconds of the processor on every frame
   (measured in [VALIDATION.md](VALIDATION.md)). Add `?gl=software` to the address to run the shader anyway; the

@@ -203,6 +203,27 @@ test('every condition keeps its sign, in drawings and templates alike', () => {
     assert.ok(s.slots.includes('m5') && s.slots.includes('a3') && s.avoid, `${a} ${c} ${JSON.stringify(s)}`);
   }
 });
+const { Player: Loop, mixOf, labOf } = await import(new URL('../../src/neuroscifi/presence/web/renderer.mjs', import.meta.url));
+test('sixty pictures a second at rest, thirty on a device that cannot keep up', () => {
+  const rate = (slow, skin) => { let next = null, n = 0; const was = globalThis.requestAnimationFrame, off = globalThis.cancelAnimationFrame; globalThis.requestAnimationFrame = (f) => { next = f; return 1; }; globalThis.cancelAnimationFrame = () => {};
+    const e = { step: () => false, alive: true, excited: false, skin: skin ? { signs: [] } : null }, p = new Loop(e, { draw: () => { n++; } }); p.living = { on: skin, slow, frame: () => false }; p.start(); for (let i = 1; i <= 120; i++) { const f = next; next = null; f?.(i * 1000 / 60); }
+    p.stop(); globalThis.requestAnimationFrame = was; globalThis.cancelAnimationFrame = off; return n / 2; };
+  results.fps = [rate(false, true), rate(true, true), rate(false, false)]; assert.ok(results.fps[0] >= 58 && results.fps[1] <= 32 && results.fps[2] <= 32, `${results.fps}`);
+});
+test('the strokes mix the five colours to one plain colour, and say so when the theme has none', () => {
+  const p = { purple: labOf('#B45CFF'), blue: labOf('#4A9CFF'), mint: labOf('#3DDDB2'), yellow: labOf('#FFC928'), pink: labOf('#F45CA7') };
+  for (const [k, hex] of [['purple', '#b45cff'], ['mint', '#3dddb2'], ['yellow', '#ffc928']]) assert.equal(mixOf({ [k]: 1 }, p), hex);
+  assert.match(mixOf({ blue: 0.5, pink: 0.5 }, p), /^#[0-9a-f]{6}$/); assert.notEqual(mixOf({ blue: 0.5, pink: 0.5 }, p), mixOf({ blue: 1 }, p));
+  assert.equal(labOf('CanvasText'), null); assert.equal(mixOf({ blue: 1 }, { blue: null }), null);
+});
+test('a keystroke, a falling voice and new work can be seen at once, and a run of typing stays small', () => {
+  const tall = (b, n, e) => { const ys = b.draw(n, e, {}).loops.flatMap((l) => l.pts.map((q) => q[1])); return Math.max(...ys) - Math.min(...ys); };
+  const made = () => { const b = new O.Organism(), n = new Nerve(), e = new MotionEngine(); e.setScene(plan({ concept: 'present', condition: [], others: [], secondary: [], priority: 'foreground', interaction: [] }, { size: 'expanded' }), { t: 0, instant: true }); n.feel(intent('idle', { taskId: null })); let t = 0; const go = (k) => { for (let i = 0; i < k; i++) { t += STEP; e.step(STEP, t); b.advance(STEP, n, e); } }; go(300); return { b, n, e, go }; };
+  const k = made(), h = tall(k.b, k.n, k.e); k.e.tap(0.5); k.go(8); results.key = +(h - tall(k.b, k.n, k.e)).toFixed(2); assert.ok(results.key > 1.5, `key ${results.key}`);
+  let most = 0; for (let i = 0; i < 40; i++) { k.e.tap(0.5); k.go(6); most = Math.max(most, Math.abs(h - tall(k.b, k.n, k.e))); } results.typing = +most.toFixed(2); assert.ok(most < 9, `typing ${most}`);
+  const v = made(); v.e.level = 0.9; v.go(60); const loud = tall(v.b, v.n, v.e); v.e.level = 0.1; v.go(6); results.quieter = +(loud - tall(v.b, v.n, v.e)).toFixed(2); assert.ok(results.quieter > 2, `quieter ${results.quieter}`);
+  const w = made(), x = w.b.draw(w.n, w.e, {}).face[0]; w.b.start(1); w.go(8); results.glance = +Math.abs(w.b.draw(w.n, w.e, {}).face[0] - x).toFixed(2); assert.ok(results.glance > 3, `glance ${results.glance}`);
+});
 test('a page left open for hours moves as calmly as a new one while doubt changes', () => {
   const of = intent('comparing'), jitter = (hours) => { const b = new O.Organism(), n = new Nerve(), e = new MotionEngine(); n.feel(of); for (let i = 0; i < 600; i++) b.advance(STEP, n, e); b.t += hours * 3600; for (let i = 0; i < 300; i++) b.advance(STEP, n, e);
     let sum = 0, v = Float64Array.from(b.v); for (let c = 0; c < 6; c++) { n.feel(of, { evidence: { breadth: 0.5, conflict: 0, support: c % 2 } }); for (let i = 0; i < 180; i++) { b.advance(STEP, n, e); for (let j = 0; j < 32; j++) sum += Math.abs(b.v[j] - v[j]) * 60 / 32; v = Float64Array.from(b.v); } } return sum / 1080; };

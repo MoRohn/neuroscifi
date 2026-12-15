@@ -140,8 +140,9 @@ export class Living {
     const ms = performance.now() - t0;
     this.cost += (Math.min(ms, 50) - this.cost) * 0.04;
     if (this.cost > BUDGET_MS && this.detail < 2) { this.detail++; this.cost = BUDGET_MS / 2; } else if (this.cost < BUDGET_MS / 8 && this.detail > 0) this.detail--;
-    return this.body.lively && !(this.detail === 2 && this.cost > BUDGET_MS);   // a slow device keeps to 30 frames a second
+    return this.body.lively && !this.slow;
   }
+  get slow() { return this.detail === 2 && this.cost > BUDGET_MS; }   // such a device keeps to 30 frames a second (Player)
 
   // ---- from one page to the next --------------------------------------------------------------------------------------------
   // Numbers only, in this tab's own storage: the words of an intention stay on the page they were shown on.
@@ -166,7 +167,7 @@ export class Living {
     const WORD = { activation: 'activity', focus: 'attention on one thing', breadth: 'looking widely', uncertainty: 'open questions', conflict: 'disagreement', complexity: 'many parts',
       energy: 'pace', inward: 'work without words', receptive: 'attention to you', output: 'answering', growth: 'something learned or found' };
     const top = Object.entries(this.nerve.goal).filter(([d, v]) => WORD[d] && v > 0.15).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const from = { model: 'composed by the local model', meaning: 'from the meaning of the question', wording: 'from the wording only' };
+    const from = { model: 'composed by the local model', meaning: 'from the meaning of the question', words: 'from the meaning of its words', wording: 'from the wording only' };
     const x = this.body.expressing;
     return { expression: x && this.shown ? `${this.shown.intention} (${from[x.source]})` : 'none right now',
       moves: top.length ? top.map(([d]) => { const w = this.nerve.why[d] ?? []; return `${WORD[d]} (${w.map(([f, k]) => `${f}, ${k}`).slice(0, 1).join('; ') || 'a recent event'})`; }).join('; ') : 'its own rhythm only' };
