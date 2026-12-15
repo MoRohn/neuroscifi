@@ -229,12 +229,16 @@ class OwnerCommands(unittest.TestCase):
         self.assertEqual((sa, sb, so), ("invitation", la, "invitation"))
         self.assertEqual(fa, fb)
         self.assertNotEqual(fa, fo)
-        self.assertEqual(self.nsf("erase-pairing", lb, "--family"), ["Erased pairings: 2"])
+        out = self.nsf("erase-pairing", lb, "--family")
+        self.assertEqual(out[1:], ["Erased pairings: 2"])
+        self.assertIn("No individual was found", out[0])     # no conversation to forget: said, not assumed
         self.assertEqual([line.split()[0] for line in self.nsf("list-pairings", "--instance-db", self.instance())], [lo])
         for token in (self.a, self.b):
             with self.assertRaises(PermissionError):
                 self.store.action(token, "state", {})
-        self.assertEqual(self.nsf("erase-pairing", lo), ["Erased pairings: 1"])
+        out = self.nsf("erase-pairing", lo)
+        self.assertEqual(out[1:], ["Erased pairings: 1"])
+        self.assertIn("No individual was found", out[0])     # no conversation to forget: said, not assumed
 
     def test_old_members_table_gains_sponsor_and_created(self):
         path = Path(self.tmp.name) / "old-members.db"
