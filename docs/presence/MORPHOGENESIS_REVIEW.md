@@ -73,7 +73,9 @@ Most of the meaning comes from the list and not from the model: choosing from th
 entity on the console, both website pages) pass, none failed. **Not run on the final code:** the rest of the browser suite
 and the wide Python suites. Their last complete runs were before the last corrections: 911 browser tests passed and 5
 failed, four of them the same way on the original code; 4,102 Python tests passed. The fifth, a question that was never
-expressed, happened once on a busy machine, did not come back in 24 repeats, and **its cause is not known**.
+expressed, came back in the first run on GitHub. A mark for a machine short of memory or a weak network silenced the
+body, so it went quiet when the machine was busy. Only a question to the person, an error or a wait does that now, and a
+test covers it. That this was the cause of both failures fits the evidence but was not recorded at the time.
 
 ## Objectives
 

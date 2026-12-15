@@ -224,6 +224,14 @@ test('a keystroke, a falling voice and new work can be seen at once, and a run o
   const v = made(); v.e.level = 0.9; v.go(60); const loud = tall(v.b, v.n, v.e); v.e.level = 0.1; v.go(6); results.quieter = +(loud - tall(v.b, v.n, v.e)).toFixed(2); assert.ok(results.quieter > 2, `quieter ${results.quieter}`);
   const w = made(), x = w.b.draw(w.n, w.e, {}).face[0]; w.b.start(1); w.go(8); results.glance = +Math.abs(w.b.draw(w.n, w.e, {}).face[0] - x).toFixed(2); assert.ok(results.glance > 3, `glance ${results.glance}`);
 });
+test('a machine short of memory or a weak network does not silence the body; a question to the person and an error do', async () => {
+  for (const [condition, speaks] of [[[], true], [['resource_constrained'], true], [['network_degraded'], true], [['awaiting_permission'], false], [['error'], false]]) {
+    const e = new MotionEngine(), l = new Living(e, { name: 'neuro' }), i = intent('reading', { condition, label: 'How long is the river?' }), scene = plan(i, { size: 'expanded' });
+    e.setScene(scene, { t: 0, instant: true }); l.feel(i, { scene }); l.events([]); await new Promise((r) => setTimeout(r, 5));
+    let ever = false; for (let k = 0; k < 120; k++) { e.step(STEP, k * STEP); l.frame(STEP); ever ||= !!l.body.expressing; }
+    assert.equal(ever, speaks, `${condition}`);
+  }
+});
 test('a page left open for hours moves as calmly as a new one while doubt changes', () => {
   const of = intent('comparing'), jitter = (hours) => { const b = new O.Organism(), n = new Nerve(), e = new MotionEngine(); n.feel(of); for (let i = 0; i < 600; i++) b.advance(STEP, n, e); b.t += hours * 3600; for (let i = 0; i < 300; i++) b.advance(STEP, n, e);
     let sum = 0, v = Float64Array.from(b.v); for (let c = 0; c < 6; c++) { n.feel(of, { evidence: { breadth: 0.5, conflict: 0, support: c % 2 } }); for (let i = 0; i < 180; i++) { b.advance(STEP, n, e); for (let j = 0; j < 32; j++) sum += Math.abs(b.v[j] - v[j]) * 60 / 32; v = Float64Array.from(b.v); } } return sum / 1080; };

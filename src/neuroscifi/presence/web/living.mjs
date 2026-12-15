@@ -17,11 +17,13 @@ const BUDGET_MS = 5;
 
 // The places a sign may stand (planner.mjs): where, how much room, and the slots it is drawn in.
 export function signsOf(scene) {
-  const slots = scene?.slots ?? {}, out = { slots: [], avoid: null };
+  // hush: the sign is for the person (a question, an error, a wait), so the body says nothing beside it. A short memory or
+  // a weak network is only a mark: the body keeps clear of it and goes on expressing the question.
+  const slots = scene?.slots ?? {}, out = { slots: [], avoid: null, hush: false };
   if (['asking', 'error', 'waiting', 'recovering', 'disconnected'].includes(scene?.concept)) {
-    out.slots.push(...(scene.concept === 'asking' ? ['a0', 'a1'] : ['m0', 'm1'])); out.avoid = [83, 20, 15];
+    out.slots.push(...(scene.concept === 'asking' ? ['a0', 'a1'] : ['m0', 'm1'])); out.avoid = [83, 20, 15]; out.hush = true;
   }
-  if (scene?.sign && slots.m5) { out.slots.push('m5', 'a3'); out.avoid ??= [92, 82, 8]; }
+  if (scene?.sign && slots.m5) { out.slots.push('m5', 'a3'); out.avoid ??= [92, 82, 8]; out.hush ||= scene.sign !== 'degraded'; }
   return out;
 }
 
@@ -58,7 +60,7 @@ export class Living {
     if (id !== this.lead) { this.lead = id; this.ticket++; this.body.release(); }   // an expression belongs to its task
     this.label = intent?.label ?? null; this.quiet = !!intent?.subtle || intent?.priority === 'background';
     // work nobody is waiting for keeps to its drop (nerve.apart): the body is not given over to it
-    this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.avoid;
+    this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.hush;
   }
   events(list) {
     this.nerve.events(list, { without: this.without });

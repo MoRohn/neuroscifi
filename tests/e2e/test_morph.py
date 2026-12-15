@@ -19,7 +19,7 @@ def until(page, what, seconds=10):
         value = what(living(page))
         if value:
             return value
-        now = page.evaluate("(() => { const i = window.__nsfPresence.intent(); return [i.activity, i.priority, i.taskId ?? null, !!i.label]; })()")
+        now = page.evaluate("(() => { const i = window.__nsfPresence.intent(); return [i.activity, i.priority, i.taskId ?? null, !!i.label, i.condition ?? null]; })()")
         if not seen or seen[-1][1:] != now:
             seen.append([round(_ / 10, 1), *now])
         page.wait_for_timeout(100)
