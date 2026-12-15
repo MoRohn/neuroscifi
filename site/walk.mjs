@@ -1,10 +1,17 @@
-// The walkthrough's recorded replays (brief section 9, parts 2 and 3), loaded only on request: site.mjs imports this
-// module when See Neuro at work is chosen or its sections come into view. Everything drawn here is the product's own
-// code given recorded structures: the Presence controller (app/presence.mjs) fed the aggregator's recorded readings
-// through its own seam (`presence.server = state; presence.request()`, as the console's channel does), and the answer
-// forms (app/answer-frame.mjs: the revision form for What changed?, the outcome form for an action). The recordings
-// are app/replays/*.json (tests/site_replays.py and tests/presence/fixtures/sequences.json); nothing is computed or
-// invented here beyond putting recorded lists side by side. Reduced motion: nothing plays by itself.
+// The walkthrough's recorded replays (brief section 9, parts 2 and 3) and the screens of Discover the rest, loaded only
+// on request: site.mjs imports this module when See Neuro at work is chosen or these sections come near the screen.
+// Everything drawn here is the product's own code given recorded structures, or the page as built from the recordings:
+// the Presence controller (app/presence.mjs) fed the aggregator's recorded readings through its own seam
+// (`presence.server = state; presence.request()`, as the console's channel does); the journeys' stage, built from the
+// recordings by scripts/site/build_site.py (journeys_html()), of which this module only shows one moment at a time; and
+// the answer forms (app/answer-frame.mjs: the revision form for What changed?, the outcome form for an action), drawn
+// into the details. The recordings are app/replays/*.json (tests/site_replays.py and tests/presence/fixtures/sequences.json);
+// nothing is computed or invented here beyond putting recorded lists side by side.
+//
+// Each part tells itself while it is in view (no step buttons): it holds while the pointer moves over its content or
+// the keyboard focus is in it, and has one quiet control (Pause, Play, Replay). Reduced motion: nothing advances by
+// itself; the complete end state is shown, and the control replays it at the reader's request. The end is announced
+// once, never each step.
 import { Presence } from './app/presence.mjs';
 import { drawWhatChanged, drawAnswer } from './app/answer-frame.mjs';
 
@@ -34,99 +41,129 @@ function testAddresses(node) {
   return node;
 }
 
+// ---- telling by itself: in view, not paused, not held ----
+// `step()` shows the next moment and returns how long to stay on it (0: that was the last); `restart()` goes back to
+// the first moment; `finish()` shows the complete end state. `zones` are the content a moving pointer or the focus
+// holds; the control and the tabs never hold.
+function teller({ stage, button, zones, step, restart, finish, first, ended }) {
+  let timer = 0, inView = false, paused = false, hoverHeld = false, focusHeld = false, done = false, running = false;
+  const held = () => hoverHeld || focusHeld;
+  function label() {
+    const state = done ? 'replay' : paused ? 'play' : 'pause';
+    button.dataset.state = state;
+    button.querySelector('.stage-pause-w').textContent = { replay: 'Replay', play: 'Play', pause: 'Pause' }[state];
+  }
+  function stop() { clearTimeout(timer); timer = 0; running = false; }
+  function run(wait) {
+    stop();
+    if (done || paused || !inView || held()) return;
+    running = true;
+    timer = setTimeout(() => {
+      const next = step();
+      if (next) run(next);
+      else { stop(); done = true; label(); ended?.(); }
+    }, wait);
+  }
+  function resume() { if (!running) run(first()); }
+  button.addEventListener('click', () => {
+    if (done) { done = false; paused = false; restart(); run(first()); }
+    else if (paused) { paused = false; run(first()); }
+    else { paused = true; stop(); }
+    label();
+  });
+  for (const zone of zones) {
+    // a real move of a mouse (a scroll that carries the content under a still pointer moves nothing)
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY) || hoverHeld) return;
+      hoverHeld = true; stop();
+    });
+    zone.addEventListener('pointerleave', () => { if (hoverHeld) { hoverHeld = false; resume(); } });
+    zone.addEventListener('focusin', () => { focusHeld = true; stop(); });
+    zone.addEventListener('focusout', (e) => { if (!zone.contains(e.relatedTarget)) { focusHeld = false; resume(); } });
+  }
+  // in view: once the stage reaches the middle half of the screen; out of view, it waits where it was
+  new IntersectionObserver((es) => {
+    inView = es.at(-1).isIntersecting;
+    if (inView) resume(); else stop();
+  }, { rootMargin: '-25% 0px -25% 0px' }).observe(stage);
+  reduce.addEventListener?.('change', () => { if (reduce.matches) { stop(); done = true; finish(); label(); } });
+  if (reduce.matches) { done = true; finish(); } else restart();
+  label();
+  button.removeAttribute('data-pending');
+  return {
+    get playing() { return running; }, get paused() { return paused; }, get done() { return done; },
+    get held() { return held(); }, get inView() { return inView; },
+    play() { if (done || reduce.matches) return; paused = false; label(); resume(); },
+    restartFrom() { stop(); if (reduce.matches) return; done = false; label(); resume(); },   // reduced: it stays an end
+  };
+}
+
 // ---- part 2: one research run's readings, played by the product's Presence ----
 let work = null;
 export async function startWork({ autoplay = false } = {}) {
-  if (work) { if (autoplay && !reduce.matches) work.play(); return work; }
+  if (work) { if (autoplay) work.play(); return work; }
   const root = $('work-replay');
   const data = await recording(root.dataset.src);
   if (work) return work;
   const readings = data.readings;
   const presence = new Presence($('work-presence'), { channel: null });
+  // the readings are a recording, not the visitor's own agent: the figure's own live regions stay silent, and the end
+  // is said once by the page (#work-status)
+  for (const live of presence.root.querySelectorAll('[aria-live]')) live.setAttribute('aria-live', 'off');
   const steps = [...document.querySelectorAll('#work-steps li')];
-  const play = $('work-play'), prev = $('work-prev'), next = $('work-next');
-  let at = 0, timer = 0, playing = false;
+  const yours = $('work-yours'), last = readings.length - 1;
+  let at = 0;
   function show(k) {
-    at = Math.max(0, Math.min(readings.length - 1, k));
+    at = Math.max(0, Math.min(last, k));
     presence.server = readings[at].state;
     presence.request();
     const current = steps.filter((li) => Number(li.dataset.reading) <= at).at(-1);
-    for (const li of steps) if (li === current) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
-    prev.disabled = at === 0;
-    next.disabled = at === readings.length - 1;
+    let before = true;
+    for (const li of steps) {
+      if (li === current) { li.setAttribute('aria-current', 'step'); li.removeAttribute('data-at'); before = false; }
+      else { li.removeAttribute('aria-current'); if (before) li.dataset.at = 'done'; else li.removeAttribute('data-at'); }
+    }
+    yours.classList.toggle('on', at === last);
   }
-  function schedule() {
-    clearTimeout(timer);
-    if (!playing) return;
-    if (at >= readings.length - 1) { pause(); return; }
-    // the recorded gaps, four times faster, each between 0.38 and 2.2 seconds
-    const gap = (readings[at + 1].now - readings[at].now) / 4;
-    timer = setTimeout(() => { show(at + 1); schedule(); }, Math.min(2200, Math.max(380, gap)));
+  // how long a reading stays: the recorded gap to the next one, four times faster, between 0.38 and 2.2 seconds; a
+  // stage stays at least 1.5 seconds before the next one shows, so each can be read
+  function stay(k) {
+    if (k >= last) return 0;
+    const gap = Math.min(2200, Math.max(380, (readings[k + 1].now - readings[k].now) / 4));
+    return steps.some((li) => Number(li.dataset.reading) === k + 1) ? Math.max(1500, gap) : gap;
   }
-  function pause() { playing = false; clearTimeout(timer); play.setAttribute('aria-pressed', 'false'); play.textContent = 'Play the recording'; }
-  function start() {
-    if (at >= readings.length - 1) show(0);
-    playing = true;
-    play.setAttribute('aria-pressed', 'true');
-    play.textContent = 'Pause the recording';
-    schedule();
-  }
-  play.addEventListener('click', () => (playing ? pause() : start()));
-  prev.addEventListener('click', () => { pause(); show(at - 1); });
-  next.addEventListener('click', () => { pause(); show(at + 1); });
-  reduce.addEventListener?.('change', () => { if (reduce.matches) pause(); });
-  $('work-controls').removeAttribute('data-pending');
-  show(0);
-  work = { presence, readings, show, pause, play: () => { if (!playing) start(); }, get at() { return at; }, get playing() { return playing; } };
-  if (autoplay && !reduce.matches) start();
+  const story = teller({
+    stage: $('work-stage'), button: $('work-pause'), zones: [root.querySelector('.replay-figure'), root.querySelector('.rail-wrap')],
+    step: () => { show(at + 1); return at >= last ? 0 : stay(at); },
+    restart: () => show(0), finish: () => show(last), first: () => (at === 0 ? Math.max(1500, stay(0)) : stay(at)),
+    ended: () => { $('work-status').textContent = `The recording has ended: ${readings[last].state.primary.detail}.`; },
+  });
+  work = { presence, readings, show, story, play: () => story.play(), get at() { return at; }, get playing() { return story.playing; } };
+  if (autoplay) story.play();
   return work;
 }
 
 // ---- part 3: change one fact; the rest stays in place ----
 const CLASS_WORDS = { changes: 'Changes what is held', confirms: 'Confirms what is held', repeat: 'A copy',
   other_project: 'For another project', older_period: 'About an older period', new: 'New', irrelevant: 'Unrelated' };
+const STAY = [3600, 4200, 5600];          // before, the change arriving, after (milliseconds)
 
-function items(list) { return el('ul', {}, list.map((x) => el('li', {}, x))); }
-function heldWords(i) { return `${i.statement} (project ${i.project}, ${i.status}${i.version > 1 ? `, version ${i.version}` : ''})`; }
-
-function journeyState(s) {
-  const byId = new Map(s.held.map((i) => [i.id, i]));
+// the details: the product's own answer forms for each journey's last state, and the updates as they were classed
+function formsInDetails(a, b) {
   const out = [];
-  if (s.what_changed) {
-    const frame = drawWhatChanged(s.what_changed);
-    if (frame) out.push(testAddresses(frame));
-  } else {
-    out.push(el('h4', {}, 'What your Neuro agent holds'), items(s.held.map(heldWords)));
+  const accepted = a.states.find((s) => s.id === 'accepted');
+  const frame = drawWhatChanged(accepted.what_changed);
+  if (frame) out.push(el('div', {}, el('h4', {}, 'The correction, in the console\'s What changed? form'), testAddresses(frame)));
+  const arrived = a.states.find((s) => s.id === 'arrives');
+  out.push(el('div', {}, el('h4', {}, `The ${arrived.updates.length} updates, as they were classed`),
+    el('table', { class: 'change-updates' },
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Class'), el('th', { scope: 'col' }, 'What it said'), el('th', { scope: 'col' }, 'Where'))),
+      el('tbody', {}, arrived.updates.map((u) => el('tr', {}, el('td', {}, CLASS_WORDS[u.class] ?? u.class), el('td', {}, u.statement),
+        el('td', {}, `${new URL(u.url).hostname} (a test address)`)))))));
+  for (const s of b.states) {
+    const drawn = drawAnswer(s.task, 'console');
+    if (drawn) out.push(el('div', { 'data-state': s.id }, el('h4', {}, s.what), ...drawn.nodes));
   }
-  if (s.what_changed) {        // the first state has nothing before it to compare with
-    const changed = s.changed.map((k) => heldWords(byId.get(k)));
-    out.push(el('div', { class: 'change-lists' },
-      el('div', {}, el('h4', {}, 'Held facts that changed'), changed.length ? items(changed) : el('p', {}, 'None yet: nothing held has changed.')),
-      el('div', {}, el('h4', {}, 'Held facts that remained'), items(s.remained.map((k) => heldWords(byId.get(k)))))));
-  }
-  if (s.updates.length) {
-    out.push(el('details', { class: 'tech' }, el('summary', {}, `The ${s.updates.length} updates, as they were classed`),
-      el('table', { class: 'change-updates' },
-        el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Class'), el('th', { scope: 'col' }, 'What it said'), el('th', { scope: 'col' }, 'Where'))),
-        el('tbody', {}, s.updates.map((u) => el('tr', {}, el('td', {}, CLASS_WORDS[u.class] ?? u.class), el('td', {}, u.statement),
-          el('td', {}, `${new URL(u.url).hostname} (a test address)`)))))));
-  }
-  return out;
-}
-
-function actionState(s) {
-  const out = [];
-  const drawn = drawAnswer(s.task, 'console');
-  if (drawn) out.push(...drawn.nodes);
-  const lines = s.task.result.limitations;
-  if (lines.length) out.push(el('h4', {}, "The report's own lines"), items(lines));
-  const gone = s.files_before.filter((f) => !s.files_after.includes(f));
-  const added = s.files_after.filter((f) => !s.files_before.includes(f));
-  const kept = s.files_after.filter((f) => s.files_before.includes(f));
-  out.push(el('div', { class: 'change-lists' },
-    el('div', {}, el('h4', {}, 'In the folder, changed'), gone.length || added.length
-      ? items([...gone.map((f) => `${f}: no longer there`), ...added.map((f) => `${f}: new`)]) : el('p', {}, 'Nothing.')),
-    el('div', {}, el('h4', {}, 'In the folder, remained'), items(kept))));
   return out;
 }
 
@@ -136,39 +173,112 @@ export async function startChange() {
   const root = $('change-replay');
   const [a, b] = await Promise.all([recording(root.dataset.a), recording(root.dataset.b)]);
   if (change) return change;
-  const cases = { correction: { states: a.states, at: 0 }, permission: { states: b.states, at: 0 } };
-  const view = $('change-view'), status = $('change-status');
-  const correct = $('change-correct'), withdraw = $('change-withdraw'), next = $('change-next'), back = $('change-back');
-  let current = 'correction';
+  const journeys = [$('journey-correction'), $('journey-permission')];
+  const phases = journeys.map((j) => [...j.querySelectorAll('.jphase')]);
+  const tabs = [$('jtab-correction'), $('jtab-permission')];
+  let j = 0, p = 2;
   function render() {
-    const c = cases[current];
-    const s = c.states[c.at];
-    const body = current === 'correction' ? journeyState(s) : actionState(s);
-    view.replaceChildren(el('article', { class: 'change-state', 'data-case': current, 'data-state': s.id },
-      el('p', { class: 'replay-label' }, a.label), el('h3', {}, s.what), ...body));
-    status.textContent = s.what;
-    correct.setAttribute('aria-pressed', String(current === 'correction' && c.at > 0));
-    withdraw.setAttribute('aria-pressed', String(current === 'permission' && c.at > 0));
-    next.hidden = !(current === 'correction' && c.at === 1);
-    back.disabled = c.at === 0;
+    journeys.forEach((node, k) => {
+      node.classList.toggle('on', k === j);
+      node.inert = k !== j;
+      phases[k].forEach((ph, n) => { ph.classList.toggle('on', n === (k === j ? p : 2)); ph.inert = !(k === j && n === p); });
+    });
+    tabs.forEach((t, k) => {
+      t.setAttribute('aria-selected', String(k === j));
+      t.tabIndex = k === j ? 0 : -1;
+      t.dataset.fill = String(k === j ? p + 1 : k < j && !reduce.matches ? 3 : 0);
+    });
   }
-  // the written-out text stays until a change is chosen: the swap follows the reader's own click, never a scroll
-  function shown() { view.hidden = false; $('change-text').hidden = true; }
-  correct.addEventListener('click', () => { current = 'correction'; cases.correction.at = 1; render(); shown(); });
-  withdraw.addEventListener('click', () => { current = 'permission'; cases.permission.at = 1; render(); shown(); });
-  // a button that hides or disables itself hands the keyboard focus on, so it is never dropped onto the page
-  next.addEventListener('click', () => { cases.correction.at = 2; render(); back.focus(); });
-  back.addEventListener('click', () => {
-    const c = cases[current];
-    if (c.at > 0) { c.at -= 1; render(); }
-    if (back.disabled) (current === 'correction' ? correct : withdraw).focus();
-    else if (!next.hidden) next.focus();
+  function show(journey, phase) { j = journey; p = phase; render(); }
+  const story = teller({
+    stage: $('change-stage'), button: $('change-pause'), zones: [$('change-view')],
+    step: () => {
+      if (p < 2) p += 1;
+      else if (j < journeys.length - 1) { j += 1; p = 0; }
+      else return 0;
+      render();
+      return j === journeys.length - 1 && p === 2 ? 0 : STAY[p];
+    },
+    restart: () => show(0, 0), finish: () => show(0, 2), first: () => STAY[p],
+    ended: () => { $('change-status').textContent = `Both journeys shown. ${phases[1][2].querySelector('.phase-what').textContent}`; },
   });
+  // the two journeys as tabs (WAI-ARIA tabs: arrows, Home, End); choosing one tells it from its start, or, with
+  // reduced motion, shows its end
+  function select(k, focus = false) {
+    show(k, reduce.matches ? 2 : 0);
+    if (focus) tabs[k].focus();
+    story.restartFrom();
+  }
+  tabs.forEach((t, k) => {
+    t.addEventListener('click', () => select(k));
+    t.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      select((to + tabs.length) % tabs.length, true);
+    });
+  });
+  // the written-out text and the dense lists belong to the details; with reduced motion the text stays in view
+  const text = $('change-text'), more = $('change-more');
+  if (!reduce.matches) { text.classList.add('in-tech'); more.before(text); }
+  more.replaceChildren(...formsInDetails(a, b));
+  root.querySelector('.jtabs').removeAttribute('data-pending');
   render();
-  $('change-controls').removeAttribute('data-pending');
-  change = { cases, get current() { return current; }, render };
+  change = { story, journeys, tabs, select, show, get at() { return { journey: j, phase: p }; }, get state() { return phases[j][p].dataset.state; } };
   return change;
 }
 
+// ---- Discover the rest: an item's screens step by themselves while it is in view ----
+const SCREEN_STAY = 5200;
+let rest = null;
+export function startRest() {
+  if (rest) return rest;
+  const button = $('rest-pause');
+  let paused = false;
+  const items = [...document.querySelectorAll('#rest-list .seq')].map((seq) => {
+    const media = seq.querySelector('.seq-media');
+    const frames = [...media.querySelectorAll('.seq-frame')];
+    const dots = [...media.querySelectorAll('.seq-dots i')];
+    return { seq, media, frames, dots, at: 0, timer: 0, inView: false, held: false };
+  }).filter((it) => it.frames.length > 1);
+  function show(it, k) {
+    it.at = k % it.frames.length;
+    it.frames.forEach((f, n) => { f.classList.toggle('on', n === it.at); f.inert = n !== it.at; });
+    it.dots.forEach((d, n) => d.classList.toggle('on', n === it.at));
+  }
+  function run(it) {
+    clearTimeout(it.timer); it.timer = 0;
+    if (paused || !it.inView || it.held || reduce.matches) return;
+    it.timer = setTimeout(() => { show(it, it.at + 1); run(it); }, SCREEN_STAY);
+  }
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) { const it = items.find((x) => x.media === e.target); it.inView = e.isIntersecting; run(it); }
+  }, { rootMargin: '-20% 0px -20% 0px' });
+  for (const it of items) {
+    it.media.classList.add('live');
+    it.media.querySelector('.seq-frames').classList.add('live');
+    show(it, 0);
+    it.media.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || (!e.movementX && !e.movementY) || it.held) return;
+      it.held = true; run(it);
+    });
+    it.media.addEventListener('pointerleave', () => { if (it.held) { it.held = false; run(it); } });
+    io.observe(it.media);
+  }
+  // with reduced motion every screen stands in view (site.css) and none is hidden from the keyboard or a reader
+  function still() { for (const it of items) { clearTimeout(it.timer); for (const f of it.frames) f.inert = false; } }
+  reduce.addEventListener?.('change', () => { if (reduce.matches) still(); else for (const it of items) { show(it, it.at); run(it); } });
+  if (reduce.matches) still();
+  button.addEventListener('click', () => {
+    paused = !paused;
+    button.dataset.state = paused ? 'play' : 'pause';
+    button.querySelector('.stage-pause-w').textContent = paused ? 'Play the screens' : 'Pause the screens';
+    for (const it of items) run(it);
+  });
+  button.removeAttribute('data-pending');
+  rest = { items, show, get paused() { return paused; } };
+  return rest;
+}
+
 // read by the site's browser tests
-window.__walk = { get work() { return work; }, get change() { return change; } };
+window.__walk = { get work() { return work; }, get change() { return change; }, get rest() { return rest; } };

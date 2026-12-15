@@ -111,13 +111,14 @@ workButton?.addEventListener('click', async (e) => {
   workSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   (await walkthrough()).startWork({ autoplay: true });
 });
-// scrolling into the walkthrough loads it; the recording plays by itself only when motion is allowed
+// scrolling into the walkthrough (or Discover the rest) loads it; each part tells itself once in view, only when
+// motion is allowed (walk.mjs)
 const nearWalk = new IntersectionObserver((es) => {
   if (!es.some((e) => e.isIntersecting)) return;
   nearWalk.disconnect();
-  walkthrough().then((m) => { m.startWork({ autoplay: !reduceQuery.matches }); m.startChange(); });
+  walkthrough().then((m) => { m.startWork(); m.startChange(); m.startRest(); });
 }, { rootMargin: '0px 0px -25% 0px' });
-for (const id of ['work', 'change']) { const s = document.getElementById(id); if (s) nearWalk.observe(s); }
+for (const id of ['work', 'change', 'rest']) { const s = document.getElementById(id); if (s) nearWalk.observe(s); }
 
 // ---- 1. meet: a short tour of real compositions, with a pause and a choice ----
 const MOMENTS = [
@@ -227,7 +228,7 @@ if (cycle) {
 const reveal = new IntersectionObserver((es) => {
   for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const el of document.querySelectorAll('.beyond > *, .action > *, .evolves > *, .experience > *, .begin .wrap > *')) {
+for (const el of document.querySelectorAll('.beyond > *, .action > *, .evolves > *, .rest .seq, .experience > *, .begin .wrap > *')) {
   el.classList.add('reveal');
   reveal.observe(el);
 }

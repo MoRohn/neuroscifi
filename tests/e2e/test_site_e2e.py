@@ -285,13 +285,21 @@ def test_site_404_page_renders_at_a_deep_address(new_page, site):
     assert page.problems == ["Failed to load resource: the server responded with a status of 404 (Not Found)"]
 
 
-# ---- the walkthrough (lane j2): recorded replays drawn by the product's own Presence and answer forms ----
+# ---- the walkthrough (lane j2; told by itself since lane s2): recorded replays drawn by the product's own Presence
+# and answer forms, and the screens of Discover the rest. No step buttons: each part plays while in view, holds while
+# pointed at or focused, and has one quiet control (Pause, Play, Replay); reduced motion shows the end, still.
 WALK_FILES = re.compile(r"/(walk\.mjs|app/presence\.mjs|app/answer-frame\.mjs|app/replays/[^/]+\.json)$")
+STEP_BUTTONS = ("#work-play", "#work-prev", "#work-next", "#change-correct", "#change-withdraw", "#change-next", "#change-back")
+LAST = 14                                           # the run's last reading: waiting for your answer
 
 
 def at_work(page):
     page.locator("#work").scroll_into_view_if_needed()
-    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change")
+    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change && window.__walk.rest")
+
+
+def into_view(page, selector):
+    page.evaluate("s => document.querySelector(s).scrollIntoView({behavior: 'instant', block: 'center'})", selector)
 
 
 def test_site_walkthrough_is_not_loaded_at_first_paint(new_page, site):
@@ -312,12 +320,16 @@ def test_site_walkthrough_is_not_loaded_at_first_paint(new_page, site):
 
 @pytest.mark.parametrize("width,height", [(1440, 900), (820, 1180), (390, 844)])
 def test_site_walkthrough_moves_nothing_when_it_loads(new_page, site, width, height):
-    # the figures' and the buttons' room is kept before the script arrives: a reader scrolling past sees no jump
+    # the figure's, the stage's and the controls' room is kept before the script arrives: a reader scrolling past
+    # sees no jump, nor while the parts tell themselves
     page = opened(new_page, site, width, height)
     heights = "() => ['work', 'change', 'meet', 'rest'].map(id => document.getElementById(id).getBoundingClientRect().height)"
     before = page.evaluate(heights)
     page.evaluate("document.getElementById('change').scrollIntoView({behavior: 'instant'})")
-    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change")
+    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change && window.__walk.rest")
+    page.wait_for_function("() => window.__walk.change.story.playing")
+    page.wait_for_timeout(4_200)                                       # the change arrives
+    assert page.evaluate("window.__walk.change.state") == "arrives"
     page.evaluate("document.getElementById('meet').scrollIntoView({behavior: 'instant'})")
     page.wait_for_function(f"() => {HERO} !== undefined")              # the figure below is built too
     page.wait_for_timeout(300)
@@ -328,15 +340,25 @@ def test_site_walkthrough_reads_whole_without_script(new_page, site):
     page = new_page(1440, 900, java_script_enabled=False)
     page.goto(site)
     expect(page.locator("#hero-img")).to_be_visible()
-    expect(page.locator("#work .signal-note")).to_be_visible()
     expect(page.locator("#work-steps li")).to_have_count(6)
-    expect(page.locator("#work-controls")).to_be_hidden()            # kept in place, out of sight and of the tab order
+    expect(page.locator("#work-yours")).to_be_visible()               # the decision is said, without motion
+    expect(page.locator("#work-pause")).to_be_hidden()                # kept in place, out of sight and of the tab order
     expect(page.locator("#work-presence img")).to_be_visible()        # the still stands in for the figure
-    expect(page.locator("#change-controls")).to_be_hidden()
+    expect(page.locator("#work .replay-label")).to_be_visible()
+    expect(page.locator("#work .signal-note")).to_be_attached()       # in the details: the picture stays still here
+    expect(page.locator("#change-stage")).to_be_hidden()              # the written-out text stands in for the stage
     expect(page.locator("#change-text del")).to_have_text("The Atlas report deadline is 14 March 2027.")
     expect(page.locator("#change-text ins")).to_have_text("The Atlas report deadline is 21 March 2027.")
     expect(page.locator("#change-text .replay-label")).to_have_count(2)
     expect(page.locator("#change-text")).to_contain_text("nothing was changed")
+    expect(page.locator("#change-text")).to_contain_text("(post6.example, a test address)")
+    for selector in STEP_BUTTONS:
+        expect(page.locator(selector)).to_have_count(0)
+    # every screen of Discover the rest stands in view, one under another, with its caption
+    for frame in page.locator("#rest .seq-frame").all():
+        expect(frame).to_be_visible()
+    assert page.locator("#rest .seq-frame").count() == 10
+    expect(page.locator("#rest-pause")).to_be_hidden()
     # the recordings and the guided page's example are real links
     for href in page.locator("#work a, #change a").evaluate_all("as => as.map(a => a.href)"):
         if href.startswith(site):
@@ -345,90 +367,198 @@ def test_site_walkthrough_reads_whole_without_script(new_page, site):
     expect(page.locator("#try")).to_contain_text("nsf check")
 
 
-def test_site_walkthrough_replay_steps_by_keyboard(new_page, site):
+def test_site_follow_one_decision_plays_by_itself_and_rests_on_your_decision(new_page, site):
     page = opened(new_page, site)
     at_work(page)
-    play = page.locator("#work-play")
-    expect(page.locator("#work-controls")).to_be_visible()
-    expect(play).to_have_attribute("aria-pressed", "true")            # it plays once it comes into view
-    page.wait_for_function("() => window.__walk.work.at >= 1")
-    play.focus()
-    page.keyboard.press("Enter")
-    expect(play).to_have_attribute("aria-pressed", "false")
-    expect(play).to_have_accessible_name("Play the recording")
-    page.keyboard.press("Tab")
-    expect(page.locator("#work-prev")).to_be_focused()
-    page.keyboard.press("Tab")
-    expect(page.locator("#work-next")).to_be_focused()
-    before = page.evaluate("window.__walk.work.at")
-    page.keyboard.press("Enter")
-    assert page.evaluate("window.__walk.work.at") == min(before + 1, 14)
-    for _ in range(16):
-        page.keyboard.press("Enter")
-        if page.evaluate("document.getElementById('work-next').disabled"):
-            break
-    assert page.evaluate("window.__walk.work.at") == 14               # the last reading: waiting for your answer
+    for selector in STEP_BUTTONS:
+        expect(page.locator(selector)).to_have_count(0)
+    expect(page.locator("#work .replay-label")).to_be_visible()
+    expect(page.locator("#work .replay-label")).to_have_text("Recorded replay (simulated: stand-in model)")
+    page.wait_for_function("() => window.__walk.work.playing")        # in view: it plays, nobody pressed anything
+    page.wait_for_function("() => window.__walk.work.at >= 2", timeout=6_000)
+    expect(page.locator("#work-steps li[aria-current='step']")).to_have_count(1)
+    expect(page.locator("#work-steps li[data-at='done']").first).to_be_attached()   # the stages already passed recede
+    expect(page.locator("#work-status")).to_have_text("")              # nothing is announced while it plays
+    page.wait_for_function(f"() => window.__walk.work.at === {LAST} && !window.__walk.work.playing", timeout=25_000)
     expect(page.locator("#work-steps li[aria-current='step']")).to_contain_text("Waiting for your answer")
+    expect(page.locator("#work-steps li[data-at='done']")).to_have_count(5)
+    expect(page.locator("#work-yours")).to_be_visible()
+    expect(page.locator("#work-pause")).to_have_accessible_name("Replay")
+    expect(page.locator("#work-status")).to_have_text(re.compile(r"^The recording has ended: Waiting for your answer"))
     assert page.evaluate("window.__walk.work.presence.server.primary.concept") == "asking"
-    drawn = page.evaluate("[...document.querySelectorAll('#work-presence svg path')].length")
-    assert drawn > 0
-    page.locator("#work-prev").focus()
-    page.keyboard.press("Space")
-    assert page.evaluate("window.__walk.work.at") == 13
+    assert page.evaluate("[...document.querySelectorAll('#work-presence svg path')].length") > 0
+    page.wait_for_timeout(1_500)
+    assert page.evaluate("window.__walk.work.at") == LAST               # it rests on the end, never snaps back
+    page.locator("#work-pause").focus()
+    page.keyboard.press("Enter")                                       # Replay: from the start, by itself again
+    page.wait_for_function("() => window.__walk.work.at < 3 && window.__walk.work.playing")
+    expect(page.locator("#work-pause")).to_be_focused()                # the focus stays where it was
+    expect(page.locator("#work-pause")).to_have_accessible_name("Pause")
     assert page.problems == []
 
 
-def test_site_walkthrough_change_has_a_previous_state(new_page, site):
+def test_site_follow_one_decision_pauses_by_its_control_by_focus_and_out_of_view(new_page, site):
     page = opened(new_page, site)
-    page.locator("#change").scroll_into_view_if_needed()
-    page.wait_for_function("() => window.__walk && window.__walk.change")
-    view = page.locator("#change-view article")
-    expect(page.locator("#change-controls")).to_be_visible()
-    expect(page.locator("#change-text")).to_be_visible()             # until a change is chosen
-    expect(page.locator("#change-view")).to_be_hidden()
-    page.locator("#change-correct").focus()
+    at_work(page)
+    page.wait_for_function("() => window.__walk.work.at >= 1")
+    pause = page.locator("#work-pause")
+    pause.focus()                                                      # the control itself never holds the replay
+    assert page.evaluate("window.__walk.work.story.held") is False
     page.keyboard.press("Enter")
-    expect(page.locator("#change-text")).to_be_hidden()
-    expect(view).to_have_attribute("data-state", "arrives")
-    expect(view.locator(".answerframe")).to_be_visible()             # the product's revision form
-    expect(page.locator("#change-correct")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#change-status")).to_have_text(re.compile("Ten dated updates arrive"))
-    page.locator("#change-next").focus()
-    page.keyboard.press("Enter")
-    expect(view).to_have_attribute("data-state", "accepted")
-    expect(view).to_contain_text("The Atlas report deadline is 21 March 2027.")
-    expect(page.locator("#change-back")).to_be_focused()              # the hidden button handed its focus on
-    page.keyboard.press("Enter")                                      # Previous state: one step back
-    expect(view).to_have_attribute("data-state", "arrives")
-    expect(page.locator("#change-next")).to_be_focused()
-    page.locator("#change-back").click()
-    expect(view).to_have_attribute("data-state", "left")              # as you left it
-    expect(view).to_contain_text("What your Neuro agent holds")
-    page.locator("#change-withdraw").click()
-    expect(view).to_have_attribute("data-state", "withdrawn")
-    expect(view).to_contain_text("Not done")
-    expect(view).to_contain_text("notes.txt")
-    page.locator("#change-back").click()
-    expect(view).to_have_attribute("data-state", "permitted")
-    expect(view).to_contain_text("Checked")
-    expect(page.locator("#change-back")).to_be_disabled()
-    expect(page.locator("#change-withdraw")).to_be_focused()
-    assert page.locator("#change-view a[href*='.example']").count() == 0   # test addresses are words, not links
+    expect(pause).to_have_accessible_name("Play")
+    at = page.evaluate("window.__walk.work.at")
+    page.wait_for_timeout(3_000)
+    assert page.evaluate("window.__walk.work.at") == at and page.evaluate("window.__walk.work.playing") is False
+    page.keyboard.press("Space")
+    expect(pause).to_have_accessible_name("Pause")
+    page.wait_for_function("() => window.__walk.work.playing")
+    # the focus in the figure holds it, and leaving lets it go on
+    page.locator("#work-presence .pc-toggle").focus()
+    assert page.evaluate("window.__walk.work.story.held") is True and page.evaluate("window.__walk.work.playing") is False
+    pause.focus()
+    page.wait_for_function("() => window.__walk.work.playing")
+    # out of view it waits where it was
+    page.evaluate("document.getElementById('begin').scrollIntoView({behavior: 'instant'})")
+    page.wait_for_function("() => !window.__walk.work.playing")
+    at = page.evaluate("window.__walk.work.at")
+    page.wait_for_timeout(2_500)
+    assert page.evaluate("window.__walk.work.at") == at
     assert page.problems == []
 
 
-def test_site_walkthrough_under_reduced_motion_plays_nothing_by_itself(new_page, site):
+def test_site_change_one_fact_tells_both_journeys_by_itself(new_page, site):
+    page = opened(new_page, site)
+    into_view(page, "#change-stage")
+    page.wait_for_function("() => window.__walk && window.__walk.change && window.__walk.change.story.playing")
+    for selector in STEP_BUTTONS:
+        expect(page.locator(selector)).to_have_count(0)
+    expect(page.locator("#change-stage .replay-label")).to_be_visible()
+    shown = page.locator("#change-view .jphase.on").filter(visible=True)
+    seen = []
+    for _ in range(300):                                               # every state, in order, nobody pressing anything
+        state = page.evaluate("window.__walk.change.state")
+        if not seen or seen[-1] != state:
+            seen.append(state)
+            expect(shown).to_have_count(1)
+            expect(page.locator(f"#change-view .jphase[data-state='{state}']")).to_be_visible()
+            expect(page.locator("#change-status")).to_have_text("" if len(seen) < 6 else re.compile("Both journeys shown"))
+        if page.evaluate("window.__walk.change.story.done"):
+            break
+        page.wait_for_timeout(100)
+    assert seen == ["left", "arrives", "accepted", "permitted", "withdrawn", "withdrawn-after"], seen
+    expect(page.locator("#jtab-permission")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#change-pause")).to_have_accessible_name("Replay")
+    view = page.locator("#change-view .jphase.on").filter(visible=True)
+    expect(view).to_contain_text("could not finish the task")
+    expect(view.locator(".file[data-mark='remained']")).to_have_count(3)   # what remained, left in place and quiet
+    expect(view.locator("del code")).to_have_text("~/workspace")            # what changed: the permission
+    expect(page.locator("#change-status")).to_have_text(re.compile("Both journeys shown"))
+    # the details hold the written-out text, the classed updates and the product's own answer forms
+    expect(page.locator("#change-text")).to_be_hidden()
+    page.locator("#change-tech > summary").click()
+    expect(page.locator("#change-tech #change-text")).to_be_visible()
+    expect(page.locator("#change-tech .change-updates tbody tr")).to_have_count(10)
+    expect(page.locator("#change-tech .answerframe").first).to_be_visible()
+    assert page.locator("#change-tech a[href*='.example']").count() == 0   # test addresses are words, not links
+    assert page.problems == []
+
+
+def test_site_change_one_fact_journeys_are_tabs_by_keyboard(new_page, site):
+    page = opened(new_page, site)
+    into_view(page, "#change-stage")
+    page.wait_for_function("() => window.__walk && window.__walk.change && window.__walk.change.story.playing")
+    first, second = page.locator("#jtab-correction"), page.locator("#jtab-permission")
+    expect(page.locator(".jtabs")).to_be_visible()
+    first.focus()
+    page.keyboard.press("ArrowRight")
+    expect(second).to_be_focused()
+    expect(second).to_have_attribute("aria-selected", "true")
+    expect(second).to_have_attribute("tabindex", "0")
+    expect(first).to_have_attribute("tabindex", "-1")
+    expect(page.locator("#journey-permission")).to_be_visible()
+    assert page.evaluate("window.__walk.change.state") == "permitted"    # told from its start
+    page.wait_for_function("() => window.__walk.change.story.playing")   # and it goes on by itself
+    page.keyboard.press("ArrowRight")                                    # wraps to the first
+    expect(first).to_be_focused()
+    assert page.evaluate("window.__walk.change.state") == "left"
+    page.keyboard.press("End")
+    expect(second).to_be_focused()
+    page.keyboard.press("Home")
+    expect(first).to_be_focused()
+    expect(page.locator("#journey-correction")).to_be_visible()
+    expect(page.locator("#journey-permission")).to_be_hidden()
+    assert page.problems == []
+
+
+def test_site_walkthrough_under_reduced_motion_shows_the_end_still(new_page, site):
     page = opened(new_page, site, reduced_motion="reduce")
     page.locator("#hero-work").click()
     page.wait_for_function("() => location.hash === '#work'")
-    page.wait_for_function("() => window.__walk && window.__walk.work")
+    page.wait_for_function("() => window.__walk && window.__walk.work && window.__walk.change && window.__walk.rest")
     page.wait_for_timeout(2_500)
     state = page.evaluate("({signal: window.__site.signal, at: window.__walk.work.at, playing: window.__walk.work.playing})")
-    assert state == {"signal": None, "at": 0, "playing": False}, state
-    expect(page.locator("#work-play")).to_have_attribute("aria-pressed", "false")
+    assert state == {"signal": None, "at": LAST, "playing": False}, state   # the end at once, and nothing moves
     expect(page.locator("#hero")).to_have_class(re.compile(r"\bgl-still\b"))
-    page.locator("#work-next").click()
-    assert page.evaluate("window.__walk.work.at") == 1                 # a stepper, at the reader's pace
+    expect(page.locator("#work-steps li[aria-current='step']")).to_contain_text("Waiting for your answer")
+    expect(page.locator("#work-yours")).to_be_visible()
+    expect(page.locator("#work-pause")).to_have_accessible_name("Replay")
+    expect(page.locator("#work-status")).to_have_text("")              # nothing played, nothing to announce
+    into_view(page, "#change-stage")
+    page.wait_for_timeout(2_000)
+    assert page.evaluate("window.__walk.change.state") == "accepted"    # the correction's end, still
+    assert page.evaluate("window.__walk.change.story.playing") is False
+    expect(page.locator("#change-text")).to_be_visible()                # and the written-out text in view
+    page.locator("#jtab-permission").click()
+    assert page.evaluate("window.__walk.change.state") == "withdrawn-after"
+    page.wait_for_timeout(6_000)                                       # longer than any moment's stay
+    assert page.evaluate("window.__walk.change.state") == "withdrawn-after"
+    expect(page.locator("#change-pause")).to_have_accessible_name("Replay")
+    # Discover the rest: every screen stands in view, none steps by itself, and there is nothing to pause
+    into_view(page, "#seq-outputs")
+    for frame in page.locator("#rest .seq-frame").all():
+        expect(frame).to_be_visible()
+    expect(page.locator("#rest-pause")).to_be_hidden()
+    assert page.problems == []
+
+
+def test_site_rest_screens_step_by_themselves_and_pause(new_page, site):
+    page = opened(new_page, site)
+    into_view(page, "#seq-outputs")
+    page.wait_for_function("() => window.__walk && window.__walk.rest")
+    item = "window.__walk.rest.items.find(i => i.seq.id === 'seq-outputs')"
+    expect(page.locator("#seq-outputs .seq-frame.on")).to_be_visible()
+    expect(page.locator("#seq-outputs .seq-frame").filter(visible=True)).to_have_count(1)   # one screen in one frame
+    page.wait_for_function(f"() => {item}.at === 1", timeout=8_000)
+    expect(page.locator("#seq-outputs .seq-frame.on figcaption")).to_contain_text("A chart it made")
+    expect(page.locator("#seq-outputs .seq-dots i.on")).to_have_count(1)
+    pause = page.locator("#rest-pause")
+    expect(pause).to_have_accessible_name("Pause the screens")
+    pause.click()
+    expect(pause).to_have_accessible_name("Play the screens")
+    into_view(page, "#seq-outputs")
+    page.wait_for_timeout(6_000)                                       # longer than one screen's stay
+    assert page.evaluate(f"{item}.at") == 1
+    pause.click()
+    into_view(page, "#seq-outputs")
+    page.wait_for_function(f"() => {item}.at === 2", timeout=8_000)
+    # every image of the section is still a lazy one, and a single-screen item has no bars
+    assert page.locator("#rest img:not([loading='lazy'])").count() == 0
+    expect(page.locator("#seq-learning .seq-dots")).to_have_count(0)
+    assert page.problems == []
+
+
+@pytest.mark.parametrize("width,text", [(320, "100%"), (640, "200%")], ids=["320", "640-at-200-percent-text"])
+def test_site_walkthrough_has_no_horizontal_scroll(new_page, site, width, text):
+    page = opened(new_page, site, width, 800)
+    page.evaluate("t => { document.documentElement.style.fontSize = t; }", text)
+    at_work(page)
+    for selector in ("#work-stage", "#change-stage", "#seq-outputs", "#seq-action"):
+        into_view(page, selector)
+        page.wait_for_timeout(200)
+        assert page.evaluate("document.documentElement.scrollWidth") <= width, selector
+        wide = page.evaluate("""s => [...document.querySelectorAll(s + ' *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+            .map(e => e.className || e.tagName).slice(0, 5)""", selector)
+        assert wide == [], (selector, wide)
     assert page.problems == []
 
 
@@ -437,7 +567,8 @@ def test_site_see_neuro_at_work_sends_a_signal_along_a_strand(software_gl, site)
     page = gl_page(software_gl, site + "?gl=software")
     try:
         page.wait_for_function("() => document.getElementById('hero').classList.contains('gl-on')", timeout=15_000)
-        expect(page.locator("#work .signal-note")).to_be_hidden()      # the signal itself is shown, not described
+        # the signal itself is shown, not described: the note in the details is not drawn even when they are open
+        assert page.locator("#work .signal-note").evaluate("e => getComputedStyle(e).display") == "none"
         page.evaluate("window.__seen = []; setInterval(() => window.__seen.push(...window.__site.heroGl.state.bursts"
                       ".filter(b => b.s === .25).map(b => b.x)), 50)")
         page.locator("#hero-work").click()
@@ -456,7 +587,8 @@ def test_site_without_webgl_see_neuro_at_work_is_a_plain_link(software_gl, site)
     page = gl_page(software_gl, site)
     try:
         expect(page.locator("#hero")).to_have_class(re.compile(r"\bgl-off\b"))
-        expect(page.locator("#work .signal-note")).to_be_visible()     # the caption stands in for the signal
+        page.locator("#work .tech > summary").click()
+        expect(page.locator("#work .signal-note")).to_be_visible()     # the details' note stands in for the signal
         page.locator("#hero-work").click()
         page.wait_for_function("() => location.hash === '#work' && window.__walk && window.__walk.work")
         assert page.evaluate("window.__site.signal") is None
@@ -469,11 +601,17 @@ def test_site_without_webgl_see_neuro_at_work_is_a_plain_link(software_gl, site)
 def test_site_walkthrough_states_have_no_serious_axe_violations(new_page, site, scheme):
     page = opened(new_page, site, 390, 844, color_scheme=scheme, bypass_csp=True, reduced_motion="reduce")
     at_work(page)
-    page.locator("#change-correct").click()
-    page.locator("#change-next").click()
-    page.locator("#work-next").click()
-    page.wait_for_timeout(300)
-    assert serious_axe_violations(page) == []
-    page.locator("#change-withdraw").click()
+    assert serious_axe_violations(page) == []                          # the ends, still: work, the correction, rest
+    page.locator("#jtab-permission").click()
+    page.locator("#change-tech > summary").click()
     assert serious_axe_violations(page) == []
 
+
+def test_site_walkthrough_in_motion_has_no_serious_axe_violations(new_page, site):
+    page = opened(new_page, site, 1440, 900, bypass_csp=True)
+    into_view(page, "#change-stage")
+    page.wait_for_function("() => window.__walk && window.__walk.change && window.__walk.change.state === 'arrives'", timeout=8_000)
+    page.locator("#change-pause").click()                              # held on the arrival, its fade-in done
+    page.wait_for_timeout(1_200)
+    assert page.evaluate("window.__walk.change.state") == "arrives"
+    assert serious_axe_violations(page) == []
