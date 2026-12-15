@@ -11083,14 +11083,18 @@ on the Voice page. Every section of a report stood open.
 3. **In a voice turn the bubble shows exactly what is spoken**, sentence by sentence as each starts playing.
 4. **What you say is shown while you speak**: provisional text about every 0.5 s while the sentence is under 8 s
    long, then about every 1 s, in grey until it is final.
-5. **Pocket no longer opens the report by itself** after a Send. The bubble's reply and its "Full report" open it.
-6. **The spoken closing sentence is "More is on screen."**
+5. **Pocket no longer opens the report by itself** after a Send. The bubble's "Full report", behind its icon, opens it.
+6. **The spoken closing sentence is "More is on screen."**, said only for an answer about a research task, whose
+   report the bubble unfolds; a voice reply about no task never says it.
 
 One bubble above the ask field and under the entity, the same on the console and Pocket, typed or spoken: your words,
 your Neuro agent's short reply, the serious cautions, and one small icon that unfolds sources, checks, steps, the
 earlier turns of this session and the full report. Each new answer starts folded. Nothing of it is saved. The line
-under the entity hides while the bubble holds a turn, so nothing is said twice. A page opened or reloaded while a
-question asked from it still runs follows that question again.
+under the entity hides while the bubble holds a turn, so nothing is said twice. A spoken reply names its research
+task (the `spoken` event's `task`), and the page hands that task's finished report to the bubble as for a typed
+question, so a voice answer has its serious cautions in words and its fold. On the console a page opened or reloaded
+while a question asked from it still runs follows that question again; Pocket keeps no pairing across a reload, so it
+cannot. Unpairing, or a revoked pairing, empties the bubble.
 
 ## Consequences
 

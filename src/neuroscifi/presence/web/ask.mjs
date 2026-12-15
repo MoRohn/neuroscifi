@@ -35,6 +35,7 @@
 //           askDiscloseRow); the same id twice in one mount, or an id already in the document, throws
 //   ask.render(vm)  ask.setAvailability({ send, reason, online })  ask.value  ask.busy  ask.focus()
 //   ask.clear()  ask.setDraft(text)  ask.send(text, extra)  ask.fit()  ask.rest(vm)  ask.dispose()  ask.slots.{voice, more}
+//   ask.heard(e)  ask.spoken(e)  ask.answer(e)  ask.bind(e)  ask.resetBubble()  ask.reading(id): the conversation bubble (bubble.mjs's head)
 //   ask.send(text, extra): the page's own question (the console's "Research this on the web now"), sent as a Send of
 //           that text with `extra` given to onSubmit; the field keeps the person's draft
 //
@@ -316,7 +317,22 @@ export function mountAsk(root, options = {}) {
   // person's typing would otherwise leave the line empty; null while none waits
   let resting = null;
   let contextText = '', contextActive = false;   // ask.setContext (V1 K3)
-  let bubble = B.start(), turnSeq = 0;           // the conversation bubble (bubble.mjs); the turn drawn last
+  let bubble = B.start(), turnSeq = 0;
+  // the task whose report the page shows (ask.reading()): the turn of that task is not repeated beside it; with another
+  // task's report open the turn is folded and small
+  let readingId = null;
+  const turnTask = () => { const t = B.view(bubble).turn; return t ? t.taskId : null; };
+  // quiet once its answer is there (the report shows it); while the task runs the turn keeps its row and details
+  const readingOwn = () => { const t = B.view(bubble).turn; return Boolean(readingId) && Boolean(t) && t.taskId === readingId && Boolean(t.response); };
+  const readingOther = () => Boolean(readingId) && turnTask() !== readingId && form.getAttribute('data-turn') !== null;
+  // marked at once (fit() keeps the marks when it measures): small while another task's report is open
+  let small = false;
+  function markSmall() {
+    const now = readingOther();
+    if (now) { form.setAttribute('data-compact', ''); form.setAttribute('data-short', ''); }
+    else if (small) { form.removeAttribute('data-compact'); form.removeAttribute('data-short'); }
+    small = now;
+  }           // the conversation bubble (bubble.mjs); the turn drawn last
 
   const draftNow = () => fromDraft(field.value, limits, { app });
 
@@ -333,6 +349,11 @@ export function mountAsk(root, options = {}) {
   }
 
   function sync() {
+    // the turn's own report open: no fold beside it, unless a question to the person (an approval) needs its details
+    if (readingOwn() && !(shownVm.from === 'task' && shownVm.state === 'awaiting_approval')) {
+      if (toggle.getAttribute('aria-expanded') === 'true') { toggle.setAttribute('aria-expanded', 'false'); details.hidden = true; }
+      toggle.hidden = true;
+    }
     const draft = draftNow();
     // what the request allows (a draft model's controls are about its own text: the live draft decides those)
     const c = shownVm.from === 'draft' ? draft.controls : shownVm.controls;
@@ -393,11 +414,12 @@ export function mountAsk(root, options = {}) {
       form.removeAttribute('data-tight');
       compact = form.getBoundingClientRect().height > COMPACT_SHARE * tall;
     }
-    if (compact) form.setAttribute('data-compact', '');
+    // another task's report open: the turn is one small row and its serious cautions, the report stays free
+    if (compact || small) form.setAttribute('data-compact', '');
     else form.removeAttribute('data-compact');
     // a really short screen: still past the share in one row, the person's words give way too (data-short)
     form.removeAttribute('data-short');
-    if (compact && !you.hidden && form.getBoundingClientRect().height > COMPACT_SHARE * tall) form.setAttribute('data-short', '');
+    if (small || (compact && !you.hidden && form.getBoundingClientRect().height > COMPACT_SHARE * tall)) form.setAttribute('data-short', '');
     fitRow();
     // the details' focused control is never under the sticky actions, however many rows they take (minor 2)
     if (inner.style && typeof inner.style.setProperty === 'function' && typeof actions.getBoundingClientRect === 'function') {
@@ -406,15 +428,15 @@ export function mountAsk(root, options = {}) {
       else inner.style.removeProperty('scroll-padding-block-end');
     }
     const lim = typeof options.top === 'function' ? options.top() : null;
-    const edge = (k) => { const v = typeof lim === 'number' ? lim : lim && typeof lim === 'object' ? lim[k] : null;
+    const limitOf = (k) => { const v = typeof lim === 'number' ? lim : lim && typeof lim === 'object' ? lim[k] : null;
       return typeof v === 'number' && Number.isFinite(v) ? v : null; };
-    const fieldTop = edge('field');
+    const fieldTop = limitOf('field');
     // the bubble never covers the entity's figure: no higher than the field's edge while it shows a turn and a task's or
     // a draft's line; a question to the person (an approval) and a Send's own message (a refusal with its box, an
     // error) keep the room up to top().state (M3)
     const held = form.getAttribute('data-turn') !== null && ['task', 'draft'].includes(shownVm.from)
       && shownVm.state !== 'awaiting_approval' && !refusalOpen();
-    const stateTop = held && fieldTop !== null && edge('state') !== null ? Math.max(edge('state'), fieldTop) : edge('state');
+    const stateTop = held && fieldTop !== null && limitOf('state') !== null ? Math.max(limitOf('state'), fieldTop) : limitOf('state');
     const px = (v) => parseFloat(v) || 0;
     const under = -px(win.getComputedStyle(foot).marginBottom);   // the part of the state behind the pill's corners
     if (stateTop === null) foot.style.removeProperty('max-block-size');
@@ -696,26 +718,33 @@ export function mountAsk(root, options = {}) {
         if (inside) toggle.focus();
       }
     }
-    turnBox.hidden = !t;
+    // the turn's own report open on the page: its words, reply and cautions are there; another task's cautions stay
+    const own = readingOwn();
+    turnBox.hidden = (!t || own) && !v.late.length;
     if (t) form.setAttribute('data-turn', String(t.seq)); else form.removeAttribute('data-turn');
+    markSmall();
     you.textContent = t && t.you ? t.you.text : '';
-    you.hidden = !(t && t.you);
+    you.hidden = !(t && t.you) || own;
     if (t && t.you && t.you.provisional) you.setAttribute('data-provisional', ''); else you.removeAttribute('data-provisional');
     reply.textContent = t && t.reply ? t.reply.text : '';
-    reply.hidden = !(t && t.reply);
+    reply.hidden = !(t && t.reply) || own;
     reply.setAttribute('data-tone', t && t.reply ? t.reply.tone : 'normal');
-    kept.replaceChildren(...(t ? t.severe : []).map((text) => { const li = el('li', 'ask-kept-item'); li.textContent = text; return li; }));
+    // the serious cautions in words: the turn's, then those of late answers to earlier questions (never folded)
+    kept.replaceChildren(...[...(t && !own ? t.severe : []), ...lateLines(v)].map((text) => { const li = el('li', 'ask-kept-item'); li.textContent = text; return li; }));
     kept.hidden = !kept.childNodes.length;
     const open = t && t.taskId && typeof options.openReport === 'function' ? (part) => call('openReport', t.taskId, part) : null;
     drawDisclosures(t ? t.response : null, foldAnswer, { h, open, omit: ['full'] });
     if (open) {
-      const b = h('button', { type: 'button', class: 'answerdisclosure', 'data-disclosure': 'full', text: B.WORDS.full, onclick: () => open('full') });
+      const b = h('button', { type: 'button', class: 'answerdisclosure', 'data-disclosure': 'full', text: B.WORDS.full, onclick: () => { openDetails(false, false); open('full'); } });
       foldFull.replaceChildren(b);
     } else foldFull.replaceChildren();
     foldFull.hidden = !open;
     // the fold button at the right end of the reply's first line while a reply shows, else on the line's row
+    // moving the button would take the focus from it: it is given back
+    const focused = doc.activeElement === toggle;
     if (t && t.reply) { if (toggle.parentNode !== replyRow) replyRow.append(toggle); }
     else if (toggle.parentNode !== inner) inner.replaceChildren(context, turnBox, status, progress, toggle, details, actions, count, ...(row ? [row] : []));
+    if (focused && doc.activeElement !== toggle) toggle.focus();
     const items = v.earlier.map((e) => {
       const li = el('li', 'ask-earlier-item');
       const q = el('p', 'ask-earlier-q');
@@ -726,7 +755,7 @@ export function mountAsk(root, options = {}) {
       if (e.taskId && typeof options.openReport === 'function') {
         const b = el('button', 'ask-earlier-open', { type: 'button', 'aria-label': B.WORDS.openNamed(e.question) });
         b.textContent = B.WORDS.open;
-        b.addEventListener('click', () => call('openReport', e.taskId, 'full'));
+        b.addEventListener('click', () => { openDetails(false, false); call('openReport', e.taskId, 'full'); });
         li.append(b);
       }
       return li;
@@ -753,16 +782,42 @@ export function mountAsk(root, options = {}) {
     return node;
   }
   // a change of the bubble: its turn, the fold and the line drawn again
-  function bubbleChanged(next, sayIt = false) {
+  const lateLines = (v) => v.late.flatMap((e) => e.severe.map((w) => B.WORDS.late(e.question, w)));
+  // what the bubble has announced: the turn's reply (its seq and words) and each serious caution (its task and words)
+  let saidTurn = '', saidLate = new Set();
+  function bubbleChanged(next) {
     if (disposed || next === bubble) return;
-    const was = B.view(bubble).turn;
     bubble = next;
     drawTurn();
     drawThread(shownVm.thread);
     sync();
-    const t = B.view(bubble).turn;
-    // a typed answer's reply is announced once, whole; the person's words and a spoken reply never are
-    if (sayIt && t && t.reply && !t.reply.voice && !(was && was.seq === t.seq && was.reply && was.reply.text === t.reply.text)) announce(t.reply.text);
+    // announced once: a typed reply followed by its serious cautions; in a voice turn (the reply is spoken) its serious
+    // cautions alone; then the serious cautions of a late answer to an earlier question. The person's words never.
+    const v = B.view(bubble), t = v.turn;
+    const parts = [];
+    const fresh = (taskId, w) => { const k = JSON.stringify([taskId, w]); if (saidLate.has(k)) return false; saidLate.add(k); return true; };
+    if (t && t.response) {
+      const severe = t.severe.filter((w) => fresh(t.taskId, w));
+      const reply = t.reply && !t.reply.voice && saidTurn !== JSON.stringify([t.seq, t.reply.text]) ? t.reply.text : '';
+      if (reply) saidTurn = JSON.stringify([t.seq, reply]);
+      parts.push(...[reply, ...severe].filter(Boolean));
+    }
+    for (const e of v.late) for (const w of e.severe) if (fresh(e.taskId, w)) parts.push(B.WORDS.late(e.question, w));
+    if (parts.length) announce(parts.join(' '));
+  }
+  // the bubble emptied (unpairing): drawn again, its announcement and the Cancel hold ended
+  function resetBubble() {
+    if (disposed) return;
+    bubble = B.start();
+    readingId = null;
+    turnSeq = 0; saidTurn = ''; saidLate = new Set();
+    if (timer && typeof win.clearTimeout === 'function') win.clearTimeout(timer);
+    timer = 0; pendingSay = null;
+    endHold(); cancelling = null; keptFor = null;
+    if (toggle.getAttribute('aria-expanded') === 'true') { toggle.setAttribute('aria-expanded', 'false'); details.hidden = true; }
+    drawTurn();
+    drawThread(shownVm.thread);
+    sync();
   }
   function openDetails(open, focus = true) {
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1090,7 +1145,20 @@ export function mountAsk(root, options = {}) {
     // the conversation bubble (bubble.mjs): the person's words, a spoken sentence, a finished answer
     heard(event) { bubbleChanged(B.heard(bubble, event)); },
     spoken(event) { bubbleChanged(B.spoken(bubble, event)); },
-    answer(event) { bubbleChanged(B.answer(bubble, event), true); },
+    answer(event) { bubbleChanged(B.answer(bubble, event)); },
+    bind(event) { bubbleChanged(B.bind(bubble, event)); },
+    // the report the page shows now (its task id), or null: see the head of bubble.mjs
+    reading(taskId) {
+      const id = typeof taskId === 'string' && taskId ? taskId : null;
+      if (disposed || id === readingId) return;
+      readingId = id;
+      if (toggle.getAttribute('aria-expanded') === 'true') { toggle.setAttribute('aria-expanded', 'false'); details.hidden = true; nameToggle(); }
+      drawTurn();
+      drawThread(shownVm.thread);
+      sync();
+      fit();
+    },
+    resetBubble,
     // the active project beside the line (V1 K3): `text` its words (ask-state projectLine), `active` whether a project
     // is active (then it shows even while the line is empty)
     setContext(text, active = false) {

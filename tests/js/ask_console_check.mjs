@@ -533,4 +533,27 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   await tick(); await tick();
   eq([d.calls.go, d.calls.open], [['research'], ['a1b2c3']], '"Full report": Research with that report');
 }
+{
+  // a voice turn about a research task (voice-client.mjs "spoken" task): its finished report reaches the bubble as a
+  // typed question's does, read once; the typed question the line follows stays the line's (ADR-149)
+  const REPORT = { question: 'How long is the Varnel River?', answer: [], sources: [] };
+  const c = console_({ get: row({ id: 'v1', status: 'completed', objective: 'How long is the Varnel River?', result: REPORT }) });
+  await c.send('Is numpy 2.5.5 secure?');
+  c.talk.o.onHeard({ utterance: 'u1', text: 'How long is the Varnel River', final: true });
+  c.talk.o.onSpoken({ turn: 't1', n: 0, text: 'It is 412 km long.', task: 'v1' });
+  await tick(); await tick();
+  const gets = c.calls.api.filter(([m, p]) => m === 'GET' && p === '/api/web/tasks/v1');
+  eq(gets.length, 1, 'the voice turn\'s task is read at its first sentence');
+  c.talk.o.onSpoken({ turn: 't1', n: 1, text: 'More is on screen.', task: 'v1' });
+  c.talk.o.onSpoken({ turn: 't2', n: 0, text: 'Again.', task: 'v1' });
+  await tick(); await tick();
+  eq(c.calls.api.filter(([m, p]) => m === 'GET' && p === '/api/web/tasks/v1').length, 1, 'answered once: not read again');
+  eq(c.box.focused(), 'a1b2c3', 'the typed question stays the line\'s focus task');
+  const full = all(c.bar).find((n) => n.getAttribute('data-disclosure') === 'full');
+  ok(Boolean(full), 'the voice answer has its fold, ending with "Full report"');
+  const d = console_();
+  d.talk.o.onSpoken({ turn: 't3', n: 0, text: 'Hello.', task: null });
+  await tick();
+  eq(d.calls.api.filter(([m]) => m === 'GET').length, 0, 'a reply about no task reads nothing');
+}
 console.log(`ask console check ok (${checks} checks)`);

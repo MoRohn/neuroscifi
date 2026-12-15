@@ -19,8 +19,9 @@
 //            consecutive readings agreed on (local agreement: they stay), `text` all of it. The final text replaces
 //            everything (settled = text). An utterance cancelled (mic off), refused or dropped (too short, noise,
 //            recognition failed) that showed words is withdrawn once: text "" and final true.
-//   "spoken" {turn, n, text, at, duration}: sentence n of a spoken reply, when its audio starts (at: performance.now()
-//            ms; duration: ms). None for a sentence stopped before it began.
+//   "spoken" {turn, n, text, at, duration, task}: sentence n of a spoken reply, when its audio starts (at:
+//            performance.now() ms; duration: ms; task: the id of the research task the reply is about, or null).
+//            None for a sentence stopped before it began.
 
 import { VAD, vadStep } from "./vad.mjs";
 
@@ -717,7 +718,7 @@ export class VoiceClient extends EventTarget {
       if (m) m.reply_event = rec.reply_event;
       if (e.reply.confirm) { this.pending = e.reply.confirm; this._report(); }
       this.emit("reply", e.reply);
-      if (e.turn && this.mode === "voice_text" && !this.outputMuted) this._play(e.turn, m, rec);
+      if (e.turn && this.mode === "voice_text" && !this.outputMuted) this._play(e.turn, m, rec, e.reply.task_id);
     } else if (e.type === "mode") { this._applyMode(e.mode); }
     else if (e.type === "stop_speaking") { this.stopSpeaking("stop"); }
     else if (e.type === "confirm") { this.pending = e.confirm; this._report(); }
@@ -729,7 +730,7 @@ export class VoiceClient extends EventTarget {
   }
 
   // ---- playback ---------------------------------------------------------------------------------------------------------
-  async _play(turn, metric, rec) {
+  async _play(turn, metric, rec, task = null) {
     const ctx = this._ensureContext();
     await ctx.resume().catch(() => {});
     this.stopSpeaking("superseded");
@@ -762,7 +763,7 @@ export class VoiceClient extends EventTarget {
       // "spoken" when this sentence's audio starts; stopSpeaking() cancels it for a sentence not begun
       const startsAt = performance.now() + Math.max(0, (at - ctx.currentTime) * 1000);
       const spoken = { turn: turn.id, n, text: typeof said[n] === "string" ? said[n] : "", at: startsAt,
-                       duration: Math.round(buf.duration * 1000) };
+                       duration: Math.round(buf.duration * 1000), task: typeof task === "string" && task ? task : null };
       const timer = setTimeout(() => {
         pb.timers.delete(timer);
         if (this.playback === pb) this.emit("spoken", spoken);

@@ -47,7 +47,11 @@ const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:pre
   cleared:()=>{pocketAsk.ask.setDetails(null);},
   openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"})),
   // the bubble's "Full report", a disclosure's link and an earlier turn's Open: the card, on Research
-  openReport:id=>window.pocketOpenReport(id)});
+  openReport:id=>window.pocketOpenReport(id),
+  // a spoken reply's research task, read when its reply plays (ask-pocket.mjs spokenAbout)
+  get:id=>call("research_get",{id}),
+  // the card open on Research, if any (the bubble leaves the report room while it is read)
+  reading:()=>current&&!$("researchview").hidden?current.id:null});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
 window.pocketOpenReport=id=>{document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(id);};   // a voice answer's report (V1 P-d)
 function say(t){
@@ -481,9 +485,10 @@ function show(t,saved=false){
   const shut=node("button","Close");shut.onclick=()=>{close();$("research").focus();};actions.append(shut);
   view.append(actions);
   for(const id of kept){const d=$(id);if(d)d.open=true;}
+  pocketAsk.reading();
 }
 // the view closes; the task stays the ask box's focus task (its thread, with who drives it, stays until a new question or another task)
-function close(){stopReading();current=null;shown=null;$("researchbody").replaceChildren();$("researchcardstage").textContent="";$("researchcardstage").hidden=true;$("researchcardstage").removeAttribute("role");shownLive=false;$("researchq").textContent="";$("researchview").hidden=true;}
+function close(){stopReading();current=null;shown=null;$("researchbody").replaceChildren();$("researchcardstage").textContent="";$("researchcardstage").hidden=true;$("researchcardstage").removeAttribute("role");shownLive=false;$("researchq").textContent="";$("researchview").hidden=true;pocketAsk.reading();}
 // Read aloud: only the quoted answer sentences, each followed by "Source n" for its citations. A voice the browser
 // marks as remote (localService false) is never used, so the text stays on this device.
 function spoken(r){
@@ -1006,6 +1011,8 @@ async function dictate(){
     const result=e.results[0];
     if(result?.isFinal){
       rec.taken=true;
+      // the field takes the final words: the provisional ones leave the bubble (withdrawn, as a voice utterance's)
+      if(rec.shown)pocketAsk.ask.heard({utterance:rec.utterance,text:"",final:true});
       const before=pocketAsk.ask.value, heard=String(result[0].transcript);
       // at the field's 300 characters dictation stops and says so: nothing past it is dropped unsaid (C7); the count
       // is on screen from 80 % of the limit (ask.mjs)

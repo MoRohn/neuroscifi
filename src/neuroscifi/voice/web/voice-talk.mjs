@@ -22,7 +22,7 @@
 //                 settled, final} (provisional words, then the final text; text "" with final true withdraws an
 //                 utterance's words). For the bubble under the entity (package C calls its heard()).
 //   onSpoken(detail) a sentence of the spoken reply started playing: detail = voice-client.mjs "spoken" {turn, n,
-//                 text, at, duration} (for the bubble's spoken()).
+//                 text, at, duration, task} (for the bubble's spoken(); task binds the turn to its research task).
 //                 Both follow whichever panel client is mounted, like onLive. The words go only to these callbacks of
 //                 the page that mounted the control: the page-wide "nsf:voice" event carries no text, and nothing here
 //                 keeps them.

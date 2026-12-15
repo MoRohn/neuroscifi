@@ -98,3 +98,38 @@ def test_a_failed_reading_is_told_on_the_next_chunk(hub):
     wait_for(lambda: not hub.sessions[s].utterances["u0004"]["reading"])
     assert hub.fake.asr.calls == 1
     assert hub.audio(s, OWNER, "u0004", 1, False, pcm(0.02)) == {"status": "provisional_failed", "error": "unreachable"}
+
+
+def test_one_failed_reading_does_not_end_the_live_text_and_the_final_still_comes(hub):
+    """hub._provisional: a failure clears the running reading whatever it was, and the next due reading clears the
+    failure, so live text goes on; the final recognition is never blocked."""
+    s = start(hub)
+    hub.fake.asr.fail = "unreachable"
+    hub.audio(s, OWNER, "u0005", 0, False, pcm(0.7))
+    wait_for(lambda: not hub.sessions[s].utterances["u0005"]["reading"])
+    hub.fake.asr.fail = None
+    hub.audio(s, OWNER, "u0005", 1, False, pcm(0.5))         # due again: a new reading starts, the failure is cleared
+    assert hub.sessions[s].utterances["u0005"]["failed"] is None
+    shown = wait_for(lambda: events(hub, s, kind="transcript", wait=0))
+    assert [e["segment"]["status"] for e in shown] == ["provisional"]
+    final = hub.audio(s, OWNER, "u0005", 2, True, pcm(0.3))
+    assert final["status"] == "final"
+
+
+def test_a_reading_that_raises_anything_ends_only_itself(hub):
+    s = start(hub)
+    real = hub.fake.asr.transcribe
+    calls = []
+
+    def boom(buf, rate=16000):
+        calls.append(len(buf))
+        if len(calls) == 1:
+            raise RuntimeError("decoder crashed")
+        return real(buf, rate)
+    hub.fake.asr.transcribe = boom
+    hub.audio(s, OWNER, "u0006", 0, False, pcm(0.7))
+    wait_for(lambda: calls and not hub.sessions[s].utterances["u0006"]["reading"])
+    hub.audio(s, OWNER, "u0006", 1, False, pcm(0.5))
+    wait_for(lambda: len(calls) == 2)
+    final = hub.audio(s, OWNER, "u0006", 2, True, pcm(0.3))
+    assert final["status"] == "final"

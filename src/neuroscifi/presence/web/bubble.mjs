@@ -29,8 +29,26 @@
 //                                           lead and gets one fixed sentence saying the rule's reason (REASONS).
 //   mountAsk(root, { openReport(taskId, part) })   the page's own call, used by the fold's disclosures (part: the
 //                                           disclosure's id, 'full' for "Full report") and by an earlier turn's Open.
+//   ask.spoken({ turn, n, text, task })     `task` (optional): the reply's task id; its voice turn learns it (bind).
+//   ask.bind({ utterance, turn, taskId })   a spoken or dictated turn learns its task: the turn (current or earlier)
+//                                           whose utterance (heard) or voice turn (spoken) is given gets taskId, once.
+//                                           An answer reaches a turn ONLY through its task id: a typed turn's from its
+//                                           accepted outcome, a voice turn's from bind(). An answer whose task no turn
+//                                           has yet is kept as an entry of its own among the earlier turns (bind()
+//                                           takes it back into its turn); with no turn waiting it is a turn of its own.
+//                                           Its serious cautions are never folded meanwhile: "About an earlier
+//                                           question: …" until its turn shows them, and they are announced once.
+//   ask.resetBubble()                       the bubble emptied and drawn again, its timers ended (unpairing).
+//   ask.reading(taskId | null)              the report the page shows now. The turn's OWN task's report open with
+//                                           its answer there: the bubble does not repeat it (no words, reply, cautions or fold: the report
+//                                           shows them); a running task's row with Cancel, an approval, a question, an
+//                                           error and another task's serious cautions stay. Another task's report
+//                                           open: the turn folded and small (one row and its serious cautions). null,
+//                                           another report or a new question brings the turn back, folded. "Full
+//                                           report" (and an earlier turn's Open) closes the fold.
 // A typed Send starts a turn itself (the sent text, in the ink); the task id comes with its accepted outcome. A Send
-// that comes back unsent takes its turn back.
+// that comes back unsent takes its turn back. Provisional words never become an earlier question. A late answer to
+// an earlier turn keeps its serious cautions, shown unfolded (view().late) and announced with them.
 //
 // Pure: frozen state in, frozen state out; no DOM, no clock, no network. Unknown input changes nothing.
 import { compose, DISCLOSURES } from './answer-model.mjs';
@@ -41,6 +59,8 @@ export const WORDS = Object.freeze({
   show: 'Show sources and details', hide: 'Hide sources and details',
   showPlain: 'Show details', hidePlain: 'Hide details',
   earlier: 'Earlier in this session', open: 'Open', full: DISCLOSURES.full,
+  // a serious caution of a late answer to an earlier question, shown unfolded
+  late: (question, words) => (question ? `About “${question}”: ${words}` : `About an earlier question: ${words}`),
   openNamed: (question) => (question ? `Open “${question}”` : 'Open'),
 });
 // The document form's reason, one plain fixed sentence per rule (answer-model.mjs RULES); never folded.
@@ -80,12 +100,21 @@ export function replyOf(turn) {
   const key = Object.hasOwn(REASONS, r.rule) && r.rule !== 'unknown' ? r.rule : 'unknown';
   return { text: REASONS[key], tone: WARN.has(key) ? 'warn' : 'normal', voice: false, rule: r.rule };
 }
+const severeOf = (r) => (r ? r.cautions.filter((c) => c.neverFolded).flatMap(cautionWords) : []);
+// a turn as an earlier entry: only final or sent words are a question (provisional ones never are); nothing to keep: null
+function entryOf(t) {
+  if (!t) return null;
+  const reply = replyOf(t);
+  const question = t.you && t.you.final ? t.you.text : '';
+  if (!question && !reply) return null;
+  return { seq: t.seq, question, reply: reply ? reply.text : '', taskId: t.taskId, utterance: t.utterance, voice: t.voice,
+    severe: severeOf(t.response), late: false, response: t.response };
+}
 // a turn that holds something goes to the earlier turns, newest first, at most EARLIER_MAX
 function moveOn(state, next) {
   const t = state.turn;
-  const reply = replyOf(t);
-  const earlier = t && (t.you || reply) ? [{ seq: t.seq, question: t.you ? t.you.text : '', reply: reply ? reply.text : '',
-    taskId: t.taskId }, ...state.earlier].slice(0, EARLIER_MAX) : state.earlier;
+  const entry = entryOf(t);
+  const earlier = entry ? [entry, ...state.earlier].slice(0, EARLIER_MAX) : state.earlier;
   // what the bubble showed before this turn, to show again if this turn is withdrawn before it holds anything else
   const prev = { turn: t ? { ...t, prev: null } : null, earlier: state.earlier };
   return freeze({ seq: next.seq, turn: { ...next, prev }, earlier, withdrawn: state.withdrawn });
@@ -126,8 +155,11 @@ export function spoken(state, event) {
   if (!text || n === null) return state;
   const t = state.turn;
   const add = (turn) => { const s = turn.spoken.slice(); s[n] = text; return { ...turn, voice, spoken: s }; };
-  if (t && (t.voice === voice || (t.voice === null && !t.typed && !t.spoken.length))) return freeze({ ...state, turn: add(t) });
-  return moveOn(state, add(turnOf(state.seq + 1, {})));
+  const next = t && (t.voice === voice || (t.voice === null && !t.typed && !t.spoken.length))
+    ? freeze({ ...state, turn: add(t) }) : moveOn(state, add(turnOf(state.seq + 1, {})));
+  // the reply's task, when the voice package gives it: the voice turn learns it (bind)
+  const task = idOf(event && event.task);
+  return task && voice !== null ? bind(next, { turn: voice, taskId: task }) : next;
 }
 
 // a typed Send: a new turn with the sent text in the ink
@@ -141,31 +173,64 @@ export function sent(state, text) {
 export function accepted(state, taskId) {
   const id = idOf(taskId);
   if (!id || !state.turn || state.turn.taskId) return state;
-  return freeze({ ...state, turn: { ...state.turn, taskId: id } });
+  const { kept, rest } = claim(state.earlier, id);
+  return freeze({ ...state, turn: { ...state.turn, taskId: id, response: state.turn.response || kept }, earlier: rest });
 }
 
-// A finished answer: to the turn about that task; else to a voice turn without one; else to an earlier turn about it
-// (its reply, if it had none); else a new turn of its own, unless a typed question waits for its task id (an older
-// task's answer never takes the newest question's place, nor pushes it away).
+// an earlier entry given its answer late: its reply if it had none, its serious cautions kept (shown unfolded)
+const lateEntry = (e, response) => ({ ...e, reply: e.reply || replyOf(turnOf(0, { response })).text, severe: severeOf(response),
+  late: true, response });
+// an answer's own entry (no turn had its task): no question, no utterance, no voice turn
+const ownEntry = (e) => !e.question && e.utterance === null && e.voice === null && e.response;
+
+// A finished answer reaches only the turn with its task id (current or earlier). Else, while a turn waits (no answer
+// yet), it is kept as an entry of its own among the earlier turns, never under that turn's words; with no turn waiting
+// it is a turn of its own.
 export function answer(state, event) {
   const id = idOf(event && event.taskId);
   if (!event || typeof event !== 'object' || !Object.hasOwn(event, 'facts')) return state;
   let response;
   try { response = compose(event.facts); } catch { return state; }
   const t = state.turn;
-  if (t && ((id && t.taskId === id) || (!t.taskId && !t.typed && !t.response))) {
-    return freeze({ ...state, turn: { ...t, taskId: t.taskId || id, response } });
-  }
+  if (t && id && t.taskId === id) return freeze({ ...state, turn: { ...t, response } });
   const at = id ? state.earlier.findIndex((e) => e.taskId === id) : -1;
   if (at >= 0) {
-    if (state.earlier[at].reply) return state;
-    const reply = replyOf(turnOf(0, { response }));
+    if (state.earlier[at].response) return state;
     const earlier = state.earlier.slice();
-    earlier[at] = { ...earlier[at], reply: reply.text };
+    earlier[at] = lateEntry(earlier[at], response);
     return freeze({ ...state, earlier });
   }
-  if (t && t.typed && !t.taskId) return state;
-  return moveOn(state, turnOf(state.seq + 1, { taskId: id, response }));
+  // a voice turn among the earlier ones that has not learnt its task may still be this answer's
+  const waits = state.earlier.some((e) => !e.taskId && !e.response && (e.utterance !== null || e.voice !== null));
+  if (!t || (t.response && !waits)) return moveOn(state, turnOf(state.seq + 1, { taskId: id, response }));
+  // its own entry until its turn learns its task: its reply in the fold, its serious cautions never folded (shown as a
+  // late answer's, about an earlier question); taken back, they are shown with that turn's words only
+  const own = lateEntry({ seq: null, question: '', reply: '', taskId: id, utterance: null, voice: null }, response);
+  return freeze({ ...state, earlier: [own, ...state.earlier].slice(0, EARLIER_MAX) });
+}
+
+// an answer kept as its own entry, taken back by the turn that learns its task
+function claim(earlier, id) {
+  const at = earlier.findIndex((e) => e.taskId === id && ownEntry(e));
+  return at < 0 ? { kept: null, rest: earlier } : { kept: earlier[at].response, rest: earlier.filter((_, i) => i !== at) };
+}
+
+// A spoken or dictated turn learns its task (see the head): the current turn, else the earlier one, whose utterance or
+// voice turn is given and that has no task yet; an answer already kept as its own entry comes back to it.
+// spoken({ ..., task }) binds its voice turn the same way.
+export function bind(state, event) {
+  const id = idOf(event && event.taskId);
+  const u = idOf(event && event.utterance), v = idOf(event && event.turn);
+  if (!id || (u === null && v === null)) return state;
+  const match = (x) => !x.taskId && ((u !== null && x.utterance === u) || (v !== null && x.voice === v));
+  const { kept, rest } = claim(state.earlier, id);
+  const t = state.turn;
+  if (t && match(t)) return freeze({ ...state, turn: { ...t, taskId: id, response: t.response || kept }, earlier: rest });
+  const i = rest.findIndex(match);
+  if (i < 0) return state;
+  const earlier = rest.slice();
+  earlier[i] = kept ? lateEntry({ ...earlier[i], taskId: id }, kept) : { ...earlier[i], taskId: id };
+  return freeze({ ...state, earlier });
 }
 
 // take back a typed turn that was not sent (the state before it)
@@ -182,8 +247,10 @@ export function view(state) {
   const severe = r ? r.cautions.filter((c) => c.neverFolded).flatMap(cautionWords) : [];
   const turn = t && (t.you || reply || severe.length) ? { seq: t.seq, taskId: t.taskId,
     you: t.you && t.you.text ? { text: t.you.text, provisional: !t.you.final } : null, reply, severe, response: r } : null;
-  const earlier = state ? state.earlier : [];
-  return freeze({ turn, earlier, foldable: Boolean(r) || earlier.length > 0, sources: Boolean(r) });
+  const earlier = state ? state.earlier.map(({ response: _r, utterance: _u, voice: _v, ...e }) => e) : [];
+  // the serious cautions of late answers to earlier questions, never folded
+  const late = earlier.filter((e) => e.late && e.severe.length).map((e) => ({ taskId: e.taskId, question: e.question, severe: e.severe }));
+  return freeze({ turn, earlier, late, foldable: Boolean(r) || earlier.length > 0, sources: Boolean(r) });
 }
 
 export function label(open, sources) {

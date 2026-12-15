@@ -126,6 +126,19 @@ for (const [what, last] of [["too short", { status: "too_short" }], ["noise", { 
   eq(heard.map((h) => [h.text, h.final]), [["go on", false], ["Go on.", true]], "a duplicate final waits for the event");
 }
 
+{
+  // a reply about a research task (the "reply" event's reply.task_id): every sentence names it, so the page binds the
+  // voice turn to that task and hands its finished report to the bubble (ADR-149)
+  const { c } = client();
+  audio(c, 0.02);
+  const spoken = [];
+  c.addEventListener("spoken", (e) => spoken.push(e.detail));
+  c.mode = "voice_text";
+  c._event({ type: "reply", reply: { intent: "research_result", task_id: "task-7", source: "template" },
+              turn: { id: "r7", sentences: 2, sentence_text: ["It is 412 km long.", "More is on screen."] } });
+  await sleep(200);
+  eq(spoken.map((s) => [s.turn, s.n, s.task]), [["r7", 0, "task-7"], ["r7", 1, "task-7"]], "spoken carries the reply's task");
+}
 // ---- spoken: each sentence when its audio starts; none for one stopped before it began ---------------------------------------
 function audio(c, seconds) {
   const t0 = performance.now();
@@ -146,6 +159,7 @@ function audio(c, seconds) {
   await sleep(300);
   eq(spoken.map((s) => [s.turn, s.n, s.text, s.duration]), [["r1", 0, "One.", 50], ["r1", 1, "Two.", 50], ["r1", 2, "Three.", 50]],
      "every sentence, in order, with its words");
+  eq(spoken.map((s) => s.task), [null, null, null], "a reply about no task: task null");
   const gaps = spoken.map((s) => Math.round(s.at - begun));
   eq(gaps.every((g, i) => i === 0 || g - gaps[i - 1] >= 45), true, `back to back, 50 ms apart: ${gaps}`);
 }

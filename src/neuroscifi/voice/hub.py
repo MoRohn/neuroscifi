@@ -902,7 +902,8 @@ class VoiceHub:
                 s.utterances.pop(utterance, None)
                 s.closed.append((utterance, seq))
             elif not u["reading"] and reading_due(len(buf), u["read_at"]):   # skipped while one is running
-                u["reading"], u["read_at"], u["n"] = True, len(buf), u["n"] + 1
+                # a new reading clears an earlier one's failure: one failed reading never ends the live text
+                u["reading"], u["read_at"], u["n"], u["failed"] = True, len(buf), u["n"] + 1, None
                 due = u["n"]
             heard, failed = u["heard"], u["failed"]
         if final:
@@ -926,15 +927,22 @@ class VoiceHub:
         """Provisional reading `n` of an open utterance, in its own thread. Its text is shown (the `transcript`
         event with `reading`, and the next chunk's answer) only while the utterance is still open: a final chunk, a
         release, a forget or the session's end meanwhile drops it."""
+        result = None
         try:
             result = self._transcribe(buf)
         except vengines.EngineError as err:
             with s.lock:
-                u["reading"], u["failed"] = False, err.code
+                u["failed"] = err.code
+        except Exception as err:                     # any other failure ends this reading only, never the next
+            with s.lock:
+                u["failed"] = type(err).__name__
+        finally:
+            with s.lock:
+                u["reading"] = False
+        if result is None:
             return
         now, text = self.clock(), result["text"]
         with s.lock:
-            u["reading"] = False
             if s.utterances.get(utterance) is not u or not text:
                 return
             u["heard"] = {"text": text, "reading": n}

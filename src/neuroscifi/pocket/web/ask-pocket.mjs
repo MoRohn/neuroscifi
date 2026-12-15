@@ -107,7 +107,15 @@ export function mountPocketAsk(root, ctx) {
   const holder = doc.createElement('span');
   // the person's words as they are heard and the reply as it is spoken go to the conversation bubble (bubble.mjs)
   const talk = mountTalk(holder, { app: 'pocket', onOpenVoice: () => ctx.openVoice?.(), onDictate: () => ctx.dictate?.(),
-    onHeard: (detail) => ask.heard(detail), onSpoken: (detail) => ask.spoken(detail) });
+    onHeard: (detail) => ask.heard(detail), onSpoken: (detail) => { ask.spoken(detail); spokenAbout(detail); } });
+  // A spoken reply about a research task (voice-client.mjs "spoken" task): its report, once finished, goes to the
+  // bubble as a typed question's does; read at the first sentence of each reply about it (ctx.get: research_get)
+  function spokenAbout(detail) {
+    const id = detail && typeof detail.task === 'string' && detail.task ? detail.task : null;
+    if (!id || detail.n !== 0 || answered.has(id) || typeof ctx.get !== 'function') return;
+    asked.add(id);
+    Promise.resolve().then(() => ctx.get(id)).then(answer, () => {});
+  }
   // the tasks this phone sent or continued (or took up again after a reload), and those whose answer the bubble
   // already has: a finished one's report goes to the bubble once, in page memory only
   const asked = new Set(), answered = new Set();
@@ -267,6 +275,9 @@ export function mountPocketAsk(root, ctx) {
   function clear() {
     about = following = shownTask = lastRow = offer = null;
     followed = '';
+    // the old pairing's questions, replies and their buttons leave the bubble with it (unpaired, or revoked)
+    asked.clear(); answered.clear();
+    ask.resetBubble();
     ctx.cleared?.();
     if (resting) rest(); else ask.render(pageModel(''));
   }
@@ -429,7 +440,10 @@ export function mountPocketAsk(root, ctx) {
     dictating(on) { listening = on === true; starting = on === 'starting'; speech(); },
     // a change of page: the dock's place, and the room in the next frame (the entity has moved); a start of dictation
     // in flight is cancelled (C2: leaving the page cancels it)
+    // the report the person reads: Pocket's card on Research, else none (ask.reading: the bubble gives it room)
+    reading() { ask.reading(doc.documentElement?.dataset?.view === 'research' ? ctx.reading?.() ?? null : null); },
     layout() {
+      this.reading();
       if (starting) ctx.cancelDictation?.();
       placeDock();
       if (typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(() => ask.fit()); else ask.fit();

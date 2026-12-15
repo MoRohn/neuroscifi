@@ -1902,7 +1902,11 @@ async function loadTask(id, chosen = false) {
   if (sig === web.taskSig) return;
   web.taskSig = sig;
   rerender($('report'), renderReport(task));
+  reading();
 }
+
+// the report the person reads (Research, with a report shown), else none: the bubble gives it room (ask.reading)
+function reading() { askBox?.ask.reading(state.view === 'research' && web.task ? web.task.id : null); }
 
 // A queued task nobody picks up: the task's own worker field when the backend reports one, else the worker state
 // in /api/web/status, else time (QUEUED_HINT_S after the page or the server first saw it queued).
@@ -3598,6 +3602,7 @@ function onRoute({ dest, anchor, from, focus }) {
   placeDock();
   for (const e of document.querySelectorAll('[data-stage] .pc-word, [data-stage] .pc-toggle')) askWords?.observe(e);
   askBox?.ask.fit();   // the entity's place differs per page (R3, R4)
+  reading();
   schedulePoll();
   scheduleAutoPoll();
   refreshView();

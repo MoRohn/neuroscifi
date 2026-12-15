@@ -267,7 +267,8 @@ def compose_answer(task, caution=None) -> Reply:
             reply.speech = list(reply.speech) + [shown[0]["brief"]]
     if status == "partial":
         reply.text += "\n(Partial result: the research stopped early; say 'continue previous investigation'.)"
-    if reply.speech and len(reply.text) > sum(len(s) for s in reply.speech) + 40:
+    # the closing sentence only where the screen can show more: a reply about a task, whose report the bubble unfolds
+    if reply.task_id and reply.speech and len(reply.text) > sum(len(s) for s in reply.speech) + 40:
         reply.speech.append("More is on screen.")
     return reply
 

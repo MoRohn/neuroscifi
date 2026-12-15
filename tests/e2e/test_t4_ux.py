@@ -98,6 +98,13 @@ def test_pocket_queued_message_cleared_and_basis_wording_t4_04(spark, new_page):
     expect(page.locator("#readaloud")).to_be_hidden()
 
 
+def full_report(page):
+    """The card no longer opens by itself after a Send (ADR-149): the bubble's icon, then "Full report", as a person."""
+    page.locator("#researchform .ask-toggle:visible").first.click()
+    page.locator("#researchform [data-disclosure='full']").click()
+    expect(page.locator("#researchview")).to_be_visible()
+
+
 def test_pocket_insufficient_basis_says_why_t4_04(spark, new_page):
     # page.route below; in WebKit it does not see the requests of a page that a service worker controls, so the worker
     # is blocked (as in test_pocket.py). The service worker only serves the shell; the wording checked here is not its.
@@ -116,6 +123,7 @@ def test_pocket_insufficient_basis_says_why_t4_04(spark, new_page):
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
     expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
+    full_report(page)
     page.get_by_role("button", name="Review evidence").click()
     expect(page.locator(".revbasis").first).not_to_contain_text("not stated", timeout=10_000)
     # R2-06: a statement quoted from a listed source is not "no supporting evidence": say what the basis lacks
@@ -317,6 +325,15 @@ def test_changed_views_axe_clean(spark, owner, new_page, width, theme):
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     spark.work()
     expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
+    full_report(page)
+    # the card as it opens, its sections folded (ADR-149), then with every section unfolded: axe on both
+    expect(page.locator("#researchview details.rsection").first).to_be_attached()
+    assert page.locator("#researchview details.rsection[open]").count() == 0
+    assert axe_all(page) == []
+    for summary in page.locator("#researchview details.rsection > summary").all():
+        summary.click()
+    expect(page.locator("#researchview details.rsection:not([open])")).to_have_count(0)
+    assert axe_all(page) == []
     page.get_by_role("button", name="Review evidence").click()
     expect(page.locator(".revbasis").first).to_contain_text("stated by one source only")
     assert axe_all(page) == []

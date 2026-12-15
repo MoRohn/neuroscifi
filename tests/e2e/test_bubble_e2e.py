@@ -18,7 +18,7 @@ import nav
 from conftest import pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import state as wstate
-from test_console_uat import Uat
+from test_console_uat import Uat, task as console_task
 from test_pocket_research_e2e import Spark
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "presence"))
@@ -180,6 +180,62 @@ def test_console_reloaded_while_its_question_runs_answers_in_the_bubble(console,
     assert not page.problems, page.problems
 
 
+def voice_page(console, new_page, size):
+    page = new_page(*size)
+    page.goto(console.url)
+    nav.go(page, "voice")                     # the Voice page mounts the panel the microphone follows
+    page.wait_for_function("() => Boolean(window.__nsfVoice && window.__nsfVoice.client)")
+    nav.go(page, "presence")
+    return page
+
+
+EMIT = """([type, detail]) => window.__nsfVoice.client.dispatchEvent(new CustomEvent(type, {detail}))"""
+
+
+def test_console_a_voice_answer_has_its_serious_cautions_in_words_and_its_fold(console, new_page):
+    """A spoken answer about a research task (the spoken event's task): its report reaches the bubble, so its serious
+    cautions stand in words while folded and its fold holds the sources and "Full report", as a typed answer's."""
+    page = voice_page(console, new_page, (390, 844))
+    vid = console_task(console, "Is the Varnel River longer than the Orrin? (voice)", status="completed", result=F.severe())
+    page.evaluate(EMIT, ["heard", {"utterance": "v1", "text": "is the Varnel longer than the Orrin", "settled": "", "final": True}])
+    page.evaluate(EMIT, ["spoken", {"turn": "t1", "n": 0, "text": "Sources disagree.", "at": 0, "duration": 1, "task": vid}])
+    page.evaluate(EMIT, ["spoken", {"turn": "t1", "n": 1, "text": "More is on screen.", "at": 1, "duration": 1, "task": vid}])
+    expect(page.locator(f"{CONSOLE} .ask-reply")).to_have_text("Sources disagree. More is on screen.")
+    folded(page, CONSOLE)
+    kept = page.locator(f"{CONSOLE} .ask-kept li")
+    expect(kept.first).to_be_visible(timeout=15_000)
+    assert any(w in kept.first.inner_text() for w in ("disagree", "contradict", "conflict")), kept.first.inner_text()
+    unfold(page, CONSOLE)
+    expect(page.locator(f"{CONSOLE} .ask-details")).to_contain_text("Sources")
+    page.locator(f"{CONSOLE} [data-disclosure='full']").click()
+    expect(page.locator("#report .question")).to_have_text("Is the Varnel River longer than the Orrin? (voice)")
+    assert not page.problems, page.problems
+
+
+def test_console_a_typed_question_and_a_voice_question_each_keep_their_own_reply(console, new_page):
+    page = voice_page(console, new_page, (1440, 900))
+    typed = "How long is the Orrin River? (typed, running)"
+    console_ask(page, typed)
+    vid = console_task(console, "How long is the Varnel River? (voice)", status="completed", result=F.brief())
+    page.evaluate(EMIT, ["heard", {"utterance": "v2", "text": "how long is the Varnel River", "settled": "", "final": True}])
+    page.evaluate(EMIT, ["spoken", {"turn": "t2", "n": 0, "text": "It is 412 km long.", "at": 0, "duration": 1, "task": vid}])
+    expect(page.locator(f"{CONSOLE} .ask-you")).to_have_text("how long is the Varnel River")
+    expect(page.locator(f"{CONSOLE} .ask-reply")).to_have_text("It is 412 km long.")
+    finish(console.path, typed, F.severe())            # the typed question ends after the voice one
+    page.wait_for_timeout(5000)                          # two polls of the typed question
+    # the voice turn keeps its own reply; the typed question's answer goes under the typed question, among the earlier
+    expect(page.locator(f"{CONSOLE} .ask-you")).to_have_text("how long is the Varnel River")
+    expect(page.locator(f"{CONSOLE} .ask-reply")).to_have_text("It is 412 km long.")
+    unfold(page, CONSOLE)
+    earlier = page.locator(f"{CONSOLE} .ask-fold-earlier")
+    expect(earlier).to_contain_text(typed)
+    item = earlier.locator("li", has_text=typed)
+    expect(item).to_have_count(1)
+    assert item.inner_text().strip() != typed, "the typed question's reply stands under it"
+    assert "It is 412 km long." not in item.inner_text()      # not the voice turn's reply
+    assert not page.problems, page.problems
+
+
 # ---- Pocket ------------------------------------------------------------------------------------------------------
 
 # an on-device recognizer that the test drives: interim words, then the final words (the page's own dictation code)
@@ -275,6 +331,8 @@ def test_pocket_dictation_and_a_spoken_reply_reach_the_bubble_and_a_withdrawal(s
     expect(you).to_have_text("how long is")
     page.evaluate("window.__say('how long is the Varnel River', true)")
     expect(page.locator("#objective")).to_have_value("how long is the Varnel River")
+    expect(you).not_to_have_text("how long is")       # the field took the final words: the provisional ones are withdrawn
+    expect(page.locator(f"{POCKET} .ask-turn")).to_be_hidden()
     # a spoken reply arrives sentence by sentence (the page's ask box, as voice-talk.mjs gives it)
     page.evaluate("""window.pocketAsk.ask.spoken({turn: 'p1', n: 0, text: 'It is about 410 kilometres long.'})""")
     expect(page.locator(f"{POCKET} .ask-reply")).to_have_text("It is about 410 kilometres long.")
@@ -290,6 +348,24 @@ def test_pocket_dictation_and_a_spoken_reply_reach_the_bubble_and_a_withdrawal(s
     expect(you).not_to_have_text("and the")
     expect(page.locator(f"{POCKET} .ask-reply")).to_have_text("It is about 410 kilometres long.")
     assert sent == []
+    assert not page.problems, page.problems
+
+
+def test_pocket_unpairing_empties_the_bubble(spark, new_page):
+    page = pocket_page(spark, new_page)
+    q = "How long is the Varnel River? (pocket unpair)"
+    pocket_ask(page, q)
+    finish(spark.instance, q, F.brief())
+    replied(page, POCKET)
+    nav.show(page, "#unpair")
+    page.locator("#unpair").click()                 # forget this pairing (the dialog is accepted)
+    expect(page.locator("#linkstate")).to_have_text("Phone only")
+    # nothing of the old pairing is left in the bubble, shown or not (the box itself is hidden while unpaired)
+    expect(page.locator(f"{POCKET} .ask-turn")).to_have_attribute("hidden", "")
+    assert page.locator(f"{POCKET} .ask-turn").text_content().strip() == ""
+    expect(page.locator(f"{POCKET} [data-disclosure]")).to_have_count(0)
+    assert q not in page.locator(POCKET).text_content()
+    assert "412" not in page.locator(POCKET).text_content()
     assert not page.problems, page.problems
 
 

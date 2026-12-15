@@ -14014,7 +14014,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 923,
+        "line": 925,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",

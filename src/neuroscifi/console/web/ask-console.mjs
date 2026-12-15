@@ -114,7 +114,17 @@ export function mountConsoleAsk(root, ctx) {
   const holder = root.ownerDocument.createElement('span');
   // the person's words as they are heard and the reply as it is spoken go to the conversation bubble (bubble.mjs)
   const talk = mountTalk(holder, { app: 'console', onOpenVoice: () => ctx.go('voice'),
-    onHeard: (detail) => ask.heard(detail), onSpoken: (detail) => ask.spoken(detail) });
+    onHeard: (detail) => ask.heard(detail), onSpoken: (detail) => { ask.spoken(detail); spokenAbout(detail); } });
+  // A spoken reply about a research task (voice-client.mjs "spoken" task): the task is the voice turn's own; its
+  // report, once finished, goes to the bubble as a typed question's does (its cautions in words, its sources, the
+  // fold). Read at the first sentence of each reply about it: the "researching" reply finds it running, the result's
+  // finds it finished. The typed question the line follows stays the line's.
+  function spokenAbout(detail) {
+    const id = detail && typeof detail.task === 'string' && detail.task ? detail.task : null;
+    if (!id || detail.n !== 0 || answered.has(id)) return;
+    asked.add(id);
+    ctx.api('GET', `/api/web/tasks/${encodeURIComponent(id)}`).then(answer, () => {});
+  }
   talk.button.dataset.keep = '';   // a live microphone can always be stopped, also while the server is stopped
 
   const modelOf = (task) => fromTask(task, { app: 'console', ...ctx.taskOptions(task) });

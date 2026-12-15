@@ -37,6 +37,11 @@ const idOf = (name) => rows[name].console.id;
   s = B.spoken(s, { turn: 'v1', n: 0, text: 'The Varnel River is 412 km long.' });
   eq(B.view(s).turn.reply, { text: 'The Varnel River is 412 km long. It flows west.', tone: 'normal', voice: true, rule: null },
     'the reply is exactly what is spoken, sentence by sentence, in order');
+  const unbound = B.answer(s, { taskId: idOf('severe'), facts: facts('severe') });
+  eq([B.view(unbound).turn.reply.text, B.view(unbound).turn.severe, B.view(unbound).turn.response], ['The Varnel River is 412 km long. It flows west.', [], null],
+    'an answer never reaches a voice turn that has not learnt its task');
+  s = B.bind(s, { utterance: 'u1', taskId: idOf('severe') });
+  eq(B.view(s).turn.taskId, idOf('severe'), 'bind: the voice turn learns its task');
   s = B.answer(s, { taskId: idOf('severe'), facts: facts('severe') });
   const r = M.compose(facts('severe'));
   eq(B.view(s).turn.reply.text, 'The Varnel River is 412 km long. It flows west.', 'a voice turn keeps the spoken words when the answer comes');
@@ -46,8 +51,8 @@ const idOf = (name) => rows[name].console.id;
   ok(B.view(s).foldable && B.view(s).sources, 'an answer has a fold');
   s = B.heard(s, { utterance: 'u2', text: 'and its source', final: false });
   eq([B.view(s).turn.you.text, B.view(s).turn.reply, B.view(s).earlier.length], ['and its source', null, 1], 'a new utterance: a new turn');
-  eq(B.view(s).earlier[0], { seq: 1, question: 'How long is the Varnel River?', reply: 'The Varnel River is 412 km long. It flows west.', taskId: idOf('severe') },
-    'the turn before is an earlier turn, with its question, reply and task');
+  eq(B.view(s).earlier[0], { seq: 1, question: 'How long is the Varnel River?', reply: 'The Varnel River is 412 km long. It flows west.', taskId: idOf('severe'),
+    severe, late: false }, 'the turn before is an earlier turn, with its question, reply, task and serious cautions');
   // typed
   let t = B.sent(B.start(), '  How long is the Varnel River?  ');
   eq(B.view(t).turn.you, { text: 'How long is the Varnel River?', provisional: false }, 'a typed Send: the sent words in the ink');
@@ -141,6 +146,80 @@ const idOf = (name) => rows[name].console.id;
   eq(B.view(B.heard(B.start(), { utterance: 'u9', text: 'x', final: false, settled: true })).turn.you, { text: 'x', provisional: true }, 'settled changes nothing');
 }
 
+// ---- 1c. an answer reaches only the turn of its task (pre-merge review, item 1): two tasks interleaved, in every order
+// of typed and spoken questions, of their answers, and of a voice turn learning its task (bind) before or after them --
+{
+  const sev = (name) => M.compose(facts(name)).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const replyText = (name) => B.replyOf({ spoken: [], response: M.compose(facts(name)) }).text;
+  let cases = 0;
+  for (const [a, b] of [['severe', 'brief'], ['brief', 'severe']]) {
+    // two tasks of their own ids (the fixtures share one)
+    const A = { name: a, id: 'task-a', q: 'Question A?', u: 'uA' }, Bq = { name: b, id: 'task-b', q: 'Question B?', u: 'uB' };
+    for (const kinds of [['typed', 'typed'], ['typed', 'spoken'], ['spoken', 'typed'], ['spoken', 'spoken']]) {
+      for (const firstAnswer of ['A', 'B']) {
+        for (const bindLate of [false, true]) {
+          if (bindLate && !kinds.includes('spoken')) continue;
+          let s = B.start();
+          const ask = (x, kind) => {
+            if (kind === 'typed') { s = B.sent(s, x.q); s = B.accepted(s, x.id); }
+            else { s = B.heard(s, { utterance: x.u, text: x.q, final: true }); if (!bindLate) s = B.bind(s, { utterance: x.u, taskId: x.id }); }
+          };
+          ask(A, kinds[0]);
+          ask(Bq, kinds[1]);
+          for (const x of firstAnswer === 'A' ? [A, Bq] : [Bq, A]) {
+            s = B.answer(s, { taskId: x.id, facts: facts(x.name) });
+            const v = B.view(s);
+            ok(!(v.turn.response && v.turn.taskId !== Bq.id), `${kinds}/${firstAnswer}/${bindLate}: the newest question never shows another task's answer`);
+            ok(v.turn.you.text === Bq.q, `${kinds}/${firstAnswer}/${bindLate}: the newest question stays in its place`);
+          }
+          if (bindLate) for (const [x, kind] of [[A, kinds[0]], [Bq, kinds[1]]]) if (kind === 'spoken') s = B.bind(s, { utterance: x.u, taskId: x.id });
+          const v = B.view(s);
+          const tag = `${a} then ${b}, ${kinds.join(' then ')}, ${firstAnswer} answered first${bindLate ? ', bound late' : ''}`;
+          eq([v.turn.you.text, v.turn.taskId, v.turn.reply && v.turn.reply.text, v.turn.severe], [Bq.q, Bq.id, replyText(Bq.name), sev(Bq.name)],
+            `${tag}: B's words with B's reply and B's serious cautions only`);
+          eq(v.earlier.map((e) => [e.question, e.taskId, e.reply, e.severe, e.late]), [[A.q, A.id, replyText(A.name), sev(A.name), true]],
+            `${tag}: A's answer with A's words, its serious cautions kept, nothing else among the earlier turns`);
+          eq(v.late, sev(A.name).length ? [{ taskId: A.id, question: A.q, severe: sev(A.name) }] : [], `${tag}: A's serious cautions shown unfolded`);
+          cases += 1;
+        }
+      }
+    }
+  }
+  eq(cases, 28, 'every order played (2 pairs × (typed-typed × 2 + three kinds with spoken × 2 × bound early or late))');
+  // a voice turn that already holds its task's answer: an answer of another task does not replace it
+  let s = B.heard(B.start(), { utterance: 'u', text: 'Q?', final: true });
+  s = B.bind(s, { utterance: 'u', taskId: 'task-1' });
+  s = B.answer(s, { taskId: 'task-1', facts: facts('brief') });
+  s = B.answer(s, { taskId: 'task-2', facts: facts('severe') });
+  eq([B.view(s).turn.taskId, B.view(s).turn.you, B.view(s).turn.reply.text], ['task-2', null, replyText('severe')], 'another task\'s answer with nothing waiting: a turn of its own');
+  eq(B.view(s).earlier.map((e) => [e.question, e.taskId, e.reply]), [['Q?', 'task-1', replyText('brief')]], 'the answered voice turn is kept with its own answer');
+  // a spoken turn binds by its voice turn too
+  let v = B.spoken(B.start(), { turn: 'v9', n: 0, text: 'Here is what I found.' });
+  v = B.bind(v, { turn: 'v9', taskId: 'tv' });
+  v = B.answer(v, { taskId: 'tv', facts: facts('severe') });
+  eq([B.view(v).turn.reply.text, B.view(v).turn.severe], ['Here is what I found.', sev('severe')], 'bind by the voice turn: its answer reaches the spoken reply');
+  ok(B.bind(v, { utterance: 'x', taskId: 'other' }) === v && B.bind(v, { taskId: 'tv' }) === v && B.bind(v, null) === v, 'bind: malformed or unknown changes nothing');
+  ok(B.bind(v, { turn: 'v9', taskId: 'again' }) === v, 'bind: a turn learns its task once');
+  // an answer that arrives before its typed turn is accepted: taken back by accepted()
+  let w = B.sent(B.start(), 'Typed?');
+  w = B.answer(w, { taskId: 'tt', facts: facts('brief') });
+  eq(B.view(w).turn.reply, null, 'not yet accepted: not under the typed words');
+  w = B.accepted(w, 'tt');
+  eq([B.view(w).turn.reply.text, B.view(w).earlier.length], [replyText('brief'), 0], 'accepted: the answer is its own');
+}
+// ---- 1d. provisional words never become an earlier question (moveOn) ----------------------------------------------
+{
+  let s = B.heard(B.start(), { utterance: 'p1', text: 'how lo', final: false });
+  s = B.sent(s, 'Typed instead?');
+  eq(B.view(s).earlier, [], 'a provisional utterance left behind by a Send: never an earlier question');
+  s = B.heard(B.start(), { utterance: 'p1', text: 'half a', final: false });
+  s = B.heard(s, { utterance: 'p2', text: 'Another question?', final: true });
+  eq(B.view(s).earlier, [], 'nor by another utterance');
+  s = B.heard(B.start(), { utterance: 'p1', text: 'half a', final: false });
+  s = B.spoken(s, { turn: 'v1', n: 0, text: 'Said anyway.' });
+  s = B.sent(s, 'Next?');
+  eq(B.view(s).earlier.map((e) => [e.question, e.reply]), [['', 'Said anyway.']], 'a reply is kept, the provisional words are not');
+}
 // ---- 2. drawDisclosures: the fold's part of an answer ------------------------------------------------------------
 class El { constructor(tag) { this.tag = tag; this.attrs = {}; this.kids = []; this.on = {}; } }
 const h = (tag, attrs = {}, ...kids) => {
@@ -238,6 +317,10 @@ const tick = () => new Promise((r) => setImmediate(r));
   advance(5000);
   eq(say.textContent, '', 'neither the person\'s words nor a spoken reply are announced');
   ask.answer({ taskId: idOf('severe'), facts: facts('severe') });
+  eq([reply.textContent, kept.childNodes.map((li) => li.textContent)],
+    ['The Varnel River is 412 km long.', M.compose(facts('severe')).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords).map((w) => B.WORDS.late('', w))],
+    'an answer never reaches a voice turn that has not learnt its task: its serious cautions wait unfolded, about an earlier question');
+  ask.bind({ utterance: 'u1', taskId: idOf('severe') });
   const r = M.compose(facts('severe'));
   eq(kept.childNodes.map((li) => li.textContent), r.cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords), 'the serious cautions in words, outside the fold');
   eq([shown(toggle), toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-controls'), toggle.getAttribute('aria-label'), shown(details)],
@@ -250,6 +333,8 @@ const tick = () => new Promise((r) => setImmediate(r));
   const full = cls(details, 'answerdisclosure').find((b) => b.getAttribute('data-disclosure') === 'full');
   full.dispatch('click');
   eq(reports, [[idOf('severe'), 'full']], 'Full report asks the page to open it');
+  eq(toggle.getAttribute('aria-expanded'), 'false', 'and closes the fold');
+  toggle.dispatch('click');
   ask.answer({ taskId: idOf('severe'), facts: facts('severe') });
   eq(toggle.getAttribute('aria-expanded'), 'true', 'a redraw within the turn keeps the fold open');
   ask.heard({ utterance: 'u2', text: 'and', final: false });
@@ -341,10 +426,200 @@ const tick = () => new Promise((r) => setImmediate(r));
   eq(F.drawDisclosures(r, null, { h, open: () => {}, omit: ['full'] }).flatMap(all).filter((e) => e.tag === 'button').map((b) => b.attrs['data-disclosure']),
     r.disclosures.map((d) => d.id).filter((id) => id !== 'full'), 'omit leaves out the disclosures the page draws elsewhere');
 }
+// ---- 3c. pre-merge review: the focus kept when the icon moves (item 6), the reply announced with its serious cautions
+// (item 5), a late answer's cautions unfolded (item 8), resetBubble(), the soft edge set by fit() (item 4) ------------
+{
+  // a real engine takes the focus from a control that is taken out of the page, even to be put back elsewhere
+  const blurOut = (n) => { const a = doc.activeElement; if (a && n.contains && n.contains(a)) doc.activeElement = doc.body; };
+  const adopt = Node.prototype.append, swap = Node.prototype.replaceChildren;
+  Node.prototype.append = function (...kids) { for (const k of kids) if (k && k.tagName && k.parentNode) blurOut(k); return adopt.apply(this, kids); };
+  Node.prototype.replaceChildren = function (...kids) { for (const c of this.childNodes) if (c.tagName) blurOut(c); return swap.apply(this, kids); };
+  const root = new Node('div', doc);
+  doc.body.append(root);
+  const task = rows.brief.console;
+  let id = 'task-1';
+  const ask = C.mountAsk(root, { app: 'console', onSubmit: () => Promise.resolve({ kind: 'task', task: { ...task, id, status: 'queued', result: null } }),
+    confirm: () => Promise.resolve(false), openReport: () => {} });
+  const [toggle] = cls(root, 'ask-toggle'), [row] = cls(root, 'ask-reply-row'), [say] = cls(root, 'ask-say'), [kept] = cls(root, 'ask-kept');
+  const [turnBox] = cls(root, 'ask-turn'), [details] = cls(root, 'ask-details');
+  const S = await import('../../src/neuroscifi/presence/web/ask-state.mjs');
+  const sev = (name) => M.compose(facts(name)).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const replyText = (name) => B.replyOf({ spoken: [], response: M.compose(facts(name)) }).text;
+  const sendTyped = async (text, tid) => { id = tid; ask.field.value = text; ask.sendForm.dispatch('submit', { preventDefault() {} }); await tick(); await tick(); };
+  await sendTyped('First question?', 'task-1');
+  ask.render(S.fromTask({ ...task, id: 'task-1', status: 'reading', stages_done: [], result: null }, { app: 'console' }));
+  ok(shown(toggle) && toggle.parentNode !== row, 'while it runs the icon is on the bubble\'s own row');
+  toggle.focus();
+  advance(5000);
+  say.textContent = '';
+  ask.answer({ taskId: 'task-1', facts: facts('severe') });
+  eq([toggle.parentNode, doc.activeElement], [row, toggle], 'item 6: the answer moves the icon to the reply\'s row and the focus stays on it');
+  advance(5000);
+  eq(say.textContent, [replyText('severe'), ...sev('severe')].join(' '), 'item 5: the reply announced, followed by its serious cautions');
+  say.textContent = '';
+  ask.answer({ taskId: 'task-1', facts: facts('severe') });
+  advance(5000);
+  eq(say.textContent, '', 'item 5: once');
+  // a voice turn: its reply is spoken, its serious cautions are still announced
+  ask.heard({ utterance: 'v-u', text: 'And by voice?', final: true });
+  ask.spoken({ turn: 'v-t', n: 0, text: 'Spoken reply.', task: 'task-v' });
+  ask.answer({ taskId: 'task-v', facts: facts('severe') });
+  advance(5000);
+  eq(say.textContent, sev('severe').join(' '), 'item 5: a voice turn: its serious cautions announced, not its spoken reply');
+  eq(kept.childNodes.map((li) => li.textContent), sev('severe'), 'spoken({ task }): the voice turn learnt its task, its cautions under its words');
+  // item 8: a late answer to an earlier question keeps its serious cautions, unfolded, said once
+  say.textContent = '';
+  await sendTyped('Earlier question?', 'task-2');
+  await sendTyped('Newest question?', 'task-3');
+  ask.answer({ taskId: 'task-2', facts: facts('severe') });
+  const late = sev('severe').map((w) => B.WORDS.late('Earlier question?', w));
+  eq([shown(kept), kept.childNodes.map((li) => li.textContent), details.contains(kept)], [true, late, false], 'item 8: unfolded, each naming its question');
+  advance(5000);
+  eq(say.textContent, late.join(' '), 'item 8: announced');
+  say.textContent = '';
+  ask.answer({ taskId: 'task-3', facts: facts('brief') });
+  advance(5000);
+  eq(say.textContent, replyText('brief'), 'the newest answer: its reply only; the late cautions are not said again');
+  eq(kept.childNodes.map((li) => li.textContent), [...sev('brief'), ...late], 'the late cautions stay shown');
+  // resetBubble(): empty, drawn again, the pending announcement ended
+  toggle.dispatch('click');
+  say.textContent = '';
+  ask.answer({ taskId: 'task-3', facts: facts('severe') });
+  ask.resetBubble();
+  advance(10000);
+  eq([shown(turnBox), ask.root.getAttribute('data-turn'), toggle.getAttribute('aria-expanded'), shown(details), cls(details, 'ask-earlier-item').length, say.textContent, kept.childNodes.length],
+    [false, null, 'false', false, 0, '', 0], 'resetBubble(): nothing left, nothing said after it');
+  ask.answer({ taskId: 'task-9', facts: facts('brief') });
+  eq(cls(root, 'ask-reply')[0].textContent, replyText('brief'), 'and the bubble works again after it');
+  ask.dispose();
+  Node.prototype.append = adopt;
+  Node.prototype.replaceChildren = swap;
+}
+{
+  // coordinator's decision: an answer waiting for its turn to learn its task shows its serious cautions unfolded ("About
+  // an earlier question: …"), announced once; the line goes once the bound turn shows them; never bound, it stays
+  const root = new Node('div', doc);
+  doc.body.append(root);
+  const ask = C.mountAsk(root, { app: 'console', onSubmit: () => null, confirm: async () => false, openReport: () => {} });
+  const [kept] = cls(root, 'ask-kept'), [say] = cls(root, 'ask-say');
+  const sev = M.compose(facts('severe')).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const waiting = sev.map((w) => B.WORDS.late('', w));
+  ok(waiting.every((x) => x.startsWith('About an earlier question: ')), 'no question known: the neutral words');
+  const lines = () => kept.childNodes.map((li) => li.textContent);
+  advance(5000);
+  say.textContent = '';
+  ask.heard({ utterance: 'w1', text: 'First by voice?', final: true });
+  ask.answer({ taskId: 'tw1', facts: facts('severe') });
+  eq([shown(kept), lines()], [true, waiting], 'not yet bound: the serious cautions unfolded');
+  advance(5000);
+  eq(say.textContent, waiting.join(' '), 'and announced');
+  // a second question asked meanwhile: the waiting cautions stay, never as the new question's
+  say.textContent = '';
+  ask.heard({ utterance: 'w2', text: 'Second by voice?', final: true });
+  eq(lines(), waiting, 'a second question meanwhile: the line stays, not as that question\'s');
+  // bound later: shown once, about its own question, and not said again
+  ask.bind({ utterance: 'w1', taskId: 'tw1' });
+  const about = sev.map((w) => B.WORDS.late('First by voice?', w));
+  eq(lines(), about, 'bound later: the line goes, its question shows them, once');
+  advance(5000);
+  eq(say.textContent, '', 'nothing said twice');
+  // bound while it is the current turn: its own words show them, the line goes
+  ask.heard({ utterance: 'w3', text: 'Third by voice?', final: true });
+  ask.answer({ taskId: 'tw3', facts: facts('severe') });
+  ask.bind({ utterance: 'w3', taskId: 'tw3' });
+  eq(lines(), [...sev, ...about], 'bound as the current turn: under its words, the waiting line gone');
+  advance(5000);
+  eq(say.textContent, B.replyOf({ spoken: [], response: M.compose(facts('severe')) }).text, 'its reply is said, its cautions not again');
+  // never bound: it stays
+  ask.heard({ utterance: 'w4', text: 'Fourth?', final: true });
+  ask.answer({ taskId: 'tw4', facts: facts('severe') });
+  ask.heard({ utterance: 'w5', text: 'Fifth?', final: true });
+  ask.heard({ utterance: 'w6', text: 'Sixth?', final: true });
+  ok(waiting.every((x) => lines().includes(x)), 'never bound: the line stays');
+  ask.dispose();
+}
+{
+  // ask.reading(): the turn's own report open on the page is not repeated beside it; another task's report open: the
+  // turn folded and small; null brings it back, folded; "Full report" closes the fold
+  const S = await import('../../src/neuroscifi/presence/web/ask-state.mjs');
+  const root = new Node('div', doc);
+  doc.body.append(root);
+  const reports = [];
+  let id = 'r-1';
+  const task = rows.severe.console;
+  const ask = C.mountAsk(root, { app: 'console', onSubmit: () => Promise.resolve({ kind: 'task', task: { ...task, id, status: 'queued', result: null } }),
+    confirm: () => Promise.resolve(false), openReport: (tid, part) => reports.push([tid, part]) });
+  const [turnBox] = cls(root, 'ask-turn'), [you] = cls(root, 'ask-you'), [reply] = cls(root, 'ask-reply'), [kept] = cls(root, 'ask-kept');
+  const [toggle] = cls(root, 'ask-toggle'), [details] = cls(root, 'ask-details'), [status] = cls(root, 'ask-status');
+  const sev = M.compose(facts('severe')).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const actionsOf = () => cls(root, 'ask-action').filter(shown).map((b) => b.getAttribute('data-action'));
+  ask.field.value = 'Severe question?';
+  ask.sendForm.dispatch('submit', { preventDefault() {} });
+  await tick(); await tick();
+  ask.render(S.fromTask({ ...task, id: 'r-1' }, { app: 'console' }));
+  ask.answer({ taskId: 'r-1', facts: facts('severe') });
+  toggle.dispatch('click');
+  eq(toggle.getAttribute('aria-expanded'), 'true', 'the fold opened by a click');
+  cls(details, 'answerdisclosure').find((b) => b.getAttribute('data-disclosure') === 'full').dispatch('click');
+  eq([reports.at(-1), toggle.getAttribute('aria-expanded'), shown(details)], [['r-1', 'full'], 'false', false], 'item 3: "Full report" opens the report and closes the fold');
+  ask.reading('r-1');
+  eq([shown(you), shown(reply), shown(kept), toggle.hidden, shown(toggle), shown(details), shown(turnBox)], [false, false, false, true, false, false, false],
+    'its own report open: no words, reply, cautions or fold beside it');
+  ask.answer({ taskId: 'r-1', facts: facts('severe') });
+  eq([shown(reply), shown(toggle)], [false, false], 'a redraw keeps it quiet');
+  ask.reading(null);
+  eq([shown(you), shown(reply), kept.childNodes.map((li) => li.textContent), shown(toggle), toggle.getAttribute('aria-expanded')],
+    [true, true, sev, true, 'false'], 'null: the turn back, folded');
+  // another task's report: folded and small, the serious cautions stay
+  toggle.dispatch('click');
+  ask.reading('other-task');
+  eq([toggle.getAttribute('aria-expanded'), ask.root.getAttribute('data-compact'), ask.root.getAttribute('data-short'), kept.childNodes.map((li) => li.textContent)],
+    ['false', '', '', sev], 'another task\'s report: folded, one small row, its serious cautions');
+  ask.reading(null);
+  eq([ask.root.getAttribute('data-compact'), ask.root.getAttribute('data-short')], [null, null], 'and back');
+  // a running task keeps its row with Cancel while its own report is open; an earlier question's cautions stay
+  ask.reading('r-1');
+  id = 'r-2';
+  ask.field.value = 'Second?';
+  ask.sendForm.dispatch('submit', { preventDefault() {} });
+  await tick(); await tick();
+  ask.render(S.fromTask({ ...task, id: 'r-2', status: 'reading', stages_done: [], result: null }, { app: 'console' }));
+  eq([shown(you), you.textContent], [true, 'Second?'], 'a new question brings the turn back');
+  ask.reading('r-2');
+  eq([actionsOf(), shown(status), shown(you), toggle.hidden], [['cancel'], true, true, false], 'its own report open while it runs: the turn, its row with Cancel and its details stay');
+  ask.answer({ taskId: 'r-1', facts: facts('severe') });
+  ask.dispose();
+}
+{
+  // item 4: a serious caution cut off by the height limit shows the soft edge (data-more) at once, without scrolling
+  const root = new Node('div', doc);
+  doc.body.append(root);
+  const style = () => { const m = new Map(); return { setProperty: (k, v) => m.set(k, v), removeProperty: (k) => m.delete(k), get: (k) => m.get(k) }; };
+  win.getComputedStyle = () => ({ paddingBottom: '0px', minHeight: '52px', marginBottom: '0px', lineHeight: '21px', fontSize: '14px' });
+  win.innerHeight = 844;
+  doc.documentElement = { clientHeight: 844, style: style() };
+  const ask = C.mountAsk(root, { app: 'console', onSubmit: () => null, confirm: async () => false, top: () => ({ field: 600, state: 600 }) });
+  const [foot] = cls(root, 'ask-foot'), [inner] = cls(root, 'ask-foot-in'), [bar] = cls(root, 'ask-bar');
+  for (const n of [ask.field, foot, bar, ask.root]) n.getBoundingClientRect = () => ({ top: 724, bottom: 776, height: 52 });
+  ask.field.style = style();
+  foot.style = style();
+  Object.assign(inner, { scrollHeight: 400, clientHeight: 124, scrollTop: 0 });
+  ask.heard({ utterance: 'e', text: 'Is it long?', final: true });
+  ask.bind({ utterance: 'e', taskId: 'te' });
+  ask.answer({ taskId: 'te', facts: facts('severe') });
+  ask.fit();
+  eq(foot.getAttribute('data-more'), '', 'item 4: fit() marks the cut-off end at once');
+  inner.scrollTop = 276;
+  inner.dispatch('scroll');
+  eq(foot.getAttribute('data-more'), null, 'scrolled to its end: the edge goes');
+  ask.dispose();
+  delete win.getComputedStyle;
+  delete doc.documentElement;
+}
 const src = fs.readFileSync(new URL('../../src/neuroscifi/presence/web/bubble.mjs', import.meta.url), 'utf8');
 for (const [re, what] of [[/innerHTML|outerHTML|insertAdjacentHTML/, 'markup'], [/\bdocument\.|\bwindow\.|globalThis/, 'the page'], [/localStorage|sessionStorage|indexedDB|fetch\(/, 'storage or the network'], [/Date\.now|Math\.random/, 'a clock or chance']]) {
   ok(!re.test(src.replace(/\/\/[^\n]*/g, '')), `bubble.mjs uses no ${what}`);
 }
 ok(/^\/\/ The public interface/m.test(src) && /ask\.heard\(\{ utterance, text, final, settled \}\)/.test(src) && /WITHDRAWAL/.test(src) && /`settled`/.test(src) && /ask\.spoken\(\{ turn, n, text \}\)/.test(src)
-  && /ask\.answer\(\{ taskId, facts \}\)/.test(src) && /openReport\(taskId/.test(src), 'its head documents the public interface');
+  && /ask\.answer\(\{ taskId, facts \}\)/.test(src) && /ask\.bind\(\{ utterance, turn, taskId \}\)/.test(src) && /ask\.resetBubble\(\)/.test(src) && /ask\.spoken\(\{ turn, n, text, task \}\)/.test(src) && /openReport\(taskId/.test(src), 'its head documents the public interface');
 console.log(`bubble checks passed (${checks} checks)`);

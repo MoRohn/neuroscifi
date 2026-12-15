@@ -104,6 +104,7 @@ class Node {
 const all = (n) => [n, ...(n.childNodes ?? []).filter((c) => c.tagName).flatMap(all)];
 const tick = () => new Promise((r) => setImmediate(r));
 
+let getRow = (id) => ({ id, status: 'reading' });
 function pocket() {
   // the page's clock: timers are kept until the check runs them (later(ms)); the window's resize listener is kept
   const timers = new Map();
@@ -128,6 +129,7 @@ function pocket() {
     dictate: () => { calls.dictate += 1; },
     cancelDictation: () => { calls.cancel += 1; },
     openReport: (id) => { calls.act.push(['open-report', id]); },
+    get: async (id) => { calls.get = [...(calls.get ?? []), id]; return getRow(id); },
   });
   const $ = (id) => doc.getElementById(id);
   const line = () => $('researchmsg').textContent;
@@ -582,5 +584,23 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   ok(typeof d.talk.o.onHeard === 'function' && typeof d.talk.o.onSpoken === 'function', 'the voice events are wired');
   d.box.hearing('dictation-1', 'how long');
   ok(all(d.doc.body).some((x) => String(x.getAttribute('class') ?? '').split(' ').includes('ask-you') && x.textContent === 'how long'), 'dictated words in the bubble');
+}
+{
+  // a voice turn about a research task: its report (research_get) reaches the bubble once; unpairing (clear) empties the
+  // bubble of the old pairing's questions, replies and buttons (ADR-149)
+  const REPORT = { question: 'q', reasoning: { generated_by: 'template' }, answer: [], sources: [] };
+  getRow = (id) => ({ id, status: 'completed', objective: 'How long is the Varnel River?', report: REPORT });
+  const p = pocket();
+  p.talk.o.onSpoken({ turn: 't1', n: 0, text: 'It is 412 km long.', task: 'v1' });
+  await tick(); await tick(); await tick();
+  eq(p.calls.get, ['v1'], 'the voice turn\'s task is read');
+  ok(all(p.$('researchform')).some((n) => n.getAttribute('data-disclosure') === 'full'), 'the voice answer has its fold');
+  p.box.clear();
+  const reply = all(p.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  ok(!reply || reply.hidden || reply.textContent === '', 'unpaired: no reply of the old pairing');
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-disclosure') === 'full'), 'unpaired: no button of the old pairing');
+  const you = all(p.doc.body).find((x) => String(x.getAttribute('class') ?? '').split(' ').includes('ask-you'));
+  ok(!you || you.hidden || you.textContent === '', 'unpaired: no question of the old pairing');
+  getRow = (id) => ({ id, status: 'reading' });
 }
 console.log(`ask pocket check ok (${checks} checks)`);
