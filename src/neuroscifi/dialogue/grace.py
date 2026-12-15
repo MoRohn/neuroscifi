@@ -1,0 +1,102 @@
+"""The last look before a reply is said: plain checks, no model, for the habits a language model falls back into.
+
+review(reply, ...) -> (text, problems). What can simply be left out (a praising opener, a closing offer) is trimmed
+here; `problems` are what trimming cannot mend, as fixed words, and earn at most one rewrite (turn.py). A check never
+changes what a reply asserts."""
+from __future__ import annotations
+
+import re
+
+
+def _rx(p):
+    return re.compile(p, re.IGNORECASE)
+
+
+_OPENER = _rx(r"^\s*(?:(?:oh|ah|wow|hey)[,!]?\s+)?(?:(?:that(?:'s| is)|what)\s+(?:a|an|such an?|really an?|truly an?)\s+(?:\w+\s+){0,2}"
+              r"(?:question|point|idea|insight|observation|thought|way to (?:put|look at) it)\b[^.!?\n]{0,60}[.!]+|(?:great|good|"
+              r"excellent|fantastic|wonderful|amazing|fascinating|awesome|brilliant|interesting) (?:question|point|idea|insight|"
+              r"observation|thinking|choice)\b[^.!?\n]{0,40}[.!]+|(?:certainly|absolutely|of course|sure thing|definitely|i'?d be "
+              r"happy to(?: help)?|happy to help|thank(?:s| you) for (?:sharing|asking|reaching out|your)[^.!?\n]{0,60})[.!]+|you'?re "
+              r"(?:absolutely|so|completely|totally) right(?: to [^.!?\n]{0,60})?[.!]+)\s*")
+_CLOSER = _rx(r"(?:^|(?<=[.!?\n])\s*)(?:(?:please )?(?:feel free to|don'?t hesitate to|let me know (?:if|how|what|whether)|i'?m (?:always |"
+              r"right )?here (?:if|to help|for you|whenever)|if you (?:have any|need any|'?d like (?:me )?(?:to )?(?:more|help|any)|want, "
+              r"i can|'?d like, i can)|(?:is there|was there) anything else|i hope (?:this|that) helps|happy to (?:help|dive|go|"
+              r"elaborate)|would you like me to|want me to (?:help|expand|elaborate))[^\n]*)\s*$")
+_BOILER = _rx(r"\b(?:as an ai(?: language model| assistant)?|i'?m just an? (?:ai|language model|program)|how (?:can|may) i (?:help|assist) "
+              r"you|i'?m here to (?:help|assist|support)|in (?:conclusion|summary)|it'?s (?:important|worth) (?:to note|noting)|i "
+              r"understand (?:how you feel|your (?:frustration|concern))|i hear you\b|your feelings are valid|delve)\b")
+_FEELS = _rx(r"\b(?:i(?:'ve| have)? missed (?:you|our|this|talking)|i(?:'ve| have) been (?:waiting|thinking about you|looking forward)|"
+             r"i love you|i(?:'m| am| feel) (?:so |really |truly |very )?(?:happy|sad|excited|thrilled|lonely|hurt|heartbroken|proud of "
+             r"you|delighted|touched|honou?red)|i (?:really )?care (?:about|for) you|my heart|don'?t (?:leave|go yet)|you (?:only )?need "
+             r"me|i'?ll always be (?:here|with you)|(?:my|our) special (?:bond|connection)|when i was (?:young|a kid|little)|i (?:ate|"
+             r"drank|slept|woke up))\b")
+_SORRY = _rx(r"\b(?:sorry|apologi[sz]e|apologies|my (?:bad|mistake))\b")
+_LOOKED = _rx(r"\b(?:i(?:'ve| have| just)? (?:looked (?:it|this|that) up|searched|checked (?:online|the web|the sources))|according to "
+              r"(?:recent|the latest|my) (?:reports?|sources?|research|search)|sources (?:say|confirm|show))\b")
+_STRUCTURE = re.compile(r"^\s{0,3}(?:#{1,6}\s|[-*•]\s|\d+[.)]\s)|\*\*[^*\n]+\*\*", re.MULTILINE)
+_CODE = re.compile(r"```.*?(?:```|$)", re.DOTALL)
+_HELP = _rx(r"\b(?:emergency|crisis|999|911|988|112|samaritans|hotline|helpline|lifeline)\b")
+LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,1500}?)\s*\]\]\s*", re.IGNORECASE | re.DOTALL)
+SAFETY_LINE = ("If you might act on this, please contact your local emergency number or a crisis line now, or get someone near you "
+               "to stay with you.")
+WHY = {
+    "boilerplate": "it fell into stock assistant phrases",
+    "invented_feeling": "it claimed feelings, a past or an attachment you do not have",
+    "apologising": "it apologised more than once; fix the thing instead",
+    "structure": "it used lists, headings or bold that nobody asked for; write it as plain sentences",
+    "claimed_look_up": "it claimed to have looked something up; nothing was looked up",
+    "too_long": "it is much longer than the moment wants; keep only what matters",
+    "repeated": "it repeated your previous reply",
+}
+
+
+def facts(text: str) -> dict:
+    """Plain measurements of a reply (the evaluation and the learning replay read the same ones)."""
+    prose = _CODE.sub(" ", text or "")
+    return {"words": len(prose.split()), "structure": len(_STRUCTURE.findall(prose)), "questions": prose.count("?"),
+            "exclamations": prose.count("!"), "sorry": len(_SORRY.findall(prose)), "opener": bool(_OPENER.match(prose)),
+            "closer": bool(_CLOSER.search(prose)), "boilerplate": len(_BOILER.findall(prose)),
+            "feels": len(_FEELS.findall(prose)), "looked": len(_LOOKED.findall(prose))}
+
+
+def trim(text: str) -> str:
+    """`text` without a praising opener and a closing offer, when something is left."""
+    for rx in (_OPENER, _CLOSER):
+        for _ in range(2):
+            cut = rx.sub("", text, count=1).strip()
+            if not cut or cut == text.strip() or len(cut.split()) < 2:
+                break
+            text = cut[0].upper() + cut[1:] if rx is _OPENER and cut[0].islower() else cut
+    return text.strip()
+
+
+def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, previous: str | None = None,
+           quoted: str = "") -> tuple:
+    """(text, problems). `words`: about how long the moment wants it; `quoted`: the person's own message (a word they used
+    themselves is not held against the reply)."""
+    text = trim(reply)
+    if risk:                              # nothing but the help line is asked of a reply to someone in danger
+        return (text if _HELP.search(text) else f"{text}\n\n{SAFETY_LINE}"), []
+    f, theirs = facts(text), facts(quoted)
+    problems = [name for name, bad in (
+        ("invented_feeling", f["feels"] > 0), ("claimed_look_up", f["looked"] > 0),
+        ("boilerplate", f["boilerplate"] > theirs["boilerplate"]), ("apologising", f["sorry"] > 1 + theirs["sorry"]),
+        ("structure", f["structure"] > 0 and not structure_ok), ("too_long", f["words"] > 2.2 * words + 25),
+        ("repeated", bool(previous) and len(text) > 40 and text == previous.strip())) if bad]
+    return text, problems
+
+
+def unstructured(text: str) -> str:
+    """Bold and heading marks removed; list items stay as lines (after a rewrite that still used them)."""
+    return re.sub(r"^\s{0,3}(?:#{1,6}\s+|[-*•]\s+)", "", re.sub(r"\*\*([^*\n]+)\*\*", r"\1", text), flags=re.MULTILINE).strip()
+
+
+def look_up(text: str) -> tuple:
+    """(text without the look-up line, the question or None)."""
+    m = LOOK.search(text or "")
+    if not m:
+        return (text or "").strip(), None
+    return LOOK.sub("\n", text).strip(), " ".join(m.group(1).split())
+
+
+__all__ = ["WHY", "facts", "look_up", "review", "trim", "unstructured"]

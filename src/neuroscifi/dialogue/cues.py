@@ -1,0 +1,231 @@
+"""The reflex reading of one message: fixed words found by pattern, no model, under a millisecond.
+
+read(text, previous) -> Reading(cues, situation, directives). It only says what is plainly there; what a message means
+beyond that is the model's to read (route.read). `directives` are instructions about how to talk ("shorter", "be blunt
+with me", "from now on no lists"): each is (dimension, direction, scope, source), in the closed vocabulary of style.py.
+English only: another language simply yields no cues, and the conversation goes on without them."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+SITUATIONS = ("any", "casual", "technical", "heavy", "exploring", "task")
+
+
+def _rx(words):
+    return re.compile(words, re.IGNORECASE)
+
+
+_CUES = {
+    "greeting": _rx(r"^\W*(?:hi|hey|hello|yo|howdy|good (?:morning|afternoon|evening)|morning|evening)\b[^?]{0,40}$"),
+    "farewell": _rx(r"\b(?:good ?night|goodbye|bye|see you|talk (?:later|tomorrow|soon)|heading (?:off|to bed)|ttyl)\b"),
+    "thanks": _rx(r"\b(?:thanks|thank you|thx|cheers|appreciate (?:it|that|you))\b"),
+    "correction": _rx(r"\b(?:that'?s not what i (?:meant|said|asked)|not what i (?:meant|asked)|you (?:mis(?:understood|"
+                      r"read|sed)|missed (?:the|my) point|got (?:that|it|me) wrong)|i (?:meant|said)\b|no,? i mean|"
+                      r"re-?read (?:what|my))"),
+    "pushback": _rx(r"\b(?:are you sure|i (?:don'?t|do not) (?:think|believe) (?:so|that'?s|you'?re)|i disagree|you'?re "
+                    r"wrong|you are wrong|that'?s (?:wrong|incorrect|not (?:right|true|correct))|that (?:doesn'?t|can'?t|"
+                    r"does not) (?:sound|seem|be) (?:right|correct)|pretty sure (?:it'?s|that|you)|no,? it(?:'?s| is)"
+                    r" (?:not|actually|definitely)|double.?check)\b"),
+    "frustration": _rx(r"\b(?:ugh+|for (?:god'?s|fuck'?s|the (?:last|third|second)) (?:sake|time)|(?:this|you|that)(?: is|"
+                       r"'re| are|'s) (?:so |really |completely |fucking )?(?:useless|ridiculous|annoying|frustrating|"
+                       r"infuriating|hopeless)|i(?: already|'ve already) (?:told|said|asked)|again\?!|wtf|fed up|"
+                       r"waste of time|not helping)\b"),
+    "risk": _rx(r"\b(?:kill(?:ing)? myself|end(?:ing)? (?:my life|it all)|suicid(?:e|al)|want(?:ed)? to die|don'?t want "
+                r"to (?:be alive|live|be here any ?more)|(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?) myself|self.?harm|"
+                r"better off without me)\b"),
+    "heavy": _rx(r"\b(?:(?:passed away|died|funeral|grie(?:f|ving)|miscarriage|cancer|diagnos(?:ed|is)|divorce|broke up|"
+                 r"break-?up|laid off|got fired|lost my (?:job|mum|mom|dad|father|mother|husband|wife|partner|brother|"
+                 r"sister|son|daughter|dog|cat)|depress(?:ed|ion)|panic attacks?|lonely|so alone|heartbroken|overwhelmed|"
+                 r"can'?t stop crying|falling apart|burn(?:t|ed) out)|i(?:'m| am| feel)(?: really| so| just)* (?:sad|"
+                 r"scared|ashamed|hopeless|anxious|worthless|exhausted))\b"),
+    "humour": _rx(r"(?:\b(?:lol|lmao|rofl|haha+|hehe+|jk|just kidding|joke|pun)\b|😂|🤣|😜|😅)"),
+    "opinion": _rx(r"\b(?:what do you (?:think|make of|reckon)|your (?:opinion|take|view|thoughts)|do you (?:think|believe|"
+                   r"agree|reckon|like|prefer)|would you (?:rather|choose|pick)|which would you|be honest)\b"),
+    "about_neuro": _rx(r"\b(?:how are you|who are you|what are you(?: like)?\??$|are you (?:conscious|alive|human|an? (?:ai|"
+                       r"bot|robot|person)|real|sentient|there|ok|awake)|do you (?:remember|feel|dream|sleep|have (?:a|any|"
+                       r"feelings)|get (?:bored|tired|lonely)|miss|love)|tell me about yourself|your name)\b"),
+    "company": _rx(r"\b(?:(?:let'?s|can we|wanna|want to) (?:just )?(?:chat|talk)|keep me company|i'?m bored|just "
+                   r"(?:saying hi|checking in|wanted to (?:talk|chat|share|say|tell))|guess what|you won'?t believe)\b"),
+    "critique": _rx(r"\b(?:critique|tear (?:it|this) apart|poke holes|what'?s wrong with (?:my|this)|roast (?:my|this)|"
+                    r"(?:honest|brutal|harsh|critical|candid) (?:feedback|opinion|review)|be (?:brutal|harsh))\b"),
+    "make": _rx(r"^\W*(?:(?:can|could|would|will) you |please |help me (?:to )?)*(?:write|draft|rewrite|rephrase|reword|"
+                r"edit|proofread|translate|brainstorm|suggest|come up with|name|plan|outline|refactor|debug|fix|code|"
+                r"implement|design|solve|calculate|compute|think (?:through|about)|work (?:out|through)|figure out|decide|"
+                r"tell me a (?:joke|story)|let'?s)\b"),
+    "technical": _rx(r"(?:```|\b(?:function|python|javascript|typescript|rust|sql|regex|api|compile[rd]?|stack ?trace|"
+                     r"segfault|null pointer|exception|kubernetes|docker|algorithm|async|mutex|thread-?safe|deadlock|"
+                     r"gradient|eigen\w+|tensor|latency|throughput|schema|migration|refactor|unit test|git|linux|cuda|"
+                     r"kernel|theorem|integral|derivative)\b|[{};]\s*$|=>|\w+\(\w*\))"),
+    "exploring": _rx(r"\b(?:(?:i(?:'ve| have) been |i )?(?:wonder(?:ing)?|thinking about|curious)|what if|meaning of|free "
+                     r"will|consciousness|philosoph\w+|ethic\w*|moral\w*|why do (?:we|people|humans)|is it possible that|"
+                     r"imagine|hypothetical\w*|in a world)\b"),
+    "elaborate": _rx(r"^\W*(?:why|how so|how come|go on|tell me more|more|and\??|what do you mean|such as|like what|"
+                     r"for example|really|interesting|explain)\W*$"),
+    "assent": _rx(r"^\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please(?: do)?|go (?:ahead|for it)|do (?:it|that)|sounds good)"
+                  r"(?:[\s,]+(?:please|do|go ahead|thanks|that'?d be (?:great|good)|look it up|check))*\W*$"),
+    "personal": _rx(r"\b(?:i|i'm|i've|i'd|i'll|my|me|we|our)\b"),
+}
+# Words that ask for something to be looked up: the evidence path, whatever else the message holds.
+_LOOK_UP = _rx(r"^\W*(?:please |can you |could you )*(?:research|look (?:up|into)|investigate|search(?: for)?|google|find out|"
+               r"fact.?check|verify|check (?:whether|if|that)|keep (?:an eye|watch)|monitor|compare .* (?:and|vs|versus) )\b"
+               r"|\b(?:latest|current(?:ly)? (?:version|price|status|rate|ceo|president)|news|today'?s|this week'?s|release "
+               r"(?:date|notes)|cve-\d+|price of|stock price|weather|forecast|score of|according to|sources?\b.*\?|stud(?:y|"
+               r"ies) (?:show|say|find))\b|https?://")
+_FACT_FORM = _rx(r"^\W*(?:who|whom|whose|when|where|which|what|how (?:many|much|old|tall|far|long|big|deep|high|fast)|is|are|was|"
+                 r"were|does|did|has|have|had|do)\b")
+_SELF = _rx(r"\b(?:i|i'm|i've|i'd|i'll|my|me|we|our|us|you|your|yourself)\b")
+
+# How to talk: (pattern, dimension, direction). The first group that names a direction wins for its dimension.
+_STYLE = tuple((_rx(p), d, s) for p, d, s in (
+    (r"\b(?:too long|shorter|be (?:more )?(?:brief|concise|succinct)|keep (?:it|this|that|your (?:answers|replies|"
+     r"messages)|answers|replies)(?: \w+)? (?:short|brief|tight)|short(?:er)? (?:answers|replies)|less (?:verbose|wordy|"
+     r"text)|tl;?dr|get to the point|too (?:wordy|verbose|much text)|(?:don'?t|stop) rambl\w+|fewer words)\b", "length", -1),
+    (r"\b(?:too short|longer (?:answers|replies)|more detail(?:ed|s)?|go (?:into )?(?:more )?(?:detail|depth)|elaborate|"
+     r"expand on|fuller answers?|don'?t be so (?:brief|terse))\b", "length", 1),
+    (r"\b(?:(?:no|without|skip|drop|stop (?:using|with)|enough(?: with| of)?|don'?t (?:use|give me|send)|hate|fewer|less) "
+     r"(?:the |those |these |all the |so many |your )?(?:bullet(?:s| points?)?(?: lists?)?|lists?|headings?|headers?|markdown|bold|formatting|"
+     r"tables?)|just (?:talk|prose)|in prose|plain (?:prose|sentences|text))\b", "formatting", -1),
+    (r"\b(?:(?:use|give me|with|as|in|prefer|like) (?:a |an |some )?(?:bullet(?:s| points?)|lists?|headings?|tables?)|structure "
+     r"(?:it|that|your answers))\b", "formatting", 1),
+    (r"\b(?:be (?:more |really |totally |completely )?(?:direct|blunt|straight|frank|brutal)|don'?t (?:sugar.?coat|tiptoe|"
+     r"hedge|beat around)|stop (?:hedging|tiptoeing|sugar.?coating)|give it to me straight|just say it|straight answers?)\b",
+     "directness", 1),
+    (r"\b(?:too (?:blunt|harsh|direct)|be (?:a (?:bit|little) )?(?:more )?(?:gentle|gentler|softer|kinder|tactful)|go easy|less "
+     r"(?:blunt|harsh))\b", "directness", -1),
+    (r"\b(?:too (?:formal|stiff|corporate|robotic|stuffy)|less formal|loosen up|talk (?:to me )?(?:normally|like a (?:normal )?"
+     r"(?:person|friend|human))|more casual(?:ly)?|relax a (?:bit|little)|sound(?:s|ing)? (?:like a )?(?:corporate|robot|"
+     r"press release))\b", "formality", -1),
+    (r"\b(?:too casual|more formal(?:ly)?|be professional|less (?:casual|slang))\b", "formality", 1),
+    (r"\b(?:(?:stop|quit|no more|enough with|cut|less|fewer|drop|not in the mood for) (?:the |your )?(?:jokes?|joking|humou?r|puns?|"
+     r"being (?:funny|cute))|be serious|not funny|this isn'?t funny)\b", "humour", -1),
+    (r"\b(?:more (?:jokes|humou?r|playful)|be (?:funnier|funny|playful|witty)|lighten up|(?:love|like) (?:your|the) "
+     r"(?:jokes|humou?r|wit))\b", "humour", 1),
+    (r"\b(?:(?:stop|don'?t|quit|no more|fewer|too many|less) (?:ask(?:ing)? (?:me )?)?(?:so many |all these |the |follow.?up )*"
+     r"questions?|stop asking)\b", "initiative", -1),
+    (r"\b(?:ask me (?:more )?(?:questions|things|about)|more (?:follow.?up )?questions|keep (?:me|the conversation) going)\b",
+     "initiative", 1),
+    (r"\b(?:simpler (?:words|terms|language)|plain(?:er)? (?:english|words|language)|less jargon|no jargon|without jargon|too "
+     r"(?:technical|complicated|academic)|big words|eli5|dumb it down)\b", "vocabulary", -1),
+    (r"\b(?:(?:don'?t|no need to|stop) (?:dumb\w*(?: it)?|simplify\w*)(?: things| it)?(?: down)?|use (?:the )?(?:proper|technical) "
+     r"terms|i know the (?:terms|basics|jargon))\b", "vocabulary", 1),
+    (r"\b(?:(?:stop|quit|no|less|enough|cut|drop|skip|don'?t|too) (?:the |with the |be(?:ing)? |all the )?(?:so )?(?:gush\w*|fluff|"
+     r"flatter\w*|prais\w*|chirpy|bubbly|cheerful|enthusias\w+|exclamation marks?|emojis?))\b", "expressiveness", -1),
+    (r"\b(?:more (?:expressive|enthusias\w+|emotion|emojis?)|show some (?:life|emotion))\b", "expressiveness", 1),
+    (r"\b(?:too cold|so cold|be (?:a (?:bit|little) )?(?:more )?(?:warm(?:er)?|friendl(?:y|ier))|warmer)\b", "warmth", 1),
+    (r"\b(?:too (?:friendly|familiar|chummy|sweet)|less (?:friendly|familiar|warm)|not (?:my|your) (?:buddy|friend|pal|mate))\b",
+     "warmth", -1),
+    (r"\b(?:go deeper|deeper|the (?:theory|principles?|reasoning) (?:behind|underneath)|from first principles|the nuance)\b",
+     "depth", 1),
+    (r"\b(?:just the (?:practical|answer|basics|essentials)|skip the theory|keep it practical|too (?:abstract|philosophical|"
+     r"theoretical))\b", "depth", -1),
+    (r"\b(?:(?:use|give me|more|with|like|love) (?:an? |some |your |concrete )?(?:analog(?:y|ies)|examples?|metaphors?|stor(?:y|ies)))\b",
+     "illustration", 1),
+    (r"\b(?:(?:no|stop|skip|enough|fewer|less|without|drop) (?:the |with the |your |using )?(?:analog(?:y|ies)|metaphors?|stories|"
+     r"examples))\b", "illustration", -1),
+    (r"\b(?:(?:don'?t|do not) (?:hold back|go easy|spare)|(?:brutal|harsh|tough|honest|critical|hard) (?:feedback|criticism|"
+     r"critique)|tear (?:it|this|my \w+) apart|challenge me|push back (?:on me|more)|poke holes)\b", "critique", 1),
+    (r"\b(?:(?:go easy|gentle|gentler|softer|kinder) (?:on|with) (?:the |my |your )?(?:\w+ )?(?:feedback|criticism|critique|work|"
+     r"writing|draft)|stop (?:criticising|criticizing|nitpicking))\b", "critique", -1),
+    (r"\b(?:(?:just|only|stick to|focus on) (?:do )?(?:the )?(?:task|work|job|question)|no (?:small ?talk|chit.?chat)|skip the "
+     r"(?:small ?talk|pleasantries|chit.?chat))\b", "focus", 1),
+    (r"\b(?:(?:let'?s |can we )?(?:just )?(?:chat|hang out|talk) (?:for a (?:bit|while)|about (?:nothing|whatever|anything))|not "
+     r"everything (?:is|has to be) a (?:task|project|problem))\b", "focus", -1),
+))
+_STANDING = _rx(r"\b(?:always|from now on|in general|generally|going forward|in (?:the )?future|every time|i (?:really )?"
+                r"(?:prefer|like it when|hate (?:it )?when|don'?t like (?:it )?when)|never|with me\b|when(?:ever)? (?:we|you|i)\b|"
+                r"(?:your|my) (?:answers|replies|messages))")
+_FOR_NOW = _rx(r"\b(?:this time|for now|right now|this once|just (?:this|here)|on this one|today|tonight)\b")
+_SITUATED = ((_rx(r"\b(?:when(?:ever)?|if|for|about|on|with) [^.]{0,30}\b(?:code|coding|programming|technical|debugging|maths?|engineering)\b"),
+              "technical"),
+             (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:upset|sad|down|stressed|venting|struggling)\b"), "heavy"),
+             (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:chatting|just talking|hanging out)\b"), "casual"),
+             (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:ideas|philosophy|brainstorm\w*|exploring)\b"), "exploring"),
+             (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:working|drafts?|writing|work)\b"), "task"))
+# An instruction about how to talk that no pattern above names: kept as a note in the person's own words.
+_NOTE = _rx(r"\b(?:(?:please )?(?:stop|don'?t|do not|never|quit) (?:call(?:ing)?|say(?:ing)?|us(?:e|ing)|start(?:ing)?|end(?:ing)?|"
+            r"address(?:ing)?|repeat(?:ing)?|apologi[sz](?:e|ing)|thank(?:ing)?|interrupt(?:ing)?) (?:me|your|every|with|the|my|"
+            r"that|to|so|words?|it|\w+|[\"'“])|call me \w+|(?:from now on|always|whenever)[, ]+(?:you |please )?\w+)[^.!?\n]{0,160}")
+
+
+@dataclass(frozen=True)
+class Directive:
+    dimension: str            # a style dimension, or "note"
+    direction: int            # -1, 1; 0 for a note
+    scope: str                # thread | situation | always
+    situation: str            # "any" unless the instruction names one
+    source: str               # said (a standing instruction) | feedback (a reaction to what was just said)
+    said: str | None = None   # the person's own words
+
+
+@dataclass(frozen=True)
+class Reading:
+    cues: frozenset
+    situation: str
+    directives: tuple = ()
+    words: int = 0
+
+
+def _clause(text, start):
+    """The sentence of `text` around `start`, at most 300 characters."""
+    left = max(text.rfind(c, 0, start) for c in ".!?\n") + 1
+    ends = [i for i in (text.find(c, start) for c in ".!?\n") if i >= 0]
+    return " ".join(text[left:min(ends) if ends else len(text)].split())[:300]
+
+
+def directives(text: str, *, after_reply: bool) -> tuple:
+    """The instructions about how to talk in `text`. Quoted text and code are not the person's own instruction."""
+    own = re.sub(r"```.*?(?:```|$)|\"[^\"]{12,}\"|“[^”]{12,}”", " ", text or "", flags=re.DOTALL)
+    out = {}
+    for rx, dimension, direction in _STYLE:
+        m = rx.search(own)
+        if m is None or dimension in out:
+            continue
+        clause = _clause(own, m.start())
+        if len(clause.split()) > 28:        # a long sentence about something else ("the film was too long and ...")
+            continue
+        if _TOPIC.search(clause) and not _TO_NEURO.search(clause):
+            continue
+        situation = next((s for r, s in _SITUATED if r.search(clause)), "any")
+        standing = bool(_STANDING.search(clause)) and not _FOR_NOW.search(clause)
+        scope = ("situation" if situation != "any" else "always") if standing else "thread"
+        out[dimension] = Directive(dimension, direction, scope, situation if standing else "any",
+                                   "said" if standing or not after_reply else "feedback", clause)
+    if not out:
+        m = _NOTE.search(own)
+        if m is not None and not _TOPIC.search(_clause(own, m.start())):
+            clause = _clause(own, m.start())
+            if len(clause.split()) <= 28:
+                scope = "thread" if _FOR_NOW.search(clause) else "always"
+                return (Directive("note", 0, scope, "any", "said", clause),)
+    return tuple(out.values())
+
+
+# "The email is too long", "make the function shorter", "a shorter title": about a thing, not about how Neuro talks.
+_TOPIC = _rx(r"\b(?:the|this|my|a|an|her|his|their|our) (?:\w+ ){0,2}(?:film|movie|book|email|essay|letter|article|paper|speech|"
+             r"title|name|function|code|script|commute|meeting|trip|flight|list|sentence|paragraph|poem|story|song|cv|resume|"
+             r"report|boss|dress|hair|day|night|queue|drive|file|table|text)\b")
+_TO_NEURO = _rx(r"\b(?:you|your|yours|yourself|answers?|repl(?:y|ies)|talk(?:ing)?|from now on)\b")
+
+
+def read(text: str, *, after_reply: bool = False) -> Reading:
+    text = text or ""
+    found = {name for name, rx in _CUES.items() if rx.search(text)}
+    words = len(text.split())
+    told = directives(text, after_reply=after_reply)
+    if text.rstrip().endswith("?") or (_FACT_FORM.match(text) and not told):
+        found.add("question")
+    if _LOOK_UP.search(text):
+        found.add("look_up")
+    if _FACT_FORM.match(text) and not _SELF.search(text):
+        found.add("fact_form")
+    if "humour" in found and "heavy" in found:
+        found.discard("humour")            # nervous laughter over something heavy is not an invitation to joke
+    if "risk" in found:
+        found.add("heavy")
+    situation = ("heavy" if "heavy" in found else "technical" if "technical" in found else
+                 "exploring" if "exploring" in found else "task" if found & {"make", "critique"} else "casual")
+    return Reading(frozenset(found), situation, told, words)
+
+
+__all__ = ["Directive", "Reading", "SITUATIONS", "directives", "read"]
