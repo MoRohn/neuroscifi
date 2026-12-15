@@ -431,6 +431,38 @@ measured on `a7f98150` and not re-measured after the later repairs. Site e2e and
 six screenshots were taken again in the same states; each is 26 px taller (3512, 3578, 4114 px), the one more line of
 What changed?'s sentence.
 
+## The walkthrough told by itself, 2026-12-14 (lane s2)
+
+The owner asked that Follow one decision, Change one fact and Discover the rest be redesigned and more automated,
+without the buttons. Built and served under `/neuroscifi/` from a local folder, Chromium (Playwright), this host.
+
+**What changed.** No step buttons: each part plays by itself once its stage reaches the middle half of the screen,
+waits out of view, holds while a mouse moves over its content or the focus is in it, and has one quiet control (Pause,
+Play, then Replay at the end; `#rest`: Pause the screens). `#work`: the Presence figure large, the recorded question in
+an ask box, the six recorded stages as one rail, ending on "Yours to decide". `#change`: the two journeys one after the
+other, three moments each (before, the change arriving, after), drawn by `build_site.py` from the recordings
+(`journeys_html()`) and stacked in one place so the card never changes height; a two-part tab indicator; the product's
+answer forms, the classed updates and the written-out text in the details. `#rest`: each item a short claim beside its
+real screens or recorded states in one 16:10 frame, sides alternating; four screenshots more are served
+(`console-continuation`, `console-approval-question`, `omnimind-table`, `omnimind-kept`), all lazy.
+
+**Tests.** `tests/test_site_replays.py` gains 5 (no step buttons and one pending control a part; the label first in
+each stage; the change stage built from the recordings, with what changed struck and replaced and what remained
+quiet; whole-word striking, with a control; the rest frames are real screens or recorded states, lazy, with their
+tags). `tests/e2e/test_site_e2e.py`'s walkthrough tests were rewritten for the new behaviour (autoplay in view and the
+end resting, pause by the control, by focus and out of view, both journeys told by themselves, the journeys as tabs by
+keyboard, reduced motion showing the ends still, the page without script, the rest screens stepping and pausing, no
+horizontal scroll at 320 px and at 200 % text, axe on the ends and in motion). Site e2e and `get/` e2e: 61 passed, and
+61 with `NSF_E2E_FONT_ADJUST=0.60`; `test_site*.py` and `test_unique_test_names.py`: 114 passed; `tests/js`: 27 of 27.
+
+**Size.** Sources: `index.html` 34,721 to 39,299 bytes, `site.css` 23,425 to 36,588, `site.mjs` 14,262 to 14,307,
+`walk.mjs` (loaded on request) 9,382 to 14,965. The first paint makes the same requests (the test above). Lighthouse
+was not run again.
+
+**Screenshots** (looked at): `docs/release/evidence/site/walkthrough-{1440,820,390}-{light,dark}.webp` taken again,
+with reduced motion, the hero to the end of `#change`: the replay at its end, the correction accepted, and the
+written-out text under the stage (3953, 4515, 4785 px).
+
 ## Not validated
 
 - **Real Safari** (macOS and iOS): not run. Playwright's WebKit runs on this host only in its container, and the site

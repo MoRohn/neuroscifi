@@ -15,7 +15,8 @@ drift apart:
   (tests/presence/fixtures/sequences.json, run_to_finish) and the two journeys tests/site_replays.py records into
   docs/release/evidence/site/replays/, each served as app/replays/<name>.<12 hex of its sha256>.json, loaded only on
   request; the page gets their addresses in {{REPLAY_<NAME>}} and the same recordings written out as text, for a
-  visitor without script, in {{REPLAY_TEXT_<PART>}} (replay_text());
+  visitor without script, in {{REPLAY_TEXT_<PART>}} (replay_text()); the two journeys' stage, three moments each,
+  is built here too ({{REPLAY_JOURNEYS}}, journeys_html()), so it holds its height before any script runs;
 - the installer: scripts/install/install.sh, stamped (stamped()), served at the site root as install.sh beside
   install.sh.sha256 (the terminal way), and as the two downloads the guided page (get/) offers:
   NeuroSF-Installer-Linux.zip holding "Install-NeuroSF.sh" and NeuroSF-Installer-Mac.zip holding
@@ -88,7 +89,8 @@ BRAND_FILES = {
 }
 # The README's pictures the site shows (webp: the smaller of the two encodings the screenshot script writes).
 SHOT_NAMES = ("hero", "console-research", "voice", "pocket-phone", "pocket-tablet", "setup-console",
-              "console-sleep-report", "console-sleep-off", "omnimind-chart")
+              "console-sleep-report", "console-sleep-off", "omnimind-chart", "console-continuation",
+              "console-approval-question", "omnimind-table", "omnimind-kept")
 # The downloads: (zip, the file inside it). One line of install.sh differs in each.
 DOWNLOADS = {"LINUX": ("NeuroSF-Installer-Linux.zip", "Install-NeuroSF.sh"),
              "MAC": ("NeuroSF-Installer-Mac.zip", "Install-NeuroSF.command")}
@@ -202,20 +204,141 @@ def replay_files() -> dict[str, bytes]:
     return out
 
 
-def _steps(readings: list[dict]) -> list[tuple[int, str]]:
-    """(the first reading's index, its words) for each change of what the readings' primary activity says."""
+def _steps(readings: list[dict]) -> list[tuple[int, str, str]]:
+    """(the first reading's index, its words, its stage or "") for each change of what the readings' primary activity
+    says."""
     out, last = [], None
     for i, r in enumerate(readings):
         p = r["state"]["primary"]
-        words = p["detail"] + (f" (stage {p['step']['index']} of {p['step']['of']})" if p.get("step") else "")
-        if words != last:
-            out.append((i, words))
-            last = words
+        stage = f"stage {p['step']['index']} of {p['step']['of']}" if p.get("step") else ""
+        if (p["detail"], stage) != last:
+            out.append((i, p["detail"], stage))
+            last = (p["detail"], stage)
     return out
 
 
 def _items(items) -> str:
     return "".join(f"<li>{html.escape(x)}</li>" for x in items)
+
+
+def _e(text: str) -> str:
+    return html.escape(text, quote=False)
+
+
+def _changed_words(before: str, after: str) -> tuple[str, str, str]:
+    """(the words both share at the start, the old rest, the new rest): "The Atlas report deadline is ", "14 March
+    2027.", "21 March 2027.". Whole words only, so a struck value is never half a word."""
+    a, b = before.split(" "), after.split(" ")
+    n = 0
+    while n < min(len(a), len(b)) - 1 and a[n] == b[n]:
+        n += 1
+    head = " ".join(a[:n]) + (" " if n else "")
+    return head, " ".join(a[n:]), " ".join(b[n:])
+
+
+def _fact(item: dict, mark: str = "", tag: str = "", body: str | None = None) -> str:
+    """One held fact as the journey's board draws it: its project, its statement and, after a change, what became of
+    it (`mark`: "changed", "remained" or "touched")."""
+    attrs = f' data-mark="{mark}"' if mark else ""
+    tag_html = f'<span class="fact-tag">{_e(tag)}</span>' if tag else ""
+    return (f'<li class="fact"{attrs}><span class="fact-p">project {_e(item["project"])}</span>'
+            f'<span class="fact-s">{body if body is not None else _e(item["statement"])}</span>{tag_html}</li>')
+
+
+def _files(files: list[str], marks: dict[str, str] | None = None, replaced: tuple[str, str] | None = None) -> str:
+    """A folder's files, in order; `replaced` (old, new) draws the old name struck and the new one beside it."""
+    out = []
+    for f in files:
+        if replaced and f == replaced[0]:
+            out.append(f'<li class="file" data-mark="changed"><span><del>{_e(f)}</del> <ins>{_e(replaced[1])}</ins></span>'
+                       '<span class="fact-tag">Renamed</span></li>')
+            continue
+        if (marks or {}).get(f) == "remained":
+            out.append(f'<li class="file" data-mark="remained">{_e(f)}<span class="fact-tag">Remained</span></li>')
+        else:
+            out.append(f'<li class="file">{_e(f)}</li>')
+    return f'<ul class="files" aria-label="The folder">{"".join(out)}</ul>'
+
+
+PHASES = ("Before", "The change arrives", "After")
+
+
+def _phase(journey: str, n: int, state: str, what: str, board: str, on: bool) -> str:
+    return (f'<div class="jphase{" on" if on else ""}" data-journey="{journey}" data-phase="{n}" data-state="{state}"'
+            f'{"" if on else " inert"}><p class="phase-k"><span class="phase-n">{n + 1}</span> {PHASES[n]}</p>'
+            f'<p class="phase-what">{_e(what)}</p><div class="board">{board}</div></div>')
+
+
+def journeys_html(files: dict[str, bytes]) -> str:
+    """The two journeys as the page's stage draws them, three moments each (before, the change arriving, after), every
+    word a recorded value or a plain restatement of one: what each state says it is, the held facts or the folder, the
+    update that arrived and its test address, the answer's own sentence. Built here, so the stage holds its height
+    before any script runs; walk.mjs only moves between the moments. The last moment of the correction is the one
+    shown until then (the complete end state)."""
+    a = {s["id"]: s for s in json.loads(files["journey-a"])["states"]}
+    question = json.loads(files["journey-a"])["question"]
+    left, arrives, accepted = a["left"], a["arrives"], a["accepted"]
+    wc_in, wc_done = arrives["what_changed"], accepted["what_changed"]
+    source = wc_in["source"]["value"]
+    host = urlsplit(source["url"]).hostname
+    prior, now = wc_done["prior_conclusion"]["value"], wc_done["current_recommendation"]["value"]
+    held = {i["id"]: i for i in accepted["held"]}
+    ask = f'<p class="board-ask"><span class="board-k">The question</span> {_e(question)}</p>'
+    facts_left = "".join(_fact(i) for i in left["held"])
+    facts_in = "".join(_fact(i, "touched", "The answer used this") if i["id"] == prior["knowledge_id"] else _fact(i)
+                       for i in arrives["held"])
+    head, old, new = _changed_words(prior["statement"], now["statement"])
+    facts_done = _fact(held[prior["knowledge_id"]], "changed", "Changed",
+                       f"{_e(head)}<del>{_e(old)}</del> <ins>{_e(new)}</ins>")
+    facts_done += "".join(_fact(held[k], "remained", "Remained") for k in accepted["remained"])
+    by = wc_in["updates"]
+    incoming = (f'<div class="incoming"><p class="incoming-k">A dated update from {_e(host)} (a test address)</p>'
+                f'<p class="incoming-s">{_e(source["passage"])}</p>'
+                f'<p class="incoming-n">{by["by_class"]["changes"]} of {by["sources"]} dated updates changes what is '
+                "held.</p></div>")
+    rests = len(wc_done["affected"])
+    after_note = (f'<p class="board-note">{rests} earlier answer{" rests" if rests == 1 else "s rest"} on the replaced '
+                  f"version. The change came from {_e(host)} (a test address).</p>")
+    correction = [
+        _phase("correction", 0, "left", left["what"], f'{ask}<ul class="facts">{facts_left}</ul>', False),
+        _phase("correction", 1, "arrives", arrives["what"], f'{ask}{incoming}<ul class="facts">{facts_in}</ul>', False),
+        _phase("correction", 2, "accepted", accepted["what"], f'{ask}<ul class="facts">{facts_done}</ul>{after_note}', True),
+    ]
+    b = {s["id"]: s for s in json.loads(files["permission"])["states"]}
+    done, stopped = b["permitted"], b["withdrawn"]
+
+    def asked(state: dict, again: bool = False) -> str:
+        return (f'<p class="board-ask"><span class="board-k">Asked in the console{" again" if again else ""}</span> '
+                f'{_e(state["task"]["objective"])}</p>')
+
+    def grant(state: dict, withdrawn: bool) -> str:
+        place = f"<code>{_e(state['place'])}</code>"
+        if withdrawn:
+            return (f'<p class="grant" data-mark="changed"><span class="board-k">Allowed place</span> <del>{place}</del>'
+                    '<span class="fact-tag">Withdrawn</span></p>')
+        return f'<p class="grant"><span class="board-k">Allowed place</span> {place}</p>'
+
+    def said(state: dict) -> str:
+        return state["task"]["result"]["answer"][0]["text"]
+    gone = [f for f in done["files_before"] if f not in done["files_after"]]
+    added = [f for f in done["files_after"] if f not in done["files_before"]]
+    replaced = (gone[0], added[0]) if len(gone) == 1 and len(added) == 1 else None
+    kept = {f: "remained" for f in stopped["files_after"] if f in stopped["files_before"]}
+    permission = [
+        _phase("permission", 0, "permitted", done["what"],
+               asked(done) + grant(done, False) + _files(done["files_before"], replaced=replaced)
+               + f'<p class="outcome" data-outcome="done">{_e(said(done))}</p>', False),
+        _phase("permission", 1, "withdrawn", stopped["what"],
+               asked(stopped, True) + grant(stopped, True) + _files(stopped["files_before"]), False),
+        _phase("permission", 2, "withdrawn-after", said(stopped),
+               asked(stopped, True) + grant(stopped, True) + _files(stopped["files_after"], kept)
+               + f'<p class="board-note">The folder still holds {_e(", ".join(stopped["files_after"]))}: nothing was '
+               "changed.</p>", False),
+    ]
+    return ('<div class="journey on" id="journey-correction" role="tabpanel" aria-labelledby="jtab-correction" '
+            f'data-journey="correction">{"".join(correction)}</div>'
+            '<div class="journey" id="journey-permission" role="tabpanel" aria-labelledby="jtab-permission" '
+            f'data-journey="permission" inert>{"".join(permission)}</div>')
 
 
 # triage's classes (webcortex/triage.py CLASSES) in words, for the counts a visitor without script reads
@@ -235,7 +358,9 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
     """The recordings written out as HTML, the content a visitor without script reads (and the tests compare with the
     recordings): the run's readings in order, and each journey's before, after, what remained and why."""
     readings = json.loads(files["first-work"])["readings"]
-    work = "".join(f'<li data-reading="{i}">{html.escape(words)}</li>' for i, words in _steps(readings))
+    work = "".join(f'<li data-reading="{i}"><span class="rail-word">{html.escape(words)}</span>'
+                   + (f'<span class="rail-step"><span class="vh">, </span>{stage}</span>' if stage else "") + "</li>"
+                   for i, words, stage in _steps(readings))
     a = {s["id"]: s for s in json.loads(files["journey-a"])["states"]}
     held = {i["id"]: i for i in a["accepted"]["held"]}
     accepted, arrives = a["accepted"]["what_changed"], a["arrives"]["what_changed"]
@@ -260,13 +385,26 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
               f"{_items(b['permitted']['task']['result']['limitations'])}</ul></dd>"
               f"<dt>Permission withdrawn</dt><dd>{html.escape(said(b['withdrawn']))} The folder still holds "
               f"{html.escape(', '.join(b['withdrawn']['files_after']))}: nothing was changed.</dd></dl>")
-    memory = _items(f"{i['statement']} (project {i['project']}, {i['status']})" for i in a["left"]["held"])
+    memory = "".join(_fact(i, tag=i["status"].capitalize()) for i in a["left"]["held"])
     done = b["permitted"]
-    action = (f"<p>{html.escape(said(done))}</p><p>The folder before: {html.escape(', '.join(done['files_before']))}. "
-              f"After: {html.escape(', '.join(done['files_after']))}.</p><p>{html.escape(done['task']['result']['limitations'][0])}</p>")
+    gone = [f for f in done["files_before"] if f not in done["files_after"]]
+    added = [f for f in done["files_after"] if f not in done["files_before"]]
+    replaced = (gone[0], added[0]) if len(gone) == 1 and len(added) == 1 else None
+    label = f'<p class="replay-label">{REPLAY_LABEL}</p>'
+    asked = (f'<p class="board-ask"><span class="board-k">Asked in the console</span> '
+             f'{html.escape(done["task"]["objective"])}</p>')
+    action = ('<figure class="seq-frame"><div class="frame frame-rec">'
+              f'{label}{asked}<p class="grant"><span class="board-k">Allowed place</span> <code>{html.escape(done["place"])}</code></p>'
+              f'{_files(done["files_before"])}</div><figcaption>The request, and the folder before it.</figcaption></figure>'
+              '<figure class="seq-frame"><div class="frame frame-rec">'
+              f'{label}{_files(done["files_before"], replaced=replaced)}'
+              f'<p class="outcome" data-outcome="done">{html.escape(said(done))}</p>'
+              f'<p class="board-note">{html.escape(done["task"]["result"]["limitations"][0])}</p></div>'
+              '<figcaption>The folder after, read back another way.</figcaption></figure>')
     question = next(r["state"]["primary"]["label"] for r in readings if r["state"]["primary"].get("label"))
     return {"{{REPLAY_TEXT_WORK}}": work, "{{REPLAY_TEXT_CORRECTION}}": text_a, "{{REPLAY_TEXT_PERMISSION}}": text_b,
-            "{{REPLAY_TEXT_MEMORY}}": memory, "{{REPLAY_TEXT_ACTION}}": action, "{{REPLAY_WORK_QUESTION}}": html.escape(question)}
+            "{{REPLAY_TEXT_MEMORY}}": memory, "{{REPLAY_TEXT_ACTION}}": action, "{{REPLAY_WORK_QUESTION}}": html.escape(question),
+            "{{REPLAY_JOURNEYS}}": journeys_html(files)}
 
 
 def load_counts(path: Path) -> dict:

@@ -226,3 +226,94 @@ def test_site_guided_page_offers_an_example_on_your_machine(built):
     assert "<code>nsf check</code>" in part and "offline" in text and "nothing is sent over the network" in text
     assert "nsf nervous grant files FOLDER" in text
     assert html.index('id="steps"') < html.index('id="try"')            # after the install, before the terminal way
+
+
+# ---- the walkthrough told by itself (lane s2): no step buttons, one quiet control a part, the stage built from the recordings
+STEP_BUTTONS = ("work-play", "work-prev", "work-next", "change-correct", "change-withdraw", "change-next", "change-back")
+
+
+def _section(html: str, name: str) -> str:
+    part = html[html.index(f'<section class="{name}" id="{name}"'):]
+    return part[:part.index("</section>\n")]
+
+
+def test_site_walkthrough_has_no_step_buttons_and_one_quiet_control_a_part(built):
+    html = (built / "index.html").read_text(encoding="utf-8")
+    for name in STEP_BUTTONS:
+        assert f'id="{name}"' not in html, name
+    for name in ("work", "change", "rest"):
+        part = _section(html, name)
+        assert part.count('class="stage-pause"') == 1, name
+        # its room is kept and it is out of sight until the script that runs it has arrived
+        assert re.search(r'class="stage-pause" id="[a-z]+-pause" data-state="pause" data-pending>', part), name
+    change = _section(html, "change")
+    assert change.count('role="tab"') == 2 and change.count('role="tabpanel"') == 2
+    assert 'aria-selected="true"' in change and 'tabindex="-1"' in change
+
+
+def test_site_walkthrough_labels_stay_in_the_main_view(built):
+    html = (built / "index.html").read_text(encoding="utf-8")
+    for stage in ("work-stage", "change-stage"):
+        part = html[html.index(f'id="{stage}"'):]
+        head = part[:part.index('class="stage-head"') + 200]
+        assert LABEL in head, stage                                 # the first thing in the card, not in a disclosure
+    stage = html[html.index('id="change-stage"'):html.index('id="change-text"')]
+    assert stage.count("(a test address)") >= 2                       # the update arriving, and the end it led to
+
+
+def test_site_change_stage_is_built_from_the_recordings(built):
+    html = (built / "index.html").read_text(encoding="utf-8")
+    stage = html[html.index('id="change-view"'):html.index('id="change-status"')]
+    a = {s["id"]: s for s in _recording("journey-a")["states"]}
+    b = {s["id"]: s for s in _recording("permission")["states"]}
+    phases = re.findall(r'<div class="jphase( on)?" data-journey="(\w+)" data-phase="(\d)" data-state="([\w-]+)"( inert)?>', stage)
+    assert [(j, n, s) for _, j, n, s, _ in phases] == [
+        ("correction", "0", "left"), ("correction", "1", "arrives"), ("correction", "2", "accepted"),
+        ("permission", "0", "permitted"), ("permission", "1", "withdrawn"), ("permission", "2", "withdrawn-after")]
+    # before any script: the correction's end, the only moment shown and the only one not inert
+    assert [(on, inert) for on, _, _, _, inert in phases] == [("", " inert")] * 2 + [(" on", "")] + [("", " inert")] * 3
+    for state in (*a.values(), b["permitted"], b["withdrawn"]):
+        assert html_escape(state["what"]) in stage, state["id"]
+    # what changed: the old value struck and the new one beside it, nothing else struck in the correction
+    assert ("The Atlas report deadline is <del>14 March 2027.</del> <ins>21 March 2027.</ins>"
+            '</span><span class="fact-tag">Changed</span>') in stage
+    held = {i["id"]: i for i in a["accepted"]["held"]}
+    for k in a["accepted"]["remained"]:
+        assert (f'<li class="fact" data-mark="remained"><span class="fact-p">project {held[k]["project"]}</span>'
+                f'<span class="fact-s">{held[k]["statement"]}</span><span class="fact-tag">Remained</span></li>') in stage
+    by = a["arrives"]["what_changed"]["updates"]
+    assert f"{by['by_class']['changes']} of {by['sources']} dated updates changes what is held." in stage
+    assert "A dated update from post6.example (a test address)" in stage and "https://post" not in stage
+    # the permission: the rename struck and beside it when allowed; withdrawn, every file remained
+    assert "<del>notes.txt</del> <ins>ideas.txt</ins>" in stage and "<del><code>~/workspace</code></del>" in stage
+    after = stage[stage.index('data-state="withdrawn-after"'):]
+    assert all(f'<li class="file" data-mark="remained">{f}<span' in after for f in b["withdrawn"]["files_after"])
+    assert "<del>" not in after.replace("<del><code>~/workspace</code></del>", "")
+
+
+def test_site_changed_words_strike_whole_words_only(build_module):
+    assert build_module._changed_words("The Atlas report deadline is 14 March 2027.", "The Atlas report deadline is 21 March 2027.") \
+        == ("The Atlas report deadline is ", "14 March 2027.", "21 March 2027.")
+    # control: statements that share nothing at the start are struck and replaced whole
+    assert build_module._changed_words("Budget is 4.", "Deadline is 4.") == ("", "Budget is 4.", "Deadline is 4.")
+
+
+def test_site_rest_shows_real_screens_and_recorded_states_in_one_frame_each(built, build_module):
+    html = (built / "index.html").read_text(encoding="utf-8")
+    rest = _section(html, "rest")
+    items = re.findall(r'<li class="seq" id="seq-(\w+)">', rest)
+    assert items == ["research", "memory", "action", "outputs", "learning"]
+    frames = {name: rest[rest.index(f'id="seq-{name}"'):].split('<li class="seq"')[0].count('class="seq-frame"') for name in items}
+    assert frames == {"research": 2, "memory": 2, "action": 2, "outputs": 3, "learning": 1}
+    for name, n in frames.items():          # one bar a screen, drawn only when an item has more than one
+        part = rest[rest.index(f'id="seq-{name}"'):].split('<li class="seq"')[0]
+        assert part.count("<i></i>") == (n if n > 1 else 0), name
+    shots = re.findall(r'<img src="img/([\w-]+)-light\.webp"[^>]*>', rest)
+    assert shots and all(name in build_module.SHOT_NAMES for name in shots)
+    assert all('loading="lazy"' in tag for tag in re.findall(r"<img [^>]*>", rest))      # lazy, as before
+    for tag in ("On in the standard install", "On, once you allow a place", "Experimental, off, no gain shown"):
+        assert tag in rest
+
+
+def html_escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
