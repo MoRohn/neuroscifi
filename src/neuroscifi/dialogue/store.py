@@ -127,7 +127,10 @@ def _drop(db, turn_ids, evidence_ids, now) -> dict:
 
 def _logged(db, target, effects, now):
     """One deletion_log row naming the archives it made stale (checkpoints._causes reads them, so a rewrite can take
-    the exchange out of each) and the state version it committed at."""
+    the exchange out of each) and the state version it committed at. Nothing was there to forget: nothing is written, so
+    a repeated press cannot make every archive stale again."""
+    if not effects["turns"] and not effects["evidence"]:
+        return effects | {"checkpoints_stale": []}
     stale = [i for (i,) in db.execute("SELECT id FROM checkpoints WHERE status='valid' ORDER BY id")]
     db.executemany("UPDATE checkpoints SET status='stale' WHERE id=?", [(i,) for i in stale])
     effects = effects | {"checkpoints_stale": stale, "state_version": store.bump_state_version(db)}

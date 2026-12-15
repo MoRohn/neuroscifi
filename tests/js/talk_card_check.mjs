@@ -27,7 +27,7 @@ const text = (n) => (typeof n === 'string' ? n : n.textContent + n.kids.map(text
 const find = (host, pred) => all(host).find(pred);
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-const ITEM = { id: 'de_1', words: 'Length: <b>short</b>', where: 'always', why: 'you said “<i>less</i>”', sure: 'Sure: you told me', withdraw: true };
+const ITEM = { id: 'de_1', words: 'Length: <b>short</b>', where: 'always', why: 'you said “<i>less</i>”', sure: 'Certain', withdraw: true };
 const VIEW = { talk: true, learn: true, owner: true, allowed: { talk: true, learn: true }, available: true, damaged: false,
   learned: [ITEM], dimensions: [{ dimension: 'length', name: 'Length', less: 'shorter answers', more: 'fuller answers', choice: 'less' }],
   health: { exchanges: 3, misread: 1 } };
@@ -39,7 +39,7 @@ for (const bad of [null, undefined, 'x', [], { learned: 'x', dimensions: [null, 
 }
 {
   const m = talkModel(VIEW);
-  eq(m.items[0].text, 'Length: <b>short</b> (always). Why: you said “<i>less</i>”. Sure: you told me.', 'an item in plain words, its HTML as text');
+  eq(m.items[0].text, 'Length: <b>short</b> (always). Why: you said “<i>less</i>”. Certain.', 'an item in plain words, its HTML as text');
   eq(m.dimensions[0].help, 'Less: shorter answers. More: fuller answers.', 'each choice says what less and more mean');
   eq(m.health, 'The last 14 days: 3 exchanges; misread once.', 'the last 14 days');
   eq(talkModel({ ...VIEW, health: { exchanges: 1, misread: 0 } }).health, 'The last 14 days: 1 exchange; misread never.', 'one exchange');
@@ -110,6 +110,44 @@ const held = find(host, (n) => n.attrs.id === 'talk-talk');
 ok(held.disabled && !held.checked, 'held off');
 eq(find(host, (n) => n.attrs.id === 'talk-talk-help').textContent, W.held, 'and says why');
 ok(!find(host, (n) => n.attrs.id === 'talk-learn').disabled, 'the other switch is the family\'s own');
+
+// L1: a change that fails, or a control changed while one is in flight, shows the server's value again
+card.draw(VIEW);
+let release;
+const slow = new Promise((r) => { release = r; });
+const host3 = node('div'), status3 = node('p');
+let fail = false;
+const card3 = mountTalkCard(host3, status3, { read: async () => VIEW, send: async () => { if (fail) throw new Error('busy'); await slow; return VIEW; } });
+await card3.load();
+const box3 = () => find(host3, (n) => n.attrs.id === 'talk-talk');
+box3().checked = false;
+box3().fire('change');                                          // in flight
+const learn3 = find(host3, (n) => n.attrs.id === 'talk-learn');
+learn3.checked = false;
+learn3.fire('change');                                          // changed meanwhile: not sent, shown as it was
+ok(find(host3, (n) => n.attrs.id === 'talk-learn').checked, 'busy: the second switch shows the saved value again');
+release();
+await settle();
+fail = true;
+box3().checked = false;
+box3().fire('change');
+await settle();
+ok(box3().checked, 'failed: the switch shows the saved value again');
+eq([status3.textContent, status3.attrs['data-tone']], ['Not saved: busy', 'warn'], 'and says it was not saved');
+const sel3 = find(host3, (n) => n.attrs.id === 'talk-dim-length');
+sel3.value = 'more';
+sel3.fire('change');
+await settle();
+eq(find(host3, (n) => n.attrs.id === 'talk-dim-length').kids.filter((o) => o.selected).map((o) => o.attrs.value), ['less'],
+  'failed: the choice shows the saved value again');
+
+// a device that follows the owner read-only (owner decision P-e): everything shown, nothing to change
+card.draw({ ...VIEW, owner: true, read_only: true });
+ok(talkModel({ ...VIEW, read_only: true }).readOnly && !talkModel(VIEW).readOnly, 'read only, from the view');
+eq(host.kids[0].textContent, W.readOnly, 'it says where to change it');
+ok(['talk-talk', 'talk-learn', 'talk-dim-length'].every((id) => find(host, (n) => n.attrs.id === id).disabled), 'switches and choices disabled');
+eq(all(host).filter((n) => n.tag === 'button').length, 0, 'no Not right, Start over or Forget');
+ok(text(host).includes('Length: <b>short</b> (always).'), 'what was learned still shown');
 
 // nothing could be read
 const host2 = node('div'), status2 = node('p');

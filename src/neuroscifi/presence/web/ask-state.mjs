@@ -527,7 +527,8 @@ function pocketLine(t, status, at, workerMissing) {
 //   {kind:'clarify', clarify | text}          the server asks which subject a follow-up means
 //   {kind:'talk', said, look_up, turn, asked} conversation answered (dialogue/turn.py): `said` as plain text with the
 //                                             label; "Look it up" (the offered question, else `asked`, the words sent)
-//                                             and "Forget this" (the exchange `turn`)
+//                                             and "Forget this" (the exchange `turn`; not with `read_only`: a
+//                                             device that follows the owner read-only forgets nothing of theirs)
 //   {kind:'forgotten'}                        that exchange was forgotten
 //   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent. The console's
 //                                             ask box adds `question` (the refused text is the page's own, ask.send:
@@ -570,7 +571,7 @@ function submitModel(o, app, workerMissing) {
   if (kind === 'talk') {
     // the whole reply (the server keeps at most 20000 characters), its control characters made spaces as clean()'s
     const said = str(own(o, 'said')).replace(CONTROL, ' ').trim(), question = clean(own(o, 'look_up')) || clean(own(o, 'asked'));
-    const turn = own(o, 'turn');
+    const turn = own(o, 'read_only') === true ? null : own(o, 'turn');
     if (!said) return unknown('submit', TEXT.both.unknownSubmit);
     // quote: the reply is the model's own words, drawn as plain text (no `code` spans; ask.mjs write())
     return say('completed', fill(TEXT.both.join, { a: said, b: TEXT.talk.label }), { word: '', accepted: true, quote: said,

@@ -140,7 +140,8 @@ def by_model(gateway, text, previous=None, timeout=TIMEOUT) -> Route | None:
 
 def decide(gateway, text, reading, *, previous=None, earlier=(), use_intuition=True) -> Route:
     found = reflex(reading, in_talk=previous is not None)
-    if found is None and use_intuition:
+    # A question is always read: what went to research is not kept here, so earlier talk could only ever vote for talk.
+    if found is None and use_intuition and not reading.cues & {"question", "look_up"}:
         found = intuition(text, earlier)
     if found is None:
         found = by_model(gateway, text, previous)

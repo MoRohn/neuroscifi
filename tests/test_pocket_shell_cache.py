@@ -38,7 +38,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-58", "e8ec678681d7ff60b95b26de684e4d9a43a6921a6d75a49e24f0a30dc65cb658"),   # V1 f2 (no Discard for a report finished with gaps)
     ("neuroscifi-pocket-shell-59", "72b2cc44107248048b36acd3a6ba39bbde2be29f639b976d105ebb249acacc47"),   # V1 f3 (the card's permissions: what it may do next)
     ("neuroscifi-pocket-shell-60", "4e05d7e9548db1606590d6dc1a4453e88c2dbfb7abc6b1aa0f5d33ff2947a478"),   # the living body (morphology, nerve, expression, organism, living; docs/presence/MORPHOGENESIS.md)
-    ("neuroscifi-pocket-shell-61", "8b7000eec08908cd059814d2454443633201a0c1ad1efeca5ca694f67ecba8e7"),   # RELATIONAL (talk replies; How we talk, talk-card.mjs)
+    ("neuroscifi-pocket-shell-61", "ce3901163e23a0060201f71ffd5f134287c8baf3848db962e85af804cf6c5c0d"),   # RELATIONAL (talk replies; How we talk, talk-card.mjs)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 

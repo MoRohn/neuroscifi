@@ -6,13 +6,16 @@ is a stub: nothing here calls a live one."""
 import json
 from pathlib import Path
 import sys
+import threading
 from types import SimpleNamespace
 
 import pytest
 
 from neuroscifi.dialogue import config, learn, store, style
+from neuroscifi.inference.gateway import InferenceError
 from neuroscifi.instance import store as instance_store
 from neuroscifi.sleep import cycle, foreground, refs
+from neuroscifi.voice import transcripts
 from neuroscifi.webcortex import scheduler, state
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -127,6 +130,20 @@ def test_withdrawing_the_support_retires_the_habit(individual):
     assert states(db) == [("length", 1, "retired", "support_forgotten")]
 
 
+def test_deleting_the_voice_sessions_that_carried_it_retires_the_habit(individual):
+    db, _ = individual
+    spoken = []
+    for i in range(3):
+        sid = transcripts.start_session(db, "owner", "console:x1", "voice_text", T0 + i * DAY)
+        tid, thread = turn(db, at=T0 + i * DAY, voice=sid)
+        seen(db, tid, thread, at=T0 + i * DAY + 1)
+        spoken.append(sid)
+    learn.consolidate(db, T0 + 4 * DAY)
+    assert states(db) == [("length", 1, "adopted", "")]
+    transcripts.forget_session(db, spoken[0], now=T0 + 5 * DAY)
+    assert [s[2] for s in states(db)] == ["retired"]
+
+
 # ---- the replay ----------------------------------------------------------------------------------------------------
 
 def test_a_replay_that_moves_the_replies_adopts_and_one_that_does_not_refuses(individual):
@@ -149,6 +166,23 @@ def test_a_replay_that_moves_the_replies_adopts_and_one_that_does_not_refuses(in
 
 
 # ---- learning off --------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("how", ["fails", "stopped"])
+def test_a_replay_cut_short_adopts_nothing_and_comes_back_sooner(individual, how):
+    db, _ = individual
+    three_conversations(db)
+    now, calls = T0 + 4 * DAY, []
+
+    class Cut:
+        def chat(self, messages, **kw):
+            calls.append(1)
+            if how == "fails":
+                raise InferenceError("unavailable", "no model")
+            return SimpleNamespace(text="Fine.")
+    done = learn.consolidate(db, now, gateway=Cut(), stop=(lambda: bool(calls)) if how == "stopped" else None)
+    assert calls and done["adopted"] == 0 and store.habits(db, store.OWNER, states=("adopted", "retired", "trial")) == []
+    assert not learn.due(db, now + learn.EVERY / 5) and learn.due(db, now + learn.EVERY / 3)
+
 
 def test_with_learning_off_nothing_is_learned_and_old_text_still_expires(individual):
     db, _ = individual
@@ -189,6 +223,16 @@ def test_owner_activity_stops_the_pass(individual, monkeypatch):
     monkeypatch.setattr(foreground, "active", lambda db, now, **kw: next(asked, "owner_task"))
     scheduler._dialogue_pass(db, path, lambda: T0 + 4 * DAY)
     assert old not in {t["id"] for t in store.turns(db, store.OWNER, limit=50)}       # expiry ran first
+    assert states(db) == [] and states(db, FAMILY) == []
+
+
+def test_a_worker_told_to_stop_leaves_the_pass(individual, monkeypatch):
+    db, path = individual
+    _old_and_learnable(db)
+    monkeypatch.setattr(foreground, "active", lambda db, now, **kw: None)
+    stop = threading.Event()
+    stop.set()
+    scheduler._dialogue_pass(db, path, lambda: T0 + 4 * DAY, stop)
     assert states(db) == [] and states(db, FAMILY) == []
 
 

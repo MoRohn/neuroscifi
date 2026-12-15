@@ -549,28 +549,35 @@ class Bridge:
                                "last_instruction": instruction[:200] if instruction else None}])
 
     def _offered(self, db, principal) -> bool:
-        """Whether this person's open conversation ended on a reply that offered a look-up (dialogue/store.py)."""
-        from ..dialogue import store as dstore
+        """Whether this person's open conversation ended on a reply that offered a look-up, not taken since."""
+        from ..dialogue import store as dstore, turn
         last = dstore.turns(db, principal.person, limit=1)
-        return bool(last and last[0]["look_up"] and 0 <= self.clock() - last[0]["at"] < dstore.THREAD_GAP)
+        return bool(last and last[0]["look_up"] and 0 <= self.clock() - last[0]["at"] < dstore.THREAD_GAP
+                    and turn.asked_since(db, principal.person, last[0]["at"]) is None)
 
     def _talk(self, db, principal, ctx, text, session):
         """Conversation's reply (dialogue/turn.py answer, spoken=True), or None: today's path. Pocket's replies are
         limited per family (Principal.converse); past the limit, today's path. A "yes" to an offered look-up is that
         question's research. The reply is recorded as model-written, labelled as nothing looked up, and linked to its
         turn (`turn`; `responding_to` is the question's utterance), which a forget of the turn deletes with it."""
-        from ..dialogue import turn
+        from ..dialogue import door, turn
+        if door.kept(db, text, ctx.get("last_objective"), self.clock(), person=principal.person):
+            return None
 
         def talk():
             return turn.answer(db, text, self.clock(), person=principal.person, surface="voice",
                                voice_session=session, spoken=True)
-        out = principal.converse(talk) if principal.converse else talk()
+        try:
+            out = principal.converse(talk) if principal.converse else talk()
+        except turn.Unanswered as err:
+            return _say("refused", str(err))
         if out is None:
             return None
         if out["kind"] == "look_up":
             return self._submit(db, principal, ctx, out["objective"])
         said = " ".join(out["said"].split())
-        speech = [said] if len(said.split()) <= MAX_SPOKEN_WORDS else \
+        # someone in danger hears all of it: the names of those who can help stand at the end
+        speech = [said] if out.get("risk") or len(said.split()) <= MAX_SPOKEN_WORDS else \
             spoken(re.split(r"(?<=[.!?])\s+", said)) + ["The rest is on screen."]
         reply = Reply("talk", speech=speech, text=out["said"], source="model", label=out["label"])
         reply.record["turn"] = out["turn"]

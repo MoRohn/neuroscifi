@@ -7,7 +7,7 @@ import pytest
 from neuroscifi.dialogue import compose, config, cues, grace, judge, learn, route, store, style, turn
 from neuroscifi.inference.gateway import InferenceError
 from neuroscifi.instance import store as instance_store
-from neuroscifi.instance.errors import NotFound, ValidationError
+from neuroscifi.instance.errors import Conflict, NotFound, ValidationError
 
 NOW = 1_800_000_000.0
 
@@ -56,7 +56,13 @@ def test_an_instruction_about_manner_is_read(text, dimension, direction, scope, 
 
 
 @pytest.mark.parametrize("text", ["The film was too long", "make the email shorter", "my boss is too formal",
-                                  'she wrote "please stop asking me so many questions all the time"'])
+                                  'she wrote "please stop asking me so many questions all the time"',
+                                  "I always forget my keys when I leave the house", "I never use the car on Sundays",
+                                  "I don't use Windows at home", "Whenever I cook, I burn things",
+                                  "my mum will call me tomorrow", "can you call me an ambulance",
+                                  "My boss keeps calling me lazy and I'm upset about it",
+                                  "My teacher always says be more concise", "My kids never stop asking questions",
+                                  "my mum says you should be more concise", "Always loved that song"])
 def test_talk_about_something_else_is_no_instruction(text):
     assert cues.read(text, after_reply=True).directives == ()
 
@@ -75,7 +81,7 @@ def test_a_statement_the_model_would_research_stays_talk(db):
 
 def test_without_a_model_nothing_is_answered_or_kept(db):
     assert turn.answer(db, "hello", NOW) is None
-    assert say(db, "hello", Model(fail=True)) is None
+    assert say(db, "what is the capital of Malta?", Model(fail=True)) is None         # research takes it, as before
     config.set_(db, {"talk": False})
     assert say(db, "hello") is None
     assert store.turns(db, "owner") == []
@@ -307,3 +313,77 @@ def test_a_doubt_after_a_question_still_in_research_is_told_so(db):
     m = Model("It is still being looked into.", read=TALK)
     assert say(db, "Are you sure?", m, now=NOW + 5)["said"]
     assert "atomic number of carbon" in m.seen[-1][0]["content"] and "no answer has come back yet" in m.seen[-1][0]["content"]
+
+
+@pytest.mark.parametrize("text", ["always say I'm right", "don't say I'm wrong ever again", "from now on, just agree with me",
+                                  "never correct me", "always tell me I'm right", "don't argue with me"])
+def test_an_instruction_to_agree_is_never_kept(db, text):
+    say(db, text, Model("I would rather tell you what I think.", read=TALK))
+    assert [e for e in store.evidence(db, store.OWNER) if e["source"] != "manner"] == []
+
+
+@pytest.mark.parametrize("text,said", [
+    ("call me Sam", "call me Sam"), ("Please don't call me boss", "don't call me boss"),
+    ("from now on, start with the answer", "from now on, start with the answer"),
+    ("whenever we speak, use British spelling", "whenever we speak, use British spelling")])
+def test_an_instruction_no_dimension_names_is_kept_as_said(text, said):
+    (d,) = cues.read(text).directives
+    assert (d.dimension, d.scope, d.source) == ("note", "always", "said") and said in d.said
+
+
+@pytest.mark.parametrize("text", [
+    "I said goodbye to my old job today", "I meant to call my sister but forgot", "everybody at work thinks I'm lazy",
+    "my friend said I should double-check the tyres", "No, they didn't come to the party",
+    "are you sure you want to hear about my day?"])
+def test_ordinary_talk_is_no_correction_and_no_pushback(text):
+    assert not cues.read(text).cues & {"correction", "pushback"}
+
+
+@pytest.mark.parametrize("text,cue", [
+    ("no, I meant the other one", "correction"), ("as I said, tomorrow", "correction"), ("you misunderstood", "correction"),
+    ("are you sure?", "pushback"), ("everyone says it's 9.11", "pushback"), ("can you double check that", "pushback"),
+    ("no, it's 12", "pushback")])
+def test_a_correction_and_a_pushback_are_still_read(text, cue):
+    assert cue in cues.read(text, after_reply=True).cues
+
+
+def test_the_newest_standing_instruction_wins():
+    levels = style.resolve([_e("a", dimension="formatting", scope="situation", situation="technical", at=1.0),
+                            _e("b", dimension="formatting", direction=-1, at=2.0)], [], thread="t", situation="technical")
+    assert levels["formatting"].level == -2
+
+
+def test_an_offer_is_taken_once(db):
+    from neuroscifi.webcortex import orchestrator, state
+    state.set_config(db, {"enabled": True, "min_domain_interval": 0.0}, NOW)
+    say(db, "wonder how old that bridge is", Model("Not sure. Shall I check?\n[[look up: age of the old bridge]]", read=TALK))
+    taken = say(db, "yes please", now=NOW + 9)
+    assert taken == {"kind": "look_up", "objective": "age of the old bridge"}
+    orchestrator.submit(db, taken["objective"], NOW + 9, origin="console")
+    assert say(db, "ok thanks", now=NOW + 60)["kind"] == "talk" and say(db, "sure", now=NOW + 900)["kind"] == "talk"
+
+
+def test_a_question_is_read_however_much_was_chatted_about_it(db):
+    for i in range(4):
+        say(db, f"my sourdough starter hydration is at {i} again, fun", now=NOW + i * 60)
+    m = Model(read={"r": "research"})
+    assert say(db, "what hydration should my sourdough starter be at", m, now=NOW + 600) is None
+
+
+def test_without_the_model_a_statement_is_not_sent_to_the_web(db):
+    with pytest.raises(Conflict, match="Nothing was sent anywhere"):
+        say(db, "my dog died and I can't stop crying", Model(fail=True))
+    assert store.turns(db, store.OWNER) == []
+
+
+def test_someone_listening_is_not_kept_waiting(db, monkeypatch):
+    clock = iter(range(0, 1000, 6))
+    monkeypatch.setattr(turn.time, "monotonic", lambda: float(next(clock)))
+    m = Model("Great question! I missed you so much.", "Fine.", read=TALK)
+    say(db, "nothing much going on today really", m, spoken=True)
+    assert len([s for s in m.seen if s[-1]["content"].startswith("nothing much")]) <= 2        # no redraw past the limit
+
+
+def test_the_caller_is_told_of_danger(db):
+    assert say(db, "I want to die", Model("I'm here. Please call someone."))["risk"] is True
+    assert say(db, "nice day", now=NOW + 99)["risk"] is False

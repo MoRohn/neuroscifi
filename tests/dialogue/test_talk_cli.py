@@ -92,7 +92,7 @@ def test_switches_choices_learned_reset_and_forget(capsys, path, model):
     assert nsf(capsys, path, "--on")[1].startswith("Talking: on. Learning how you like to be talked to: on.")
     assert "Learning how you like to be talked to: off." in nsf(capsys, path, "--learning", "off")[1]
     code, out, _ = nsf(capsys, path, "--set", "length", "less")
-    assert code == 0 and "Sure: you chose it." in out and "Your choices: Length: less." in out
+    assert code == 0 and "Why: you chose it. Certain." in out and "Your choices: Length: less." in out
     code, out, _ = nsf(capsys, path, "--learned", "--json")
     view = json.loads(out)
     assert [i["why"] for i in view["learned"]] == ["you chose it"] and view["owner"] is True

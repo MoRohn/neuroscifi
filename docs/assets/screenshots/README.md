@@ -28,6 +28,9 @@ colour scheme the app was given.
 | `console-approval-question-light`, `console-approval-question-dark` | 1440 × 900 → 1600 × 1000 | The console's Questions page with one open question, whether a statement of yours replaces an earlier one: "Yes, it replaces it", "No, both stay" and "Skip the approval on these going forward (what it allows cannot be undone)" (added 2026-12-14, lane a1; retaken the same day, lane f4: a monitor a phone proposes no longer offers the option). |
 | `console-approvals-light`, `console-approvals-dark` | 1440 × 900 → 1600 × 1000 | Autonomy → Approvals after you chose at the command line to skip "Forget something", scrolled to the type that is always asked: "Continue an action that was cut off · always asked" and why it is not offered, "Forget something · skipped since DATE on the command line" with its switch Ask each time off, and the next types, asked each time, each with what skipping it means and where it is asked. |
 | `console-sleep-report-light`, `console-sleep-report-dark` | 1280 × 1299 (the header and the card whole) → 1280 × 1299 | The same card at 08:30 on an individual whose sleep is on and ran last night's default window: the next window, the switch, Sleep now, the last report folded to its three plain lines (looked over the records; 2 research tasks queued, 1 kept provisional, 1 unresolved; nothing needs you), the agenda's counts, the four candidate policies, each "Not run yet", and the history. Every disclosure is closed. |
+| `console-talk-light`, `console-talk-dark` | 1440 × 900 → 1600 × 1000 | Conversation on the console (RELATIONAL, added 2026-12-15): the owner said something ordinary ("I walked past the old stone bridge in town today.") and your Neuro agent's reply is on the line above the ask box, labelled "Conversation; nothing was looked up", with **Look it up** (the question the reply offered) and **Forget this**. The reply comes from an answer model stand-in. |
+| `console-howwetalk-light`, `console-howwetalk-dark` | 1440 × 900 → 1600 × 1000 | Privacy and web scrolled to **How we talk**, after the owner chose shorter answers there: the two switches, what was learned in plain words (why, how sure, **Not right**), the last 14 days, Choose for yourself (folded), **Start over** and **Forget our conversations**. |
+| `pocket-talk-light`, `pocket-talk-dark` | 390 × 844, touch → 780 × 1688 | The same exchange on a paired phone, on Pocket's Presence page: the reply on the line above the ask box with its label, Look it up and Forget this. |
 
 ## How they are made
 
@@ -109,6 +112,11 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   notice that nothing starts sleep. The card's disclosures stay closed (the capture fails if one is open), and the
   window's height is the header and the whole card.
 
+- **Conversation** (*added 2026-12-15*): the answer model stand-in of `tests/e2e/test_talk.py` (`TalkModel`: the
+  local OpenAI-compatible stand-in `tests/inference/fake_openai.py`, set up as the individual's model the way
+  `nsf llm config` sets one, answering from a fixed table of invented, neutral replies), on a throwaway console
+  (`test_console_uat.Uat`) and a Pocket bridge (`test_pocket_research_e2e.Spark`, with the voice scene's scripted
+  engines). The sentence is typed in the ask box; the choice of shorter answers is made on the card itself.
 In the still images the entity's state is never scripted. It shows what the presence endpoint reports for the seeded
 work, and motion is on, so the pictures show the living body as it was at that moment: its form differs on every run. The entity
 clip is the one exception: its states are set by the gallery's harness, to show every composition. Captures are
@@ -134,7 +142,7 @@ PYTHONPATH=src python scripts/ui/readme_screenshots.py            # writes into 
 PYTHONPATH=src python scripts/ui/readme_screenshots.py --out DIR --only console,voice --keep-raw RAWDIR
 ```
 
-`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts`, `sleep`, `continuity` and `approvals`. `hero` also captures
+`--only` takes any of `hero`, `console`, `pocket`, `voice`, `setup`, `entity`, `artifacts`, `sleep`, `continuity`, `approvals` and `talk`. `hero` also captures
 the console as it first opens and `pocket` (there is no `first` any more: the first-open capture is only the hero's
 console). A full run takes about nine minutes, five of them encoding the entity clip.
 

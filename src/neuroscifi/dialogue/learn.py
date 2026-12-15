@@ -119,9 +119,10 @@ def candidates(evidence, now) -> list:
     return out
 
 
-def replay(gateway, db, person, dimension, situation, direction, *, name, limit=REPLAYS, stop=None) -> dict:
+def replay(gateway, db, person, dimension, situation, direction, *, name, limit=REPLAYS, stop=None) -> dict | None:
     """Answer the person's own earlier messages again, with and without the candidate, and measure both. Nothing is
-    written. {"measured": bool, "n", "moved", "problems_with", "problems_without"}."""
+    written. {"measured": bool, "n", "moved", "problems_with", "problems_without"}; None when it was cut short (the person
+    came back, the model failed): then nothing is known, and the candidate waits for the next pass."""
     rows = [t for t in store.turns(db, person, limit=60) if (situation in ("any", t["situation"])) and t["situation"] != "heavy"
             and len(t["said"].split()) >= 4][-limit:]
     out = {"measured": False, "n": 0, "moved": 0.0, "problems_with": 0, "problems_without": 0}
@@ -133,7 +134,7 @@ def replay(gateway, db, person, dimension, situation, direction, *, name, limit=
     moved = []
     for t in rows:
         if stop is not None and stop():
-            return out
+            return None
         pair = []
         for levels in ({}, {dimension: style.Level(dimension, direction, "habit")}):
             reading = cues.read(t["said"])
@@ -142,7 +143,7 @@ def replay(gateway, db, person, dimension, situation, direction, *, name, limit=
                 text = gateway.chat(compose.messages(system_text=system, thread=(), said=t["said"]), max_tokens=400,
                                     purpose="conversation_replay", temperature=0.0, timeout=30).text
             except InferenceError:
-                return out
+                return None
             lines = compose.LENGTH[(t["detail"].get("read") or {}).get("length", "few")]
             text, problems = grace.review(text, words=lines, structure_ok=(levels.get("formatting") and direction > 0)
                                           or t["situation"] in ("technical", "task"))
@@ -178,7 +179,7 @@ def recheck(db, now) -> int:
 
 
 def due(db, now) -> bool:
-    """EVERY has passed since the last pass, and something was observed since, or something said has outlived
+    """EVERY has passed since the last pass, and something was observed since or left unexamined by a pass cut short, or something said has outlived
     keep_days (its expiry waits neither for new conversation nor for learning to be on)."""
     from . import config
     last = instance_store.counter(db, COUNTER)
@@ -186,19 +187,21 @@ def due(db, now) -> bool:
         return False
     old = now - config.get(db)["keep_days"] * 86400.0
     return db.execute("SELECT 1 FROM dialogue_evidence WHERE at>? UNION ALL SELECT 1 FROM dialogue_turns WHERE at<? "
-                      "LIMIT 1", (last, old)).fetchone() is not None
+                      "UNION ALL SELECT 1 FROM dialogue_evidence e JOIN dialogue_turns t ON t.id=e.turn_id "
+                      "WHERE t.examined=0 LIMIT 1", (last, old)).fetchone() is not None
 
 
 def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
     """One pass over every person. The model calls run outside any transaction; each person's changes are one write."""
     from . import config
-    cfg = config.get(db)
+    cfg, cut = config.get(db), False
     out = {"expired": store.expire(db, now, cfg["keep_days"]), "adopted": 0, "retired": 0, "refused": 0}
     if cfg["learn"]:
         for person in store.persons(db):
             if not config.get(db, person)["learn"]:
                 continue
-            if stop is not None and stop():
+            if cut or stop is not None and stop():
+                cut = True
                 break
             held = {(h["dimension"], h["situation"]): h for h in store.habits(db, person)}
             tried = {(h["dimension"], h["situation"], h["direction"], h["basis"].get("conversations"))
@@ -213,6 +216,9 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
                         (dimension, situation, direction, basis["conversations"]) in tried:
                     continue
                 test = replay(gateway, db, person, dimension, situation, direction, name=name, stop=stop) if gateway else None
+                if gateway and test is None:
+                    cut = True
+                    break
                 ok = test is None or not test["measured"] or (
                     test["moved"] > 0 and test["problems_with"] <= test["problems_without"])
                 kept.append((dimension, situation, direction, basis | ({"replay": test} if test else {}), ok))
@@ -228,11 +234,12 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
                                 json.dumps(basis, sort_keys=True), "" if ok else "replay_refused", now, now))
                     out["adopted" if ok else "refused"] += 1
                 out["retired"] += recheck(db, now)
-                db.execute("UPDATE dialogue_turns SET examined=1 WHERE person=? AND examined=0", (person,))
+                if not cut:
+                    db.execute("UPDATE dialogue_turns SET examined=1 WHERE person=? AND examined=0", (person,))
                 instance_store.bump_state_version(db)
-    with instance_store.write(db):
+    with instance_store.write(db):         # a pass cut short is due again in a quarter of the time, not at once
         db.execute("INSERT INTO counters(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
-                   (COUNTER, int(now)))
+                   (COUNTER, int(now - (0.75 * EVERY if cut else 0))))
     return out
 
 

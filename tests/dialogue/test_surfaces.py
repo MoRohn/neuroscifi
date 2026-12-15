@@ -128,7 +128,7 @@ def test_console_how_we_talk_reads_and_changes(console, model):
     assert {d["dimension"]: d["choice"] for d in view["dimensions"]}["length"] == "natural"
     view = console.ok("POST", "/api/talk", {"set": {"dimension": "length", "choice": "less"}})
     (item,) = view["learned"]
-    assert item["why"] == "you chose it" and item["sure"] == "Sure: you chose it" and item["withdraw"] is True
+    assert item["why"] == "you chose it" and item["sure"] == "Certain" and item["withdraw"] is True
     assert {d["dimension"]: d["choice"] for d in view["dimensions"]}["length"] == "less"
     assert console.ok("POST", "/api/talk", {"withdraw": item["id"]})["learned"] == []
     said = console.ok("POST", "/api/web/tasks", {"objective": "good evening"})
@@ -439,5 +439,5 @@ def test_an_erased_family_leaves_no_conversation_and_no_setting(spark, devices, 
         label) == spark.server.store.family(a))
     bridge.main(["--db", str(spark.server.store.path), "--erase-pairing", label, "--family",
                  "--instance-db", str(spark.instance)])
-    assert "is forgotten too" in capsys.readouterr().out
+    assert "is forgotten." in capsys.readouterr().out
     assert held_for(spark, digest) == (0, False) and held_for(spark, other) == (2, True)

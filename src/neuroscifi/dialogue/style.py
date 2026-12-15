@@ -67,16 +67,15 @@ def resolve(evidence, habits, *, thread, situation, now_directives=()) -> dict:
         if here is not None:
             out[dimension] = Level(dimension, 2 * here["direction"], "thread", (here["id"],))
             continue
-        for rows in ([e for e in mine if e["scope"] == "situation" and e["situation"] == situation],
-                     [e for e in mine if e["scope"] == "always"]):
-            told = _latest([e for e in rows if e["source"] in ("said", "set")])
-            if told is None:
-                continue
+        # the newest standing instruction that holds here, for every situation or for this one
+        told = _latest([e for e in mine if e["source"] in ("said", "set") and (
+            e["scope"] == "always" or e["scope"] == "situation" and e["situation"] == situation)])
+        if told is not None:
             against = [e for e in mine if e["source"] == "feedback" and e["at"] > told["at"]
                        and e["direction"] == -told["direction"] and e["situation"] in (situation, "any")]
             if len({e["thread"] for e in against}) < 2:
                 out[dimension] = Level(dimension, 2 * told["direction"], "said", (told["id"],))
-            break                                      # suspended: neither the instruction nor a habit applies
+            # else suspended: neither the instruction nor a habit applies
         else:
             found = next((h for s in (situation, "any") for h in habits
                           if h["dimension"] == dimension and h["situation"] == s and h["state"] == "adopted"), None)

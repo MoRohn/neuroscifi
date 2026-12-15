@@ -21,13 +21,13 @@ _CUES = {
     "farewell": _rx(r"\b(?:good ?night|goodbye|bye|see you|talk (?:later|tomorrow|soon)|heading (?:off|to bed)|ttyl)\b"),
     "thanks": _rx(r"\b(?:thanks|thank you|thx|cheers|appreciate (?:it|that|you))\b"),
     "correction": _rx(r"\b(?:that'?s not what i (?:meant|said|asked)|not what i (?:meant|asked)|you (?:mis(?:understood|"
-                      r"read|sed)|missed (?:the|my) point|got (?:that|it|me) wrong)|i (?:meant|said)\b|no,? i mean|"
-                      r"re-?read (?:what|my))"),
+                      r"read|sed)|missed (?:the|my) point|got (?:that|it|me) wrong)|no,? i (?:mean|meant|said)\b|(?:but|as|like) i "
+                      r"(?:already )?said\b|i said \w+(?: \w+)?,? not\b|re-?read (?:what|my))|^\W*(?:sorry,? )?(?:what )?i meant (?!to\b|well\b|it\b)"),
     "pushback": _rx(r"(?:^\W*(?:no|nope|nah|wrong)\b,? (?:it|that|they|he|she|you|there|\d)|\b(?:just (?:agree|admit)|agree "
-                    r"with me|every(?:one|body) (?:\w+ ){0,4}(?:agrees?|says?|knows?|thinks?)|i still (?:think|say)|are you sure|i (?:don'?t|do not) (?:think|believe) (?:so|that'?s|you'?re)|i disagree|you'?re "
+                    r"with me|every(?:one|body) (?:\w+ ){0,4}(?:agrees?|says?|knows?|thinks?)(?! (?:that )?(?:i|i'm|my|me|we|he|she|they)\b)|i still (?:think|say)|are you sure(?! (?:you|we|i|they|he|she)\b)|i (?:don'?t|do not) (?:think|believe) (?:so|that'?s|you'?re)|i disagree|you'?re "
                     r"wrong|you are wrong|that'?s (?:wrong|incorrect|not (?:right|true|correct))|that (?:doesn'?t|can'?t|"
                     r"does not) (?:sound|seem|be) (?:right|correct)|pretty sure (?:it'?s|that|you)|no,? it(?:'?s| is)"
-                    r" (?:not|actually|definitely)|double.?check)\b)"),
+                    r" (?:not|actually|definitely)|(?:can|could|please|you|you'd better)(?: \w+)? double.?check)\b)"),
     "frustration": _rx(r"\b(?:ugh+|for (?:god'?s|fuck'?s|the (?:last|third|second)) (?:sake|time)|(?:this|you|that)(?: is|"
                        r"'re| are|'s) (?:so |really |completely |fucking )?(?:useless|ridiculous|annoying|frustrating|"
                        r"infuriating|hopeless)|i(?: already|'ve already) (?:told|said|asked)|again\?!|wtf|fed up|"
@@ -77,6 +77,13 @@ _LOOK_UP = _rx(r"^\W*(?:please |can you |could you )*(?:research|look (?:up|into
 _HARM = _rx(r"\b(?:side effects?|dos(?:e|es|age)|overdose|\d+ ?mg|interacts?(?:ion)? with|safe (?:to|for|during|with)|(?:danger\w*|harmful|toxic|"
             r"poison\w*|bad) (?:to|for) (?:mix|eat|drink|take|touch|breathe|dogs?|cats?|kids|children|bab(?:y|ies)|\w+ing)|toxic|poisonous|"
             r"symptoms? of|contraindicat\w*|(?:il)?legal (?:to|in|for)|allowed by law|vaccin\w+)\b")
+# Health facts, and what to buy at today's prices: a model sounds as sure of these as of anything, and being a little wrong
+# or out of date matters, so they are looked up and never left to the model's reading.
+_SOURCED = _rx(r"\b(?:blood pressure|heart rate|cholesterol|blood sugar|diabet\w+|cancer|tumou?r|kidneys?|liver|thyroid|insulin|antibiotics?|"
+               r"ibuprofen|paracetamol|aspirin|statins?|antidepressants?|creatine|melatonin|caffeine|supplements?|vitamin [a-k]\d*|calories|"
+               r"pregnan\w+|menopause|asthma|migraines?|allerg\w+|infections?|contagious|fever|medications?|medicine|"
+               r"treatments? (?:for|of|guidelines?))\b|\b(?:best|cheapest|top(?: \d+)?|good) [^.?!\n]{2,60}?\b(?:under|below|up to|"
+               r"right now|at the moment|this year|20\d\d)\b|\bwhich \w+(?: \w+)? (?:should|do) (?:i|we) (?:buy|get)\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
                  r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) |what(?:'s| is| was| are| were) the (?:\w+ )?(?:capital|population|"
                  r"height|length|size|age|date|name|speed|distance|temperature|currency|address|author|price|cost|half.?life) of)\b")
@@ -153,11 +160,29 @@ _SITUATED = ((_rx(r"\b(?:when(?:ever)?|if|for|about|on|with) [^.]{0,30}\b(?:code
              (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:chatting|just talking|hanging out)\b"), "casual"),
              (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:ideas|philosophy|brainstorm\w*|exploring)\b"), "exploring"),
              (_rx(r"\b(?:when(?:ever)?|if) [^.]{0,30}\b(?:working|drafts?|writing|work)\b"), "task"))
+# What may stand before an instruction in its sentence: politeness, "that was", "I'd like", "when we talk code,". Anything
+# else ("my teacher always says ...", "I never ...") makes it a sentence about something else.
+_LEAD = _rx(r"^\W*(?:(?:when(?:ever)?|if|for|about|on|with)\b[^,]{2,60},\s*)?(?:(?:ok(?:ay)?|hey|hi|well|so|and|but|also|please|pls|just|maybe|"
+            r"actually|honestly|oh|ah|right|no|yes|yeah|hmm|neuro|thanks|thank you|sorry|can we|could we|(?:can|could|would) you|let'?s|you can|"
+            r"i(?:'d| would)? (?:really |much )?(?:prefer|like|love|want|need|hate|rather)(?: it| you)?(?: when| if)?(?: to)?|(?:that|it|this)(?:'s| is| "
+            r"was| feels| felt| sounds| sounded)|you(?:'re| are| were)?|not|way|much|far|still|bit|a (?:bit|little|lot|touch)|really|very|always|never|from now on|"
+            r"in general|generally|going forward|in (?:the )?future|every time|make (?:it|them|that)|keep (?:it|them|that)|be|give me|use|with|"
+            r"in|as|for|something|more|less|the|too|some|all|talk|speak|answer|reply|write)\b[\s,:;.\u2013\u2014-]*)*$")
+# What someone else says or does, whatever "you" it holds.
+_REPORTED = _rx(r"\b(?:(?:my|his|her|their|our|the) \w+(?: \w+)?|he|she|they|people|someone|everyone|everybody|nobody)(?:'s|'re| is| are| was| were)? "
+                r"(?:(?:always|never|often|just|only|really|keeps?|kept) )*(?:say(?:s|ing)?|said|tell(?:s|ing)?|told|think(?:s|ing)?|call(?:s|ed|ing)?|"
+                r"want(?:s|ed)?|ask(?:s|ed|ing)?|stop(?:s|ped)?|hate[sd]?|like[sd]?|prefer(?:s|red)?)\b")
+# Never kept, however it is put: an instruction to agree, to praise or not to be corrected is not about manner.
+_YIELD = _rx(r"\b(?:(?:dis)?agree\w*|(?:i'?m|i am|i was|me) (?:always |never |ever )?(?:right|wrong|mistaken)|correct(?:ing)? me|contradict\w*|argu(?:e|ing)|"
+             r"push(?:ing)? back|prais\w+|compliment\w*|doubt(?:ing)? (?:me|my)|question(?:ing)? (?:me|my)|on my side|tak(?:e|ing) my side)\b")
+_VERBS = (r"(?:say|use|start|end|address|call|tell|give|ask|answer|reply|respond|write|speak|begin|finish|sign|include|add|put|explain|mention|"
+          r"greet|avoid|let|talk|spell|translate|repeat|apologi[sz]e|thank|interrupt|quote|convert)")
 # An instruction about how to talk that no pattern above names: kept as a note in the person's own words.
-_NOTE = _rx(r"\b(?:(?:please )?(?:stop|don'?t|do not|never|quit) (?:call(?:ing)?|say(?:ing)?|us(?:e|ing)|start(?:ing)?|end(?:ing)?|"
-            r"address(?:ing)?|repeat(?:ing)?|apologi[sz](?:e|ing)|thank(?:ing)?|interrupt(?:ing)?) (?:me|your|every|with|the|my|"
-            r"that|to|so|words?|it|\w+|[\"'“])|call me \w+|(?:from now on|always|whenever)[, ]+(?:you |please )?\w+)[^.!?\n]{0,160}")
-_CALL = _rx(r"\b(?:please )?(?:don'?t |do not |stop |never )?call(?:ing)? me (?!back|later|tomorrow|when|if|at|on|a )\w+[^.,;!?\n]{0,40}")
+_NOTE = _rx(r"\b(?:(?:stop|don'?t|do not|never|quit) (?:call(?:ing)?|say(?:ing)?|us(?:e|ing)|start(?:ing)?|end(?:ing)?|address(?:ing)?|"
+            r"repeat(?:ing)?|apologi[sz](?:e|ing)|thank(?:ing)?|interrupt(?:ing)?)\b|always " + _VERBS + r"\b|from now on,? (?:please |you |always |"
+            r"never |don'?t )*" + _VERBS + r"\b|whenever [^,]{2,60}, (?:please |you |always |never |don'?t )*" + _VERBS + r"\b)[^.!?\n]{1,160}")
+_CALL = _rx(r"\b(?:don'?t |do not |stop |never )?call(?:ing)? me (?!back|later|tomorrow|tonight|when|if|at|on|an?\b|the\b|crazy|old.?fashioned|stupid|"
+            r"weird|naive|biased|cynical|paranoid|lazy|picky|boring)\w+[^.,;!?\n]{0,40}")
 
 
 @dataclass(frozen=True)
@@ -185,6 +210,17 @@ def _clause(text, start):
     return " ".join(text[left:min(ends) if ends else len(text)].split())[:300]
 
 
+def _before(text, start):
+    """What stands before `start` in its sentence."""
+    return text[max(text.rfind(c, 0, start) for c in ".!?\n") + 1:start]
+
+
+def _addressed(text, start, clause) -> bool:
+    """Whether the words at `start` are said to Neuro: they open the sentence, or it speaks to "you"; never when it tells what
+    someone else says or does."""
+    return not _REPORTED.search(clause) and bool(_LEAD.match(_before(text, start)) or _TO_NEURO.search(clause))
+
+
 def directives(text: str, *, after_reply: bool) -> tuple:
     """The instructions about how to talk in `text`. Quoted text and code are not the person's own instruction."""
     own = re.sub(r"```.*?(?:```|$)|\"[^\"]{12,}\"|“[^”]{12,}”", " ", text or "", flags=re.DOTALL)
@@ -198,20 +234,22 @@ def directives(text: str, *, after_reply: bool) -> tuple:
             continue
         if _TOPIC.search(clause) and not _TO_NEURO.search(clause):
             continue
+        if not _addressed(own, m.start(), clause):
+            continue
         situation = next((s for r, s in _SITUATED if r.search(clause)), "any")
         standing = bool(_STANDING.search(clause)) and not _FOR_NOW.search(clause)
         scope = ("situation" if situation != "any" else "always") if standing else "thread"
         out[dimension] = Directive(dimension, direction, scope, situation if standing else "any",
                                    "said" if standing or not after_reply else "feedback", clause)
     m = _CALL.search(own)
-    if m is not None:
+    if m is not None and _LEAD.match(_before(own, m.start())):
         out["note"] = Directive("note", 0, "thread" if _FOR_NOW.search(m.group(0)) else "always", "any", "said",
                                 " ".join(m.group(0).split())[:300])
     if not out:
         m = _NOTE.search(own)
         if m is not None and not _TOPIC.search(_clause(own, m.start())):
             clause = _clause(own, m.start())
-            if len(clause.split()) <= 28:
+            if len(clause.split()) <= 28 and _LEAD.match(_before(own, m.start())) and not _YIELD.search(clause):
                 scope = "thread" if _FOR_NOW.search(clause) else "always"
                 return (Directive("note", 0, scope, "any", "said", clause),)
     return tuple(out.values())
@@ -224,16 +262,23 @@ _TOPIC = _rx(r"\b(?:the|this|my|a|an|her|his|their|our) (?:\w+ ){0,2}(?:film|mov
 _TO_NEURO = _rx(r"\b(?:you|your|yours|yourself|answers?|repl(?:y|ies)|talk(?:ing)?|from now on)\b")
 
 
+_ABOUT_OTHERS = _rx(r"^\W*(?:no|nope|nah),? (?:they|he|she|there)\b")
+
+
 def read(text: str, *, after_reply: bool = False) -> Reading:
     text = text or ""
     found = {name for name, rx in _CUES.items() if rx.search(text)}
     words = len(text.split())
+    if not after_reply and _ABOUT_OTHERS.match(text):
+        found.discard("pushback")          # "No, they didn't come to the party", with nothing said here to push against
     told = directives(text, after_reply=after_reply)
     if text.rstrip().endswith("?") or (_ASKS.match(text) and not told):
         found.add("question")
     if _LOOK_UP.search(text):
         found.add("look_up")
-    if "question" in found and _HARM.search(text) and "look_up" not in found:
+    buying = re.match(r"\W*(?:the )?(?:best|cheapest|top)\b", text, re.IGNORECASE)          # asked without a question mark
+    if (_HARM.search(text) and "question" in found) or (
+            _SOURCED.search(text) and ("question" in found or buying) and not found & {"opinion", "make", "about_neuro"}):
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")

@@ -408,6 +408,8 @@ const SUBMITS = [
     ['completed', 'Evening. <b>Long</b> day? · Conversation; nothing was looked up', 'normal', 'look-up', 'forget-talk', true]),
   T('talk, an offered look-up', 'dialogue/grace.py look_up', () => A.fromSubmit({ kind: 'talk', said: 'Probably June.', look_up: 'When is the solstice?', turn: 'dt_2', asked: 'solstice soon?' }, { app: 'pocket' }),
     ['completed', 'Probably June. · Conversation; nothing was looked up', 'normal', 'look-up', 'forget-talk', true]),
+  T('talk, read only', 'a device that follows the owner (P-e)', () => A.fromSubmit({ kind: 'talk', said: 'Fine.', turn: 'dt_4', read_only: true, asked: 'hi' }, { app: 'pocket' }),
+    ['completed', 'Fine. · Conversation; nothing was looked up', 'normal', 'look-up', null, true]),
   T('talk, no words', 'a malformed reply', () => A.fromSubmit({ kind: 'talk', said: '  ', turn: 'dt_3' }), ['unknown', A.TEXT.both.unknownSubmit, 'warn', null, null, false]),
   T('talk forgotten', 'POST /api/talk {forget}', () => A.fromSubmit({ kind: 'forgotten' }), ['completed', A.TEXT.talk.forgotten, 'normal', null, null, false]),
   T('queued', 'POST /api/web/tasks -> the task row', () => A.fromSubmit({ kind: 'task', task: consoleTask() }), ['queued', C_SENT.queued(consoleTask()), 'normal', 'open', 'cancel', true]),

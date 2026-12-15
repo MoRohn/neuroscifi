@@ -566,5 +566,9 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   p.press('forget-talk');
   await tick(); await tick();
   eq([p.calls.forget, p.line()], [['dt_10', 'dt_10'], A.TEXT.talk.forgotten], 'agreed: forgotten, and said so');
+  p.answer(() => ({ kind: 'talk', said: 'Fine.', turn: 'dt_11', look_up: null, asked: 'hi', read_only: true }));
+  await p.send('hi');
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'forget-talk'), 'read only: no Forget this');
+  ok(all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'look-up'), 'but Look it up');
 }
 console.log(`ask pocket check ok (${checks} checks)`);

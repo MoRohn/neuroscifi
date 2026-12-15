@@ -344,6 +344,21 @@ class Store:
             row = db.execute("SELECT label FROM devices WHERE key=?", (fingerprint(token),)).fetchone()
         return row[0] if row else ""
 
+    def counted(self, family):
+        """Count one change to how we talk toward ANSWERS_PER_HOUR; False (nothing counted) when the hour is full."""
+        with _RATE_LOCK, closing(connect(self.path)) as db, db:
+            now = self.clock()
+            if db.execute("SELECT count(*) FROM answers WHERE family=? AND at>?",
+                          (family, now - 3600)).fetchone()[0] >= ANSWERS_PER_HOUR:
+                return False
+            db.execute("INSERT INTO answers VALUES(?,?)", (family, now))
+        return True
+
+    def alone(self, family):
+        """Whether `family` has one device left: unpairing it ends the family."""
+        with closing(connect(self.path)) as db:
+            return db.execute("SELECT count(*) FROM members WHERE family=?", (family,)).fetchone()[0] <= 1
+
     def label_family(self, label):
         """The pairing family of the device called `label`, or None."""
         with closing(connect(self.path)) as db:
@@ -854,7 +869,9 @@ def talk_person(digest, follows):
 def talked_reply(db, digest, follows, objective, tag):
     """Conversation's answer to a question sent without a kind (dialogue/turn.py answer), or None: research as before.
     `tag` (request_tag) makes a retry of the same outbox key the same reply, without a second model call."""
-    from ..dialogue import turn
+    from ..dialogue import door, turn
+    if door.kept(db, objective, None, time.time(), person=talk_person(digest, follows)):
+        return None            # a resume, a project or its own history: the answers Pocket already had for them
     return turn.answer(db, objective, time.time(), person=talk_person(digest, follows),
                        surface="pocket", request=tag)
 
@@ -914,11 +931,17 @@ def research(server, token, route, data, raw=b"", headers=None):
                         return talked_reply(db, digest, follows, objective, tag)
                     # a retry of a key conversation answered is that reply again: no model call, nothing counted
                     answered = tag is not None and dstore.by_request(db, talk_person(digest, follows), tag)
-                    talked = reply() if answered else server.store.converse(family, reply, request=request)
+                    from ..dialogue import turn
+                    try:
+                        talked = reply() if answered else server.store.converse(family, reply, request=request)
+                    except turn.Unanswered:      # the page says it could not do that, and the words stay in the box
+                        return 503, {"error": "no_answer"}
                     if talked is not None and talked["kind"] == "talk":
-                        return 200, talked
+                        return 200, talked | ({"read_only": True} if follows else {})
                     if talked is not None:     # "yes" to the look-up the last reply offered: researched as offered
                         objective = talked["objective"]
+                        if len(objective) > MAX_OBJECTIVE:      # the model wrote it: Pocket's own limit holds for it too
+                            raise ValueError()
 
                 def replay(known):
                     """A key this family's Pocket record says queued `known`: that task (200, replayed); 410 only
@@ -964,7 +987,11 @@ def research(server, token, route, data, raw=b"", headers=None):
                 if route == "talk_state":
                     if data:
                         raise ValueError()
-                    return 200, talk.view(db, person, time.time())
+                    return 200, talk.view(db, person, time.time()) | ({"read_only": True} if follows else {})
+                if follows:     # V1 P-e: the owner's own devices follow read-only: they talk as the owner, change nothing
+                    return 403, {"error": "read_only"}
+                if not server.store.counted(family):
+                    return 429, {}
                 return 200, talk.change(db, person, data, time.time())
             if route == "self_status":   # what the individual is doing, in this family's scope (ADR-053)
                 if data:
@@ -1208,10 +1235,17 @@ class Handler(BaseHTTPRequestHandler):
             if route == "presence/expression":  # how the entity may express one of the family's tasks
                 from ..presence.routes import pocket_expression
                 return self.reply(*pocket_expression(self.server, auth[7:], data))
-            leaving = self.server.store.family(auth[7:]) if route == "unpair" else None
+            leaving = None
+            if route == "unpair" and data in ({}, {"family": True}):
+                family = self.server.store.family(auth[7:])
+                if data or self.server.store.alone(family):
+                    # its conversation goes with the family, and first: were it to fail, the device is still paired and
+                    # can ask again; the other way round nobody could reach what was left
+                    leaving = family
+                    forget_family(getattr(self.server, "instance_db", None), leaving)
             status, payload = self.server.store.action(auth[7:], route, data)
-            if leaving is not None and status == 200 and self.server.store.left(leaving):
-                forget_family(getattr(self.server, "instance_db", None), leaving)   # its conversation goes with it
+            if leaving is not None and status == 200:
+                self.server.store.left(leaving)
             if route == "state" and status == 200 and research_on(self.server):
                 payload["research"] = True  # lets the page show its Research panel without probing a 404
                 if getattr(self.server, "push", None) is not None:
@@ -1723,9 +1757,15 @@ def main(argv=None, *, started=None):
     store.sweep()
     if a.erase_pairing:
         leaving = store.label_family(a.erase_pairing)
+        if leaving is not None and (a.family or store.alone(leaving)):      # first, as for a device's own unpair
+            if not a.instance_db or not Path(a.instance_db).is_file():
+                print("No individual was found, so nothing that family said in conversation was looked for: if there is "
+                      "one elsewhere, name it with --instance-db.")
+            elif forget_family(a.instance_db, leaving):
+                print("What that family said in conversation, and what was learned from it, is forgotten.")
         print(f"Erased pairings: {store.erase(a.erase_pairing, family=a.family)}")
-        if leaving is not None and store.left(leaving) and forget_family(a.instance_db, leaving):
-            print("What that family said in conversation, and what was learned from it, is forgotten too.")
+        if leaving is not None:
+            store.left(leaving)
         return
     if a.own or a.not_own:
         label = a.own or a.not_own

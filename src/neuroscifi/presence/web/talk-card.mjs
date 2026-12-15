@@ -7,7 +7,8 @@
 //                              outcome on `status`, the card's polite status line; confirm(title, text, ok) asks before
 //                              Start over and Forget our conversations
 // Each person has the two switches; a Pocket family's only narrow the owner's, so one the owner switched off is shown
-// off and cannot be changed there (`allowed`). Grayscale: only a failure is said in the warning tone.
+// off and cannot be changed there (`allowed`). A device that follows the owner read-only (`read_only`, owner decision
+// P-e) shows everything and changes nothing. Grayscale: only a failure is said in the warning tone.
 import { agentText } from './agent.mjs';
 
 export const TALK_WORDS = Object.freeze({
@@ -16,6 +17,7 @@ export const TALK_WORDS = Object.freeze({
   learn: 'Let {agent} learn how you like to be talked to',
   learnHelp: 'Off: nothing new is learned; what you said yourself stays in force.',
   held: 'Switched off on your machine.',
+  readOnly: 'Change this on your machine.',
   damaged: 'The conversation settings could not be read, so talking and learning are off until they are saved again.',
   noModel: 'No answer model is set up, so {agent} cannot talk yet. Add one with nsf setup --with model.',
   learned: 'What {agent} has learned',
@@ -51,7 +53,7 @@ const fill = (template, values) => agentText(template).replace(/\{(\w+)\}/g, (m,
 // What the card shows for `view` (GET /api/talk, Pocket's talk_state): never a throw; anything malformed is left out.
 export function talkModel(view) {
   const v = isObj(view) ? view : {};
-  const owner = v.owner === true;
+  const owner = v.owner === true, readOnly = v.read_only === true;
   const talk = v.talk === true, learn = v.learn === true, allowed = isObj(v.allowed) ? v.allowed : {};
   const items = (Array.isArray(v.learned) ? v.learned : []).filter((i) => isObj(i) && str(i.id) && str(i.words))
     .map((i) => ({ id: i.id, text: fill(W.item, { words: str(i.words), where: str(i.where), why: str(i.why), sure: str(i.sure) }),
@@ -62,7 +64,7 @@ export function talkModel(view) {
   const h = isObj(v.health) ? v.health : {};
   const n = Number.isInteger(h.exchanges) ? h.exchanges : 0, m = Number.isInteger(h.misread) ? h.misread : 0;
   return {
-    owner, talk, learn,
+    owner, talk, learn, readOnly,
     held: { talk: !owner && allowed.talk === false, learn: !owner && allowed.learn === false },
     notes: [v.damaged === true ? W.damaged : '', talk && v.available === false ? agentText(W.noModel) : ''].filter(Boolean),
     items, dimensions,
@@ -72,7 +74,7 @@ export function talkModel(view) {
 
 export function mountTalkCard(host, status, { read, send, confirm } = {}) {
   const doc = host.ownerDocument;
-  let busy = false;
+  let busy = false, readOnly = false, last = null;      // last: the view the server sent last
   const el = (tag, attrs = {}, text = null) => {
     const node = doc.createElement(tag);
     for (const [k, value] of Object.entries(attrs)) node.setAttribute(k, value);
@@ -84,8 +86,10 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
     status.textContent = text;
     if (failed) status.setAttribute('data-tone', 'warn'); else status.removeAttribute('data-tone');
   };
+  // One change at a time; a control changed meanwhile, or a change that failed, shows the server's value again (the
+  // last view drawn), never a value that was not saved
   async function change(body, done, ask = null) {
-    if (busy) return;
+    if (busy) { draw(last); return; }
     if (ask && !(await confirm?.(ask.title, ask.text, ask.ok))) return;
     busy = true;
     say(W.working);
@@ -93,6 +97,7 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
       draw(await send(body));
       say(done);
     } catch (error) {
+      draw(last);
       say(fill(W.failed, { message: str(error?.message) }), true);
     } finally {
       busy = false;
@@ -103,14 +108,17 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
     const row = el('label', { class: 'check' });
     const box = el('input', { type: 'checkbox', role: 'switch', id, 'aria-describedby': `${id}-help` });
     box.checked = on;
-    box.disabled = held;
+    box.disabled = held || readOnly;
     box.addEventListener('change', () => change({ [key]: box.checked }, W.saved));
     row.append(box, ' ' + agentText(label));
     return [row, el('p', { class: 'sub', id: `${id}-help` }, held ? W.held : help)];
   }
   function draw(view) {
+    last = view;
+    const focused = doc.activeElement && host.contains?.(doc.activeElement) ? doc.activeElement.id : '';
     const m = talkModel(view);
-    const parts = [];
+    readOnly = m.readOnly;
+    const parts = readOnly ? [el('p', { class: 'sub' }, W.readOnly)] : [];
     parts.push(...switchRow(W.talk, W.talkHelp, m.talk, 'talk', m.held.talk),
       ...switchRow(W.learn, W.learnHelp, m.learn, 'learn', m.held.learn));
     for (const note of m.notes) parts.push(el('p', { class: 'msg', 'data-tone': 'warn' }, note));
@@ -119,7 +127,7 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
       const list = el('ul', { class: 'talk-learned' });
       for (const item of m.items) {
         const li = el('li', {}, item.text);
-        if (item.withdraw) {
+        if (item.withdraw && !readOnly) {
           const b = el('button', { type: 'button', 'aria-label': `${W.notRight}: ${item.words}` }, W.notRight);
           b.addEventListener('click', () => change({ withdraw: item.id }, fill(W.withdrawn, { words: item.words })));
           li.append(' ', b);
@@ -135,6 +143,7 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
       const id = `talk-dim-${d.dimension}`;
       const label = el('label', { for: id }, d.name);
       const select = el('select', { id, 'aria-describedby': `${id}-help` });
+      select.disabled = readOnly;
       for (const c of CHOICES) {
         const o = el('option', { value: c }, W.choice[c]);
         o.selected = c === d.choice;
@@ -150,8 +159,9 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
     const forget = el('button', { type: 'button', class: 'danger' }, W.forget);
     forget.addEventListener('click', () => change({ forget: true }, W.forgotten, { title: W.forgetTitle, text: W.forgetText, ok: W.forgetOk }));
     row.append(reset, forget);
-    parts.push(row);
+    if (!readOnly) parts.push(row);
     host.replaceChildren(...parts);
+    if (focused) doc.getElementById?.(focused)?.focus?.();     // the keyboard stays where it was
     host.removeAttribute('aria-busy');
   }
   async function load() {

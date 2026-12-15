@@ -982,11 +982,11 @@ def wait_for_queue(db, seconds, stop=None, *, check=WAKE_CHECK) -> bool:
     return False
 
 
-def _dialogue_pass(db, db_path, clock) -> None:
+def _dialogue_pass(db, db_path, clock, stop=None) -> None:
     """Conversation's slow pass (dialogue/learn.py consolidate: what was said past keep_days goes, then what shows
     across conversations, replayed with the answer model when one is set up), when it is due (6 h apart, something
     new or something old), writes are allowed and the owner is not in the foreground; stopped between people and
-    replays as soon as the owner is active. It runs with learning off and without a model too (expiry only). A failure
+    replays as soon as the owner is active or the worker is told to stop. It runs with learning off and without a model too (expiry only). A failure
     never stops the worker: one decision event (the error's type only) and its counter set, as the nervous pass."""
     from ..dialogue import learn as dialogue_learn, turn
     from ..sleep import foreground
@@ -996,7 +996,8 @@ def _dialogue_pass(db, db_path, clock) -> None:
                 foreground.active(db, now) is not None:
             return
         dialogue_learn.consolidate(db, now, gateway=turn._gateway(db), name=turn.NAME,
-                                   stop=lambda: foreground.active(db, float(clock())) is not None)
+                                   stop=lambda: (stop is not None and stop.is_set()) or
+                                   foreground.active(db, float(clock())) is not None)
     except Exception as exc:  # noqa: BLE001 - recorded once and logged, never silent
         log.warning("the conversation pass failed (%s); research goes on", type(exc).__name__)
         if db.in_transaction:
@@ -1059,7 +1060,7 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                 # are readable and not halted; research, idle investigations and the background pass wait
                 acts_only = orchestrator.actions_open(db, float(clock()))
                 if not acts_only:
-                    _dialogue_pass(db, db_path, clock)     # conversation is not research: it does not wait for it
+                    _dialogue_pass(db, db_path, clock, stop)     # conversation is not research: it does not wait for it
                     if once:
                         break
                     sleep(poll)
@@ -1127,7 +1128,7 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                             state.log_event(db, None, "decision", {"worker": "the nervous background pass failed; "
                                                                    "research goes on",
                                                                    "reason": f"failed: {type(exc).__name__}"}, now)
-                _dialogue_pass(db, db_path, clock)
+                _dialogue_pass(db, db_path, clock, stop)
             if claimed is None:
                 if once:
                     break

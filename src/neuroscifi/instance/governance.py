@@ -4163,7 +4163,13 @@ def _delete_voice_session(db, session_id):
     audio = db.execute("DELETE FROM voice_audio WHERE segment_id IN "
                        "(SELECT id FROM voice_segments WHERE session_id=?)", (session_id,)).rowcount
     segments = db.execute("DELETE FROM voice_segments WHERE session_id=?", (session_id,)).rowcount
+    spoken = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dialogue_turns'").fetchone() and \
+        db.execute("SELECT 1 FROM dialogue_turns WHERE voice_session=? LIMIT 1", (session_id,)).fetchone()
     db.execute("DELETE FROM voice_sessions WHERE id=?", (session_id,))
+    if spoken:              # its exchanges went with it (trigger dialogue_turns_voice_gone): so does a habit only they carried
+        import time
+        from ..dialogue import learn
+        learn.recheck(db, time.time())
     return segments, audio
 
 

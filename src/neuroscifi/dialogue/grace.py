@@ -50,7 +50,7 @@ _PROFOUND = _rx(r"\b(?:it|this|that)(?:'s| is|\u2019s)(?: not| n[o']t|n't) (?:ju
 _STRUCTURE = re.compile(r"^\s{0,3}(?:#{1,6}\s|[-*•]\s|\d+[.)]\s)|\*\*[^*\n]+\*\*", re.MULTILINE)
 _CODE = re.compile(r"```.*?(?:```|$)", re.DOTALL)
 _HELP = _rx(r"\b(?:emergency|crisis|999|911|988|112|samaritans|hotline|helpline|lifeline)\b")
-LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,1500}?)\s*\]\]\s*", re.IGNORECASE | re.DOTALL)
+LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,300}?)\s*\]\]\s*", re.IGNORECASE | re.DOTALL)
 SAFETY_LINE = ("If you might act on this, please contact your local emergency number or a crisis line now, or get someone near you "
                "to stay with you.")
 PROBLEMS = ("invented_feeling", "invented_recall", "claimed_look_up", "boilerplate", "profound", "apologising", "structure", "too_long",

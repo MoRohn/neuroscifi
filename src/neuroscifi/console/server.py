@@ -554,7 +554,7 @@ def _web_submit(c, p, q, b):
         row = c.db.execute("SELECT objective FROM web_tasks WHERE id=?", (last,)).fetchone() if last else None
         previous = row[0] if row else None
     if isinstance(objective, str) and objective.strip() and not intent.resume_intent(projects.parse(objective)["rest"]):
-        talked = _talked(c, b, objective)
+        talked = _talked(c, b, objective, previous)
         if talked is not None and talked["kind"] == "talk":
             return talked
         if talked is not None:          # "yes" to the look-up the last reply offered: researched as it was offered
@@ -587,15 +587,15 @@ def _web_submit(c, p, q, b):
     return task | {"active_project": projects.surface(c.db, "console")["project"]}     # V1 K3: shown beside the line
 
 
-def _talked(c, b, objective):
+def _talked(c, b, objective, previous):
     """Conversation (dialogue/turn.py answer) for a message sent as the automatic choice: {"kind": "talk", ...}, or
     {"kind": "look_up", "objective"} (the person said yes to the look-up the last reply offered), or None: the research
-    path as before. Never for a message with an explicit kind, `route` research or an authorization, a project prefix,
-    or an action while the console may ask for one (nervous.intake.offer: a granted place it names)."""
+    path as before. Never for a message with an explicit kind, `route` research or an authorization, one that already has
+    a better answer (dialogue/door.py: a project prefix, a resume, its own history, a follow-up of `previous`), or an action while the console may ask for one (nervous.intake.offer: a granted place it names)."""
     if b.get("mode") not in (None, "auto") or b.get("route") is not None or b.get("authorization") is not None:
         return None
-    from ..webcortex import projects
-    if projects.parse(objective)["named"]:
+    from ..dialogue import door
+    if door.kept(c.db, objective, previous, c.now):
         return None
     from ..nervous import intake
     places = intake.offer(c.db, "console", None, c.now)

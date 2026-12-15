@@ -1017,7 +1017,7 @@ async function submitQuestion(data){
   try{
     const reply=await call("research_submit",outbox.request(item)), id=reply?.id;
     // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
-    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,asked:data.objective};
+    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,read_only:reply.read_only===true,asked:data.objective};
     // a typed "pick up where we stopped": the resolver's answer, nothing queued (V1 P-b)
     if(typeof id!=="string"&&CONTINUITY.includes(reply?.kind)){
       if(reply.kind==="what_changed"||reply.card)setTimeout(()=>pocketAsk.continuity(reply));

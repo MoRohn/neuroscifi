@@ -29,8 +29,7 @@ from . import config, learn, store, style
 
 CHOICES = {"less": -1, "natural": 0, "more": 1}
 CHOICE_WORDS = {-1: "less", 0: "natural", 1: "more"}
-SURE_TOLD = "Sure: you told me"
-SURE_CHOSEN = "Sure: you chose it"
+SURE_TOLD = SURE_CHOSEN = "Certain"          # why says who: "you said …" or "you chose it"
 SURE_HABIT = "Fairly sure"
 SURE_GUESS = "Not sure yet"
 SURE_CONVERSATIONS = 6           # a habit carried by this many conversations, none of the latest against, is "fairly sure"
@@ -90,7 +89,7 @@ def view(db, person, now) -> dict:
                             "choice": choice.get(d, "natural")} for d, (name, less, more) in style.DIMENSIONS.items()],
             "conversations": db.execute("SELECT count(DISTINCT thread) FROM dialogue_turns WHERE person=?",
                                         (person,)).fetchone()[0],
-            "health": learn.health(db, person, now)["now"]}
+            "health": (seen := learn.health(db, person, now))["now"], "health_before": seen["before"]}
 
 
 def change(db, person, body, now) -> dict:
@@ -153,7 +152,8 @@ def _lines(v) -> list:
     h = v["health"]
     if h["exchanges"]:
         out.append(f"The last 14 days: {h['exchanges']} exchange{'s' if h['exchanges'] != 1 else ''}; I misread you "
-                   f"{h['misread']} time{'s' if h['misread'] != 1 else ''}.")
+                   f"{h['misread']} time{'s' if h['misread'] != 1 else ''} (the 14 days before: "
+                   f"{v['health_before']['misread']} of {v['health_before']['exchanges']}).")
     return out
 
 
