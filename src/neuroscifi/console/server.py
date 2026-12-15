@@ -591,15 +591,15 @@ def _talked(c, b, objective, previous):
     """Conversation (dialogue/turn.py answer) for a message sent as the automatic choice: {"kind": "talk", ...}, or
     {"kind": "look_up", "objective"} (the person said yes to the look-up the last reply offered), or None: the research
     path as before. Never for a message with an explicit kind, `route` research or an authorization, one that already has
-    a better answer (dialogue/door.py: a project prefix, a resume, its own history, a follow-up of `previous`), or an action while the console may ask for one (nervous.intake.offer: a granted place it names)."""
+    a better answer (dialogue/door.py: a project prefix, a resume, its own history, a follow-up of
+    `previous`), or an action the console may ask for (orchestrator.asks_for_action: a granted place it names)."""
     if b.get("mode") not in (None, "auto") or b.get("route") is not None or b.get("authorization") is not None:
         return None
     from ..dialogue import door
     if door.kept(c.db, objective, previous, c.now):
         return None
-    from ..nervous import intake
-    places = intake.offer(c.db, "console", None, c.now)
-    if places and intake.act_cue(" ".join(objective.split()), places):
+    from ..webcortex import orchestrator
+    if orchestrator.asks_for_action(c.db, objective, c.now, origin="console"):
         return None
     from ..dialogue import turn
     return turn.answer(c.db, objective, c.now, surface="console")

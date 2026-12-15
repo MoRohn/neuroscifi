@@ -175,3 +175,12 @@ def test_someone_in_danger_is_answered_past_the_hourly_limit(spark, devices, mod
 
 def test_a_project_name_before_it_changes_nothing_about_danger(db, model):  # noqa: F811
     assert not door.kept(db, "for project Atlas: I want to kill myself", None, time.time())
+
+
+def test_what_the_owner_may_have_done_is_not_talked_about(console, model, monkeypatch):  # noqa: F811
+    """With a granted place the console hands an action on; without one the same words are conversation."""
+    seen = []
+    monkeypatch.setattr(orchestrator, "asks_for_action", lambda db, text, now, *, origin: bool(seen.append(origin)) or len(seen) == 1)
+    text = "tidy the notes folder for me"
+    assert console.post("/api/web/tasks", {"objective": text})[1].get("kind") != "talk" and model.seen == []
+    assert console.post("/api/web/tasks", {"objective": text + " please"})[1]["kind"] == "talk" and seen == ["console", "console"]

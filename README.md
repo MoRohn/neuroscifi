@@ -180,7 +180,7 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,660 tests** collected on 2026-12-15 (with conversation, the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
+| Quality gate (`bash scripts/check.sh`) | **20,744 tests** collected on 2026-12-15 (with conversation, the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
 | Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |
