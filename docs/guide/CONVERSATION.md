@@ -11,7 +11,7 @@ works as it did before.
 |---|---|
 | Something about your day, an idea, a joke, a piece of writing or code to work on together | It answers, usually in a few sentences, from the model on your machine. The reply is marked **Conversation; nothing was looked up**. |
 | A question about the world: facts, news, products, places | It is researched with sources, as before. |
-| A question where a wrong answer could hurt someone: health, safety, law | It is researched, never answered from conversation. |
+| A question where a wrong answer could hurt someone: health, safety, law | It is researched, even when it is put casually. Neuro recognises these by their words, so an unusual wording can slip through; **Look it up** is then one press away. |
 | Something to do in a place you allowed, or a spoken command | The action or the command, as before. |
 | "Yes", after it offered to look something up | It researches exactly the question it offered. |
 
@@ -72,7 +72,7 @@ nsf talk --forget                   forget our conversations
 - What was said is kept 180 days and then removed. What was learned stays as numbers until you remove it.
 - A forget reaches the archives too: restoring an old one does not bring a forgotten conversation back.
 - Each person has their own. A family member's phone never sees or changes yours, and unpairing the last device of a
-  family removes what that family said. Your own devices talk as you.
+  family removes what that family said. Your own devices talk as you and show **How we talk**, but change it only on your machine.
 - If you write that you are in danger, it names people who can help. It learns nothing from that message and does not
   bring it up later.
 

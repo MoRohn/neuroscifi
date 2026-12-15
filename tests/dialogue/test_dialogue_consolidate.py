@@ -140,7 +140,8 @@ def test_deleting_the_voice_sessions_that_carried_it_retires_the_habit(individua
         spoken.append(sid)
     learn.consolidate(db, T0 + 4 * DAY)
     assert states(db) == [("length", 1, "adopted", "")]
-    transcripts.forget_session(db, spoken[0], now=T0 + 5 * DAY)
+    for sid in spoken[:2]:
+        transcripts.forget_session(db, sid, now=T0 + 5 * DAY)
     assert [s[2] for s in states(db)] == ["retired"]
 
 

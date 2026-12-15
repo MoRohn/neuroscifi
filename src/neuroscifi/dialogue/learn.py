@@ -179,8 +179,8 @@ def recheck(db, now) -> int:
 
 
 def due(db, now) -> bool:
-    """EVERY has passed since the last pass, and something was observed since or left unexamined by a pass cut short, or something said has outlived
-    keep_days (its expiry waits neither for new conversation nor for learning to be on)."""
+    """EVERY has passed since the last pass, and something was observed since, or left unexamined by a pass cut short,
+    or something said has outlived keep_days (its expiry waits neither for new conversation nor for learning to be on)."""
     from . import config
     last = instance_store.counter(db, COUNTER)
     if now - last < EVERY:
