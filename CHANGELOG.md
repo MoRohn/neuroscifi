@@ -4,6 +4,19 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## Unreleased
+
+- **A service tool whose risk you did not state counts as a change that cannot be undone** (owner decision D-P5,
+  2026-12-14). Before, such a tool counted as a lasting change (a grant without network) or as sending out, so a
+  delete tool was allowed under an edit step. Now it is refused unless the request and the grant allow changes that
+  cannot be undone, and the answer and `nsf nervous explain` say how to state its risk
+  (`nsf nervous grant service NAME --tool-risk TOOL=RISK`). The risk you state still wins; a word that is no risk
+  class counts as not stated; the server's own hints are never read. The evaluator's records service now states its
+  delete tool as `irreversible` (the store keeps no copy of a deleted record): base families B and C with the stand-in
+  read 86/172 in both arms (89/172 before: the three remove tasks of family C that passed are now refused), false
+  verification 0/71; the foresight evaluator's `current` arm on seeds 0-3 reads 0 deletes under an edit step (8
+  before).
+
 ## 1.0.0 (2026-12-14)
 
 Since 0.7.0 the one connectome grew in every area of the register: cognition (one executive that decides whether to

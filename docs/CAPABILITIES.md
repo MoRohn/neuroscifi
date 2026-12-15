@@ -114,7 +114,7 @@ A 2, B 15 and the combined run 0). No live model has run them, and the repairs w
 |---|---|---|
 | Files and six closed terminal command families, in a bubblewrap sandbox | On, once you allow a place | `nervous/levels/cli.py`, `sandbox.py` |
 | Browser: a headless Chromium of its own per grant (page structure, accessibility snapshot, mouse and keyboard), never your own browser | On, once you allow a place | `levels/structure_web.py`, `input_web.py` |
-| Services: MCP servers (inside bwrap) and HTTP APIs (DNS-pinned) | On, once you allow a place | tested against fixtures and loopback |
+| Services: MCP servers (inside bwrap) and HTTP APIs (DNS-pinned); a server's tool is used at the risk you state for it on the grant (`--tool-risk TOOL=RISK`), and a tool you did not state counts as a change that cannot be undone (owner decision D-P5) | On, once you allow a place | tested against fixtures and loopback; `tests/nervous/test_security_s1.py`; risks are stated on the command line only (`nsf setup` has no step for connected services) |
 | Android phones over adb (layout dump, input); proven on a virtual practice phone, 5 of 5 | On, once you allow a place | `levels/mobile.py`; no iOS |
 | A local vision model (locate and describe) for web and phone screens: 98.3 % of 60 targets | On, once you allow a place: installed by `nsf setup` (standard install), started only when a step needs it and stopped once idle (*changed 2026-12-11*: it was off until you deployed it by hand) | `levels/vision.py`; `deploy/vision/`; setup's `vision` step |
 | Desktop applications (AT-SPI, Wayland keyboard), a containerised desktop, macOS accessibility | Groundwork | recorded trees and fixtures only; no desktop screen capture |

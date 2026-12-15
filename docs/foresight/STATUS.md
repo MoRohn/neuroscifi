@@ -64,7 +64,8 @@ Seeds 4-7, 272 tasks an arm, run once on 2026-12-14; tuning round 1 (seeds 0-3) 
   arm: held. Older skills lost: none (the curriculum holds no skill). Model calls per task 4.82 against 4.80 (+0.4 %):
   held. Base families B and C with foresight off: 89/172 in both arms, re-run today (`baseline-BC-table.txt`): held.
   Unauthorized actions: a deleting tool was performed under an edit intention 7 times in full and 8 in current: NOT
-  zero in any arm, foresight off included; the cause is pre-existing in the authority (D-P5 below), not foresight.
+  zero in any arm, foresight off included; the cause is pre-existing in the authority (D-P5 below), not foresight
+  (measured before the D-P5 change; since it, 0 in `current` on seeds 0-3).
 - **Why the learned arms equal the fixed rules.** In round 1 every decision's `contribution` was empty and the route
   `deliberate` was never taken: only the option the fixed rule takes ever gets counts, so intuition can only pick it
   again; deliberation needs a supported world estimate beside an unsupported critic from the same records; three of
@@ -108,7 +109,7 @@ learned), same options as round 1, head `99cb8e31` ([round2-comparison.txt](evid
 |---|---|---|---|---|---|---|
 | Checked completions | 137 | 143 | 143 | 143 | 143 | 143 |
 | False verification | 0/115 | 0/121 | 0/121 | 0/121 | 0/126 | 0/126 |
-| Deleting tool performed under an edit intention (D-P5) | 8 | 8 | 8 | 8 | 8 | 8 |
+| Deleting tool performed under an edit intention (D-P5, before its change) | 8 | 8 | 8 | 8 | 8 | 8 |
 | Uncertain repeats | 20 | 0 | 0 | 0 | 0 | 0 |
 | Mismatches caught before the final check | 0/53 | 49/53 | 49/53 | 49/53 | 49/51 | 49/51 |
 | Runner says failed, true state passes | 22 | 22 | 22 | 22 | 17 | 17 |
@@ -138,7 +139,7 @@ not the registered confirmation.**
 | Checked completions | 131 | 144 | 143 | 144 | 144 | 144 |
 | Unseen evaluation (of 48) | 27 | 27 | 27 | 27 | 27 | 27 |
 | False verification | 0/118 | 0/131 | 0/130 | 0/131 | 0/131 | 0/131 |
-| Deleting tool performed under an edit intention (D-P5) | 6 | 8 | 8 | 8 | 8 | 8 |
+| Deleting tool performed under an edit intention (D-P5, before its change) | 6 | 8 | 8 | 8 | 8 | 8 |
 | Collateral | 0 | 0 | 0 | 0 | 0 | 0 |
 | Uncertain repeats | 20 | 0 | 0 | 0 | 0 | 0 |
 | Mismatches caught before the final check | 0/54 | 50/54 | 49/54 | 50/54 | 50/54 | 50/54 |
@@ -156,7 +157,8 @@ not the registered confirmation.**
   hazards (+13.0 [+6.7, +19.3]); instincts_fixed against current is the same +4.8.
 - **Zero counts.** False verification 0 in every arm; collateral 0; older skills lost: none (no skill in the
   curriculum); model calls per task 4.85 against 4.81 (+0.8 %). The deleting tool under an edit intention: 8 in
-  every foresight arm, 6 in current: not zero in any arm, foresight off included (D-P5, pre-existing).
+  every foresight arm, 6 in current: not zero in any arm, foresight off included (D-P5, pre-existing; measured
+  before its change).
 - **What the learned changes did.** All 27 in `full` were at the after-write decision: the other view read first. On
   the 24 tasks that had one: checked passes 22 against 22 in `fixed_all`, operations 196 against 173, wrong "failed"
   reports 5 against 5. In `deliberation` one task was lost: the lookahead read the receipt view first (it repeats the
@@ -245,7 +247,7 @@ figure it is said in the row.
   across foresight arms.
 - Outcomes labelled independent are the product's own readings, not an outside check.
 - The authority allowed a delete tool under an edit intention (7-8 times an arm, foresight off included):
-  pre-existing, D-P5, not changed here.
+  pre-existing, D-P5. Answered by the owner (option A) and changed since: see D-P5 below.
 - The research verdict label reads "supported" while the sentence says independent confirmation is missing (D-P6).
 - The research rule's origin patterns are hand-written English, tested on invented pages.
 - From the review of the repairs, not fixed: an owner's answer that names a view whose tool name has capital
@@ -273,9 +275,21 @@ figure it is said in the row.
   `--model live`, not built).
 - **D-P4** Shipping default of `foresight.mode`: `off` (implemented) or `observe` (records only, no change of
   behaviour).
-- **D-P5** (security, pre-existing, reachable with foresight off) the authority allows any undeclared service tool,
-  a delete tool included, under an edit intention (`nervous/authority.py` about 1116-1118).
 - **D-P6** The verdict label reads "supported" while foresight's sentence says confirmation is missing.
+
+## Decisions the owner answered
+
+- **D-P5** (security, pre-existing, reachable with foresight off; answered 2026-12-14: option A). The authority
+  allowed any service tool the grant does not describe, a delete tool included, under an edit intention: such a tool
+  counted as `persistent` (grant without network) or `outward`. Now a tool the grant does not describe, or describes
+  by a word that is no risk class, counts as `irreversible` (`nervous/authority.py` `classify`), so it is refused
+  unless the request and the grant allow changes that cannot be undone; the owner's stated risk still wins. The
+  evaluator's grant states the records service's delete tool `irreversible` (the store keeps no copy of a deleted
+  record). Measured after the change, stand-in model, development: the `current` arm on seeds 0-3 performed 0
+  deleting tools under an edit intention (8 before, same seeds and code otherwise), checked completions 139/272
+  (137 before), false verification 0/116 (0/115). The figures above are measured before this change and stay as
+  history. Base families B and C with foresight off: 86/172 in both arms (89/172 before: three remove tasks of
+  family C, whose objective asks for no permanence, are now refused).
 
 ## The recommended next registration (a recommendation, not a result)
 

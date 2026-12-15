@@ -277,9 +277,9 @@ id is chosen, and that grant alone is charged and used (AMENDMENTS A6: two grant
 **Risk classes** (`vocab.RISK_CLASSES`): observe < reversible < persistent < outward < irreversible.
 `authority.classify(op, env)` starts from the operation's base risk (`vocab.OP_BASE_RISK`); what the place, the
 value's source and the keys pressed imply can raise it (an entity-sourced value, a remote place, a submit key), and
-nothing an environment says lowers it. An MCP tool's class is set by your own `tool_risks` on the grant, else by
-ruling X1. Three ceilings bound it: the verb's (`vocab.VERB_RISK_CEILING`), the objective's
-(`intent.ceiling`, computed once at intake from the objective's words alone, stored on the task and the episode,
+nothing an environment says lowers it. An MCP tool's class is set by your own `tool_risks` on the grant; a tool it
+does not name counts as `irreversible` (owner decision D-P5, 2026-12-14). Three ceilings bound it: the verb's
+(`vocab.VERB_RISK_CEILING`), the objective's (`intent.ceiling`, computed once at intake from the objective's words alone, stored on the task and the episode,
 never raised; ruling R-8 raises `persistent` to `outward` only when the objective names a live remote grant's place,
 `intake.ceiling`), and the grant's `risk_max`. Values are references, never free text from the model where it
 matters (ADR-126).
@@ -287,9 +287,10 @@ matters (ADR-126).
 **Rulings that shaped authority** (state log): R-8 (remote places), R-9 (a desktop activation is `outward` unless the
 grant is `local_only`), R-10 (cues count only in verb position), R-11 (`local_only` for phone app grants), R-12
 (verification honesty), R-13 (the trial rule), R-14 (routing by the owner's words), R-15 (learning stricter than the
-outcome), R-16 (narratives without values), R-17 (protected folders), R-18 (the loop verifies), X1 (an MCP call on a
-server without network is `persistent`; the owner's `tool_risks` win), X2 (a terminal grant may look at its own
-folder), X3 (closed phone commands, `vocab.PHONE_COMMANDS`).
+outcome), R-16 (narratives without values), R-17 (protected folders), R-18 (the loop verifies), X1 (an MCP call's
+risk is the owner's `tool_risks`; until D-P5 an undescribed tool on a server without network was `persistent`, now
+it is `irreversible`), X2 (a terminal grant may look at its own folder), X3 (closed phone commands,
+`vocab.PHONE_COMMANDS`).
 
 **Which grant a task acts under** (ruling R-14, lane S2b, `loop.route`; ADR-136). The objective is read without its
 quoted parts. A grant intake named wins. Otherwise the grants meant are each live home grant whose place the

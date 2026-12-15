@@ -200,6 +200,15 @@ fix is an unreachable device with a plain reason, not an error out of the provid
   grant, the sandbox and the browser's host pinning (AMENDMENTS, principle of section A).
 - `run` arguments, `call` arguments and `write` contents are composed by the model by nature; the sandbox, the
   tool's risk on the grant and the outward budget (0 by default) are what bound them.
+- A service tool's risk is only what the owner stated for it on the grant (`--tool-risk TOOL=RISK`). Since the
+  owner's decision D-P5 (2026-12-14), a tool the grant does not name, or names with a word that is no risk class,
+  counts as `irreversible` whatever its name or what the server says of it: it is refused under any request or grant
+  that does not allow changes that cannot be undone, and the answer says how to state its risk. Before that, such a
+  tool counted as `persistent` (grant without network) or `outward`, so a delete tool was allowed under an edit step
+  (measured: 6 to 8 such calls an arm in the foresight evaluator, foresight off included; 0 since). What remains:
+  a tool the owner states too low is trusted as stated; no read-only tool is recognised without the owner's
+  `observe` (the server's own hints are never read); and `nsf setup` has no step for connected services, so the
+  risks are stated only on the command line.
 - Two privacy events during the phone tooling lane, told to the owner: the practice phone had internet access until
   08:47 on 2026-12-10 (now dropped before boot), and adb ran for a few seconds with mDNS on.
 - The mesh has no TLS; it is loopback only until an address is written by the owner.
