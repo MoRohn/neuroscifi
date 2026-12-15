@@ -1,5 +1,8 @@
 # The character: Neuro in every scene
 
+> Since 2026-12-15 these scenes show with reduced motion, in the 22 px indicator and as the fallback. While motion is on
+> the figure is [the living body](MORPHOGENESIS.md) (ADR-148).
+
 The owner's decision (ADR-114, 2026-12-08): "The nine object-only drawings are redrawn as Neuro using the object
 (wearing the headphones, on the summit by the flag). The objects from your reference grid stay; the tiny 28 px
 indicator keeps today's drawing."

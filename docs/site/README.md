@@ -46,7 +46,7 @@ itself recommends the install and asks for it.
   Copy, the options `--check`, `--core`, `--standard`, `--without NAME`, `--dir DIR`, `--yes`, the exit codes, the
   review path, the sha256 of `install.sh` and of both zips, and `nsf check`, `nsf start`, `nsf add-phone`.
 - **The questions**: the same ten, closed.
-- **The figure** is the product's own planner, motion engine, renderer and gestures (`behavior.mjs`), present, as an
+- **The figure** is the product's own planner, motion engine, living body, renderer and gestures (`behavior.mjs`), present, as an
   illustration: it nods when another computer is chosen and lifts when a download is clicked. The page never talks
   to the machine and shows no progress: the installer's window does. Under reduced motion it is drawn once.
 

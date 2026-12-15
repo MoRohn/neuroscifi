@@ -113,6 +113,19 @@ def test_site_hero_entity_is_drawn_by_the_product_renderer(new_page, site):
     assert drawn > 0
 
 
+def test_site_figures_wear_the_products_living_body(new_page, site):
+    page = opened(new_page, site)
+    at_hero_figure(page)
+    body = "() => document.querySelector('#hero-entity path[data-slot=body]').getAttribute('d')"
+    first = page.evaluate(body)
+    page.wait_for_timeout(1_500)
+    state = page.evaluate(f"() => {{ const s = {HERO}.living; return [s.on, s.failures, !!{HERO}.engine.skin]; }}")
+    assert state == [True, 0, True] and page.evaluate(body) != first
+    page.locator("#hero-states button", has_text="Thinking").click()
+    page.wait_for_function(f"() => {HERO}.living.body.expressing !== null")      # work is expressed, as in the product
+    assert page.problems == []
+
+
 def test_site_hero_tour_advances_by_itself(new_page, site):
     page = opened(new_page, site)
     at_hero_figure(page)
@@ -159,6 +172,7 @@ def test_site_reduced_motion_stills_every_animation(new_page, site):
         paused: document.getElementById('hero-pause').getAttribute('aria-pressed')})""")
     assert state["built"] == 5 and all(state["reduced"]), state
     assert state["running"] == 0 and state["frames"] == 0, state
+    assert page.evaluate("window.__site.figures.every(f => !f.engine.skin)")        # the drawn scene, not the body
     assert "gl-still" in state["hero"].split() and state["gl"] is None, state
     assert state["paused"] == "true", state
     at_hero_figure(page)

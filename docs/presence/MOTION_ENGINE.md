@@ -1,5 +1,8 @@
 # Motion engine
 
+> Since 2026-12-15 the main figure is [the living body](MORPHOGENESIS.md) while motion is on. This engine still holds the
+> drawn scenes and signs, and its pointer, keystroke, scroll, voice and gesture inputs are the body's reflexes.
+
 Source: `src/neuroscifi/presence/web/motion.mjs` (engine) and `renderer.mjs` (`Player`, the frame loop).
 
 ## Springs

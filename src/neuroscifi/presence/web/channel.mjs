@@ -130,6 +130,15 @@ export class ConsoleChannel extends Channel {
 
   pace() { return 0; }   // the server holds the request until something changes
 
+  // How the entity may express one task (presence/expression.py): the server reads the question itself.
+  async requestExpression(taskId, moment, deliberate) {
+    const token = this.token();
+    if (!token) return null;
+    const response = await fetch('/api/presence/expression', { method: 'POST', cache: 'no-store', credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: taskId, moment, deliberate }) });
+    return response.ok ? response.json() : null;
+  }
+
   async requestScene(concept) {
     const token = this.token();
     if (!token) return null;

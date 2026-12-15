@@ -7,6 +7,7 @@
 import { plan } from '../app/planner.mjs';
 import { MotionEngine } from '../app/motion.mjs';
 import { Renderer, Player, createSvg } from '../app/renderer.mjs';
+import { Living } from '../app/living.mjs';
 import { Performer, eyeLimiter } from '../app/behavior.mjs';
 import { initTheme, setThemePref, themePref, THEME_PREFS } from '../app/theme.mjs';
 
@@ -18,7 +19,7 @@ const root = document.documentElement;
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
-// ---- the figure: the product's own pipeline (planner -> engine -> renderer -> player), with its gestures -------------
+// ---- the figure: the product's own pipeline (planner -> engine -> living body -> renderer), with its gestures -------------
 const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const host = document.getElementById('g-entity');
 const svg = createSvg();
@@ -35,8 +36,10 @@ const scene = plan({ concept: 'present', condition: [], others: [], secondary: [
   { size: 'expanded' });
 engine.setScene(scene, { t: performance.now() / 1000, instant: true });
 engine.eyeLimit = eyeLimiter(scene);
+const living = player.living = new Living(engine);
+living.feel({ concept: 'present', activity: 'idle', condition: [], others: [], priority: 'idle', intensity: 0, taskId: null }, { scene });
 if (engine.reduced) player.renderOnce(); else player.start();
-const figure = { host, engine, player, performer, concept: 'present' };
+const figure = { host, engine, player, performer, living, concept: 'present' };
 
 new IntersectionObserver((es) => { for (const e of es) player.setVisible(!document.hidden, e.isIntersecting); }, { rootMargin: '80px' }).observe(host);
 document.addEventListener('visibilitychange', () => player.setVisible(!document.hidden, player.onscreen));

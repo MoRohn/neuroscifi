@@ -51,7 +51,7 @@ export function sizeClass(px) {
 export const STROKE = Object.freeze({ bold: 4.4, fine: 2.8 });
 
 export const PREFS_KEY = 'nsf.presence.prefs';
-export const DEFAULT_PREFS = Object.freeze({ motion: 'system', intensity: 'normal', modelDoodles: false });
+export const DEFAULT_PREFS = Object.freeze({ motion: 'system', intensity: 'normal', modelDoodles: false, modelExpressions: true });
 export const MOTION_PREFS = Object.freeze(['system', 'reduced', 'full']);
 export const INTENSITY_PREFS = Object.freeze({ low: 0.5, normal: 1, high: 1.4 });
 

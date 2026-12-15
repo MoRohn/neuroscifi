@@ -199,7 +199,20 @@ def test_background_research_is_subtle(spark, new_page):
     expect(root).to_have_attribute("data-concept", "exploring", timeout=20_000)
     intent = page.evaluate("window.__nsfPresence.intent()")
     assert intent["priority"] == "background" and intent["subtle"] is True
-    expect(page.locator(".nsf-presence path[data-slot=a3]")).not_to_have_class("pc-off")   # the orbiting dot
+    # work nobody is waiting for: one drop of the body keeps its own course (MORPHOGENESIS.md), nothing is expressed
+    for _ in range(50):      # (a string predicate needs eval, which the page's CSP refuses)
+        if page.evaluate("window.__nsfPresence.living().apart") > 0.6:
+            break
+        page.wait_for_timeout(200)
+    assert page.evaluate("window.__nsfPresence.living().apart") > 0.6
+    assert page.evaluate("window.__nsfPresence.living().expressing") is None
+    for _ in range(50):      # the drop is a second closed outline in the drawn path, beside the body
+        loops = [nums(part) for part in body_d(page).split("M")[1:]]
+        if len(loops) > 1:
+            break
+        page.wait_for_timeout(200)
+    wide = sorted(max(p[::2]) - min(p[::2]) for p in loops)
+    assert len(loops) > 1 and wide[0] < 0.5 * wide[-1], wide
     assert stats(page)["energy"] <= 0.5 * 1.0 + 1e-9                                       # half motion energy
     page.locator(".pc-toggle").click()
     expect(page.locator(".pc-status")).to_contain_text("background research")
@@ -219,9 +232,9 @@ def test_theme_toggle_mid_animation_keeps_state_and_motion(spark, new_page):
     before = stats(page)
     assert before["running"] is True
     assert stroke(page) == "rgb(16, 16, 16)", (before, page.evaluate("window.__nsfPresence.intent()"))
-    d0 = nums(body_d(page))
+    d0 = slot_box(page, "body")
     page.get_by_label("Theme").select_option("dark")
-    after_d = nums(body_d(page))
+    after_d = slot_box(page, "body")
     assert stroke(page) == "rgb(247, 247, 247)"
     assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(18, 16, 17)"   # ui.css --bg, dark
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
@@ -231,7 +244,7 @@ def test_theme_toggle_mid_animation_keeps_state_and_motion(spark, new_page):
     assert after["loopStarts"] == before["loopStarts"], "theme switch must not restart the animation loop"
     assert after["frames"] > before["frames"] and after["running"] is True
     assert after["concept"] == before["concept"] == "reading"
-    assert len(d0) == len(after_d) and max(abs(a - b) for a, b in zip(d0, after_d)) < 6, "geometry preserved"
+    assert max(abs(a - b) for a, b in zip(d0, after_d)) < 6, "geometry preserved"
     page.reload()   # persisted: the new page starts dark without a flash (theme-boot.js)
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.goto("about:blank")
@@ -278,13 +291,17 @@ def test_voice_events_listening_level_interrupt_and_mute(idle_spark, new_page):
     expect(root).to_have_attribute("data-activity", "listening", timeout=2000)
     expect(root).to_have_attribute("data-concept", "listening")
     page.wait_for_timeout(400)
-    low = page.evaluate("document.querySelector('.nsf-presence path[data-slot=a1]').getBBox().height")
+    grown = """async () => { const p = document.querySelector('.nsf-presence path[data-slot=body]'); let s = 0;
+        for (let i = 0; i < 30; i++) { const b = p.getBBox(); s += b.width * b.height; await new Promise(requestAnimationFrame); } return s / 30; }"""
+    low, small = page.evaluate("window.__nsfPresence.living().level"), page.evaluate(grown)
     for _ in range(20):
         voice(page, mic_capturing=True, speaking=False, output_muted=False, mode="voice_text", level=0.95)
         page.wait_for_timeout(30)
     page.wait_for_timeout(500)
-    high = page.evaluate("document.querySelector('.nsf-presence path[data-slot=a1]').getBBox().height")
-    assert stats(page)["level"] == pytest.approx(0.95) and high > low * 1.8, (low, high)
+    high = page.evaluate("window.__nsfPresence.living().level")
+    large = page.evaluate(grown)
+    assert stats(page)["level"] == pytest.approx(0.95) and high > 0.9 > 0.1 > low, (low, high)
+    assert large > small * 1.08, ("the drawn body grows with the voice", small, large)
     # mic off -> no listening motion
     voice(page, mic_capturing=False, speaking=False, output_muted=False, mode="voice_text", level=0.0)
     expect(root).to_have_attribute("data-activity", re.compile("idle|resting"), timeout=2000)
@@ -304,12 +321,12 @@ def test_voice_events_listening_level_interrupt_and_mute(idle_spark, new_page):
     voice(page, mic_capturing=True, speaking=False, output_muted=False, mode="voice_text", level=0.6,
           interrupted=True)   # barge-in, as the voice client reports it
     for _ in range(40):
-        samples.append(nums(body_d(page)))
+        samples.append(slot_box(page, "body"))
         page.wait_for_timeout(16)
     expect(root).to_have_attribute("data-activity", "listening", timeout=2000)
     assert "user_interruption" in page.evaluate("window.__nsfPresence.intent()")["interaction"]
-    jumps = [max(abs(a - b) for a, b in zip(p, q)) for p, q in zip(samples, samples[1:]) if len(p) == len(q)]
-    assert jumps and max(jumps) < 20, max(jumps)          # no snap: bounded per-sample movement (springs)
+    jumps = [max(abs(a - b) for a, b in zip(p, q)) for p, q in zip(samples, samples[1:])]
+    assert jumps and max(jumps) < 8, max(jumps)          # no snap: bounded per-sample movement (springs)
     assert stats(page)["maxSpeed"] <= 260 + 1e-6          # the engine's velocity limit held
     # muted output: keep the cognitive state, never depict audible speech; text-only: no audio-driven motion
     voice(page, mic_capturing=False, speaking=True, output_muted=True, mode="voice_text", level=0.8)
@@ -467,11 +484,11 @@ def test_the_entity_is_alive_and_follows_its_environment(idle_spark, new_page):
     page.mouse.move(640, 899)
     page.wait_for_timeout(1500)
     # alive: with no input at all the figure keeps moving, at about 30 fps once the physics has settled
-    f0, d0 = stats(page)["frames"], nums(body_d(page))
+    f0, d0, o0 = stats(page)["frames"], body_d(page), slot_box(page, "body")
     page.wait_for_timeout(2000)
-    s1, d1 = stats(page), nums(body_d(page))
+    s1, d1, o1 = stats(page), body_d(page), slot_box(page, "body")
     assert s1["running"] is True and s1["frames"] - f0 >= 40, s1
-    assert len(d0) == len(d1) and 0.05 < max(abs(a - b) for a, b in zip(d0, d1)) < 6, "alive, and calm"
+    assert d0 != d1 and max(abs(a - b) for a, b in zip(o0, o1)) < 6, "alive, and calm"
     # attention: the eyes turn towards the owner's pointer
     box = page.locator(".nsf-presence .pc-svg").bounding_box()
     cy = box["y"] + box["height"] / 2
@@ -535,15 +552,15 @@ def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     rest = page.evaluate("window.__nsfPresence.motion()")
     assert rest["roles"]["body"] == "body" and rest["roles"]["eyeL"] == "eyes" and rest["roles"]["a3"] == "spark", rest
     assert all(c["value"] == c["target"] for c in rest["rig"].values()), rest["rig"]
-    path = "document.querySelector('#live .nsf-presence path[data-slot=body]').getAttribute('d')"
-    d0 = nums(page.evaluate(path))
+    path = "(() => { const b = document.querySelector('#live .nsf-presence path[data-slot=body]').getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; })()"
+    d0 = page.evaluate(path)
     assert page.evaluate("window.__presenceGallery.pose({lean: 30, squash: 1, shiftX: 50, shiftY: 50}, {hold: 0.8})") is True
     page.wait_for_timeout(500)
     rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
     assert 7 < rig["lean"]["value"] <= 8 and rig["lean"]["target"] == 8, rig
     assert 0 < rig["squash"]["value"] <= 0.074 and (rig["shiftX"]["value"] ** 2 + rig["shiftY"]["value"] ** 2) ** 0.5 <= 8 + 1e-9, rig
-    d1 = nums(page.evaluate(path))
-    assert len(d0) == len(d1) and max(abs(a - b) for a, b in zip(d0, d1)) > 4, "the body leans and moves"
+    d1 = page.evaluate(path)
+    assert max(abs(a - b) for a, b in zip(d0, d1)) > 4, "the body leans and moves"
     page.wait_for_timeout(2500)
     rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
     assert abs(rig["lean"]["value"]) < 0.05 and rig["lean"]["target"] == 0, rig
@@ -956,13 +973,15 @@ def test_pocket_navigation_shows_the_small_indicator(bridge, new_page, tmp_path)
     # the indicator keeps today's drawing (ADR-114): the headphones the hero's Neuro wears, not the creature
     shown = ind.locator("path:not(.pc-off)").evaluate_all("ps => ps.map(p => p.dataset.slot)")
     assert sorted(shown) == ["m0", "m1", "m2"] and not {"body", "eyeL", "eyeR"} & set(shown), shown
-    # both read in one task: the life layer keeps the figure moving, and a frame may land between two evaluations
-    main, mirror = page.evaluate("['.nsf-presence', '#navresearch'].map(s => ['m0', 'm1', 'm2'].map(k => "
-                                 "document.querySelector(s + ` path[data-slot=${k}]`).getAttribute('d')))")
-    # the same geometry, the indicator's drawn at 1 / indicatorScale (0.9: the headphones at today's size)
-    nums = [[float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", d)] for d in main + mirror]
-    assert [re.sub(r"[^A-Z]", "", d) for d in main] == [re.sub(r"[^A-Z]", "", d) for d in mirror]
-    assert all(len(a) == len(b) and all(abs(x / 0.9 - y) < 0.02 for x, y in zip(a, b)) for a, b in zip(nums[:3], nums[3:]))
+    # its geometry is the engine's drawn scene at 1 / indicatorScale (0.9), point by point, read in one task
+    drawn, mirror = page.evaluate("""async () => { const { toPath } = await import(new URL('geometry.mjs', document.querySelector('script[src*="presence"], script[type=module]').src)).catch(() => import('/presence/geometry.mjs'));
+        const e = window.__nsfPresence.slots(), k = ['m0', 'm1', 'm2'];
+        return [k.map((n) => toPath(e[n].points.map((v) => v / 0.9), e[n].closed)), k.map((n) => document.querySelector(`#navresearch path[data-slot=${n}]`).getAttribute('d'))]; }""")
+    assert [re.sub(r"[^A-Z]", "", d) for d in drawn] == [re.sub(r"[^A-Z]", "", d) for d in mirror]
+    assert all(len(nums(a)) == len(nums(b)) and max(abs(x - y) for x, y in zip(nums(a), nums(b))) < 0.02 for a, b in zip(drawn, mirror))
+    # at 22 px the drawing says what the living body cannot show that small; the hero beside it is the body itself
+    hero = page.locator(".nsf-presence path:not(.pc-off)").evaluate_all("ps => ps.map(p => p.dataset.slot)")
+    assert {"body", "eyeL", "eyeR"} <= set(hero) and not {"m0", "m1"} & set(hero), hero
     SHOTS.mkdir(exist_ok=True)
     page.locator("header").screenshot(path=str(SHOTS / "presence-pocket-header.png"))
     page.locator("#menu").screenshot(path=str(SHOTS / "presence-pocket-nav.png"))

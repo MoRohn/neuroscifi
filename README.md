@@ -23,7 +23,7 @@ acts only where you allow it, and shows you what it is really doing.
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On the console nothing has been asked yet: the Presence entity rests in the middle of an otherwise empty page, with the word Resting. On the tablet, Pocket's Research page: the entity in a band under the header, reading a book, with the words Reading sources; the questions from the linked devices, one being read at step 2 of 4 and one completed; the report card of the question being read, which says the report appears when your Neuro agent finishes; and above the ask box the line Reading, 2 of 4, with Details, Open and Cancel research. On the phone, Pocket's Presence page: the entity large beside a mountain with a raised flag and the word Finished, and above the ask box the line Completed with Details and Open.">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On the console nothing has been asked yet: the Presence entity rests in the middle of an otherwise empty page, with the word Resting. On the tablet, Pocket's Research page: the entity in a band under the header, its body in motion, with the words Reading sources; the questions from the linked devices, one being read at step 2 of 4 and one completed; the report card of the question being read, which says the report appears when your Neuro agent finishes; and above the ask box the line Reading, 2 of 4, with Details, Open and Cancel research. On the phone, Pocket's Presence page: the entity large beside a mountain with a raised flag and the word Finished, and above the ask box the line Completed with Details and Open.">
 </picture>
 <br><sub>Your Neuro agent on a console, a tablet and a phone at three moments: resting before anything is asked, reading sources, finished. Taken from scratch instances.</sub>
 </div>
@@ -45,9 +45,9 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
-  <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity morphing through 22 compositions in a shuffled order, each named under it: disconnected, responding, thinking, present, error, reading, experiment, execution, researching, waiting, exploring, construction, computing, recovering, growth, resting, ideation, asking, discovery, exploration, listening and achievement">
+  <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
 </picture>
-<br><sub><b>The entity, alive.</b> One figure morphing through the compositions a real state can draw, by the production renderer; here a test harness sets the state. More on the <a href="https://morohn.github.io/neuroscifi/">website</a>, where it runs live.</sub>
+<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers with what your Neuro agent is doing, drawn by the production renderer; here a test harness sets the state. <a href="docs/presence/MORPHOGENESIS.md">How it works</a>. The <a href="https://morohn.github.io/neuroscifi/">website</a> still shows the drawn scenes it grew out of.</sub>
 </p>
 
 <table>
@@ -55,14 +55,14 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, reading a book, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the line Completed with that question, Details and Open">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, its body in motion, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the line Completed with that question, Details and Open">
 </picture>
 <br><b>Research.</b> The answer with its citations and each claim's verification state, how far to trust it, and the entity beside the work.
 </td>
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle, reading a book, with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
+  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle, its body in motion, with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
 </picture>
 <br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made.
 </td>
@@ -71,7 +71,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle reading a book, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
 </picture>
 <br><b>Pocket on a phone.</b> The same ask box, in thumb reach, while your machine reads.
 </td>
@@ -171,7 +171,7 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,291 tests** collected on 2026-12-14 (with foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
+| Quality gate (`bash scripts/check.sh`) | **20,323 tests** collected on 2026-12-15 (with the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
 | Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |

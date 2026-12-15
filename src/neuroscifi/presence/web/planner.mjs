@@ -55,7 +55,7 @@ export function finalize(comp, sizeName = 'normal') {
     held.includes(name) ? 'held' : Object.hasOwn(named, name) && named[name] !== 'held' ? named[name] : defaultRole(name, held)]));
   return { id: comp.id, tier: comp.tier, breathe: comp.breathe, slots, held, roles,
     indicator: indicator ? indicator.filter((name) => slots[name]) : null, indicatorScale: indicator ? (comp.indicatorScale ?? 1) : null,
-    focus: Array.isArray(comp.focus) ? [...comp.focus] : null, template: comp.template ?? null, blend: comp.blend ?? null };
+    focus: Array.isArray(comp.focus) ? [...comp.focus] : null, template: comp.template ?? null, blend: comp.blend ?? null, sign: comp.sign ?? null };
 }
 
 // Slots a blend accent may take, in order: m3 and a1 stay visible at the compact size; m5 and a3 are the overlays'.
@@ -73,10 +73,10 @@ function withOverlays(comp, intent) {
   }
   // the orbit stands for background work beside the lead; a partner already drawn as an accent is not drawn twice
   const others = (Array.isArray(intent.others) ? intent.others : []).filter((o) => !accent || o !== blend.partner);
-  let overlay = null;
-  if (intent.concept !== 'asking' && conds.includes('awaiting_permission')) overlay = OVERLAY.question();
-  else if (intent.concept !== 'error' && conds.includes('error')) overlay = OVERLAY.alert();
-  else if (conds.includes('network_degraded') || conds.includes('resource_constrained')) overlay = OVERLAY.degraded();
+  let overlay = null, sign = null;   // sign: what the overlay says, for the living body (living.mjs signsOf)
+  if (intent.concept !== 'asking' && conds.includes('awaiting_permission')) [overlay, sign] = [OVERLAY.question(), 'question'];
+  else if (intent.concept !== 'error' && conds.includes('error')) [overlay, sign] = [OVERLAY.alert(), 'alert'];
+  else if (conds.includes('network_degraded') || conds.includes('resource_constrained')) [overlay, sign] = [OVERLAY.degraded(), 'degraded'];
   else if (intent.subtle || (others.some((o) => o?.priority === 'background') && intent.priority !== 'background')) {
     overlay = OVERLAY.orbit();
   }
@@ -87,7 +87,7 @@ function withOverlays(comp, intent) {
   // orbiting dot and the mark's second half are sparks (a3)
   if (overlay) for (const name of Object.keys(overlay)) roles[name] = name[0] === 'a' ? 'spark' : 'standing';
   const held = (Array.isArray(comp.held) ? comp.held : []).filter((name) => !overlay || !(name in overlay));
-  return { ...comp, slots, held, roles, blend: accent ? blend.id : null };
+  return { ...comp, slots, held, roles, blend: accent ? blend.id : null, sign };
 }
 
 const conceptOf = (intent) => (typeof intent.concept === 'string' && intent.concept ? intent.concept : 'present');

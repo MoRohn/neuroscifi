@@ -27,6 +27,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -104,6 +105,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [
     "background_task_completed"
@@ -211,6 +213,7 @@
    "condition": [
     "busy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [
     "autonomous_research"
@@ -323,6 +326,7 @@
    "condition": [
     "busy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [],
    "primary": {
@@ -432,6 +436,7 @@
    "condition": [
     "busy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [],
    "primary": {
@@ -520,6 +525,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -608,6 +614,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -696,6 +703,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [],
    "primary": {
@@ -781,6 +789,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -842,6 +851,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -901,6 +911,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -978,6 +989,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -1049,6 +1061,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -1128,6 +1141,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [
     "user_speaking"
@@ -1209,6 +1223,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -1268,6 +1283,7 @@
    "condition": [
     "resource_constrained"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -1345,6 +1361,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.4,
    "interaction": [],
    "primary": {
@@ -1422,6 +1439,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -1521,6 +1539,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -1630,6 +1649,7 @@
    "condition": [
     "busy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [],
    "primary": {
@@ -1739,6 +1759,7 @@
    "condition": [
     "busy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [],
    "primary": {
@@ -1848,6 +1869,7 @@
    "condition": [
     "busy"
    ],
+   "evidence": null,
    "intensity": 0.3,
    "interaction": [],
    "primary": {
@@ -1935,6 +1957,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -2017,6 +2040,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -2111,6 +2135,7 @@
    "condition": [
     "awaiting_permission"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [
     "tool_awaiting_confirmation"
@@ -2190,6 +2215,7 @@
    "condition": [
     "awaiting_permission"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [
     "tool_awaiting_confirmation"
@@ -2269,6 +2295,7 @@
    "condition": [
     "awaiting_permission"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [
     "tool_awaiting_confirmation"
@@ -2330,6 +2357,7 @@
    "condition": [
     "awaiting_permission"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -2409,6 +2437,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -2493,6 +2522,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -2575,6 +2605,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -2657,6 +2688,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -2745,6 +2777,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [
     "autonomous_research"
@@ -2835,6 +2868,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -2899,6 +2933,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -2976,6 +3011,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -3055,6 +3091,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [
     "responding"
@@ -3118,6 +3155,7 @@
    "condition": [
     "network_degraded"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -3196,6 +3234,7 @@
    "condition": [
     "error"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -3273,6 +3312,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -3350,6 +3390,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -3429,6 +3470,7 @@
    "condition": [
     "recovering"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -3525,6 +3567,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.0,
    "interaction": [],
    "primary": {
@@ -3608,6 +3651,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -3696,6 +3740,7 @@
    "condition": [
     "resource_constrained"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {
@@ -3784,6 +3829,7 @@
    "condition": [
     "healthy"
    ],
+   "evidence": null,
    "intensity": 0.2,
    "interaction": [],
    "primary": {

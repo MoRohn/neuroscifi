@@ -25,6 +25,9 @@ by reading every gateway caller; background_priority is 0, "not sent", unless se
                      semantic.py's embed and rerank calls: their gateways are built with no task id and an
                      embed/rerank row never records a priority (Gateway._memory_call), so a background task's
                      consolidation or recall reads as nobody's
+  presence_meaning, presence_expression
+                     the open console asks how its entity may express a task (presence/expression.py), background
+                     tasks included; nobody asked for these calls
 For the owner these calls happen inside a task the owner asked for (owner_task, owner_task_recent see it). A purpose
 suffixed ":repair" (Gateway.structured's second try) is read by its base. Every other call with no task id (cli_ask,
 presence_scene, a health probe, setup_probe, a phrased reflection or knowledge change the owner asked for) is the
@@ -42,7 +45,8 @@ import sqlite3
 OWNER_RECENT = 300.0
 MODEL_RECENT = 120.0
 VOICE_FRESH = 600.0
-SYSTEM_PURPOSES = frozenset({"research_kind", "memory_embed", "memory_query", "memory_rerank", "memory_pair"})
+SYSTEM_PURPOSES = frozenset({"research_kind", "memory_embed", "memory_query", "memory_rerank", "memory_pair",
+                             "presence_meaning", "presence_expression"})
 SIGNALS = ("owner_task", "owner_task_recent", "voice_session", "model_call")
 _TERMINAL = ("completed", "partial", "failed", "cancelled")
 # a task a sleep cycle submitted is never the owner's (sleep_agenda.task_id, indexed)

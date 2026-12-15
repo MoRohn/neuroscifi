@@ -75,6 +75,23 @@ def console_scene(c, b):
     return scene_spec.propose(c.db, c.path, concept)
 
 
+TASK_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,200}$")
+
+
+def console_expression(c, b):
+    """POST /api/presence/expression {"task_id", "moment", "deliberate"}: what the question is about, measured here
+    (deliberate false), or a composition by the local model (true); or a status that says why there is none."""
+    from ..instance.errors import ValidationError
+    from . import expression
+    if set(b) != {"task_id", "moment", "deliberate"} or not isinstance(b["deliberate"], bool):
+        raise ValidationError('body must be {"task_id": "...", "moment": "asked"|"found", "deliberate": true|false}')
+    if not isinstance(b["task_id"], str) or not TASK_ID.match(b["task_id"]) or b["moment"] not in expression.MOMENTS:
+        raise ValidationError("task_id or moment is not valid")
+    if b["deliberate"]:
+        return expression.propose(c.db, c.path, b["task_id"], b["moment"])
+    return expression.reading(c.db, c.path, b["task_id"])
+
+
 def pocket_state(server, token, data):
     """(status, body) for Pocket's POST /api/presence. PermissionError (unknown credential) propagates -> 403."""
     family = server.store.family(token)
@@ -99,4 +116,4 @@ def pocket_state(server, token, data):
     return 200, state
 
 
-__all__ = ["console_scene", "console_state", "pocket_state"]
+__all__ = ["console_expression", "console_scene", "console_state", "pocket_state"]

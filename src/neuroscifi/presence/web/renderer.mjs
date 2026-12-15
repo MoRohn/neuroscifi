@@ -21,6 +21,18 @@ export function createSvg(doc = document) {
 // on them, following the moving geometry smoothly so the tiny figure stays legible without a hard cut.
 // `halo`: the light of the entity on an interaction stage, a soft radial glow behind the figure whose strength and
 // reach follow engine.glow() (the activity, the voice, real stage changes); theme.css shows it only on a stage.
+const SPARKS = Object.freeze(['m2', 'm3', 'a2']), SKIN = new Set(['body', 'eyeL', 'eyeR', 'm4', ...SPARKS]);
+// The five colours of the individual in their present shares, as one CSS colour (in OKLab, so a mix stays clean).
+export function mixOf(accent) {
+  let css = null, sum = 0;
+  for (const a of Object.keys(accent)) {
+    const w = Math.max(0, accent[a]);
+    if (w < 0.01) continue;
+    sum += w;
+    css = css ? `color-mix(in oklab,${css},var(--pc-${a}) ${((100 * w) / sum).toFixed(1)}%)` : `var(--pc-${a})`;
+  }
+  return css ?? 'var(--pc-purple)';
+}
 let haloId = 0;
 export class Renderer {
   constructor(svg, { keep = null, keepWithoutEyes = keep, crop = false, halo = false } = {}) {
@@ -82,12 +94,35 @@ export class Renderer {
     return Number.isFinite(k) && k > 0 ? 1 / k : 1;
   }
 
+  mark(name, cls) { if (this.cls.get(name) !== cls) { this.paths.get(name).setAttribute('class', cls); this.cls.set(name, cls); } }
+
+  // The living body (organism.mjs draw): the same pool of paths, its outline in the body's slot, the eyes in theirs,
+  // the fine line of denser matter in m4 and the three strokes of colour in m2, m3 and a2.
+  wear(skin) {
+    const put = (name, cls, d, opacity = 1) => {
+      const path = this.paths.get(name), show = !!d && opacity > 0.02;
+      this.mark(name, show ? cls : 'pc-off');
+      if (!show) return;
+      path.setAttribute('d', d);
+      if (opacity < 0.995) path.setAttribute('opacity', opacity.toFixed(3)); else if (path.hasAttribute('opacity')) path.removeAttribute('opacity');
+    };
+    put('body', `pc-t-${skin.tone} pc-w-bold pc-matter`, skin.body);
+    for (const eye of ['eyeL', 'eyeR']) put(eye, `pc-t-${skin.tone} pc-w-${skin.shut ? 'fine' : 'bold'}`, skin[eye]);
+    put('m4', 'pc-t-secondary pc-w-fine', skin.inner, skin.innerShow);
+    SPARKS.forEach((name, i) => put(name, 'pc-t-mix pc-w-bold', skin.sparks[i], skin.sparkShow));
+    const key = Object.values(skin.accent).map((v) => Math.round(v * 50)).join();
+    if (key !== this.worn) { this.worn = key; this.figure.style.setProperty('--pc-mix', mixOf(skin.accent)); }
+  }
+  bare() { this.worn = null; for (const name of SKIN) this.paths.get(name).removeAttribute('opacity'); }
+
   // Draw engine positions (or, for a static scene, its resampled targets).
   draw(engine, { snap = true } = {}) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const keep = this.keeping(engine.scene), f = this.zoom(engine.scene);
+    const keep = this.keeping(engine.scene), f = this.zoom(engine.scene), skin = this.keep ? null : engine.skin;
+    if (skin) this.wear(skin); else if (this.worn) this.bare();
     for (const [name, s] of engine.slots) {
       const path = this.paths.get(name);
+      if (skin && !skin.signs.includes(name)) { if (!SKIN.has(name)) this.mark(name, 'pc-off'); continue; }
       const visible = s.pos && s.opacity > 0.02 && (!keep || keep.has(name));
       const v = visible ? engine.view(s) : null, p = v && f !== 1 ? v.map((c) => c * f) : v;
       if (visible && this.crop) {
@@ -97,7 +132,7 @@ export class Renderer {
         }
       }
       const cls = visible ? `pc-t-${s.tone} pc-w-${s.width}${s.fill ? ' pc-fill' : ''}${s.dash ? ' pc-dash' : ''}` : 'pc-off';
-      if (this.cls.get(name) !== cls) { path.setAttribute('class', cls); this.cls.set(name, cls); }
+      this.mark(name, cls);
       if (!visible) continue;
       path.setAttribute('d', toPath(p, s.closed));
       if (s.opacity < 0.995) path.setAttribute('opacity', s.opacity.toFixed(3));
@@ -129,6 +164,7 @@ export class Player {
     this.visible = true;
     this.onscreen = true;
     this.fpsCap = fpsCap;
+    this.living = null;      // the living body (living.mjs), advanced by this loop before every drawing
     this.lastTs = null;
     this.lastDraw = 0;
     this.mode = 'physics';   // what moved last frame: physics (display rate), responsive (60 fps cap), ambient (30)
@@ -162,6 +198,7 @@ export class Player {
   draw(snap) { for (const r of this.renderers) r.draw(this.engine, { snap }); }
 
   renderOnce() {
+    this.engine.skin = null;   // without motion the drawn scenes carry the state (reduced motion)
     this.engine.step(1, performance.now() / 1000);
     this.draw(true);
   }
@@ -180,12 +217,14 @@ export class Player {
     if (this.lastTs !== null) push(this.stats.intervals, ts - this.lastTs);
     this.lastTs = ts;
     this.lastDraw = ts;
-    const moving = this.engine.step(dt, ts / 1000);
+    const settling = this.engine.step(dt, ts / 1000), skin = this.living?.on === true;
+    // while the body is worn, the drawn scene under it needs no frames of its own, unless a sign is being drawn
+    const lively = skin && this.living.frame(dt), moving = settling && !(skin && !this.engine.skin?.signs.length);
     this.draw(false);
     this.stats.frames++;
     if (this.mode === 'ambient') this.stats.ambientFrames++;
     push(this.stats.scriptMs, performance.now() - t0);
-    this.mode = moving ? 'physics' : this.engine.excited ? 'responsive' : 'ambient';
+    this.mode = moving ? 'physics' : this.engine.excited || lively ? 'responsive' : 'ambient';
     this.stats.settled = !moving;
     if (moving || this.engine.alive) this.raf = requestAnimationFrame(this.tick);
     else this.stats.running = false;

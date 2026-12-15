@@ -1396,7 +1396,7 @@
       },
       "label": "The Presence figure",
       "capability": "Watch the Presence figure show what NeuroSciFi is doing; open it to read one status sentence and to choose the theme, the motion, the motion intensity and whether the local model may propose drawings for new ideas.",
-      "note": "Sits in the header and moves, without restarting, onto the stage of Research, Made and kept and Voice. Its panel and settings are built by presence.mjs; Escape closes the panel. It also reacts when you type or press keys anywhere on the page. Its three hosts (package 3B): large in the middle of Presence (stageHero, its block centred between the header and the composer; the Voice page has its own), beside a Workspace page (stageAdjacent), small in the header, centred on its width, elsewhere and while the console is locked (presence). The same element moves; it is never made twice. Its data-place reads dock in the large and beside-the-page hosts and header in the header (presence.mjs is unchanged until package 4A).",
+      "note": "Sits in the header and moves, without restarting, onto the stage of Research, Made and kept and Voice. Its panel and settings are built by presence.mjs; Escape closes the panel. One setting there says whether the local model may compose how the figure moves for a question (docs/presence/MORPHOGENESIS.md). It also reacts when you type or press keys anywhere on the page. Its three hosts (package 3B): large in the middle of Presence (stageHero, its block centred between the header and the composer; the Voice page has its own), beside a Workspace page (stageAdjacent), small in the header, centred on its width, elsewhere and while the console is locked (presence). The same element moves; it is never made twice. Its data-place reads dock in the large and beside-the-page hosts and header in the header (presence.mjs is unchanged until package 4A).",
       "controls": [
         "presence",
         "stageHero",
@@ -1404,6 +1404,7 @@
       ],
       "api": [
         "GET /api/presence",
+        "POST /api/presence/expression",
         "POST /api/presence/scene"
       ],
       "auth": "owner-loopback",

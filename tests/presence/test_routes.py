@@ -272,7 +272,10 @@ ASK_FILES = {"ask.mjs": "text/javascript; charset=utf-8", "ask-state.mjs": "text
              "answer-model.mjs": "text/javascript; charset=utf-8"}
 # LIVING L2b: the entity's behaviour engine, imported by presence.mjs on both apps
 BEHAVIOUR_FILES = {"events.mjs": "text/javascript; charset=utf-8", "director.mjs": "text/javascript; charset=utf-8",
-                   "behavior.mjs": "text/javascript; charset=utf-8"}
+                   "behavior.mjs": "text/javascript; charset=utf-8",
+                   # the living body (MORPHOGENESIS.md)
+                   **{f"{n}.mjs": "text/javascript; charset=utf-8"
+                      for n in ("morphology", "nerve", "expression", "organism", "living")}}
 
 
 def test_both_apps_serve_the_composer_files_with_their_types(console, tmp_path):

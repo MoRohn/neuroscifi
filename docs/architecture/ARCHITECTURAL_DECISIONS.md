@@ -10995,3 +10995,48 @@ mode off (89/172 in both arms).
 `reflex.py`, `skills.py`, `consolidate.py`, `webcortex/orchestrator.py`, `caution.py`, `sleep/phases.py`); the
 tables stay empty or are left in place, since migrations are forward only. Reversed when the confirmation run or a
 live run shows harm, or when the owner decides that learned changes to choosing should live in another place.
+
+# ADR-148 The entity is one simulated body, and expressions are composed rather than chosen. R
+
+Status: accepted, 2026-12-15 (branch `morphogenesis`), on the owner's directive of that date ("Emergent Entity,
+Cognitive Expression & Synthetic Morphogenesis"). [How it works and what was measured](../presence/MORPHOGENESIS.md).
+
+## Context
+
+The figure chose one of 23 drawings by the leading kind of work and morphed between them. It could not part or merge,
+looked the same for every question, and repeated itself at rest. The directive asks for one continuously evolving body
+that expresses what is really going on, without a lookup table, and without harm to the agent's own work.
+
+## Decision
+
+1. **One body** of sixteen soft cells (`web/organism.mjs`), drawn as the outline of their summed field into the SVG
+   paths that were there. It carries the eyes, the resting lobes and the three strokes of colour of the figure before.
+2. **Signals act on the matter, never on a choice of form** (`web/nerve.mjs`): fourteen dimensions, every running
+   activity at once, each influence marked measured or inferred.
+3. **Expressions are compositions** in a small checked grammar of force fields, material and tempo
+   (`web/expression.mjs`, `presence/expression.py`), made from the question's meaning, by the local model, or from the
+   wording, in that order of preference and labelled as such.
+4. **The answer model is never competed with.** A composition starts only when it has nothing else to do and gives way
+   when something begins. Models on other machines are never asked.
+5. **The drawn scenes stay** for reduced motion, the 22 px indicator and as the fallback; the signs (question, "!",
+   clock, rings) are still drawn beside the body.
+
+## Consequences
+
+With motion on, the twelve activity scenes of ADR-114, which the owner had chosen, are no longer what the hero shows.
+What kind of work runs is said by the word under the figure and only suggested by the body. A script-drawn outline
+costs about twice the script time of the old figure per frame and half the frames at rest (less processor time there; no saving while it works).
+The model composes only where its server reports its load; elsewhere the meaning or the wording does. `evidence` joins the
+presence state and its version, so a reading changes when the counts of a running task pass a tenth.
+
+## Alternatives rejected
+
+- **WebGL or WebGPU.** One outline takes about 0.14 ms in script. A GPU path would add a second renderer, lose the
+  theme's CSS and the crisp stroke, and share the chip with the models.
+- **More or better drawings**, or props drawn from the same matter: still a catalogue.
+- **The model in the frame loop, or one call per change of state**: frames would wait, and answers would slow down.
+- **A table from topics or feelings to forms**: excluded by the directive.
+
+## Rollback
+
+`presence.mjs`: do not set `player.living`; the drawn scenes show as before. The endpoint and `evidence` can stay unread.

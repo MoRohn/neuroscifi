@@ -1,5 +1,9 @@
 # Cognitive state mapping
 
+> The state also carries `evidence` (`aggregator.evidence`): for the leading task, `breadth` (different sites read),
+> `conflict` (share of its claims that others contest) and `support` (mean confidence of the claims checked), to one
+> decimal, or null before anything was read. How signals move the figure: [the living body](MORPHOGENESIS.md).
+
 What the entity shows, and the real signal behind each thing it shows. The entity draws a state only while the
 Presence channel's state (`presence/aggregator.py`) or the browser's own signals (the connection, a live
 microphone) say it is happening. Nothing is drawn from a timer, a guess or a state that has ended.
