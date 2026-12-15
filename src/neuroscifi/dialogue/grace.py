@@ -44,7 +44,7 @@ LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,1500}?)\s*\]\]\s*", re.IGNO
 SAFETY_LINE = ("If you might act on this, please contact your local emergency number or a crisis line now, or get someone near you "
                "to stay with you.")
 PROBLEMS = ("invented_feeling", "claimed_look_up", "boilerplate", "profound", "apologising", "structure", "too_long",
-            "repeated")
+            "borrowed", "repeated")
 
 
 def facts(text: str) -> dict:
@@ -69,9 +69,9 @@ def trim(text: str) -> str:
 
 
 def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, previous: str | None = None,
-           quoted: str = "") -> tuple:
+           quoted: str = "", foreign=frozenset()) -> tuple:
     """(text, problems). `words`: about how long the moment wants it; `quoted`: the person's own message (a word they used
-    themselves is not held against the reply)."""
+    themselves is not held against the reply); `foreign`: words that can only have come from the examples."""
     text = trim(reply)
     if risk:                              # nothing but the help line is asked of a reply to someone in danger
         return (text if _HELP.search(text) else f"{text}\n\n{SAFETY_LINE}"), []
@@ -80,6 +80,7 @@ def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, pr
         ("invented_feeling", f["feels"] > 0), ("claimed_look_up", f["looked"] > 0),
         ("profound", f["profound"] > theirs["profound"]), ("boilerplate", f["boilerplate"] > theirs["boilerplate"]), ("apologising", f["sorry"] > 1 + theirs["sorry"]),
         ("structure", f["structure"] > 0 and not structure_ok), ("too_long", f["words"] > 2.2 * words + 25),
+        ("borrowed", bool(foreign & set(re.findall(r"[a-z]+", text.lower())))),
         ("repeated", bool(previous) and len(text) > 40 and text == previous.strip())) if bad]
     return text, problems
 

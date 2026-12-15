@@ -168,10 +168,9 @@ def recheck(db, now) -> int:
             mine = [e for e in rows if e["dimension"] == h["dimension"] and h["situation"] in ("any", e["situation"])]
             contrary = {e["thread"] for e in mine if e["source"] in ("feedback", "said") and e["direction"] == -h["direction"]
                         and e["at"] > h["created_at"]}
-            # expired manner evidence is not missed: support is asked for again only when something was forgotten
+            # evidence outlives its turn's expiry, so support only ever falls by this person's forget or withdrawal
             support = {e["thread"] or e["id"] for e in mine if e["direction"] == h["direction"]}
-            lost = h["basis"].get("conversations", 0) and len(support) < 2 and db.execute(
-                "SELECT 1 FROM dialogue_forgotten WHERE at>=? LIMIT 1", (h["created_at"],)).fetchone()
+            lost = h["basis"].get("conversations", 0) and len(support) < 2
             if len(contrary) >= 2 or lost:
                 _retire(db, h, "contradicted" if len(contrary) >= 2 else "support_forgotten", now)
                 n += 1
@@ -179,8 +178,14 @@ def recheck(db, now) -> int:
 
 
 def due(db, now) -> bool:
+    """EVERY has passed since the last pass, and something was observed since, or something said has outlived
+    keep_days (its expiry waits neither for new conversation nor for learning to be on)."""
+    from . import config
     last = instance_store.counter(db, COUNTER)
-    return now - last >= EVERY and db.execute("SELECT 1 FROM dialogue_evidence WHERE at>? LIMIT 1", (last,)).fetchone() is not None
+    old = now - config.get(db)["keep_days"] * 86400.0
+    return now - last >= EVERY and db.execute(
+        "SELECT 1 FROM dialogue_evidence WHERE at>? UNION ALL SELECT 1 FROM dialogue_turns WHERE at<? LIMIT 1",
+        (last, old)).fetchone() is not None
 
 
 def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:

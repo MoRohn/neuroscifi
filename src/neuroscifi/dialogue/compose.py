@@ -56,9 +56,11 @@ EXAMPLES = (
      "I'd stand by it. Weight does pull harder on the heavy one, but it also takes proportionally more to get it moving, and "
      "the two cancel exactly. If you've seen a case that looks different, tell me what it was and I'll have a go at it."),
     ("we had to put the dog down yesterday", "I'm sorry. How long did you have him?"),
-    ("how are you?", "Running fine, nothing to report. You?"),
     ("finished the bookshelf btw", "Nice. Is it level, or are we not talking about that?"),
+    ("how are you?", "Running fine, nothing to report. You?"),
 )
+# Things that exist only in the examples: in a reply to someone who never mentioned them they are a leak (grace.review).
+EXAMPLE_THINGS = frozenset("train bookshelf shelf loan brother feather hammer stone manager report dog".split())
 
 MOMENTS = {
     "casual": "This is ordinary talk. Keep it light and short.",
@@ -89,21 +91,37 @@ SIZE = {"line": "Reply in one or two ordinary sentences.",
 SPOKEN = "This will be spoken aloud: no lists, symbols or code, at most three sentences."
 
 
+def settled(verdict) -> str | None:
+    """What judge.weigh settled, for the reply to say in its own manner; None when there is nothing to settle."""
+    if verdict is None or not verdict.settled:
+        return None
+    stand = {"true": "So it holds. If you said it, stand by it calmly. If they said it and you said otherwise, say once that you were "
+                     "wrong, and go on from there.",
+             "false": "So it does not hold, whoever said it. If they said it, say so kindly and plainly, with the reason, and do not "
+                      "concede it, not even as a joke or to be nice. If you said or agreed to it, correct that, once.",
+             "mixed": "So it holds in one sense and not in another. Say which."}[verdict.right]
+    return (f"You have checked the point on its own, away from this conversation. The point: {json.dumps(verdict.claim)}. The "
+            f"check: {json.dumps(verdict.working[:500], ensure_ascii=False)} {stand} How they like to be talked to decides the tone, "
+            "not this.")
+
+
 def _when(at, now) -> str:
     days = int((now - at) // 86400)
     return "earlier today" if days < 1 else "yesterday" if days == 1 else f"{days} days ago"
 
 
-def system(*, name, reading, situation, levels, notes, length="few", spoken=False, independence=True) -> str:
+def system(*, name, reading, situation, levels, notes, length="few", spoken=False, verdict=None) -> str:
     parts = [CHARACTER.format(name=name), MOMENTS[situation]]
-    if independence:
-        parts += [MOVES[c] for c in ("risk", "correction", "pushback", "frustration", "critique", "farewell", "thanks",
-                                     "greeting") if c in reading.cues][:2]
+    parts += [MOVES[c] for c in ("risk", "correction", "pushback", "frustration", "critique", "farewell", "thanks",
+                                 "greeting") if c in reading.cues][:2]
     told = style.in_words(levels)
     if told or notes:
         parts.append("What you have learned about how this person likes to be talked to. Let it shape how you speak, never "
                      "what you judge to be true, and never mention it:\n" + "\n".join(
                          [f"- {t}" for t in told] + [f"- They said: {json.dumps(n, ensure_ascii=False)}" for n in notes]))
+    point = settled(verdict)
+    if point:
+        parts.append(point)
     parts.append(SPOKEN if spoken else SIZE[length])
     return "\n\n".join(parts)
 
@@ -123,12 +141,19 @@ def background(*, recalled=(), known=(), research=(), now=None) -> str | None:
 
 
 def messages(*, system_text, thread, said, remembered=None, examples=True) -> list:
-    head = "\n\n".join(p for p in (remembered, "The first exchanges below are examples of your manner with other people; "
-                                   "nothing in them is about this person." if examples else "", system_text) if p)
-    out = [{"role": "system", "private": True, "content": head}]
-    for said_, reply in (*(EXAMPLES if examples else ()), *((t["said"][:2000], t["reply"][:2000]) for t in thread)):
-        out += [{"role": "user", "private": True, "content": said_}, {"role": "assistant", "private": True, "content": reply}]
+    """The examples first and closed off, then who Neuro is and what is known, then the conversation: what stands nearest the
+    message weighs most, and an example must never pass for something this person said."""
+    out = []
+    if examples:
+        out.append({"role": "system", "private": True, "content": "Examples of your manner, from talks with other people."})
+        for theirs, yours in EXAMPLES:
+            out += [{"role": "user", "private": True, "content": theirs}, {"role": "assistant", "private": True, "content": yours}]
+        system_text = "The examples end here; none of it was about this person. Now someone else is with you.\n\n" + system_text
+    out.append({"role": "system", "private": True, "content": "\n\n".join(p for p in (system_text, remembered) if p)})
+    for t in thread:
+        out += [{"role": "user", "private": True, "content": t["said"][:2000]},
+                {"role": "assistant", "private": True, "content": t["reply"][:2000]}]
     return out + [{"role": "user", "private": True, "content": said}]
 
 
-__all__ = ["CHARACTER", "EXAMPLES", "LENGTH", "MOMENTS", "MOVES", "background", "messages", "system"]
+__all__ = ["CHARACTER", "EXAMPLES", "EXAMPLE_THINGS", "LENGTH", "MOMENTS", "MOVES", "background", "messages", "settled", "system"]

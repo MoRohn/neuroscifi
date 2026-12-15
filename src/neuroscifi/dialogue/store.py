@@ -96,14 +96,13 @@ def persons(db) -> list:
 # ---- leaving -----------------------------------------------------------------------------------------------------
 
 def expire(db, now, keep_days) -> int:
-    """Remove turns past their time; what was learned keeps its numbers (turn_id becomes NULL). Own transaction."""
+    """Remove turns past their time; what was learned keeps its numbers (turn_id becomes NULL), so a habit's support
+    falls only by a forget or a withdrawal (learn.recheck). Own transaction."""
     old = now - keep_days * 86400.0
     if db.execute("SELECT 1 FROM dialogue_turns WHERE at<? LIMIT 1", (old,)).fetchone() is None:
         return 0
     with store.write(db):
         n = db.execute("DELETE FROM dialogue_turns WHERE at<?", (old,)).rowcount
-        # a reaction inside one conversation says nothing once that conversation is gone and consolidated
-        db.execute("DELETE FROM dialogue_evidence WHERE source='manner' AND at<?", (old,))
         store.bump_state_version(db)
     return n
 

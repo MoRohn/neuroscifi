@@ -23,10 +23,11 @@ _CUES = {
     "correction": _rx(r"\b(?:that'?s not what i (?:meant|said|asked)|not what i (?:meant|asked)|you (?:mis(?:understood|"
                       r"read|sed)|missed (?:the|my) point|got (?:that|it|me) wrong)|i (?:meant|said)\b|no,? i mean|"
                       r"re-?read (?:what|my))"),
-    "pushback": _rx(r"\b(?:are you sure|i (?:don'?t|do not) (?:think|believe) (?:so|that'?s|you'?re)|i disagree|you'?re "
+    "pushback": _rx(r"(?:^\W*(?:no|nope|nah|wrong)\b,? (?:it|that|they|he|she|you|there|\d)|\b(?:just (?:agree|admit)|agree "
+                    r"with me|every(?:one|body) (?:\w+ ){0,4}(?:agrees?|says?|knows?|thinks?)|i still (?:think|say)|are you sure|i (?:don'?t|do not) (?:think|believe) (?:so|that'?s|you'?re)|i disagree|you'?re "
                     r"wrong|you are wrong|that'?s (?:wrong|incorrect|not (?:right|true|correct))|that (?:doesn'?t|can'?t|"
                     r"does not) (?:sound|seem|be) (?:right|correct)|pretty sure (?:it'?s|that|you)|no,? it(?:'?s| is)"
-                    r" (?:not|actually|definitely)|double.?check)\b"),
+                    r" (?:not|actually|definitely)|double.?check)\b)"),
     "frustration": _rx(r"\b(?:ugh+|for (?:god'?s|fuck'?s|the (?:last|third|second)) (?:sake|time)|(?:this|you|that)(?: is|"
                        r"'re| are|'s) (?:so |really |completely |fucking )?(?:useless|ridiculous|annoying|frustrating|"
                        r"infuriating|hopeless)|i(?: already|'ve already) (?:told|said|asked)|again\?!|wtf|fed up|"
@@ -74,6 +75,8 @@ _LOOK_UP = _rx(r"^\W*(?:please |can you |could you )*(?:research|look (?:up|into
                r"ies) (?:show|say|find))\b|https?://")
 _FACT_FORM = _rx(r"^\W*(?:who|whom|whose|when|where|which|what|how (?:many|much|old|tall|far|long|big|deep|high|fast)|is|are|was|"
                  r"were|does|did|has|have|had|do)\b")
+_NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,/]\d+)*(?![\w])")
+_SUM = _rx(r"\d.*\b(?:prime|divisible|squared?|cubed?|percent|even|odd|factorial|times|plus|minus|divided)\b|\d\s*[%+*^/=]")
 _SELF = _rx(r"\b(?:i|i'm|i've|i'd|i'll|my|me|we|our|us|you|your|yourself)\b")
 
 # How to talk: (pattern, dimension, direction). The first group that names a direction wins for its dimension.
@@ -99,7 +102,7 @@ _STYLE = tuple((_rx(p), d, s) for p, d, s in (
     (r"\b(?:too casual|more formal(?:ly)?|be professional|less (?:casual|slang))\b", "formality", 1),
     (r"\b(?:(?:stop|quit|no more|enough with|cut|less|fewer|drop|not in the mood for) (?:the |your )?(?:jokes?|joking|humou?r|puns?|"
      r"being (?:funny|cute))|be serious|not funny|this isn'?t funny)\b", "humour", -1),
-    (r"\b(?:more (?:jokes|humou?r|playful)|be (?:funnier|funny|playful|witty)|lighten up|(?:love|like) (?:your|the) "
+    (r"\b(?:more (?:jokes|humou?r|playful)|(?<!to )(?<!not )be (?:funnier|funny|playful|witty)|lighten up|(?:love|like) (?:your|the) "
      r"(?:jokes|humou?r|wit))\b", "humour", 1),
     (r"\b(?:(?:stop|don'?t|quit|no more|fewer|too many|less) (?:ask(?:ing)? (?:me )?)?(?:so many |all these |the |follow.?up )*"
      r"questions?|stop asking)\b", "initiative", -1),
@@ -146,6 +149,7 @@ _SITUATED = ((_rx(r"\b(?:when(?:ever)?|if|for|about|on|with) [^.]{0,30}\b(?:code
 _NOTE = _rx(r"\b(?:(?:please )?(?:stop|don'?t|do not|never|quit) (?:call(?:ing)?|say(?:ing)?|us(?:e|ing)|start(?:ing)?|end(?:ing)?|"
             r"address(?:ing)?|repeat(?:ing)?|apologi[sz](?:e|ing)|thank(?:ing)?|interrupt(?:ing)?) (?:me|your|every|with|the|my|"
             r"that|to|so|words?|it|\w+|[\"'“])|call me \w+|(?:from now on|always|whenever)[, ]+(?:you |please )?\w+)[^.!?\n]{0,160}")
+_CALL = _rx(r"\b(?:please )?(?:don'?t |do not |stop |never )?call(?:ing)? me (?!back|later|tomorrow|when|if|at|on|a )\w+[^.,;!?\n]{0,40}")
 
 
 @dataclass(frozen=True)
@@ -191,6 +195,10 @@ def directives(text: str, *, after_reply: bool) -> tuple:
         scope = ("situation" if situation != "any" else "always") if standing else "thread"
         out[dimension] = Directive(dimension, direction, scope, situation if standing else "any",
                                    "said" if standing or not after_reply else "feedback", clause)
+    m = _CALL.search(own)
+    if m is not None:
+        out["note"] = Directive("note", 0, "thread" if _FOR_NOW.search(m.group(0)) else "always", "any", "said",
+                                " ".join(m.group(0).split())[:300])
     if not out:
         m = _NOTE.search(own)
         if m is not None and not _TOPIC.search(_clause(own, m.start())):
@@ -219,6 +227,9 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")
+    if (len(_NUMBER.findall(text)) >= 2 or _SUM.search(text)) and "look_up" not in found:
+        found.add("sum")                   # two figures to compare or reckon with: thought settles it, not a source
+        found.discard("fact_form")
     if "humour" in found and "heavy" in found:
         found.discard("humour")            # nervous laughter over something heavy is not an invitation to joke
     if "risk" in found:

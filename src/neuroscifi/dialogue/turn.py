@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+import re
 import time
 
 from ..instance import store as instance_store
-from . import compose, config, cues, grace, learn, route, store, style
+from . import compose, config, cues, grace, judge, learn, route, store, style
 
 MAX_SAID = 8000
 REPLY_SECONDS = 45.0
@@ -104,8 +105,8 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
 
     {"kind": "talk", "said", "label", "turn", "thread", "situation", "look_up": question or None, "learned": [words]}
     or, when the person says yes to an offered look-up, {"kind": "look_up", "objective"}: the caller submits that question.
-    `options` switches parts off for the evaluation's ablations: guard, cues, learned, intuition, history."""
-    on = {"guard": True, "cues": True, "learned": True, "intuition": True, "history": True} | (options or {})
+    `options` switches parts off for the evaluation's ablations: guard, cues, learned, intuition, history, judge."""
+    on = {"guard": True, "cues": True, "learned": True, "intuition": True, "history": True, "judge": True} | (options or {})
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_SAID:
         return None
     cfg = config.get(db)
@@ -141,12 +142,18 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     others = [t for t in earlier if t["id"] not in ids and "risk" not in t["detail"].get("cues", ())
               and (t["situation"] != "heavy" or situation == "heavy")]
     recalled = [t for _, t in route.similar(text, others, least=RECALL_LEAST, limit=3)]
+    looked_up = _research(db, person, recent[0]["at"] - 3600 if recent else now - 3600) if on["history"] else []
     remembered = compose.background(
         recalled=recalled, now=now, known=_known(db, text, now) if person == store.OWNER and on["history"] else (),
-        research=_research(db, person, recent[0]["at"] - 3600 if recent else now - 3600) if on["history"] else ())
+        research=looked_up)
+    verdict = None
+    if on["judge"] and (found.claims or "pushback" in reading.cues):
+        about = recent if previous or not looked_up else [{"said": looked_up[0]["question"], "reply": looked_up[0]["answer"]}]
+        verdict = judge.weigh(gateway, text, about)
     plain = reading if on["cues"] else cues.Reading(frozenset(), "casual")
     system = compose.system(name=NAME, reading=plain, situation=situation if on["cues"] else "casual", levels=levels,
-                            notes=kept, length=length, spoken=spoken)
+                            notes=kept, length=length, spoken=spoken,
+                            verdict=verdict)
     messages = compose.messages(system_text=system, thread=recent, said=text, remembered=remembered)
     steady = situation in ("technical", "task") or bool(reading.cues & {"pushback", "risk", "correction"})
     structure_ok = not spoken and (situation in ("technical", "task") or found.length == "full" or "make" in reading.cues) \
@@ -156,9 +163,12 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
         said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE)
         said, offer = grace.look_up(said)
         problems, drafts = [], 1
+        heard = set(re.findall(r"[a-z]+", " ".join(m["content"] for m in messages[-1 - 2 * len(recent):]).lower()
+                               + (remembered or "").lower()))
+        foreign = compose.EXAMPLE_THINGS - heard
         if on["guard"]:
             def look(reply):
-                return grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text,
+                return grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign,
                                     risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
             said, problems = look(said)
             if problems:
@@ -179,7 +189,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     if not said:
         return None
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
-              "drafts": drafts, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
+              "drafts": drafts, "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2)}
     with instance_store.write(db):
         turn_id = store.add_turn(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation=situation,

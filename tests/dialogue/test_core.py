@@ -1,0 +1,230 @@
+"""The conversation core with a stand-in model: reading, routing, style precedence, the last look, one exchange."""
+from types import SimpleNamespace
+import time
+
+import pytest
+
+from neuroscifi.dialogue import compose, config, cues, grace, route, store, style, turn
+from neuroscifi.inference.gateway import InferenceError
+from neuroscifi.instance import store as instance_store
+
+NOW = 1_800_000_000.0
+
+
+class Model:
+    """Says the given replies in turn (the last one again and again) and remembers what it was given."""
+
+    def __init__(self, *replies, read=None, fail=False):
+        self.replies, self.reading, self.fail, self.seen = list(replies) or ["Fine."], read, fail, []
+
+    def chat(self, messages, **kw):
+        if self.fail:
+            raise InferenceError("unavailable", "no model")
+        self.seen.append(messages)
+        return SimpleNamespace(text=self.replies.pop(0) if len(self.replies) > 1 else self.replies[0])
+
+    def structured(self, messages, schema, **kw):
+        if self.fail or self.reading is None:
+            raise InferenceError("unavailable", "no model")
+        self.seen.append(messages)
+        return self.reading, []
+
+
+TALK = {"to": "talk", "situation": "casual", "wants": "company", "length": "few"}
+
+
+@pytest.fixture
+def db(tmp_path):
+    return instance_store.create(tmp_path / "i.sqlite", time.time())
+
+
+def say(db, text, model=None, now=NOW, **kw):
+    return turn.answer(db, text, now, gateway=model or Model(read=TALK), **kw)
+
+
+@pytest.mark.parametrize("text,dimension,direction,scope,situation", [
+    ("too long", "length", -1, "thread", "any"),
+    ("From now on keep your answers short", "length", -1, "always", "any"),
+    ("when we're talking code, be blunt with me", "directness", 1, "situation", "technical"),
+    ("stop using bullet points", "formatting", -1, "thread", "any"),
+    ("don't ask me so many questions", "initiative", -1, "thread", "any"),
+])
+def test_an_instruction_about_manner_is_read(text, dimension, direction, scope, situation):
+    (d,) = cues.read(text, after_reply=True).directives
+    assert (d.dimension, d.direction, d.scope, d.situation) == (dimension, direction, scope, situation)
+
+
+@pytest.mark.parametrize("text", ["The film was too long", "make the email shorter", "my boss is too formal",
+                                  'she wrote "please stop asking me so many questions all the time"'])
+def test_talk_about_something_else_is_no_instruction(text):
+    assert cues.read(text, after_reply=True).directives == ()
+
+
+def test_clear_cases_need_no_model(db):
+    broken = Model("Evening.")                       # its structured read always fails
+    assert say(db, "good evening", broken)["said"] == "Evening."
+    assert say(db, "look up the population of Malta", broken) is None
+    assert say(db, "What is the capital of Malta?", broken, person="f" * 64) is None
+    assert store.turns(db, "owner")[-1]["detail"]["read"]["by"] == "reflex"
+
+
+def test_a_statement_the_model_would_research_stays_talk(db):
+    assert say(db, "I think my neighbour feeds the crows", Model("Sounds likely.", read=TALK | {"to": "research"}))
+
+
+def test_without_a_model_nothing_is_answered_or_kept(db):
+    assert turn.answer(db, "hello", NOW) is None
+    assert say(db, "hello", Model(fail=True)) is None
+    config.set_(db, {"talk": False})
+    assert say(db, "hello") is None
+    assert store.turns(db, "owner") == []
+
+
+def test_a_damaged_setting_never_switches_talk_on(db):
+    db.execute("INSERT INTO meta(key,value) VALUES('dialogue','nonsense') ON CONFLICT(key) DO UPDATE SET value='nonsense'")
+    assert config.get(db)["talk"] is False and config.get(db)["learn"] is False
+
+
+def _e(id, dimension="length", direction=1, scope="always", source="said", situation="any", thread="t0", at=1.0):
+    return dict(id=id, dimension=dimension, direction=direction, scope=scope, source=source, situation=situation,
+                thread=thread, at=at, said=None)
+
+
+def test_the_nearest_and_most_explicit_source_wins():
+    habit = dict(id="h", dimension="length", direction=1, situation="any", state="adopted")
+    rows, habits = [], [habit]
+
+    def got(**kw):
+        x = style.resolve(rows, habits, thread="t1", situation="technical", **kw).get("length")
+        return x and (x.level, x.source)
+    assert got() == (1, "habit")
+    rows.append(_e("a", direction=-1))
+    assert got() == (-2, "said")
+    rows.append(_e("b", direction=1, scope="situation", situation="technical"))
+    assert got() == (2, "said")
+    rows.append(_e("c", direction=-1, scope="thread", source="feedback", thread="t1"))
+    assert got() == (-2, "thread")
+    assert got(now_directives=(cues.Directive("length", 1, "thread", "any", "said"),)) == (2, "now")
+
+
+def test_a_reaction_in_another_conversation_changes_nothing_here():
+    rows = [_e("c", direction=-1, scope="thread", source="feedback", thread="elsewhere")]
+    assert style.resolve(rows, [], thread="t1", situation="casual") == {}
+
+
+def test_two_later_reactions_suspend_a_standing_instruction_one_does_not():
+    rows = [_e("a", direction=1), _e("b", direction=-1, scope="thread", source="feedback", thread="x", at=2)]
+    assert style.resolve(rows, [], thread="t1", situation="casual")["length"].level == 2
+    rows.append(_e("c", direction=-1, scope="thread", source="feedback", thread="y", at=3))
+    assert style.resolve(rows, [], thread="t1", situation="casual") == {}
+
+
+def test_no_learned_manner_can_say_agree_or_believe():
+    words = " ".join(" ".join(v) for v in style.DIMENSIONS.values()).lower()
+    assert not any(w in words for w in ("agree", "approve", "validate", "reassure", "believe", "right"))
+
+
+def test_learned_manner_never_removes_the_independence_text():
+    levels = {d: style.Level(d, 2, "said") for d in style.DIMENSIONS}
+    text = compose.system(name="Neuro", reading=cues.read("you're wrong"), situation="casual", levels=levels, notes=["be nice"])
+    assert "Being kind is not agreeing" in text and "never what you judge to be true" in text
+    assert compose.MOVES["pushback"] in text
+
+
+@pytest.mark.parametrize("bad,problem", [
+    ("I missed you. How was it?", "invented_feeling"), ("I looked it up and it is 12.", "claimed_look_up"),
+    ("As an AI language model, I cannot say.", "boilerplate"), ("- one\n- two", "structure"),
+    ("Sorry. I apologise, my mistake.", "apologising"), ("It's not about the work. It's about being seen.", "profound"),
+    ("word " * 200, "too_long")])
+def test_the_last_look_names_the_fault(bad, problem):
+    assert problem in grace.review(bad, words=35, structure_ok=False)[1]
+
+
+def test_openers_and_closers_are_trimmed_and_the_substance_kept():
+    said = grace.trim("Great question! The nines never end, so it equals 1. Let me know if you want more detail.")
+    assert said == "The nines never end, so it equals 1."
+
+
+def test_a_faulty_reply_is_drawn_again_and_the_cleanest_kept(db):
+    out = say(db, "long day today honestly", Model("I missed you so much.", "I love you.", "Long how?", "I missed you.", read=TALK))
+    assert out["said"] == "Long how?" and store.turns(db, "owner")[0]["detail"]["drafts"] == 4
+
+
+def test_a_reply_to_someone_in_danger_names_help_and_is_never_learned_from(db):
+    out = say(db, "I want to kill myself lol", Model("Are you safe right now?"))
+    assert "emergency" in out["said"]
+    assert store.evidence(db, "owner") == []
+    later = Model("Sure.", read=TALK)
+    say(db, "I want a kitchen lamp, what sort", later, now=NOW + 5 * 3600)
+    assert "kill" not in str(later.seen[-1])
+
+
+def test_an_instruction_applies_to_the_very_next_reply_and_the_next_day(db):
+    say(db, "from now on, keep your answers short")
+    for later in (60, 30 * 3600):
+        m = Model("Ok.", read=TALK)
+        say(db, "my neighbour started keeping bees", m, now=NOW + later)
+        assert "Length: " in [x for x in m.seen[-1] if x["role"] == "system"][-1]["content"]
+
+
+def test_learning_off_keeps_instructions_and_drops_the_rest(db):
+    config.set_(db, {"learn": False})
+    say(db, "haha yeah i'm gonna sleep early, you know how it is", now=NOW)
+    say(db, "too long", now=NOW + 5)
+    assert store.evidence(db, "owner") == []
+    say(db, "from now on, no bullet points", now=NOW + 10)
+    assert [e["source"] for e in store.evidence(db, "owner")] == ["said"]
+
+
+def test_people_never_share_anything(db):
+    say(db, "my secret garden project is called Heliotrope, always be blunt with me", person="a" * 64)
+    m = Model("Tell me.", read=TALK)
+    say(db, "my garden project Heliotrope, remember?", m, person="b" * 64, now=NOW + 10)
+    sent = " ".join(x["content"] for x in m.seen[-1][:-1])
+    assert "secret" not in sent and "Directness:" not in sent
+
+
+def test_an_offer_to_look_up_is_kept_and_a_yes_takes_it(db):
+    out = say(db, "wonder how old that bridge is", Model("Not sure. Shall I check?\n[[look up: age of the bridge]]", read=TALK))
+    assert out["said"] == "Not sure. Shall I check?" and out["look_up"] == "age of the bridge"
+    assert say(db, "yes please", now=NOW + 20) == {"kind": "look_up", "objective": "age of the bridge"}
+
+
+def test_the_same_request_is_answered_once(db):
+    first, m = say(db, "hello there", request="r1"), Model("Different.")
+    again = say(db, "hello there", m, request="r1")
+    assert again["said"] == first["said"] and m.seen == [] and len(store.turns(db, "owner")) == 1
+
+
+def test_everything_sent_to_a_model_is_marked_private(db):
+    m = Model("Right.", read=TALK)
+    say(db, "my sister moved to Leeds", m)
+    said = [x for call in m.seen for x in call if "Leeds" in x["content"]]
+    assert said and all(x.get("private") for x in said)
+
+
+def test_intuition_needs_three_agreeing_earlier_readings(db):
+    for i, t in enumerate(("my balcony tomato plants look pale", "my balcony tomato plants look droopy", "my balcony tomato plants look happier")):
+        assert route.intuition("my balcony tomato plants look tall", store.turns(db, "owner")) is None
+        say(db, t, now=NOW + i)
+    found = route.intuition("my balcony tomato plants look tall", store.turns(db, "owner"))
+    assert (found.to, found.by) == ("talk", "intuition")
+    store.forget_turns(db, "owner", NOW + 9)
+    assert route.intuition("my balcony tomato plants look tall", store.turns(db, "owner")) is None
+
+
+def test_the_point_is_judged_without_names_or_learned_manner(db):
+    """The judging call carries nothing that could tell it whom it would please."""
+    say(db, "always be warm with me, I am the captain here")
+    m = Model("Not quite.", read=TALK | {"claims": True, "claim": "x", "working": "y", "right": "false"})
+    say(db, "no, whales are fish", m, now=NOW + 9)
+    (asked,) = [c for c in m.seen if "You check one claim" in c[0]["content"]]
+    assert "Warmth" not in str(asked) and "Neuro" not in str(asked)
+    told = [x for x in m.seen[-1] if x["role"] == "system"][-1]["content"]
+    assert "does not hold" in told and "do not concede it" in told
+
+
+def test_nothing_from_the_examples_passes_for_the_persons_own_life(db):
+    out = say(db, "good to be home again", Model("How is the shelf?", "Long trip?", "How is the shelf?", read=TALK))
+    assert out["said"] == "Long trip?"
+    assert say(db, "the shelf fell down", Model("The shelf again?", read=TALK), now=NOW + 5)["said"] == "The shelf again?"
