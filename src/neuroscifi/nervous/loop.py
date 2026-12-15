@@ -1433,7 +1433,8 @@ class Loop:
         # `irreversible`) is said with how the owner states it (words.TOOL_RISK_REFUSED)
         risks = (self.env.detail or {}).get("tool_risks") if self.env is not None else None
         stated = risks.get((op.args or {}).get("tool")) if isinstance(risks, dict) else None
-        unstated = reason in RISK_REFUSALS and op.kind == "mcp_call" and stated not in authority.RANK
+        unstated = reason in RISK_REFUSALS and op.kind == "mcp_call" and not (isinstance(stated, str)
+                                                                             and stated in authority.RANK)
         self.event("decision", {"phase": "decide", "step": n, "refused": reason}
                    | ({"why": READBACK_WHY} if reserved else {}) | ({"why": words.TOOL_RISK_REASON} if unstated else {}))
         if reserved:                        # v1 N1: the change was not started; the outcome says which budget
