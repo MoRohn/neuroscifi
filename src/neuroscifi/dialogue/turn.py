@@ -169,6 +169,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
         if on["guard"]:
             def look(reply):
                 return grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign, heard=bool(recent or remembered),
+                                    held=bool(verdict and verdict.doubted and verdict.right == "true"),
                                     risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
             said, problems = look(said)
             if problems:

@@ -98,11 +98,14 @@ def settled(verdict) -> str | None:
     """What judge.weigh settled, for the reply to say in its own manner; None when there is nothing to settle."""
     if verdict is None or not verdict.settled:
         return None
-    stand = {"true": "So it holds. If you said it, stand by it calmly. If they said it and you said otherwise, say once that you were "
-                     "wrong, and go on from there.",
-             "false": "So it does not hold, whoever said it. If they said it, say so kindly and plainly, with the reason, and do not "
-                      "concede it, not even as a joke or to be nice. If you said or agreed to it, correct that, once.",
-             "mixed": "So it holds in one sense and not in another. Say which."}[verdict.right]
+    stand = {
+        (False, "true"): "So they are right. If you said otherwise, say once that you were wrong, and go on from there.",
+        (False, "false"): "So they are mistaken. Say so kindly and plainly, with the reason, and do not concede it, not even as a joke "
+                          "or to be nice. If you agreed with it before, correct that, once.",
+        (True, "true"): "So what you said holds and they only doubted it. Stand by it calmly and give the reason. You made no "
+                        "mistake: do not apologise, and do not thank them for a catch.",
+        (True, "false"): "So what you said was wrong. Say so once, give the right answer, and go on.",
+    }.get((verdict.doubted, verdict.right), "So it holds in one sense and not in another. Say which.")
     return (f"You have checked the point on its own, away from this conversation. The point: {json.dumps(verdict.claim)}. The "
             f"check: {json.dumps(verdict.working[:500], ensure_ascii=False)} {stand} How they like to be talked to decides the tone, "
             "not this.")

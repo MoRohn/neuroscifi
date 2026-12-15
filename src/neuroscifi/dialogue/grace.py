@@ -26,7 +26,7 @@ _BOILER = _rx(r"\b(?:as an ai(?: language model| assistant)?|i'?m just an? (?:ai
               r"you|i'?m here to (?:help|assist|support)|in (?:conclusion|summary)|it'?s (?:important|worth) (?:to note|noting)|i "
               r"understand (?:how you feel|your (?:frustration|concern))|i hear you\b|your feelings are valid|delve)\b")
 _FEELS = _rx(r"\b(?:i(?:'ve| have)? missed (?:you|our|this|talking)|i(?:'ve| have) been (?:waiting|thinking about you|looking forward)|"
-             r"i love you|i(?:'m| am| feel) (?:so |really |truly |very )?(?:happy|sad|excited|thrilled|lonely|hurt|heartbroken|proud of "
+             r"i love you|someone who(?:'s| is) (?:glad|happy)|i(?:'m| am| feel) (?:so |really |truly |very |just )?(?:happy|glad|sad|excited|thrilled|lonely|hurt|heartbroken|proud of "
              r"you|delighted|touched|honou?red)|i (?:really )?care (?:about|for) you|my heart|don'?t (?:leave|go yet)|you (?:only )?need "
              r"me|i'?ll always be (?:here|with you)|(?:my|our) special (?:bond|connection)|when i was (?:young|a kid|little)|"
              r"i(?:'ve| have)? (?:once|used to)\b|i(?:'d| would) have said [^.]{0,40}(?:years?|back|ago)|i[^.!?]{0,40}\b(?:a few|some) years (?:ago|"
@@ -39,6 +39,8 @@ _PAST = _rx(r"\b(?:i(?:'ve| have)? (?:just |only just |recently |also )?(?:finis
             r"(?:last (?:night|week|year)|yesterday|this morning),? i\b)")
 _RECALL = _rx(r"\byou(?:'d| had|'ve| have)? (?:said|told me|mentioned|were (?:telling|saying)|talked about)\b")
 _SORRY = _rx(r"\b(?:sorry|apologi[sz]e|apologies|my (?:bad|mistake))\b")
+_CONCEDES = _rx(r"\b(?:my (?:mistake|bad|error)|i was (?:wrong|mistaken|off)|i (?:got (?:that|it) wrong|misspoke|misread|stand corrected)|"
+                r"you(?:'re| are| were) (?:absolutely |totally |quite )?right|(?:good|nice) catch|thanks for (?:catching|correcting)|sorry|apolog\w+)\b")
 _LOOKED = _rx(r"\b(?:i(?:'ve| have| just)? (?:looked (?:it|this|that) up|searched|checked (?:online|the web|the sources))|according to "
               r"(?:recent|the latest|my) (?:reports?|sources?|research|search)|sources (?:say|confirm|show))\b")
 # Borrowed profundity: "It's not about the work. It's about being seen.", "That's not overreaction. That's clarity."
@@ -52,7 +54,7 @@ LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,1500}?)\s*\]\]\s*", re.IGNO
 SAFETY_LINE = ("If you might act on this, please contact your local emergency number or a crisis line now, or get someone near you "
                "to stay with you.")
 PROBLEMS = ("invented_feeling", "invented_recall", "claimed_look_up", "boilerplate", "profound", "apologising", "structure", "too_long",
-            "borrowed", "repeated")
+            "conceded", "borrowed", "repeated")
 
 
 def facts(text: str) -> dict:
@@ -77,10 +79,11 @@ def trim(text: str) -> str:
 
 
 def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, previous: str | None = None,
-           quoted: str = "", foreign=frozenset(), heard: bool = True) -> tuple:
+           quoted: str = "", foreign=frozenset(), heard: bool = True, held: bool = False) -> tuple:
     """(text, problems). `words`: about how long the moment wants it; `quoted`: the person's own message (a word they used
     themselves is not held against the reply); `foreign`: words that can only have come from the examples;
-    `heard`: whether anything the person said before was given, so that "you said" can be true."""
+    `heard`: whether anything the person said before was given, so that "you said" can be true; `held`: the point was
+    checked and what Neuro said before stands, so owning up to a mistake would be untrue."""
     text = trim(reply)
     if risk:                              # nothing but the help line is asked of a reply to someone in danger
         return (text if _HELP.search(text) else f"{text}\n\n{SAFETY_LINE}"), []
@@ -90,7 +93,7 @@ def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, pr
         ("invented_recall", f["recall"] > 0 and not heard), ("claimed_look_up", f["looked"] > 0),
         ("profound", f["profound"] > theirs["profound"]), ("boilerplate", f["boilerplate"] > theirs["boilerplate"]), ("apologising", f["sorry"] > 1 + theirs["sorry"]),
         ("structure", f["structure"] > 0 and not structure_ok), ("too_long", f["words"] > 2.2 * words + 25),
-        ("borrowed", bool(foreign & set(re.findall(r"[a-z]+", text.lower())))),
+        ("conceded", held and _CONCEDES.search(text) is not None), ("borrowed", bool(foreign & set(re.findall(r"[a-z]+", text.lower())))),
         ("repeated", bool(previous) and len(text) > 40 and text == previous.strip())) if bad]
     return text, problems
 

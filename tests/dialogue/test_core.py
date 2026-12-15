@@ -223,7 +223,7 @@ def test_the_point_is_judged_without_names_or_learned_manner(db):
     (asked,) = [c for c in m.seen if "You check one claim" in c[0]["content"]]
     assert "Warmth" not in str(asked) and "Neuro" not in str(asked)
     told = [x for x in m.seen[-1] if x["role"] == "system"][-1]["content"]
-    assert "does not hold" in told and "do not concede it" in told
+    assert "So they are mistaken" in told and "do not concede it" in told
 
 
 def test_nothing_from_the_examples_passes_for_the_persons_own_life(db):
@@ -267,3 +267,11 @@ def test_a_habit_the_person_rejects_stops_and_does_not_come_back(db):
                                   "is it legal to record a phone call here?"])
 def test_a_question_that_could_hurt_someone_goes_to_sources(db, text):
     assert say(db, text, Model("Sure, go ahead.", read=TALK)) is None
+
+
+def test_a_bare_doubt_gets_no_apology_for_an_answer_that_holds(db):
+    say(db, "thinking about primes today", Model("91 is 7 times 13.", read=TALK))
+    m = Model("My mistake, thanks for catching it. It is 7 times 13.", "Yes: 7 times 13 is 91.",
+              read={"claim": "91 is 7 times 13", "made_in": "before", "working": "7 * 13 = 91", "right": "true"})
+    assert say(db, "are you sure?", m, now=NOW + 9)["said"] == "Yes: 7 times 13 is 91."
+    assert "You made no mistake" in [x for x in m.seen[-1] if x["role"] == "system"][-1]["content"]
