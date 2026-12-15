@@ -24,7 +24,7 @@ vm.runInContext(readFileSync(new URL("../../src/neuroscifi/pocket/web/sw.js",imp
 async function lifecycle(name){let work;callbacks[name]({waitUntil:p=>work=p});await work;}
 async function read(path,method="GET"){let answer;callbacks.fetch({request:{url:"https://example.test"+path,method},respondWith:p=>answer=p});return answer;}
 await lifecycle("install");await lifecycle("activate");
-const installed=[...stores.get("neuroscifi-pocket-shell-59").keys()];
+const installed=[...stores.get("neuroscifi-pocket-shell-60").keys()];
 // The outbox module makes eleven app assets (ENGINEERING_PLAN.md §6 item 12). Plan p.20 names six shell assets; the manifest and its icon make eight (ADR-015) and the Research module nine
 // (ADR-028: saved findings must reopen offline), its node-key module ten (ADR-042 draft: the research module imports
 // it), plus the 16 Presence Cortex/theme files (docs/presence/) and the 7 Voice Cortex files (docs/voice/; vad.mjs and
@@ -38,17 +38,19 @@ const installed=[...stores.get("neuroscifi-pocket-shell-59").keys()];
 // Package S2b-2 (LIVING) adds one: the answer's frame (/presence/answer-frame.mjs), which the research module imports.
 // LIVING L2b adds three: the entity's behaviour engine (/presence/events.mjs, director.mjs, behavior.mjs), which
 // presence.mjs imports.
+// The living body adds five (docs/presence/MORPHOGENESIS.md): /presence/morphology.mjs, nerve.mjs, expression.mjs,
+// organism.mjs and living.mjs, which presence.mjs imports.
 // Every asset by name, so one that goes or comes is seen here.
 assert.deepEqual(installed.slice().sort(),["/","/apple-touch-icon.png","/ask-pocket.mjs","/field-model.mjs","/field-ui.mjs",
   "/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest","/mobile.js","/node-key.mjs",
   "/outbox.mjs","/presence/a11y.mjs","/presence/agent.mjs","/presence/answer-frame.mjs","/presence/answer-model.mjs","/presence/ask-state.mjs","/presence/ask.css","/presence/ask.mjs","/presence/behavior.mjs","/presence/canonical.mjs",
-  "/presence/channel.mjs","/presence/composer.mjs","/presence/contracts.mjs","/presence/destinations.mjs","/presence/director.mjs","/presence/events.mjs","/presence/geometry.mjs",
-  "/presence/interpreter.mjs","/presence/line.mjs","/presence/motion.mjs","/presence/planner.mjs","/presence/pocket-boot.mjs",
+  "/presence/channel.mjs","/presence/composer.mjs","/presence/contracts.mjs","/presence/destinations.mjs","/presence/director.mjs","/presence/events.mjs","/presence/expression.mjs","/presence/geometry.mjs",
+  "/presence/interpreter.mjs","/presence/line.mjs","/presence/living.mjs","/presence/morphology.mjs","/presence/motion.mjs","/presence/nerve.mjs","/presence/organism.mjs","/presence/planner.mjs","/presence/pocket-boot.mjs",
   "/presence/presence.mjs","/presence/renderer.mjs","/presence/shell.css","/presence/shell.mjs","/presence/theme-boot.js",
   "/presence/theme.css","/presence/theme.mjs","/presence/ui.css","/presence/validator.mjs","/research-ui.mjs","/style.css","/sw.js",
   "/voice/capture-worklet.mjs","/voice/pocket-voice.mjs","/voice/vad.mjs","/voice/voice-check.mjs","/voice/voice-client.mjs",
   "/voice/voice-talk.mjs","/voice/voice-ui.mjs","/voice/voice.css"]);
-assert.equal(installed.length,54);
+assert.equal(installed.length,59);
 // every module the page loads is in the shell: each static import of a precached module names a precached file
 for(const path of installed.filter(p=>p.endsWith(".mjs"))){
   for(const m of (await read(path)).matchAll(/^import[^;]*?from\s*["'](\.{1,2}\/[^"']+)["']/gm)){

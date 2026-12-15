@@ -309,7 +309,8 @@ def test_get_nothing_of_the_old_wizard_or_its_kept_state_is_left(new_page, site)
     assert page.problems == []
 
 
-def test_get_figure_is_drawn_and_reduced_motion_runs_no_animation(new_page, site):
+def test_get_figure_moves_and_reduced_motion_runs_no_other_animation(new_page, site):
+    """The figure always moves, as in the product (owner decision 2026-12-15, ADR-148); reduced motion stills the rest."""
     page = opened(new_page, site)
     assert page.locator("#g-entity svg").count() == 1
     assert page.evaluate("window.__get.figure.concept") == "present"
@@ -318,8 +319,10 @@ def test_get_figure_is_drawn_and_reduced_motion_runs_no_animation(new_page, site
     calm.wait_for_timeout(600)
     state = calm.evaluate("""() => ({reduced: window.__get.figure.engine.reduced,
         running: window.__get.figure.player.stats.running, frames: window.__get.figure.player.stats.frames,
+        worn: !!window.__get.figure.engine.skin,
         animations: document.getAnimations().filter(a => a.playState === 'running').length})""")
-    assert state == {"reduced": True, "running": False, "frames": 0, "animations": 0}, state
+    assert state["frames"] > 0, state
+    assert {k: v for k, v in state.items() if k != "frames"} == {"reduced": False, "running": True, "worn": True, "animations": 0}, state
     assert page.problems == [] and calm.problems == []
 
 

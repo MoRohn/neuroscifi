@@ -763,6 +763,12 @@ def _presence_scene(c, p, q, b):
     return routes.console_scene(c, b)
 
 
+def _presence_expression(c, p, q, b):
+    """How the entity may express one task: the question's meaning, or the local model's own composition."""
+    from ..presence import routes
+    return routes.console_expression(c, b)
+
+
 # ---- Sleep (docs/sleep; spec section 11): the record the Growth view's Sleep card shows, and the owner's commands -----
 # A refusal is 409 with its fixed word as the error (a refused owner action, as POST /api/web/monitors while web
 # access is off); a setting that is refused is 400 with config's fixed word. Neither route runs a pass of the cycle:
@@ -894,6 +900,7 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("GET", "phones/invite", _phones_status),
     ("GET", "presence", _presence),
     ("POST", "presence/scene", _presence_scene),
+    ("POST", "presence/expression", _presence_expression),
     ("GET", "sleep", _sleep),
     ("POST", "sleep/now", _sleep_now),
     *(("POST", f"sleep/{word}", _sleep_request(word)) for word in ("wake", "pause", "resume", "cancel")),

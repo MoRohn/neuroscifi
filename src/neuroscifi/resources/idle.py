@@ -58,9 +58,15 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
-_DIRECT = build_opener(ProxyHandler({}))      # a loopback service's /metrics is never read through a proxy
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None                            # a redirect is an error: the request stays on the service asked
+
+
+_DIRECT = build_opener(ProxyHandler({}), _NoRedirect)      # a loopback service's /metrics: no proxy, no redirect
 
 from .. import machine
 from . import monitor, policy, shared
@@ -361,7 +367,13 @@ def _metrics(url, timeout=2.0) -> dict | None:
     """{"in_flight", "served"} from a vLLM server's Prometheus /metrics (no key needed), or None if unreadable."""
     try:
         with _DIRECT.open(url, timeout=timeout) as resp:   # noqa: S310 - a loopback URL from SERVICES
-            text = resp.read(4 << 20).decode("utf-8", "replace")
+            end, parts, size = time.monotonic() + 2 * timeout, [], 0     # `timeout` bounds one read, this all of them
+            while size < 4 << 20 and (part := resp.read1(1 << 16)):
+                parts.append(part)
+                size += len(part)
+                if time.monotonic() > end:
+                    return None
+            text = b"".join(parts).decode("utf-8", "replace")
     except (OSError, ValueError):
         return None
     samples = monitor.prometheus(text)       # the parser `nsf resources` reads the inference server's state with

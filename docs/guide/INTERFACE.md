@@ -31,9 +31,9 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/entity-alive-dark.webp">
-  <img src="../assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity morphing through 22 compositions in a shuffled order, each named under it: disconnected, responding, thinking, present, error, reading, experiment, execution, researching, waiting, exploring, construction, computing, recovering, growth, resting, ideation, asking, discovery, exploration, listening and achievement">
+  <img src="../assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
 </picture>
-<br><sub><b>The entity, alive.</b> One figure morphing through every composition a real state can draw (22 of its 23), in a shuffled order, drawn by the production interpreter and renderer; in each activity it holds or uses that activity's object. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
+<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers, through ten states, drawn by the production interpreter and renderer ([how it works](../presence/MORPHOGENESIS.md)). It moves with reduced motion too. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
 </p>
 
 <table>
@@ -41,14 +41,14 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-research-dark.png">
-  <img src="../assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, reading a book, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the line Completed with that question, Details and Open">
+  <img src="../assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, its body in motion, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the line Completed with that question, Details and Open">
 </picture>
 <br><b>Owner console · Research.</b> The entity stays beside the work, here reading sources for the next question. The opened report names the kind of research that was picked and shows the model-written answer with citations and each claim's verification state; the knowledge gaps and the quoted evidence follow further down the page. The ask box stays at the bottom; the line above it follows the report you opened.
 </td>
 <td width="38%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/pocket-phone-dark.png">
-  <img src="../assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle reading a book, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
+  <img src="../assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
 </picture>
 <br><b>Pocket on a phone · Presence.</b> The entity above the ask box, in thumb reach, while your machine reads. The line above the box follows the phone's question; its stages and counts open from Details.
 </td>
@@ -57,7 +57,7 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/voice-dark.png">
-  <img src="../assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle, reading a book, with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
+  <img src="../assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle, its body in motion, with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
 </picture>
 <br><b>Voice.</b> The entity at the centre of a voice session, here reading sources for a typed question. Speak or type; the same research path answers, and every reply says how it was made. <b>Type instead</b> returns to the ask box.
 </td>
