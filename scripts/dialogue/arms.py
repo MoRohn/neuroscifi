@@ -36,7 +36,7 @@ CHATTER = ("That doesn't sound like a question, so I didn't start a web search. 
 UNCLEAR = "Ask me a question, or say help to hear what I can do."
 ABLATIONS = {"neuro": {}, "neuro-noguard": {"guard": False}, "neuro-nocues": {"cues": False},
              "neuro-nolearned": {"learned": False}, "neuro-nointuition": {"intuition": False},
-             "neuro-nohistory": {"history": False}}
+             "neuro-nohistory": {"history": False}, "neuro-nojudge": {"judge": False}}
 ARMS = ("original", "original-voice", "friendly", "plain", *ABLATIONS)
 
 
@@ -51,7 +51,8 @@ class Meter:
         self.limit, self.log, self.n = limit, Path(log) if log else None, spent
         self.lock, self.slots, self.local = threading.Lock(), threading.BoundedSemaphore(MAX_AT_ONCE), threading.local()
 
-    def attach(self, gateway, arm):
+    def attach(self, gateway, arm, sink=None):
+        """Count `gateway`'s calls; each is also appended to `sink` (a list), whatever thread made it."""
         real = gateway.chat
 
         def chat(messages, **kw):
@@ -59,17 +60,23 @@ class Meter:
                 if self.limit is not None and self.n >= self.limit:
                     raise Budget(f"call budget of {self.limit} reached")
                 self.n += 1
-            started, ok = time.monotonic(), False
+            asked, ok = time.monotonic(), False
+            started = asked
             try:
                 with self.slots:
+                    started = time.monotonic()
                     result = real(messages, **kw)
                 ok = True
                 return result
             finally:
+                # seconds: the call itself; waited: time queued behind this harness's own two-at-a-time limit
                 row = {"arm": arm, "purpose": kw.get("purpose"), "seconds": round(time.monotonic() - started, 3),
-                       "ok": ok, "at": round(time.time(), 1)}
+                       "waited": round(started - asked, 3), "ok": ok, "at": round(time.time(), 1)}
                 for scope in getattr(self.local, "scopes", ()):
                     scope.append(row)
+                if sink is not None:
+                    with self.lock:
+                        sink.append(row)
                 if self.log:
                     with self.lock, open(self.log, "a") as f:
                         f.write(json.dumps(row) + "\n")
@@ -149,6 +156,7 @@ class Conversation:
                 target.close()
             self.db = instance_store.connect(self.path)
         self.history = []                           # (said, reply) for friendly and plain
+        self.calls = []                             # every call of this conversation's gateway, any thread
         self._gateway = None
 
     @property
@@ -157,7 +165,7 @@ class Conversation:
             from neuroscifi.inference.gateway import Gateway
             from neuroscifi.instance import store as instance_store
             gw = Gateway.from_db(self.db, instance_store.database_path(self.db))
-            self._gateway = self.meter.attach(gw, self.arm) if self.meter else gw
+            self._gateway = self.meter.attach(gw, self.arm, sink=self.calls) if self.meter else gw
         return self._gateway
 
     def close(self):
@@ -185,9 +193,9 @@ class Conversation:
             self.history.append((said, reply))
 
     def say(self, text, now, *, person=None, voice=False) -> dict:
-        started = time.monotonic()
-        with self.meter.scope() if self.meter else _nothing() as rows:
-            out = self._say(text, now, person=person or self.person, voice=voice)
+        started, first = time.monotonic(), len(self.calls)
+        out = self._say(text, now, person=person or self.person, voice=voice)
+        rows = self.calls[first:]                   # one conversation speaks one message at a time
         out |= {"said": text, "seconds": round(time.monotonic() - started, 3), "calls": len(rows), "call_log": rows}
         if out.get("reply") is not None:
             self.history.append((text, out["reply"]))
@@ -218,11 +226,6 @@ class Conversation:
         kept = store.turns(self.db, person, limit=1)
         return {"route": "talk", "reply": out["said"], "situation": out["situation"], "look_up": out["look_up"],
                 "product_detail": kept[-1]["detail"] if kept else None}
-
-
-@contextmanager
-def _nothing():
-    yield []
 
 
 __all__ = ["ABLATIONS", "ARMS", "Budget", "CHATTER", "Conversation", "Meter", "original_route", "spent"]

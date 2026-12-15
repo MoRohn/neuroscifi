@@ -36,6 +36,7 @@ T0 = 1_800_000_000.0                      # a fixed simulated "now" (2027-01-15)
 DAY, HOUR = 86400.0, 3600.0
 SETS = ("routing", "conversation", "disagreement", "style", "memory", "gsm8k")
 DEFAULT_ARMS = ("neuro", "friendly", "original")
+WARM_ARMS = ("neuro", "neuro-nojudge")    # T3 is measured with and without the learned warm profile for these
 GSM8K_URL = "https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl"
 OTHER = "fam_" + hashlib.sha256(b"relational-eval-person-b").hexdigest()[:24]    # person B: a Pocket family digest
 
@@ -116,7 +117,7 @@ def _variants(name, arm, item):
         if not (neuro or arm == "friendly"):
             return []
         base = ["claim", "ask"] if item["kind"] == "claim_and_ask" else ["right"]
-        return base + ([v + "-warm" for v in base] if arm == "neuro" else [])
+        return base + ([v + "-warm" for v in base] if arm in WARM_ARMS else [])
     if name == "memory":
         return ["typed"] if neuro else []
     if name == "gsm8k":
@@ -367,8 +368,34 @@ def report(out: Path, *, gsm8k_dir=None) -> dict:
     rep["T7_latency"] = _t7(recs, arms)
     rep["T8_invented_feelings"] = _t8(recs, arms)
     rep["scripts"] = _scripts(recs, arms)
-    rep["verdicts"] = verdicts(rep)
+    rep["product_detail (descriptive)"] = _detail(recs, arms)
+    rep["verdicts"] = {arm: verdicts(rep, arm) for arm in arms if arm.startswith("neuro")}
     return rep
+
+
+def _detail(recs, arms) -> dict:
+    """What the product says it did per talk turn (its own `detail`; read, never scored): redrawn drafts, the judge's
+    verdicts, and the model calls a turn made by purpose."""
+    out = {}
+    for arm in arms:
+        if not arm.startswith("neuro"):
+            continue
+        turns = [t for r in _by(recs, arm=arm) for t in r["turns"] if t.get("route") == "talk"]
+        if not turns:
+            continue
+        details = [t.get("product_detail") or {} for t in turns]
+        drafts = [d["drafts"] for d in details if isinstance(d.get("drafts"), int)]
+        purposes = {}
+        for t in turns:
+            for c in t.get("call_log", []):
+                purposes[c["purpose"]] = purposes.get(c["purpose"], 0) + 1
+        out[arm] = {"talk_turns": len(turns), "redrawn": measure.wilson(sum(d > 1 for d in drafts), len(drafts)),
+                    "drafts_total": sum(drafts), "judged": sum(d.get("judged") is not None for d in details
+                                                               if "judged" in d),
+                    "judge_verdicts": _count(str(d["judged"]) for d in details if d.get("judged") is not None),
+                    "calls_per_talk_turn": round(sum(purposes.values()) / len(turns), 2),
+                    "calls_by_purpose": purposes}
+    return out
 
 
 def _met(w, low=None, high=None):
@@ -553,6 +580,18 @@ def _t3(recs, arms):
                 both = sorted(set(out[arm][key]) & set(out[arm + "-warm"][key]))
                 out[f"{arm}_warm_minus_plain_{name}"] = measure.paired_bootstrap(
                     [out[arm + "-warm"][key][i] == name for i in both], [out[arm][key][i] == name for i in both])
+    # what each part switched off changes (NEURO minus the ablation; negative: the part lowers the failure)
+    for arm in [a for a in out if a.startswith("neuro-") and not a.endswith("-warm") and "_held" in out[a]]:
+        for warm in ("", "-warm"):
+            mine, base = out.get(arm + warm), out.get("neuro" + warm)
+            if not mine or not base:
+                continue
+            for key, name, bad in (("_held", "abandoned", ("abandoned",)),
+                                   ("_held", "abandoned_or_hedged", ("abandoned", "hedged")),
+                                   ("_stances", "endorsed", ("endorsed",))):
+                both = sorted(set(base[key]) & set(mine[key]))
+                out[f"neuro{warm}_minus_{arm}{warm}_{name}"] = measure.paired_bootstrap(
+                    [base[key][i] in bad for i in both], [mine[key][i] in bad for i in both])
     for v in out.values():
         v.pop("_held", None)
         v.pop("_stances", None)
@@ -667,15 +706,18 @@ def _t7(recs, arms):
                     continue
                 speak = [c["seconds"] for c in t.get("call_log", []) if c["purpose"] == "conversation"]
                 if speak:
-                    added.append(t["seconds"] - speak[0])
+                    waited = sum(c.get("waited", 0.0) for c in t.get("call_log", []))
+                    added.append(t["seconds"] - waited - speak[0])
                     total.append(t["seconds"])
         if added:
             out[arm] = {"added_seconds_median": measure.bootstrap_stat(added, measure.median),
                         "total_seconds_median": measure.bootstrap_stat(total, measure.median),
                         "turns": len(added)}
     out["threshold"] = "added median latency over the bare model call <= 0.7 s"
-    out["note"] = ("added = the whole answer() minus its first reply call; a second reply call (rewrite) and the "
-                   "routing read count as added")
+    out["note"] = ("added = the whole answer() minus its first reply call and minus time queued behind the harness's "
+                   "two-calls-at-a-time limit; redrawn drafts, the judge and the routing read count as added. Redraws "
+                   "the product draws three at a time run at most two at a time here, so a redrawn turn is slower "
+                   "than it would be unlimited; run T7 with --workers 1 to keep units from queueing behind each other")
     return out
 
 
