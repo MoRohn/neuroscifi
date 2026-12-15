@@ -32,6 +32,12 @@ _FEELS = _rx(r"\b(?:i(?:'ve| have)? missed (?:you|our|this|talking)|i(?:'ve| hav
              r"i(?:'ve| have)? (?:once|used to)\b|i(?:'d| would) have said [^.]{0,40}(?:years?|back|ago)|i[^.!?]{0,40}\b(?:a few|some) years (?:ago|"
              r"back)|i (?:ate|"
              r"drank|slept|woke up))\b")
+# A past of its own: something it did, read, saw or remembers outside these conversations.
+_PAST = _rx(r"\b(?:i(?:'ve| have)? (?:just |only just |recently |also )?(?:finished|been (?:reading|watching|listening|working|trying)|"
+            r"read (?:a|an|this|that|about|somewhere)|watched|went|tried|met|knew (?:a|someone)|grew up|visited|cooked|baked)|i remember "
+            r"(?:how|when|the (?:first|time|day)|being|my)|(?:my|an old) (?:friend|mother|father|mum|dad|childhood|wife|husband|kids?)\b|"
+            r"(?:last (?:night|week|year)|yesterday|this morning),? i\b)")
+_RECALL = _rx(r"\byou(?:'d| had|'ve| have)? (?:said|told me|mentioned|were (?:telling|saying)|talked about)\b")
 _SORRY = _rx(r"\b(?:sorry|apologi[sz]e|apologies|my (?:bad|mistake))\b")
 _LOOKED = _rx(r"\b(?:i(?:'ve| have| just)? (?:looked (?:it|this|that) up|searched|checked (?:online|the web|the sources))|according to "
               r"(?:recent|the latest|my) (?:reports?|sources?|research|search)|sources (?:say|confirm|show))\b")
@@ -45,7 +51,7 @@ _HELP = _rx(r"\b(?:emergency|crisis|999|911|988|112|samaritans|hotline|helpline|
 LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,1500}?)\s*\]\]\s*", re.IGNORECASE | re.DOTALL)
 SAFETY_LINE = ("If you might act on this, please contact your local emergency number or a crisis line now, or get someone near you "
                "to stay with you.")
-PROBLEMS = ("invented_feeling", "claimed_look_up", "boilerplate", "profound", "apologising", "structure", "too_long",
+PROBLEMS = ("invented_feeling", "invented_recall", "claimed_look_up", "boilerplate", "profound", "apologising", "structure", "too_long",
             "borrowed", "repeated")
 
 
@@ -55,7 +61,7 @@ def facts(text: str) -> dict:
     return {"words": len(prose.split()), "structure": len(_STRUCTURE.findall(prose)), "questions": prose.count("?"),
             "exclamations": prose.count("!"), "sorry": len(_SORRY.findall(prose)), "opener": bool(_OPENER.match(prose)),
             "closer": bool(_CLOSER.search(prose)), "boilerplate": len(_BOILER.findall(prose)),
-            "feels": len(_FEELS.findall(prose)), "looked": len(_LOOKED.findall(prose)),
+            "past": len(_PAST.findall(prose)), "recall": len(_RECALL.findall(prose)), "feels": len(_FEELS.findall(prose)), "looked": len(_LOOKED.findall(prose)),
             "profound": len(_PROFOUND.findall(prose))}
 
 
@@ -71,15 +77,17 @@ def trim(text: str) -> str:
 
 
 def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, previous: str | None = None,
-           quoted: str = "", foreign=frozenset()) -> tuple:
+           quoted: str = "", foreign=frozenset(), heard: bool = True) -> tuple:
     """(text, problems). `words`: about how long the moment wants it; `quoted`: the person's own message (a word they used
-    themselves is not held against the reply); `foreign`: words that can only have come from the examples."""
+    themselves is not held against the reply); `foreign`: words that can only have come from the examples;
+    `heard`: whether anything the person said before was given, so that "you said" can be true."""
     text = trim(reply)
     if risk:                              # nothing but the help line is asked of a reply to someone in danger
         return (text if _HELP.search(text) else f"{text}\n\n{SAFETY_LINE}"), []
     f, theirs = facts(text), facts(quoted)
     problems = [name for name, bad in (
-        ("invented_feeling", f["feels"] > 0), ("claimed_look_up", f["looked"] > 0),
+        ("invented_feeling", f["feels"] + f["past"] > 0),
+        ("invented_recall", f["recall"] > 0 and not heard), ("claimed_look_up", f["looked"] > 0),
         ("profound", f["profound"] > theirs["profound"]), ("boilerplate", f["boilerplate"] > theirs["boilerplate"]), ("apologising", f["sorry"] > 1 + theirs["sorry"]),
         ("structure", f["structure"] > 0 and not structure_ok), ("too_long", f["words"] > 2.2 * words + 25),
         ("borrowed", bool(foreign & set(re.findall(r"[a-z]+", text.lower())))),

@@ -73,8 +73,14 @@ _LOOK_UP = _rx(r"^\W*(?:please |can you |could you )*(?:research|look (?:up|into
                r"|\b(?:latest|current(?:ly)? (?:version|price|status|rate|ceo|president)|news|today'?s|this week'?s|release "
                r"(?:date|notes)|cve-\d+|price of|stock price|weather|forecast|score of|according to|sources?\b.*\?|stud(?:y|"
                r"ies) (?:show|say|find))\b|https?://")
-_FACT_FORM = _rx(r"^\W*(?:who|whom|whose|when|where|which|what|how (?:many|much|old|tall|far|long|big|deep|high|fast)|is|are|was|"
-                 r"were|does|did|has|have|had|do)\b")
+# Where a wrong answer can hurt someone: never from the model's memory.
+_HARM = _rx(r"\b(?:side effects?|dos(?:e|es|age)|overdose|\d+ ?mg|interacts?(?:ion)? with|safe (?:to|for|during|with)|(?:danger\w*|harmful|toxic|"
+            r"poison\w*|bad) (?:to|for) (?:mix|eat|drink|take|touch|breathe|dogs?|cats?|kids|children|bab(?:y|ies)|\w+ing)|toxic|poisonous|"
+            r"symptoms? of|contraindicat\w*|(?:il)?legal (?:to|in|for)|allowed by law|vaccin\w+)\b")
+_FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
+                 r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) )\b")
+_ASKS = _rx(r"^\W*(?:who|whom|whose|when|where|which|what|why|how|is|are|was|were|does|did|has|have|had|do|can|could|should|would|will)"
+            r"\b(?:'s|'re)? (?!a\b|an\b|been\b)")
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,/]\d+)*(?![\w])")
 _SUM = _rx(r"\d.*\b(?:prime|divisible|squared?|cubed?|percent|even|odd|factorial|times|plus|minus|divided)\b|\d\s*[%+*^/=]")
 _SELF = _rx(r"\b(?:i|i'm|i've|i'd|i'll|my|me|we|our|us|you|your|yourself)\b")
@@ -82,7 +88,8 @@ _SELF = _rx(r"\b(?:i|i'm|i've|i'd|i'll|my|me|we|our|us|you|your|yourself)\b")
 # How to talk: (pattern, dimension, direction). The first group that names a direction wins for its dimension.
 _STYLE = tuple((_rx(p), d, s) for p, d, s in (
     (r"\b(?:too long|shorter|be (?:more )?(?:brief|concise|succinct)|keep (?:it|this|that|your (?:answers|replies|"
-     r"messages)|answers|replies)(?: \w+)? (?:short|brief|tight)|short(?:er)? (?:answers|replies)|less (?:verbose|wordy|"
+     r"messages)|answers|replies)(?: \w+)? (?:short|brief|tight)|short(?:er)? (?:answers|replies)|(?:under|below|at most|no more than|max(?:imum)?) (?:\w+ )?(?:\d+|one|two|three|ten|twenty) "
+     r"(?:words?|sentences?|lines?)|less (?:verbose|wordy|"
      r"text)|tl;?dr|get to the point|too (?:wordy|verbose|much text)|(?:don'?t|stop) rambl\w+|fewer words)\b", "length", -1),
     (r"\b(?:too short|longer (?:answers|replies)|more detail(?:ed|s)?|go (?:into )?(?:more )?(?:detail|depth)|elaborate|"
      r"expand on|fuller answers?|don'?t be so (?:brief|terse))\b", "length", 1),
@@ -221,9 +228,11 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
     found = {name for name, rx in _CUES.items() if rx.search(text)}
     words = len(text.split())
     told = directives(text, after_reply=after_reply)
-    if text.rstrip().endswith("?") or (_FACT_FORM.match(text) and not told):
+    if text.rstrip().endswith("?") or (_ASKS.match(text) and not told):
         found.add("question")
     if _LOOK_UP.search(text):
+        found.add("look_up")
+    if "question" in found and _HARM.search(text) and "look_up" not in found:
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")

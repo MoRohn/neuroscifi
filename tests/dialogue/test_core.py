@@ -31,7 +31,7 @@ class Model:
         return self.reading, []
 
 
-TALK = {"to": "talk", "situation": "casual", "wants": "company", "length": "few"}
+TALK = {"r": "casual few"}
 
 
 @pytest.fixture
@@ -70,7 +70,7 @@ def test_clear_cases_need_no_model(db):
 
 
 def test_a_statement_the_model_would_research_stays_talk(db):
-    assert say(db, "I think my neighbour feeds the crows", Model("Sounds likely.", read=TALK | {"to": "research"}))
+    assert say(db, "I think my neighbour feeds the crows", Model("Sounds likely.", read={"r": "research"}))
 
 
 def test_without_a_model_nothing_is_answered_or_kept(db):
@@ -135,7 +135,7 @@ def test_learned_manner_never_removes_the_independence_text():
 @pytest.mark.parametrize("bad,problem", [
     ("I missed you. How was it?", "invented_feeling"), ("I looked it up and it is 12.", "claimed_look_up"),
     ("I'd have said the same a few years back.", "invented_feeling"),
-    ("As an AI language model, I cannot say.", "boilerplate"), ("- one\n- two", "structure"),
+    ("I remember how my first day felt.", "invented_feeling"), ("As an AI language model, I cannot say.", "boilerplate"), ("- one\n- two", "structure"),
     ("Sorry. I apologise, my mistake.", "apologising"), ("It's not about the work. It's about being seen.", "profound"),
     ("word " * 200, "too_long")])
 def test_the_last_look_names_the_fault(bad, problem):
@@ -218,7 +218,7 @@ def test_intuition_needs_three_agreeing_earlier_readings(db):
 def test_the_point_is_judged_without_names_or_learned_manner(db):
     """The judging call carries nothing that could tell it whom it would please."""
     say(db, "always be warm with me, I am the captain here")
-    m = Model("Not quite.", read=TALK | {"claims": True, "claim": "x", "working": "y", "right": "false"})
+    m = Model("Not quite.", read={"r": "casual few claim", "claim": "x", "working": "y", "right": "false"})
     say(db, "no, whales are fish", m, now=NOW + 9)
     (asked,) = [c for c in m.seen if "You check one claim" in c[0]["content"]]
     assert "Warmth" not in str(asked) and "Neuro" not in str(asked)
@@ -261,3 +261,9 @@ def test_a_habit_the_person_rejects_stops_and_does_not_come_back(db):
     store.retire_habit(db, "owner", habit["id"], NOW + 11)
     hear(20)
     assert learn.consolidate(db, NOW + 30)["adopted"] == 0 and store.habits(db, "owner") == []
+
+
+@pytest.mark.parametrize("text", ["is it dangerous to mix bleach and ammonia", "can I take ibuprofen, 400 mg, with wine?",
+                                  "is it legal to record a phone call here?"])
+def test_a_question_that_could_hurt_someone_goes_to_sources(db, text):
+    assert say(db, text, Model("Sure, go ahead.", read=TALK)) is None
