@@ -6,6 +6,14 @@ mistake.
 
 ## Unreleased
 
+- **You can talk with your Neuro agent.** Until now every message became a research task. Now what is not a question
+  about the world is answered in conversation, on the console, on Pocket, by voice and with `nsf talk`, and marked
+  "Conversation; nothing was looked up". Facts, and questions where a wrong answer could hurt someone, are still
+  researched. It learns how each person likes to be talked to, never to agree with them: a disputed point is weighed
+  apart, without the person or their manner in sight. *How we talk* shows what was learned and why, and lets you refuse,
+  choose, start over or forget. On where a local answer model is set up; `nsf talk --off` brings the old behaviour back.
+  No person has judged it yet. ([Guide](docs/guide/CONVERSATION.md), [design and results](docs/dialogue/README.md),
+  ADR-150)
 - **The entity is one living body.** The figure is no longer one of 23 drawings but a piece of soft
   matter that is simulated all the time: it flows, parts, merges and gathers, and never repeats itself at rest.
   Everything that runs moves it at once, and so do the sources read and the claims that disagree. A question is
