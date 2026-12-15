@@ -403,6 +403,13 @@ const TASKS = [
 const APP_P = { app: 'pocket' };
 const SUBMITS = [
   T('sending', 'act(): "Working…"', () => A.fromSubmit({ kind: 'sending' }), ['submitted', C_SENT.working, 'normal', null, null, false]),
+  // RELATIONAL: a conversation reply (dialogue/turn.py), its look-up and its forget; a reply without words says nothing
+  T('talk', 'console/server.py _talked', () => A.fromSubmit({ kind: 'talk', said: 'Evening. <b>Long</b> day?', look_up: null, turn: 'dt_1', asked: 'good evening' }),
+    ['completed', 'Evening. <b>Long</b> day? · Conversation; nothing was looked up', 'normal', 'look-up', 'forget-talk', true]),
+  T('talk, an offered look-up', 'dialogue/grace.py look_up', () => A.fromSubmit({ kind: 'talk', said: 'Probably June.', look_up: 'When is the solstice?', turn: 'dt_2', asked: 'solstice soon?' }, { app: 'pocket' }),
+    ['completed', 'Probably June. · Conversation; nothing was looked up', 'normal', 'look-up', 'forget-talk', true]),
+  T('talk, no words', 'a malformed reply', () => A.fromSubmit({ kind: 'talk', said: '  ', turn: 'dt_3' }), ['unknown', A.TEXT.both.unknownSubmit, 'warn', null, null, false]),
+  T('talk forgotten', 'POST /api/talk {forget}', () => A.fromSubmit({ kind: 'forgotten' }), ['completed', A.TEXT.talk.forgotten, 'normal', null, null, false]),
   T('queued', 'POST /api/web/tasks -> the task row', () => A.fromSubmit({ kind: 'task', task: consoleTask() }), ['queued', C_SENT.queued(consoleTask()), 'normal', 'open', 'cancel', true]),
   T('queued, a follow-up read', 'console/server.py:541; test_console_web.py:496', () => A.fromSubmit({ kind: 'task', task: consoleTask({ objective: FOLLOWUP.question, resolved_followup: FOLLOWUP }) }),
     ['queued', C_SENT.queued(consoleTask({ objective: FOLLOWUP.question, resolved_followup: FOLLOWUP })), 'normal', 'open', 'cancel', true]),
@@ -609,7 +616,10 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   'console.task.acting', 'pocket.task.acting', 'console.mode.act',
   // V1 P-b, P-d (spec 5.4, 5.5): the continuation, the state card and the interrupt line, words with no counterpart
   // before (tests/js/continuity_check.mjs pins them against the resolver's JSON)
-  ...LEAF_PATHS(A.TEXT.continuity, 'continuity')];
+  ...LEAF_PATHS(A.TEXT.continuity, 'continuity'),
+  // RELATIONAL: a conversation reply's label, its two actions and the forget's words, with no counterpart before
+  ...LEAF_PATHS(A.TEXT.talk, 'talk'), 'console.label.look-up', 'console.label.forget-talk', 'pocket.label.look-up',
+  'pocket.label.forget-talk'];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {

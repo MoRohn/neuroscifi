@@ -126,11 +126,14 @@ def _drop(db, turn_ids, evidence_ids, now) -> dict:
 
 
 def _logged(db, target, effects, now):
+    """One deletion_log row naming the archives it made stale (checkpoints._causes reads them, so a rewrite can take
+    the exchange out of each) and the state version it committed at."""
+    stale = [i for (i,) in db.execute("SELECT id FROM checkpoints WHERE status='valid' ORDER BY id")]
+    db.executemany("UPDATE checkpoints SET status='stale' WHERE id=?", [(i,) for i in stale])
+    effects = effects | {"checkpoints_stale": stale, "state_version": store.bump_state_version(db)}
     db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
                (DELETION_KIND, target, now, json.dumps(effects, sort_keys=True)))
-    stale = db.execute("UPDATE checkpoints SET status='stale' WHERE status='valid'").rowcount
-    store.bump_state_version(db)
-    return effects | {"checkpoints_stale": stale}
+    return effects
 
 
 def forget_turns(db, person, now, *, turn_id=None, since=None, thread=None) -> dict:

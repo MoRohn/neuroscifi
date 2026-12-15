@@ -513,7 +513,7 @@ export function mountAsk(root, options = {}) {
     const button = (a) => {
       const b = a.href ? el('a', 'ask-action', { href: a.href }) : el('button', 'ask-action', { type: 'button' });
       b.setAttribute('data-action', a.action);
-      for (const k of ['task', 'question']) if (typeof a[k] === 'string' || Number.isInteger(a[k])) b.setAttribute('data-' + k, String(a[k]));
+      for (const k of ['task', 'question', 'turn']) if (typeof a[k] === 'string' || Number.isInteger(a[k])) b.setAttribute('data-' + k, String(a[k]));
       b.textContent = a.label;
       if (typeof a.name === 'string' && a.name.startsWith(a.label)) b.setAttribute('aria-label', a.name);   // its label first
       return b;
@@ -735,7 +735,7 @@ export function mountAsk(root, options = {}) {
     if (ev.target.tagName === 'A') ev.preventDefault();      // "Turn on web access" waits for the page that holds the switch
     // the task (and question) an action is about when it is not the line's own (V1 P-b: a candidate, a card's task)
     const of = (k) => ev.target.getAttribute('data-' + k) || null;
-    call('onAction', action, shownVm, { task: of('task'), question: of('question') });
+    call('onAction', action, shownVm, { task: of('task'), question: of('question'), turn: of('turn') });
   };
   on(actions, 'click', onActionClick);
   on(spare, 'click', onActionClick);                          // the same actions, in Details on a short screen

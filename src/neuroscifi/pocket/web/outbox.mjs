@@ -12,13 +12,15 @@ const DAY=86400000;
 // No kind of research: the owner's words of 2026-12-04 removed the selector, and the Spark chooses (package ASK-B).
 export function entry(data,spark,now=Date.now(),id=crypto.randomUUID()){
   const question={objective:data.objective,state:"waiting",note:"",spark:spark?.key||null,tries:0};
+  if(data.route==="research")question.route="research";   // "Look it up" (RELATIONAL): research, not conversation
   return {id,created:now,keep:"week",outbox:question};
 }
 export const waiting=rows=>rows.filter(r=>r?.outbox);
 // What is sent: the question as it was written, with its key. Nothing else from the device: a question kept before the
 // selector went keeps its kind in the vault, and it is not sent.
 export function request(item){
-  return {objective:item.outbox.objective,request:item.id};
+  return item.outbox.route==="research"?{objective:item.outbox.objective,request:item.id,route:"research"}
+    :{objective:item.outbox.objective,request:item.id};
 }
 // Questions that may be sent now to the Spark whose key is pinned, oldest first. A question written for another
 // Spark (an earlier pairing) is never sent to this one.

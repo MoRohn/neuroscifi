@@ -97,7 +97,7 @@ const POCKET = [
   d({ id: 'evening', group: 'Mind', mode: 'control', hash: '#evening', sections: ['evening'], heading: 'h-evening',
     label: 'Evening review', hint: 'Review and forget what was learned today', order: 20,
     keywords: ['evening', 'review', 'forget', 'approval', 'today'] }),
-  d({ id: 'spark', group: 'System', mode: 'control', hash: '#spark', sections: ['spark', 'researchnode'],
+  d({ id: 'spark', group: 'System', mode: 'control', hash: '#spark', sections: ['spark', 'researchnode', 'talkcard'],
     heading: 'h-spark', label: 'Your machine', hint: 'Pairing, linked devices and notices', order: 10,
     keywords: ['pair', 'pairing', 'code', 'machine', 'your machine', 'spark', 'your spark', 'research node', 'notify', 'notices', 'push', 'link'] }),
   d({ id: 'appearance', group: 'System', mode: 'control', hash: '#appearance', sections: ['appearance'],

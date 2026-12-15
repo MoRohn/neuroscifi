@@ -393,6 +393,11 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #                        policy, caps and regulated fields; carried as it stands even when damaged (_sound_row), so a
 #                        copy of an inert live row is inert too. The grants and their usage are tables, carried by
 #                        nervous/record.carry in _replay (AMENDMENTS B4).
+#   dialogue             the conversation settings (dialogue/config.py): talking, learning, how long what was said is
+#                        kept, and each Pocket family's own talk and learn under its digest; carried whole as it stands,
+#                        even when damaged, as nervous is: a damaged live row (read as talking and learning off) never
+#                        becomes the defaults (on) in the copy, and a family removed since the archive has no switches
+#                        there (dialogue/config.forget_person)
 # Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
 # copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
@@ -402,7 +407,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # like the autonomy ledger), and the counters, schema version and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
                 "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous",
-                "foresight.mode")
+                "foresight.mode", "dialogue")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -446,7 +451,9 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "sleep": "sleep settings (schedule and switches)",
               "learning": "learning settings (mode, budget and limits)",
               "nervous": "action settings (the stop switch, caps and limits)",
-              "foresight.mode": "foresight mode"}
+              "foresight.mode": "foresight mode",
+              "dialogue": "conversation settings (talking, learning, how long what was said is kept, and each "
+                          "family's own switches)"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -580,8 +587,9 @@ def _sound_row(key, text):
     applies when the owner sets it (webcortex.config.damaged, voice.config._sound, the inference, memory and budget
     validators): a sound live row is carried as it stands; a damaged one field by field (_merged_row). The nervous row
     is always carried as it stands: a damaged one reads as inert (nervous/config.Loaded.inert), and so must the copy's,
-    where leaving it out would read as the defaults."""
-    if key == "nervous":
+    where leaving it out would read as the defaults; so is the conversation row (dialogue/config.get reads a damaged one
+    as talking and learning off, a missing one as on)."""
+    if key in ("nervous", "dialogue"):
         return True
     value = _decoded(text)
     if key == "webcortex.feeds":
@@ -1008,6 +1016,11 @@ def _foresight_store():
     return foresight
 
 
+def _dialogue_store():
+    from ..dialogue import store as dialogue             # lazy, as the other records
+    return dialogue
+
+
 def _read_forgets(db, now, wanted=None):
     from ..webcortex.signing import FRESH_SECONDS
     settings, warnings = _live_settings(db)
@@ -1057,6 +1070,9 @@ def _read_forgets(db, now, wanted=None):
         # The owner's foresight corrections and the versions' states the live file holds: the copy gets them verbatim,
         # so a deleted correction or a rollback is never undone (foresight/store.carry; None: no foresight tables).
         "foresight": _foresight_store().held(db),
+        # The conversation the live file forgot (ids), the learned items withdrawn and the habits retired: the copy
+        # never brings back a forgotten exchange, a withdrawn item or a retired habit (dialogue/store.carry).
+        "dialogue": _dialogue_store().held(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1361,6 +1377,9 @@ def _replay(copy, forgets, now):
     # And foresight's corrections and version states (schema 38): the live file's (the replayed forgets' triggers
     # took the decision records they reach).
     foresight_carried = _foresight_store().carry(forgets.get("foresight") if forgets else None, copy)
+    # And conversation's forgets, withdrawals and retirements (schema 39; a replayed voice forget's trigger and the
+    # partner scrub above took what they reach).
+    dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1386,6 +1405,7 @@ def _replay(copy, forgets, now):
             **({"learning_removed": learning_removed} if learning_removed else {}),
             **({"nervous_carried": nervous_carried} if nervous_carried else {}),
             **({"foresight_carried": foresight_carried} if foresight_carried else {}),
+            **({"dialogue_carried": dialogue_carried} if dialogue_carried else {}),
             **({"archived_removed": archived_removed} if any(archived_removed.values()) else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
@@ -1399,7 +1419,8 @@ def _replay(copy, forgets, now):
 REWRITABLE_KINDS = frozenset({"voice_session", "research", "knowledge", "source", imagined.DELETION_KIND,
                               "artifact",        # artifacts/store.py DELETION_KIND: replay() is its whole cascade
                               "own_text",        # webcortex.emitted.DELETION_KIND: its replay is the whole removal
-                              "form_outcomes"})  # artifacts/learn.DELETION_KIND: its replay is the whole removal
+                              "form_outcomes",   # artifacts/learn.DELETION_KIND: its replay is the whole removal
+                              "conversation"})   # dialogue/store.DELETION_KIND: carry() repeats the whole removal
 JOURNAL_SUFFIX = ".rewrite"
 
 

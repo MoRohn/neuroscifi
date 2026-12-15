@@ -1,5 +1,6 @@
 """`nsf pocket`: the phone interface bridge."""
 import os
+from pathlib import Path
 
 from . import server, tls
 
@@ -49,6 +50,9 @@ def register(sub):
     erase.add_argument("--family", action="store_true",
                        help="also remove every device in the label's pairing family (linked phones and tablets)")
     erase.add_argument("--db", default="mobile-private.sqlite")
+    erase.add_argument("--instance-db", metavar="PATH", default=None,
+                       help="the individual's database, where a family no device is left in loses its conversation "
+                            "(default: the one other commands use)")
     erase.set_defaults(handler=_erase)
     own = ops.add_parser("own", help="mark a paired device's family as your own devices: they follow all your tasks "
                                      "and reports, read-only (V1 P-e)")
@@ -105,4 +109,7 @@ def _own(a):
 
 
 def _erase(a):
-    server.main(["--db", a.db, "--erase-pairing", a.label, *(["--family"] if a.family else [])])
+    from ..instance import store as individual
+    instance = a.instance_db or individual.default_db_path()
+    server.main(["--db", a.db, "--erase-pairing", a.label, *(["--family"] if a.family else []),
+                 *(["--instance-db", str(instance)] if Path(instance).is_file() else [])])

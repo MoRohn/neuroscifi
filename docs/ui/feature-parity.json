@@ -235,12 +235,12 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "e668c06e0ae57b58204e82c58d6251574da4294164ae8d6affe7d26bda66b5e1",
-      "words": 2099
+      "words_sha256": "6d60b623248be30126355e7e68abcf913baa238b2c91b687a0bdf42d6b35e3de",
+      "words": 2103
     },
     "src/neuroscifi/pocket/web/index.html": {
-      "words_sha256": "a1290bd7839b96aa1113c22c56c5e37270e33c13b1c5dfbeeebb74c2713de9a2",
-      "words": 696
+      "words_sha256": "6f8d0c5eff0a02a60302f035a7abd140fe48e6b4904a4063ff7af6a73b41667f",
+      "words": 699
     },
     "src/neuroscifi/pocket/web/setup.html": {
       "words_sha256": "e06997b3a4f9ed16dc1d3ca314d404b391f88eed1185c5dcbb36cd571482d0b0",
@@ -6788,6 +6788,89 @@
       "check": null
     },
     {
+      "id": "pocket.spark.talk",
+      "app": "pocket",
+      "current": {
+        "view": "spark",
+        "section": "talkcard",
+        "file": "src/neuroscifi/pocket/web/index.html",
+        "line": 44
+      },
+      "label": "How we talk",
+      "capability": "See and change how your Neuro agent talks with this device's person: talking and learning on or off for them (a switch the owner turned off stays off), what was learned in plain words with why and how sure, Not right on an item, less, natural or more of each manner, Start over and Forget our conversations.",
+      "note": "Added 2026-12-15 (RELATIONAL). Family-scoped: a family reads and changes only its own conversation; a device the owner marked as their own talks as the owner. Read when opened (no request at pairing).",
+      "controls": [
+        "talkcard",
+        "talktitle",
+        "talkbody",
+        "talkmsg"
+      ],
+      "api": [
+        "POST /api/talk_state",
+        "POST /api/talk_change"
+      ],
+      "auth": "family",
+      "privacy": [
+        "memory-write",
+        "forget"
+      ],
+      "cli_only": false,
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": "#spark"
+      },
+      "kind": "destination",
+      "scripted": [
+        {
+          "role": "checkbox",
+          "name": "Talk with {agent}",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        },
+        {
+          "role": "checkbox",
+          "name": "Let {agent} learn how you like to be talked to",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Not right: {words}",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs",
+          "parts": [
+            "notRight: 'Not right'",
+            "`${W.notRight}: ${item.words}`"
+          ]
+        },
+        {
+          "role": "combobox",
+          "name": "{dimension}",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs",
+          "parts": [
+            "el('label', { for: id }, d.name)"
+          ]
+        },
+        {
+          "role": "button",
+          "name": "Start over",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Forget our conversations",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        }
+      ],
+      "check": null,
+      "announces": [
+        {
+          "region": "talkmsg",
+          "in": "src/neuroscifi/pocket/web/index.html",
+          "match": "id=\"talkmsg\"",
+          "says": "the outcome of a change under “How we talk”: Working…, Saved., what was switched off or forgotten, or why it was not saved"
+        }
+      ]
+    },
+    {
       "id": "pocket.research.view",
       "app": "pocket",
       "current": {
@@ -10455,6 +10538,88 @@
       "shows": "while Privacy and web is open"
     },
     {
+      "id": "console.privacy.talk",
+      "app": "console",
+      "current": {
+        "view": "privacy",
+        "section": "talkCard",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 467
+      },
+      "label": "How we talk",
+      "capability": "See and change how your Neuro agent talks with you: talking and learning on or off, what was learned in plain words with why and how sure, Not right on an item, less, natural or more of each manner, Start over (what was learned is forgotten) and Forget our conversations.",
+      "note": "Added 2026-12-15 (RELATIONAL, dialogue/cli.py view and change; presence/web/talk-card.mjs draws it). The same reading and changes as `nsf talk --learned|--set|--on|--off|--learning|--reset|--forget`. Start over and Forget ask first (type memory.forget).",
+      "controls": [
+        "h-talk",
+        "talkCard",
+        "talkStatus"
+      ],
+      "api": [
+        "GET /api/talk",
+        "POST /api/talk"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [
+        "memory-write",
+        "forget"
+      ],
+      "cli_only": false,
+      "target": {
+        "group": "System",
+        "mode": "control",
+        "route": "#privacy"
+      },
+      "kind": "destination",
+      "scripted": [
+        {
+          "role": "checkbox",
+          "name": "Talk with {agent}",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        },
+        {
+          "role": "checkbox",
+          "name": "Let {agent} learn how you like to be talked to",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Not right: {words}",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs",
+          "parts": [
+            "notRight: 'Not right'",
+            "`${W.notRight}: ${item.words}`"
+          ]
+        },
+        {
+          "role": "combobox",
+          "name": "{dimension}",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs",
+          "parts": [
+            "el('label', { for: id }, d.name)"
+          ]
+        },
+        {
+          "role": "button",
+          "name": "Start over",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Forget our conversations",
+          "in": "src/neuroscifi/presence/web/talk-card.mjs"
+        }
+      ],
+      "check": null,
+      "announces": [
+        {
+          "region": "talkStatus",
+          "in": "src/neuroscifi/console/web/index.html",
+          "match": "id=\"talkStatus\"",
+          "says": "the outcome of a change under “How we talk”: Working…, Saved., what was switched off or forgotten, or why it was not saved"
+        }
+      ]
+    },
+    {
       "id": "console.disclose.ask-anyway",
       "app": "console",
       "kind": "disclosure",
@@ -12902,7 +13067,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/presence/web/ask-state.mjs",
-        "line": 33,
+        "line": 35,
         "match": "chars: 2000"
       },
       "label": "Question length (console)",
@@ -12960,7 +13125,7 @@
         "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3355,
+        "line": 3356,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -13134,7 +13299,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3438,
+        "line": 3439,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13279,7 +13444,7 @@
         "view": "research",
         "section": "objectivecount",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 19,
+        "line": 20,
         "match": "MAX=300"
       },
       "label": "Question length (Pocket)",
@@ -13308,7 +13473,7 @@
         "view": "research",
         "section": "objectivecount",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 19,
+        "line": 20,
         "match": "MAX_BYTES=1024"
       },
       "label": "Question size in bytes (Pocket)",
@@ -13337,7 +13502,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 76,
+        "line": 77,
         "match": "SUBMISSIONS_PER_HOUR = 10"
       },
       "label": "Questions an hour",
@@ -13366,7 +13531,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 77,
+        "line": 78,
         "match": "REFUSALS_PER_HOUR = 20"
       },
       "label": "Refused questions an hour",
@@ -13453,7 +13618,7 @@
         "view": "research",
         "section": "researchlisthelp",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 25,
+        "line": 26,
         "match": "LIST_MS=10000"
       },
       "label": "How often the list updates",
@@ -13513,7 +13678,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 19,
+        "line": 20,
         "match": "MAX_SAVED_BYTES=64000"
       },
       "label": "Size of an answer saved offline",
@@ -13716,7 +13881,7 @@
         "view": "spark",
         "section": "handoff",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 1099,
+        "line": 1162,
         "match": "now+300"
       },
       "label": "How long a link code works",
@@ -13867,7 +14032,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2408,
+        "line": 2409,
         "match": "AUTO_POLL_MS = 15000"
       },
       "label": "Autonomy refreshes itself",
@@ -13896,7 +14061,7 @@
         "view": "research",
         "section": "taskList",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1576,
+        "line": 1577,
         "match": "POLL_MS = 2000"
       },
       "label": "Research refreshes while a task runs",
@@ -13925,7 +14090,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3522,
+        "line": 3523,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -14012,7 +14177,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 896,
+        "line": 906,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",
@@ -14070,7 +14235,7 @@
         "view": "research",
         "section": "researchoutbox",
         "file": "src/neuroscifi/pocket/web/outbox.mjs",
-        "line": 42,
+        "line": 44,
         "match": "Math.min(600"
       },
       "label": "Waiting questions are retried",

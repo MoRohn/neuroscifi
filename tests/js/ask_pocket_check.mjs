@@ -120,6 +120,7 @@ function pocket() {
   doc.body.append(holder);
   const calls = { submit: [], act: [], voice: 0, check: [], dictate: 0, cancel: 0 };
   let answer = () => ({ kind: 'task', task: { id: 'task-1' } });
+  let forgets = true;
   const box = P.mountPocketAsk(holder, {
     submit: async (body) => { calls.submit.push(body); return answer(body); },
     check: (body) => { calls.check.push(body); return /@/.test(body.objective) ? { kind: 'refused', kinds: ['email'] } : null; },
@@ -127,12 +128,14 @@ function pocket() {
     openVoice: () => { calls.voice += 1; },
     dictate: () => { calls.dictate += 1; },
     cancelDictation: () => { calls.cancel += 1; },
+    forgetTalk: async (turn) => { calls.forget = [...(calls.forget ?? []), turn]; return forgets; },
   });
   const $ = (id) => doc.getElementById(id);
   const line = () => $('researchmsg').textContent;
   const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); box.ask.sendForm.dispatch('submit'); await tick(); await tick(); };
   const press = (action) => all($('researchform')).find((n) => n.getAttribute('data-action') === action)?.dispatch('click');
-  return { doc, box, calls, $, line, send, press, later, timers, talk: globalThis.__talk, answer: (a) => { answer = a; } };
+  return { doc, box, calls, $, line, send, press, later, timers, talk: globalThis.__talk, answer: (a) => { answer = a; },
+    forgets: (v) => { forgets = v; } };
 }
 const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, created: 1, keep: 'week', outbox: { objective: 'q', state, note, spark, tries: 0 } });
 
@@ -540,4 +543,28 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   eq(p.box.saying('A'), false, 'T1: a message: it does not');
 }
 
+{
+  // RELATIONAL: a conversation reply on Pocket's line, as text with its label; "Look it up" sends the same words for
+  // research; "Forget this" forgets the exchange once the person agreed (research-ui.mjs asks), and says so
+  const p = pocket();
+  p.answer(() => ({ kind: 'talk', said: 'Evening. <b>Long</b> day?', turn: 'dt_9', look_up: null, asked: 'good evening' }));
+  await p.send('good evening');
+  eq(p.calls.submit, [{ objective: 'good evening' }], 'no kind and no route: conversation may answer');
+  eq(p.line(), 'Evening. <b>Long</b> day? · Conversation; nothing was looked up', 'the reply as text, with its label');
+  ok(!all(p.$('researchmsg')).some((n) => n.tagName === 'B'), 'no markup made of the reply');
+  p.answer(() => ({ kind: 'task', task: { id: 'task-2' } }));
+  p.press('look-up');
+  await tick(); await tick();
+  eq(p.calls.submit.at(-1), { objective: 'good evening', route: 'research' }, 'Look it up: the same words, for research');
+  p.answer(() => ({ kind: 'talk', said: 'Fine.', turn: 'dt_10', look_up: null, asked: 'hi' }));
+  await p.send('hi');
+  p.forgets(false);
+  p.press('forget-talk');
+  await tick(); await tick();
+  eq([p.calls.forget, p.line()], [['dt_10'], 'Fine. · Conversation; nothing was looked up'], 'not agreed: the reply stays');
+  p.forgets(true);
+  p.press('forget-talk');
+  await tick(); await tick();
+  eq([p.calls.forget, p.line()], [['dt_10', 'dt_10'], A.TEXT.talk.forgotten], 'agreed: forgotten, and said so');
+}
 console.log(`ask pocket check ok (${checks} checks)`);

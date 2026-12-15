@@ -324,6 +324,8 @@ KEYS_OWN = (
     "unfinished",
     "admitted",
     "refused",
+    "adopted",  # dialogue.consolidate: habits adopted and retired (dialogue/learn.py)
+    "retired",
     "mode",
     "file_bytes",
     "rows",

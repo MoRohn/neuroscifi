@@ -6,6 +6,7 @@
 //                                                      Pocket's research_submit and its outbox, research-ui.mjs:874-905)
 //   fromOutbox(entries, online, {...})                 Pocket's waiting questions (outbox.mjs rows)
 //   fromDraft(text, limits, {app})                     the field's text against the real limits
+// A conversation reply (RELATIONAL) is one submit outcome: fromSubmit({kind: 'talk', ...}).
 // Each returns a frozen view model; the same input always gives a deep-equal output. No next(), no record of a request,
 // no clock, no DOM, no network. Unknown or malformed input gives the honest "cannot tell" model, never a throw.
 //
@@ -22,7 +23,8 @@ export const TONES = Object.freeze(['normal', 'warn', 'danger']);
 // The actions the composer draws under its line (ask.mjs), and nothing else. 'accept' is the thread's own (LIVING S1):
 // an offered hand-off that surfaces by itself (Pocket).
 export const ACTIONS = Object.freeze(['open', 'cancel', 'resume', 'run-again', 'continue', 'web-on', 'edit', 'remove',
-  'send-now', 'accept', 'pick-up', 'choose', 'discard']);   // the last three: fromContinuity (V1 P-b, P-d)
+  'send-now', 'accept', 'pick-up', 'choose', 'discard',     // these three: fromContinuity (V1 P-b, P-d)
+  'look-up', 'forget-talk']);                               // a conversation reply's (RELATIONAL)
 // The thread (LIVING S1, owner decision LIVING-ANSWERS 3 and 4): at most this many page marks, then "+n"
 export const MARKS_MAX = 8;
 // The console's 2000 characters (webcortex MAX_OBJECTIVE) inside its 8192-byte body (console/server.py MAX_TEXT_BODY)
@@ -57,7 +59,7 @@ export const TEXT = Object.freeze({
   console: Object.freeze({
     label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel',
       resume: 'Resume from checkpoint', 'run-again': 'Run again as a new task', 'web-on': 'Turn on web access',
-      disclose: 'Send these details to search providers anyway' }),
+      disclose: 'Send these details to search providers anyway', 'look-up': 'Look it up', 'forget-talk': 'Forget this' }),
     // console.js TASK_LABELS and taskLabel
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
       synthesizing: 'Synthesizing', acting: 'Acting', completed: 'Completed', partial: 'Partial', failed: 'Failed',
@@ -110,7 +112,8 @@ export const TEXT = Object.freeze({
   }),
   pocket: Object.freeze({
     label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel research',
-      continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now', accept: 'Accept hand-off' }),
+      continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now', accept: 'Accept hand-off',
+      'look-up': 'Look it up', 'forget-talk': 'Forget this' }),
     // research-ui.mjs LABEL
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
       synthesizing: 'Synthesizing', acting: 'Acting', completed: 'Completed', partial: 'Partial', failed: 'Failed',
@@ -200,6 +203,15 @@ export const TEXT = Object.freeze({
     spent: '{searches} searches, {pages} pages so far', spentSearches: '{searches} searches so far', spentPages: '{pages} pages so far',
     limit: '{used} of {max} {what}', searches: 'searches', pages: 'pages', seconds: 'seconds',
     offered: '“{owner}” offers this research to this device.', another: 'Another device',
+  }),
+  // a conversation reply (RELATIONAL; dialogue/turn.py): the reply as plain text, then the label that nothing was
+  // looked up; "Look it up" sends the same words (or the question the reply offered) as research
+  talk: Object.freeze({
+    label: 'Conversation; nothing was looked up',
+    forgotten: 'Forgotten: that exchange and what was learned from it.',
+    forgetTitle: 'Forget this exchange?',
+    forgetText: 'What you said, the reply and what was learned from them are forgotten. This cannot be undone.',
+    forgetOk: 'Forget',
   }),
   // continuity (V1 P-b, P-d): fromContinuity and projectLine below
   continuity: Object.freeze({
@@ -513,6 +525,10 @@ function pocketLine(t, status, at, workerMissing) {
 //   {kind:'task', task}                       accepted: the task row (console), {id} or {id, replayed} (Pocket)
 //   {kind:'history', topic, ...}              answered from the stored record (console/server.py _web_submit)
 //   {kind:'clarify', clarify | text}          the server asks which subject a follow-up means
+//   {kind:'talk', said, look_up, turn, asked} conversation answered (dialogue/turn.py): `said` as plain text with the
+//                                             label; "Look it up" (the offered question, else `asked`, the words sent)
+//                                             and "Forget this" (the exchange `turn`)
+//   {kind:'forgotten'}                        that exchange was forgotten
 //   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent. The console's
 //                                             ask box adds `question` (the refused text is the page's own, ask.send:
 //                                             the line names it) or `edited: true` (the person changed the field while
@@ -551,6 +567,17 @@ function submitModel(o, app, workerMissing) {
     if (!question) return unknown('submit', TEXT.both.unknownSubmit);
     return say('drafted', question, { tone: 'warn' });
   }
+  if (kind === 'talk') {
+    // the whole reply (the server keeps at most 20000 characters), its control characters made spaces as clean()'s
+    const said = str(own(o, 'said')).replace(CONTROL, ' ').trim(), question = clean(own(o, 'look_up')) || clean(own(o, 'asked'));
+    const turn = own(o, 'turn');
+    if (!said) return unknown('submit', TEXT.both.unknownSubmit);
+    // quote: the reply is the model's own words, drawn as plain text (no `code` spans; ask.mjs write())
+    return say('completed', fill(TEXT.both.join, { a: said, b: TEXT.talk.label }), { word: '', accepted: true, quote: said,
+      primary: question ? act(app, 'look-up', { question }) : null,
+      secondary: typeof turn === 'string' && turn ? act(app, 'forget-talk', { turn }) : null });
+  }
+  if (kind === 'forgotten') return say('completed', TEXT.talk.forgotten, { word: '' });
   if (kind === 'refused') return refusal(own(o, 'kinds'), app, own(o, 'question'), own(o, 'edited') === true);
   if (kind === 'web-off') return webOff(app);
   if (kind === 'continuity') return fromContinuity(own(o, 'answer'), { app });

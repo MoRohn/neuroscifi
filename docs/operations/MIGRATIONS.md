@@ -2,7 +2,7 @@
 
 ## 1. How the instance database is versioned
 
-The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (38 with foresight's tables, 29 to 37 described below; 28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
+The instance database (one SQLite file per individual) stores its schema version in `PRAGMA user_version`. The software holds an append-only list of migrations in `src/neuroscifi/instance/schema.py`; the current schema version is the length of that list (39 with conversation's tables, 29 to 38 described below; 28 with the learning cycle's record; 27 with the tables of Sleep; 26 with a forward test's decided result kept while it waits, the close reason `applied` and the refusal of a replace over an MCS record; 25 with the forward test's pause bit, the index of the holds in force and the words of Correction 48; 24 with the actor of a profile revision and the new fixed words of the Metaplastic Cognitive System; 23 with its remaining tables; 22 with its first tables; 21 with OMNIMIND's form outcomes; 20 with its artifact store; 19 before it; 13 in 0.7.0).
 
 - **Forward only.** Opening an instance with `nsf` applies every pending migration in order, each in one transaction that also sets `user_version`. The version is read again under the write lock, so two processes opening an old file at once apply each migration once; a migration that fails is rolled back. There are no down-migrations. A released migration is never edited; changes arrive as a new migration.
 - **Newer than the software is refused.** If `user_version` is greater than the software's version, the command stops with "Instance schema N is newer than this software (M)" and changes nothing. Do not run older software on a database an upgrade has opened.
@@ -313,6 +313,17 @@ only), `foresight_versions` (candidate, shadow, adopted, superseded, rolled back
 resolve a record once, and delete the records naming a deleted task, episode or source, live and in a restore's
 replay. Foresight ships off (`foresight.mode` absent reads `off`). No existing row changes. The rules are in
 [docs/foresight/ARCHITECTURE.md](../foresight/ARCHITECTURE.md). A safety checkpoint is taken before it, as before 23 to 37.
+
+**Version 39 (conversation, RELATIONAL).** Four empty tables, IF NOT EXISTS throughout: `dialogue_turns` (one
+exchange: what a person said, the reply, the cues read; the person is `owner` or a Pocket family's digest),
+`dialogue_evidence` (what a message showed about how its person wants to be talked to: a fixed dimension word, a
+direction and a weight, or the person's own instruction of at most 300 characters), `dialogue_habits` (what
+consolidation learned, versioned: adopted or retired, fixed words and counts only) and `dialogue_forgotten`
+(payload-free ids of forgotten exchanges and learned items, so a restore or rewrite of an older archive removes them
+too). CHECKs hold every word to its fixed vocabulary and at most one adopted habit per person, dimension and
+situation; the trigger `dialogue_turns_voice_gone` deletes a voice session's exchanges and what was learned from them
+with the session. Exchanges expire after `keep_days` (the `dialogue` settings row, 180 by default); what was learned
+from them keeps its numbers. No existing row changes. A safety checkpoint is taken before it, as before 23 to 38.
 
 ## 2. Upgrade procedure
 

@@ -60,6 +60,7 @@ class Intent:
     arg: str | None = None
     instruction: str | None = None     # research only: what to do with the findings ("summarize their importance")
     fuzzy: bool = False                # matched by spelling similarity, not by the grammar (see FUZZY_MIN)
+    open: bool = False                 # research only: a question by its wording alone, without a research verb
 
 
 # The address ("NeuroSciFi, ..." or "NeuroSF, ..." and how speech recognition hears them: "New Roe Sci-Fi", "neuro
@@ -372,7 +373,7 @@ def _parse(text: str, status: bool) -> Intent:
         if not (original.rstrip().endswith("?") or _ASKS.match(norm)):
             return Intent("chatter")
         objective, instruction = _split_instruction(original)
-        return Intent("research", objective, instruction)
+        return Intent("research", objective, instruction, open=True)
     return Intent("unclear")
 
 

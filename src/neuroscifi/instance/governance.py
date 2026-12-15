@@ -791,7 +791,7 @@ def _drop_in_process_copies():
         pass
 
 
-def scrub_roots(db, roots, *, scoped=False):
+def scrub_roots(db, roots, *, scoped=False, now=None):
     """Replace forgotten roots in belief_revisions, pending, decisions, the Web Cortex text columns (task
     objectives, reports and checkpoints, events, source titles, flags and provider records, claims and their flags,
     claim-link details, knowledge and the titles of its source lists, hypotheses, feedback keys, predictions with their
@@ -803,7 +803,8 @@ def scrub_roots(db, roots, *, scoped=False):
     its own text (and its other claims') also in the spelling its identifiers give the root, wherever they are copied
     (_RegistryCopies, _registry_title, _registry_statement), a record id alike in every copy (_RecordIds); a value
     with a CHECK on its length is cut to it (_SCRUB_LIMITS). Delete their changepoints and links; delete the named
-    entities that are one of them and relabel those that contain one (_named_entities).
+    entities that are one of them and relabel those that contain one (_named_entities); delete every exchange of
+    conversation, and what was learned from it, that names one (dialogue.store.forget_naming, at `now`).
 
     Caller owns the transaction. roots: {root: (kind, digest)} with kind 'camera' or 'partner'. Returns the
     number of rows rewritten or deleted. Works on any migrated connection to an instance file (also a
@@ -932,6 +933,13 @@ def scrub_roots(db, roots, *, scoped=False):
             rewritten += _named_entities(db, chunk)
     if rewritten:
         _drop_in_process_copies()      # a knowledge statement may have held the forgotten name
+    # Conversation (schema 39) goes whole where it names the root: an exchange is not relabelled. A scoped camera
+    # leaves it (the bare name there may be the partner still held); a scoped partner takes it, as a person's name.
+    spoken = [root for root in names if not scoped or roots[root][0] == "partner"]
+    if spoken and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dialogue_turns'").fetchone():
+        import time
+        from ..dialogue import store as dialogue      # lazy: the instance does not depend on dialogue at import time
+        rewritten += dialogue.forget_naming(db, spoken, time.time() if now is None else now)
     return rewritten
 
 
@@ -1081,7 +1089,8 @@ def _forget_roots(db, rows, now):
                    [(digest, kind, now) for kind, digest in roots.values()])
     db.executemany("INSERT OR IGNORE INTO forgotten_scopes(digest,kind,forgotten_at) VALUES(?,?,?)",
                    [(digest, kind, now) for part in scopes.values() for kind, digest in part.values()])
-    scrubbed = scrub_roots(db, roots) + sum(scrub_roots(db, part, scoped=True) for part in scopes.values() if part)
+    scrubbed = scrub_roots(db, roots, now=now) + sum(scrub_roots(db, part, scoped=True, now=now)
+                                                     for part in scopes.values() if part)
     forms = naming_forms(roots) + [f for part in scopes.values() for f in naming_forms(part, scoped=True)]
     if roots or any(scopes.values()):
         # The files beside the individual (schedule_cleanup): the search daemon's log may hold a query made with the

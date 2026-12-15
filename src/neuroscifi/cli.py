@@ -27,6 +27,7 @@ COMMAND_MODULES = [
     "neuroscifi.learning.cli",
     "neuroscifi.nervous.cli",
     "neuroscifi.machine.cli",
+    "neuroscifi.dialogue.cli",
 ]
 
 

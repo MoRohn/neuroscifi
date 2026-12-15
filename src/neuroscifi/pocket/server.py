@@ -56,9 +56,9 @@ BODY_LIMIT = 512
 # A 300-character question in a non-Latin script needs up to 3 bytes a character; research_submit alone may send
 # 1 KiB (README: deviation from the 512-byte cap of every other route).
 RESEARCH_BODY_LIMIT = 1024
-# The outbox's request key (`,"request":"<UUID>"`, 49 bytes) rides on top of the question's 1 KiB, so a question that
-# fits the page's counter (research-ui.mjs) always fits with its key.
-SUBMIT_BODY_LIMIT = RESEARCH_BODY_LIMIT + 64
+# The outbox's request key (`,"request":"<UUID>"`, 49 bytes) and "Look it up"'s `,"route":"research"` (19 bytes) ride
+# on top of the question's 1 KiB, so a question that fits the page's counter (research-ui.mjs) always fits with both.
+SUBMIT_BODY_LIMIT = RESEARCH_BODY_LIMIT + 96
 INVITATION_SECONDS = 300
 INVITATION_FORMAT = re.compile(r"[A-Za-z0-9_-]{32}\n?")
 ROUTES = {"pair","save","forget","state","unpair","episode","episodes","forget_episode","link","mute","unmute"}
@@ -66,7 +66,8 @@ ROUTES = {"pair","save","forget","state","unpair","episode","episodes","forget_e
 RESEARCH = {"research_submit","research_list","research_get","research_cancel","research_resume",   # V1 P-b
             "research_evidence","research_continue","research_session",   # 0.7.0: pocket/research_routes.py
             "node_enrol",                                                  # attested node enrolment (ADR-042 draft)
-            "self_status"}                                                 # family-scoped self-description (ADR-053)
+            "self_status",                                                 # family-scoped self-description (ADR-053)
+            "talk_state", "talk_change"}                                   # How we talk (RELATIONAL, dialogue/cli.py)
 PUSH = "push"   # Web Push opt-in (ADR-040, pocket/push.py): exists only with research on and --push-key
 NONCE = re.compile(r"[A-Za-z0-9_-]{16,64}")   # X-NSF-Nonce: binds the Spark's signed reply to this request
 # An omitted mode lets the Spark assess one from the question, as the console does.
@@ -78,6 +79,8 @@ REFUSALS_PER_HOUR = 20      # questions the private-data screen refused, per fam
                             # individual under the submit lock); counted apart, so they never spend the task allowance
 ANSWERS_PER_HOUR = 30       # answers that queued nothing (a resume card, one question back: V1 K4), per family and
                             # hour; counted apart as the refusals, so a read is limited without spending the ten (v1 F1)
+TALKS_PER_HOUR = 60         # conversation replies (dialogue/turn.py) per family and hour, counted apart: a reply is a model
+                            # call, made outside the submit lock (Store.converse); past it a question takes research's path
 # Pocket's outbox (research-ui.mjs, outbox.mjs): a question written while the Spark is out of reach waits on the
 # device for up to OUTBOX_DAYS and is sent with a `request` key (a UUID v4 made on the device). A request key the
 # family already used is answered with that task (200, replayed) and counts nothing again, so a retry after a lost
@@ -134,6 +137,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS submissions(family TEXT NOT NULL, at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS refusals(family TEXT NOT NULL, at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS answers(family TEXT NOT NULL, at REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS talks(family TEXT NOT NULL, at REAL NOT NULL);
                 -- Outbox request keys (OUTBOX_DAYS): which task a family's request key queued; no question text.
                 CREATE TABLE IF NOT EXISTS outbox_requests(family TEXT NOT NULL, request TEXT NOT NULL,
                   task TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY(family, request));
@@ -266,6 +270,30 @@ class Store:
                                (family, request, result["id"], now))
             return result
 
+    def converse(self, family, talk, request=None):
+        """`talk()` (a conversation reply, dialogue/turn.py answer) unless the family had TALKS_PER_HOUR replies in the
+        last hour, or its outbox `request` key already queued a task (then None: admit replays that task). The place is
+        taken under the lock and `talk` runs outside it, so a model call never holds up another device's question; a
+        place `talk` did not use (no reply: research takes the question, or a replayed one) is given back."""
+        with _RATE_LOCK:
+            now = self.clock()
+            with closing(connect(self.path)) as db, db:
+                if request is not None and db.execute("SELECT 1 FROM outbox_requests WHERE family=? AND request=?",
+                                                      (family, request)).fetchone():
+                    return None
+                if db.execute("SELECT count(*) FROM talks WHERE family=? AND at>?",
+                              (family, now - 3600)).fetchone()[0] >= TALKS_PER_HOUR:
+                    return None
+                place = db.execute("INSERT INTO talks VALUES(?,?)", (family, now)).lastrowid
+        result = None
+        try:
+            result = talk()
+            return result
+        finally:
+            if not (isinstance(result, dict) and result.get("kind") == "talk" and not result.get("replayed")):
+                with closing(connect(self.path)) as db, db:
+                    db.execute("DELETE FROM talks WHERE rowid=?", (place,))
+
     def remember_request(self, family, request, task):
         """Record that `request` of `family` queued `task` (a task found by its key in the individual)."""
         with closing(connect(self.path)) as db, db:
@@ -316,6 +344,21 @@ class Store:
             row = db.execute("SELECT label FROM devices WHERE key=?", (fingerprint(token),)).fetchone()
         return row[0] if row else ""
 
+    def label_family(self, label):
+        """The pairing family of the device called `label`, or None."""
+        with closing(connect(self.path)) as db:
+            row = db.execute("SELECT m.family FROM members m JOIN devices d ON d.key=m.device WHERE d.label=?",
+                             (label,)).fetchone()
+        return row[0] if row else None
+
+    def left(self, family):
+        """Whether no device of `family` is paired any more; its count of conversation replies then goes too."""
+        with closing(connect(self.path)) as db, db:
+            if db.execute("SELECT 1 FROM members WHERE family=?", (family,)).fetchone():
+                return False
+            db.execute("DELETE FROM talks WHERE family=?", (family,))
+        return True
+
     def family(self, token):
         """The pairing family fingerprint of a live credential (PermissionError when unknown or revoked)."""
         with closing(connect(self.path)) as db:
@@ -333,6 +376,7 @@ class Store:
         db.execute("DELETE FROM submissions WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
         db.execute("DELETE FROM refusals WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
         db.execute("DELETE FROM answers WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
+        db.execute("DELETE FROM talks WHERE at<=? OR family NOT IN (SELECT family FROM members)", (now - 3600,))
         db.execute("DELETE FROM outbox_requests WHERE at<=? OR family NOT IN (SELECT family FROM members)",
                    (now - REQUEST_DAYS * DAY,))
         db.execute("DELETE FROM own_families WHERE family NOT IN (SELECT family FROM members)")
@@ -801,6 +845,40 @@ def forgotten_task(db, task_id):
     return db.execute("SELECT 1 FROM web_forgotten WHERE kind='task' AND digest=?", (digest,)).fetchone() is not None
 
 
+def talk_person(digest, follows):
+    """Who a Pocket device talks as (dialogue/store.py): the owner on the owner's own devices (V1 P-e), else its family."""
+    from ..dialogue import store as dstore
+    return dstore.OWNER if follows else digest
+
+
+def talked_reply(db, digest, follows, objective, tag):
+    """Conversation's answer to a question sent without a kind (dialogue/turn.py answer), or None: research as before.
+    `tag` (request_tag) makes a retry of the same outbox key the same reply, without a second model call."""
+    from ..dialogue import turn
+    return turn.answer(db, objective, time.time(), person=talk_person(digest, follows),
+                       surface="pocket", request=tag)
+
+
+def forget_family(instance_db, family) -> bool:
+    """A family no device speaks for any more (unpaired or erased): what it said in conversation, what was learned
+    from it and its own conversation switches go from the individual (dialogue/store.py forget_turns,
+    dialogue/config.py forget_person). True when it had said anything."""
+    if not instance_db or not Path(instance_db).is_file():
+        return False
+    from ..dialogue import config as dconfig, store as dstore
+    from ..instance import store as individual
+    from ..webcortex import state
+    with closing(individual.connect(instance_db)) as db:
+        digest = state.family_digest(db, family)
+        said = db.execute("SELECT 1 FROM dialogue_turns WHERE person=? UNION ALL SELECT 1 FROM dialogue_evidence "
+                          "WHERE person=? LIMIT 1", (digest, digest)).fetchone() is not None
+        if said:
+            dstore.forget_turns(db, digest, time.time())
+        with individual.write(db):
+            dconfig.forget_person(db, digest)
+    return said
+
+
 def research(server, token, route, data, raw=b"", headers=None):
     """Family-scoped research actions (ADR-028). Pocket queues and reads; the Spark's worker runs the task.
     `raw` and `headers` are the request's body bytes and headers, for a node's signature (ADR-042 draft)."""
@@ -821,14 +899,26 @@ def research(server, token, route, data, raw=b"", headers=None):
                 return refused
             if route == "research_submit":
                 objective, mode = data.get("objective"), data.get("mode")
-                if not {"objective"} <= set(data) <= {"objective", "mode", "request"}:
+                if not {"objective"} <= set(data) <= {"objective", "mode", "request", "route"}:
                     raise ValueError()
-                if "mode" in data and mode not in RESEARCH_MODES:
+                if "mode" in data and mode not in RESEARCH_MODES or data.get("route", "research") != "research":
                     raise ValueError()
                 if not isinstance(objective, str) or not objective.strip() or len(objective) > MAX_OBJECTIVE:
                     raise ValueError()
                 request = event_id(data["request"]) if "request" in data else None
                 tag = None if request is None else request_tag(digest, request)
+                if "mode" not in data and "route" not in data:     # RELATIONAL: conversation first (talked_reply)
+                    from ..dialogue import store as dstore
+
+                    def reply():
+                        return talked_reply(db, digest, follows, objective, tag)
+                    # a retry of a key conversation answered is that reply again: no model call, nothing counted
+                    answered = tag is not None and dstore.by_request(db, talk_person(digest, follows), tag)
+                    talked = reply() if answered else server.store.converse(family, reply, request=request)
+                    if talked is not None and talked["kind"] == "talk":
+                        return 200, talked
+                    if talked is not None:     # "yes" to the look-up the last reply offered: researched as offered
+                        objective = talked["objective"]
 
                 def replay(known):
                     """A key this family's Pocket record says queued `known`: that task (200, replayed); 410 only
@@ -868,6 +958,14 @@ def research(server, token, route, data, raw=b"", headers=None):
                 if task.get("replayed"):      # found inside the individual's transaction (another process queued it)
                     return 200, {"id": task["id"], "replayed": True}
                 return 201, {"id": task["id"]}
+            if route in ("talk_state", "talk_change"):      # How we talk, for the person this device talks as
+                from ..dialogue import cli as talk
+                person = talk_person(digest, follows)
+                if route == "talk_state":
+                    if data:
+                        raise ValueError()
+                    return 200, talk.view(db, person, time.time())
+                return 200, talk.change(db, person, data, time.time())
             if route == "self_status":   # what the individual is doing, in this family's scope (ADR-053)
                 if data:
                     raise ValueError()
@@ -1107,7 +1205,10 @@ class Handler(BaseHTTPRequestHandler):
             if route == "presence":  # family-scoped presence state (presence/routes.py)
                 from ..presence.routes import pocket_state
                 return self.reply(*pocket_state(self.server, auth[7:], data))
+            leaving = self.server.store.family(auth[7:]) if route == "unpair" else None
             status, payload = self.server.store.action(auth[7:], route, data)
+            if leaving is not None and status == 200 and self.server.store.left(leaving):
+                forget_family(getattr(self.server, "instance_db", None), leaving)   # its conversation goes with it
             if route == "state" and status == 200 and research_on(self.server):
                 payload["research"] = True  # lets the page show its Research panel without probing a 404
                 if getattr(self.server, "push", None) is not None:
@@ -1618,7 +1719,10 @@ def main(argv=None, *, started=None):
     store = Store(a.db)
     store.sweep()
     if a.erase_pairing:
+        leaving = store.label_family(a.erase_pairing)
         print(f"Erased pairings: {store.erase(a.erase_pairing, family=a.family)}")
+        if leaving is not None and store.left(leaving) and forget_family(a.instance_db, leaving):
+            print("What that family said in conversation, and what was learned from it, is forgotten too.")
         return
     if a.own or a.not_own:
         label = a.own or a.not_own

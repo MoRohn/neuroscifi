@@ -1036,7 +1036,7 @@ class VoiceHub:
                 with self.db() as db, activity.track("interpreting", subsystem="voice", purpose="voice request",
                                                      priority="communication"):
                     ctx = tx.session(db, s.id)["context"]
-                    reply = self.bridge.handle(db, s.principal, ctx, text, pending)
+                    reply = self.bridge.handle(db, s.principal, ctx, text, pending, session=s.id)
             except Exception as exc:   # the owner hears that something failed, never silence
                 reply = vbridge.Reply("error", speech=["Sorry, something went wrong handling that."],
                                       text=f"Error: {type(exc).__name__}")

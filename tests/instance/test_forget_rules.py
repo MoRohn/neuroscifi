@@ -157,6 +157,8 @@ def test_the_gaps_are_exactly_these():
                                                ("individual", "web_predictions"), ("individual", "web_claim_links"),
                                                ("files", "<stem>.checkpoints/checkpoint-*.nsfa")),
         "archives_outside_the_registry": (("files", "<stem>.checkpoints/checkpoint-*.nsfa"),),     # MCS lane 1-A
+        "conversation_of_an_unpaired_family": (("individual", "dialogue_turns"), ("individual", "dialogue_evidence"),
+                                               ("individual", "dialogue_habits")),                 # RELATIONAL
     }
     ruled = {**forget_rules.RULES, "files": forget_rules.FILES}
     named = {pair for gap in forget_rules.GAPS.values() for pair in gap.tables}

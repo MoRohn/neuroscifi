@@ -410,7 +410,9 @@ def _web_status(c, p, q, b):
     """The Research view's status. `actions`: whether the console may ask for an action task now
     (orchestrator.actions_open for origin console: a live grant, the action settings readable and not halted); the ask
     box then sends a question with web access off too, and the server takes it only when it is an action (owner
-    decision D-N7)."""
+    decision D-N7). `talk`: whether conversation can answer here (dialogue/turn.py available); the ask box then sends
+    with web access off too, and only a question for research meets web access's own refusal."""
+    from ..dialogue import turn
     from ..webcortex import curiosity, orchestrator, services
     cfg = wstate.get_config(c.db)
     counts = dict(c.db.execute("SELECT status, count(*) FROM web_tasks GROUP BY status").fetchall())
@@ -431,6 +433,7 @@ def _web_status(c, p, q, b):
             "worker": _worker_view(c, worker),
             "modes": list(MODES), "memory": wstate.counts(c.db),
             "actions": orchestrator.actions_open(c.db, c.now, origin="console"),
+            "talk": turn.available(c.db),
             "problems": wstate.setting_problems(c.db)}          # review3b N8: damaged saved settings, as the CLI
 
 
@@ -534,7 +537,8 @@ def _web_submit(c, p, q, b):
     - "clarify": a follow-up ("Is that version secure?") with no earlier question in this console session to take
       its subject from (`previous`, the session's last question, kept by the page only) (T1-10);
     - "refused": the privacy screen found private data; nothing was sent anywhere (a normal outcome, not an HTTP
-      error: T1-20).
+      error: T1-20);
+    - "talk": conversation answered it (_talked, dialogue/turn.py): nothing was looked up and nothing was queued.
     A follow-up resolved from `previous` queues the rewritten question and says so in `resolved_followup`."""
     from ..webcortex import evolution, intent, orchestrator
     _fields(b, ("objective",), ("mode", "authorization", "previous", "route"))
@@ -550,12 +554,17 @@ def _web_submit(c, p, q, b):
         row = c.db.execute("SELECT objective FROM web_tasks WHERE id=?", (last,)).fetchone() if last else None
         previous = row[0] if row else None
     if isinstance(objective, str) and objective.strip() and not intent.resume_intent(projects.parse(objective)["rest"]):
-        topic = intent.history_topic(objective)
+        talked = _talked(c, b, objective)
+        if talked is not None and talked["kind"] == "talk":
+            return talked
+        if talked is not None:          # "yes" to the look-up the last reply offered: researched as it was offered
+            objective = talked["objective"]
+        topic = None if talked else intent.history_topic(objective)
         if topic and mode in (None, "auto") and b.get("route") is None:
             return {"kind": "history", "objective": " ".join(objective.split()), "topic": topic,
                     "history": evolution.changes(c.db, topic, c.now),
                     "research": {"objective": " ".join(objective.split()), "route": "research"}}
-        follow = intent.followup(objective, previous)
+        follow = None if talked else intent.followup(objective, previous)
         if follow and "clarify" in follow:
             return {"kind": "clarify", "objective": " ".join(objective.split()), "clarify": follow["clarify"],
                     "anaphor": follow["anaphor"]}
@@ -576,6 +585,37 @@ def _web_submit(c, p, q, b):
         task = task | {"resolved_followup": {k: resolved[k] for k in ("question", "subject", "anaphor",
                                                                       "previous")}}
     return task | {"active_project": projects.surface(c.db, "console")["project"]}     # V1 K3: shown beside the line
+
+
+def _talked(c, b, objective):
+    """Conversation (dialogue/turn.py answer) for a message sent as the automatic choice: {"kind": "talk", ...}, or
+    {"kind": "look_up", "objective"} (the person said yes to the look-up the last reply offered), or None: the research
+    path as before. Never for a message with an explicit kind, `route` research or an authorization, a project prefix,
+    or an action while the console may ask for one (nervous.intake.offer: a granted place it names)."""
+    if b.get("mode") not in (None, "auto") or b.get("route") is not None or b.get("authorization") is not None:
+        return None
+    from ..webcortex import projects
+    if projects.parse(objective)["named"]:
+        return None
+    from ..nervous import intake
+    places = intake.offer(c.db, "console", None, c.now)
+    if places and intake.act_cue(" ".join(objective.split()), places):
+        return None
+    from ..dialogue import turn
+    return turn.answer(c.db, objective, c.now, surface="console")
+
+
+def _talk(c, p, q, b):
+    """How we talk (dialogue/cli.py view): the owner's conversation switches, what was learned and the choices."""
+    from ..dialogue import cli as talk, store as dstore
+    _query(q, ())
+    return talk.view(c.db, dstore.OWNER, c.now)
+
+
+def _talk_set(c, p, q, b):
+    """One change to how we talk (dialogue/cli.py change): a switch, a choice, "Not right", Start over or a forget."""
+    from ..dialogue import cli as talk, store as dstore
+    return talk.change(c.db, dstore.OWNER, b, c.now)
 
 
 def _web_resume_offer(c, p, q, b):
@@ -868,6 +908,8 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "observe", _observe),
     ("GET", "pending", _pending),
     ("POST", r"pending/(\d+)/resolve", _resolve),
+    ("GET", "talk", _talk),
+    ("POST", "talk", _talk_set),
     ("GET", "approvals", _approvals),
     ("POST", "approvals", _approvals_set),
     ("POST", "forget", _forget),

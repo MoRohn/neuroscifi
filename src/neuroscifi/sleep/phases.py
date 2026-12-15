@@ -33,6 +33,13 @@ The plan (phase, step word, kind):
                                         within FORESIGHT_SECONDS and learn.PASS_RECORDS records; the skill exceptions
                                         of skills no longer usable go; nothing is adopted. The probe: a version made
                                         since the cycle opened (learn.sleep_probe)
+                 dialogue.consolidate   only while the individual holds conversation (RELATIONAL; one that never
+                   (safe)               talked has the plan it had): what was said and has outlived keep_days goes
+                                        (dialogue/store.py expire), and, with no answer model set up, the slow
+                                        learning pass (dialogue/learn.py consolidate); with one, the habits wait for
+                                        the worker's idle pass, which tests them by replay (Sleep makes no model
+                                        call); within DIALOGUE_SECONDS, ended between people as soon as the owner's
+                                        activity or a cancel is seen; safe to run twice
   C discover     gate (pure)            web access on, a fresh worker heartbeat (`no_worker`), the growth bound
                  recheck.1-3 (probed)   only while the owner's idle_recheck is on: recheck.select (the owner's
                                         recheck_order) and recheck.submit(request=ctx.tag), each sized to what the
@@ -124,6 +131,7 @@ DEFICIENCIES = (
 UNAVAILABLE = (OSError, ConnectionError, TimeoutError)
 MAX_REFS = report.MAX_REFS
 FORESIGHT_SECONDS = 120.0  # foresight.consolidate's time (a probed step, well inside the lease's 600 s)
+DIALOGUE_SECONDS = 120.0  # dialogue.consolidate's time (a safe step, well inside the lease's 600 s)
 
 
 class _Forgotten(Exception):
@@ -1277,6 +1285,35 @@ def _foresight_probe(ctx) -> dict | None:
     return foresight_learn.sleep_probe(ctx.db, ctx.cycle["opened_at"])
 
 
+def _dialogue_held(db) -> bool:
+    """`when` of dialogue.consolidate (RELATIONAL): the individual holds something said in conversation or learned
+    from it."""
+    return db.execute("SELECT 1 FROM dialogue_turns UNION ALL SELECT 1 FROM dialogue_evidence LIMIT 1").fetchone() \
+        is not None
+
+
+def _dialogue(ctx) -> dict:
+    """dialogue.consolidate: the expiry of what was said, and the slow learning pass when no answer model is set up
+    (with one, the worker's idle pass replays the candidates; Sleep makes no model call). Ended between people as soon
+    as the owner's activity (foreground.active) or a cancel of the cycle is seen, or DIALOGUE_SECONDS pass."""
+    from ..dialogue import config as dialogue_config, learn as dialogue_learn, store as dialogue_store
+    from ..inference import config as inference_config
+    from . import foreground
+
+    model = inference_config.get_config(ctx.db)
+    if model.configured and model.reasoning:
+        return {"expired": dialogue_store.expire(ctx.db, ctx.now, dialogue_config.get(ctx.db)["keep_days"])}
+    deadline = time.monotonic() + DIALOGUE_SECONDS
+
+    def stop() -> bool:
+        if time.monotonic() >= deadline:
+            return True
+        asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+
+    return dialogue_learn.consolidate(ctx.db, ctx.now, gateway=None, stop=stop)
+
+
 def _policies(ctx) -> dict:
     """Phase E's shipped verdicts and the neutral improvement line, read at closing (pure, cheap, no task), so they
     are in every wake report, a window that ends during harvest included (S1C_REVIEW L3)."""
@@ -1498,6 +1535,8 @@ register(Step("validate", "nervous.regulate", "own", _nervous, when=_nervous_act
 # PREDICTIVE: foresight's consolidation, in the plan only while the foresight mode is not off (absent reads off)
 register(Step("consolidate", "foresight.consolidate", "probed", _foresight, probe=_foresight_probe, local=False,
               when=_foresight_on))
+# RELATIONAL: conversation's expiry and slow pass, in the plan only while the individual holds conversation
+register(Step("consolidate", "dialogue.consolidate", "safe", _dialogue, local=False, when=_dialogue_held))
 register(Step("close", "outcomes", "own", _outcomes))
 register(Step("close", "validate.records", "pure", _validate_records))
 register(Step("close", "validate.mcs", "pure", _validate_mcs, local=False))

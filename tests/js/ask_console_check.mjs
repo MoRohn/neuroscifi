@@ -464,4 +464,37 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq([c.box.saying('A'), c.box.saying('B')], [false, true], 'T1: another task opened: it speaks for that one');
 }
 
+{
+  // RELATIONAL: a conversation reply is said in the answer place as text, with its label; nothing is followed. "Look it
+  // up" asks the same question for research; "Forget this" asks first, then forgets the exchange. With web access off
+  // and conversation able to answer (status.talk), the message is sent
+  const TALKED = { kind: 'talk', said: 'Evening. <b>Long</b> `day`?', label: 'Conversation; nothing was looked up', turn: 'dt_1', look_up: null };
+  const c = console_({ status: { config: { enabled: false }, talk: true }, post: TALKED });
+  await c.send('good evening');
+  eq([posts(c), c.calls.webOff, c.box.following(), c.calls.accepted.length], [[{ objective: 'good evening', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?' }], 0, null, 0],
+    'sent with web access off; nothing to follow');
+  eq(c.$('askStatus').textContent, 'Evening. <b>Long</b> `day`? · Conversation; nothing was looked up', 'the reply as text, with its label');
+  ok(!all(c.$('askStatus')).some((n) => n.tagName === 'B' || n.tagName === 'CODE'), 'no markup and no code span made of the reply');
+  const action = (name) => all(c.bar).find((n) => n.getAttribute('data-action') === name);
+  eq([action('look-up').textContent, action('forget-talk').textContent, action('forget-talk').getAttribute('data-turn')], ['Look it up', 'Forget this', 'dt_1'],
+    'Look it up and Forget this, quiet beside it');
+  c.answers.post = row();
+  c.answers.status = { config: { enabled: true }, talk: true };
+  action('look-up').dispatch('click');
+  await tick(); await tick(); await tick();
+  eq(posts(c).at(-1), { objective: 'good evening', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?', route: 'research' }, 'Look it up: the same words, for research');
+  const d = console_({ status: { config: { enabled: true }, talk: true }, post: { ...TALKED, look_up: 'age of the bridge' } });
+  await d.send('wonder how old that bridge is');
+  d.answers.post = row();
+  all(d.bar).find((n) => n.getAttribute('data-action') === 'look-up').dispatch('click');
+  await tick(); await tick(); await tick();
+  eq(posts(d).at(-1).objective, 'age of the bridge', 'an offered question is the one looked up');
+  const f = console_({ status: { config: { enabled: true }, talk: true }, post: TALKED });
+  await f.send('good evening');
+  all(f.bar).find((n) => n.getAttribute('data-action') === 'forget-talk').dispatch('click');
+  await tick(); await tick(); await tick();
+  eq(f.calls.confirm, [[A.TEXT.talk.forgetTitle, A.TEXT.talk.forgetText, A.TEXT.talk.forgetOk]], 'Forget this asks first');
+  eq(f.calls.api.at(-1), ['POST', '/api/talk', { forget: 'dt_1' }], 'then forgets that exchange');
+  eq(f.$('askStatus').textContent, A.TEXT.talk.forgotten, 'and says so');
+}
 console.log(`ask console check ok (${checks} checks)`);
