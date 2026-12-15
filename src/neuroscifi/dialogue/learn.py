@@ -236,6 +236,17 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
     return out
 
 
+def asleep(db, now, *, stop=None) -> dict:
+    """Sleep's share of the slow pass: with an answer model set up only the expiry, because the habits then wait for the
+    worker's idle pass, which tests them by replay; with none, the whole pass. Sleep itself never calls a model."""
+    from ..inference import config as iconfig
+    from . import config
+    model = iconfig.get_config(db)
+    if model.configured and model.reasoning:
+        return {"expired": store.expire(db, now, config.get(db)["keep_days"])}
+    return consolidate(db, now, gateway=None, stop=stop)
+
+
 def health(db, person, now, *, days=14) -> dict:
     """How conversation has been going, for the person and for Neuro's own view of itself: counts over the last `days` and the
     same before, so a drift shows. Counts of trouble, never of engagement."""
@@ -249,4 +260,4 @@ def health(db, person, now, *, days=14) -> dict:
     return {"now": span(now - days * 86400, now + 1), "before": span(now - 2 * days * 86400, now - days * 86400)}
 
 
-__all__ = ["COUNTER", "EVERY", "candidates", "consolidate", "due", "health", "observe", "recheck", "replay"]
+__all__ = ["COUNTER", "EVERY", "asleep", "candidates", "consolidate", "due", "health", "observe", "recheck", "replay"]

@@ -231,6 +231,8 @@ SITES = {
         (1, "request", "waiting, bounded, for a task the caller queued"),
     ("neuroscifi.webcortex.search:ProviderRegistry.search", "executor"):
         (1, "request", "querying the search providers of one query in parallel"),
+    ("neuroscifi.dialogue.turn:_again", "executor"):
+        (1, "request", "three fresh drafts of one conversation reply, drawn side by side and joined before it is returned"),
     ("neuroscifi.webcortex.deps:check", "executor"):
         (1, "request", "one research task's dependency check (or `nsf web deps`), its packages in parallel"),
     # ---- owner: started by an owner's command ---------------------------------------------------------------------

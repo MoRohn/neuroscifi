@@ -574,6 +574,7 @@ class Bridge:
             spoken(re.split(r"(?<=[.!?])\s+", said)) + ["The rest is on screen."]
         reply = Reply("talk", speech=speech, text=out["said"], source="model", label=out["label"])
         reply.record["turn"] = out["turn"]
+        reply.about.append(("talk", out["turn"]))     # a forget of the exchange also leaves the open session (hub._prune)
         return reply
 
     def _research(self, db, principal, ctx, objective):

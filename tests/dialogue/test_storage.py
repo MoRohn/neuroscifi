@@ -285,6 +285,17 @@ def test_a_restore_of_an_older_archive_brings_back_nothing_forgotten_withdrawn_o
         assert a[0][0] not in ids(copy, "dialogue_turns") and a[0][2] not in ids(copy, "dialogue_evidence")
 
 
+def test_a_restore_brings_back_nothing_that_had_expired(individual, tmp_path):
+    db, path = individual
+    old, recent = turn(db, at=T0)[0], turn(db, at=T0 + 100 * DAY)[0]
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 101 * DAY)
+    now = T0 + 200 * DAY
+    assert store.expire(db, now, config.get(db)["keep_days"]) == 1
+    checkpoints.restore(db, archive["id"], tmp_path / "copy.sqlite", now)
+    with closing(sqlite3.connect(tmp_path / "copy.sqlite")) as copy:
+        assert ids(copy, "dialogue_turns") == ids(db, "dialogue_turns") == {recent} and old != recent
+
+
 def test_the_conversation_settings_are_carried_as_they_stand_so_a_restore_never_switches_talking_back_on(
         individual, tmp_path):
     db, path = individual

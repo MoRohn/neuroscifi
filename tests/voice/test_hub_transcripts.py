@@ -527,7 +527,7 @@ def test_reply_threads_are_bounded_with_a_busy_answer(hub, monkeypatch):
     s = start(hub)
     gate = threading.Event()
     real = hub.bridge.handle
-    monkeypatch.setattr(hub.bridge, "handle", lambda *a: (gate.wait(5), real(*a))[1])
+    monkeypatch.setattr(hub.bridge, "handle", lambda *a, **kw: (gate.wait(5), real(*a, **kw))[1])
     try:
         for i in range(vhub.MAX_REPLY_WORKERS):
             hub.text(s, OWNER, f"help {i}")

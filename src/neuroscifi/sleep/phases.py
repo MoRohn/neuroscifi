@@ -1296,13 +1296,9 @@ def _dialogue(ctx) -> dict:
     """dialogue.consolidate: the expiry of what was said, and the slow learning pass when no answer model is set up
     (with one, the worker's idle pass replays the candidates; Sleep makes no model call). Ended between people as soon
     as the owner's activity (foreground.active) or a cancel of the cycle is seen, or DIALOGUE_SECONDS pass."""
-    from ..dialogue import config as dialogue_config, learn as dialogue_learn, store as dialogue_store
-    from ..inference import config as inference_config
+    from ..dialogue import learn as dialogue_learn
     from . import foreground
 
-    model = inference_config.get_config(ctx.db)
-    if model.configured and model.reasoning:
-        return {"expired": dialogue_store.expire(ctx.db, ctx.now, dialogue_config.get(ctx.db)["keep_days"])}
     deadline = time.monotonic() + DIALOGUE_SECONDS
 
     def stop() -> bool:
@@ -1311,7 +1307,7 @@ def _dialogue(ctx) -> dict:
         asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
         return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
 
-    return dialogue_learn.consolidate(ctx.db, ctx.now, gateway=None, stop=stop)
+    return dialogue_learn.asleep(ctx.db, ctx.now, stop=stop)
 
 
 def _policies(ctx) -> dict:

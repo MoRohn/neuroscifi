@@ -1379,7 +1379,7 @@ def _replay(copy, forgets, now):
     foresight_carried = _foresight_store().carry(forgets.get("foresight") if forgets else None, copy)
     # And conversation's forgets, withdrawals and retirements (schema 39; a replayed voice forget's trigger and the
     # partner scrub above took what they reach).
-    dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy)
+    dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy, now)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")

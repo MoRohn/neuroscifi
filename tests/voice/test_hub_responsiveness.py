@@ -49,7 +49,7 @@ class GatedBridge:
     def __init__(self):
         self.gates, self.started = {}, {}
 
-    def handle(self, db, principal, ctx, text, pending=None):
+    def handle(self, db, principal, ctx, text, pending=None, session=None):
         self.started.setdefault(text, threading.Event()).set()
         self.gates.setdefault(text, threading.Event()).wait(10)
         if text == "stop":

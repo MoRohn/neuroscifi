@@ -243,9 +243,10 @@ _NERVOUS_SCHEMA_31 = "tests/nervous/test_nervous_schema_31.py::"
 _NERVOUS_SCHEMA_32 = "tests/nervous/test_nervous_schema_32.py::"
 _FORESIGHT_STORE = "tests/foresight/test_foresight_store.py::"
 _DIALOGUE = "tests/dialogue/test_storage.py::"
-_DIALOGUE_LEARN = "tests/dialogue/test_consolidate.py::"
+_DIALOGUE_LEARN = "tests/dialogue/test_dialogue_consolidate.py::"
+_DIALOGUE_SURFACES = "tests/dialogue/test_surfaces.py::"
 _DIALOGUE_BY = ("dialogue.store:forget_turns", "dialogue.store:forget_learned", "dialogue.store:forget_naming",
-                *_ROOT_SCRUB, "instance.governance:forget_voice_session")
+                "pocket.server:forget_family", *_ROOT_SCRUB, "instance.governance:forget_voice_session")
 _DIALOGUE_REPLAY = ("instance.checkpoints:_replay", "dialogue.store:carry", *_ROOT_REPLAY,
                     "instance.governance:replay_voice_forgets")
 _FORGET_PLACE = ("tests/nervous/test_foresight_forget_place.py::"
@@ -1329,8 +1330,9 @@ INDIVIDUAL = {
         "an offered look-up, the cues read and how the reply was formed. Deleted by the person's forget of one "
         "exchange, a conversation, everything since a time or everything (dialogue.store:"
         "forget_turns), whole wherever it names a partner or camera whose name a forget leaves no evidence "
-        "(governance.scrub_roots -> dialogue.store:forget_naming), and with its voice session (trigger "
-        "dialogue_turns_voice_gone); each forgotten id is recorded in dialogue_forgotten, so a restored or "
+        "(governance.scrub_roots -> dialogue.store:forget_naming), with its voice session (trigger "
+        "dialogue_turns_voice_gone), and with a Pocket family's last device (unpaired or erased: pocket.server:"
+        "forget_family); each forgotten id is recorded in dialogue_forgotten, so a restored or "
         "rewritten copy loses it too (dialogue.store:carry). Expires after the conversation setting keep_days "
         "(180 by default; dialogue.store:expire, from the worker's idle pass and Sleep's dialogue.consolidate).",
         by=_DIALOGUE_BY, replay=_DIALOGUE_REPLAY,
@@ -1338,7 +1340,11 @@ INDIVIDUAL = {
               _DIALOGUE + "test_forgetting_since_a_time_a_conversation_and_everything",
               _DIALOGUE + "test_forgetting_a_partner_takes_every_exchange_naming_them_live_and_restored",
               _DIALOGUE + "test_a_restore_of_an_older_archive_brings_back_nothing_forgotten_withdrawn_or_retired",
-              _DIALOGUE + "test_expiry_removes_what_was_said_and_keeps_the_learned_numbers")),
+              _DIALOGUE + "test_expiry_removes_what_was_said_and_keeps_the_learned_numbers",
+              _DIALOGUE + "test_a_restore_brings_back_nothing_that_had_expired",
+              _DIALOGUE_SURFACES + "test_an_unpaired_family_leaves_no_conversation_and_no_setting",
+              _DIALOGUE_SURFACES + "test_an_erased_family_leaves_no_conversation_and_no_setting",
+              _DIALOGUE_SURFACES + "test_voice_forgetting_an_exchange_removes_its_spoken_lines")),
     "dialogue_evidence": Rule(
         "cascade", "What one message showed about how its person wants to be talked to: a fixed dimension word, a "
         "direction, a scope, a source word and a weight, or the person's own instruction (`said`, at most 300 "
@@ -1726,20 +1732,6 @@ FILES = {
 }
 
 GAPS = {
-    "conversation_of_an_unpaired_family": Gap(
-        tables=(("individual", "dialogue_turns"), ("individual", "dialogue_evidence"),
-                ("individual", "dialogue_habits")),
-        survives="What a Pocket family said in conversation, what was learned from it and its habits (person = the "
-                 "family's instance-salted digest) after the owner unpairs or erases the family (`nsf pocket "
-                 "erase-pairing --family`, a device's own unpair): those touch Pocket's own file only, which holds no "
-                 "connection to the individual. The exchanges still expire after keep_days.",
-        consequence="A family no device can speak for any more keeps its conversation until it expires (180 days by "
-                    "default); nothing reads it across persons, and no other family or the owner is answered with it.",
-        fix="Pocket's erase and unpair call dialogue.store.forget_turns(individual, family digest, now) and "
-            "dialogue.config.forget_person (the family's own switches) with the individual open (pocket/cli.py, "
-            "pocket/server.py; not this lane's files).",
-        size="S: one call in each of the two paths, and a test",
-        by=("pocket.server:Store.erase", "dialogue.store:forget_turns", "dialogue.config:forget_person")),
     "embodiment_copies_until_next_contact": Gap(
         tables=(("embodiment", "grants"), ("embodiment", "skills")),
         survives="On a device, the home-signed copies of its grants and skills after the owner revoked the device, "

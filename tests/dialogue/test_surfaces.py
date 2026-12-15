@@ -385,8 +385,14 @@ def test_voice_forgetting_an_exchange_removes_its_spoken_lines(instance, model):
             assert said["voice_session"] == sid
             lines = [(r["speaker"], r["text"]) for r in tx.listing(db, session_id=sid)]
             assert ("user", "I had a lovely walk in the park today") in lines and ("neuroscifi", REPLY) in lines
+            s = hub.sessions[sid]
+            while time.monotonic() < end and not any(e["type"] == "reply" for e in s.events):
+                time.sleep(0.02)
+            assert "lovely walk" in str(list(s.events)) and REPLY in str(list(s.events))
             dstore.forget_turns(db, dstore.OWNER, time.time(), turn_id=said["id"])
             assert tx.listing(db, session_id=sid) == []
+            hub._prune(s)                                  # the next request of the open session: its memory too
+            assert "lovely walk" not in str(list(s.events)) and REPLY not in str(list(s.events))
     finally:
         for s in list(hub.sessions.values()):
             hub._end(s, "test")

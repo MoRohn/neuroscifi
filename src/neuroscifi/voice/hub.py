@@ -407,18 +407,22 @@ class VoiceHub:
                     self._tag(s, e, named)
 
     def _gone(self, refs) -> frozenset:
-        """Of `refs`, the tasks and knowledge items the individual no longer holds: a forget removed them, in this
-        process or another (a forget is the only thing that deletes them). One read of the rows by their keys."""
+        """Of `refs`, the tasks, knowledge items and exchanges of conversation the individual no longer holds: a forget
+        removed them, in this process or another. One read of the rows by their keys."""
         tasks = sorted({i for kind, i in refs if kind == "task" and isinstance(i, str)})
         items = sorted({i for kind, i in refs if kind == "knowledge" and isinstance(i, int)})
-        if not tasks and not items:
+        talks = sorted({i for kind, i in refs if kind == "talk" and isinstance(i, str)})
+        if not tasks and not items and not talks:
             return frozenset()
         with self.db() as db:
             held = {("task", i) for part in _parts(tasks) for (i,) in db.execute(
                 f"SELECT id FROM web_tasks WHERE id IN ({','.join('?' * len(part))})", part)}
             held |= {("knowledge", i) for part in _parts(items) for (i,) in db.execute(
                 f"SELECT id FROM web_knowledge WHERE id IN ({','.join('?' * len(part))})", part)}
-        return frozenset({("task", i) for i in tasks} | {("knowledge", i) for i in items}) - held
+            held |= {("talk", i) for part in _parts(talks) for (i,) in db.execute(
+                f"SELECT id FROM dialogue_turns WHERE id IN ({','.join('?' * len(part))})", part)}
+        return frozenset({("task", i) for i in tasks} | {("knowledge", i) for i in items} | {
+            ("talk", i) for i in talks}) - held
 
     def _prune(self, s: Session) -> None:
         """Drop from a live session what a forget removed (review 5 H2): the buffered events and the spoken turns

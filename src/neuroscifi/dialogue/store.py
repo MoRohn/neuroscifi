@@ -216,10 +216,15 @@ def held(db) -> dict:
             "retired": db.execute("SELECT id, reason, changed_at FROM dialogue_habits WHERE state='retired'").fetchall()}
 
 
-def carry(live: dict | None, copy) -> dict:
-    """Repeat the live file's forgets, withdrawals and retirements in `copy`. Caller owns the transaction."""
+def carry(live: dict | None, copy, now=None) -> dict:
+    """Repeat the live file's forgets, withdrawals and retirements in `copy`, and the expiry by the settings it was given:
+    an exchange that had left the live file by its age does not come back with an older archive. Caller owns the
+    transaction."""
+    from . import config
+    now = time.time() if now is None else now
+    late = copy.execute("DELETE FROM dialogue_turns WHERE at<?", (now - config.get(copy)["keep_days"] * 86400.0,)).rowcount
     if not live:
-        return {}
+        return {"expired": late} if late else {}
     copy.executemany("INSERT OR IGNORE INTO dialogue_forgotten(id,at) VALUES(?,?)", live["forgotten"])
     gone = {i for i, _ in live["forgotten"]}
     ids = [i for (i,) in copy.execute("SELECT id FROM dialogue_turns") if i in gone]
@@ -227,7 +232,7 @@ def carry(live: dict | None, copy) -> dict:
     copy.executemany("UPDATE dialogue_evidence SET state='withdrawn' WHERE id=?", [(i,) for i in live["withdrawn"]])
     copy.executemany("UPDATE dialogue_habits SET state='retired', reason=?, changed_at=? WHERE id=?",
                      [(reason, at, i) for i, reason, at in live["retired"]])
-    out = _drop(copy, ids, learned, time.time())
+    out = _drop(copy, ids, learned, now) | {"expired": late}
     return {k: v for k, v in out.items() if v}
 
 
