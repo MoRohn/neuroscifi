@@ -13,7 +13,7 @@ made from the installer) and the installer itself (`install.sh`), and a 404 page
 | [`site/site.css`](../../site/site.css) | layout and composition only; colours, type and controls come from the product's design files |
 | [`site/site.mjs`](../../site/site.mjs) | the choreography: the entity figures, the hero tour, the tabs, the theme choice |
 | [`site/hero-gl.mjs`](../../site/hero-gl.mjs) | the hero's brain picture, kept moving by a small WebGL shader (pinned byte for byte with the three pictures by `tests/test_site_replays.py`) |
-| [`site/walk.mjs`](../../site/walk.mjs) | the walkthrough: the recorded replays, drawn by the product's Presence and answer forms; loaded only on request |
+| [`site/walk.mjs`](../../site/walk.mjs) | the walkthrough, told by itself while in view: the recorded replays, drawn by the product's Presence and answer forms, and the screens of Discover the rest; loaded only on request |
 | [`tests/site_replays.py`](../../tests/site_replays.py), [`docs/release/evidence/site/replays/`](../release/evidence/site/replays) | the recorder of the two journeys and its recordings |
 | [`site/get/index.html`](../../site/get/index.html) | the guided setup page: one download, five steps (`#steps`), an example on your machine (`#try`), the terminal way folded away (`#adv`), and the questions (`#questions`) |
 | [`site/get/get.mjs`](../../site/get/get.mjs), [`get.css`](../../site/get/get.css), [`get-boot.js`](../../site/get/get-boot.js) | the switch, Copy and the figure; the layout; the download picked before first paint |
@@ -173,22 +173,37 @@ click on Download is a request to GitHub, as any download from a GitHub release 
 
 Built outward from the hero, which is not edited. Five parts: the hero's lead says only what the register backs and
 offers **See Neuro at work**; `#work` replays one recorded research run (the `run_to_finish` readings of
-`tests/presence/fixtures/sequences.json`) through the product's own `new Presence(stage, {channel: null})`, a stepper
-with Play, Previous and Next; `#change` replays two journeys recorded by `tests/site_replays.py` (a correction among
-ten dated updates; a permission withdrawn while an action runs) through the product's revision and outcome forms
-(`answer-frame.mjs`), with Previous state; `#rest` shows research, memory, permitted action, checked outputs and
-learning ("Experimental, off, no gain shown"), each with its technical path and measured limits folded away; `get/#try`
-says how to run `nsf check`'s offline example, then your own work.
+`tests/presence/fixtures/sequences.json`) through the product's own `new Presence(stage, {channel: null})`, the entity
+large above the recorded question drawn as the ask box holds it, beside one rail of the run's stages (the current one
+marked, the finished ones receding), ending on "Yours to decide"; `#change` tells two journeys recorded by
+`tests/site_replays.py` (a correction among ten dated updates; a permission withdrawn while an action runs), one after
+the other, each as before, the change arriving and after, with what changed marked (the old value struck, the new one
+beside it) and what remained left in place and quiet; the stage is built from the recordings by `build_site.py`
+(`journeys_html()`), a two-part tab indicator moves between the journeys, and the product's revision and outcome forms
+(`answer-frame.mjs`), the classed updates and the written-out text are in the details; `#rest` shows research, memory,
+permitted action, checked outputs and learning ("Experimental, off, no gain shown"), each a short claim beside its
+real screenshots or recorded states in one frame of one size, stepping by themselves while in view, each with its
+technical path and measured limits folded away; `get/#try` says how to run `nsf check`'s offline example, then your
+own work.
+
+No part has step buttons (lane s2, the owner's request of 2026-12-14). Each plays by itself once in view
+(IntersectionObserver), waits out of view, holds while a mouse moves over its content or the focus is in it, and has
+one quiet control: Pause, Play, then Replay at the end (`Pause the screens` for `#rest`). It rests on its end, never
+snapping back, and says the end once in a polite live region; the Presence figure's own live regions are silenced, as
+it shows a recording. With reduced motion nothing advances by itself: `#work` shows its last reading, `#change` the
+correction's end (the tab shows the permission's) with the written-out text in view, and `#rest` every screen one under
+another. Without script: the rail as text, the still of Pocket, the written-out journeys and every screen.
 
 Every replay is labelled "Recorded replay (simulated: stand-in model)": the journeys ran on a throwaway individual
 with the nervous tests' scripted gateway and a fixed clock, no model server. `build_site.py` serves the recordings as
 `app/replays/<name>.<first 12 hex of sha256>.json` and writes the same content out as text in the page
 (`{{REPLAY_TEXT_*}}`), which is what a visitor without script reads. Nothing of the walkthrough loads at first paint:
-`site.mjs` imports `walk.mjs` when the button is chosen or `#work` / `#change` come into view, and the still of
+`site.mjs` imports `walk.mjs` when the button is chosen or `#work`, `#change` or `#rest` come into view, and the still of
 Pocket in `#work` is in `<noscript>`. The signal of See Neuro at work is four of the shader's own bursts, set from
 `site.mjs` through `heroGl.state.bursts` along a strand of bright points; never under reduced motion, nor on the still
-picture, where the section's caption says what it would show. The buttons' and the figure's room is kept before the
-script arrives, and the hero figure's state buttons are made at load, so nothing moves under a reader scrolling past.
+picture, where a note in the section's details says what it would show. The stages' and the figure's room is kept
+before the script arrives, and the hero figure's state buttons are made at load, so nothing moves under a reader
+scrolling past.
 
 Record again after a change to the product's forms or loops: `python tests/site_replays.py --write`, then review the
 diff of `docs/release/evidence/site/replays/`.
