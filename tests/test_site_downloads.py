@@ -14,6 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "tests" / "data" / "site" / "install.sh"
+NULLS = ROOT / "tests" / "data" / "site" / "nothing-qualified.json"   # the stand-in is a development build
 BASE = "https://example.test/neuroscifi/"
 REPO = "MoRohn/neuroscifi"
 ZIPS = ("NeuroSF-Installer-Linux.zip", "NeuroSF-Installer-Mac.zip")
@@ -122,7 +123,8 @@ def test_downloads_tag_is_made_from_the_two_sha256_files():
 
 
 def test_downloads_files_command_writes_the_release_and_names_it(tmp_path, capsys):
-    assert releases.main(["files", "--out", str(tmp_path), "--installer", str(INSTALLER)]) == 0
+    assert releases.main(["files", "--out", str(tmp_path), "--installer", str(INSTALLER),
+                          "--qualified", str(NULLS)]) == 0
     tag, title = capsys.readouterr().out.splitlines()
     files = build_site.installer_files(INSTALLER.read_bytes())
     assert tag == build_site.release_tag(files)
@@ -195,14 +197,15 @@ def _counts(path, **over):
 @pytest.fixture(scope="module")
 def counted(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("counted")
-    build_site.build(tmp / "site", BASE, installer=INSTALLER, downloads=_counts(tmp / "downloads.json"))
+    build_site.build(tmp / "site", BASE, installer=INSTALLER, qualified=NULLS,
+                     downloads=_counts(tmp / "downloads.json"))
     return tmp / "site"
 
 
 @pytest.fixture(scope="module")
 def uncounted(tmp_path_factory):
     out = tmp_path_factory.mktemp("uncounted") / "site"
-    build_site.build(out, BASE, installer=INSTALLER)
+    build_site.build(out, BASE, installer=INSTALLER, qualified=NULLS)
     return out
 
 
@@ -229,7 +232,7 @@ def test_downloads_page_tag_reads_the_buttons_whatever_the_order_of_their_attrib
 
 
 def test_downloads_buttons_follow_the_repository_and_a_page_with_mixed_releases_is_refused(tmp_path):
-    build_site.build(tmp_path / "fork", BASE, installer=INSTALLER, repo="someone/neuroscifi")
+    build_site.build(tmp_path / "fork", BASE, installer=INSTALLER, qualified=NULLS, repo="someone/neuroscifi")
     html = (tmp_path / "fork" / "get" / "index.html").read_text(encoding="utf-8")
     assert html.count("https://github.com/someone/neuroscifi/releases/download/installer-") == 2
     with pytest.raises(SystemExit, match="0 Download buttons"):
@@ -239,14 +242,14 @@ def test_downloads_buttons_follow_the_repository_and_a_page_with_mixed_releases_
     with pytest.raises(SystemExit, match="different releases"):
         releases.page_release_tag(mixed, "someone/neuroscifi")
     with pytest.raises(SystemExit, match="not a GitHub repository"):
-        build_site.build(tmp_path / "bad", BASE, installer=INSTALLER, repo="no slash")
+        build_site.build(tmp_path / "bad", BASE, installer=INSTALLER, qualified=NULLS, repo="no slash")
 
 
 def test_downloads_build_refuses_a_release_that_is_not_its_own(tmp_path):
     tag = build_site.release_tag(build_site.installer_files(INSTALLER.read_bytes()))
-    build_site.build(tmp_path / "ok", BASE, installer=INSTALLER, release=tag)
+    build_site.build(tmp_path / "ok", BASE, installer=INSTALLER, qualified=NULLS, release=tag)
     with pytest.raises(SystemExit, match="the release checked is installer-000000000000"):
-        build_site.build(tmp_path / "no", BASE, installer=INSTALLER, release="installer-000000000000")
+        build_site.build(tmp_path / "no", BASE, installer=INSTALLER, qualified=NULLS, release="installer-000000000000")
 
 
 def test_downloads_without_a_count_the_line_is_absent(uncounted):
@@ -282,7 +285,7 @@ def test_downloads_inputs_digest_follows_the_sites_inputs_not_the_count(tmp_path
     inputs = json.loads((counted / "downloads.json").read_text())["inputs"]
 
     def digest(out, **over):
-        build_site.build(tmp_path / out, over.pop("base", BASE), installer=INSTALLER,
+        build_site.build(tmp_path / out, over.pop("base", BASE), installer=INSTALLER, qualified=NULLS,
                          downloads=_counts(tmp_path / f"{out}.json", **over))
         return json.loads((tmp_path / out / "downloads.json").read_text())["inputs"]
 
@@ -318,13 +321,14 @@ def test_downloads_words_have_a_singular_and_a_comma_between_thousands(n, words)
                                  {"since": "2026-12-12T09:14:02+01:00"}, {"counted_at": None}, {"total": "1284"}])
 def test_downloads_build_refuses_a_count_that_is_not_one(tmp_path, bad):
     with pytest.raises(SystemExit, match="downloads count|impossible numbers"):
-        build_site.build(tmp_path / "out", BASE, installer=INSTALLER, downloads=_counts(tmp_path / "d.json", **bad))
+        build_site.build(tmp_path / "out", BASE, installer=INSTALLER, qualified=NULLS,
+                         downloads=_counts(tmp_path / "d.json", **bad))
     (tmp_path / "e.json").write_text('{"total": 3}')
     with pytest.raises(SystemExit, match="not a downloads count"):
-        build_site.build(tmp_path / "out", BASE, installer=INSTALLER, downloads=tmp_path / "e.json")
+        build_site.build(tmp_path / "out", BASE, installer=INSTALLER, qualified=NULLS, downloads=tmp_path / "e.json")
 
 
-def test_downloads_build_takes_the_count_and_the_release_from_the_command_line(tmp_path):
+def test_downloads_build_takes_the_count_and_the_release_from_the_command_line(tmp_path, capsys):
     out = tmp_path / "site"
     served = build_site.stamped(build_site.INSTALLER.read_bytes(), build_site.load_qualified())   # the real installer
     tag = build_site.release_tag(build_site.installer_files(served, build_site.zip_date(build_site.load_qualified())))
@@ -332,6 +336,11 @@ def test_downloads_build_takes_the_count_and_the_release_from_the_command_line(t
                             "--release-tag", tag]) == 0
     assert json.loads((out / "downloads.json").read_text())["tag"] == tag
     assert "1,284" in (out / "get" / "index.html").read_text(encoding="utf-8")
+    # the real installer and the real release/QUALIFIED.json: the release is named for what that file says
+    version = json.loads((ROOT / "release" / "QUALIFIED.json").read_text())["version"]
+    assert releases.main(["files", "--out", str(tmp_path / "rel")]) == 0
+    what = f"Installer of NeuroSciFi {version}" if version else "Installer, development build"
+    assert capsys.readouterr().out.splitlines()[-2:] == [tag, f"{what} ({tag.removeprefix('installer-')})"]
 
 
 # ---- when a run deploys -------------------------------------------------------------------------------------------------

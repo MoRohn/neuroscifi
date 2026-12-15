@@ -4,6 +4,7 @@ modules unchanged; the guided page (get/) offers the two downloads made from the
 claims nothing outside the capability register. No browser here: tests/e2e/test_site_e2e.py and test_get_e2e.py drive the built pages."""
 import hashlib
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -19,6 +20,9 @@ WEB = ROOT / "src" / "neuroscifi" / "presence" / "web"
 BASE = "https://example.test/neuroscifi/"
 # a stand-in for scripts/install/install.sh (the installer lane's file), so these tests do not depend on it
 INSTALLER = ROOT / "tests" / "data" / "site" / "install.sh"
+# release/QUALIFIED.json before a build is qualified: the stand-in has no RELEASE_VERSION line, so it can only be served
+# as a development build (a qualified build refuses it); the real file is read where the real installer is built
+NULLS = ROOT / "tests" / "data" / "site" / "nothing-qualified.json"
 PAGES = ("index.html", "404.html", "get/index.html")
 EXTERNAL = re.compile(r"^(?:https?:|mailto:|data:|#)")
 CSS_URL = re.compile(r"url\(\s*['\"]?([^'\")]+)['\"]?\s*\)")
@@ -75,7 +79,7 @@ class Page(HTMLParser):
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
     out = tmp_path_factory.mktemp("site") / "neuroscifi"
-    _load_build_module().build(out, BASE, installer=INSTALLER)
+    _load_build_module().build(out, BASE, installer=INSTALLER, qualified=NULLS)
     return out
 
 
@@ -255,6 +259,10 @@ def test_site_build_makes_the_real_installers_downloads_byte_for_byte_the_same_t
     committed = (ROOT / "scripts" / "install" / "install.sh").read_bytes()
     assert re.search(rb"^INSTALLER_VERSION=unstamped$", committed, re.M)          # no hand-edited date any more
     one, two = build(tmp_path / "a", BASE), build(tmp_path / "b", BASE)    # the real scripts/install/install.sh
+    # the zips' date: the day release/QUALIFIED.json says the build was qualified, or (nothing qualified) the earliest
+    # date a zip carries
+    qualified_on = json.loads((ROOT / "release" / "QUALIFIED.json").read_text())["qualified_on"]
+    day = tuple(int(x) for x in qualified_on.split("-")) if qualified_on else (1980, 1, 1)
     assert one == two
     served = (tmp_path / "a" / "install.sh").read_text()
     # stamped from the installer's own bytes: the first 12 hex digits of the sha256 of the committed file
@@ -264,7 +272,7 @@ def test_site_build_makes_the_real_installers_downloads_byte_for_byte_the_same_t
         with zipfile.ZipFile(tmp_path / "a" / zip_name) as z:
             info = z.getinfo(inner)
             text = z.read(info).decode()
-        assert info.date_time == (1980, 1, 1, 0, 0, 0)          # nothing qualified: the earliest date a zip carries
+        assert info.date_time == (*day, 0, 0, 0)
         assert text == served.replace("\nFROM_DOWNLOAD=0\n", "\nFROM_DOWNLOAD=1\n")
         assert "\nFROM_DOWNLOAD=1\n" in text and text.rstrip().endswith('main __nsf_installer_complete__ "$@"')
 
@@ -275,7 +283,7 @@ def test_site_build_fails_without_the_installer_or_its_marker(tmp_path):
     unmarked = tmp_path / "install.sh"
     unmarked.write_text("#!/bin/sh\necho no marker\n")
     with pytest.raises(SystemExit, match="exactly one line FROM_DOWNLOAD=0"):
-        _load_build_module().build(tmp_path / "out", BASE, installer=unmarked)
+        _load_build_module().build(tmp_path / "out", BASE, installer=unmarked, qualified=NULLS)
 
 
 def test_site_deployment_smoke_checks_the_guided_page_the_installer_and_both_downloads():

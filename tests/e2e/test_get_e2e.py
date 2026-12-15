@@ -24,6 +24,7 @@ from conftest import AXE
 ROOT = Path(__file__).resolve().parents[2]
 SUBPATH = "neuroscifi"
 INSTALLER = ROOT / "tests" / "data" / "site" / "install.sh"
+NULLS = ROOT / "tests" / "data" / "site" / "nothing-qualified.json"   # the stand-in is a development build
 ZIPS = {"linux": "NeuroSF-Installer-Linux.zip", "mac": "NeuroSF-Installer-Mac.zip"}
 # what a browser on each computer says (navigator.platform; userAgentData is hidden so that the platform decides)
 PLATFORMS = {"linux": "Linux x86_64", "mac": "MacIntel", "windows": "Win32"}
@@ -51,7 +52,7 @@ def site(tmp_path_factory):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     (root / "downloads-count.json").write_text(json.dumps(COUNTS))
-    module.build(root / SUBPATH, base, installer=INSTALLER, downloads=root / "downloads-count.json")
+    module.build(root / SUBPATH, base, installer=INSTALLER, qualified=NULLS, downloads=root / "downloads-count.json")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield base

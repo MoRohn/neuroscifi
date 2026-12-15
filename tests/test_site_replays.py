@@ -14,6 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://example.test/neuroscifi/"
 INSTALLER = ROOT / "tests" / "data" / "site" / "install.sh"
+NULLS = ROOT / "tests" / "data" / "site" / "nothing-qualified.json"   # the stand-in is a development build
 LABEL = "Recorded replay (simulated: stand-in model)"
 # the hero is the owner's picture and its shader: the walkthrough is built around them, never by editing them
 HERO = {"site/img/connectome-768.webp": "0dbc9898d6fe689b6b7d42c8d883b07f6524d9417521075e665c520444cf09aa",
@@ -43,7 +44,7 @@ def build_module():
 @pytest.fixture(scope="module")
 def built(tmp_path_factory, build_module):
     out = tmp_path_factory.mktemp("site") / "neuroscifi"
-    build_module.build(out, BASE, installer=INSTALLER)
+    build_module.build(out, BASE, installer=INSTALLER, qualified=NULLS)
     return out
 
 
@@ -116,18 +117,18 @@ def test_site_build_serves_the_replays_versioned_by_their_digest(built, build_mo
 
 def test_site_replay_addresses_change_with_the_recording(tmp_path, build_module, monkeypatch):
     # control: a changed recording is a new address, so no browser keeps an old copy under the new page
-    one = build_module.build(tmp_path / "a", BASE, installer=INSTALLER)
+    one = build_module.build(tmp_path / "a", BASE, installer=INSTALLER, qualified=NULLS)
     original = build_module.replay_files
     monkeypatch.setattr(build_module, "replay_files", lambda: {**original(), "permission": original()["permission"] + b" "})
-    two = build_module.build(tmp_path / "b", BASE, installer=INSTALLER)
+    two = build_module.build(tmp_path / "b", BASE, installer=INSTALLER, qualified=NULLS)
     changed = sorted(set(one) ^ set(two))
     assert len(changed) == 2 and all(x.startswith("app/replays/permission.") for x in changed)
     assert changed[0] in (tmp_path / "a" / "index.html").read_text() or changed[1] in (tmp_path / "a" / "index.html").read_text()
 
 
 def test_site_build_with_replays_is_byte_reproducible(tmp_path, build_module):
-    one = build_module.build(tmp_path / "a", BASE, installer=INSTALLER)
-    two = build_module.build(tmp_path / "b", BASE, installer=INSTALLER)
+    one = build_module.build(tmp_path / "a", BASE, installer=INSTALLER, qualified=NULLS)
+    two = build_module.build(tmp_path / "b", BASE, installer=INSTALLER, qualified=NULLS)
     assert one == two
     for rel in one:
         assert (tmp_path / "a" / rel).read_bytes() == (tmp_path / "b" / rel).read_bytes(), rel
