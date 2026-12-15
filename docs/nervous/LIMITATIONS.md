@@ -204,8 +204,11 @@ fix is an unreachable device with a plain reason, not an error out of the provid
   owner's decision D-P5 (2026-12-14), a tool the grant does not name, or names with a word that is no risk class,
   counts as `irreversible` whatever its name or what the server says of it: it is refused under any request or grant
   that does not allow changes that cannot be undone, and the answer says how to state its risk. Before that, such a
-  tool counted as `persistent` (grant without network) or `outward`, so a delete tool was allowed under an edit step
-  (measured: 6 to 8 such calls an arm in the foresight evaluator, foresight off included; 0 since). What remains:
+  tool counted as `persistent` (grant without network) or `outward`, so a delete tool was allowed under an edit step.
+  The 6 to 8 deletes an arm under an edit step measured in the foresight evaluator (foresight off included) came
+  from its grant stating the delete tool `persistent`; with the authority change alone they stayed (8 in `current`,
+  seeds 0-3); the grant now states it `irreversible` (the store keeps no copy of a deleted record), and the count is
+  0. What remains:
   a tool the owner states too low is trusted as stated; no read-only tool is recognised without the owner's
   `observe` (the server's own hints are never read); and `nsf setup` has no step for connected services, so the
   risks are stated only on the command line.

@@ -287,7 +287,9 @@ figure it is said in the row.
   evaluator's grant states the records service's delete tool `irreversible` (the store keeps no copy of a deleted
   record). Measured after the change, stand-in model, development: the `current` arm on seeds 0-3 performed 0
   deleting tools under an edit intention (8 before, same seeds and code otherwise), checked completions 139/272
-  (137 before), false verification 0/116 (0/115). The figures above are measured before this change and stay as
+  (137 before), false verification 0/116 (0/115). The 8 came from the evaluator's grant stating the delete tool
+  `persistent`, not from an undescribed tool: with the authority change alone (delete still stated `persistent`)
+  the count stayed 8 (137/272, 0/115), so the 0 is the honest label's. The figures above are measured before this change and stay as
   history. Base families B and C with foresight off: 86/172 in both arms (89/172 before: three remove tasks of
   family C, whose objective asks for no permanence, are now refused).
 

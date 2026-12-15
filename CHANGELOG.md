@@ -15,7 +15,7 @@ mistake.
   delete tool as `irreversible` (the store keeps no copy of a deleted record): base families B and C with the stand-in
   read 86/172 in both arms (89/172 before: the three remove tasks of family C that passed are now refused), false
   verification 0/71; the foresight evaluator's `current` arm on seeds 0-3 reads 0 deletes under an edit step (8
-  before).
+  before, and still 8 with the authority change alone: those deletes came from the delete tool stated `persistent`).
 
 ## 1.0.0 (2026-12-14)
 
