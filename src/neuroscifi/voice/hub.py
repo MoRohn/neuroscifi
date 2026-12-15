@@ -3,7 +3,9 @@
 Streaming model (docs/voice/STREAMING_AND_TRANSCRIPTS.md):
 - the client detects speech (VAD) and uploads 16 kHz mono PCM16 chunks of the open utterance (final=0), then the
   last chunk with final=1 at end-of-utterance; the hub keeps the utterance in memory only (bounded), transcribes
-  it provisionally at most every PROVISIONAL_EVERY seconds and finally once, and drops the audio afterwards (or
+  it provisionally (reading_due: every PROVISIONAL_EVERY seconds of new audio, PROVISIONAL_EVERY_LONG once the
+  utterance is PROVISIONAL_LONG seconds long; in a thread of its own, one reading of an utterance at a time, so the
+  final chunk never waits behind one) and finally once, and drops the audio afterwards (or
   keeps it with a TTL when the owner enabled retention);
 - the final transcript goes to the Cognitive Voice Bridge in a worker thread; the reply is stored as an
   authoritative transcript segment and, in mode A, split into sentences that are synthesised one by one in
@@ -66,7 +68,10 @@ RATE = 16000
 MAX_CHUNK = 64 * 1024
 MAX_UTTERANCE_SECONDS = 30
 MAX_UTTERANCE = RATE * 2 * MAX_UTTERANCE_SECONDS
-PROVISIONAL_EVERY = 1.0
+PROVISIONAL_EVERY = 0.5        # seconds of new audio between two provisional readings of a short utterance
+PROVISIONAL_EVERY_LONG = 1.0   # ... and of one PROVISIONAL_LONG seconds or longer (each reading re-reads it whole)
+PROVISIONAL_LONG = 8.0
+PROVISIONAL_SLACK = 0.1        # a chunk of 0.48 s still counts as 0.5 s (the client's timer, not the audio, sets it)
 MIN_PROVISIONAL_SECONDS = 0.6
 MIN_FINAL_SECONDS = 0.25
 MAX_SESSIONS = 16
@@ -126,6 +131,17 @@ def claim_waits():
     yield from waits
     while True:
         yield waits[-1]
+
+
+def reading_due(size, read_at) -> bool:
+    """Whether an open utterance of `size` bytes, last read when it had `read_at` bytes, is due for a provisional
+    reading: at least MIN_PROVISIONAL_SECONDS long, and grown by PROVISIONAL_EVERY (PROVISIONAL_EVERY_LONG once it is
+    PROVISIONAL_LONG seconds long) since that reading, less PROVISIONAL_SLACK."""
+    seconds = size / RATE / 2
+    if seconds < MIN_PROVISIONAL_SECONDS:
+        return False
+    every = PROVISIONAL_EVERY if seconds < PROVISIONAL_LONG else PROVISIONAL_EVERY_LONG
+    return (size - read_at) / RATE / 2 >= every - PROVISIONAL_SLACK
 
 
 def sentences(texts) -> list[str]:
@@ -867,8 +883,11 @@ class VoiceHub:
             if u is None:
                 if len(s.utterances) >= 2:       # at most one open utterance plus one being finalised
                     s.utterances.pop(next(iter(s.utterances)))
+                # read_at: the size at the last reading's start; reading: one in flight; n: readings started;
+                # heard: the newest reading's {text, reading}; failed: the code of a reading that failed
                 u = s.utterances[utterance] = {"pcm": bytearray(), "seq": -1, "started": started_at or now,
-                                               "last_prov": 0.0, "text": ""}
+                                               "read_at": 0, "reading": False, "n": 0, "heard": None,
+                                               "failed": None}
             if seq != u["seq"] + 1:
                 raise Conflict(f"expected chunk {u['seq'] + 1}, got {seq}")
             if len(u["pcm"]) + len(pcm) > MAX_UTTERANCE:
@@ -878,44 +897,58 @@ class VoiceHub:
             u["pcm"] += pcm
             u["seq"] = seq
             buf = bytes(u["pcm"])
-            due = (time.monotonic() - u["last_prov"] >= PROVISIONAL_EVERY and
-                   len(buf) >= MIN_PROVISIONAL_SECONDS * RATE * 2)
+            due = 0
             if final:
                 s.utterances.pop(utterance, None)
                 s.closed.append((utterance, seq))
-            elif due:
-                u["last_prov"] = time.monotonic()
-        if not final:
-            if not due:
-                return {"status": "buffered", "seconds": round(len(buf) / RATE / 2, 2)}
+            elif not u["reading"] and reading_due(len(buf), u["read_at"]):   # skipped while one is running
+                u["reading"], u["read_at"], u["n"] = True, len(buf), u["n"] + 1
+                due = u["n"]
+            heard, failed = u["heard"], u["failed"]
+        if final:
+            return self._final(s, utterance, buf, u["started"])
+        if failed:
+            return {"status": "provisional_failed", "error": failed}
+        if due:
             self._state(s, user_speaking=True)
-            return self._provisional(s, utterance, buf, u["started"])
-        return self._final(s, utterance, buf, u["started"])
+            threading.Thread(target=self._provisional, args=(s, utterance, u, buf, due), daemon=True,
+                             name="nsf-voice-reading").start()
+        # the newest provisional reading rides on every later chunk's answer too (its event may wait behind a write)
+        out = {"status": "provisional" if heard else "buffered", "seconds": round(len(buf) / RATE / 2, 2)}
+        return {**out, **heard} if heard else out
 
     def _transcribe(self, buf):
         result = self.engines().asr.transcribe(buf, RATE)
         self.metrics["asr_ms"].append(result["latency"] * 1000)
         return result
 
-    def _provisional(self, s, utterance, buf, started):
+    def _provisional(self, s, utterance, u, buf, n):
+        """Provisional reading `n` of an open utterance, in its own thread. Its text is shown (the `transcript`
+        event with `reading`, and the next chunk's answer) only while the utterance is still open: a final chunk, a
+        release, a forget or the session's end meanwhile drops it."""
         try:
             result = self._transcribe(buf)
         except vengines.EngineError as err:
-            return {"status": "provisional_failed", "error": err.code}
-        if not result["text"]:
-            return {"status": "buffered", "seconds": round(len(buf) / RATE / 2, 2)}
+            with s.lock:
+                u["reading"], u["failed"] = False, err.code
+            return
         now, text = self.clock(), result["text"]
+        with s.lock:
+            u["reading"] = False
+            if s.utterances.get(utterance) is not u or not text:
+                return
+            u["heard"] = {"text": text, "reading": n}
+        started = u["started"]
 
         def persist():
             with s.lock:
-                if utterance in s.finalised:      # the final segment is already queued or written
-                    return
+                if s.utterances.get(utterance) is not u:     # finalised (its final segment is queued), released
+                    return                                    # or forgotten meanwhile
             with self.db() as db:
                 seg = tx.upsert(db, s.id, utterance, speaker="user", source="asr", status="provisional", text=text,
                                 now=now, started_at=started)
-            self._emit(s, "transcript", segment=_seg(seg))
+            self._emit(s, "transcript", segment=_seg(seg), reading=n)
         self._write_later(persist)              # a provisional segment that cannot be queued is simply skipped
-        return {"status": "provisional", "text": text}
 
     def _final(self, s, utterance, buf, started):
         received = time.monotonic()
@@ -1173,7 +1206,8 @@ class VoiceHub:
                     self._watch(follow)
                     watched = True
             self._emit(s, "reply", refs=refs, reply=reply.public(), segment=_seg(seg) if seg else None,
-                       turn={"id": turn.id, "sentences": len(turn.sentences)} if turn else None)
+                       turn={"id": turn.id, "sentences": len(turn.sentences),
+                             "sentence_text": list(turn.sentences)} if turn else None)
             for action in actions_after:
                 if action["kind"] == "mode":
                     self._apply_mode(s, action["mode"])

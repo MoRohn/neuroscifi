@@ -166,7 +166,9 @@ def all_reports():
 # form does not list again a sentence that only restates the checked claim: the verdict fixture's one sentence),
 # "model" a model-written answer, "cautions" and "folds" the reports listed in CAUTIONED and FOLDED, else a report
 # key that is not empty (reasoning.<key> for gaps and note).
-HOME_STATES = {"above", "visible", "closed", "n/a"}
+# folded: inside a section folded by default (ADR-149, details.section / details.rsection), hidden until its heading
+# is opened, then visible
+HOME_STATES = {"above", "visible", "closed", "folded", "n/a"}
 NA = [("", "n/a", None)]
 HOMES = [
     {"today": "question, status badge, Live/From cache, Answered from memory, kind, origin and times, cancel, worker "
@@ -189,16 +191,16 @@ HOMES = [
      "pocket": [("#researchbody > p .cites a, #researchbody > blockquote .cites a", "visible", None)]},
     {"today": "verdict, comparison, methodology, contradictions, uncertainties, limitations, freshness, sources, "
               "review link", "after": "unchanged sections, today's order",
-     "console": [("#verdictText", "visible", "verdict"), ("#report h4:text-is('Comparison')", "visible", "comparison"),
-                 ("#report .contradiction", "visible", "contradictions"),
-                 ("#report h4:text-is('Uncertainties')", "visible", "uncertainties"),
-                 ("#limitations", "visible", "limitations"), ("#report h4:text-is('Freshness')", "visible", "freshness"),
-                 ("#src-1", "visible", "sources")],
-     "pocket": [("#researchview .rverdict", "visible", "verdict"),
-                ("#researchview h4:text-is('Contradictions')", "visible", "contradictions"),
-                ("#researchview h4:text-is('Uncertainties')", "visible", "uncertainties"),
-                ("#researchview h4:text-is('Limitations')", "visible", "limitations"),
-                ("#researchview .rfresh", "visible", "freshness"), ("#rsrc-1", "visible", "sources")]},
+     "console": [("#verdictText", "folded", "verdict"), ("#report-comparison table", "folded", "comparison"),
+                 ("#report .contradiction", "folded", "contradictions"),
+                 ("#report-uncertainties ul", "folded", "uncertainties"),
+                 ("#limitations", "folded", "limitations"), ("#report-freshness > :not(summary)", "folded", "freshness"),
+                 ("#src-1", "folded", "sources")],
+     "pocket": [("#researchview .rverdict", "folded", "verdict"),
+                ("#rsec-contradictions ul", "folded", "contradictions"),
+                ("#rsec-uncertainties ul", "folded", "uncertainties"),
+                ("#rsec-limitations ul", "folded", "limitations"),
+                ("#researchview .rfresh", "folded", "freshness"), ("#rsrc-1", "folded", "sources")]},
     {"today": "Budget and usage; Evidence: claims per source; Technical detail", "after": "unchanged, closed as today",
      "console": [("#report details[id^='usage-']", "closed", None), ("#report details.evidence", "closed", None)],
      "pocket": NA},

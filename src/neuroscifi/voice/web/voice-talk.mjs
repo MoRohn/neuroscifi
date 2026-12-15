@@ -8,7 +8,7 @@
 // (voice-client.mjs) again on each of the client's "state" events, so the panel, the compact control and a second
 // compact control on the same page always show the same capture.
 //
-//   const talk = mountTalk(parent, { app, onOpenVoice, onLive, onDictate });
+//   const talk = mountTalk(parent, { app, onOpenVoice, onLive, onDictate, onHeard, onSpoken });
 //   parent        an element: the control's node is appended to it (a page may then move talk.node into
 //                 mountAsk's slots.voice)
 //   app           'console' (the default) or 'pocket': which of today's sentences says the page is not secure
@@ -18,6 +18,14 @@
 //                 never went live calls nothing.
 //   onDictate()   Pocket only (owner decision ASK-ANSWERS: Dictate folds into the microphone icon): a tap while the page
 //                 has set dictation on; the page dictates into the field on the device, or stops (a second tap)
+//   onHeard(detail)  the panel's client heard the person: detail = voice-client.mjs "heard" {utterance, text,
+//                 settled, final} (provisional words, then the final text; text "" with final true withdraws an
+//                 utterance's words). For the bubble under the entity (package C calls its heard()).
+//   onSpoken(detail) a sentence of the spoken reply started playing: detail = voice-client.mjs "spoken" {turn, n,
+//                 text, at, duration} (for the bubble's spoken()).
+//                 Both follow whichever panel client is mounted, like onLive. The words go only to these callbacks of
+//                 the page that mounted the control: the page-wide "nsf:voice" event carries no text, and nothing here
+//                 keeps them.
 //   -> { node, button, state, live, setDisabled(on), setDictation({ on, live, starting }), dispose() }
 //   setDisabled(on)  the composer's busy state: while on, the button is aria-disabled="true" and ignores taps (it is
 //                 not made disabled, so it keeps focus); never while a capture is live (it can always be stopped)
@@ -102,7 +110,7 @@ export function talkState(client, { secure = true } = {}) {
   return { state, reason, speaking, canStart };
 }
 
-export function mountTalk(parent, { app = "console", onOpenVoice, onLive, onDictate } = {}) {
+export function mountTalk(parent, { app = "console", onOpenVoice, onLive, onDictate, onHeard, onSpoken } = {}) {
   const doc = parent.ownerDocument;
   const win = doc.defaultView || globalThis.window || globalThis;
   const nav = win.navigator || globalThis.navigator;
@@ -161,12 +169,22 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive, onDict
     }
   }
 
+  const heard = (e) => { if (!disposed && typeof onHeard === "function") onHeard(e.detail); };
+  const spoken = (e) => { if (!disposed && typeof onSpoken === "function") onSpoken(e.detail); };
+  function listen(on) {
+    if (!client) return;
+    const how = on ? "addEventListener" : "removeEventListener";
+    client[how]("state", render);
+    client[how]("heard", heard);
+    client[how]("spoken", spoken);
+  }
+
   function bind(api) {   // never after dispose: dispose stops watching
     if (api === panel) return;
-    if (client) client.removeEventListener("state", render);
+    listen(false);
     panel = api;
     client = api && api.client ? api.client : null;
-    if (client) client.addEventListener("state", render);
+    listen(true);
     render();
   }
 
@@ -203,7 +221,7 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive, onDict
   } catch (err) {
     disposed = true;
     if (unwatch) unwatch();
-    if (client) client.removeEventListener("state", render);
+    listen(false);
     client = panel = null;
     throw err;
   }
@@ -225,7 +243,7 @@ export function mountTalk(parent, { app = "console", onOpenVoice, onLive, onDict
       if (disposed) return;
       disposed = true;
       unwatch();
-      if (client) client.removeEventListener("state", render);
+      listen(false);
       button.removeEventListener("click", onClick);
       client = panel = null;
       node.remove();

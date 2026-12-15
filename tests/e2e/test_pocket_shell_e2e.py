@@ -479,10 +479,11 @@ def test_send_from_presence_without_visiting_research_first(spark, new_page):
     expect(page.locator("#researchhelp")).to_be_hidden()      # the privacy sentence is on Your machine (O27), not here
     page.locator("#objective").fill("Zephyr compiler release notes")
     page.locator("#researchsubmit").click()
-    landed(page, "research")
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
-    expect(page.locator("#researchview h3")).to_have_text("Zephyr compiler release notes")
-    expect(page.locator("#researchview")).to_be_focused()
+    # the report no longer opens by itself (ADR-149): Presence and its entity stay, the bubble holds the question
+    landed(page, "presence")
+    expect(page.locator("#researchform .ask-you")).to_have_text("Zephyr compiler release notes")
+    expect(page.locator("#researchview")).to_be_hidden()
     nav.go(page, "spark")
     expect(page.locator("#researchhelp")).to_have_text(
         "Your Neuro agent researches the public web and reports with sources. Pocket only sends the question.")

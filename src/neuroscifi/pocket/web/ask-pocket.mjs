@@ -15,12 +15,26 @@
 import { mountAsk } from './presence/ask.mjs';
 import { fromContinuity, fromOutbox, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
 import { drawWhatChanged } from './presence/answer-frame.mjs';
+import { factsFromPocket } from './presence/answer-model.mjs';
 import { mountTalk } from './voice/voice-talk.mjs';
 
 export const TERMINAL = Object.freeze(['completed', 'partial', 'failed', 'cancelled']);
 // how long the sentence said at Send shows before the line of the questions that wait comes back (W1): the message
 // bar's time for a confirmation (mobile.js statusText)
 export const REST_MS = 6000;
+// Whether a finished task's report goes to the conversation bubble (bubble.mjs ask.answer): a completed task, or a
+// partial one not stopped by a Cancel, with its report. A failed or cancelled task has no answer: the line says it.
+export function answerable(task) {
+  if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.report || typeof task.report !== 'object') return false;
+  return task.status === 'completed' || (task.status === 'partial' && task.cancel_requested !== true);
+}
+// The question this phone asked that still runs, when the page opens or is reloaded (research_list rows, newest
+// first): the line and the bubble follow it again. A task another surface drives (followed: true) is not this phone's.
+export function runningAsked(rows) {
+  const mine = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object' && typeof r.id === 'string'
+    && r.followed !== true && typeof r.status === 'string' && !TERMINAL.includes(r.status));
+  return mine.sort((a, b) => String(b.created ?? b.created_at ?? '').localeCompare(String(a.created ?? a.created_at ?? '')))[0] ?? null;
+}
 // the ids Pocket's research form had (index.html at ASK-A): every test, the shell, the outbox and the scripts that used
 // them keep working; #researchmode is gone with the selector, #researchsubmithint with Submit's hint (ASK-A D5) and
 // #dictate with its button (its work is the microphone icon's, ASK-ANSWERS)
@@ -91,10 +105,21 @@ export function mountPocketAsk(root, ctx) {
   // what the microphone icon does (speech() below); starting: research-ui.mjs checks the device before it listens (C2)
   let voice = false, canDictate = false, listening = false, starting = false;
   const holder = doc.createElement('span');
-  const talk = mountTalk(holder, { app: 'pocket', onOpenVoice: () => ctx.openVoice?.(), onDictate: () => ctx.dictate?.() });
+  // the person's words as they are heard and the reply as it is spoken go to the conversation bubble (bubble.mjs)
+  const talk = mountTalk(holder, { app: 'pocket', onOpenVoice: () => ctx.openVoice?.(), onDictate: () => ctx.dictate?.(),
+    onHeard: (detail) => ask.heard(detail), onSpoken: (detail) => ask.spoken(detail) });
+  // the tasks this phone sent or continued (or took up again after a reload), and those whose answer the bubble
+  // already has: a finished one's report goes to the bubble once, in page memory only
+  const asked = new Set(), answered = new Set();
+  function answer(task) {
+    if (!answerable(task) || !asked.has(task.id) || answered.has(task.id)) return;
+    answered.add(task.id);
+    ask.answer({ taskId: task.id, facts: factsFromPocket(task) });
+  }
 
   function track(id, workerMissing = false) {
     about = following = id;
+    asked.add(id);
     tracked = true;          // the person sent or continued it: its first row is drawn whatever the line shows
     // what ask.mjs draws for the outcome (fromSubmit): the thread a page sentence is said on until the first row
     shownTask = fromSubmit({ kind: 'task', task: { id } }, { app: 'pocket', workerMissing });
@@ -166,6 +191,8 @@ export function mountPocketAsk(root, ctx) {
       ctx.act?.(action, vm && vm.from === 'outbox' && action !== 'cancel' ? null : about ?? (action === 'cancel' ? held?.about ?? null : null));
     },
     keep,
+    // the bubble's "Full report", a disclosure's link and an earlier turn's Open: the card of that report on Research
+    openReport: (taskId) => { ctx.openReport?.(taskId); },
     // the message bar ("Paired.") lies over the page above the dock: a focused control is kept clear of it too (B1)
     covers: () => [$('messagebar')],
     top,
@@ -266,6 +293,7 @@ export function mountPocketAsk(root, ctx) {
       if (had !== Boolean(keep())) ask.redraw();
     }
     if (TERMINAL.includes(task.status) && following === task.id) following = null;
+    answer(task);
   }
 
   // ---- continuity (V1 P-b, P-d) -----------------------------------------------------------------------------------
@@ -311,6 +339,19 @@ export function mountPocketAsk(root, ctx) {
     saying(id) { const s = ask.shown(); return Boolean(id && s.thread && s.thread.id === id && s.from !== 'page'); },
     track,
     follow,
+    // a page opened or reloaded while a question this phone asked still runs (research_list rows): it is the focus
+    // task again, its line followed and its answer given to the bubble once it finishes; only while the line is free
+    adopt(rows) {
+      const running = runningAsked(rows);
+      const now = ask.shown();
+      if (!running || about || now.thread || now.line || resting || ask.busy) return null;
+      track(running.id);
+      draw(modelOf(running));
+      return running.id;
+    },
+    // dictation on the device: its words while they are heard, provisional, in the bubble (never announced); the
+    // field takes the final words for the person to review and send
+    hearing(utterance, text) { if (typeof text === 'string' && text.trim()) ask.heard({ utterance, text, final: false }); },
     // the person opened a task (research-ui.mjs openTask): it becomes the page's focus task, followed while it runs;
     // the task already in focus is followed as a poll's row
     open(task, workerMissing = false) {

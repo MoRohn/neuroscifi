@@ -40,17 +40,18 @@ const installed=[...stores.get("neuroscifi-pocket-shell-60").keys()];
 // presence.mjs imports.
 // The living body adds five (docs/presence/MORPHOGENESIS.md): /presence/morphology.mjs, nerve.mjs, expression.mjs,
 // organism.mjs and living.mjs, which presence.mjs imports.
+// The conversation bubble adds one: /presence/bubble.mjs, which ask.mjs imports.
 // Every asset by name, so one that goes or comes is seen here.
 assert.deepEqual(installed.slice().sort(),["/","/apple-touch-icon.png","/ask-pocket.mjs","/field-model.mjs","/field-ui.mjs",
   "/icon-192.png","/icon-512.png","/icon-maskable-512.png","/icon.svg","/manifest.webmanifest","/mobile.js","/node-key.mjs",
-  "/outbox.mjs","/presence/a11y.mjs","/presence/agent.mjs","/presence/answer-frame.mjs","/presence/answer-model.mjs","/presence/ask-state.mjs","/presence/ask.css","/presence/ask.mjs","/presence/behavior.mjs","/presence/canonical.mjs",
+  "/outbox.mjs","/presence/a11y.mjs","/presence/agent.mjs","/presence/answer-frame.mjs","/presence/answer-model.mjs","/presence/ask-state.mjs","/presence/ask.css","/presence/ask.mjs","/presence/behavior.mjs","/presence/bubble.mjs","/presence/canonical.mjs",
   "/presence/channel.mjs","/presence/composer.mjs","/presence/contracts.mjs","/presence/destinations.mjs","/presence/director.mjs","/presence/events.mjs","/presence/expression.mjs","/presence/geometry.mjs",
   "/presence/interpreter.mjs","/presence/line.mjs","/presence/living.mjs","/presence/morphology.mjs","/presence/motion.mjs","/presence/nerve.mjs","/presence/organism.mjs","/presence/planner.mjs","/presence/pocket-boot.mjs",
   "/presence/presence.mjs","/presence/renderer.mjs","/presence/shell.css","/presence/shell.mjs","/presence/theme-boot.js",
   "/presence/theme.css","/presence/theme.mjs","/presence/ui.css","/presence/validator.mjs","/research-ui.mjs","/style.css","/sw.js",
   "/voice/capture-worklet.mjs","/voice/pocket-voice.mjs","/voice/vad.mjs","/voice/voice-check.mjs","/voice/voice-client.mjs",
   "/voice/voice-talk.mjs","/voice/voice-ui.mjs","/voice/voice.css"]);
-assert.equal(installed.length,59);
+assert.equal(installed.length,60);
 // every module the page loads is in the shell: each static import of a precached module names a precached file
 for(const path of installed.filter(p=>p.endsWith(".mjs"))){
   for(const m of (await read(path)).matchAll(/^import[^;]*?from\s*["'](\.{1,2}\/[^"']+)["']/gm)){

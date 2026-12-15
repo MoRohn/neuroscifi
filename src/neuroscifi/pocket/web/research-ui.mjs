@@ -45,7 +45,9 @@ const active=t=>!TERMINAL.includes(t.status);
 const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:precheck,act:askAction,dictate,cancelDictation:()=>{if(starting)stopDictation();},
   // the focus task cleared (the pairing ended): no page part in the details
   cleared:()=>{pocketAsk.ask.setDetails(null);},
-  openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"}))});
+  openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"})),
+  // the bubble's "Full report", a disclosure's link and an earlier turn's Open: the card, on Research
+  openReport:id=>window.pocketOpenReport(id)});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
 window.pocketOpenReport=id=>{document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(id);};   // a voice answer's report (V1 P-d)
 function say(t){
@@ -327,15 +329,31 @@ async function drain(asked){
 window.addEventListener("beforeunload",e=>{if(tabOutbox.length){e.preventDefault();e.returnValue="";}});
 function cites(numbers){
   const span=node("span",null,"cites");
-  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=$("rsrc-"+n);if(to){e.preventDefault();history.pushState(history.state,"",location.href);to.scrollIntoView({block:"center"});to.focus();}};span.append(" ",a);}
+  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=reveal($("rsrc-"+n));if(to){e.preventDefault();history.pushState(history.state,"",location.href);to.scrollIntoView({block:"center"});to.focus();}};span.append(" ",a);}
   return span;
 }
 function list(title,items,view){
   if(!items?.length)return;
-  view.append(node("h4",title));const ul=node("ul",null,"rnotes");
+  const ul=node("ul",null,"rnotes");
   for(const text of items)ul.append(node("li",text));
-  view.append(ul);
+  fold(view,title.toLowerCase(),title).append(ul);
 }
+// Collapsed by default (owner, 2026-12-15; ADR-149): the card keeps the answer, its trust line,
+// the notes of what was not answered and every caution in words open; each remaining section is a native disclosure
+// whose summary is its own heading. Nothing is removed: a citation opens the fold around its source (reveal), print
+// opens them all, a saved copy is drawn by the same code.
+function fold(view,name,title){
+  const d=node("details",null,"rsection");d.id="rsec-"+name;d.dataset.section=name;
+  const sum=node("summary");sum.append(node("h4",title));d.append(sum);view.append(d);
+  return d;
+}
+function reveal(el){
+  for(let d=el?.closest("details");d;d=d.parentElement?.closest("details"))d.open=true;
+  return el;
+}
+let printed=[];
+window.addEventListener("beforeprint",()=>{printed=[...document.querySelectorAll("#researchview details.rsection:not([open])")];for(const d of printed)d.open=true;});
+window.addEventListener("afterprint",()=>{for(const d of printed)d.open=false;printed=[];});
 // "3 copies, 1 independent source" when several cited documents repeat one origin (parity with the console).
 function copies(x){
   const c=x?.copies,i=x?.independent_sources;
@@ -350,6 +368,8 @@ function rated(status,confidence){
 // is not a task the thread follows: it says so in its body.
 function show(t,saved=false){
   if(reading&&reading.id!==t.id)stopReading();
+  // a section opened in this task's card stays open when the card is drawn again (a poll's redraw)
+  const kept=!saved&&shown&&shown.id===t.id?[...$("researchbody").querySelectorAll("details.rsection[open]")].map(d=>d.id):[];
   shown=saved?null:t;
   $("researchview").hidden=false;$("researchq").textContent=t.objective;
   // while its task runs the card keeps the room its report will take (style.css), so the answer's arrival moves
@@ -370,11 +390,11 @@ function show(t,saved=false){
   if(r){
     const v=r.verdict;
     if(v&&VERDICT[v.label]){
-      view.append(node("h4","Verdict"));
+      const sec=fold(view,"verdict","Verdict");
       const p=node("p",null,"rverdict");p.append(node("strong",VERDICT[v.label]));
       if(pct(v.confidence))p.append(" · "+pct(v.confidence));
-      view.append(p);
-      if(v.statement){const claim=node("p","Claim checked: "+v.statement,"rclaim");claim.append(cites(v.citations||[]));view.append(claim);}
+      sec.append(p);
+      if(v.statement){const claim=node("p","Claim checked: "+v.statement,"rclaim");claim.append(cites(v.citations||[]));sec.append(claim);}
     }
     // R6 D8: the model-written answer and its rules note, as the console shows them; the quoted extractive answer
     // stays the evidence of record below it
@@ -409,18 +429,18 @@ function show(t,saved=false){
     });
     if(typeof r.caution?.verdict==="string"&&r.caution.verdict)view.append(node("p","Caution: "+r.caution.verdict,"rcaution"));
     if(r.contradictions?.length){
-      view.append(node("h4","Contradictions"));const ul=node("ul",null,"rnotes");
+      const sec=fold(view,"contradictions","Contradictions");const ul=node("ul",null,"rnotes");
       for(const c of r.contradictions){
         const li=node("li");
         for(const side of [c.a,c.b])if(side){const p=node("p",side.text);p.prepend("["+side.citation+"] ");li.append(p);}
         li.append(node("small",c.reason+(c.assessment?" · "+c.assessment:"")));ul.append(li);
       }
-      view.append(ul);
+      sec.append(ul);
     }
     list("Uncertainties",r.uncertainties,view);
     list("Limitations",r.limitations,view);
-    if(r.freshness?.class)view.append(node("p","Freshness: "+r.freshness.class+(r.freshness.satisfied?" · recent enough":" · may be out of date"),"rfresh"));
-    view.append(node("h4","Sources"));const ol=node("ol",null,"rsources");
+    if(r.freshness?.class)fold(view,"freshness","Freshness").append(node("p","Freshness: "+r.freshness.class+(r.freshness.satisfied?" · recent enough":" · may be out of date"),"rfresh"));
+    const sources=fold(view,"sources","Sources");const ol=node("ol",null,"rsources");
     for(const s of r.sources||[]){
       const li=node("li");li.id="rsrc-"+s.n;li.tabIndex=-1;
       const href=safeUrl(s.url), title=s.title||s.domain||s.url;
@@ -436,7 +456,7 @@ function show(t,saved=false){
       }
       ol.append(li);
     }
-    view.append(ol);frameAbove(t,r,view);
+    sources.append(ol);frameAbove(t,r,view);
   }else if(!saved)view.append(node("p",active(t)?agentText("The report appears here when {agent} finishes."):"No report was produced."));
   const calc=t.calculation?drawCalculation(t.calculation):null;if(calc)view.append(calc);   // V1 P-d: the owner's kept one, read only
   const actions=node("div",null,"buttons");
@@ -460,6 +480,7 @@ function show(t,saved=false){
   }
   const shut=node("button","Close");shut.onclick=()=>{close();$("research").focus();};actions.append(shut);
   view.append(actions);
+  for(const id of kept){const d=$(id);if(d)d.open=true;}
 }
 // the view closes; the task stays the ask box's focus task (its thread, with who drives it, stays until a new question or another task)
 function close(){stopReading();current=null;shown=null;$("researchbody").replaceChildren();$("researchcardstage").textContent="";$("researchcardstage").hidden=true;$("researchcardstage").removeAttribute("role");shownLive=false;$("researchq").textContent="";$("researchview").hidden=true;}
@@ -859,6 +880,10 @@ async function refresh(){
   try{
     const reply=await call("research_list",{});if(g!==generation)return;tasks=reply.tasks;
     workerRunning=typeof reply.worker_running==="boolean"?reply.worker_running:null;drawList();schedule();scheduleList();
+    // the question the ask box follows already ended before any poll read it (a quick finish): read it once, so its
+    // line says so and its answer reaches the bubble (the poll reads only tasks that still run)
+    const mine=pocketAsk.following(), ended=mine&&tasks.find(t=>t.id===mine&&!active(t));
+    if(ended)call("research_get",{id:mine}).then(d=>{if(g===generation)update(d);}).catch(()=>{});
     // the Spark answers: send what waits, unless it said "not now" or this list was asked for before a request failed
     if(!draining&&heldBy!=="spark"&&since===lost())drain();
     // a live region: written only when its words change, so a list refreshed every 10 seconds says them once
@@ -866,7 +891,9 @@ async function refresh(){
     $("researchworker").hidden=workerRunning!==false;
     if($("researchworker").textContent!==worker)$("researchworker").textContent=worker;
     if(!nodeInfo||nodeInfo.error||nodeInfo.pending==="attested")loadNode();
-    loadNow(g);if(!resumeOffered){resumeOffered=true;offerResume();}
+    // a page opened or reloaded while a question this phone asked still runs: the line follows it again; else the one
+    // continuation of the resolver
+    loadNow(g);if(!resumeOffered){resumeOffered=true;if(pocketAsk.adopt(tasks)){drawSession();schedule();}else offerResume();}
     const left=away;away=null;
     const done=left?tasks.filter(t=>left.has(t.id)&&!active(t)):[];
     if(done.length)say("Finished while you were away: "+done.map(t=>"“"+t.objective+"” ("+(LABEL[t.status]||t.status)+")").join("; ")+".");
@@ -929,6 +956,7 @@ const LISTENING="Microphone active · dictating on this device", STOPPED="Dictat
 // that has not settled after 5 s ends by itself, as recognition that is unavailable (L5)
 let starting=null;
 const START_MS=5000;
+let utterances=0;   // each dictation's words are one utterance of the bubble (bubble.mjs heard)
 // the browser may neither start the recognizer nor say why (no start, no error): after 30 s the wait ends as a stop
 const LISTEN_START_MS=30000;
 function cancelStart(){if(starting){clearTimeout(starting.timer);starting=null;pocketAsk.dictating(false);}}
@@ -937,6 +965,9 @@ function stopDictation(line){
   const was=!!(starting||dictation);
   cancelStart();
   const rec=dictation;dictation=null;
+  // words shown in the bubble as they were heard, and none taken into the field (cancelled, or ended without a final
+  // result): the bubble withdraws them, as a voice utterance that came to nothing (bubble.mjs heard, text "" and final)
+  if(rec&&rec.shown&&!rec.taken)pocketAsk.ask.heard({utterance:rec.utterance,text:"",final:true});
   if(rec){clearTimeout(rec.deadline);rec.onstart=rec.onresult=rec.onend=rec.onerror=null;try{rec.abort();}catch{}dictating(false);}
   if(was&&line!==null)say(typeof line==="string"?line:STOPPED);
   buttons();
@@ -965,7 +996,8 @@ async function dictate(){
   if(!Recognizer||document.hidden){pocketAsk.dictating(false);pocketAsk.setDictate(!!Recognizer);say(Recognizer?"":UNAVAILABLE);return;}
   const rec=new Recognizer();rec.processLocally=true;
   if(rec.processLocally!==true){pocketAsk.dictating(false);pocketAsk.setDictate(false);say(UNAVAILABLE);return;}
-  rec.lang="en-US";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
+  // interim results: the words as they are heard go to the bubble, provisional (ask-pocket.mjs hearing)
+  rec.lang="en-US";rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;rec.utterance="dictation-"+(++utterances);
   // still starting (the icon and the line) while the browser asks for the microphone; listening, for 15 s at most, once it has started
   dictation=rec;buttons();
   rec.onstart=()=>{if(dictation===rec){clearTimeout(rec.deadline);rec.deadline=setTimeout(()=>stopDictation(),15000);say(LISTENING);dictating(true);}};
@@ -973,6 +1005,7 @@ async function dictate(){
     if(dictation!==rec||document.hidden)return;
     const result=e.results[0];
     if(result?.isFinal){
+      rec.taken=true;
       const before=pocketAsk.ask.value, heard=String(result[0].transcript);
       // at the field's 300 characters dictation stops and says so: nothing past it is dropped unsaid (C7); the count
       // is on screen from 80 % of the limit (ask.mjs)
@@ -982,7 +1015,10 @@ async function dictate(){
       pocketAsk.ask.focus();
       return;
     }
-    stopDictation();
+    // a result still being heard: shown, provisional, in the bubble; listening goes on
+    const words=String(result?.[0]?.transcript??"");
+    if(result&&words.trim()){rec.shown=true;pocketAsk.hearing(rec.utterance,words);return;}
+    if(!result)stopDictation();
   };
   // the browser refused the microphone (the person, or a policy), or it ended with nothing heard (silence)
   rec.onerror=e=>{if(dictation===rec)stopDictation(e?.error==="not-allowed"||e?.error==="service-not-allowed"?REFUSED:STOPPED);};
@@ -1014,13 +1050,14 @@ async function submitQuestion(data){
     if(g!==generation)return {kind:"task",task:{id}};
     sharing=false;layout();
     // "Queued" is said at once, as before; the list is refreshed after it, and the line says so when that refresh
-    // finds no research worker running (today's second sentence); then the task opens on Research
+    // finds no research worker running (today's second sentence). The card no longer opens by itself (owner,
+    // 2026-12-15): the line follows the task, the bubble gets its answer, and the bubble's "Full report" opens the card
     setTimeout(async()=>{
       await refresh();if(g!==generation)return;
       if(workerRunning===false)pocketAsk.workerMissing(id);   // the value this refresh read (C13)
       // the card still open is no longer the focus task's: it says its own stage until openTask replaces it (R4)
       if(shown&&shown.id!==id&&current?.id===shown.id)keepFocus($("researchbody"),()=>show(shown));
-      openTask(id);
+      drawSession();loadSession(id);
     });
     return {kind:"task",task:{id}};
   }catch(err){

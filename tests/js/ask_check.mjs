@@ -609,7 +609,10 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   'console.task.acting', 'pocket.task.acting', 'console.mode.act',
   // V1 P-b, P-d (spec 5.4, 5.5): the continuation, the state card and the interrupt line, words with no counterpart
   // before (tests/js/continuity_check.mjs pins them against the resolver's JSON)
-  ...LEAF_PATHS(A.TEXT.continuity, 'continuity')];
+  ...LEAF_PATHS(A.TEXT.continuity, 'continuity'),
+  // the conversation bubble (transcript plan, package A; the coordinator's rule 3): a proposal's one button says where it
+  // leads instead of "Open"
+  'console.label.review', 'pocket.label.review'];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
@@ -1825,7 +1828,13 @@ for (const [name, outcome, line, app = 'console'] of [
   const kids = one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class'));
   eq(['ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions'].map((k) => kids.indexOf(k)).every((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1])), true,
     'the sentence, the step, Details, the details, then the actions');
-  eq(toggle.getAttribute('aria-label'), 'Details of this research', 'Details: a name of its own, its visible word first');
+  // the conversation bubble (transcript plan, package A): the one fold button is a small icon, no visible word, named
+  // in plain words for what a press does, the name following its state
+  eq([toggle.getAttribute('aria-label'), toggle.textContent, toggle.childNodes.map((c) => [c.tagName, c.getAttribute('aria-hidden')])],
+    ['Hide details', '', [['SVG', 'true']]], 'the fold button: an icon, named "Hide details" while open');
+  toggle.dispatch('click');
+  eq(toggle.getAttribute('aria-label'), 'Show details', 'and "Show details" while folded');
+  toggle.dispatch('click');
   eq(byClass(one(m.root, 'ask-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open', 'cancel'], 'Cancel the last action');
   // G1/G4: Details holds the whole sentence and the actions but the last, shown on a short screen only (ask.css)
   eq(byClass(one(m.root, 'ask-details-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open'],
@@ -2070,8 +2079,81 @@ function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
   // Cancel and the field), the actions (Cancel last, one Shift+Tab from the field), the count
   eq(one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class')),
     // V1 K3 (spec 5.3): the active project, plain text beside the line, before the sentence
-    ['ask-context', 'ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
+    // the conversation bubble's turn (the person's words, the reply, the serious cautions) after the project, before the line
+    ['ask-context', 'ask-turn', 'ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
     'W3: the count comes after the sentence and its actions, in reading order too');
+}
+// The Cancel the person pressed, its outcome and the line about what was kept, in one order whichever poll comes first
+// (a poll may skip "Cancel requested"): the cancelled model is held for the kept line, at most CANCEL_HOLD_MS; the
+// kept line ends the hold and is the one thing said; a later cancelled model of that task changes nothing; without
+// the kept line "Cancelled" is drawn and said once the time is up.
+{
+  // every announcement written to the status region from now on (write() replaces its children)
+  const said = (m) => { const out = []; const at = m.parts.say; const orig = at.replaceChildren.bind(at);
+    at.replaceChildren = (...kids) => { orig(...kids); out.push(at.textContent); };
+    return out; };
+  const running = A.fromTask(consoleTask({ status: 'reading', stages_done: ['discovering'] }), { app: 'console' });
+  const cancelled = A.fromTask(consoleTask({ status: 'cancelled' }), { app: 'console' });
+  const kept = A.fromContinuity({ kind: 'resume', task_id: 'a1b2c3', card: { ...CUT.card, goal: { ...CUT.card.goal, task_id: 'a1b2c3', status: 'cancelled' },
+    open_questions: [], next_step: null } }, { app: 'console' });
+  ok(kept.from === 'continuity' && kept.thread && kept.thread.id === 'a1b2c3' && kept.line && kept.line !== cancelled.line, 'the kept line about the task');
+  const press = (m) => { const b = byClass(m.root, 'ask-action').find((x) => x.getAttribute('data-action') === 'cancel'); ok(b, 'Cancel drawn'); b.dispatch('click'); };
+  eq(C.CANCEL_HOLD_MS, 2500, 'the hold is short and bounded');
+  // 1. the poll skips "Cancel requested": "Cancelled" first, then the kept line
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.win.advance(5000);
+    const heard = said(m);
+    press(m);
+    m.ask.render(cancelled);
+    eq(m.parts.status.textContent, running.thread.named, 'Cancelled is held: the line is not changed yet');
+    m.win.advance(1000);
+    m.ask.render(cancelled);                                  // the next poll, the same: still held
+    m.ask.render(kept);
+    eq(m.parts.status.textContent, kept.line, 'the kept line, which says the outcome');
+    m.win.advance(10_000);
+    m.ask.render(cancelled);                                  // a late poll changes nothing
+    m.win.advance(10_000);
+    eq([m.parts.status.textContent, heard], [kept.line, [kept.line]], 'heard and read once, in one order, never the bare "Cancelled"');
+    m.ask.dispose();
+  }
+  // 2. the kept line comes first, the cancelled poll after it
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.win.advance(5000);
+    const heard = said(m);
+    press(m);
+    m.ask.render(kept);
+    m.ask.render(cancelled);
+    m.win.advance(10_000);
+    eq([m.parts.status.textContent, heard], [kept.line, [kept.line]], 'the kept line first: the later cancelled poll changes nothing');
+    m.ask.dispose();
+  }
+  // 3. the kept line never comes: "Cancelled" after the bounded hold, drawn and said
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.win.advance(5000);
+    const heard = said(m);
+    press(m);
+    m.ask.render(cancelled);
+    m.win.advance(C.CANCEL_HOLD_MS - 1);
+    eq([m.parts.status.textContent, heard], [running.thread.named, []], 'nothing yet within the hold');
+    m.win.advance(1);
+    m.win.advance(5000);
+    eq([m.parts.status.textContent, heard], [cancelled.thread.named, [cancelled.say]], 'then the outcome, drawn and said once');
+    m.ask.dispose();
+  }
+  // 4. a task cancelled elsewhere (no Cancel pressed here) is drawn at once, as before
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.ask.render(cancelled);
+    eq(m.parts.status.textContent, cancelled.thread.named, 'not pressed here: no hold');
+    m.ask.dispose();
+  }
 }
 // (e) fix round 2 of ASK-B, M2 and M3: keepFocusClear (WCAG 2.4.11 after a re-layout). One frame after the dock or the
 // page's content (main) changes size, a control that has the keyboard's focus, outside the box, under the dock, the

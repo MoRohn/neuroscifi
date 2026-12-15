@@ -106,6 +106,11 @@ def ask(page, text=QUESTION):
     expect(page.locator("#objectivecount")).to_have_text("")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
+    # the card no longer opens by itself after a Send (ADR-149, decision 5): the list's Open opens it, as a person does
+    open_ = page.get_by_role("button", name="Open: " + text)
+    expect(open_).to_be_visible()
+    expect(page.locator("#researchview")).to_be_hidden()
+    open_.click()
     expect(page.locator("#researchview h3")).to_have_text(text)
 
 

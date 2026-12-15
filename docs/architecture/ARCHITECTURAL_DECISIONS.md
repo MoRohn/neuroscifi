@@ -11040,3 +11040,57 @@ presence state and its version, so a reading changes when the counts of a runnin
 ## Rollback
 
 `presence.mjs`: do not set `player.living`; the drawn scenes show as before. The endpoint and `evidence` can stay unread.
+
+# ADR-149 One conversation bubble under the entity, and every answer folded by default. R
+
+Status: accepted, 2026-12-15 (branch `transcript-bubble`), on the owner's words of that date: "minimal in the
+text/response content, keeping most of the context and communications between user and Neuro agent in a simple and
+properly positioned transcription/input bubble … small icon accessibility to see the more enhanced trace/context in
+responses … (collapsed on default)". The six decisions below are the lead's defaults; the owner may change any of
+them. Plan: `.omc/handoffs/morphogenesis/transcript-plan.md`.
+
+## Context
+
+After a question the console drew nothing on Presence, Pocket opened the report card by itself, and the line under the
+entity, the ask box's state line and the report all said parts of the same thing. Voice mode showed what it heard only
+on the Voice page. Every section of a report stood open.
+
+## Decision
+
+1. **Collapsed by default, on the Research page and Pocket's card too.** The answer, its trust line and every serious
+   caution in words stay open; Verdict, Comparison, Methodology, Contradictions, Uncertainties, Limitations,
+   Freshness and Sources are native disclosures whose summary is the section's own heading. Nothing is removed: a
+   citation opens the fold around its source, print opens every fold, a saved copy is drawn the same way.
+2. **Every serious caution stays in words** (the honesty rule of ADR-116), in the bubble and in the report; a long one
+   wraps and is never cut. Uncertain, refused or unanswered is always visible; approvals, questions to you and Cancel
+   are never folded.
+3. **In a voice turn the bubble shows exactly what is spoken**, sentence by sentence as each starts playing.
+4. **What you say is shown while you speak**: provisional text about every 0.5 s while the sentence is under 8 s
+   long, then about every 1 s, in grey until it is final.
+5. **Pocket no longer opens the report by itself** after a Send. The bubble's reply and its "Full report" open it.
+6. **The spoken closing sentence is "More is on screen."**
+
+One bubble above the ask field and under the entity, the same on the console and Pocket, typed or spoken: your words,
+your Neuro agent's short reply, the serious cautions, and one small icon that unfolds sources, checks, steps, the
+earlier turns of this session and the full report. Each new answer starts folded. Nothing of it is saved. The line
+under the entity hides while the bubble holds a turn, so nothing is said twice. A page opened or reloaded while a
+question asked from it still runs follows that question again.
+
+## Consequences
+
+Fewer words stand on screen after an answer; one more tap shows sources and checks. The bubble's reply is the
+answer's lead in a typed turn and the spoken words in a voice turn, so the two can differ for the same question.
+Partial transcripts cost more speech-model work while a sentence is short. Pocket's on-device dictation shows its
+words in the bubble as they are heard.
+
+## Alternatives rejected
+
+- **Only the bubble folds, the report stays open**: the owner asked for collapsed by default.
+- **One mark plus the first caution in the bubble**: hides a serious caution behind a tap.
+- **The screen's lead in a voice turn**: the words on screen would not match the voice.
+- **A remembered fold**: every answer would no longer start folded, as asked.
+
+## Rollback
+
+`console.js` `section()` and `research-ui.mjs` `fold()`: append the content without the disclosure. `research-ui.mjs`
+submit: call `openTask(id)` again after a Send. The adapters' `answer()` calls can stay unread.
