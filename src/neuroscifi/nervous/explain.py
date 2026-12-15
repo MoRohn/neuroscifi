@@ -117,14 +117,16 @@ def _held(step) -> str:
     return f"{failed} of {k} did not hold" if k else "the check failed"
 
 
-def step_sentence(step, *, schema: bool = False) -> str:
+def step_sentence(step, *, schema: bool = False, unstated: bool = False) -> str:
     """One step in plain words; `schema` (v1 N2): a refusal of arguments that fail the tool's input schema (n1, stored
-    with the step word `value_not_in_plan`), said in its own words."""
+    with the step word `value_not_in_plan`), said in its own words; `unstated` (D-P5): a service tool refused for its
+    risk because the permission states none, said with how to state it."""
     intention = step["intention"]
     head = (STEP.replace("NUMBER", str(step["n"])).replace("VERB", str(intention.get("verb", "act")))
             .replace("OBJECT", cut(intention.get("object", ""), 80)))
     if step["decision"] == "refused":
         said = words.SCHEMA_REFUSED if schema and step["refusal"] == "value_not_in_plan" else \
+            words.TOOL_RISK_REFUSED if unstated and step["refusal"].startswith("risk_above_") else \
             REASON_WORDS.get(step["refusal"], step["refusal"])
         return head + STEP_REFUSED.replace("REASON", said)
     if step["result"] != "performed":
@@ -174,7 +176,10 @@ def _episode_lines(db, ep) -> tuple[dict, list]:
     rows = observe.steps(db, ep["id"])
     schema = {e["detail"].get("step") for e in observe.events(db, ep["task_id"]) if ep["task_id"]
               and e["kind"] == "decision" and e["detail"].get("why") == "arguments"} if ep["task_id"] else set()
-    lines += [step_sentence(s, schema=s["n"] in schema) for s in rows]
+    unstated = {e["detail"].get("step") for e in observe.events(db, ep["task_id"]) if ep["task_id"]
+                and e["kind"] == "decision" and e["detail"].get("why") == words.TOOL_RISK_REASON} \
+        if ep["task_id"] else set()
+    lines += [step_sentence(s, schema=s["n"] in schema, unstated=s["n"] in unstated) for s in rows]
     if ep["outcome"] is None:
         lines.append(RUNNING)
     claims, not_checked = _claims(db, ep["task_id"]) if ep["outcome"] is not None else (None, [])

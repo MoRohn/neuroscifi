@@ -131,6 +131,14 @@ OUTCOME_WORDS = {"verified": "done and checked", "unverified": "acted, not check
 SCHEMA_REFUSED = "the arguments were not in the form the tool takes"
 SCHEMA_REASON = "schema_refused"
 REASON_WORDS[SCHEMA_REASON] = SCHEMA_REFUSED
+# D-P5 (owner decision 2026-12-14): a service tool whose risk the permission does not state counts as a change that
+# cannot be undone, so it is refused above that; the step keeps its risk word (risk_above_verb, _objective, _grant)
+# and the task's reason is the report-only word TOOL_RISK_REASON, which says how the owner states the tool's risk
+TOOL_RISK_REFUSED = ("the service's tool has no risk stated in your permission, so it counts as a change that cannot "
+                     "be undone; to allow it, state its risk in the permission (nsf nervous grant service NAME "
+                     "--tool-risk TOOL=RISK)")
+TOOL_RISK_REASON = "tool_risk_unstated"
+REASON_WORDS[TOOL_RISK_REASON] = TOOL_RISK_REFUSED
 # What one changing operation did, from its step row's recorded arguments (PATH, TO, TOOL, URL, COMMAND)
 OP_WORDS = {
     "write_file": "wrote PATH", "make_dir": "made the folder PATH", "move_path": "moved PATH to TO",
@@ -188,5 +196,6 @@ def missing() -> set:
 
 
 __all__ = ["CHECK_WORDS", "EVIDENCE_WORDS", "NOT_CHECKED_WORDS", "NOT_INDEPENDENT", "OP_WORDS", "OUTCOME_WORDS",
-           "PLACE_WHY", "REASON_WORDS", "SCHEMA_REASON", "SCHEMA_REFUSED", "check_words", "missing",
+           "PLACE_WHY", "REASON_WORDS", "SCHEMA_REASON", "SCHEMA_REFUSED", "TOOL_RISK_REASON", "TOOL_RISK_REFUSED",
+           "check_words", "missing",
            "not_checked_words", "operation_words", "reason_words"]

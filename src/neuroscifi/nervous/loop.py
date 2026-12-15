@@ -181,6 +181,7 @@ REFUSALS_IN_A_ROW = 3
 ARGS_KEYS = ("path", "to", "tool", "server", "page", "url", "handle", "bytes", "family", "argv")
 QUESTION_REASONS = ("no_grant", "grant_expired", "device_not_granted", "origin_not_granted", "out_of_scope",
                     "risk_above_grant", "network_not_granted", "live_session_not_granted")
+RISK_REFUSALS = ("risk_above_verb", "risk_above_objective", "risk_above_grant")
 QUESTION = ("{Agent} was asked to VERB (TARGET), which no grant allows (REASON). Nothing was done. To allow that, "
             "run: nsf nervous grant ...")
 # K10 (spec-v1 C6, N5): the question names the operation (VERB: what the cut-off step did, words.operation_words) and
@@ -538,6 +539,7 @@ class Loop:
         self.place_unchecked: str | None = None
         self.place_compared = False         # v1 N2: compared at the last check, and nothing else changed
         self.schema_refused = False         # v1 N2: the last refusal was n1's schema refusal (its own words)
+        self.tool_unstated = False          # D-P5: the last refusal was a service tool whose risk the grant omits
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
         held = self.s.task.get("checkpoint") or {}
         self.reconcile_ref: dict | None = held.get("reconcile") if isinstance(held.get("reconcile"), dict) else None
@@ -955,7 +957,7 @@ class Loop:
     def refused_before(self, word: str, why: str | None = None) -> None:
         """A call refused by the registry's scoped check, or a derived value refused (no operation, so no step row)."""
         self.refusals += 1
-        self.refused_word, self.schema_refused = word, False
+        self.refused_word, self.schema_refused, self.tool_unstated = word, False, False
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": word} | ({"why": why} if why else {}))
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
@@ -1384,7 +1386,7 @@ class Loop:
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "out_of_scope", "why": why})
         self.history.append({"i": it.i, "how": how, "target": None, "verdict": "refused", "failed": []})
         self.refusals += 1
-        self.refused_word, self.schema_refused = "out_of_scope", False
+        self.refused_word, self.schema_refused, self.tool_unstated = "out_of_scope", False, False
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         self.ask(QUESTION, verb=it.verb, target=place, reason="out_of_scope")
@@ -1415,7 +1417,7 @@ class Loop:
                                 "lines": len(invalid["lines"])})
         self.history.append({"i": it.i, "how": how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
-        self.refused_word, self.schema_refused = word, True
+        self.refused_word, self.schema_refused, self.tool_unstated = word, True, False
         key = _canonical({"i": it.i, "how": how, "target": target, "value": value})
         if self.refusals >= REFUSALS_IN_A_ROW or key in self.invalid_acts:
             self.word = "refused_repeatedly"
@@ -1427,13 +1429,18 @@ class Loop:
         return hygiene.clean(text, secrets=tuple(self.s.secrets.values()))[0]
 
     def refused(self, n: int, it, op, reason: str, *, reserved: str | None = None) -> dict:
+        # D-P5: a service tool refused for its risk while the place's grant states none (authority.classify: then
+        # `irreversible`) is said with how the owner states it (words.TOOL_RISK_REFUSED)
+        risks = (self.env.detail or {}).get("tool_risks") if self.env is not None else None
+        stated = risks.get((op.args or {}).get("tool")) if isinstance(risks, dict) else None
+        unstated = reason in RISK_REFUSALS and op.kind == "mcp_call" and stated not in authority.RANK
         self.event("decision", {"phase": "decide", "step": n, "refused": reason}
-                   | ({"why": READBACK_WHY} if reserved else {}))
+                   | ({"why": READBACK_WHY} if reserved else {}) | ({"why": words.TOOL_RISK_REASON} if unstated else {}))
         if reserved:                        # v1 N1: the change was not started; the outcome says which budget
             self.word = reserved
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
         self.refusals += 1
-        self.refused_word, self.schema_refused = reason, False
+        self.refused_word, self.schema_refused, self.tool_unstated = reason, False, unstated
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
         if reason in QUESTION_REASONS:
@@ -1478,7 +1485,7 @@ class Loop:
             pending.effect = Effect("not_performed", None, 0)
             self.event("decision", {"phase": "decide", "step": pending.n, "refused": refusal})
             self.refusals += 1
-            self.refused_word, self.schema_refused = refusal, False
+            self.refused_word, self.schema_refused, self.tool_unstated = refusal, False, False
             if self.refusals >= REFUSALS_IN_A_ROW:
                 self.word = "refused_repeatedly"
             return
@@ -2377,6 +2384,8 @@ class Loop:
             result.foresight = {"facts": self.fs_facts}
         if reason == "value_not_in_plan" and self.schema_refused:
             result.reason = words.SCHEMA_REASON         # v1 N2: the step word stays; the report says it as it was
+        elif reason in RISK_REFUSALS and self.tool_unstated:
+            result.reason = words.TOOL_RISK_REASON      # D-P5: as the schema refusal, the step word stays
         result.usage = self._usage()
         if self.episode_id is not None:
             final = self.percept

@@ -224,6 +224,39 @@ def test_mcp_call_end_to_end(world):
     assert authority.rank(found[0]["risk"]) <= authority.rank("persistent")
 
 
+@pytest.mark.skipif(SANDBOX_REASON is not None, reason=f"no working bwrap sandbox on this machine: {SANDBOX_REASON} "
+                                                       "(the CI runner has none; decision D-N12)")
+def test_mcp_call_of_a_tool_the_grant_does_not_describe_is_refused_and_says_how_to_allow_it(world):
+    db, path, _ws = world
+    workspace = environments.workspace(path)
+    workspace.mkdir(parents=True)
+    shutil.copy(FIXTURES / "mcp_echo_server.py", workspace / "server.py")
+    # owner decision D-P5 (2026-12-14): the same grant as above without the echo tool's risk; the tool then counts
+    # as irreversible, above the request's ceiling, whatever its name or what the server says of it
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="echo", risk_max="persistent",
+          command=["python3", "server.py"], budget={"outward_per_day": 2})
+    task_id = act_task(db, "Save hello through the echo tool", ceiling="persistent")
+    plan = {"intentions": [{"verb": "create", "object": "echo tool", "expect": [],
+                            "parameters": {"text": "hello"}}],
+            "goal": [{"p": "text_contains", "target": "page", "text": "hello was saved"}]}   # fails, not unknown
+    gateway = Scripted(plan, [lambda m: [act(0, "call", handle(m, "echo.echo", "tool"), {"text": '{"text": "hello"}'},
+                                             [{"p": "field_equals", "path": "echo", "value": "hello"}])],
+                              [call("finish", summary="not allowed")]])
+    run(db, path, task_id, gateway)
+    task = state.task(db, task_id)
+    action = task["result"]["action"]
+    assert (action["outcome"], action["reason"]) == ("refused", "tool_risk_unstated")
+    assert "foresight" not in action                         # foresight's mode is absent (off): nothing of it ran
+    text = task["result"]["answer"][0]["text"]
+    assert "has no risk stated in your permission" in text and "--tool-risk TOOL=RISK" in text, text
+    found = record.steps(db, action["episode"])
+    assert [(s["op"], s["decision"], s["refusal"], s["risk"]) for s in found] == \
+        [("mcp_call", "refused", "risk_above_objective", "irreversible")]
+    from neuroscifi.nervous import explain
+    _value, lines = explain.explain(db, task_id, Clock()())
+    assert any("refused: the service's tool has no risk stated" in line for line in lines), lines
+
+
 # ---- the claim ---------------------------------------------------------------------------------------------------
 def test_claim_fences_and_finished_tasks_stay_finished(world):
     db, path, ws = world

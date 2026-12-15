@@ -679,7 +679,10 @@ def register(sub):
             q.add_argument("--network", action="store_true", help="let the commands reach the network")
         if kind == "service":
             q.add_argument("--command", help="the command line that starts the server")
-            q.add_argument("--tool-risk", action="append", metavar="TOOL=RISK", help="a tool's risk (repeatable)")
+            q.add_argument("--tool-risk", action="append", metavar="TOOL=RISK",
+                           help="the risk of one of the service's tools, RISK one of " + ", ".join(vocab.RISK_CLASSES)
+                                + " (repeatable); a tool not named here counts as irreversible, so it is refused "
+                                  "unless the request and this permission allow changes that cannot be undone")
         if kind == "desktop":
             q.add_argument("--live-session", action="store_true", help="act in your live desktop session")
             q.add_argument("--yes-live-session", action="store_true", help="confirm a live session grant")
