@@ -240,6 +240,13 @@ def _danger(db, person, text, surface, voice_session, request, now) -> dict:
     return _public({"id": turn_id, "thread": thread, "reply": said, "situation": "heavy", "look_up": None, "detail": detail}, ())
 
 
+def past_limit(db, text, now, *, person, surface, voice_session=None, request=None) -> dict | None:
+    """What a family past its hourly number of replies still gets: the reply to someone in danger, which needs no model."""
+    if not config.get(db, person)["talk"] or "risk" not in cues.read(text).cues:
+        return None
+    return _danger(db, person, text.strip(), surface, voice_session, request, now)
+
+
 def _length(read, levels) -> str:
     """The moment's length, moved one step by what is known of the person."""
     order = ("line", "few", "full")

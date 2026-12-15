@@ -569,6 +569,8 @@ class Bridge:
                                voice_session=session, spoken=True)
         try:
             out = principal.converse(talk) if principal.converse else talk()
+            if out is None and principal.converse:
+                out = turn.past_limit(db, text, self.clock(), person=principal.person, surface="voice", voice_session=session)
         except turn.Unanswered as err:
             return _say("refused", str(err))
         if out is None:

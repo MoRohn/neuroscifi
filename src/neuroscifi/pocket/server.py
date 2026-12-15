@@ -936,6 +936,9 @@ def research(server, token, route, data, raw=b"", headers=None):
                         talked = reply() if answered else server.store.converse(family, reply, request=request)
                     except turn.Unanswered:      # the page says it could not do that, and the words stay in the box
                         return 503, {"error": "no_answer"}
+                    if talked is None:       # past the hourly limit someone in danger is still answered
+                        talked = turn.past_limit(db, objective, time.time(), person=talk_person(digest, follows),
+                                                 surface="pocket", request=tag)
                     if talked is not None and talked["kind"] == "talk":
                         return 200, talked | ({"read_only": True} if follows else {})
                     if talked is not None:     # "yes" to the look-up the last reply offered: researched as offered

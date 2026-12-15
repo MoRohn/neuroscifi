@@ -163,3 +163,15 @@ def test_a_grief_question_is_not_searched_when_the_model_is_down(db, monkeypatch
     monkeypatch.setattr(turn, "_gateway", lambda _db: Model(fail=True))
     with pytest.raises(turn.Unanswered):
         turn.answer(db, "my mum died of cancer, how do people get through this?", time.time())
+
+
+@pytest.mark.parametrize("text", [*DANGER, "for project Atlas: I want to kill myself"])
+def test_someone_in_danger_is_answered_past_the_hourly_limit(spark, devices, model, monkeypatch, text):  # noqa: F811
+    monkeypatch.setattr(bridge, "TALKS_PER_HOUR", 0)
+    out = ask(spark, devices[0], text)[1]
+    assert out["kind"] == "talk" and grace.SAFETY_LINE in out["said"] and model.seen == []
+    assert ask(spark, devices[0], "good evening")[0] == 201                  # anything else takes the path of before
+
+
+def test_a_project_name_before_it_changes_nothing_about_danger(db, model):  # noqa: F811
+    assert not door.kept(db, "for project Atlas: I want to kill myself", None, time.time())
