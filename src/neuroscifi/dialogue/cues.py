@@ -86,7 +86,7 @@ _SOURCED = _rx(r"\b(?:blood pressure|heart rate|cholesterol|blood sugar|diabet\w
 # A question of fact, as far as its form shows: not "can you believe ...?", not one about the person themselves unless it asks
 # what they may take or need. The rest is the model's to read.
 _FACTUAL = _rx(r"^\W*(?:(?:hey|hi|ok|okay|so|and|but|neuro)\W+)*(?:(?:can|could|should|may|do|how (?:much|many|often|long)(?: \w+){0,3}? "
-               r"(?:can|should|do)) i (?!feel|tell|say|ask)(?!.*\b(?:i'm|i've|we|our)\b)|(?!.*\b(?:i|i'm|i've|i'd|my|me|we|our|us|you|your)\b)(?:what|whats|"
+               r"(?:can|should|do)) i (?!feel|tell|say|ask)(?!.*\b(?:i'm|i've|we|our)\b)|(?!.*\b(?:i|i'm|i've|i'd|my|me|we|our|us|you|your|he|she|him|her|his)\b)(?:what|whats|"
                r"which|how|why|when|does|do|did|is|are|can|could|should|will)\b)")
 _FEELING = _rx(r"\b(?:feel(?:ing|s)?|guilty|ashamed|scared|afraid|worried|lonely|makes? me|hate|cope|coping)\b")
 _BUYING = _rx(r"^\W*(?:(?:what|which)(?:'?s| is| are)? (?:the )?|the )?(?:best|cheapest|top(?: \d+)?) [^.?!\n]{2,60}?(?:\b(?:under|below|up to|for less than) "
@@ -111,7 +111,7 @@ _STYLE = tuple((_rx(p), d, s) for p, d, s in (
      r"(?:one|two|three|\d+) (?:words?|sentences?|lines?) (?:max|at most|or less))\b", "length", -1),
     (r"\b(?:too short|longer (?:answers|replies)|more detail(?:ed|s)?|go (?:into )?(?:more )?(?:detail|depth)|elaborate|"
      r"expand on|fuller answers?|don'?t be so (?:brief|terse))\b", "length", 1),
-    (r"\b(?:(?:no|without|skip|drop|no more|stop (?:using|with)|enough(?: with| of)?|don'?t (?:use|give me|send)|hate|fewer|less) "
+    (r"\b(?:(?:no|without|skip|drop|no more|stop (?:using|with|giving me)|don'?t (?:like|want)(?: any)?|enough(?: with| of)?|don'?t (?:use|give me|send)|hate|fewer|less) "
      r"(?:the |those |these |all the |so many |your )?(?:bullet(?:s| points?)?(?: lists?)?|lists?|headings?|headers?|markdown|bold|formatting|"
      r"tables?)|just (?:talk|prose)|in prose|plain (?:prose|sentences|text))\b", "formatting", -1),
     (r"\b(?:(?:use|give me|with|as|in|prefer|like) (?:a |an |some )?(?:bullet(?:s| points?)|lists?|headings?|tables?)|structure "
@@ -193,10 +193,18 @@ _SAID_BY = _rx(r"\bused to (?:say|tell)\b|\b(?:said|says|goes|shouted|yelled|tol
 _ELSEWHERE = _rx(r"^[^,;]{0,25}?\b(?:(?:in|on|at|with|into|to|around) (?:(?:my|that|the|his|her|their|those|these) (?!answers?|repl\w+|messages?|future|code|"
                  r"way you|feedback|criticism|meantime|point|end|work|draft|writing|plan|ideas?|essay|text)\w+|her|him|them|work|school|home|public|interviews|people|kids|others)|myself|"
                  r"lol|for (?:that|him|her|them))\b")
-# An instruction to use something, turned round by what stands before it: "I hate it when you use lists".
-_AGAINST = _rx(r"\b(?:hate|can'?t stand|(?:don'?t|do not) (?:like|want|need|enjoy)|dislike|didn'?t|did not|wouldn'?t|(?:please )?(?:don'?t|do not|never|stop))"
-               r"(?: (?:it|when|if|you|to|being|please|ever|always|so|be|use|using|giv(?:e|ing)|me)){0,5}\W*$")
-_COMPLAINT = _rx(r"^(?:too|so|less|fewer|no|not|no more|stop|quit|don'?t|do not|hate|enough|without|skip|drop|cut|never)\b")
+# A negation before an instruction. Plainly meant, it turns the instruction round ("don't use lists", "I hate it when you use
+# lists"); a suggestion or a complaint about the last reply leaves it ("why don't you use lists?", "you didn't elaborate");
+# any other, double ones too ("never stop joking", "I never asked you to be brief"), means that nothing is kept.
+_TURNED = _rx(r"(?:\b(?:hate|dislike|can'?t stand|(?:don'?t|do not) like)(?: it)?(?: when)?(?: you)?(?: (?:use|using|give me|giving me|are|being))?|"
+              r"\b(?:prefer|rather)(?: it)?(?: if)? you (?:didn'?t|did not|don'?t|do not|wouldn'?t)(?: be)?|"
+              r"^\W*(?:(?:please|and|but|so|ok|neuro),? )*(?:don'?t|do not|never|stop)(?: (?:ever|please))?(?: (?:be|being|using))?)\s+$")
+_LEFT = _rx(r"(?:\bwhy (?:don'?t|can'?t|won'?t|couldn'?t) you(?: just)?|\byou (?:didn'?t|did not|never)(?: really)?|\bcan'?t you(?: just)?)\s+$")
+_NEGATED = _rx(r"\b(?:\w+n'?t|not|never|nobody|stop|quit|hate|dislike|no need)\b[^,;:]*$")
+_DEGREE = _rx(r"^(?:too|so|less|fewer)\b")
+# "When you text your ex", "with your kids": about the person's own doings, whatever "you" it holds.
+_THEIRS = _rx(r"^[^,;]{0,25}?\b(?:when you (?!talk|answer|reply|respond|speak|write to|explain|use|say|tell|are|don'?t|can)\w+|"
+              r"(?:with|to|at|around) your (?!answers?|repl\w+|feedback|words?|criticism|explanations?|questions?|examples?)\w+)")
 _VERBS = (r"(?:say|use|start|end|address|call|tell|give|ask|answer|reply|respond|write|speak|begin|finish|sign|include|add|put|explain|mention|"
           r"greet|avoid|let|talk|spell|translate|repeat|apologi[sz]e|thank|interrupt|quote|convert)")
 _LANGUAGES = r"(?:english|german|french|spanish|italian|dutch|portuguese|polish|swedish|danish|norwegian|turkish|arabic|hindi|chinese|japanese|korean)"
@@ -208,9 +216,9 @@ _NOTE = _rx(r"\b(?:(?:stop|don'?t|do not|never|quit) (?:call(?:ing)?|say(?:ing)?
 # A note is about how Neuro talks, or it is not kept: "always use protection" and "stop using the microwave" are not.
 _OF_TALK = _rx(r"\b(?:you|your|me|words?|phrases?|spelling|units?|metric|celsius|fahrenheit|sentences?|answers?|repl(?:y|ies)|greetings?|sign.?offs?|"
                r"names?|sources?|examples?|apologi[sz]\w*|interrupting|thanking|repeating|dash(?:es)?|summar(?:y|ies)|recaps?|lowercase|type hints|" + _LANGUAGES + r")\b|['‘“\"]\w")
-_OTHERS = _rx(r"\b(?:to|with|about) (?:my|his|her|their|him|her|them)\b|\bphone\b")
+_OTHERS = _rx(r"\b(?:to|with|about) (?:my|his|her|their|him|her|them)\b|\bphone\b|\bwho you are\b|,? (?:kids|guys|everyone|folks)\W*$")
 _CALL = _rx(r"\b(?:don'?t |do not |stop |never )?call(?:ing)? me (?!back|later|tomorrow|tonight|when|if|at|on|an?\b|the\b|crazy|old.?fashioned|stupid|"
-            r"weird|naive|biased|cynical|paranoid|lazy|picky|boring)\w+[^.,;!?\n]{0,40}")
+            r"weird|naive|biased|cynical|paranoid|lazy|picky|boring)(?!\w+ (?:is|was)\b)\w+[^.,;!?\n]{0,40}")
 
 
 @dataclass(frozen=True)
@@ -268,7 +276,13 @@ def directives(text: str, *, after_reply: bool) -> tuple:
         if _ELSEWHERE.match(after) and dimension != "critique" and not re.search(
                 r"\byou\b(?!'ll)|\byour\b", clause, re.IGNORECASE):
             continue
-        if _AGAINST.search(_before(own, m.start())) and not _COMPLAINT.match(m.group(0)):
+        if _THEIRS.match(after):
+            continue
+        before = _before(own, m.start())
+        turned = _TURNED.search(before)
+        if _NEGATED.search(before) and not _DEGREE.match(m.group(0)) and (turned or not _LEFT.search(before)):
+            if not turned or re.match(r"(?:stop|quit|don'?t|never|no|skip|drop|cut|enough|hate|without)\b", m.group(0), re.I):
+                continue
             direction = -direction
         situation = next((s for r, s in _SITUATED if r.search(clause)), "any")
         standing = bool(_STANDING.search(clause)) and not _FOR_NOW.search(clause)

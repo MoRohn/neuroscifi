@@ -418,10 +418,27 @@ def test_talk_about_other_things_is_no_instruction(text):
     ("I like it when you use lists", "formatting", 1), ("I hate it when you're too formal", "formality", -1),
     ("don't be so blunt", "directness", -1), ("don't be too blunt", "directness", -1), ("can you be more direct?", "directness", 1),
     ("be blunt with my work", "directness", 1), ("Can you stop being so formal?", "formality", -1), ("You ramble too much", "length", -1),
-    ("never use emojis", "expressiveness", -1), ("keep your answers to one sentence from now on", "length", -1)])
+    ("never use emojis", "expressiveness", -1), ("Why don't you use lists?", "formatting", 1),
+    ("you didn't elaborate enough", "length", 1), ("You didn't go into detail", "length", 1), ("stop, shorter please", "length", -1),
+    ("No stop, keep it short", "length", -1), ("Stop, be more direct", "directness", 1), ("No, stop, use bullet points", "formatting", 1),
+    ("don't be blunt", "directness", -1), ("keep your answers to one sentence from now on", "length", -1)])
 def test_a_dislike_turns_the_instruction_round(text, dimension, direction):
     (found,) = cues.read(text, after_reply=True).directives
     assert (found.dimension, found.direction) == (dimension, direction)
+
+
+@pytest.mark.parametrize("text", [
+    "Don't stop the jokes", "Never stop joking", "never stop asking me questions", "I never asked you to be brief",
+    "I didn't say be brief", "Don't make it shorter", "I don't need you to keep it short", "Keep it short when you text your ex",
+    "never apologise for who you are", "Always say please and thank you, kids", "be more direct with your kids, that's my advice",
+    "call me Ishmael is the first line of Moby Dick"])
+def test_an_instruction_not_plainly_given_is_not_kept(text):
+    assert cues.read(text, after_reply=True).directives == ()
+
+
+def test_a_double_negative_stands_in_the_persons_own_words():
+    (found,) = cues.read("Don't stop using lists").directives
+    assert (found.dimension, found.direction, found.said) == ("note", 0, "Don't stop using lists")
 
 
 def test_doubt_that_leans_on_others_is_still_a_doubt():
