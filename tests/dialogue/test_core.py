@@ -4,9 +4,10 @@ import time
 
 import pytest
 
-from neuroscifi.dialogue import compose, config, cues, grace, route, store, style, turn
+from neuroscifi.dialogue import compose, config, cues, grace, learn, route, store, style, turn
 from neuroscifi.inference.gateway import InferenceError
 from neuroscifi.instance import store as instance_store
+from neuroscifi.instance.errors import NotFound, ValidationError
 
 NOW = 1_800_000_000.0
 
@@ -229,3 +230,34 @@ def test_nothing_from_the_examples_passes_for_the_persons_own_life(db):
     out = say(db, "good to be home again", Model("How is the shelf?", "Long trip?", "How is the shelf?", read=TALK))
     assert out["said"] == "Long trip?"
     assert say(db, "the shelf fell down", Model("The shelf again?", read=TALK), now=NOW + 5)["said"] == "The shelf again?"
+
+
+def test_each_person_can_switch_off_for_themselves_and_never_past_the_owner(db):
+    a, b = "a" * 64, "b" * 64
+    config.set_(db, {"talk": False}, person=a)
+    assert say(db, "hello", person=a) is None
+    assert say(db, "hello", person=b) and say(db, "hello")
+    config.set_(db, {"talk": False})
+    config.set_(db, {"talk": True}, person=a)
+    assert say(db, "hello again", person=a, now=NOW + 5) is None
+    with pytest.raises(ValidationError):
+        config.set_(db, {"keep_days": 1}, person=a)
+    with instance_store.write(db):
+        config.forget_person(db, a)
+    assert a not in str(db.execute("SELECT value FROM meta WHERE key='dialogue'").fetchone())
+
+
+def test_a_habit_the_person_rejects_stops_and_does_not_come_back(db):
+    def hear(n):
+        for i in range(n, n + 3):
+            with instance_store.write(db):
+                store.add_evidence(db, person="owner", dimension="length", direction=-1, scope="thread", situation="casual",
+                                   source="feedback", weight=1, thread=f"dh_{i:032x}", now=NOW + i)
+    hear(0)
+    assert learn.consolidate(db, NOW + 10)["adopted"] == 1
+    (habit,) = store.habits(db, "owner")
+    with pytest.raises(NotFound):
+        store.retire_habit(db, "b" * 64, habit["id"], NOW + 11)
+    store.retire_habit(db, "owner", habit["id"], NOW + 11)
+    hear(20)
+    assert learn.consolidate(db, NOW + 30)["adopted"] == 0 and store.habits(db, "owner") == []

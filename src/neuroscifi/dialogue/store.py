@@ -168,6 +168,15 @@ def withdraw(db, person, evidence_id, now) -> None:
         store.bump_state_version(db)
 
 
+def retire_habit(db, person, habit_id, now) -> None:
+    """The person says a learned habit is not right: it stops now and consolidation never proposes it again."""
+    with store.write(db):
+        if not db.execute("UPDATE dialogue_habits SET state='retired', reason='withdrawn', changed_at=max(?,changed_at) "
+                          "WHERE id=? AND person=? AND state='adopted'", (now, habit_id, person)).rowcount:
+            raise NotFound("no such learned habit")
+        store.bump_state_version(db)
+
+
 def set_preference(db, person, dimension, direction, now, *, situation="any", said=None) -> str:
     """The person sets a preference themselves: the strongest standing evidence. direction 0 clears the dimension."""
     from . import style
@@ -220,5 +229,5 @@ def carry(live: dict | None, copy) -> dict:
 
 
 __all__ = ["DELETION_KIND", "OWNER", "THREAD_GAP", "add_evidence", "add_turn", "by_request", "carry", "evidence", "expire",
-           "forget_learned", "forget_naming", "forget_turns", "habits", "held", "new_id", "persons", "set_preference",
+           "forget_learned", "forget_naming", "forget_turns", "habits", "held", "new_id", "persons", "retire_habit", "set_preference",
            "thread_for", "turns", "withdraw"]

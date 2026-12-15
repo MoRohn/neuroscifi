@@ -30,11 +30,11 @@ def _gateway(db):
     return Gateway.from_db(db, instance_store.database_path(db))
 
 
-def available(db) -> bool:
+def available(db, person=store.OWNER) -> bool:
     """Whether Neuro can hold a conversation here: the setting is on and an answer model is set up."""
     from ..inference import config as iconfig
     cfg = iconfig.get_config(db)
-    return config.get(db)["talk"] and bool(cfg.configured and cfg.reasoning)
+    return config.get(db, person)["talk"] and bool(cfg.configured and cfg.reasoning)
 
 
 def _research(db, person, since) -> list:
@@ -109,7 +109,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     on = {"guard": True, "cues": True, "learned": True, "intuition": True, "history": True, "judge": True} | (options or {})
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_SAID:
         return None
-    cfg = config.get(db)
+    cfg = config.get(db, person)
     if not cfg["talk"]:
         return None
     again = store.by_request(db, person, request)

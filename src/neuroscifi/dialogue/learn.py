@@ -182,10 +182,11 @@ def due(db, now) -> bool:
     keep_days (its expiry waits neither for new conversation nor for learning to be on)."""
     from . import config
     last = instance_store.counter(db, COUNTER)
+    if now - last < EVERY:
+        return False
     old = now - config.get(db)["keep_days"] * 86400.0
-    return now - last >= EVERY and db.execute(
-        "SELECT 1 FROM dialogue_evidence WHERE at>? UNION ALL SELECT 1 FROM dialogue_turns WHERE at<? LIMIT 1",
-        (last, old)).fetchone() is not None
+    return db.execute("SELECT 1 FROM dialogue_evidence WHERE at>? UNION ALL SELECT 1 FROM dialogue_turns WHERE at<? "
+                      "LIMIT 1", (last, old)).fetchone() is not None
 
 
 def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
@@ -195,15 +196,20 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
     out = {"expired": store.expire(db, now, cfg["keep_days"]), "adopted": 0, "retired": 0, "refused": 0}
     if cfg["learn"]:
         for person in store.persons(db):
+            if not config.get(db, person)["learn"]:
+                continue
             if stop is not None and stop():
                 break
             held = {(h["dimension"], h["situation"]): h for h in store.habits(db, person)}
             tried = {(h["dimension"], h["situation"], h["direction"], h["basis"].get("conversations"))
                      for h in store.habits(db, person, states=("retired",))}
+            refused = {(h["dimension"], h["situation"], h["direction"])
+                       for h in store.habits(db, person, states=("retired",)) if h["reason"] == "withdrawn"}
             kept = []
             for dimension, situation, direction, basis in candidates(store.evidence(db, person), now):
                 current = held.get((dimension, situation))
                 if (current and current["direction"] == direction) or \
+                        (dimension, situation, direction) in refused or \
                         (dimension, situation, direction, basis["conversations"]) in tried:
                     continue
                 test = replay(gateway, db, person, dimension, situation, direction, name=name, stop=stop) if gateway else None
