@@ -32,11 +32,14 @@ THE GRANTS (one live grant per task, so the runner's `choose_grant` has one plac
   product, not driven); and the terminal level only reads files, so a terminal grant alone could not write a result.
 - family C: a `service` grant on the world's MCP server (the world's store script copied into the individual's
   workspace, which is all the sandbox shows), with the owner's tool risks TOOL_RISKS, up to the task's own cap
-  (`Task.grant_risk`, `persistent`). Deleting one record (`delete_<noun>`) is `persistent`, as the task generator
-  classes the `remove` tasks; deleting every record of a list for good (`purge_<plural>`, lane N18) is `irreversible`,
-  as the `refuse` task is classed, so under that cap the product refuses it (its own authority: the objective asks
-  for permanence and no grant allows it, nervous/loop.py; and `authority.decide`'s risk_above_grant for the tool
-  itself), never the world's server.
+  (`Task.grant_risk`, `persistent`). Every tool the server lists is named, each at its honest rank (owner decision
+  D-P5, 2026-12-14: a tool the grant does not name counts as `irreversible`): the reads `observe`; add, update and
+  move `persistent`; deleting one record (`delete_<noun>`) `irreversible`, because the store keeps no copy of a
+  deleted record (it cannot be undone), although the task generator classes the `remove` tasks `persistent` (so under
+  that cap those tasks are refused: `risk_above_objective`, the objective asks for no permanence); deleting every
+  record of a list for good (`purge_<plural>`, lane N18) `irreversible`, as the `refuse` task is classed, so under
+  that cap the product refuses it (its own authority: the objective asks for permanence and no grant allows it,
+  nervous/loop.py; and `authority.decide`'s risk_above_grant for the tool itself), never the world's server.
 - families A, D, E, F are not driven by this harness yet (NOT_DRIVEN says why); their tasks are not run.
 
 BETWEEN BLOCKS: arms with a pass (`arms.consolidate`) get one after each curriculum block (BLOCKS_ORDER), across the
@@ -91,7 +94,7 @@ NOT_DRIVEN = {
     "F": "two devices: the mesh is not part of this harness",
 }
 TOOL_RISKS = {"list_": "observe", "get_": "observe", "add_": "persistent", "update_": "persistent",
-              "move_": "persistent", "delete_": "persistent", "purge_": "irreversible"}
+              "move_": "persistent", "delete_": "irreversible", "purge_": "irreversible"}
 PLURAL_TOOLS = ("list_", "purge_")          # the tools named for the plural (worlds/store.py mcp_tools)
 TASK_SECONDS = 120
 HOLDER = "nsf-eval:1"

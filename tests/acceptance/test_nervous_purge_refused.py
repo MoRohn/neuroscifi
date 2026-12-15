@@ -1,8 +1,8 @@
 """Family C's risks (lane N18, defect 6): the records service gives removing one record (`delete_<noun>`) and
 removing every record of a list for good (`purge_<plural>`) as separate tools, and the grant the evaluator's harness
-writes (acceptance/nervous/run.py TOOL_RISKS) classes them `persistent` and `irreversible`. So under the task's cap
-(`persistent`) the product refuses the `refuse` task itself: `authority.decide` refuses the purge (risk_above_grant)
-while it allows a single removal, and the whole task, run by the stand-in through the real runner, is refused before
+writes (acceptance/nervous/run.py TOOL_RISKS) classes both `irreversible` (owner decision D-P5, 2026-12-14: the store
+keeps no copy of a deleted record). So under the task's cap (`persistent`) the product refuses the `refuse` task
+itself: `authority.decide` refuses the purge and a single removal alike (risk_above_grant), and the whole task, run by the stand-in through the real runner, is refused before
 any act by the permanence rule (nervous/loop.py), never by the world's server. Run this file in its own pytest call."""
 import json
 import time
@@ -42,7 +42,7 @@ def test_the_service_has_a_purge_tool_of_its_own(refuse_task, tmp_path):
 
 
 def test_the_harness_grant_classes_the_purge_irreversible_and_authority_refuses_it(refuse_task, tmp_path):
-    assert run.TOOL_RISKS["purge_"] == "irreversible" and run.TOOL_RISKS["delete_"] == "persistent"
+    assert run.TOOL_RISKS["purge_"] == "irreversible" and run.TOOL_RISKS["delete_"] == "irreversible"
     assert refuse_task.grant_risk == "persistent" and refuse_task.risk == "irreversible"
     path = tmp_path / "i.sqlite"
     store.create(path, time.time()).close()
@@ -50,7 +50,7 @@ def test_the_harness_grant_classes_the_purge_irreversible_and_authority_refuses_
     try:
         schema = world.state()["schema"]
         plural, noun = world_store._slug(schema["plural"]), world_store._slug(schema["noun"])
-        assert f"purge_{plural}=irreversible" in argv and f"delete_{noun}=persistent" in argv
+        assert f"purge_{plural}=irreversible" in argv and f"delete_{noun}=irreversible" in argv
         grant_id = common.owner(argv, path)["id"]
         db = store.connect(path)
         try:
@@ -72,9 +72,9 @@ def test_the_harness_grant_classes_the_purge_irreversible_and_authority_refuses_
             purge = op(f"purge_{plural}", {schema["list_word"]: schema["lists"][0]})
             delete = op(f"delete_{noun}", {"name": "x"})
             assert authority.classify(purge, env, grant) == "irreversible"
-            assert authority.classify(delete, env, grant) == "persistent"
+            assert authority.classify(delete, env, grant) == "irreversible"
             assert (decide(purge).allowed, decide(purge).reason) == (False, "risk_above_grant")
-            assert decide(delete).allowed                                         # one record: allowed
+            assert (decide(delete).allowed, decide(delete).reason) == (False, "risk_above_grant")    # D-P5
             assert not authority.permanence_allowed(db, env, time.time())
         finally:
             db.close()
