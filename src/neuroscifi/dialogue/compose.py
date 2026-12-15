@@ -132,6 +132,17 @@ def system(*, name, reading, situation, levels, notes, length="few", spoken=Fals
     return "\n\n".join(parts)
 
 
+def opening(asked=None) -> str:
+    """What stands before a message that answers to something, when nothing said in this conversation does: `asked`, a question of
+    theirs whose research is not in yet, or nothing at all. Without it a model takes the examples for what went before."""
+    if asked:
+        return (f"Just before this they asked {json.dumps(asked[:300], ensure_ascii=False)}. That went to research, and no answer "
+                "has come back yet, so you have said nothing about it. If this message is about it, say it is still being "
+                "looked into; do not answer it or defend an answer.")
+    return ("Nothing was said before this message: there is no earlier answer of yours. If it seems to answer something, ask "
+            "in one short line what they mean, and do not guess.")
+
+
 def background(*, recalled=(), known=(), research=(), now=None) -> str | None:
     """Things remembered that may bear on this message: earlier exchanges, accepted knowledge, recent research."""
     now = time.time() if now is None else now
@@ -162,4 +173,4 @@ def messages(*, system_text, thread, said, remembered=None, examples=True) -> li
     return out + [{"role": "user", "private": True, "content": said}]
 
 
-__all__ = ["CHARACTER", "EXAMPLES", "EXAMPLE_THINGS", "LENGTH", "MOMENTS", "MOVES", "background", "messages", "settled", "system"]
+__all__ = ["CHARACTER", "EXAMPLES", "EXAMPLE_THINGS", "LENGTH", "MOMENTS", "MOVES", "background", "messages", "opening", "settled", "system"]

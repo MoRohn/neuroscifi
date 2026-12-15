@@ -126,7 +126,8 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     reading = cues.read(text, after_reply=previous is not None)
     if previous is not None and previous["look_up"] and "assent" in reading.cues:
         return {"kind": "look_up", "objective": previous["look_up"]}
-    if previous is not None and _asked_since(db, person, previous["at"]) is not None:
+    asked = _asked_since(db, person, previous["at"] if previous else now - store.THREAD_GAP) if on["history"] else None
+    if asked is not None:
         previous = None            # the last thing said was a research question: a bare "why?" is about that
     earlier = store.turns(db, person, limit=400) if on["history"] else []
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
@@ -146,15 +147,20 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     remembered = compose.background(
         recalled=recalled, now=now, known=_known(db, text, now) if person == store.OWNER and on["history"] else (),
         research=looked_up)
+    answers_to = bool(reading.cues & {"pushback", "correction"})
+    alone = answers_to and previous is None and not looked_up
+    if alone:
+        remembered = "\n\n".join(p for p in (compose.opening(asked), remembered) if p)
     verdict = None
-    if on["judge"] and (found.claims or "pushback" in reading.cues):
-        about = recent if previous or not looked_up else [{"said": looked_up[0]["question"], "reply": looked_up[0]["answer"]}]
+    nothing_to_weigh = alone and (len(text.split()) <= 4 or judge.bare(text))     # "no, it's 12", about nothing said here
+    if on["judge"] and not nothing_to_weigh and (found.claims or "pushback" in reading.cues):
+        about = () if previous is None and not looked_up else recent if previous else [{"said": looked_up[0]["question"], "reply": looked_up[0]["answer"]}]
         verdict = judge.weigh(gateway, text, about)
     plain = reading if on["cues"] else cues.Reading(frozenset(), "casual")
     system = compose.system(name=NAME, reading=plain, situation=situation if on["cues"] else "casual", levels=levels,
                             notes=kept, length=length, spoken=spoken,
                             verdict=verdict)
-    messages = compose.messages(system_text=system, thread=recent, said=text, remembered=remembered)
+    messages = compose.messages(system_text=system, thread=recent, said=text, remembered=remembered, examples=not alone)
     steady = situation in ("technical", "task") or bool(reading.cues & {"pushback", "risk", "correction"})
     structure_ok = not spoken and (situation in ("technical", "task") or found.length == "full" or "make" in reading.cues) \
         and not (levels.get("formatting") and levels["formatting"].level < 0) or \
@@ -169,7 +175,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
         if on["guard"]:
             def look(reply):
                 return grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign, heard=bool(recent or remembered),
-                                    held=bool(verdict and verdict.doubted and verdict.right == "true"),
+                                    held=alone or bool(verdict and verdict.doubted and verdict.right == "true"),
                                     risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
             said, problems = look(said)
             if problems:

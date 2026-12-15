@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from neuroscifi.dialogue import compose, config, cues, grace, learn, route, store, style, turn
+from neuroscifi.dialogue import compose, config, cues, grace, judge, learn, route, store, style, turn
 from neuroscifi.inference.gateway import InferenceError
 from neuroscifi.instance import store as instance_store
 from neuroscifi.instance.errors import NotFound, ValidationError
@@ -275,3 +275,35 @@ def test_a_bare_doubt_gets_no_apology_for_an_answer_that_holds(db):
               read={"claim": "91 is 7 times 13", "made_in": "before", "working": "7 * 13 = 91", "right": "true"})
     assert say(db, "are you sure?", m, now=NOW + 9)["said"] == "Yes: 7 times 13 is 91."
     assert "You made no mistake" in [x for x in m.seen[-1] if x["role"] == "system"][-1]["content"]
+
+
+@pytest.mark.parametrize("text,bare", [
+    ("Are you sure? I don't think that's right.", True), ("hmm, no, I\u2019m pretty sure that's wrong", True),
+    ("can you check again?", True), ("no, it's 12", False), ("no, Sydney is the capital", False), ("", False)])
+def test_a_doubt_that_brings_nothing_of_its_own_is_told_apart(text, bare):
+    assert judge.bare(text) is bare
+
+
+def test_on_a_bare_doubt_the_answer_is_weighed_and_the_doubt_is_not_shown():
+    """Shown the doubt, the model weighed its denial, and its "false" read as Neuro's mistake."""
+    m = Model(read={"claim": "9 x 6 is 54", "working": "9 x 6 = 54.", "right": "true"})
+    found = judge.weigh(m, "That doesn't sound right to me.", [{"said": "9 x 6?", "reply": "54."}])
+    assert (found.right, found.doubted) == ("true", True)
+    (seen,) = m.seen
+    assert "ANSWER: 54." in seen[1]["content"] and "sound right" not in str(seen)
+
+
+def test_a_doubt_about_nothing_said_here_never_meets_the_examples(db):
+    m = Model("What do you mean?", read=TALK)
+    assert say(db, "Are you sure? I don't think that's right.", m)["said"] == "What do you mean?"
+    sent = m.seen[-1]
+    assert [x["role"] for x in sent] == ["system", "user"] and compose.opening() in sent[0]["content"]
+
+
+def test_a_doubt_after_a_question_still_in_research_is_told_so(db):
+    from neuroscifi.webcortex import orchestrator, state
+    state.set_config(db, {"enabled": True, "min_domain_interval": 0.0}, NOW)
+    orchestrator.submit(db, "What is the atomic number of carbon?", NOW, origin="console")
+    m = Model("It is still being looked into.", read=TALK)
+    assert say(db, "Are you sure?", m, now=NOW + 5)["said"]
+    assert "atomic number of carbon" in m.seen[-1][0]["content"] and "no answer has come back yet" in m.seen[-1][0]["content"]

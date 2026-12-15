@@ -34,7 +34,7 @@ _FEELS = _rx(r"\b(?:i(?:'ve| have)? missed (?:you|our|this|talking)|i(?:'ve| hav
              r"drank|slept|woke up))\b")
 # A past of its own: something it did, read, saw or remembers outside these conversations.
 _PAST = _rx(r"\b(?:i(?:'ve| have)? (?:just |only just |recently |also )?(?:finished|been (?:reading|watching|listening|working|trying)|"
-            r"read (?:a|an|this|that|about|somewhere)|watched|went|tried|met|knew (?:a|someone)|grew up|visited|cooked|baked)|i remember "
+            r"(?:often |always |even )?seen (?:it|this|that|people|someone|others)|read (?:a|an|this|that|about|somewhere)|watched|went|tried|met|knew (?:a|someone)|grew up|visited|cooked|baked)|i remember "
             r"(?:how|when|the (?:first|time|day)|being|my)|(?:my|an old) (?:friend|mother|father|mum|dad|childhood|wife|husband|kids?)\b|"
             r"(?:last (?:night|week|year)|yesterday|this morning),? i\b)")
 _RECALL = _rx(r"\byou(?:'d| had|'ve| have)? (?:said|told me|mentioned|were (?:telling|saying)|talked about)\b")
