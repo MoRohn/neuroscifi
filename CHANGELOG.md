@@ -4,7 +4,7 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
-## 1.0.0rc1 (unreleased)
+## 1.0.0 (2026-12-14)
 
 Since 0.7.0 the one connectome grew in every area of the register: cognition (one executive that decides whether to
 act, observe, ask or defer; the local model choosing the kind of research), memory and knowledge (memory by meaning,
@@ -20,8 +20,8 @@ one-command installer and `nsf check`, and removal. Each of these has its status
 ### The v1.0 release candidate (branch `v1-rc`, 2026-12-13)
 
 The release candidate's work, lane by lane; findings, repairs and their tests are in the
-[release record](docs/release/V1_RELEASE_RECORD.md), and the capability register says what each is worth today. No
-release date and no version change: the tag is the owner's decision (D-V3).
+[release record](docs/release/V1_RELEASE_RECORD.md), and the capability register says what each is worth today. The
+owner decided the tag on 2026-12-14 (D-V3), with the gaps the release record names still open.
 
 Coming back to work (lanes k1, k2, k3, p1b, w1):
 
@@ -243,7 +243,7 @@ The release binding and the version:
   Unverified until a push.
 - `nsf --version` prints the version and the installed commit ("unknown commit" when neither a checkout nor an archive
   marker names one); the setup record keeps the version and commit of the app that last ran `nsf setup`.
-- The version is `1.0.0rc1`, written once in `src/neuroscifi/__init__.py`; `pyproject.toml` reads it from there. The
+- The version is `1.0.0` (`1.0.0rc1` while it was a candidate), written once in `src/neuroscifi/__init__.py`; `pyproject.toml` reads it from there. The
   web and inference User-Agents name 1.0 (derived), and so does the open-webSearch patch script, which an existing
   patched open-webSearch install needs again (`npm ci`, then `npm run patch-ua`).
 - Fixes: the operations runbook's link to the README's install section; the site's structured data names Linux and

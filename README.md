@@ -12,7 +12,7 @@ acts only where you allow it, and shows you what it is really doing.
 
 [![Website](https://img.shields.io/badge/website-morohn.github.io%2Fneuroscifi-3A3437)](https://morohn.github.io/neuroscifi/)
 [![CI](https://img.shields.io/github/actions/workflow/status/MoRohn/neuroscifi/ci.yml?branch=main&label=CI&color=3A3437)](https://github.com/MoRohn/neuroscifi/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.0.0rc1-3A3437)
+![Version](https://img.shields.io/badge/version-1.0.0-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
 

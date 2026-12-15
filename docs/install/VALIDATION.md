@@ -334,7 +334,7 @@ the qualified commit"; one with changes of yours, on another branch, or with com
 have, is kept, as before. `--ref` installs what it names and says "not the qualified build". With nulls the installer
 gets `main` as before and says "a development build". An archive install's `.neuroscifi-archive` now holds the
 commit (the one GitHub's archive names in its header for a development build), not `main`. `nsf --version` prints
-"nsf 1.0.0rc1 (commit <40 hex>)", or "(unknown commit)", and the setup record keeps `"app": {"version", "commit"}`.
+"nsf 1.0.0 (commit <40 hex>)", or "(unknown commit)", and the setup record keeps `"app": {"version", "commit"}`.
 
 `git archive` was run twice for the same commit on this host (git 2.56.0): the tar (146,452,480 bytes) and the tar.gz
 (49,193,858 bytes) were each the same bytes both times. The sha256 is taken of the uncompressed tar because the gzip

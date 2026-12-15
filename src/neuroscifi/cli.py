@@ -31,7 +31,7 @@ COMMAND_MODULES = [
 
 
 class _Version(argparse.Action):
-    """--version: "nsf 1.0.0rc1 (commit <40 hex>)", or "(unknown commit)" (setup_record.app_identity), looked up only
+    """--version: "nsf 1.0.0 (commit <40 hex>)", or "(unknown commit)" (setup_record.app_identity), looked up only
     when asked."""
 
     def __init__(self, option_strings, dest=argparse.SUPPRESS, default=argparse.SUPPRESS, help=None):

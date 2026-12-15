@@ -5,8 +5,10 @@ is still at risk, and the decision. Status words: **recorded** (from a kept run)
 model stand-in), **simulated**, **live** (the owner's model), **hardware** (measured on a named machine),
 **not checked**.
 
-**Decision (2026-12-14): NO-GO for a v1.0 tag; GO to merge the candidate into `main` as an untagged release
-candidate.** The reasons are in section 7. No tag, no release, no package is published.
+**Decision (2026-12-14): the owner decided to tag v1.0.0.** The release lead's own assessment under the rule set
+before the work was NO-GO for a tag and GO for an untagged merge; its reasons are in section 7 and still stand as
+known gaps of 1.0.0. The owner, told of them, chose the tag and asked that the second review of the last fix lane be
+skipped. No package is published to an index.
 
 ## 1. Where the work started
 
@@ -65,7 +67,7 @@ One row per finding, with its regression test, the commit that landed it and wha
 | Finding | Repair | Regression test | Status |
 |---|---|---|---|
 | R1 | `release/QUALIFIED.json` names one qualified commit and the sha256 of its source archive (empty until GO); the installer fetches that commit by id and checks it, or checks the archive's digest; `nsf --version` prints version and commit; `pages.yml` waits for a green `ci` | `tests/test_install_script.py`, `tests/test_site_release.py`, `tests/test_release_qualify.py`, `tests/test_version.py` | landed `b7e02576`; the `pages.yml` gate, a fetch by id from github.com and a real source release are **not checked** (they need a push) |
-| R2 | version `1.0.0rc1` from one source; `CHANGELOG.md`; runbook link; site says Linux and macOS (beta) | `tests/test_version.py`, `tests/test_packaging.py` | landed `b7e02576` |
+| R2 | version from one source (`1.0.0rc1` as a candidate, `1.0.0` at the tag); `CHANGELOG.md`; runbook link; site says Linux and macOS (beta) | `tests/test_version.py`, `tests/test_packaging.py` | landed `b7e02576` |
 | R3 | a checkpoint holds the kept result files and the action captures under the same hash; a restore replays every forget over them; Pocket's private database and certificate key are left out, said in words | `tests/instance/test_checkpoints.py`, `tests/instance/test_upgrade_lifecycle.py` | landed `77ce655a`; size and speed with large real files **not checked** |
 | R4 | without a model `nsf check` runs one offline example on a separate temporary individual (a bundled file through the real file pipeline) and removes it; the installer and the setup plan say what runs here, what may leave, what is optional | `tests/test_check_cli.py` (owner's data byte-identical, network blocked) | landed `77ce655a` |
 | N1 | each service tool's own input schema is in the percept; arguments that do not fit are refused with the validator's lines, recorded and counted; an identical repeat ends the task | `tests/nervous/test_v1_n1_act_repair.py` | landed `09bc8d9b`; **stand-in**; in the one live run no schema refusal was recorded on `C/000`, which is not repaired live (section 4) |
@@ -270,7 +272,8 @@ worktree artefact above); the browser suite at the runner's font size 901 passed
 
 **Known open:** the confirmation still scrolls at 235 % text on a sideways phone and at 740 by 360 at 200 %;
 `macos (informational)` has been cancelled at 15 minutes on its platform probes on the last three commits (green on
-`b0e5a660`; cause not looked into). **Not reviewed again:** lane f4. **Not run at all:** WebKit, a real Mac, a
+`b0e5a660`; cause not looked into). **Not reviewed again:** lane f4 (the owner skipped it), nor the predictive-learning work that reached `main` from
+another line of work before the tag (`b40f68a2..a673b93f`; its own record is `docs/learning`). **Not run at all:** WebKit, a real Mac, a
 Lighthouse score on the new pages.
 
 ## 5. Decisions
@@ -278,7 +281,7 @@ Lighthouse score on the new pages.
 | | Decision | State |
 |---|---|---|
 | D-V1 | The console may keep the last subject per surface in the individual's database | owner: yes (2026-12-13) |
-| D-V3 | The `v1.0.0` tag, a release, any publication | open; the owner's |
+| D-V3 | The `v1.0.0` tag, a release, any publication | owner: tag v1.0.0 (2026-12-14), the last fix lane's second review skipped |
 | D-V4 | A "set executable" command family | open; not built |
 | D-V5 | One live run of the action harness with the owner's model, development tasks only | owner: yes (2026-12-13); run once (lane m1, 2026-12-14), spent |
 | D-V6 | Learning: change the practice generator, the fidelity check or the keep rule | owner: measure and report only; D-R11 stands |
@@ -286,7 +289,7 @@ Lighthouse score on the new pages.
 | D-V8 | Hardware measurements with the running services, read-only | owner: yes (2026-12-13); measured (lane m1, 2026-12-14) |
 | (voice) | A request spoken to the console's own voice session starts an action within the grants and their risk ceiling, with no confirmation, when the grant's origins include `voice` (the default) | owner: keep as is, fix the claim (2026-12-14); the claim "Pocket and voice cannot start an action" is corrected (lane f3). Residual risk: anyone heard by an open console microphone can start an action within the grants. Voice comes out of every grant with `nsf nervous config set origins console,cli`, or out of one by revoking it (`nsf nervous revoke ID`) and granting the place again with `--origins console,cli`. Pocket, and voice through a phone, still cannot start one |
 
-No open owner question beyond D-V3, D-V4 and D-V7.
+No open owner question beyond D-V4 and D-V7.
 
 ## 6. Floors set before tuning
 
@@ -356,7 +359,7 @@ tests stand in for it, on a stand-in model.
 
 ### Decision
 
-**v1.0 tag: NO-GO.** Under the rule set before the work (no tag on any unresolved unauthorised effect, false
+**v1.0 tag, the release lead's assessment: NO-GO** (the owner decided otherwise on 2026-12-14; see the top). Under the rule set before the work (no tag on any unresolved unauthorised effect, false
 completion, privacy breach, data loss, broken recovery or unmet core promise):
 
 - A floor set before tuning is not met against the real model: tasks that run out of budget in family C rose from 36
@@ -372,5 +375,5 @@ completion, privacy breach, data loss, broken recovery or unmet core promise):
 **Merge into `main` as an untagged release candidate: GO**, on the owner's instruction of 2026-12-14, with the gaps
 above named. No unauthorised effect, false verification, privacy breach or data loss is known to be open at
 `24278890`: false verification was 0 on the live run and on every stand-in run, and each finding of that kind from
-the reviews has a test that performs it. Still the owner's to decide: the v1.0 tag and publication (D-V3), D-V4, D-V7,
+the reviews has a test that performs it. Still the owner's to decide: D-V4, D-V7,
 and whether to spend another live run.
