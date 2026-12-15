@@ -2085,6 +2085,78 @@ function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
     ['ask-context', 'ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
     'W3: the count comes after the sentence and its actions, in reading order too');
 }
+// The Cancel the person pressed, its outcome and the line about what was kept, in one order whichever poll comes first
+// (a poll may skip "Cancel requested"): the cancelled model is held for the kept line, at most CANCEL_HOLD_MS; the
+// kept line ends the hold and is the one thing said; a later cancelled model of that task changes nothing; without
+// the kept line "Cancelled" is drawn and said once the time is up.
+{
+  // every announcement written to the status region from now on (write() replaces its children)
+  const said = (m) => { const out = []; const at = m.parts.say; const orig = at.replaceChildren.bind(at);
+    at.replaceChildren = (...kids) => { orig(...kids); out.push(at.textContent); };
+    return out; };
+  const running = A.fromTask(consoleTask({ status: 'reading', stages_done: ['discovering'] }), { app: 'console' });
+  const cancelled = A.fromTask(consoleTask({ status: 'cancelled' }), { app: 'console' });
+  const kept = A.fromContinuity({ kind: 'resume', task_id: 'a1b2c3', card: { ...CUT.card, goal: { ...CUT.card.goal, task_id: 'a1b2c3', status: 'cancelled' },
+    open_questions: [], next_step: null } }, { app: 'console' });
+  ok(kept.from === 'continuity' && kept.thread && kept.thread.id === 'a1b2c3' && kept.line && kept.line !== cancelled.line, 'the kept line about the task');
+  const press = (m) => { const b = byClass(m.root, 'ask-action').find((x) => x.getAttribute('data-action') === 'cancel'); ok(b, 'Cancel drawn'); b.dispatch('click'); };
+  eq(C.CANCEL_HOLD_MS, 2500, 'the hold is short and bounded');
+  // 1. the poll skips "Cancel requested": "Cancelled" first, then the kept line
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.win.advance(5000);
+    const heard = said(m);
+    press(m);
+    m.ask.render(cancelled);
+    eq(m.parts.status.textContent, running.thread.named, 'Cancelled is held: the line is not changed yet');
+    m.win.advance(1000);
+    m.ask.render(cancelled);                                  // the next poll, the same: still held
+    m.ask.render(kept);
+    eq(m.parts.status.textContent, kept.line, 'the kept line, which says the outcome');
+    m.win.advance(10_000);
+    m.ask.render(cancelled);                                  // a late poll changes nothing
+    m.win.advance(10_000);
+    eq([m.parts.status.textContent, heard], [kept.line, [kept.line]], 'heard and read once, in one order, never the bare "Cancelled"');
+    m.ask.dispose();
+  }
+  // 2. the kept line comes first, the cancelled poll after it
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.win.advance(5000);
+    const heard = said(m);
+    press(m);
+    m.ask.render(kept);
+    m.ask.render(cancelled);
+    m.win.advance(10_000);
+    eq([m.parts.status.textContent, heard], [kept.line, [kept.line]], 'the kept line first: the later cancelled poll changes nothing');
+    m.ask.dispose();
+  }
+  // 3. the kept line never comes: "Cancelled" after the bounded hold, drawn and said
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.win.advance(5000);
+    const heard = said(m);
+    press(m);
+    m.ask.render(cancelled);
+    m.win.advance(C.CANCEL_HOLD_MS - 1);
+    eq([m.parts.status.textContent, heard], [running.thread.named, []], 'nothing yet within the hold');
+    m.win.advance(1);
+    m.win.advance(5000);
+    eq([m.parts.status.textContent, heard], [cancelled.thread.named, [cancelled.say]], 'then the outcome, drawn and said once');
+    m.ask.dispose();
+  }
+  // 4. a task cancelled elsewhere (no Cancel pressed here) is drawn at once, as before
+  {
+    const m = mount();
+    m.ask.render(running);
+    m.ask.render(cancelled);
+    eq(m.parts.status.textContent, cancelled.thread.named, 'not pressed here: no hold');
+    m.ask.dispose();
+  }
+}
 // (e) fix round 2 of ASK-B, M2 and M3: keepFocusClear (WCAG 2.4.11 after a re-layout). One frame after the dock or the
 // page's content (main) changes size, a control that has the keyboard's focus, outside the box, under the dock, the
 // header or a bar the page names (covers()), is brought into view; never one inside the box, one taller than half the

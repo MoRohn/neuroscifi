@@ -82,6 +82,10 @@ export const TYPING_MS = 2500;   // no change in the field for this long ends a 
 // the thread is one row (fit(): data-compact) whenever, drawn in two rows, it would make the box cover more than this
 // share of the visible height: a phone held sideways, the keyboard open, large text on any screen (fix round 2, R1)
 export const COMPACT_SHARE = 0.4;
+// After the person pressed Cancel, the task's "Cancelled" is held this long for the line that says what was kept (the
+// console's continuity card, which says the outcome too): a person hears and reads the two together, whichever comes
+// first; without that line "Cancelled" is said once the time is up
+export const CANCEL_HOLD_MS = 2500;
 const SVG = 'http://www.w3.org/2000/svg';
 const GLYPH = {
   send: 'M12 19V5M5 12l7-7 7 7',
@@ -442,11 +446,26 @@ export function mountAsk(root, options = {}) {
   // an open refusal: its line, aria-invalid and the box stay until the owner types, sends again, or the page calls
   // clear() or setDraft().
   function refusalOpen() { return refused !== null && (!refused.own || field.value === refused.text); }
+  // The outcome of a Cancel the person pressed here and the line about what was kept, in one order (a poll may skip
+  // "Cancel requested" and bring "Cancelled" before the page's kept line): the task's cancelled model is held while
+  // the kept line may still come (CANCEL_HOLD_MS); the kept line ends the hold and the held model is dropped (that line
+  // says the outcome); a cancelled model of a task whose kept line is shown changes nothing; without the kept line the
+  // held model is drawn and said once the time is up.
+  let cancelling = null, heldVm = null, holdTimer = 0, keptFor = null;
+  const cancelledOf = (vm, id) => vm.from === 'task' && vm.state === 'cancelled' && vm.thread && id && vm.thread.id === id;
+  function endHold() { if (holdTimer && typeof win.clearTimeout === 'function') win.clearTimeout(holdTimer); holdTimer = 0; heldVm = null; }
   function render(vm) {
     if (disposed) return;
     const whole = vm && typeof vm === 'object' && typeof vm.line === 'string' && typeof vm.state === 'string'
       && vm.controls && ['send', 'talk', 'more', 'attach'].every((k) => vm.controls[k] && typeof vm.controls[k] === 'object');
     if (whole && (vm.from === 'task' || vm.from === 'outbox') && (busy || refusalOpen())) return;
+    if (whole && cancelledOf(vm, keptFor)) return;
+    if (whole && cancelling && cancelledOf(vm, cancelling) && typeof win.setTimeout === 'function') {
+      heldVm = vm;
+      if (!holdTimer) holdTimer = win.setTimeout(() => { const v = heldVm; holdTimer = 0; heldVm = null; cancelling = null; if (v) render(v); }, CANCEL_HOLD_MS);
+      return;
+    }
+    if (whole && vm.from === 'continuity') { keptFor = (vm.thread && vm.thread.id) || cancelling; endHold(); cancelling = null; }
     // a model that is not one says nothing about a send: the neutral "cannot tell"
     shownVm = whole ? vm : fromTask(null, { app });
     if (shownVm.from !== 'draft') {
@@ -645,6 +664,7 @@ export function mountAsk(root, options = {}) {
     endRun(null);
     tell('sent');
     clearPrivacy();                               // a new send closes the refusal; its outcome may open a new one
+    keptFor = null; cancelling = null; endHold();     // a new question: the last Cancel's hold is over
     lastSaid = '';                                // each attempt is announced, even with the same words as the last
     render(fromSubmit({ kind: 'sending' }, { app }));
     let outcome;
@@ -733,6 +753,10 @@ export function mountAsk(root, options = {}) {
     const action = ev.target && typeof ev.target.getAttribute === 'function' ? ev.target.getAttribute('data-action') : null;
     if (!action || !ACTIONS.includes(action)) return;
     if (ev.target.tagName === 'A') ev.preventDefault();      // "Turn on web access" waits for the page that holds the switch
+    if (action === 'cancel') {
+      const id = ev.target.getAttribute('data-task') || (shownVm.thread && shownVm.thread.id) || null;
+      if (id) { cancelling = id; keptFor = null; }
+    }
     // the task (and question) an action is about when it is not the line's own (V1 P-b: a candidate, a card's task)
     const of = (k) => ev.target.getAttribute('data-' + k) || null;
     call('onAction', action, shownVm, { task: of('task'), question: of('question'), turn: of('turn') });
@@ -920,6 +944,7 @@ export function mountAsk(root, options = {}) {
       if (disposed) return;
       disposed = true;
       if (timer) win.clearTimeout(timer);
+      endHold();
       endRun('stopped');   // a run of typing ends with the ask box
       timer = 0;
       if (fitting && typeof win.cancelAnimationFrame === 'function') win.cancelAnimationFrame(fitting);

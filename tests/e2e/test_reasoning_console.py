@@ -26,9 +26,22 @@ def evidence_of(body):
     return json.loads(text.split("<evidence>", 1)[1].split("</evidence>", 1)[0])
 
 
+def moving(body):
+    """The entity's own short composition (presence/expression.py), which runs beside every question a person asks."""
+    return ((body.get("response_format") or {}).get("json_schema") or {}).get("name") == "nsf_presence_code"
+
+
+def writing(model):
+    """The calls that write and check the answer. The entity may add two of its own (asked, found), never more."""
+    assert sum(map(moving, model.requests)) <= 2
+    return [body for body in model.requests if not moving(body)]
+
+
 def reply(body):
     """Answer: the first supported claim restated (its sources are the claim's own, reasoning.compose). Critique: flag
     that sentence (the guard already passed it, so the flag must not remove it)."""
+    if moving(body):
+        return {"content": "wave55 5"}
     if body["messages"][0]["content"].startswith("You check an answer"):
         return {"content": json.dumps({"issues": [{"sentence": 1, "problem": "overstated", "note": "test flag"}],
                                        "gaps": ["an independent benchmark"]})}
@@ -114,7 +127,7 @@ def test_model_answer_label_flag_and_verdict_fields(research, model, new_page):
     assert state in ("supported", "disputed", "conflicting", "insufficient", "temporally_unresolved", "not_evaluated")
     expect(report.locator("#verdictText")).to_be_visible()
     # the model saw the evidence as untrusted data; both calls were made against the fake endpoint only
-    assert len(model.requests) == 2 and '"untrusted": true' in model.requests[0]["messages"][1]["content"]
+    assert len(writing(model)) == 2 and '"untrusted": true' in writing(model)[0]["messages"][1]["content"]
     assert page.evaluate("window.__pwned") is None
     assert not page.problems, page.problems
 
@@ -134,7 +147,7 @@ def test_a_word_for_word_answer_is_shown_without_a_critique_call_by_default(rese
     expect(answer).to_have_count(1)
     expect(answer.first.locator("p.generated")).to_contain_text("4.2.0")
     expect(answer.first).not_to_contain_text("self-check flagged")
-    assert len(model.requests) == 1
+    assert len(writing(model)) == 1
     assert not page.problems, page.problems
 
 
