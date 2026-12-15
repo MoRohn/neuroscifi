@@ -203,8 +203,10 @@ fix is an unreachable device with a plain reason, not an error out of the provid
 - A service tool's risk is only what the owner stated for it on the grant (`--tool-risk TOOL=RISK`). Since the
   owner's decision D-P5 (2026-12-14), a tool the grant does not name, or names with a word that is no risk class,
   counts as `irreversible` whatever its name or what the server says of it: it is refused under any request or grant
-  that does not allow changes that cannot be undone, and the answer says how to state its risk. Before that, such a
-  tool counted as `persistent` (grant without network) or `outward`, so a delete tool was allowed under an edit step.
+  that does not allow changes that cannot be undone, and the answer says how to state its true risk. Under a grant
+  with network, a call at `outward` or above (an unnamed tool included) counts against the outward budget. Before
+  that, such a tool counted as `persistent` (grant without network) or `outward`, so a delete tool was allowed under
+  an edit step.
   The 6 to 8 deletes an arm under an edit step measured in the foresight evaluator (foresight off included) came
   from its grant stating the delete tool `persistent`; with the authority change alone they stayed (8 in `current`,
   seeds 0-3); the grant now states it `irreversible` (the store keeps no copy of a deleted record), and the count is

@@ -1267,7 +1267,7 @@ class Loop:
         except state.LostLease:
             raise Stop("lost_lease") from None
         if not decision.allowed:
-            return self.refused(n, it, op, decision.reason, reserved=reserved)
+            return self.refused(n, it, op, decision.reason, reserved=reserved, unstated=decision.unstated)
         self.refusals = 0
         self.last_grant = decision.grant_id
         self.env = self.env_for(decision.grant_id) or self.env       # O1: the place of the grant decide chose
@@ -1428,13 +1428,10 @@ class Loop:
         """`text` cleaned of the owner's secret values (hygiene), whole (`redact` cuts at 400 characters)."""
         return hygiene.clean(text, secrets=tuple(self.s.secrets.values()))[0]
 
-    def refused(self, n: int, it, op, reason: str, *, reserved: str | None = None) -> dict:
-        # D-P5: a service tool refused for its risk while the place's grant states none (authority.classify: then
-        # `irreversible`) is said with how the owner states it (words.TOOL_RISK_REFUSED)
-        risks = (self.env.detail or {}).get("tool_risks") if self.env is not None else None
-        stated = risks.get((op.args or {}).get("tool")) if isinstance(risks, dict) else None
-        unstated = reason in RISK_REFUSALS and op.kind == "mcp_call" and not (isinstance(stated, str)
-                                                                             and stated in authority.RANK)
+    def refused(self, n: int, it, op, reason: str, *, reserved: str | None = None, unstated: bool = False) -> dict:
+        # D-P5: a service tool refused for its risk while no grant the authority classified states it (decide's
+        # `unstated`; authority.classify: then `irreversible`) is said with how the owner states it
+        # (words.TOOL_RISK_REFUSED)
         self.event("decision", {"phase": "decide", "step": n, "refused": reason}
                    | ({"why": READBACK_WHY} if reserved else {}) | ({"why": words.TOOL_RISK_REASON} if unstated else {}))
         if reserved:                        # v1 N1: the change was not started; the outcome says which budget

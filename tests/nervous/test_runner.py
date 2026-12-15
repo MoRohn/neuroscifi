@@ -257,6 +257,32 @@ def test_mcp_call_of_a_tool_the_grant_does_not_describe_is_refused_and_says_how_
     assert any("refused: the service's tool has no risk stated" in line for line in lines), lines
 
 
+@pytest.mark.skipif(SANDBOX_REASON is not None, reason=f"no working bwrap sandbox on this machine: {SANDBOX_REASON} "
+                                                       "(the CI runner has none; decision D-N12)")
+def test_a_tool_stated_on_another_grant_of_the_same_server_is_not_said_to_be_unstated(world):
+    db, path, _ws = world
+    workspace = environments.workspace(path)
+    workspace.mkdir(parents=True)
+    shutil.copy(FIXTURES / "mcp_echo_server.py", workspace / "server.py")
+    # two grants on one server, the second stating the tool irreversible; the task's place is the first, which states
+    # nothing: the authority classified the call under both and saw its risk stated, so the refusal is the ordinary one
+    first = grant(db, environment="service", scope_kind="mcp_server", scope_value="echo", risk_max="persistent",
+                  command=["python3", "server.py"], budget={"outward_per_day": 2})
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="echo", risk_max="irreversible",
+          command=["python3", "server.py"], tool_risks={"echo": "irreversible"}, budget={"outward_per_day": 2})
+    task_id = act_task(db, "Save hello through the echo tool", ceiling="persistent", grant=first)
+    plan = {"intentions": [{"verb": "create", "object": "echo tool", "expect": [],
+                            "parameters": {"text": "hello"}}],
+            "goal": [{"p": "text_contains", "target": "page", "text": "hello was saved"}]}
+    gateway = Scripted(plan, [lambda m: [act(0, "call", handle(m, "echo.echo", "tool"), {"text": '{"text": "hello"}'},
+                                             [{"p": "field_equals", "path": "echo", "value": "hello"}])],
+                              [call("finish", summary="not allowed")]])
+    run(db, path, task_id, gateway)
+    action = state.task(db, task_id)["result"]["action"]
+    assert (action["outcome"], action["reason"]) == ("refused", "risk_above_objective")
+    assert "has no risk stated" not in state.task(db, task_id)["result"]["answer"][0]["text"]
+
+
 # ---- the claim ---------------------------------------------------------------------------------------------------
 def test_claim_fences_and_finished_tasks_stay_finished(world):
     db, path, ws = world

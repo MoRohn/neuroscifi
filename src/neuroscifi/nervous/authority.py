@@ -198,6 +198,7 @@ class Decision:
     reason: str | None          # a REFUSALS word when not allowed
     grant_id: str | None
     risk: str                   # the classified risk (with the chosen grant's detail when allowed)
+    unstated: bool = False      # D-P5: a service call refused for its risk, and no grant classified states its tool
 
 
 # ---- reading grants --------------------------------------------------------------------------------------------------
@@ -864,6 +865,14 @@ def local_only(grant) -> bool:
         and _detail(grant).get("local_only") == 1
 
 
+def _tool_risk(grant, args: Mapping) -> str | None:
+    """X1: the risk class `grant`'s `tool_risks` states for the call's tool; None when it states none (no grant, a tool
+    name that is no string, or a word that is no risk class)."""
+    tools, tool = _detail(grant).get("tool_risks"), args.get("tool")
+    stated = tools.get(tool) if isinstance(tools, Mapping) and isinstance(tool, str) else None
+    return stated if isinstance(stated, str) and stated in RANK else None
+
+
 def _activation(op, args: Mapping, env_kind, grant, risk: str) -> str:
     """The risk of an activation, a submitting key or a typed line break. Only a page on this machine (a loopback
     grant and loopback targets) reads the control facts (A9's lowering, a form's submit); they are the page's own
@@ -912,9 +921,7 @@ def classify(op, env, grant: Grant | None = None) -> str:
         # X1 with the owner's decision D-P5 (2026-12-14, option A): the owner's word on the tool (`tool_risks`) is its
         # risk; a tool the grant does not describe, or describes by a word that is no risk class, is `irreversible`,
         # whatever its name or what the server says of it (only the owner's `observe` makes a tool a read)
-        tools = _detail(grant).get("tool_risks") if grant is not None else None
-        stated = tools.get(args.get("tool")) if isinstance(tools, Mapping) else None
-        risk = stated if isinstance(stated, str) and stated in RANK else "irreversible"
+        risk = _tool_risk(grant, args) or "irreversible"
     if getattr(op, "value_source", None) == "entity" and kind == "http_get":
         risk = _higher(risk, "reversible")     # L2: a GET of a URL an entity chose (on the granted host: `matches`)
     elif getattr(op, "value_source", None) == "entity":
@@ -1062,7 +1069,8 @@ def decide(db, task: TaskContext, op, env, now: float, *,
     """Allow or refuse one operation (SPEC 6.2 with AMENDMENTS A1-A8): the reasons in the order of vocab.REFUSALS,
     the first that holds returned; each grant-dependent reason filters G (the live grants for the environment's
     device and kind) and refuses when G is empty (A6). Allowed: the one grant chosen by `_least`, and `record.charge`
-    counts it alone (`operations` 1, `outward` 1 at risk `outward`, `tasks` 1 at the task's first allowed operation)
+    counts it alone (`operations` 1, `outward` 1 at risk `outward` and for a service call above it under a
+    grant with network, `tasks` 1 at the task's first allowed operation)
     in the same transaction (the caller's, or one of its own). `level_reason(op, env)` and `sandbox_reason()` are the
     provider's and the sandbox's availability (a reason, or None when available; absent: refused);
     `secret_names` the names secrets.json holds (read from the file when None). Never raises on what the model or an
@@ -1070,8 +1078,14 @@ def decide(db, task: TaskContext, op, env, now: float, *,
     classification when allowed, else the classification without a grant."""
     blind = classify(op, env)
 
-    def refuse(reason):
-        return Decision(False, reason, None, blind)
+    def refuse(reason, unstated=False):
+        return Decision(False, reason, None, blind, unstated)
+
+    def outward(g, risk) -> bool:
+        # X1: an `outward` operation counts against the grant's outward budget, and so does a service call at a higher
+        # risk under a grant with network (D-P5 made an undescribed tool there `irreversible`; it was `outward`)
+        return risk == "outward" or (getattr(op, "kind", None) == "mcp_call" and g.network
+                                     and RANK[risk] >= RANK["outward"])
 
     with record.transaction(db):
         loaded = config.load(db)
@@ -1121,15 +1135,17 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         if not grants:
             return refuse("value_not_in_plan")
         risks = {g.id: classify(op, env, g) for g in grants}
+        args = op.args if isinstance(getattr(op, "args", None), Mapping) else {}
+        unstated = op.kind == "mcp_call" and not any(_tool_risk(g, args) for g in grants)
         grants = [g for g in grants if RANK[risks[g.id]] <= RANK[vocab.VERB_RISK_CEILING[verb]]]
         if not grants:
-            return refuse("risk_above_verb")
+            return refuse("risk_above_verb", unstated)
         grants = [g for g in grants if RANK[risks[g.id]] <= RANK[ceiling]]
         if not grants:
-            return refuse("risk_above_objective")
+            return refuse("risk_above_objective", unstated)
         grants = [g for g in grants if RANK[risks[g.id]] <= RANK[g.risk_max]]
         if not grants:
-            return refuse("risk_above_grant")
+            return refuse("risk_above_grant", unstated)
         if getattr(op, "needs_network", True) is not False and _needs_sandbox(op, kind):
             grants = [g for g in grants if g.network]
             if not grants:
@@ -1159,7 +1175,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         for g in grants:
             spent = record.usage(db, g.id, day)
             if spent["operations"] >= g.budget["operations_per_day"] \
-                    or (risks[g.id] == "outward" and spent["outward"] >= g.budget["outward_per_day"]) \
+                    or (outward(g, risks[g.id]) and spent["outward"] >= g.budget["outward_per_day"]) \
                     or (first and spent["tasks"] >= g.budget["tasks_per_day"]):
                 continue
             room.append(g)
@@ -1178,7 +1194,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
             return refuse("secret_not_granted")
         chosen = _least(room)
         risk = risks[chosen.id]
-        record.charge(db, chosen.id, day, tasks=int(first), operations=1, outward=int(risk == "outward"))
+        record.charge(db, chosen.id, day, tasks=int(first), operations=1, outward=int(outward(chosen, risk)))
         return Decision(True, None, chosen.id, risk)
 
 

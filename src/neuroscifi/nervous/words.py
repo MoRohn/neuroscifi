@@ -135,7 +135,7 @@ REASON_WORDS[SCHEMA_REASON] = SCHEMA_REFUSED
 # cannot be undone, so it is refused above that; the step keeps its risk word (risk_above_verb, _objective, _grant)
 # and the task's reason is the report-only word TOOL_RISK_REASON, which says how the owner states the tool's risk
 TOOL_RISK_REFUSED = ("the service's tool has no risk stated in your permission, so it counts as a change that cannot "
-                     "be undone; to allow it, state its risk in the permission (nsf nervous grant service NAME "
+                     "be undone; to allow it, state its true risk in the permission (nsf nervous grant service NAME "
                      "--tool-risk TOOL=RISK)")
 TOOL_RISK_REASON = "tool_risk_unstated"
 REASON_WORDS[TOOL_RISK_REASON] = TOOL_RISK_REFUSED

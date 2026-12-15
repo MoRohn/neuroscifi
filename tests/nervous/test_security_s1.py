@@ -8,7 +8,7 @@ import pytest
 
 from neuroscifi import cli
 from neuroscifi.instance.errors import ValidationError
-from neuroscifi.nervous import authority, grants, intake, intent, vocab
+from neuroscifi.nervous import authority, grants, intake, intent, record, vocab
 from neuroscifi.nervous import cli as nervous_cli
 from neuroscifi.nervous.levels import valid_key
 
@@ -349,6 +349,55 @@ def test_a_delete_tool_stated_irreversible_is_allowed_only_where_an_irreversible
     assert allowed.allowed and allowed.risk == "irreversible"
     assert decide(db, _call("edit", "delete_note"), SERVICE,
                   the_task=task(ceiling="outward", intentions={0: "edit"})).reason == "risk_above_objective"
+
+
+def test_an_undescribed_tool_on_a_networked_server_counts_against_the_outward_budget(db):
+    # D-P5 made such a tool `irreversible` (it was `outward`); it is still charged to and bounded by outward_per_day
+    gid = grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="irreversible",
+                network=True, command=["notes-server"], budget={"outward_per_day": 2})
+    day = record.day_of(T0 + 5)
+    for done in range(2):
+        allowed = decide(db, _call("organize", "delete_note"), SERVICE,
+                         the_task=task(ceiling="irreversible", intentions={0: "organize"}, usage={"operations": done}))
+        assert (allowed.allowed, allowed.risk) == (True, "irreversible")
+        assert record.usage(db, gid, day)["outward"] == done + 1
+    third = decide(db, _call("organize", "delete_note"), SERVICE,
+                   the_task=task(ceiling="irreversible", intentions={0: "organize"}, usage={"operations": 2}))
+    assert (third.allowed, third.reason) == (False, "budget_day")
+    assert record.usage(db, gid, day) == {"tasks": 1, "operations": 2, "outward": 2}
+    # a tool the owner states below `outward` is not charged to the outward budget
+    lower = grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="persistent",
+                  network=True, command=["notes-server"], tool_risks={"add_note": "persistent"})
+    stated = decide(db, _call("edit", "add_note"), SERVICE, the_task=task(ceiling="persistent"))
+    assert (stated.allowed, stated.grant_id) == (True, lower)
+    assert record.usage(db, lower, day)["outward"] == 0
+
+
+@pytest.mark.parametrize("name", [["add_note"], {"add_note": 1}, 3, None])
+def test_a_tool_name_that_is_no_string_reads_as_not_stated_and_never_raises(db, name):
+    row = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes",
+                     detail={"tool_risks": {"add_note": "observe"}})
+    assert authority.classify(_call(tool=name), SERVICE, row) == "irreversible"
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="persistent",
+          command=["notes-server"], tool_risks={"add_note": "observe"})
+    refused = decide(db, _call(tool=name), SERVICE, the_task=task(ceiling="persistent"))
+    assert refused.allowed is False
+
+
+def test_unstated_is_true_only_when_no_grant_classified_states_the_tool(db):
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="irreversible",
+          command=["notes-server"])
+    alone = decide(db, _call("edit", "delete_note"), SERVICE, the_task=task(ceiling="persistent"))
+    assert (alone.reason, alone.unstated) == ("risk_above_objective", True)
+    # a second grant on the same server states the tool: the refusal is the same, but the risk was stated
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="irreversible",
+          command=["notes-server"], tool_risks={"delete_note": "irreversible"})
+    both = decide(db, _call("edit", "delete_note"), SERVICE, the_task=task(ceiling="persistent"))
+    assert (both.allowed, both.reason, both.risk, both.unstated) == \
+        (False, "risk_above_objective", "irreversible", False)
+    verify = decide(db, _call("verify", "delete_note"), SERVICE, the_task=task(intentions={0: "verify"}))
+    assert (verify.reason, verify.unstated) == ("risk_above_verb", False)
+    assert decide(db, _call("edit", "add_note"), SERVICE, the_task=task(ceiling="persistent")).unstated is True
 
 
 # ---- X2: a terminal's first look ------------------------------------------------------------------------------------

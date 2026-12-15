@@ -23,7 +23,7 @@ def test_the_reason_names_the_option_that_states_a_tool_s_risk():
     text = report.sentence("refused", "none", "Change the phone number of Ada", words.TOOL_RISK_REASON)
     assert text == ("Your Neuro agent did not do what was asked (Change the phone number of Ada) because the "
                     "service's tool has no risk stated in your permission, so it counts as a change that cannot be "
-                    "undone; to allow it, state its risk in the permission (nsf nervous grant service NAME "
+                    "undone; to allow it, state its true risk in the permission (nsf nervous grant service NAME "
                     "--tool-risk TOOL=RISK). Nothing was changed.")
     assert report.sentence("refused", "none", "x", "risk_above_objective") == \
         "Your Neuro agent did not do what was asked (x) because the action went further than the request allows. " \
