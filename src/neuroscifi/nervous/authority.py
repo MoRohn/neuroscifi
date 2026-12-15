@@ -884,7 +884,8 @@ def classify(op, env, grant: Grant | None = None) -> str:
     kind's base risk, changed by the rules of its kind, raised by an entity-sourced value (A4), then raised to the
     verb's floor (`communicate`: at least `outward`). Only `grant`'s own detail is read (its `loopback` and
     `tool_risks`; A6); without a grant neither lowers anything. An operation kind or verb this version does not know
-    reads as `irreversible`. MCP annotations and any other hint the environment supplies never lower a risk; only
+    reads as `irreversible`, and so does a service tool the grant's `tool_risks` does not name with a risk class
+    (D-P5). MCP annotations and any other hint the environment supplies never lower a risk; only
     the A9 activations (a same-grant link, a tab, a disclosure control) on a loopback page read as `reversible`
     (`_activation`)."""
     kind = getattr(op, "kind", None)
@@ -908,14 +909,12 @@ def classify(op, env, grant: Grant | None = None) -> str:
     elif kind == "run":
         risk = _run_risk(argv_of(op))
     elif kind == "mcp_call":
-        # X1: the owner's word on the tool (`tool_risks`) wins; else a server whose grant has no network bit runs in
-        # the sandbox without network, so at most `persistent`; with the network bit `outward`.
+        # X1 with the owner's decision D-P5 (2026-12-14, option A): the owner's word on the tool (`tool_risks`) is its
+        # risk; a tool the grant does not describe, or describes by a word that is no risk class, is `irreversible`,
+        # whatever its name or what the server says of it (only the owner's `observe` makes a tool a read)
         tools = _detail(grant).get("tool_risks") if grant is not None else None
         stated = tools.get(args.get("tool")) if isinstance(tools, Mapping) else None
-        if stated in RANK:
-            risk = stated
-        else:
-            risk = "persistent" if grant is not None and grant.network is False else "outward"
+        risk = stated if isinstance(stated, str) and stated in RANK else "irreversible"
     if getattr(op, "value_source", None) == "entity" and kind == "http_get":
         risk = _higher(risk, "reversible")     # L2: a GET of a URL an entity chose (on the granted host: `matches`)
     elif getattr(op, "value_source", None) == "entity":
@@ -1045,7 +1044,7 @@ def _value_fits(task: TaskContext, op, env, ceiling: str) -> Callable | None:
         return lambda g: True
     if getattr(op, "kind", None) == "mcp_call":
         # A4: a call's arguments are model-composed by nature; the control is the tool's risk under the chosen grant
-        # (classify: tool_risks, else the grant's network bit) and the outward budget (X1)
+        # (classify: tool_risks, else `irreversible`, D-P5) and the outward budget (X1)
         return lambda g: True
     if env_kind in ("web", "service"):
         return _loopback

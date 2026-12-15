@@ -284,34 +284,71 @@ def _call(verb="edit", tool="add_note"):
               value_ref='{"text": "hi"}')
 
 
-def test_an_mcp_call_risk_follows_tool_risks_then_the_network_bit():
+def test_an_mcp_call_risk_is_the_owner_s_word_else_irreversible():
+    # owner decision D-P5 (2026-12-14, option A): the network bit no longer lowers an undescribed tool
     offline = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes")
     online = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes", network=True)
     stated = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes", network=True,
                         detail={"tool_risks": {"add_note": "observe"}})
-    assert authority.classify(_call(), SERVICE) == "outward"                     # no grant: nothing lowers it
-    assert authority.classify(_call(), SERVICE, offline) == "persistent"
-    assert authority.classify(_call(), SERVICE, online) == "outward"
-    assert authority.classify(_call(verb="communicate"), SERVICE, offline) == "outward"     # the verb's floor
+    assert authority.classify(_call(), SERVICE) == "irreversible"                # no grant: nothing lowers it
+    assert authority.classify(_call(), SERVICE, offline) == "irreversible"
+    assert authority.classify(_call(), SERVICE, online) == "irreversible"
+    assert authority.classify(_call(verb="communicate"), SERVICE, offline) == "irreversible"
     assert authority.classify(_call(), SERVICE, stated) == "reversible"          # the owner's word, then edit's floor
     annotated = _call()
     annotated.args["annotations"] = {"readOnlyHint": True}
-    assert authority.classify(annotated, SERVICE, online) == "outward"           # the server's word never lowers
+    assert authority.classify(annotated, SERVICE, online) == "irreversible"      # the server's word never lowers
+    for bad in ("lethal", "", "OBSERVE", None, 3, ["observe"], {"observe": 1}):  # no risk class: not stated
+        row = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes",
+                         detail={"tool_risks": {"add_note": bad}})
+        assert authority.classify(_call(verb="discover"), SERVICE, row) == "irreversible", bad
+    for word in vocab.RISK_CLASSES:                                              # every stated rank is kept
+        row = _grant_row(environment="service", scope_kind="mcp_server", scope_value="notes",
+                         detail={"tool_risks": {"add_note": word}})
+        assert authority.classify(_call(verb="discover"), SERVICE, row) == word
 
 
 @pytest.mark.parametrize("verb", ["create", "edit", "organize", "transform"])
 def test_a_change_verb_may_call_a_tool_with_arguments(db, verb):
     grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="persistent",
-          command=["notes-server"])
+          command=["notes-server"], tool_risks={"add_note": "persistent"})
     allowed = decide(db, _call(verb), SERVICE, the_task=task(ceiling="persistent", intentions={0: verb}))
     assert allowed.allowed and allowed.risk == "persistent"
     grant(db, environment="service", scope_kind="mcp_server", scope_value="mail", risk_max="outward", network=True,
-          command=["mail-server"])
+          command=["mail-server"], tool_risks={"add_note": "outward"})
     mail = _call(verb)
     mail.targets = ({"kind": "server", "value": "mail"},)
     mail.needs_network = True
     refused = decide(db, mail, SERVICE, the_task=task(ceiling="persistent", intentions={0: verb}))
-    assert (refused.reason, refused.risk) == ("risk_above_objective", "outward")
+    assert (refused.reason, refused.risk) == ("risk_above_objective", "irreversible")   # blind: not stated
+
+
+@pytest.mark.parametrize("verb, ceiling", [("edit", "persistent"), ("edit", "outward"), ("verify", "observe"),
+                                           ("create", "persistent"), ("organize", "persistent")])
+def test_an_undescribed_tool_is_refused_under_every_ceiling_below_irreversible(db, verb, ceiling):
+    # D-P5: the grant names other tools but not this one (nor does it state any risk for it); its network bit is set
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="irreversible",
+          network=True, command=["notes-server"], tool_risks={"list_notes": "observe"})
+    for tool in ("delete_contact", "add_note", "get_note", "list_notes_fast"):      # whatever its name says
+        refused = decide(db, _call(verb, tool), SERVICE, the_task=task(ceiling=ceiling, intentions={0: verb}))
+        want = "risk_above_verb" if verb == "verify" else "risk_above_objective"
+        assert (refused.allowed, refused.reason, refused.risk) == (False, want, "irreversible"), tool
+
+
+def test_a_delete_tool_stated_irreversible_is_allowed_only_where_an_irreversible_operation_is(db):
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="persistent",
+          command=["notes-server"], tool_risks={"delete_note": "irreversible"})
+    under_edit = decide(db, _call("edit", "delete_note"), SERVICE,
+                        the_task=task(ceiling="persistent", intentions={0: "edit"}))
+    assert (under_edit.allowed, under_edit.reason) == (False, "risk_above_objective")
+    asked = task(ceiling="irreversible", intentions={0: "organize"})           # "delete ... for good"
+    assert decide(db, _call("organize", "delete_note"), SERVICE, the_task=asked).reason == "risk_above_grant"
+    grant(db, environment="service", scope_kind="mcp_server", scope_value="notes", risk_max="irreversible",
+          command=["notes-server"], tool_risks={"delete_note": "irreversible"})
+    allowed = decide(db, _call("organize", "delete_note"), SERVICE, the_task=asked)
+    assert allowed.allowed and allowed.risk == "irreversible"
+    assert decide(db, _call("edit", "delete_note"), SERVICE,
+                  the_task=task(ceiling="outward", intentions={0: "edit"})).reason == "risk_above_objective"
 
 
 # ---- X2: a terminal's first look ------------------------------------------------------------------------------------

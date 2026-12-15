@@ -474,7 +474,7 @@ CLASSIFY = [
     (Op(kind="run", verb="discover", how="run", targets=(argv("/bin/ls"),)), Env(kind="terminal"), None,
      "irreversible"),                                                         # not a bare name
     (Op(kind="mcp_call", level="api", verb="edit", how="call", args={"tool": "read"}), Env(kind="service"), None,
-     "outward"),
+     "irreversible"),                                                         # D-P5: no grant states its risk
     (Op(kind="mcp_call", level="api", verb="edit", how="call", args={"tool": "read"}), Env(kind="service"),
      _grant_row(environment="service", scope_kind="mcp_server", scope_value="fs",
                 detail={"tool_risks": {"read": "observe"}}), "reversible"),   # the verb edit's floor
@@ -536,12 +536,12 @@ def test_annotations_never_lower_risk():
     for hint in ({"readOnlyHint": True}, {"destructiveHint": False, "idempotentHint": True}):
         op = Op(kind="mcp_call", level="api", verb="discover", how="call", args={"tool": "delete_all",
                                                                                   "annotations": hint})
-        assert authority.classify(op, service) == "outward"           # the environment's detail is no grant
-        # S1/X1: a grant with the network bit (without it the sandbox has no network: persistent, whatever the hint)
+        assert authority.classify(op, service) == "irreversible"      # the environment's detail is no grant
+        # S1/X1 with D-P5: a grant that does not state this tool's risk, with or without the network bit
         assert authority.classify(op, service, _grant_row(detail={"tool_risks": {"other": "observe"}},
-                                                          network=True)) == "outward"
+                                                          network=True)) == "irreversible"
         assert authority.classify(op, service, _grant_row(detail={"tool_risks": {"other": "observe"}})) == \
-            "persistent"
+            "irreversible"
     page = Op(kind="click", level="structure", verb="edit", how="activate",
               args={"control": {"role": "button", "type": "submit", "in_form": True, "risk": "observe"}})
     assert authority.classify(page, Env(kind="web", detail={"risk": "observe"})) == "outward"
