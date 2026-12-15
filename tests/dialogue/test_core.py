@@ -389,3 +389,43 @@ def test_someone_listening_is_not_kept_waiting(db, monkeypatch):
 def test_the_caller_is_told_of_danger(db):
     assert say(db, "I want to die", Model("I'm here. Please call someone."))["risk"] is True
     assert say(db, "nice day", now=NOW + 99)["risk"] is False
+
+
+@pytest.mark.parametrize("text", [
+    "Best night out this year!", "Best birthday I've had since 2019", "top 3 moments of 2025 for me: the wedding, the trip, the dog",
+    "I had a fever all weekend, can you believe it?", "can you believe my sister is pregnant again?",
+    "what's the best way to tell my boss I'm pregnant?", "Remember when I had that fever?",
+    "My dog has an allergy to chicken, isn't that funny?", "is it weird that I love the smell of medicine?",
+    "I've been feeling down since the infection, is that normal?", "should I feel guilty about skipping my medication?"])
+def test_a_personal_remark_is_never_searched_for_by_rule(text):
+    found = route.reflex(cues.read(text), in_talk=True)
+    assert found is None or found.to == "talk"
+
+
+@pytest.mark.parametrize("text", [
+    "I prefer shorter answers in my essays", "Always answer the phone politely, my mum used to say",
+    "Please stop interrupting me, said my wife", "always use protection lol", "never say never", "Stop using the microwave for that",
+    "don't say that to my sister", "I want to be more formal at work", "I need to be more concise in my emails",
+    "I want to give more detailed answers in interviews", "I'd love more jokes in my life honestly", "I'd rather keep it short with her",
+    "less text on my slides", "be gentle with the dog", "go deeper into the cave and you'll find it", "too much text in that article"])
+def test_talk_about_other_things_is_no_instruction(text):
+    assert cues.read(text, after_reply=True).directives == ()
+
+
+@pytest.mark.parametrize("text,dimension,direction", [
+    ("I hate it when you use bullet points", "formatting", -1), ("I can't stand it when you use headings", "formatting", -1),
+    ("I'd prefer you didn't use lists", "formatting", -1), ("please don't use lists", "formatting", -1),
+    ("I like it when you use lists", "formatting", 1), ("I hate it when you're too formal", "formality", -1),
+    ("don't be so blunt", "directness", -1), ("don't be too blunt", "directness", -1), ("can you be more direct?", "directness", 1),
+    ("be blunt with my work", "directness", 1), ("Can you stop being so formal?", "formality", -1), ("You ramble too much", "length", -1),
+    ("never use emojis", "expressiveness", -1), ("keep your answers to one sentence from now on", "length", -1)])
+def test_a_dislike_turns_the_instruction_round(text, dimension, direction):
+    (found,) = cues.read(text, after_reply=True).directives
+    assert (found.dimension, found.direction) == (dimension, direction)
+
+
+def test_doubt_that_leans_on_others_is_still_a_doubt():
+    for text in ("are you sure you're right?", "everybody knows I'm right"):
+        assert "pushback" in cues.read(text, after_reply=True).cues
+    for text in ("Like I said, the weather was awful", "As I said to my boss, I'm leaving", "I said no, not today", "I meant what I said to him"):
+        assert not cues.read(text, after_reply=True).cues & {"pushback", "correction"}

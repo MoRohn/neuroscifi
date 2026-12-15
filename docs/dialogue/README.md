@@ -159,5 +159,7 @@ The second reply shows a limit too: "I'm glad you're here" is a pleasantry the c
 - What was learned by voice goes when its voice transcript is deleted.
 - Pocket talks only where Pocket research is switched on. A question that waited on the device while the machine was out
   of reach and is then answered as talk is not shown as a reply.
+- Standing instructions are recognised by their wording. One put unusually ("talk like a pirate from now on") is followed
+  while it is in view but may not be kept; *How we talk* shows what was.
 - The word patterns are English. Answers come from the local model's memory and can be wrong; each is labelled
   "Conversation; nothing was looked up".

@@ -234,10 +234,11 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
                                 json.dumps(basis, sort_keys=True), "" if ok else "replay_refused", now, now))
                     out["adopted" if ok else "refused"] += 1
                 out["retired"] += recheck(db, now)
-                if not cut:
-                    db.execute("UPDATE dialogue_turns SET examined=1 WHERE person=? AND examined=0", (person,))
                 instance_store.bump_state_version(db)
-    with instance_store.write(db):         # a pass cut short is due again in a quarter of the time, not at once
+    with instance_store.write(db):
+        if not cut:                        # those of people who switched learning off too: they are never due
+            db.execute("UPDATE dialogue_turns SET examined=1 WHERE examined=0")
+        # a pass cut short is due again in a quarter of the time, not at once
         db.execute("INSERT INTO counters(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
                    (COUNTER, int(now - (0.75 * EVERY if cut else 0))))
     return out
