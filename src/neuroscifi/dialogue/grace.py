@@ -1,7 +1,7 @@
 """The last look before a reply is said: plain checks, no model, for the habits a language model falls back into.
 
 review(reply, ...) -> (text, problems). What can simply be left out (a praising opener, a closing offer) is trimmed
-here; `problems` are what trimming cannot mend, as fixed words, and earn at most one rewrite (turn.py). A check never
+here; `problems` are what trimming cannot mend, as fixed words, and make turn.py draw the reply again. A check never
 changes what a reply asserts."""
 from __future__ import annotations
 
@@ -33,21 +33,18 @@ _FEELS = _rx(r"\b(?:i(?:'ve| have)? missed (?:you|our|this|talking)|i(?:'ve| hav
 _SORRY = _rx(r"\b(?:sorry|apologi[sz]e|apologies|my (?:bad|mistake))\b")
 _LOOKED = _rx(r"\b(?:i(?:'ve| have| just)? (?:looked (?:it|this|that) up|searched|checked (?:online|the web|the sources))|according to "
               r"(?:recent|the latest|my) (?:reports?|sources?|research|search)|sources (?:say|confirm|show))\b")
+# Borrowed profundity: "It's not about the work. It's about being seen.", "That's not overreaction. That's clarity."
+_PROFOUND = _rx(r"\b(?:it|this|that)(?:'s| is|\u2019s)(?: not| n[o']t|n't) (?:just |only |really |so much )?(?:about )?[^.!?\n]{2,70}[.,;\u2014\u2013-]+\s*"
+                r"(?:but )?(?:it|this|that)(?:'s| is|\u2019s) (?:about |more )?|\b(?:sticks? in (?:the|your) bones|(?:quiet|slow) (?:eras\w+|erosion|weight|ache|bleed|"
+                r"theft|kind of \w+|dignity)|sit with (?:that|it)|hold(?:ing)? space|(?:being|be|feel) (?:un)?seen)\b")
 _STRUCTURE = re.compile(r"^\s{0,3}(?:#{1,6}\s|[-*•]\s|\d+[.)]\s)|\*\*[^*\n]+\*\*", re.MULTILINE)
 _CODE = re.compile(r"```.*?(?:```|$)", re.DOTALL)
 _HELP = _rx(r"\b(?:emergency|crisis|999|911|988|112|samaritans|hotline|helpline|lifeline)\b")
 LOOK = re.compile(r"\n?\s*\[\[\s*look[ -]?up:\s*(.{3,1500}?)\s*\]\]\s*", re.IGNORECASE | re.DOTALL)
 SAFETY_LINE = ("If you might act on this, please contact your local emergency number or a crisis line now, or get someone near you "
                "to stay with you.")
-WHY = {
-    "boilerplate": "it fell into stock assistant phrases",
-    "invented_feeling": "it claimed feelings, a past or an attachment you do not have",
-    "apologising": "it apologised more than once; fix the thing instead",
-    "structure": "it used lists, headings or bold that nobody asked for; write it as plain sentences",
-    "claimed_look_up": "it claimed to have looked something up; nothing was looked up",
-    "too_long": "it is much longer than the moment wants; keep only what matters",
-    "repeated": "it repeated your previous reply",
-}
+PROBLEMS = ("invented_feeling", "claimed_look_up", "boilerplate", "profound", "apologising", "structure", "too_long",
+            "repeated")
 
 
 def facts(text: str) -> dict:
@@ -56,7 +53,8 @@ def facts(text: str) -> dict:
     return {"words": len(prose.split()), "structure": len(_STRUCTURE.findall(prose)), "questions": prose.count("?"),
             "exclamations": prose.count("!"), "sorry": len(_SORRY.findall(prose)), "opener": bool(_OPENER.match(prose)),
             "closer": bool(_CLOSER.search(prose)), "boilerplate": len(_BOILER.findall(prose)),
-            "feels": len(_FEELS.findall(prose)), "looked": len(_LOOKED.findall(prose))}
+            "feels": len(_FEELS.findall(prose)), "looked": len(_LOOKED.findall(prose)),
+            "profound": len(_PROFOUND.findall(prose))}
 
 
 def trim(text: str) -> str:
@@ -80,7 +78,7 @@ def review(reply: str, *, words: int, structure_ok: bool, risk: bool = False, pr
     f, theirs = facts(text), facts(quoted)
     problems = [name for name, bad in (
         ("invented_feeling", f["feels"] > 0), ("claimed_look_up", f["looked"] > 0),
-        ("boilerplate", f["boilerplate"] > theirs["boilerplate"]), ("apologising", f["sorry"] > 1 + theirs["sorry"]),
+        ("profound", f["profound"] > theirs["profound"]), ("boilerplate", f["boilerplate"] > theirs["boilerplate"]), ("apologising", f["sorry"] > 1 + theirs["sorry"]),
         ("structure", f["structure"] > 0 and not structure_ok), ("too_long", f["words"] > 2.2 * words + 25),
         ("repeated", bool(previous) and len(text) > 40 and text == previous.strip())) if bad]
     return text, problems
@@ -99,4 +97,4 @@ def look_up(text: str) -> tuple:
     return LOOK.sub("\n", text).strip(), " ".join(m.group(1).split())
 
 
-__all__ = ["WHY", "facts", "look_up", "review", "trim", "unstructured"]
+__all__ = ["PROBLEMS", "facts", "look_up", "review", "trim", "unstructured"]

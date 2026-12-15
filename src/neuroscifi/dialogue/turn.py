@@ -10,6 +10,7 @@ from . import compose, config, cues, grace, learn, route, store, style
 MAX_SAID = 8000
 REPLY_SECONDS = 45.0
 TEMPERATURE = 0.7
+REDRAWS, REDRAW_TEMPERATURE = 3, 0.8
 LABEL = "Conversation; nothing was looked up"
 TOKENS = {"line": 160, "few": 420, "full": 1500}
 RECALL_LEAST = 0.22
@@ -53,6 +54,16 @@ def _research(db, person, since) -> list:
     return out[:2]
 
 
+def _asked_since(db, person, at) -> str | None:
+    """The question the person last sent to research after `at`, or None: what "are you sure?" is then about."""
+    from ..webcortex import orchestrator
+    for origin, asked in db.execute("SELECT origin, objective FROM web_tasks WHERE family IS ? AND created_at>? AND mode<>'act' "
+                                    "ORDER BY created_at DESC LIMIT 4", (None if person == store.OWNER else person, at)):
+        if orchestrator.user_initiated(origin):
+            return asked
+    return None
+
+
 def _known(db, text, now) -> list:
     """Accepted knowledge of the owner's that shares the message's words."""
     from ..webcortex import knowledge
@@ -68,6 +79,22 @@ def _speak(gateway, messages, tokens, temperature):
     result = gateway.chat(messages, purpose="conversation", max_tokens=tokens, temperature=temperature, stream=True,
                           timeout=REPLY_SECONDS)
     return result.text.strip()
+
+
+def _again(gateway, messages, tokens, n) -> list:
+    """`n` fresh drafts of the same reply, drawn side by side; those that fail are left out."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ..inference.gateway import InferenceError
+
+    def draw(_):
+        try:
+            return gateway.chat(messages, purpose="conversation", max_tokens=tokens, temperature=REDRAW_TEMPERATURE,
+                                timeout=REPLY_SECONDS).text.strip()
+        except InferenceError:
+            return ""
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        return [t for t in pool.map(draw, range(n)) if t]
 
 
 def answer(db, text, now, *, person=store.OWNER, surface="console", voice_session=None, request=None, spoken=False,
@@ -98,6 +125,8 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     reading = cues.read(text, after_reply=previous is not None)
     if previous is not None and previous["look_up"] and "assent" in reading.cues:
         return {"kind": "look_up", "objective": previous["look_up"]}
+    if previous is not None and _asked_since(db, person, previous["at"]) is not None:
+        previous = None            # the last thing said was a research question: a bare "why?" is about that
     earlier = store.turns(db, person, limit=400) if on["history"] else []
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
     if found.to == "research":
@@ -117,7 +146,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
         research=_research(db, person, recent[0]["at"] - 3600 if recent else now - 3600) if on["history"] else ())
     plain = reading if on["cues"] else cues.Reading(frozenset(), "casual")
     system = compose.system(name=NAME, reading=plain, situation=situation if on["cues"] else "casual", levels=levels,
-                            notes=kept, spoken=spoken)
+                            notes=kept, length=length, spoken=spoken)
     messages = compose.messages(system_text=system, thread=recent, said=text, remembered=remembered)
     steady = situation in ("technical", "task") or bool(reading.cues & {"pushback", "risk", "correction"})
     structure_ok = not spoken and (situation in ("technical", "task") or found.length == "full" or "make" in reading.cues) \
@@ -126,21 +155,23 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     try:
         said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE)
         said, offer = grace.look_up(said)
-        problems, rewritten = [], False
+        problems, drafts = [], 1
         if on["guard"]:
             def look(reply):
                 return grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text,
                                     risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
             said, problems = look(said)
-            if problems and not (problems == ["too_long"] and found.length == "full"):
-                note = "Say that again, better: " + "; ".join(grace.WHY[p] for p in problems) + ". Keep what it says. Reply with "\
-                       "only the new reply."
-                second, offer2 = grace.look_up(_speak(gateway, [*messages, {"role": "assistant", "private": True, "content": said},
-                                                                {"role": "user", "private": True, "content": note}],
-                                                      TOKENS[length], 0.2))
-                second, left = look(second)
-                if second and len(left) <= len(problems):
-                    said, problems, rewritten, offer = second, left, True, offer2 or offer
+            if problems:
+                # Draw again rather than ask for a rewrite: told to "say it better", a small model embroiders what the
+                # person told it. The first draft stays in the running, so this never makes a reply worse.
+                tried = [(len(problems), 0, said, problems, offer)]
+                for i, raw in enumerate(_again(gateway, messages, TOKENS[length], REDRAWS), 1):
+                    other, asked = grace.look_up(raw)
+                    other, left = look(other)
+                    if other:
+                        tried.append((len(left), i, other, left, asked))
+                drafts = len(tried)
+                _, _, said, problems, offer = min(tried, key=lambda t: t[:2])
                 if "structure" in problems:
                     said = grace.unstructured(said)
     except InferenceError:
@@ -148,7 +179,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     if not said:
         return None
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
-              "rewritten": rewritten, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
+              "drafts": drafts, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2)}
     with instance_store.write(db):
         turn_id = store.add_turn(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation=situation,

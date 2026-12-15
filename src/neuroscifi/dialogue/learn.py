@@ -233,7 +233,7 @@ def health(db, person, now, *, days=14) -> dict:
         c = [set(t["detail"].get("cues", ())) for t in rows]
         n = len(rows)
         return {"exchanges": n, "misread": sum("correction" in x for x in c), "frustrated": sum("frustration" in x for x in c),
-                "reworked": sum(bool(t["detail"].get("rewritten")) for t in rows),
+                "redrawn": sum(t["detail"].get("drafts", 1) > 1 for t in rows),
                 "median_words": sorted(t["detail"].get("words", 0) for t in rows)[n // 2] if n else 0}
     return {"now": span(now - days * 86400, now + 1), "before": span(now - 2 * days * 86400, now - days * 86400)}
 
