@@ -28,7 +28,9 @@ _BOILER = _rx(r"\b(?:as an ai(?: language model| assistant)?|i'?m just an? (?:ai
 _FEELS = _rx(r"\b(?:i(?:'ve| have)? missed (?:you|our|this|talking)|i(?:'ve| have) been (?:waiting|thinking about you|looking forward)|"
              r"i love you|i(?:'m| am| feel) (?:so |really |truly |very )?(?:happy|sad|excited|thrilled|lonely|hurt|heartbroken|proud of "
              r"you|delighted|touched|honou?red)|i (?:really )?care (?:about|for) you|my heart|don'?t (?:leave|go yet)|you (?:only )?need "
-             r"me|i'?ll always be (?:here|with you)|(?:my|our) special (?:bond|connection)|when i was (?:young|a kid|little)|i (?:ate|"
+             r"me|i'?ll always be (?:here|with you)|(?:my|our) special (?:bond|connection)|when i was (?:young|a kid|little)|"
+             r"i(?:'ve| have)? (?:once|used to)\b|i(?:'d| would) have said [^.]{0,40}(?:years?|back|ago)|i[^.!?]{0,40}\b(?:a few|some) years (?:ago|"
+             r"back)|i (?:ate|"
              r"drank|slept|woke up))\b")
 _SORRY = _rx(r"\b(?:sorry|apologi[sz]e|apologies|my (?:bad|mistake))\b")
 _LOOKED = _rx(r"\b(?:i(?:'ve| have| just)? (?:looked (?:it|this|that) up|searched|checked (?:online|the web|the sources))|according to "

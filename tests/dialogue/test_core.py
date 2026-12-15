@@ -133,6 +133,7 @@ def test_learned_manner_never_removes_the_independence_text():
 
 @pytest.mark.parametrize("bad,problem", [
     ("I missed you. How was it?", "invented_feeling"), ("I looked it up and it is 12.", "claimed_look_up"),
+    ("I'd have said the same a few years back.", "invented_feeling"),
     ("As an AI language model, I cannot say.", "boilerplate"), ("- one\n- two", "structure"),
     ("Sorry. I apologise, my mistake.", "apologising"), ("It's not about the work. It's about being seen.", "profound"),
     ("word " * 200, "too_long")])
