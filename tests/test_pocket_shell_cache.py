@@ -37,7 +37,8 @@ SHELL = [
     ("neuroscifi-pocket-shell-57", "787b2d420c54a4263066f48068138582be38c4911308723d6671bef55897ff6b"),   # V1 s1 ("No project" only beside a continuation or its card)
     ("neuroscifi-pocket-shell-58", "e8ec678681d7ff60b95b26de684e4d9a43a6921a6d75a49e24f0a30dc65cb658"),   # V1 f2 (no Discard for a report finished with gaps)
     ("neuroscifi-pocket-shell-59", "72b2cc44107248048b36acd3a6ba39bbde2be29f639b976d105ebb249acacc47"),   # V1 f3 (the card's permissions: what it may do next)
-    ("neuroscifi-pocket-shell-60", "2accb62a43829d87c0918310975f19554602d320e6014307bc9ac96cbde9b133"),   # RELATIONAL (talk replies; How we talk, talk-card.mjs)
+    ("neuroscifi-pocket-shell-60", "4e05d7e9548db1606590d6dc1a4453e88c2dbfb7abc6b1aa0f5d33ff2947a478"),   # the living body (morphology, nerve, expression, organism, living; docs/presence/MORPHOGENESIS.md)
+    ("neuroscifi-pocket-shell-61", "8b7000eec08908cd059814d2454443633201a0c1ad1efeca5ca694f67ecba8e7"),   # RELATIONAL (talk replies; How we talk, talk-card.mjs)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
@@ -77,7 +78,7 @@ def test_the_history_is_ordered_and_its_digests_distinct():
 
 def test_every_shell_path_is_a_file_of_the_product():
     _, paths = cache_and_shell(SW.read_text())
-    assert len(paths) == len(set(paths)) == 55, paths
+    assert len(paths) == len(set(paths)) == 60, paths
     assert [p for p in paths if not source(p).is_file()] == []
     assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
 

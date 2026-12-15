@@ -40,10 +40,11 @@ function fillPanels(prefix, concepts, opts = {}) {
 }
 
 let version = 0;
-export function syntheticState(activity, { concept = null, priority = 'foreground', intensity = 0.6, condition = ['healthy'], others = [] } = {}) {
+export function syntheticState(activity, { concept = null, priority = 'foreground', intensity = 0.6, condition = ['healthy'], others = [], task_id = null, label = null } = {}) {
   const cand = (a, p, c = null) => ({ activity: a, concept: c, subsystem: 'gallery', priority: p, rank: { user_critical: 5, communication: 4, foreground: 3, tool: 2, background: 1, idle: 0 }[p],
     since: Date.now() / 1000, task_id: null, label: null, detail: 'Synthetic gallery state', step: null, progress: null, secondary: [], confidence: 1 });
   const primary = cand(activity, activity === 'idle' || activity === 'resting' ? 'idle' : priority, concept);
+  Object.assign(primary, { task_id, label });      // a question gives the living body something to express
   const acts = primary.priority === 'idle' ? [] : [primary, ...others.map(([a, p]) => cand(a, p))];
   return { schema: 'nsf.presence.state/1', scope: 'owner', primary, activities: acts, condition, interaction: [], intensity, voice: null,
     sources: {}, version: `g${++version}`, ts: Date.now() / 1000, signals: {} };

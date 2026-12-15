@@ -181,7 +181,7 @@ def chromium(pw, args=()):
 
 def context(browser, width, height, theme, touch=False, **extra):
     opts = dict(viewport={"width": width, "height": height}, device_scale_factor=2, color_scheme=theme,
-                reduced_motion="reduce", timezone_id="UTC", locale="en-US", **extra)
+                reduced_motion="no-preference", timezone_id="UTC", locale="en-US", **extra)
     if touch:
         opts.update(has_touch=True, is_mobile=True)
     return browser.new_context(**opts)
@@ -590,7 +590,10 @@ def first_open(browser, tmp, raw):
 CLIP_FPS = 20
 CLIP_VIEW = (640, 560)
 REEL_SEED = 20261129        # the shuffle: the same order in both themes, and on every regeneration
-REEL_DWELL = 1.6            # seconds a composition is held (the morph into it included)
+REEL_DWELL = 3.6            # seconds a state is held: the living body needs a few to follow it
+REEL = ("present", "reading", "thinking", "asking", "ideation", "exploring", "responding", "achievement", "listening", "resting")
+REEL_ASKED = {"reading": "How are the parts of the immune system connected?", "thinking": "Why do the tides turn twice a day?",
+              "ideation": "What would a map of silence show?", "responding": "How did cities grow in the 19th century?"}
 REEL_SIZE = 300             # the figure, CSS pixels
 REEL_CSS = """
 body > header, #gcontent > :not(.gharness), .gharness > :not(#live) { display: none !important; }
@@ -648,11 +651,9 @@ def reel_order(names):
 
 
 def entity_clip(browser, tmp, raw, theme):
-    """The presence gallery's live harness with motion ON: the one figure morphs through every composition a state
-    can draw (reel_states, from the names the gallery page itself lists) in the order of reel_order, each named under
-    it. The states
-    are synthetic, set through the harness; the interpreter, planner, motion engine and renderer are the production
-    ones. The clip starts and ends on the same composition, so it loops without a jump. Frames come from Chromium's
+    """The presence gallery's live harness with motion ON: the living body (docs/presence/MORPHOGENESIS.md) through the
+    ten states of REEL, each named under it. The states are synthetic, set through the harness; the interpreter, planner, motion engine and renderer are the production
+    ones. The clip starts and ends on the same state; the body never takes the same form twice, so the loop has a small jump. Frames come from Chromium's
     screencast as they are painted, each with its real timestamp; the stage region is cropped out at encoding."""
     import base64
     folder = tmp / f"clip-{theme}"
@@ -675,7 +676,10 @@ def entity_clip(browser, tmp, raw, theme):
             raise RuntimeError(f"only {len(states)} compositions can be drawn through a state: {sorted(states)}")
         print(f"entity clip ({theme}): {len(states)} of {len(names)} compositions; no state draws: "
               f"{', '.join(left_out) or 'none'}")
-        order = reel_order(list(states))
+        states = {n: states[n] for n in REEL}                # with motion on every state is the one body: ten say it
+        order = list(REEL)
+        for name, question in REEL_ASKED.items():            # work has a question, so the body has something to express
+            states[name] = {**states[name], "opts": {**states[name].get("opts", {}), "task_id": f"reel-{name}", "label": question}}
         # a constructed style sheet: the page keeps its Content Security Policy (no inline style)
         page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); "
                       "document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",

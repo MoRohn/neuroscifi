@@ -1,9 +1,10 @@
-// The product site's choreography. Every figure of the entity is drawn by the product's own planner, motion engine
-// and renderer (app/*.mjs, copied unchanged from src/neuroscifi/presence/web by scripts/site/build_site.py). The
+// The product site's choreography. Every figure of the entity is drawn by the product's own planner, motion engine,
+// living body and renderer (app/*.mjs, copied unchanged from src/neuroscifi/presence/web by scripts/site/build_site.py). The
 // states shown here are illustrative and set by this page; in NeuroSciFi they come only from what the agent is doing.
 import { plan } from './app/planner.mjs';
 import { MotionEngine } from './app/motion.mjs';
 import { Renderer, Player, createSvg } from './app/renderer.mjs';
+import { Living } from './app/living.mjs';
 import { initTheme, setThemePref, themePref, THEME_PREFS } from './app/theme.mjs';
 import { startHero } from './hero-gl.mjs';
 
@@ -13,26 +14,36 @@ initTheme();
 const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const INTENT = { condition: [], others: [], secondary: [], priority: 'foreground', interaction: [] };
 const figures = [];
+// What your Neuro agent would be doing when it is in one of the states shown here: this is what moves the living body.
+const DOING = { present: 'idle', resting: 'resting', listening: 'listening', thinking: 'reasoning', reading: 'reading', researching: 'searching',
+  exploration: 'searching', discovery: 'analyzing', execution: 'executing', experiment: 'verifying', construction: 'consolidating',
+  growth: 'learning', asking: 'waiting', achievement: 'responding' };
 
-// One figure of the entity in `host`: the same pipeline as the console's (planner -> engine -> renderer -> player).
+// One figure of the entity in `host`: the same pipeline as the console's (planner -> engine -> living
+// body -> renderer -> player). The figure always moves, as in the product (owner decision 2026-12-15): reduced motion
+// stills the page's other animations, not the figure.
 function figure(host, { size = 'expanded', halo = false } = {}) {
   const svg = createSvg();
   const renderer = new Renderer(svg, { halo });
   const engine = new MotionEngine();
-  engine.reduced = reduceQuery.matches;
-  const player = new Player(engine, renderer);
+  const player = new Player(engine, renderer), living = new Living(engine);
+  player.living = living;
   host.replaceChildren(svg);
   let concept = null;
   const f = {
-    host, engine, player, svg,
+    host, engine, player, svg, living,
     get concept() { return concept; },
-    set(next, { instant = false } = {}) {
+    set(next, { instant = false, label = null } = {}) {
       if (next === concept) return;
       const first = concept === null;
       concept = next;
-      engine.setScene(plan({ ...INTENT, concept: next }, { size }), { t: performance.now() / 1000, instant: first || instant });
+      const scene = plan({ ...INTENT, concept: next }, { size }), activity = DOING[next] ?? 'idle', work = !['idle', 'resting', 'waiting', 'listening'].includes(activity);
+      engine.setScene(scene, { t: performance.now() / 1000, instant: first || instant });
+      // work gets words to express (the line under the figure), as a question does in the product
+      living.feel({ ...INTENT, concept: next, activity, intensity: work ? 0.5 : 0, taskId: work ? next : null, label: label ?? next }, { scene });
+      living.events([]);
       if (!first) engine.pulse();   // the life layer's one ripple for a change of stage
-      if (engine.reduced) player.renderOnce(); else player.start();
+      player.start();
     },
   };
   // the frame loop runs only while the figure is on screen and the page is visible (the renderer's own rule)
@@ -50,9 +61,6 @@ function whenNear(host, build) {
   io.observe(host);
 }
 document.addEventListener('visibilitychange', () => { for (const f of figures) f.player.setVisible(!document.hidden, f.player.onscreen); });
-reduceQuery.addEventListener?.('change', () => {
-  for (const f of figures) { f.engine.reduced = reduceQuery.matches; if (reduceQuery.matches) { f.player.stop(); f.player.renderOnce(); } else f.player.start(); }
-});
 
 // ---- the hero picture, alive ----
 const heroSection = document.getElementById('hero');
@@ -156,7 +164,7 @@ if (heroHost) whenNear(heroHost, () => {
   function show(i) {
     index = (i + MOMENTS.length) % MOMENTS.length;
     const [concept, label, sentence] = MOMENTS[index];
-    hero.set(concept);
+    hero.set(concept, { label: sentence });
     word.textContent = label;
     line.textContent = sentence;
     heroHost.setAttribute('aria-label', `The Presence entity, your Neuro agent's figure, shown ${label.toLowerCase()} (an illustration)`);

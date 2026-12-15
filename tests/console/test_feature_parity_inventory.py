@@ -460,7 +460,8 @@ def console_routes():
 
 def pocket_routes():
     """Every route the Pocket bridge accepts (pocket/server.py do_POST): all POST /api/<name>."""
-    names = pocket_server.ROUTES | pocket_server.RESEARCH | voice_http.POCKET_ROUTES | {"presence", pocket_server.PUSH}
+    names = pocket_server.ROUTES | pocket_server.RESEARCH | voice_http.POCKET_ROUTES
+    names |= {"presence", "presence/expression", pocket_server.PUSH}
     return {f"POST /api/{name}" for name in names}
 
 

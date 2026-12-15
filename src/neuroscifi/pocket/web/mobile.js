@@ -89,7 +89,7 @@ function revoked() {
   el("pairhelp").textContent = "Your machine no longer accepts this pairing. Enter a new code from your machine or a linked device.";
   el("history").replaceChildren(); el("forecast").textContent = ""; el("handoff").textContent = "";
   linkText(); statusText("Your machine no longer accepts this pairing. Pair again.", false, "pair");
-  window.pocketDropPair?.(); window.pocketPushDrop?.();
+  window.pocketDropPair?.(); window.pocketPushDrop?.(); dispatchEvent(new Event("nsf:forget"));
   pairing(false); buttons();
 }
 
@@ -418,7 +418,7 @@ async function forgetPairing(family) {
   stop(); review(null);
   try {
     await api("unpair", family ? {family:true} : {});
-    key=""; await window.pocketDropPair?.(); await window.pocketPushDrop?.(); location.reload();
+    key=""; await window.pocketDropPair?.(); await window.pocketPushDrop?.(); dispatchEvent(new Event("nsf:forget")); location.reload();
   } catch (e) {failure(e, "Could not confirm erasure. Retry or erase the pairing on your machine.");}
 }
 el("unpair").onclick=()=>once("unpair", ()=>forgetPairing(false));

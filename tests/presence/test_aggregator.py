@@ -207,6 +207,18 @@ def test_inflight_registry_counts_streamed_tokens(inst):
     assert derive(db, path)["signals"]["inflight_inference"] == 0
 
 
+
+@pytest.mark.parametrize("purpose", ["presence_meaning", "presence_expression", "presence_expression:repair"])
+def test_the_entitys_own_calls_are_not_shown_as_work(inst, purpose):
+    db, path = inst
+    before = derive(db, path)
+    with activity.track("generating", subsystem="reasoning", purpose=purpose) as tokens:
+        tokens()
+        s = derive(db, path)
+    assert s["version"] == before["version"] and s["primary"] == before["primary"]
+    assert s["signals"]["inflight_inference"] == 0 and s["signals"]["tokens_30s"] == 0
+
+
 def test_version_ignores_timestamps_and_counters_but_not_state(inst):
     db, path = inst
     a = aggregator.derive(db, path, NOW)

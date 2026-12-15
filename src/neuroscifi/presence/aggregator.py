@@ -50,6 +50,7 @@ INTERACTIONS = ("user_speaking", "user_typing", "responding", "user_interruption
 RANK = {"user_critical": 5, "communication": 4, "foreground": 3, "tool": 2, "background": 1, "idle": 0}
 STAGES = ("discovering", "reading", "evaluating", "synthesizing")
 TERMINAL = ("completed", "partial", "failed", "cancelled")
+OWN_PURPOSES = ("presence_meaning", "presence_expression")   # the entity's own calls (expression.py): never shown as work
 RECENT = 30.0              # seconds of events / tokens that feed intensity
 FINISHED_WINDOW = 8.0      # a delivered result is shown this long
 ERROR_WINDOW = 60.0        # a failed task keeps the 'error' condition this long
@@ -95,6 +96,25 @@ def _origin_class(origin):
     if origin.startswith("monitor:"):
         return "monitor"
     return "autonomous"   # curiosity, refresh:*, learner, bench: work nobody is waiting on right now
+
+
+def evidence(db, task_id, status) -> dict | None:
+    """What the leading research task has measured so far, as three numbers to one decimal (MORPHOGENESIS.md §Nerve):
+    breadth (how many different sites it read, 1 at about ten), conflict (the share of its claims that other claims
+    contest) and support (the mean confidence of the claims checked so far, None before any was). None: nothing yet."""
+    if status in (None, "queued"):
+        return None
+    try:
+        sites = db.execute("SELECT count(DISTINCT domain) FROM web_sources WHERE task_id=?", (task_id,)).fetchone()[0]
+        total, contested, support = db.execute(
+            "SELECT count(*), coalesce(sum(cluster_status='contested'),0), avg(confidence) FROM web_claims "
+            "WHERE task_id=? AND cluster_status IS NOT NULL", (task_id,)).fetchone()
+    except sqlite3.Error:
+        return None
+    if not sites and not total:
+        return None
+    return {"breadth": round(1 - math.exp(-sites / 4), 1), "conflict": round(contested / total, 1) if total else 0.0,
+            "support": round(min(1.0, max(0.0, support)), 1) if support is not None else None}
 
 
 def _running(task, last, contradictions, reasoning_on):
@@ -294,11 +314,12 @@ def _ledger(db_path, now, task_ids=None):
     path = ledger_path(db_path)
     if not path.exists():
         return None
-    where, args = "", [now - RECENT]
+    # the entity's own expression calls are not work it is doing: they never raise its intensity
+    where, args = "".join(f" AND purpose NOT LIKE '{p}%'" for p in OWN_PURPOSES), [now - RECENT]
     if task_ids is not None:
         if not task_ids:
             return (0, 0, None)
-        where = f" AND task_id IN ({','.join('?' * len(task_ids))})"
+        where += f" AND task_id IN ({','.join('?' * len(task_ids))})"
         args += list(task_ids)
     try:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=0.5)
@@ -589,6 +610,8 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
         except Exception:          # noqa: BLE001 - another process's file must not take the owner's Presence down
             published = []         # (review1b R1)
         for entry in inflight.snapshot() + published:
+            if str(entry["purpose"] or "").split(":")[0] in OWN_PURPOSES:
+                continue               # composing how the figure moves is not work to show: it would move itself
             act = entry["activity"] if entry["activity"] in ACTIVITIES else "generating"
             if entry["subsystem"] == "nervous":     # a phase of an action task (SPEC 16.1): never a model call
                 act = act if act in _NERVOUS_DETAIL else "executing"
@@ -673,6 +696,8 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
     state = {"schema": SCHEMA, "scope": "owner" if owner else "family", "primary": primary, "activities": cands[:8],
              "condition": sorted(conditions) or ["healthy"], "interaction": sorted(interactions),
              "intensity": intensity, "voice": voice_state, "sources": sources}
+    lead = next((t for t in [*active, *recent] if t["id"] == primary.get("task_id")), None)
+    state["evidence"] = evidence(db, lead["id"], lead["status"]) if lead is not None else None
     state["version"] = version(state)
     state["seq"] = _seq((str(db_path or ""), family), state["version"], now)
     state["ts"] = now
@@ -707,6 +732,7 @@ def version(state) -> str:
     unchanged state answers a long-poll with 'unchanged' instead of a new body."""
     stable = {k: state[k] for k in ("scope", "primary", "activities", "condition", "interaction", "intensity",
                                     "sources")}
+    stable["evidence"] = state.get("evidence")
     voice_state = state.get("voice")
     stable["voice"] = {k: v for k, v in voice_state.items() if k != "updated_at"} if voice_state else None
     return hashlib.sha256(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
@@ -716,7 +742,7 @@ def unavailable(scope, reason) -> dict:
     """The state when no individual can be read (e.g. Pocket without --instance-db or research switched off)."""
     primary = _candidate("idle", subsystem="executive", priority="idle", detail=reason)
     state = {"schema": SCHEMA, "scope": scope, "primary": primary, "activities": [], "condition": ["healthy"],
-             "interaction": [], "intensity": 0.0, "voice": None,
+             "interaction": [], "intensity": 0.0, "voice": None, "evidence": None,
              "sources": {"webcortex": "off", "inference": "not_in_scope", "voice": "not_in_scope"}}
     state["version"] = version(state)
     state["ts"] = time.time()

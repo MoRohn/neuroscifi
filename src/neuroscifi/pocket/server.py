@@ -1113,7 +1113,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(421)
         route = self.path.removeprefix("/api/")
         from ..voice.http import POCKET_ROUTES as VOICE
-        if self.path != "/api/" + route or route not in ROUTES | RESEARCH | VOICE | {"presence", PUSH}:
+        if self.path != "/api/" + route or route not in ROUTES | RESEARCH | VOICE | {"presence", "presence/expression", PUSH}:
             return self.reply(404)
         # Every reply of a research or push route, refusals and errors included, is signed over this nonce
         # (ADR-042 section 4); field, presence and voice replies are not (signed is None).
@@ -1205,6 +1205,9 @@ class Handler(BaseHTTPRequestHandler):
             if route == "presence":  # family-scoped presence state (presence/routes.py)
                 from ..presence.routes import pocket_state
                 return self.reply(*pocket_state(self.server, auth[7:], data))
+            if route == "presence/expression":  # how the entity may express one of the family's tasks
+                from ..presence.routes import pocket_expression
+                return self.reply(*pocket_expression(self.server, auth[7:], data))
             leaving = self.server.store.family(auth[7:]) if route == "unpair" else None
             status, payload = self.server.store.action(auth[7:], route, data)
             if leaving is not None and status == 200 and self.server.store.left(leaving):

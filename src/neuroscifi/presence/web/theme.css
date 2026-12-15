@@ -37,13 +37,17 @@
 .pc-svg path.pc-fill.pc-t-purple{fill:var(--pc-purple)} .pc-svg path.pc-fill.pc-t-blue{fill:var(--pc-blue)}
 .pc-svg path.pc-fill.pc-t-mint{fill:var(--pc-mint)} .pc-svg path.pc-fill.pc-t-yellow{fill:var(--pc-yellow)}
 .pc-svg path.pc-fill.pc-t-pink{fill:var(--pc-pink)}
+/* the living body: a breath of its own ink inside the outline (a hole in the body stays open), and the strokes of
+   colour in the mix that renderer.mjs sets */
+.pc-svg path.pc-matter{fill:color-mix(in srgb,currentColor 4%,transparent);fill-rule:evenodd}
+:where(.pc-svg path:not([stroke])).pc-t-mix{stroke:var(--pc-purple)}
 .pc-svg path.pc-off{display:none}
 .pc-svg path.pc-dash{stroke-dasharray:4 5}
 /* breathing, flow and attention are drawn by the life layer (motion.mjs LIFE), never by CSS animation */
 .pc-figure{animation:none}
 /* the light of the entity: a soft halo behind the figure on an interaction stage (or in the expanded panel), its
    strength following real activity (renderer.mjs); hidden at header and indicator sizes and in forced colours */
-.pc-halo{display:none;pointer-events:none}
+.pc-halo{display:none;pointer-events:none;transform-origin:50px 50px}
 .presence-stage .pc-halo,.pc-panel .pc-halo{display:inline}
 .pc-halo-0{stop-color:var(--pc-halo);stop-opacity:1}
 .pc-halo-1{stop-color:var(--pc-halo);stop-opacity:.55}

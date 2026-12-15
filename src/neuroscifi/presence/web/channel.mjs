@@ -1,6 +1,7 @@
 // State adapter: exactly one channel per page (docs/presence/PRESENCE_CORTEX_ARCHITECTURE.md §Channel).
 // Console: a long-poll (GET /api/presence?since=&wait=20) — one request open at a time, answered as soon as the
 // state changes. Pocket: a conditional POST /api/presence {"since"} every 2 s while something runs, 10 s when idle.
+// Both can ask how the entity may express one task (POST /api/presence/expression; Pocket: its family's tasks only).
 // Both stop while the page is hidden and back off on errors. Status: connecting | ok | disconnected | retrying | locked:
 // `retrying` only while a request after a failure is in flight; between attempts the status is `disconnected`.
 // `epoch` counts the first replies after a start or a return to the page (a restart, a hidden tab shown again): the
@@ -116,6 +117,16 @@ class Channel {
   }
 }
 
+// How the entity may express one task (presence/expression.py): the server reads the question itself. Null on failure.
+async function postExpression(token, taskId, moment, deliberate) {
+  if (!token) return null;
+  try {
+    const response = await fetch('/api/presence/expression', { method: 'POST', cache: 'no-store', credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: taskId, moment, deliberate }) });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
 export class ConsoleChannel extends Channel {
   constructor(options) { super(options); this.wait = options.wait ?? 20; }
 
@@ -129,6 +140,8 @@ export class ConsoleChannel extends Channel {
   }
 
   pace() { return 0; }   // the server holds the request until something changes
+
+  requestExpression(taskId, moment, deliberate) { return postExpression(this.token(), taskId, moment, deliberate); }
 
   async requestScene(concept) {
     const token = this.token();
@@ -179,6 +192,8 @@ export class PocketChannel extends Channel {
     if (taken) this.idle = ['idle', 'resting'].includes(body.primary?.activity);
     return taken;
   }
+
+  requestExpression(taskId, moment, deliberate) { return postExpression(this.token(), taskId, moment, deliberate); }
 
   pace() { return this.idle && this.now() >= this.fastUntil ? this.idleMs : this.busyMs; }
 }

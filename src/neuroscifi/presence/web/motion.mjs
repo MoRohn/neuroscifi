@@ -98,6 +98,7 @@ export class MotionEngine {
     this.activity = 0;         // target: intensity of the real activity, 0..1 (smoothed in _life)
     this.vigor = 1;            // the owner's motion intensity x background subtlety x battery saver
     this.excited = false;      // the life layer is responding to an event (pointer, scroll, typing, voice, stage)
+    this.skin = null;          // the living body's drawing for this frame (living.mjs), or null: the slots are drawn
     this.dim = false;          // disconnected or not yet known: a faint breath and a low light, no attention
     this.stepNo = 0;
     this.env = ENV0();

@@ -113,6 +113,19 @@ def test_site_hero_entity_is_drawn_by_the_product_renderer(new_page, site):
     assert drawn > 0
 
 
+def test_site_figures_wear_the_products_living_body(new_page, site):
+    page = opened(new_page, site)
+    at_hero_figure(page)
+    body = "() => document.querySelector('#hero-entity path[data-slot=body]').getAttribute('d')"
+    first = page.evaluate(body)
+    page.wait_for_timeout(1_500)
+    state = page.evaluate(f"() => {{ const s = {HERO}.living; return [s.on, s.failures, !!{HERO}.engine.skin]; }}")
+    assert state == [True, 0, True] and page.evaluate(body) != first
+    page.locator("#hero-states button", has_text="Thinking").click()
+    page.wait_for_function(f"() => {HERO}.living.body.expressing !== null")      # work is expressed, as in the product
+    assert page.problems == []
+
+
 def test_site_hero_tour_advances_by_itself(new_page, site):
     page = opened(new_page, site)
     at_hero_figure(page)
@@ -146,7 +159,9 @@ def test_site_hero_state_button_shows_that_state_and_pauses(new_page, site):
     assert "asking you" in page.locator("#hero-entity").get_attribute("aria-label")
 
 
-def test_site_reduced_motion_stills_every_animation(new_page, site):
+def test_site_reduced_motion_stills_every_animation_but_the_figure(new_page, site):
+    """Reduced motion stills the page (the hero picture, the tour, the walkthrough), never the entity: it always moves,
+    as in the product (owner decision 2026-12-15, ADR-148)."""
     page = opened(new_page, site, reduced_motion="reduce")
     walk_down(page)
     state = page.evaluate("""() => ({
@@ -157,13 +172,17 @@ def test_site_reduced_motion_stills_every_animation(new_page, site):
         hero: document.getElementById('hero').className,
         gl: window.__site.heroGl,
         paused: document.getElementById('hero-pause').getAttribute('aria-pressed')})""")
-    assert state["built"] == 5 and all(state["reduced"]), state
-    assert state["running"] == 0 and state["frames"] == 0, state
+    assert state["built"] == 5 and not any(state["reduced"]), state
+    assert state["frames"] > 0, state
+    assert page.evaluate("window.__site.figures.every(f => !!f.engine.skin)")       # the living body, not a drawn scene
     assert "gl-still" in state["hero"].split() and state["gl"] is None, state
     assert state["paused"] == "true", state
     at_hero_figure(page)
-    page.wait_for_timeout(5_000)                     # the tour does not move by itself either
+    hero_frames = f"{HERO}.player.stats.frames"
+    frames = page.evaluate(hero_frames)
+    page.wait_for_timeout(5_000)                     # the tour does not move by itself, the figure does
     expect(page.locator("#hero-state-word")).to_have_text("Present")
+    assert page.evaluate(f"{HERO}.player.stats.running") is True and page.evaluate(hero_frames) > frames
     assert page.problems == []
 
 

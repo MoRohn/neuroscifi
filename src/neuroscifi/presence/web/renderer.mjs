@@ -21,6 +21,27 @@ export function createSvg(doc = document) {
 // on them, following the moving geometry smoothly so the tiny figure stays legible without a hard cut.
 // `halo`: the light of the entity on an interaction stage, a soft radial glow behind the figure whose strength and
 // reach follow engine.glow() (the activity, the voice, real stage changes); theme.css shows it only on a stage.
+const SPARKS = Object.freeze(['m2', 'm3', 'a2']), SKIN = new Set(['body', 'eyeL', 'eyeR', 'm4', ...SPARKS]);
+// The five colours of the individual in their present shares, mixed in OKLab (so a mix stays clean) to one plain
+// colour. Mixed here and not by CSS: a custom property that changes on every frame fills the browser's style cache.
+const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), coded = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+export function labOf(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex ?? '').trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => linear(v / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), k = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * k - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * k + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * k - 0.808675766 * s];
+}
+// palette: { colour: its lab } (labOf of the theme's own values); null when the theme's values are not plain colours
+export function mixOf(accent, palette) {
+  let sum = 0; const o = [0, 0, 0];
+  for (const a of Object.keys(accent)) { const w = Math.max(0, accent[a]); if (w < 0.01) continue; if (!palette?.[a]) return null; sum += w; for (let i = 0; i < 3; i++) o[i] += w * palette[a][i]; }
+  if (!sum) return null;
+  const [L, A, B] = o.map((v) => v / sum), l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, k = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return '#' + [4.0767416621 * l - 3.3077115913 * k + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * k - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * k + 1.707614701 * s]
+    .map((v) => Math.round(255 * Math.min(1, Math.max(0, coded(Math.max(0, v))))).toString(16).padStart(2, '0')).join('');
+}
+const COLOURS = Object.freeze(['purple', 'blue', 'mint', 'yellow', 'pink']);
 let haloId = 0;
 export class Renderer {
   constructor(svg, { keep = null, keepWithoutEyes = keep, crop = false, halo = false } = {}) {
@@ -29,7 +50,7 @@ export class Renderer {
     this.keepWithoutEyes = keepWithoutEyes ? new Set(keepWithoutEyes) : null;
     this.crop = crop;
     this.vb = null;
-    this.halo = null;
+    this.halo = null; this.drawn = {}; this.faint = {}; this.palette = null;      // what the living body last wrote
     if (halo) {
       const doc = svg.ownerDocument, id = `pc-halo-${++haloId}`;
       const defs = doc.createElementNS(NS, 'defs'), grad = doc.createElementNS(NS, 'radialGradient');
@@ -45,6 +66,7 @@ export class Renderer {
       this.halo.setAttribute('class', 'pc-halo');
       this.halo.setAttribute('cx', '50');
       this.halo.setAttribute('cy', '50');
+      this.halo.setAttribute('r', '56');
       this.halo.setAttribute('fill', `url(#${id})`);
       this.haloAt = -1;
       svg.append(defs, this.halo);
@@ -82,12 +104,43 @@ export class Renderer {
     return Number.isFinite(k) && k > 0 ? 1 / k : 1;
   }
 
+  mark(name, cls) { if (this.cls.get(name) !== cls) { this.paths.get(name).setAttribute('class', cls); this.cls.set(name, cls); } }
+
+  // The living body (organism.mjs draw): the same pool of paths, its outline in the body's slot, the eyes in theirs,
+  // the fine line of denser matter in m4 and the three strokes of colour in m2, m3 and a2.
+  wear(skin) {
+    const put = (name, cls, d, opacity = 1) => {
+      const path = this.paths.get(name), show = !!d && opacity > 0.02;
+      this.mark(name, show ? cls : 'pc-off');
+      if (!show) return;
+      if (this.drawn[name] !== d) { this.drawn[name] = d; path.setAttribute('d', d); }
+      if (path.hasAttribute('opacity')) path.removeAttribute('opacity');
+      const o = opacity < 0.995 ? opacity.toFixed(2) : '';      // the line's own, which needs no layer to paint
+      if ((this.faint[name] ?? '') !== o) { this.faint[name] = o; if (o) path.setAttribute('stroke-opacity', o); else path.removeAttribute('stroke-opacity'); }
+    };
+    put('body', `pc-t-${skin.tone} pc-w-bold pc-matter`, skin.body);
+    for (const eye of ['eyeL', 'eyeR']) put(eye, `pc-t-${skin.tone} pc-w-${skin.shut ? 'fine' : 'bold'}`, skin[eye]);
+    put('m4', 'pc-t-secondary pc-w-fine', skin.inner, skin.innerShow);
+    SPARKS.forEach((name, i) => put(name, 'pc-t-mix pc-w-bold', skin.sparks[i], skin.sparkShow));
+    const now = performance.now();
+    if (!(now - this.looked < 1000)) {     // the theme may have changed: its own colours, read once a second
+      this.looked = now;
+      const css = getComputedStyle(this.svg), raw = COLOURS.map((c) => css.getPropertyValue(`--pc-${c}`)), key = raw.join();
+      if (key !== this.theme) { this.theme = key; this.worn = null; this.palette = Object.fromEntries(COLOURS.map((c, i) => [c, labOf(raw[i])])); }
+    }
+    const key = Object.values(skin.accent).map((v) => Math.round(v * 50)).join();
+    if (key !== this.worn) { this.worn = key; const mix = mixOf(skin.accent, this.palette); for (const name of SPARKS) { const p = this.paths.get(name); if (mix) p.setAttribute('stroke', mix); else p.removeAttribute('stroke'); } }
+  }
+  bare() { this.worn = null; this.drawn = {}; this.faint = {}; for (const name of SKIN) for (const a of ['opacity', 'stroke-opacity', 'stroke']) this.paths.get(name).removeAttribute(a); }
+
   // Draw engine positions (or, for a static scene, its resampled targets).
   draw(engine, { snap = true } = {}) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const keep = this.keeping(engine.scene), f = this.zoom(engine.scene);
+    const keep = this.keeping(engine.scene), f = this.zoom(engine.scene), skin = this.keep ? null : engine.skin;
+    if (skin) this.wear(skin); else if (this.worn) this.bare();
     for (const [name, s] of engine.slots) {
       const path = this.paths.get(name);
+      if (skin && !skin.signs.includes(name)) { if (!SKIN.has(name)) this.mark(name, 'pc-off'); continue; }
       const visible = s.pos && s.opacity > 0.02 && (!keep || keep.has(name));
       const v = visible ? engine.view(s) : null, p = v && f !== 1 ? v.map((c) => c * f) : v;
       if (visible && this.crop) {
@@ -97,7 +150,7 @@ export class Renderer {
         }
       }
       const cls = visible ? `pc-t-${s.tone} pc-w-${s.width}${s.fill ? ' pc-fill' : ''}${s.dash ? ' pc-dash' : ''}` : 'pc-off';
-      if (this.cls.get(name) !== cls) { path.setAttribute('class', cls); this.cls.set(name, cls); }
+      this.mark(name, cls);
       if (!visible) continue;
       path.setAttribute('d', toPath(p, s.closed));
       if (s.opacity < 0.995) path.setAttribute('opacity', s.opacity.toFixed(3));
@@ -112,8 +165,9 @@ export class Renderer {
       const g = Math.round(engine.glow() * 400) / 400;
       if (g !== this.haloAt) {
         this.haloAt = g;
-        this.halo.setAttribute('r', (46 + 10 * g).toFixed(2));   // <= 56: inside the viewBox, never clipped
-        this.halo.setAttribute('opacity', (0.35 + 0.65 * g).toFixed(3));
+        // by style, not by attribute: nothing is laid out again for a light that breathes
+        this.halo.style.transform = `scale(${((46 + 10 * g) / 56).toFixed(4)})`;   // radius <= 56: inside the viewBox
+        this.halo.style.opacity = (0.35 + 0.65 * g).toFixed(3);
       }
     }
   }
@@ -129,6 +183,7 @@ export class Player {
     this.visible = true;
     this.onscreen = true;
     this.fpsCap = fpsCap;
+    this.living = null;      // the living body (living.mjs), advanced by this loop before every drawing
     this.lastTs = null;
     this.lastDraw = 0;
     this.mode = 'physics';   // what moved last frame: physics (display rate), responsive (60 fps cap), ambient (30)
@@ -162,6 +217,7 @@ export class Player {
   draw(snap) { for (const r of this.renderers) r.draw(this.engine, { snap }); }
 
   renderOnce() {
+    this.engine.skin = null;   // without motion the drawn scenes carry the state (reduced motion)
     this.engine.step(1, performance.now() / 1000);
     this.draw(true);
   }
@@ -169,7 +225,7 @@ export class Player {
   tick(ts) {
     this.raf = 0;
     if (!this.active) { this.stats.running = false; return; }
-    const lim = this.mode === 'ambient' ? LIFE.ambientFps : this.mode === 'responsive' ? LIFE.responsiveFps : 0;
+    const lim = this.mode === 'ambient' ? (this.engine.skin && !this.living?.slow ? LIFE.responsiveFps : LIFE.ambientFps) : this.mode === 'responsive' ? LIFE.responsiveFps : 0;
     const cap = lim ? Math.min(this.fpsCap || lim, lim) : this.fpsCap;
     if (cap && this.lastTs !== null && ts - this.lastDraw < 1000 / cap - 1) {
       this.raf = requestAnimationFrame(this.tick);
@@ -180,12 +236,14 @@ export class Player {
     if (this.lastTs !== null) push(this.stats.intervals, ts - this.lastTs);
     this.lastTs = ts;
     this.lastDraw = ts;
-    const moving = this.engine.step(dt, ts / 1000);
+    const settling = this.engine.step(dt, ts / 1000), skin = this.living?.on === true;
+    // while the body is worn, the drawn scene under it needs no frames of its own, unless a sign is being drawn
+    const lively = skin && this.living.frame(dt), moving = settling && !(skin && !this.engine.skin?.signs.length);
     this.draw(false);
     this.stats.frames++;
     if (this.mode === 'ambient') this.stats.ambientFrames++;
     push(this.stats.scriptMs, performance.now() - t0);
-    this.mode = moving ? 'physics' : this.engine.excited ? 'responsive' : 'ambient';
+    this.mode = moving ? 'physics' : this.engine.excited || lively ? 'responsive' : 'ambient';
     this.stats.settled = !moving;
     if (moving || this.engine.alive) this.raf = requestAnimationFrame(this.tick);
     else this.stats.running = false;

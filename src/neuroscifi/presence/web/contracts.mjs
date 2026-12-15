@@ -51,8 +51,9 @@ export function sizeClass(px) {
 export const STROKE = Object.freeze({ bold: 4.4, fine: 2.8 });
 
 export const PREFS_KEY = 'nsf.presence.prefs';
-export const DEFAULT_PREFS = Object.freeze({ motion: 'system', intensity: 'normal', modelDoodles: false });
-export const MOTION_PREFS = Object.freeze(['system', 'reduced', 'full']);
+// The entity always moves and the local model always composes its expressions (owner decision 2026-12-15): an old
+// stored motion or modelExpressions value is read past and never written again.
+export const DEFAULT_PREFS = Object.freeze({ intensity: 'normal', modelDoodles: false });
 export const INTENSITY_PREFS = Object.freeze({ low: 0.5, normal: 1, high: 1.4 });
 
 // Motion budget enforced by the validator and the engine.

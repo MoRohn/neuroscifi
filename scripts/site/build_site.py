@@ -76,7 +76,7 @@ DEFAULT_REPO = "MoRohn/neuroscifi"
 TAG_PREFIX = "installer-"
 
 # The entity modules the page imports; their own imports are followed (import_closure).
-ENTRY_MODULES = ("planner.mjs", "motion.mjs", "renderer.mjs", "behavior.mjs", "contracts.mjs", "theme.mjs",
+ENTRY_MODULES = ("planner.mjs", "motion.mjs", "renderer.mjs", "living.mjs", "behavior.mjs", "contracts.mjs", "theme.mjs",
                  "presence.mjs", "answer-frame.mjs")
 APP_FILES = ("ui.css", "theme.css", "theme-boot.js")
 BRAND_FILES = {
