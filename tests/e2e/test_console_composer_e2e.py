@@ -476,6 +476,7 @@ def test_nothing_focused_is_hidden_under_the_ask_box(research, new_page, size):
     landed(page)
     nav.go(page, "research")
     page.locator("#webEnable").click()
+    expect(page.locator("#webOff")).to_be_hidden()                          # web access is on before the question goes out
     page.locator("#askObjective").fill(QUESTION)                            # the box with Send and a line
     page.locator("#askBtn").click()
     expect(line(page)).to_contain_text("Research queued")

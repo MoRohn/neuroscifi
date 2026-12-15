@@ -57,7 +57,7 @@ test('the states in the document are the code\'s', () => {
     ok(d, `${c.key} has a drawing row`);
     ok(JSON.stringify(names(d['Drawn as'])) === JSON.stringify(c.shows), `${c.key}: drawn as ${c.shows}`);
     ok(JSON.stringify(names(d['Leads as'])) === JSON.stringify(c.leads), `${c.key}: leads as ${c.leads}`);
-    ok(d['Reduced motion'].length > 3, `${c.key}: reduced motion is written down`);
+    ok(d['Drawn still'].length > 3, `${c.key}: the still drawing (engine.reduced) is written down`);
   });
   ok(DRAWN.length === 16, 'one drawing row per state');
   ok(JSON.stringify(COGNITIVE_STATES.filter((s) => s.status === 'unsupported').map((s) => s.key)) === '["reflection","self_evaluation"]', 'two unsupported states (ADR-104)');

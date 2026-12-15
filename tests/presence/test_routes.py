@@ -4,6 +4,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 import json
 from pathlib import Path
+import subprocess
 import sys
 import threading
 import time
@@ -13,7 +14,7 @@ import pytest
 from neuroscifi.console import server as console_server
 from neuroscifi.instance import store
 from neuroscifi.pocket import server as bridge
-from neuroscifi.presence import scene_spec
+from neuroscifi.presence import expression, scene_spec
 from neuroscifi.webcortex import orchestrator, state
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "inference"))
@@ -228,6 +229,108 @@ def test_pocket_presence_without_shared_research_is_idle(tmp_path):
         assert status == 200 and body["primary"]["activity"] == "idle" and body["sources"]["webcortex"] == "off"
     finally:
         s.close()
+
+
+EXPRESSION = "presence/expression"
+
+
+def stand_ins(monkeypatch):
+    """expression.py's two answers replaced by ones that record what they were asked; no model."""
+    asked = []
+    monkeypatch.setattr(expression, "reading", lambda db, path, task, **kw: asked.append((path, task)) or {"status": "ok", "reading": {}})
+    monkeypatch.setattr(expression, "propose", lambda db, path, task, moment, **kw: asked.append((path, task, moment)) or {"status": "busy"})
+    return asked
+
+
+def test_pocket_expression_answers_about_the_familys_own_task_only(spark, monkeypatch):
+    asked = stand_ins(monkeypatch)
+    _, a = spark.req("pair", {"code": "invite"})
+    other = spark.server.store.pair()
+    task = spark.req("research_submit", {"objective": "What is the Zephyr compiler?"}, a["key"])[1]["id"]
+    with closing(store.connect(spark.instance)) as db:
+        owners = orchestrator.submit(db, "How do tides work?", time.time(), mode="quick_lookup", origin="console")["id"]
+    good = {"task_id": task, "moment": "found", "deliberate": False}
+    assert spark.req(EXPRESSION, good, a["key"]) == (200, {"status": "ok", "reading": {}})
+    assert spark.req(EXPRESSION, {**good, "deliberate": True}, a["key"]) == (200, {"status": "busy"})
+    assert asked == [(str(spark.instance), task), (str(spark.instance), task, "found")]
+    for deliberate in (False, True):     # another family's task and the owner's: the reply of a task that never was
+        for key, hidden in ((other, task), (a["key"], owners)):
+            body = {**good, "deliberate": deliberate, "task_id": hidden}
+            unknown = spark.req(EXPRESSION, {**body, "task_id": "never-was"}, key)
+            assert spark.req(EXPRESSION, body, key) == unknown == (200, {"status": "unknown_task"})
+    assert len(asked) == 2               # nothing was read about them
+
+
+def test_pocket_expression_reads_through_to_the_real_answer(spark):
+    _, a = spark.req("pair", {"code": "invite"})
+    task = spark.req("research_submit", {"objective": "What is the Zephyr compiler?"}, a["key"])[1]["id"]
+    ask = {"task_id": task, "moment": "asked", "deliberate": False}
+    status, body = spark.req(EXPRESSION, ask, a["key"])     # no embedding model here: read from the question's words
+    assert status == 200 and body["status"] == "ok" and body["reading"]["source"] == "words"
+    assert set(body["reading"]["axes"]) == set(expression.AXES)
+    assert spark.req(EXPRESSION, {**ask, "deliberate": True}, a["key"]) == (200, {"status": "not_configured"})
+
+
+def test_pocket_expression_refuses_bad_credentials_and_bodies(spark, monkeypatch):
+    asked = stand_ins(monkeypatch)
+    _, a = spark.req("pair", {"code": "invite"})
+    good = {"task_id": "task-1", "moment": "asked", "deliberate": False}
+    assert spark.req(EXPRESSION, good, token="")[0] == 403
+    assert spark.req(EXPRESSION, good, token="not-a-pairing")[0] == 403
+    assert spark.req(EXPRESSION, {"x": 1}, token="not-a-pairing")[0] == 403      # the credential comes first
+    for bad in ({}, {**good, "x": 1}, {k: v for k, v in good.items() if k != "moment"}, {**good, "moment": "later"},
+                {**good, "moment": ["asked"]}, {**good, "deliberate": 1}, {**good, "deliberate": None},
+                {**good, "task_id": "<x>"}, {**good, "task_id": 5}, {**good, "task_id": ""},
+                {**good, "task_id": "x" * 201}, {**good, "task_id": "x" * 600}, [good]):
+        assert spark.req(EXPRESSION, bad, a["key"])[0] == 400, bad
+    port, route = spark.server.server_port, "/api/" + EXPRESSION
+    padded = json.dumps(good) + " " * 500            # a valid body, over 512 bytes
+    for body, kind in ((padded, "application/json"), (json.dumps(good), "text/plain")):
+        c = HTTPConnection("127.0.0.1", port, timeout=30)
+        c.request("POST", route, body, {"Authorization": f"Bearer {a['key']}", "Content-Type": kind})
+        assert c.getresponse().status == 400
+        c.close()
+    assert call(port, "POST", route, good, token=a["key"], headers={"Origin": "http://elsewhere.example"})[0] == 403
+    assert asked == []
+
+
+def test_pocket_expression_without_shared_research_says_nothing_about_any_task(tmp_path, monkeypatch):
+    asked = stand_ins(monkeypatch)
+    s = Spark(tmp_path, research=False)
+    try:
+        _, a = s.req("pair", {"code": "invite"})
+        with closing(store.connect(s.instance)) as db:
+            real = orchestrator.submit(db, "How do tides work?", time.time(), mode="quick_lookup", origin="console")["id"]
+        replies = [s.req(EXPRESSION, {"task_id": t, "moment": "asked", "deliberate": d}, a["key"])
+                   for t in (real, "never-was") for d in (False, True)]
+        assert replies == [(200, {"status": "unavailable", "reason": "not_shared"})] * 4 and asked == []
+    finally:
+        s.close()
+
+
+def test_pockets_page_asks_with_its_own_credential_and_gets_null_on_failure():
+    script = """
+      const { PocketChannel } = await import(process.argv[1]);
+      const sent = [], replies = [{ ok: true, json: async () => ({ status: 'busy' }) }, { ok: false }];
+      globalThis.fetch = async (url, options) => { sent.push([url, options]); if (!replies.length) throw new Error('offline'); return replies.shift(); };
+      let key = 'k';
+      const channel = new PocketChannel({ token: () => key });
+      const got = [];
+      for (let i = 0; i < 3; i++) got.push(await channel.requestExpression('t1', 'found', true));
+      key = null;
+      got.push(await channel.requestExpression('t1', 'found', true));
+      console.log(JSON.stringify({ got, count: sent.length, first: sent[0] }));
+    """
+    module = (Path(bridge.__file__).parents[1] / "presence" / "web" / "channel.mjs").as_uri()
+    out = subprocess.run(["node", "--input-type=module", "-e", script, module], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    said = json.loads(out.stdout)
+    assert said["got"] == [{"status": "busy"}, None, None, None] and said["count"] == 3     # no credential: not asked
+    url, options = said["first"]
+    assert url == "/api/presence/expression" and options["method"] == "POST"
+    assert options["credentials"] == "omit" and options["cache"] == "no-store"
+    assert options["headers"]["Authorization"] == "Bearer k"
+    assert json.loads(options["body"]) == {"task_id": "t1", "moment": "found", "deliberate": True}
 
 
 SHELL_FILES = {"destinations.mjs": "text/javascript; charset=utf-8", "shell.mjs": "text/javascript; charset=utf-8",

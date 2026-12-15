@@ -122,7 +122,7 @@ export class Nerve {
     for (const a of ACCENTS) this.accent[a] += (this.accentGoal[a] - this.accent[a]) * ease(dt, 0.8);
     this.apart += (this.apartGoal - this.apart) * ease(dt, 0.9);
     const l = Number.isFinite(level) ? clamp(level, 0, 1) : 0;
-    this.level += (l - this.level) * ease(dt, l > this.level ? 22 : 7);
+    this.level += (l - this.level) * ease(dt, l > this.level ? 22 : 16);
     return this.now;
   }
 }

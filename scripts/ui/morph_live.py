@@ -34,6 +34,7 @@ REPLY = """async ([kind, k]) => {
   while (performance.now() - t0 < 900 && (first === null || seen === null)) { await frame(); const now = performance.now() - t0;
     if (first === null && body.getAttribute('d') !== old) first = now;
     if (seen === null && Math.max(...at().map((v, j) => Math.abs(v - last[j]))) > 1 + 3 * slope * Math.min(now, 100) / 16.7) seen = now; }
+  while (performance.now() - t0 < 900) await frame();      // the same time for every trial: a quick reaction must not spoil the next one's start
   return [first, seen]; }"""
 
 
@@ -48,7 +49,7 @@ def main():
     ap.add_argument("--soak", type=float, default=0)
     ap.add_argument("--chromium", default=None)
     ap.add_argument("--out", type=Path, required=True)
-    args = ap.parse_args()
+    args = ap.parse_args()      # on a machine with two kinds of cores, run it under `taskset` on one kind
     from playwright.sync_api import sync_playwright
     result = {}
     with sync_playwright() as p:

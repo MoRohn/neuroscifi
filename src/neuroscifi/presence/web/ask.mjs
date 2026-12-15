@@ -817,10 +817,10 @@ export function mountAsk(root, options = {}) {
     busy = true;
     endRun(null);
     tell('sent');
-    keptFor = null; cancelling = null; endHold();     // a new question: the last Cancel's hold is over
     const before = bubble;
     bubble = B.sent(bubble, trimmed);              // drawn with the "sending" model below
     clearPrivacy();                               // a new send closes the refusal; its outcome may open a new one
+    keptFor = null; cancelling = null; endHold();     // a new question: the last Cancel's hold is over
     lastSaid = '';                                // each attempt is announced, even with the same words as the last
     render(fromSubmit({ kind: 'sending' }, { app }));
     let outcome;
@@ -911,11 +911,11 @@ export function mountAsk(root, options = {}) {
   const onActionClick = (ev) => {
     const action = ev.target && typeof ev.target.getAttribute === 'function' ? ev.target.getAttribute('data-action') : null;
     if (!action || !ACTIONS.includes(action)) return;
-    if (ev.target.tagName === 'A') ev.preventDefault();
+    if (ev.target.tagName === 'A') ev.preventDefault();      // "Turn on web access" waits for the page that holds the switch
     if (action === 'cancel') {
       const id = ev.target.getAttribute('data-task') || (shownVm.thread && shownVm.thread.id) || null;
       if (id) { cancelling = id; keptFor = null; }
-    }      // "Turn on web access" waits for the page that holds the switch
+    }
     // the task (and question) an action is about when it is not the line's own (V1 P-b: a candidate, a card's task)
     const of = (k) => ev.target.getAttribute('data-' + k) || null;
     call('onAction', action, shownVm, { task: of('task'), question: of('question') });

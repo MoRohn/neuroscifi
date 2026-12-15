@@ -36,7 +36,7 @@ subsystems ──► Cognitive State Aggregator ──► channel ──► Sema
 | Motion engine | `web/motion.mjs` | `MotionEngine.setScene`, `step(dt, t)` |
 | Renderer | `web/renderer.mjs` | `Renderer.draw(engine)`, `Player` (rAF loop, stats) |
 | Theme adapter | `web/theme.mjs`, `theme-boot.js`, `theme.css` | one app theme for both apps |
-| Accessibility adapter | `web/a11y.mjs` | `Announcer` (polite/assertive, rate-limited), reduced-motion decision |
+| Accessibility adapter | `web/a11y.mjs` | `Announcer` (polite/assertive, rate-limited) |
 | Controller | `web/presence.mjs` | `Presence(host, {channel})`, `expose()` read-only stats for tests |
 
 ## Typed contracts
@@ -57,12 +57,14 @@ subsystems ──► Cognitive State Aggregator ──► channel ──► Sema
 - **Animation parameters**: `{k: swing|spin|orbit|shift|bob|twinkle|level|dots|converge, amp, period, phase,
   ox, oy, decay, drive}`, bounded by `BUDGET`.
 - **Theme tokens**: `TOKENS.light/dark` in `theme.mjs`, mirrored as CSS custom properties in `theme.css`.
-- **User preferences**: `nsf.theme` (system | light | dark) and `nsf.presence.prefs` (`motion`: system | reduced
-  | full; `intensity`: low | normal | high; `modelDoodles`: false by default), both in localStorage.
+- **User preferences**: `nsf.theme` (system | light | dark) and `nsf.presence.prefs` (`intensity`: low |
+  normal | high; `modelDoodles`: false by default), both in localStorage. An old stored `motion` or `modelExpressions`
+  value is ignored and dropped at the next save: the entity always moves and the local model always composes its
+  expressions (ADR-148).
 - **Render lifecycle**: `commit` (at most one every 220 ms) → `plan` → `engine.setScene` → `Player.start`. The
   life layer (MOTION_ENGINE.md) keeps the entity moving while it is on screen, at 30 fps once the physics has
-  settled; the loop pauses while the page is hidden or the element is off screen, and never runs under reduced
-  motion. Environment inputs (pointer, scrolling, typing, window focus, the measured audio level, stage
+  settled; the loop pauses while the page is hidden or the element is off screen. It runs under reduced motion too
+  (ADR-148). Environment inputs (pointer, scrolling, typing, window focus, the measured audio level, stage
   transitions) feed the life layer directly and never re-plan the scene.
 
 ## Channel

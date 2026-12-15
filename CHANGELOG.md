@@ -13,13 +13,15 @@ mistake.
   itself after a Send. Reports on the Research page and on Pocket keep the answer, its trust line and its cautions
   open and fold the other sections under their headings. These are the lead's defaults, which you may change.
   (ADR-149)
-- **The entity is one living body.** While motion is on, the figure is no longer one of 23 drawings but a piece of soft
+- **The entity is one living body.** The figure is no longer one of 23 drawings but a piece of soft
   matter that is simulated all the time: it flows, parts, merges and gathers, and never repeats itself at rest.
   Everything that runs moves it at once, and so do the sources read and the claims that disagree. A question is
   expressed from its meaning (measured by the embedding model on your machine), by the local model in one short
-  composition that gives way to any answer (a setting in the figure's panel, on by default), or from its wording where
-  there is neither. The panel says which, and what moves the body. With reduced motion the drawings show as before. No
-  person has judged it yet. ([How it works](docs/presence/MORPHOGENESIS.md), ADR-148)
+  composition that runs beside the answer, after it in the queue, or on the page itself where there is neither. The
+  panel says which, and what moves the body. It reacts to a keystroke, a falling voice and new work within a few
+  pictures, and draws 60 pictures a second at rest too. **It always moves:** the Motion setting and the setting for
+  compositions are gone, and a system that asks for less motion stills every other animation but not the figure (owner
+  decisions, 2026-12-15). No person has judged it yet. ([How it works](docs/presence/MORPHOGENESIS.md), ADR-148)
 - **A service tool whose risk you did not state counts as a change that cannot be undone** (owner decision D-P5,
   2026-12-14). Before, such a tool counted as a lasting change (a grant without network) or as sending out, so a
   delete tool was allowed under an edit step. Now it is refused unless the request and the grant allow changes that

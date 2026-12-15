@@ -89,9 +89,13 @@ export function bounds(cells, n) {
 
 // Marching squares over a cached grid, each crossing put on the surface by one secant step, linked into closed loops.
 // `level` is the field value drawn; `mask(x, y)` is a share of the field, 0..1 (the inner line keeps clear of the eyes).
-const MAX_SIDE = 96;
+// Its buffers are kept from frame to frame, so drawing leaves next to nothing behind for the browser to clean up.
+const MAX_SIDE = 96, NODES = (MAX_SIDE + 1) ** 2;
 export class Contour {
-  constructor() { this.grid = new Float64Array((MAX_SIDE + 1) ** 2); }
+  constructor() {
+    this.grid = new Float64Array(NODES); this.at = new Float64Array(4 * NODES);   // per edge: its crossing's x and y
+    this.seen = new Int32Array(2 * NODES); this.next = new Int32Array(2 * NODES).fill(-1); this.order = new Int32Array(2 * NODES); this.turn = 0;
+  }
 
   loops(cells, n, { step = 2.4, level = ISO, mask = null, least = 10 } = {}) {
     if (!n) return [];
@@ -102,11 +106,27 @@ export class Contour {
     const ox = Math.floor(b[0] / h) * h - h, oy = Math.floor(b[1] / h) * h - h;
     const w = Math.min(MAX_SIDE, Math.ceil((b[2] - ox) / h) + 1), H = Math.min(MAX_SIDE, Math.ceil((b[3] - oy) / h) + 1), W = w + 1, g = this.grid;
     const at = mask ? (x, y) => fieldAt(cells, n, x, y) * mask(x, y) : (x, y) => fieldAt(cells, n, x, y);
-    for (let j = 0; j <= H; j++) for (let i = 0; i <= w; i++) g[j * W + i] = (i === 0 || j === 0 || i === w || j === H) ? -level : at(ox + i * h, oy + j * h) - level;
+    // every cell adds itself to the nodes it reaches, and only to those
+    g.fill(0, 0, W * (H + 1));
+    for (let c = 0; c < n; c++) {
+      const cx = cells[3 * c], cy = cells[3 * c + 1], reach = Math.abs(cells[3 * c + 2]) * REACH, R2 = cells[3 * c + 2] * cells[3 * c + 2] * REACH * REACH;
+      const i0 = Math.max(1, Math.floor((cx - reach - ox) / h)), i1 = Math.min(w - 1, Math.ceil((cx + reach - ox) / h)), j1 = Math.min(H - 1, Math.ceil((cy + reach - oy) / h));
+      for (let j = Math.max(1, Math.floor((cy - reach - oy) / h)); j <= j1; j++) {
+        const dy = oy + j * h - cy, dy2 = dy * dy;
+        for (let i = i0; i <= i1; i++) { const dx = ox + i * h - cx, d2 = dx * dx + dy2; if (d2 < R2) { const q = 1 - d2 / R2; g[j * W + i] += q * q * q; } }
+      }
+    }
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= w; i++) {
+      const k = j * W + i;
+      g[k] = (i === 0 || j === 0 || i === w || j === H) ? -level : (mask && g[k] > 0 ? g[k] * mask(ox + i * h, oy + j * h) : g[k]) - level;
+    }
     // an edge is named by its lower-left node and its direction (even: along x, odd: along y); next links edges
-    const point = new Map(), next = new Map();
+    const P = this.at, seen = this.seen, next = this.next, order = this.order;
+    let links = 0;
+    if (++this.turn > 2e9) { this.turn = 1; seen.fill(0); }
+    const turn = this.turn;
     const cross = (key, i, j, di, dj) => {
-      if (point.has(key)) return key;
+      if (seen[key] === turn) return key;
       const a = g[j * W + i], c = g[(j + dj) * W + i + di];
       let t = a / (a - c);
       if (a > -level && c > -level) {   // one secant step on the true field
@@ -114,16 +134,16 @@ export class Contour {
         const t2 = (m > 0) === (a > 0) ? t + ((1 - t) * m) / (m - c) : t * (a / (a - m));
         if (Number.isFinite(t2)) t = clamp(t2, 0, 1);
       }
-      point.set(key, [ox + (i + di * t) * h, oy + (j + dj * t) * h]);
+      seen[key] = turn; P[2 * key] = ox + (i + di * t) * h; P[2 * key + 1] = oy + (j + dj * t) * h;
       return key;
     };
+    const link = (p, q) => { if (next[p] < 0) order[links++] = p; next[p] = q; };   // the inside is kept on one side, so every loop runs one way
     for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) {
       const a = g[j * W + i] > 0, bb = g[j * W + i + 1] > 0, c = g[(j + 1) * W + i + 1] > 0, d = g[(j + 1) * W + i] > 0;
       const k = (a ? 1 : 0) | (bb ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0);
       if (k === 0 || k === 15) continue;
       const T = () => cross(2 * (j * W + i), i, j, 1, 0), B = () => cross(2 * ((j + 1) * W + i), i, j + 1, 1, 0);
       const L = () => cross(2 * (j * W + i) + 1, i, j, 0, 1), R = () => cross(2 * (j * W + i + 1) + 1, i + 1, j, 0, 1);
-      const link = (p, q) => next.set(p, q);   // the inside is kept on one side, so every loop runs one way
       switch (k) {
         case 1: link(L(), T()); break; case 2: link(T(), R()); break; case 3: link(L(), R()); break;
         case 4: link(R(), B()); break; case 6: link(T(), B()); break; case 7: link(L(), B()); break;
@@ -137,9 +157,10 @@ export class Contour {
       }
     }
     const out = [];
-    while (next.size) {
-      const start = next.keys().next().value, pts = [];
-      for (let e = start; next.has(e);) { const to = next.get(e); next.delete(e); pts.push(point.get(e)); e = to; }
+    for (let k = 0; k < links; k++) {
+      if (next[order[k]] < 0) continue;
+      const pts = [];
+      for (let e = order[k]; next[e] >= 0;) { const to = next[e]; next[e] = -1; pts.push([P[2 * e], P[2 * e + 1]]); e = to; }
       if (pts.length < 4) continue;
       const area = signedArea(pts);
       if (Math.abs(area) >= least) out.push({ pts: even(pts, h * 0.95), area });

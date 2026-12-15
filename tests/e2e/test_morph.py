@@ -1,5 +1,8 @@
 """The living body on the real console page (docs/presence/MORPHOGENESIS.md): worn by the main figure, expressing what
-is asked, the same individual after a reload, and giving way to the drawn scenes when motion is reduced or it fails."""
+is asked, the same individual after a reload, worn under reduced motion too (owner decision 2026-12-15), and giving
+way to the drawn scenes when it fails."""
+import json
+
 import pytest
 from playwright.sync_api import expect
 
@@ -16,7 +19,7 @@ def until(page, what, seconds=10):
         value = what(living(page))
         if value:
             return value
-        now = page.evaluate("(() => { const i = window.__nsfPresence.intent(); return [i.activity, i.priority, i.taskId ?? null, !!i.label]; })()")
+        now = page.evaluate("(() => { const i = window.__nsfPresence.intent(); return [i.activity, i.priority, i.taskId ?? null, !!i.label, i.condition ?? null]; })()")
         if not seen or seen[-1][1:] != now:
             seen.append([round(_ / 10, 1), *now])
         page.wait_for_timeout(100)
@@ -30,11 +33,11 @@ def test_a_question_is_expressed_and_the_panel_says_from_what(spark, new_page): 
     still = living(page)["dims"]["activation"]
     spark.submit()
     shown = until(page, lambda s: s["expressing"])
-    assert shown["source"] == "wording"            # no model is set up here, so the wording alone decided, and it says so
+    assert shown["source"] == "words"              # no model is set up here: the meaning of its words decided, and it says so
     assert until(page, lambda s: s["dims"]["activation"] > still + 0.2)
     page.locator(".pc-toggle").click()
     facts = page.locator(".pc-facts")
-    expect(facts).to_contain_text("from the wording only")
+    expect(facts).to_contain_text("from the meaning of its words")
     expect(facts).to_contain_text("Moved by")
     assert page.problems == []
 
@@ -55,20 +58,25 @@ def test_the_same_body_after_a_reload_and_a_fresh_one_in_another_tab(idle_spark,
     assert page.problems == []
 
 
-def test_reduced_motion_brings_the_drawn_scenes_back(spark, new_page):  # noqa: F811
+def test_reduced_motion_keeps_the_living_body(spark, new_page):  # noqa: F811
+    """The entity always moves (owner decision 2026-12-15, ADR-148): under the system's reduced motion, and with an old
+    stored "Reduced (static)" choice, the figure wears the living body, draws frames and expresses the question."""
     page = new_page(1280, 900)
-    open_console(page, spark)
     page.emulate_media(reduced_motion="reduce")
+    page.add_init_script("localStorage.setItem('nsf.presence.prefs', JSON.stringify({motion: 'reduced', intensity: 'normal'}))")
+    open_console(page, spark)
+    assert page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches") is True
+    until(page, lambda s: s["worn"])
     spark.submit()
     expect(page.locator(".nsf-presence")).to_have_attribute("data-concept", "reading", timeout=20_000)
-    page.wait_for_timeout(500)
-    assert living(page)["worn"] is False
-    still = page.locator(".nsf-presence .pc-figure").inner_html()
+    until(page, lambda s: s["expressing"])
+    shown = page.locator(".nsf-presence .pc-figure").inner_html()
+    frames = page.evaluate("window.__nsfPresence.stats()")["frames"]
     page.wait_for_timeout(700)
-    assert page.locator(".nsf-presence .pc-figure").inner_html() == still          # still, and the drawing says what runs
-    assert page.locator(".nsf-presence path[data-slot=m0]").get_attribute("class") != "pc-off"
-    page.emulate_media(reduced_motion="no-preference")
-    until(page, lambda s: s["worn"])
+    assert page.locator(".nsf-presence .pc-figure").inner_html() != shown          # it moves
+    s = page.evaluate("window.__nsfPresence.stats()")
+    assert s["reduced"] is False and s["frames"] > frames, s
+    assert living(page)["worn"] is True
     assert page.problems == []
 
 
@@ -88,16 +96,25 @@ def test_a_failing_body_gives_the_figure_back(idle_spark, new_page):  # noqa: F8
     assert page.problems == []
 
 
-def test_the_setting_for_the_models_compositions_is_kept(idle_spark, new_page):  # noqa: F811
+def test_the_model_always_composes_and_the_panel_has_no_setting_for_it(idle_spark, new_page):  # noqa: F811
+    """The local model always composes how the figure moves for a question (owner decision 2026-12-15): no checkbox,
+    an old stored "off" does no harm, and the stored preferences no longer carry it, nor a motion choice."""
     page = new_page(1280, 900)
+    page.add_init_script("""if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('nsf.presence.prefs', JSON.stringify({motion: 'reduced', intensity: 'normal', modelExpressions: false})); }""")
     open_console(page, idle_spark)
+    assert living(page)["deliberate"] is True
     page.locator(".pc-toggle").click()
-    box = page.get_by_label("Let the local model compose how")
-    expect(box).to_be_checked()
-    box.uncheck()
+    expect(page.locator(".pc-panel")).to_be_visible()
+    expect(page.get_by_label("Let the local model compose how")).to_have_count(0)
+    expect(page.locator(".pc-panel [id$='-express']")).to_have_count(0)
+    expect(page.get_by_label("Motion", exact=True)).to_have_count(0)
+    page.get_by_label("Motion intensity").select_option("high")                # a save writes the preferences again
+    stored = json.loads(page.evaluate("localStorage.getItem('nsf.presence.prefs')"))
+    assert stored == {"intensity": "high", "modelDoodles": False}, stored
     page.reload()
-    page.locator(".pc-toggle").click()
-    expect(page.get_by_label("Let the local model compose how")).not_to_be_checked()
+    expect(page.locator(".nsf-presence")).to_be_visible()
+    assert living(page)["deliberate"] is True
     assert page.problems == []
 
 

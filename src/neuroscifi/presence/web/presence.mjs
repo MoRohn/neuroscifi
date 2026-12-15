@@ -1,12 +1,13 @@
 // Presence Cortex controller: channel -> interpreter -> planner -> motion engine -> renderer, plus the accessible
-// status, the expand/collapse panel and the settings (theme, motion, motion intensity). Used by the console and
-// Pocket (console-boot.mjs, pocket-boot.mjs); the gallery uses the same planner, engine and renderer.
-import { DEFAULT_PREFS, PREFS_KEY, MOTION_PREFS, INTENSITY_PREFS, SIZES, sizeClass } from './contracts.mjs';
+// status, the expand/collapse panel and the settings (theme, motion intensity). Used by the console and Pocket
+// (console-boot.mjs, pocket-boot.mjs); the gallery uses the same planner, engine and renderer. The entity always moves
+// (owner decision 2026-12-15, ADR-148): neither the system's reduced-motion setting nor a stored preference stills it.
+import { DEFAULT_PREFS, PREFS_KEY, INTENSITY_PREFS, SIZES, sizeClass } from './contracts.mjs';
 import { interpret, INTERRUPT_MS } from './interpreter.mjs';
 import { plan, planKey } from './planner.mjs';
 import { MotionEngine } from './motion.mjs';
 import { Renderer, Player, createSvg } from './renderer.mjs';
-import { Announcer, reducedMotion, onSystemReducedMotion } from './a11y.mjs';
+import { Announcer } from './a11y.mjs';
 import { initTheme, themePref, setThemePref, THEME_PREFS } from './theme.mjs';
 import { validateSpec } from './validator.mjs';
 import { agentText, current } from './agent.mjs';
@@ -25,9 +26,9 @@ export const COMMIT_GAP_MS = 220;   // rapid state changes are coalesced: at mos
 export function loadPrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
-    return { motion: MOTION_PREFS.includes(raw.motion) ? raw.motion : DEFAULT_PREFS.motion,
-      intensity: raw.intensity in INTENSITY_PREFS ? raw.intensity : DEFAULT_PREFS.intensity,
-      modelDoodles: raw.modelDoodles === true, modelExpressions: raw.modelExpressions !== false };
+    // an old stored motion or modelExpressions value is read past, so the next save drops it
+    return { intensity: raw.intensity in INTENSITY_PREFS ? raw.intensity : DEFAULT_PREFS.intensity,
+      modelDoodles: raw.modelDoodles === true };
   } catch { return { ...DEFAULT_PREFS }; }
 }
 function savePrefs(prefs) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* not persisted */ } }
@@ -64,12 +65,12 @@ export class Presence {
     this.svg = createSvg();
     this.renderer = new Renderer(this.svg, { halo: true });
     this.player = new Player(this.engine, this.renderer);
-    // the living body (living.mjs, MORPHOGENESIS.md): what the main figure shows while motion is on
+    // the living body (living.mjs, MORPHOGENESIS.md): what the main figure always shows
     let store = null;
     try { store = sessionStorage; } catch { /* storage is off: the body starts fresh on every page */ }
     this.living = new Living(this.engine, { name: current() ?? 'neuro', store, ask: channel?.requestExpression ? (...a) => channel.requestExpression(...a) : null,
-      may: () => !this.engine.reduced && this.player.active });   // nothing is asked for a figure nobody sees moving
-    this.living.deliberate = this.prefs.modelExpressions;
+      may: () => this.player.active });   // nothing is asked for a figure nobody sees moving
+    this.living.deliberate = true;   // the local model always composes how it moves for a question (no setting)
     this.player.living = this.living;
     this.views = [this.svg];   // every SVG of this presence on the page (the main figure plus indicators)
     // the behaviour engine (MOTION_ENGINE.md §Behaviour engine): readings -> events (events.mjs) -> the director
@@ -94,15 +95,12 @@ export class Presence {
     this.statusText = el('p', { class: 'pc-status' });
     this.facts = el('dl', { class: 'pc-facts' });
     const theme = el('select', { id: `${id}-theme`, 'data-keep': true }, option('system', 'Follow system'), option('light', 'Light'), option('dark', 'Dark'));
-    const motion = el('select', { id: `${id}-motion`, 'data-keep': true }, option('system', 'Follow system'), option('reduced', 'Reduced (static)'), option('full', 'Full'));
     const intensity = el('select', { id: `${id}-intensity`, 'data-keep': true }, option('low', 'Low'), option('normal', 'Normal'), option('high', 'High'));
-    theme.value = themePref(); motion.value = this.prefs.motion; intensity.value = this.prefs.intensity;
+    theme.value = themePref(); intensity.value = this.prefs.intensity;
     theme.addEventListener('change', () => { if (THEME_PREFS.includes(theme.value)) setThemePref(theme.value); });
-    motion.addEventListener('change', () => this.setPrefs({ motion: motion.value }));
     intensity.addEventListener('change', () => this.setPrefs({ intensity: intensity.value }));
     const settings = el('div', { class: 'pc-settings' },
       el('label', { for: theme.id }, 'Theme'), theme,
-      el('label', { for: motion.id }, 'Motion'), motion,
       el('label', { for: intensity.id }, 'Motion intensity'), intensity);
     if (modelDoodles) {
       const box = el('input', { type: 'checkbox', id: `${id}-model`, 'data-keep': true });
@@ -110,13 +108,7 @@ export class Presence {
       box.addEventListener('change', () => this.setPrefs({ modelDoodles: box.checked }));
       settings.append(el('label', { class: 'pc-check', for: box.id }, box, 'Let the local model propose doodles for new concepts (validated; off by default)'));
     }
-    if (channel?.requestExpression) {
-      const box = el('input', { type: 'checkbox', id: `${id}-express`, 'data-keep': true });
-      box.checked = this.prefs.modelExpressions;
-      box.addEventListener('change', () => this.setPrefs({ modelExpressions: box.checked }));
-      settings.append(el('label', { class: 'pc-check', for: box.id }, box, agentText('Let the local model compose how {agent} moves for a question (one short call; on by default)')));
-    }
-    this.controls = { theme, motion, intensity };
+    this.controls = { theme, intensity };
     const close = el('button', { type: 'button', class: 'pc-close', 'data-keep': true }, 'Close');
     close.addEventListener('click', () => this.collapse(true));
     this.panel = el('div', { id: `${id}-panel`, class: 'pc-panel', role: 'region', 'aria-labelledby': `${id}-head`, hidden: true },
@@ -193,12 +185,12 @@ export class Presence {
       this.toggleRo = new ResizeObserver(() => this.fitPanel());
       this.toggleRo.observe(this.toggle);
     }
-    onSystemReducedMotion(() => this.applyMotion());
     navigator.getBattery?.().then((b) => {
       const update = () => { this.battery = !b.charging && b.level < 0.2; this.player.fpsCap = this.battery ? 30 : 0; this.applyEnergy(); };
       b.addEventListener('levelchange', update); b.addEventListener('chargingchange', update); update();
     }).catch(() => {});
-    this.applyMotion();
+    this.applyEnergy();
+    this.player.start();
     if (channel) {
       channel.onState = (state) => { this.server = state; this.request(); };
       channel.onStatus = (status) => { this.local.connection = status; this.request(); };
@@ -222,7 +214,6 @@ export class Presence {
   addIndicator(host) {
     const svg = createSvg();
     svg.classList.add('pc-ind');
-    svg.classList.toggle('pc-static', this.engine.reduced);
     const renderer = new Renderer(svg, { keep: SIZES.indicator.slots, keepWithoutEyes: SIZES.indicator.objectSlots, crop: true });
     host.replaceChildren(svg);
     this.views.push(svg);
@@ -271,19 +262,8 @@ export class Presence {
   setPrefs(change) {
     this.prefs = { ...this.prefs, ...change };
     savePrefs(this.prefs);
-    this.living.deliberate = this.prefs.modelExpressions;
-    this.applyMotion();
-    if ('modelDoodles' in change) this.request(true);
-  }
-
-  applyMotion() {
-    const reduced = reducedMotion(this.prefs);
-    const was = this.engine.reduced;
-    this.engine.reduced = reduced;
-    for (const svg of this.views) svg.classList.toggle('pc-static', reduced);
     this.applyEnergy();
-    if (reduced && !was) { this.player.stop(); this.player.renderOnce(); }
-    if (!reduced) this.player.start();
+    if ('modelDoodles' in change) this.request(true);
   }
 
   applyEnergy() {
@@ -377,7 +357,7 @@ export class Presence {
   }
 
   // The behaviour engine's step, at the end of every commit: this moment's reading, the events since the last one,
-  // the director's choice, and what the performer does with it. Under reduced motion nothing is posed or played.
+  // the director's choice, and what the performer does with it.
   behave(intent) {
     const now = performance.now();
     const reading = readingOf({ seq: ++this.seq, epoch: this.channel?.epoch ?? 0, connection: this.local.connection,
@@ -385,13 +365,12 @@ export class Presence {
     const { events, memory } = eventsBetween(this.reading, reading, this.memory);
     this.reading = reading;
     this.memory = memory;
-    const { state, behaviour } = direct(this.direction, { reading, events, reduced: this.engine.reduced, dim: this.engine.dim, now });
+    const { state, behaviour } = direct(this.direction, { reading, events, dim: this.engine.dim, now });
     this.direction = state;
     this.behaviour = behaviour;
     if (events.length) this.events = events;
     this.living.feel(intent, { evidence: this.server?.evidence ?? null, typing: reading.typing.active, scene: this.scene, activities: this.server?.activities ?? null });
     this.living.events(events);
-    if (this.engine.reduced) { this.performer.stop(); return; }
     const dir = behaviour.posture === 'lean-in' ? this.askDirection() : null;
     this.performer.setPosture(dir ? 'lean-in' : 'upright', dir);
     if (behaviour.gaze === 'ask') this.engine.release();
@@ -428,14 +407,14 @@ export class Presence {
       this.scene = scene;
       this.transitions++;
       const t = performance.now() / 1000;
-      this.engine.setScene(scene, { t, instant: this.engine.reduced || !this.scene0 });
+      this.engine.setScene(scene, { t, instant: !this.scene0 });
       this.engine.eyeLimit = eyeLimiter(scene);   // the eyes' whole travel within the eye rule (behavior.mjs)
       this.scene0 = true;
       this.root.dataset.concept = scene.concept;
       this.root.dataset.tier = scene.tier;
-      if (this.engine.reduced) this.player.renderOnce(); else this.player.start();
+      this.player.start();
       this.maybeAskModel(intent, scene);
-    } else if (!this.engine.reduced) this.player.start();
+    } else this.player.start();
     // a real stage transition of the task being shown sends one wave round the outline and brightens the light
     const step = intent.step ? `${intent.taskId ?? ''}#${intent.step.index}/${intent.step.of}` : null;
     if (step && this.lastStep && step !== this.lastStep && step.split('#')[0] === this.lastStep.split('#')[0]) this.engine.pulse();
@@ -469,9 +448,9 @@ export class Presence {
       ['Progress', i.step ? `stage ${i.step.index} of ${i.step.of} (no percentage is known)` : 'not measured'],
       ['Intensity', i.intensity >= 0.6 ? 'high' : i.intensity >= 0.25 ? 'moderate' : 'low'],
       ['Conditions', i.condition.length ? i.condition.join(', ').replaceAll('_', ' ') : 'healthy'],
-      ...(this.engine.reduced || !this.living.on ? [['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]] : (({ expression, moves }) => [['Expression', expression], ['Moved by', moves]])(this.living.account())),
+      ...(!this.living.on ? [['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]] : (({ expression, moves }) => [['Expression', expression], ['Moved by', moves]])(this.living.account())),
       // the motion list: the last gesture by what it does, and the event that caused it (behavior.mjs, events.mjs)
-      ['Last gesture', this.engine.reduced ? 'none: reduced motion' : this.played.length
+      ['Last gesture', this.played.length
         ? PLAIN[this.played.at(-1).event] ?? 'none yet' : 'none yet']];
     // the owner's quiet switch (ADR-050), only while it is on
     if (i.sources?.background === 'quiet') rows.splice(4, 0, ['Background work', 'quiet: nothing runs unless you ask']);
@@ -524,7 +503,7 @@ export function expose(presence) {
       waiting: [...presence.engine.slots.values()].filter((s) => s.pending).length }),
     slots: () => Object.fromEntries([...presence.engine.slots].map(([n, s]) => [n, s.pos ? { points: Array.from(presence.engine.view(s)), closed: !!s.closed } : null])),
     // the living body: what moves it, what it expresses, how it is doing (living.mjs)
-    living: () => JSON.parse(JSON.stringify(presence.living.stats())),
+    living: () => JSON.parse(JSON.stringify({ ...presence.living.stats(), deliberate: presence.living.deliberate })),
     // the behaviour engine: the director's last output, the last events with their evidence, the gestures played
     behaviour: () => JSON.parse(JSON.stringify({ behaviour: presence.behaviour, events: presence.events ?? [],
       played: presence.played, reading: presence.reading })),

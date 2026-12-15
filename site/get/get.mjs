@@ -20,12 +20,11 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 // ---- the figure: the product's own pipeline (planner -> engine -> living body -> renderer), with its gestures -------------
-const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
+// It always moves, as in the product (owner decision 2026-12-15), whatever the system's reduced-motion setting says.
 const host = document.getElementById('g-entity');
 const svg = createSvg();
 const renderer = new Renderer(svg, { halo: true });
 const engine = new MotionEngine();
-engine.reduced = reduceQuery.matches;
 engine.vigor = 0.85;
 engine.activity = 0.2;
 const player = new Player(engine, renderer);
@@ -38,15 +37,11 @@ engine.setScene(scene, { t: performance.now() / 1000, instant: true });
 engine.eyeLimit = eyeLimiter(scene);
 const living = player.living = new Living(engine);
 living.feel({ concept: 'present', activity: 'idle', condition: [], others: [], priority: 'idle', intensity: 0, taskId: null }, { scene });
-if (engine.reduced) player.renderOnce(); else player.start();
+player.start();
 const figure = { host, engine, player, performer, living, concept: 'present' };
 
 new IntersectionObserver((es) => { for (const e of es) player.setVisible(!document.hidden, e.isIntersecting); }, { rootMargin: '80px' }).observe(host);
 document.addEventListener('visibilitychange', () => player.setVisible(!document.hidden, player.onscreen));
-reduceQuery.addEventListener?.('change', () => {
-  engine.reduced = reduceQuery.matches;
-  if (engine.reduced) { performer.stop(); player.stop(); player.renderOnce(); } else player.start();
-});
 // the pointer is a real input: the eyes, then the body, turn toward it. The figure's box is measured once and again
 // only after something moved it (a scroll, a resize), not on every move of the pointer.
 let box = null;

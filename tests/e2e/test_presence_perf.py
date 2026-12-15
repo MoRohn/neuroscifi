@@ -140,7 +140,7 @@ def test_presence_performance(spark, new_page, browser):
             assert r["continuous_motion_5s"]["frames"] > 100, r
             assert r["continuous_motion_5s"]["renderer_script_ms_per_frame_p95"] < 8, r
     idle = results["console_idle_10s"]
-    assert 150 <= idle["frames"] <= 330, idle            # alive, and capped at about 30 fps while only the life layer moves
+    assert 300 <= idle["frames"] <= 630, idle            # alive at 60 pictures a second, 30 on a machine that cannot keep up, never more
     assert idle["ambient_frames"] >= idle["frames"] - 3, idle
     assert idle["renderer_script_ms_per_frame_p95"] < 4, idle
     assert results["console_idle_10s"]["requests_completed"] <= 2

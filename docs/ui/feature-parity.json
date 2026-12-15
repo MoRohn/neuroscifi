@@ -6111,7 +6111,8 @@
         "stageAdjacent"
       ],
       "api": [
-        "POST /api/presence"
+        "POST /api/presence",
+        "POST /api/presence/expression"
       ],
       "auth": "family",
       "privacy": [],

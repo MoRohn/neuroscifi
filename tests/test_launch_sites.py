@@ -150,6 +150,8 @@ SITES = {
         (1, "request", "the bridge's local control socket, answering the owner's `nsf pocket` commands"),
     ("neuroscifi.pocket.server:open_control.serve", "loop"):
         (1, "request", "the control socket's accept loop: waits 0.1 s after a failed accept, ends when the socket is closed"),
+    ("neuroscifi.presence.expression:propose", "loop"):
+        (1, "request", "waiting, bounded by the request's deadline, for the same composition already being made"),
     ("neuroscifi.presence.routes:console_state", "loop"):
         (1, "request", "one long poll of the Presence state, bounded by its wait"),
     ("neuroscifi.resources.idle:Idle.load", "loop"):

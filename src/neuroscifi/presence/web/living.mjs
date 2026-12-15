@@ -17,11 +17,13 @@ const BUDGET_MS = 5;
 
 // The places a sign may stand (planner.mjs): where, how much room, and the slots it is drawn in.
 export function signsOf(scene) {
-  const slots = scene?.slots ?? {}, out = { slots: [], avoid: null };
+  // hush: the sign is for the person (a question, an error, a wait), so the body says nothing beside it. A short memory or
+  // a weak network is only a mark: the body keeps clear of it and goes on expressing the question.
+  const slots = scene?.slots ?? {}, out = { slots: [], avoid: null, hush: false };
   if (['asking', 'error', 'waiting', 'recovering', 'disconnected'].includes(scene?.concept)) {
-    out.slots.push(...(scene.concept === 'asking' ? ['a0', 'a1'] : ['m0', 'm1'])); out.avoid = [83, 20, 15];
+    out.slots.push(...(scene.concept === 'asking' ? ['a0', 'a1'] : ['m0', 'm1'])); out.avoid = [83, 20, 15]; out.hush = true;
   }
-  if (scene?.sign && slots.m5) { out.slots.push('m5', 'a3'); out.avoid ??= [92, 82, 8]; }
+  if (scene?.sign && slots.m5) { out.slots.push('m5', 'a3'); out.avoid ??= [92, 82, 8]; out.hush ||= scene.sign !== 'degraded'; }
   return out;
 }
 
@@ -58,7 +60,7 @@ export class Living {
     if (id !== this.lead) { this.lead = id; this.ticket++; this.body.release(); }   // an expression belongs to its task
     this.label = intent?.label ?? null; this.quiet = !!intent?.subtle || intent?.priority === 'background';
     // work nobody is waiting for keeps to its drop (nerve.apart): the body is not given over to it
-    this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.avoid;
+    this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.hush;
   }
   events(list) {
     this.nerve.events(list, { without: this.without });
@@ -140,8 +142,9 @@ export class Living {
     const ms = performance.now() - t0;
     this.cost += (Math.min(ms, 50) - this.cost) * 0.04;
     if (this.cost > BUDGET_MS && this.detail < 2) { this.detail++; this.cost = BUDGET_MS / 2; } else if (this.cost < BUDGET_MS / 8 && this.detail > 0) this.detail--;
-    return this.body.lively && !(this.detail === 2 && this.cost > BUDGET_MS);   // a slow device keeps to 30 frames a second
+    return this.body.lively && !this.slow;
   }
+  get slow() { return this.detail === 2 && this.cost > BUDGET_MS; }   // such a device keeps to 30 frames a second (Player)
 
   // ---- from one page to the next --------------------------------------------------------------------------------------------
   // Numbers only, in this tab's own storage: the words of an intention stay on the page they were shown on.
@@ -166,7 +169,7 @@ export class Living {
     const WORD = { activation: 'activity', focus: 'attention on one thing', breadth: 'looking widely', uncertainty: 'open questions', conflict: 'disagreement', complexity: 'many parts',
       energy: 'pace', inward: 'work without words', receptive: 'attention to you', output: 'answering', growth: 'something learned or found' };
     const top = Object.entries(this.nerve.goal).filter(([d, v]) => WORD[d] && v > 0.15).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const from = { model: 'composed by the local model', meaning: 'from the meaning of the question', wording: 'from the wording only' };
+    const from = { model: 'composed by the local model', meaning: 'from the meaning of the question', words: 'from the meaning of its words', wording: 'from the wording only' };
     const x = this.body.expressing;
     return { expression: x && this.shown ? `${this.shown.intention} (${from[x.source]})` : 'none right now',
       moves: top.length ? top.map(([d]) => { const w = this.nerve.why[d] ?? []; return `${WORD[d]} (${w.map(([f, k]) => `${f}, ${k}`).slice(0, 1).join('; ') || 'a recent event'})`; }).join('; ') : 'its own rhythm only' };

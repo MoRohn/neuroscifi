@@ -1,4 +1,5 @@
-// Accessibility adapter (docs/presence/ACCESSIBILITY.md): live-region announcements and the reduced-motion decision.
+// Accessibility adapter (docs/presence/ACCESSIBILITY.md): live-region announcements. The entity always moves (owner
+// decision 2026-12-15, ADR-148): the system's reduced-motion setting does not stop it, so nothing here decides that.
 // Polite for ordinary changes; assertive only for permission requests and errors. Announcements are coalesced (the
 // latest wins) and rate-limited so rapid state changes never flood a screen reader.
 
@@ -34,8 +35,3 @@ export class Announcer {
 
   dispose() { clearTimeout(this.timer); this.timer = 0; }
 }
-
-const reduceQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-export function systemReducedMotion() { return !!reduceQuery?.matches; }
-export function onSystemReducedMotion(fn) { reduceQuery?.addEventListener?.('change', fn); }
-export function reducedMotion(prefs) { return prefs.motion === 'reduced' || (prefs.motion === 'system' && systemReducedMotion()); }
