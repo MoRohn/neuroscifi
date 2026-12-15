@@ -51,6 +51,14 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <br><sub><b>The entity, alive.</b> One body that flows, parts and gathers with what your Neuro agent is doing, drawn by the production renderer; here a test harness sets the state. <a href="docs/presence/MORPHOGENESIS.md">How it works</a>. The figures on the <a href="https://morohn.github.io/neuroscifi/">website</a> are the same body.</sub>
 </p>
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-talk-dark.webp">
+  <img src="docs/assets/screenshots/console-talk-light.webp" width="100%" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+</picture>
+<br><sub><b>Conversation.</b> A remark gets a reply, not a web search, and the reply says that nothing was looked up. Here a stand-in model answers. <a href="docs/guide/CONVERSATION.md">Talking with your Neuro agent</a>.</sub>
+</p>
+
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -172,7 +180,7 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,362 tests** collected on 2026-12-15 (with the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
+| Quality gate (`bash scripts/check.sh`) | **20,660 tests** collected on 2026-12-15 (with conversation, the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
 | Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |

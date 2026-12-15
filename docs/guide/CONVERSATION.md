@@ -15,6 +15,16 @@ works as it did before.
 | Something to do in a place you allowed, or a spoken command | The action or the command, as before. |
 | "Yes", after it offered to look something up | It researches exactly the question it offered. |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-talk-dark.webp">
+  <img src="../assets/screenshots/console-talk-light.webp" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/pocket-talk-dark.webp">
+  <img src="../assets/screenshots/pocket-talk-light.webp" width="300" alt="The same exchange on a phone: the Presence entity, and above the Ask anything field the reply with Look it up and Forget this under it">
+</picture>
+
 Two buttons stand under each reply. **Look it up** sends the same words to research. **Forget this** removes the exchange.
 
 It can be wrong in conversation, like anyone speaking from memory. When you dispute a point, it checks the point
@@ -51,6 +61,11 @@ the other seven rest on what you showed alone.
 - **Talk with your Neuro agent** and **Let your Neuro agent learn how you like to be talked to**, on or off;
 - **Start over**: forgets what was learned and keeps what was said;
 - **Forget our conversations**: forgets both, spoken ones included.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-howwetalk-dark.webp">
+  <img src="../assets/screenshots/console-howwetalk-light.webp" alt="The card How we talk: two switches, one for talking and one for learning how you like to be talked to; what was learned, Length: shorter, with why and how sure, and the button Not right; Choose for yourself; Start over and Forget our conversations">
+</picture>
 
 The same in a terminal:
 
