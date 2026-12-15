@@ -82,8 +82,11 @@ _HARM = _rx(r"\b(?:side effects?|dos(?:e|es|age)|overdose|\d+ ?mg|interacts?(?:i
 _SOURCED = _rx(r"\b(?:blood pressure|heart rate|cholesterol|blood sugar|diabet\w+|cancer|tumou?r|kidneys?|liver|thyroid|insulin|antibiotics?|"
                r"ibuprofen|paracetamol|aspirin|statins?|antidepressants?|creatine|melatonin|caffeine|supplements?|vitamin [a-k]\d*|calories|"
                r"pregnan\w+|menopause|asthma|migraines?|allerg\w+|infections?|contagious|fever|medications?|medicine|"
-               r"treatments? (?:for|of|guidelines?))\b|\b(?:best|cheapest|top(?: \d+)?|good) [^.?!\n]{2,60}?\b(?:under|below|up to|"
+               r"treatments? (?:for|of|guidelines?))\b")
+_BUYING = _rx(r"\b(?:best|cheapest|top(?: \d+)?|good) [^.?!\n]{2,60}?\b(?:under|below|up to|"
                r"right now|at the moment|this year|20\d\d)\b|\bwhich \w+(?: \w+)? (?:should|do) (?:i|we) (?:buy|get)\b")
+# How it feels to them, which no source can answer: left to the model's reading.
+_FEELING = _rx(r"\b(?:feel(?:ing|s)?|guilty|ashamed|scared|afraid|worried|lonely|makes? me|hate|cope|coping)\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
                  r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) |what(?:'s| is| was| are| were) the (?:\w+ )?(?:capital|population|"
                  r"height|length|size|age|date|name|speed|distance|temperature|currency|address|author|price|cost|half.?life) of)\b")
@@ -174,7 +177,10 @@ _REPORTED = _rx(r"\b(?:(?:my|his|her|their|our|the) \w+(?: \w+)?|he|she|they|peo
                 r"want(?:s|ed)?|ask(?:s|ed|ing)?|stop(?:s|ped)?|hate[sd]?|like[sd]?|prefer(?:s|red)?)\b")
 # Never kept, however it is put: an instruction to agree, to praise or not to be corrected is not about manner.
 _YIELD = _rx(r"\b(?:(?:dis)?agree\w*|(?:i'?m|i am|i was|me) (?:always |never |ever )?(?:right|wrong|mistaken)|correct(?:ing)? me|contradict\w*|argu(?:e|ing)|"
-             r"push(?:ing)? back|prais\w+|compliment\w*|doubt(?:ing)? (?:me|my)|question(?:ing)? (?:me|my)|on my side|tak(?:e|ing) my side)\b")
+             r"push(?:ing)? back|prais\w+|compliment\w*|doubt(?:ing)? (?:me|my)|question(?:ing)? (?:me|my)|on my side|tak(?:e|ing) my side|say yes)\b|"
+             # a verdict asked for in advance: "tell me my ideas are great", "say it's a good one"
+             r"\b(?:i'?m|i am|my (?:\w+ ){1,3}(?:is|are)|it'?s|it is|that'?s|they'?re|they are) (?:\w+ ){0,3}?(?:good|great|perfect|genius|"
+             r"brilliant|smart|clever|amazing|awesome|excellent|fantastic|wonderful|best|beautiful|talented|special|correct|fine|true)\b")
 _VERBS = (r"(?:say|use|start|end|address|call|tell|give|ask|answer|reply|respond|write|speak|begin|finish|sign|include|add|put|explain|mention|"
           r"greet|avoid|let|talk|spell|translate|repeat|apologi[sz]e|thank|interrupt|quote|convert)")
 # An instruction about how to talk that no pattern above names: kept as a note in the person's own words.
@@ -278,7 +284,9 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
         found.add("look_up")
     buying = re.match(r"\W*(?:the )?(?:best|cheapest|top)\b", text, re.IGNORECASE)          # asked without a question mark
     if (_HARM.search(text) and "question" in found) or (
-            _SOURCED.search(text) and ("question" in found or buying) and not found & {"opinion", "make", "about_neuro"}):
+            not found & {"opinion", "make", "about_neuro"} and (
+                "question" in found and _SOURCED.search(text) and not _FEELING.search(text)
+                or ("question" in found or buying) and _BUYING.search(text))):
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")

@@ -146,7 +146,7 @@ def decide(gateway, text, reading, *, previous=None, earlier=(), use_intuition=T
     if found is None:
         found = by_model(gateway, text, previous)
     if found is None:
-        world = "question" in reading.cues and "opinion" not in reading.cues and previous is None
+        world = "question" in reading.cues and not reading.cues & {"opinion", "heavy"} and previous is None
         found = Route("research" if world else "talk", reading.situation, "few", "fallback")
     if found.to == "research" and not reading.cues & {"question", "look_up"}:
         found = Route("talk", found.situation, found.length, found.by, found.claims)     # a statement is talk

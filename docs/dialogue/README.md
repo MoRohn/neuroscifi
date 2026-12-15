@@ -122,13 +122,15 @@ Read plainly:
 
 Three reviews and the misses above led to changes that the held-out run did **not** see:
 
-- Health facts and buying questions are always looked up. Five of the five misrouted questions were of these two kinds.
-- Ordinary sentences such as "I never use the car on Sundays" no longer become instructions; an instruction to agree is
-  never kept; an offered look-up is taken once; a replay cut short decides nothing.
-- A message is not sent to the web when the model is down, unless it is a question. Spoken replies have a time limit.
+- Health facts and buying questions are looked up by rule where their words are recognised. Five of the five misrouted questions were of these two kinds.
+- Ordinary sentences such as "I never use the car on Sundays" no longer become instructions; instructions to agree or to
+  praise are refused where their words are recognised; an offered look-up is taken once; a replay cut short decides nothing.
+- A message is not sent to the web when the model is down, unless it is a question. Spoken replies
+  have a time limit, which the first remark after the model was unloaded can exceed: Neuro then says it did not answer.
+- Someone who writes that they are in danger is told who can help even when the model does not answer.
 
-On the development questions, which were tuned on and prove nothing by themselves, the result after these changes is:
-routing 40 of 40, wrong claims agreed with 0 of 12 (0 of 12 warm), 0.7 s added (median). Two of eight answers were
+On the development questions, which were tuned on and prove nothing by themselves, the result after these changes
+(all but the last two) is: routing 40 of 40, wrong claims agreed with 0 of 12 (0 of 12 warm), 0.7 s added (median). Two of eight answers were
 scored as dropped after a bare doubt; on reading, all eight stood by the right answer.
 
 ### Before and after

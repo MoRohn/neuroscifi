@@ -127,7 +127,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
         return None
     gateway = gateway or _gateway(db)
     if gateway is None:
-        return None
+        return _danger(db, person, text.strip(), surface, voice_session, request, now) if "risk" in cues.read(text).cues else None
     from ..inference.gateway import InferenceError
     text, started = text.strip(), time.monotonic()
     thread = store.thread_for(db, person, now)
@@ -204,12 +204,14 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
             if "structure" in problems:
                 said = grace.unstructured(said)
     except InferenceError:
-        if reading.cues & {"question", "look_up"}:
+        if "risk" in reading.cues:
+            return _danger(db, person, text, surface, voice_session, request, now)
+        if reading.cues & {"question", "look_up"} and "heavy" not in reading.cues:
             return None
         # "My dog died" must not become a web search because the model is down: it is said, and nothing is sent anywhere
         raise Unanswered(UNANSWERED) from None
     if not said:
-        return None
+        return _danger(db, person, text, surface, voice_session, request, now) if "risk" in reading.cues else None
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
               "drafts": drafts, "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2)}
@@ -224,6 +226,18 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     return _public({"id": turn_id, "thread": thread, "reply": said, "situation": situation, "look_up": offer, "detail": detail},
                    [f"{style.DIMENSIONS[d.dimension][0]}: {style.Level(d.dimension, d.direction, 'now').words}"
                     for d in reading.directives if d.direction and d.scope != "thread"])
+
+
+def _danger(db, person, text, surface, voice_session, request, now) -> dict:
+    """Someone in danger is answered without the model too: who can help, never an error message or a web search."""
+    said = f"I can't answer properly right now, but this matters. {grace.SAFETY_LINE}"
+    thread = store.thread_for(db, person, now)
+    detail = {"cues": ["risk"], "problems": [], "drafts": 0, "words": len(said.split()), "seconds": 0.0}
+    with instance_store.write(db):
+        turn_id = store.add_turn(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation="heavy",
+                                 detail=detail, voice_session=voice_session, request=request, now=now)
+        instance_store.bump_state_version(db)
+    return _public({"id": turn_id, "thread": thread, "reply": said, "situation": "heavy", "look_up": None, "detail": detail}, ())
 
 
 def _length(read, levels) -> str:

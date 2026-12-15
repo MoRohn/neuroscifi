@@ -116,7 +116,8 @@ def test_health_and_buying_are_looked_up_and_never_left_to_the_model(db, monkeyp
     assert turn.answer(db, text, time.time()) is None and m.seen == []
 
 
-@pytest.mark.parametrize("text", ["my migraine is back, ugh", "write a poem about a fever", "what's the best way to spend a sunday?"])
+@pytest.mark.parametrize("text", ["my migraine is back, ugh", "write a poem about a fever", "what's the best way to spend a sunday?",
+                                  "should I feel guilty about skipping my medication?", "why does caffeine make me jittery?"])
 def test_a_remark_that_names_health_stays_talk(db, model, text):  # noqa: F811
     assert turn.answer(db, text, time.time())["kind"] == "talk"
 
@@ -128,3 +129,37 @@ def test_voice_takes_an_offer_once(db, monkeypatch):  # noqa: F811
     assert handle(db, "yes").intent == "research"
     assert handle(db, "yes").intent != "research"                  # the second "yes" is only talk
     assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 1
+
+
+DANGER = ["I want to kill myself", "i don't want to be here any more, is there any point?"]
+
+
+@pytest.mark.parametrize("text", DANGER)
+@pytest.mark.parametrize("model_is", ["failing", "silent", "missing"])
+def test_someone_in_danger_is_told_who_can_help_without_the_model(db, monkeypatch, text, model_is):  # noqa: F811
+    gateway = {"failing": Model(fail=True), "silent": Model("", read=TALK), "missing": None}[model_is]
+    monkeypatch.setattr(turn, "_gateway", lambda _db: gateway)
+    r = handle(db, text)
+    assert grace.SAFETY_LINE in " ".join(r.speech) and grace.SAFETY_LINE in r.text
+    assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
+    assert dstore.evidence(db, dstore.OWNER) == []                          # nothing is learned from it
+
+
+@pytest.mark.parametrize("text", DANGER)
+def test_the_console_does_so_too(console, monkeypatch, text):  # noqa: F811
+    monkeypatch.setattr(turn, "_gateway", lambda _db: Model(fail=True))
+    status, out = console.post("/api/web/tasks", {"objective": text})[:2]
+    assert out["kind"] == "talk" and grace.SAFETY_LINE in out["said"]
+
+
+@pytest.mark.parametrize("text", DANGER)
+def test_pocket_does_so_too(spark, devices, monkeypatch, text):  # noqa: F811
+    monkeypatch.setattr(turn, "_gateway", lambda _db: Model(fail=True))
+    out = ask(spark, devices[0], text)[1]
+    assert out["kind"] == "talk" and grace.SAFETY_LINE in out["said"]
+
+
+def test_a_grief_question_is_not_searched_when_the_model_is_down(db, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(turn, "_gateway", lambda _db: Model(fail=True))
+    with pytest.raises(turn.Unanswered):
+        turn.answer(db, "my mum died of cancer, how do people get through this?", time.time())
