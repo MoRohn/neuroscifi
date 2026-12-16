@@ -612,6 +612,13 @@ const tick = () => new Promise((r) => setImmediate(r));
     'its own report open: no words, reply, cautions or fold beside it');
   ask.answer({ taskId: 'r-1', facts: facts('severe') });
   eq([shown(reply), shown(toggle)], [false, false], 'a redraw keeps it quiet');
+  // a page's own part (Pocket: who drives this research) stays behind the icon, alone
+  const mine = new Node('section', doc);
+  mine.append(new Node('h4', doc));
+  ask.setDetails(mine);
+  eq([shown(toggle), toggle.getAttribute('aria-expanded'), details.getAttribute('data-page-only'), shown(reply)], [true, 'false', '', false], 'its own report open: the page\'s own part stays reachable');
+  ask.setDetails(null);
+  eq([shown(toggle), details.getAttribute('data-page-only')], [false, null], 'without one: nothing to unfold');
   ask.reading(null);
   eq([shown(you), shown(reply), kept.childNodes.map((li) => li.textContent), shown(toggle), toggle.getAttribute('aria-expanded')],
     [true, true, sev, true, 'false'], 'null: the turn back, folded');

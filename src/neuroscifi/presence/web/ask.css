@@ -211,6 +211,8 @@
   display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5);
   padding-block: var(--sp-2); border-block: 1px solid var(--line);
 }
+/* the turn's own report open on the page: it shows the answer, so the fold holds only the page's own part */
+.ask-composer .ask-details[data-page-only] > :is(.ask-fold-answer, .ask-fold-earlier, .ask-fold-full, section.ask-details-part) { display: none; }
 .ask-composer .ask-details-part { flex: 1 1 16ch; min-inline-size: 0; margin: 0; }
 .ask-composer .ask-details-title { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-muted); }
 .ask-composer .ask-details-list { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--ink); }
