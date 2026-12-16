@@ -11117,7 +11117,8 @@ on the Voice page. Every section of a report stood open.
    Freshness and Sources are native disclosures whose summary is the section's own heading. Nothing is removed: a
    citation opens the fold around its source, print opens every fold, a saved copy is drawn the same way.
 2. **Every serious caution stays in words** (the honesty rule of ADR-116), in the bubble and in the report; those
-   about one conflict are one sentence (ADR-151); a long one wraps and is never cut. Uncertain, refused or unanswered is always visible; approvals, questions to you and Cancel
+   about one conflict are one sentence (ADR-151); a long one wraps and is never cut.
+   Uncertain, refused or unanswered is always visible; approvals, questions to you and Cancel
    are never folded.
 3. **In a voice turn the bubble shows exactly what is spoken**, sentence by sentence as each starts playing.
 4. **What you say is shown while you speak**: provisional text about every 0.5 s while the sentence is under 8 s

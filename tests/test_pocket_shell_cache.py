@@ -42,7 +42,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-62", "4ce5dcb6a9554bc502e90d9b8b753743c1cf3aeaa3d283b5d877392c8f0b3593"),   # who drives this research stays reachable beside its open report
     ("neuroscifi-pocket-shell-63", "98d577c5cdb966cac432dbc50928435b2ddc0fd01b9ccdd8d9b4accfe4d82125"),   # the bubble's fold slides in, its buttons full size from the first frame
     ("neuroscifi-pocket-shell-64", "0448a62ea0353949f7cf9d1540cb9003a57928aebc6465099030c12262e011a7"),   # RELATIONAL (talk-card.mjs, a conversation reply in the bubble; ADR-150)
-    ("neuroscifi-pocket-shell-65", "6d9cbd2d8e4f2bf8cd5aef3b81b23d50bce6129635bdb191e6bbd95f44055093"),   # the conflict cautions in one sentence (ADR-151)
+    ("neuroscifi-pocket-shell-65", "742e46170b45fccb5bbd705d6586963810c7c49ebb26bd544005fa1c574ea924"),   # the conflict cautions in one sentence (ADR-151)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 

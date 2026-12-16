@@ -1024,7 +1024,7 @@ const CAUTION_BY_ID = new Map(CAUTIONS.map((row) => [row.id, row]));
 // Five rows say that sources conflict, each a different fact. Where several apply, the pages say them as one sentence
 // that keeps every fact: what the sources contradict (the checked claim, a statement in the answer), that they are
 // divided among themselves, and that credible ones conflict with neither side ahead. A row is left unsaid only where
-// the sentence already says it: "some contradict each other" beside "they disagree about part of this answer" or
+// the sentence already says it: "some contradict each other" beside "disagree about part of this answer" or
 // "credible sources conflict". Contradicting the claim or a statement alone never says the sources are divided, and the
 // joined sentence says "Sources", not the claim row's "The sources", which beside a division would read as all of them.
 // Only the words are joined: the response keeps every row (validateResponse), and so does the trust line's count.
