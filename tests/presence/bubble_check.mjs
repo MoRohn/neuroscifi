@@ -212,6 +212,25 @@ const idOf = (name) => rows[name].console.id;
     w = B.spoken(w, { turn: 'v2', n: 0, text: 'Y too.', utterance: 'u2' });
     eq([B.view(w).turn.you.text, B.view(w).turn.reply.text], ['And also Y?', 'Y too.'], 'the newer words get their own reply');
     eq(B.view(w).earlier.map((e) => [e.question, e.reply, e.taskId, e.severe]), kept, 'and the older ones keep theirs');
+    // a finished research told later answers no words (utterance: null)
+    let r = B.heard(B.start(), { utterance: 'u1', text: 'Research X', final: true });
+    r = B.spoken(r, { turn: 'v1', n: 0, text: 'Researching.', task: 'A', utterance: 'u1' });
+    r = B.heard(r, { utterance: 'u2', text: 'What time is it?', final: true });
+    r = B.spoken(r, { turn: 'v2', n: 0, text: 'X is 42.', task: 'A', utterance: null });
+    r = B.answer(r, { taskId: 'A', facts: facts('severe') });
+    ok(B.view(r).turn.you === null && B.view(r).turn.reply.text === 'X is 42.', 'a result told later: a turn of its own');
+    eq(B.view(r).earlier.map((e) => [e.question, e.reply, e.severe]), [['What time is it?', '', []], ['Research X', 'Researching.', []]],
+      'nothing of it under the newer question');
+    r = B.spoken(r, { turn: 'v3', n: 0, text: 'It is noon.', task: null, utterance: 'u2' });
+    eq([B.view(r).turn.you.text, B.view(r).turn.reply.text, B.view(r).turn.severe], ['What time is it?', 'It is noon.', []], 'the question that waited comes back with its own reply');
+    eq(B.view(r).earlier.map((e) => e.question), ['', 'Research X'], 'once, not twice');
+    let q = B.heard(B.start(), { utterance: 'u2', text: 'and Y', final: false });
+    q = B.spoken(q, { turn: 'v2', n: 0, text: 'Your research on Z finished.', task: 'Z', utterance: null });
+    q = B.heard(q, { utterance: 'u2', text: 'and Y please', final: false });
+    eq([B.view(q).turn.you.text, B.view(q).turn.reply], ['and Y please', null], 'told while the person talks: their words never get it');
+    eq(B.view(q).earlier.map((e) => [e.question, e.reply]), [['', 'Your research on Z finished.']], 'it is kept on its own');
+    const card = B.answer(B.start(), { taskId: 'B', facts: facts('brief') });
+    eq(B.view(B.spoken(card, { turn: 'v5', n: 0, text: 'A is done.', task: 'A', utterance: null })).turn.taskId, 'A', 'never joined to another task\'s answer');
     let p = B.heard(B.start(), { utterance: 'u3', text: 'so', final: false });
     p = B.spoken(p, { turn: 'v3', n: 0, text: 'Done.' });
     eq([B.view(p).turn.you, B.view(p).turn.reply.text], [null, 'Done.'], 'a reply to nobody known: never under words still being said');

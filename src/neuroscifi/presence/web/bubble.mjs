@@ -32,6 +32,8 @@
 //   ask.spoken({ turn, n, text, task })     `task` (optional): the reply's task id; its voice turn learns it (bind).
 //   ask.spoken({ ..., utterance })          `utterance` (optional): the words the reply answers; the sentence goes
 //                                           to the turn of THAT utterance, current or earlier, never under newer words.
+//                                           null: it answers no words (a finished research told later): a turn of its
+//                                           own, or its own task's, never joined to words of the person.
 //   ask.bind({ utterance, turn, taskId })   a spoken or dictated turn learns its task: the turn (current or earlier)
 //                                           whose utterance (heard) or voice turn (spoken) is given gets taskId, once.
 //                                           An answer reaches a turn ONLY through its task id: a typed turn's from its
@@ -142,7 +144,7 @@ export function heard(state, event) {
   }
   // the same utterance (or a voice turn not yet given words): its words replaced while provisional; once final, a late
   // word of it changes nothing
-  if (t && !t.typed && (t.utterance === utterance || (t.utterance === null && !t.you))) {
+  if (t && !t.typed && (t.utterance === utterance || (t.utterance === null && !t.you && !t.own))) {
     if (t.you && t.you.final) return state;
     return freeze({ ...state, turn: { ...t, utterance, you: { text, final } } });
   }
@@ -173,17 +175,28 @@ function spokenTo(state, event) {
   // no reply of its own yet: a first sentence may still be for it
   const open = (x) => x.voice === null && !x.typed && !(x.spoken || []).some(Boolean);
   const exact = (x) => (voice !== null && x.voice === voice) || (u !== null && x.utterance === u && open(x));
-  // no words to match by: the current turn, unless its words are another utterance's, or still being said
-  const loose = (x) => (x.voice === null && voice === null) || (open(x) && (x.utterance === null || (u === null && (!x.you || x.you.final))));
+  // the voice package says that the reply answers no words (utterance: null): it never joins a turn that has words, nor
+  // another task's answer, and words said later never join it (own)
+  const own = u === null && Object.hasOwn(event, 'utterance');
+  const about = idOf(event.task);
+  const free = (x) => open(x) && x.utterance === null && !x.you && (!x.taskId || x.taskId === about);
+  // not said at all: the current turn, unless its words are still being said
+  const loose = (x) => free(x) || (u === null && !own
+    && ((x.voice === null && voice === null) || (open(x) && (!x.you || x.you.final))));
   const at = t && exact(t) ? -1 : state.earlier.findIndex(exact);
   let next;
-  if (at >= 0) {
+  if (at >= 0 && t && !t.you && open(state.earlier[at]) && state.earlier[at].question) {
+    // the person's latest words waited while a reply to no words was told: their own reply brings them back
+    const e = state.earlier[at];
+    next = moveOn({ ...state, earlier: state.earlier.filter((_, i) => i !== at) },
+      add(turnOf(state.seq + 1, { utterance: e.utterance, you: { text: e.question, final: true }, taskId: e.taskId, response: e.response })));
+  } else if (at >= 0) {
     const earlier = state.earlier.slice();
     const e = add(earlier[at]);
     earlier[at] = { ...e, reply: e.spoken.filter(Boolean).join(' ') };
     next = freeze({ ...state, earlier });
   } else if (t && (exact(t) || loose(t))) next = freeze({ ...state, turn: add(t) });
-  else next = moveOn(state, add(turnOf(state.seq + 1, {})));
+  else next = moveOn(state, add(turnOf(state.seq + 1, { own })));
   // the reply's task, when the voice package gives it: the voice turn learns it (bind)
   const task = idOf(event && event.task);
   return task && voice !== null ? bindTo(next, { turn: voice, taskId: task }) : next;
