@@ -587,7 +587,11 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
     candidates: [{ id: 'run-2', objective: 'q3' }, { id: 'x', objective: 'q4' }] }, true), true, 'the continuation is offered');
   const before = k.line(), picks = () => all(k.doc.body).filter((x) => x.getAttribute('data-action') === 'choose' && x.getAttribute('data-task') === 'x').length;
   eq([before.includes('Which one do you mean?'), picks(), k.box.focused()], [true, 1, null], 'its line is not drawn');
+  // the list says it ended before any poll read it: it is asked for (a few times at most), until its answer is here
+  const ended = [{ id: 'run-2', status: 'completed', objective: 'q3' }, { id: 'other', status: 'completed', objective: 'q4' }];
+  eq([k.box.unanswered([{ id: 'run-2', status: 'reading' }]), k.box.unanswered(ended)], [[], ['run-2']], 'ended unseen: its report is read');
   k.box.follow({ id: 'run-2', status: 'completed', objective: 'q3', report: REPORT });
+  eq(k.box.unanswered(ended), [], 'answered: not read again');
   ok(reply(k) && !reply(k).hidden && reply(k).textContent.length > 0, 'a registered question: its answer reaches the bubble');
   eq([k.line(), picks(), k.box.focused()], [before, 1, null], 'a late answer: the continuation and its candidates stay');
   const u = pocket();

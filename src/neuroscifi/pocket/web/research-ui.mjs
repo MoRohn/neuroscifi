@@ -891,7 +891,9 @@ async function refresh(){
     // the question the ask box follows already ended before any poll read it (a quick finish): read it once, so its
     // line says so and its answer reaches the bubble (the poll reads only tasks that still run)
     const mine=pocketAsk.following(), ended=mine&&tasks.find(t=>t.id===mine&&!active(t));
-    if(ended)call("research_get",{id:mine}).then(d=>{if(g===generation)update(d);}).catch(()=>{});
+    // ... and so does every other question this phone asked whose answer has not reached the bubble
+    for(const id of new Set([...(ended?[mine]:[]),...pocketAsk.unanswered(tasks)]))
+      call("research_get",{id}).then(d=>{if(g===generation)update(d);}).catch(()=>{});
     // the Spark answers: send what waits, unless it said "not now" or this list was asked for before a request failed
     if(!draining&&heldBy!=="spark"&&since===lost())drain();
     // a live region: written only when its words change, so a list refreshed every 10 seconds says them once

@@ -95,6 +95,18 @@ for (const [what, last] of [["too short", { status: "too_short" }], ["noise", { 
   c._event(seg("uB", "provisional", "hm hm", { reading: 2 }));
   eq(heard.map((h) => [h.text, h.final]), [["hm", false], ["", true]], `${what}: the words shown are withdrawn once`);
 }
+// one failed live reading alone: the microphone stays on and the final still comes; the second in a row turns it off
+{
+  const { c, heard } = client([{ status: "provisional", text: "how long", reading: 1 },
+    { status: "provisional_failed", error: "unreachable", failures: 1 }, { status: "final", text: "How long is it?" }]);
+  await chunk(c, "uF"); await chunk(c, "uF");
+  eq(c.micOn, true, "one failed reading: the microphone stays on");
+  await chunk(c, "uF", true);
+  eq(heard.map((h) => [h.text, h.final]), [["how long", false], ["How long is it?", true]], "nothing withdrawn, the final words come");
+  const two = client([{ status: "provisional_failed", error: "unreachable", failures: 2 }]).c;
+  await chunk(two, "uG");
+  eq(two.micOn, false, "two failed readings in a row: recognition is down, the microphone goes off");
+}
 {
   const { c, heard } = client([{ status: "empty" }]);
   await chunk(c, "uC", true);

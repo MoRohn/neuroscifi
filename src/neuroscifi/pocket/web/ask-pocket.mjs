@@ -118,7 +118,7 @@ export function mountPocketAsk(root, ctx) {
   }
   // the tasks this phone sent or continued (or took up again after a reload), and those whose answer the bubble
   // already has: a finished one's report goes to the bubble once, in page memory only
-  const asked = new Set(), answered = new Set();
+  const asked = new Set(), answered = new Set(), reads = new Map(), READS_MAX = 3;
   function answer(task) {
     if (!answerable(task) || !asked.has(task.id) || answered.has(task.id)) return;
     answered.add(task.id);
@@ -276,7 +276,7 @@ export function mountPocketAsk(root, ctx) {
     about = following = shownTask = lastRow = offer = null;
     followed = '';
     // the old pairing's questions, replies and their buttons leave the bubble with it (unpaired, or revoked)
-    asked.clear(); answered.clear();
+    asked.clear(); answered.clear(); reads.clear();
     ask.resetBubble();
     ctx.cleared?.();
     if (resting) rest(); else ask.render(pageModel(''));
@@ -345,6 +345,13 @@ export function mountPocketAsk(root, ctx) {
     // whether the line is free for the one continuation: no focus task, nothing said, no question waiting (V1 P-b)
     idle() { const now = ask.shown(); return !(about || now.thread || now.line || resting); },
     following: () => following,
+    // the questions this phone asked whose finished answer the bubble has not got (research_list rows): one registered
+    // on load, or one beyond the three a poll reads, may end before any poll reads it. Each is read a few times at most
+    unanswered(rows) {
+      return (Array.isArray(rows) ? rows : []).filter((r) => r && ['completed', 'partial'].includes(r.status)
+        && r.cancel_requested !== true && asked.has(r.id) && !answered.has(r.id) && (reads.get(r.id) ?? 0) < READS_MAX)
+        .map((r) => { reads.set(r.id, (reads.get(r.id) ?? 0) + 1); return r.id; });
+    },
     // the page's focus task (LIVING S1): the one this page last sent or opened, or null
     focused: () => about,
     // whether the line says this task's state now (its thread, not a message nor a sentence of the page): the card

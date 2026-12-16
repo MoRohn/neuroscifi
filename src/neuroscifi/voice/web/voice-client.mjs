@@ -19,8 +19,9 @@
 //            consecutive readings agreed on (local agreement: they stay), `text` all of it. The final text replaces
 //            everything (settled = text). An utterance cancelled (mic off), refused or dropped (too short, noise,
 //            recognition failed) that showed words is withdrawn once: text "" and final true.
-//   "spoken" {turn, n, text, at, duration, task}: sentence n of a spoken reply, when its audio starts (at:
-//            performance.now() ms; duration: ms; task: the id of the research task the reply is about, or null).
+//   "spoken" {turn, n, text, at, duration, task, utterance}: sentence n of a spoken reply, when its audio starts (at:
+//            performance.now() ms; duration: ms; task: the id of the research task the reply is about, or null;
+//            utterance: the id of the utterance the reply answers, or null).
 //            None for a sentence stopped before it began.
 
 import { VAD, vadStep } from "./vad.mjs";
@@ -609,7 +610,9 @@ export class VoiceClient extends EventTarget {
           if ((r.status === "final" || r.status === "busy") && r.text) this._heardFinal(utt, r.text);
           else if (r.status !== "duplicate") this._withdraw(utt);   // too short, noise, recognition failed
         } else if (r.text && Number.isInteger(r.reading)) this._heardReading(utt, r.text, r.reading);
-        if ((r.status === "asr_failed" || r.status === "provisional_failed") && this.micOn) await this.micOff(ASR_DOWN);
+        // the final recognition failed, or two readings of live text in a row: never capture for nothing. One failed
+        // reading alone changes nothing: the next reading and the final recognition still come
+        if ((r.status === "asr_failed" || (r.status === "provisional_failed" && !(r.failures < 2))) && this.micOn) await this.micOff(ASR_DOWN);
       } catch (err) {
         this._withdraw(utt);   // refused: this utterance goes no further
         this.emit("notice", `Audio not accepted: ${err.message}`);
@@ -763,7 +766,8 @@ export class VoiceClient extends EventTarget {
       // "spoken" when this sentence's audio starts; stopSpeaking() cancels it for a sentence not begun
       const startsAt = performance.now() + Math.max(0, (at - ctx.currentTime) * 1000);
       const spoken = { turn: turn.id, n, text: typeof said[n] === "string" ? said[n] : "", at: startsAt,
-                       duration: Math.round(buf.duration * 1000), task: typeof task === "string" && task ? task : null };
+                       duration: Math.round(buf.duration * 1000), task: typeof task === "string" && task ? task : null,
+                       utterance: (rec && rec.responding_to) || null };
       const timer = setTimeout(() => {
         pb.timers.delete(timer);
         if (this.playback === pb) this.emit("spoken", spoken);

@@ -193,6 +193,29 @@ const idOf = (name) => rows[name].console.id;
   s = B.answer(s, { taskId: 'task-2', facts: facts('severe') });
   eq([B.view(s).turn.taskId, B.view(s).turn.you, B.view(s).turn.reply.text], ['task-2', null, replyText('severe')], 'another task\'s answer with nothing waiting: a turn of its own');
   eq(B.view(s).earlier.map((e) => [e.question, e.taskId, e.reply]), [['Q?', 'task-1', replyText('brief')]], 'the answered voice turn is kept with its own answer');
+  // the person goes on talking before the reply's first sentence starts: the reply, its task, its answer and its
+  // serious cautions stay with the words they answer, never under the newer ones
+  {
+    let w = B.heard(B.start(), { utterance: 'u1', text: 'What is X?', final: true });
+    w = B.heard(w, { utterance: 'u2', text: 'and also', final: false });
+    w = B.spoken(w, { turn: 'v1', n: 0, text: 'X is a thing.', task: 'A', utterance: 'u1' });
+    w = B.spoken(w, { turn: 'v1', n: 1, text: 'It is old.', task: 'A', utterance: 'u1' });
+    w = B.answer(w, { taskId: 'A', facts: facts('severe') });
+    eq([B.view(w).turn.you, B.view(w).turn.reply, B.view(w).turn.taskId, B.view(w).turn.severe],
+      [{ text: 'and also', provisional: true }, null, null, []], 'the newer words get nothing of the older reply');
+    const kept = [['What is X?', 'X is a thing. It is old.', 'A', sev('severe')]];
+    eq(B.view(w).earlier.map((e) => [e.question, e.reply, e.taskId, e.severe]), kept, 'the older words keep their reply and cautions');
+    const gone = B.heard(w, { utterance: 'u2', text: '', final: true });        // it was only noise
+    eq([B.view(gone).turn.you.text, B.view(gone).turn.reply.text, B.view(gone).turn.taskId, B.view(gone).turn.severe],
+      ['What is X?', 'X is a thing. It is old.', 'A', sev('severe')], 'the newer words withdrawn: the turn is back with what arrived meanwhile');
+    w = B.heard(w, { utterance: 'u2', text: 'And also Y?', final: true });
+    w = B.spoken(w, { turn: 'v2', n: 0, text: 'Y too.', utterance: 'u2' });
+    eq([B.view(w).turn.you.text, B.view(w).turn.reply.text], ['And also Y?', 'Y too.'], 'the newer words get their own reply');
+    eq(B.view(w).earlier.map((e) => [e.question, e.reply, e.taskId, e.severe]), kept, 'and the older ones keep theirs');
+    let p = B.heard(B.start(), { utterance: 'u3', text: 'so', final: false });
+    p = B.spoken(p, { turn: 'v3', n: 0, text: 'Done.' });
+    eq([B.view(p).turn.you, B.view(p).turn.reply.text], [null, 'Done.'], 'a reply to nobody known: never under words still being said');
+  }
   // a spoken turn binds by its voice turn too
   let v = B.spoken(B.start(), { turn: 'v9', n: 0, text: 'Here is what I found.' });
   v = B.bind(v, { turn: 'v9', taskId: 'tv' });

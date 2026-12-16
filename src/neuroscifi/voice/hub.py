@@ -887,7 +887,7 @@ class VoiceHub:
                 # heard: the newest reading's {text, reading}; failed: the code of a reading that failed
                 u = s.utterances[utterance] = {"pcm": bytearray(), "seq": -1, "started": started_at or now,
                                                "read_at": 0, "reading": False, "n": 0, "heard": None,
-                                               "failed": None}
+                                               "failed": None, "failures": 0}
             if seq != u["seq"] + 1:
                 raise Conflict(f"expected chunk {u['seq'] + 1}, got {seq}")
             if len(u["pcm"]) + len(pcm) > MAX_UTTERANCE:
@@ -905,11 +905,12 @@ class VoiceHub:
                 # a new reading clears an earlier one's failure: one failed reading never ends the live text
                 u["reading"], u["read_at"], u["n"], u["failed"] = True, len(buf), u["n"] + 1, None
                 due = u["n"]
-            heard, failed = u["heard"], u["failed"]
+            heard, failed, failures = u["heard"], u["failed"], u["failures"]
         if final:
             return self._final(s, utterance, buf, u["started"])
         if failed:
-            return {"status": "provisional_failed", "error": failed}
+            # `failures`: readings failed in a row (the page turns the microphone off at the second)
+            return {"status": "provisional_failed", "error": failed, "failures": failures}
         if due:
             self._state(s, user_speaking=True)
             threading.Thread(target=self._provisional, args=(s, utterance, u, buf, due), daemon=True,
@@ -932,13 +933,15 @@ class VoiceHub:
             result = self._transcribe(buf)
         except vengines.EngineError as err:
             with s.lock:
-                u["failed"] = err.code
+                u["failed"], u["failures"] = err.code, u["failures"] + 1
         except Exception as err:                     # any other failure ends this reading only, never the next
             with s.lock:
-                u["failed"] = type(err).__name__
+                u["failed"], u["failures"] = type(err).__name__, u["failures"] + 1
         finally:
             with s.lock:
                 u["reading"] = False
+                if result is not None:
+                    u["failures"] = 0
         if result is None:
             return
         now, text = self.clock(), result["text"]

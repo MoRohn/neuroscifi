@@ -97,7 +97,8 @@ def test_a_failed_reading_is_told_on_the_next_chunk(hub):
     hub.audio(s, OWNER, "u0004", 0, False, pcm(0.7))
     wait_for(lambda: not hub.sessions[s].utterances["u0004"]["reading"])
     assert hub.fake.asr.calls == 1
-    assert hub.audio(s, OWNER, "u0004", 1, False, pcm(0.02)) == {"status": "provisional_failed", "error": "unreachable"}
+    assert hub.audio(s, OWNER, "u0004", 1, False, pcm(0.02)) == {"status": "provisional_failed", "error": "unreachable",
+                                                                  "failures": 1}
 
 
 def test_one_failed_reading_does_not_end_the_live_text_and_the_final_still_comes(hub):
@@ -107,12 +108,18 @@ def test_one_failed_reading_does_not_end_the_live_text_and_the_final_still_comes
     hub.fake.asr.fail = "unreachable"
     hub.audio(s, OWNER, "u0005", 0, False, pcm(0.7))
     wait_for(lambda: not hub.sessions[s].utterances["u0005"]["reading"])
+    small = hub.audio(s, OWNER, "u0005", 1, False, pcm(0.02))        # not due yet: told, as the first failure in a row
+    assert small == {"status": "provisional_failed", "error": "unreachable", "failures": 1}
+    hub.audio(s, OWNER, "u0005", 2, False, pcm(0.5))         # due again, and it fails again
+    wait_for(lambda: not hub.sessions[s].utterances["u0005"]["reading"])
+    assert hub.audio(s, OWNER, "u0005", 3, False, pcm(0.02))["failures"] == 2
     hub.fake.asr.fail = None
-    hub.audio(s, OWNER, "u0005", 1, False, pcm(0.5))         # due again: a new reading starts, the failure is cleared
+    hub.audio(s, OWNER, "u0005", 4, False, pcm(0.5))         # due again: a new reading starts, the failure is cleared
     assert hub.sessions[s].utterances["u0005"]["failed"] is None
     shown = wait_for(lambda: events(hub, s, kind="transcript", wait=0))
     assert [e["segment"]["status"] for e in shown] == ["provisional"]
-    final = hub.audio(s, OWNER, "u0005", 2, True, pcm(0.3))
+    assert hub.sessions[s].utterances["u0005"]["failures"] == 0       # a reading that worked starts the count again
+    final = hub.audio(s, OWNER, "u0005", 5, True, pcm(0.3))
     assert final["status"] == "final"
 
 
