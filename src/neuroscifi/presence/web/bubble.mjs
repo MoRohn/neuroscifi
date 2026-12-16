@@ -61,7 +61,7 @@
 //
 // Pure: frozen state in, frozen state out; no DOM, no clock, no network. Unknown input changes nothing.
 import { compose, DISCLOSURES } from './answer-model.mjs';
-import { cautionWords } from './answer-frame.mjs';
+import { cautionLines } from './answer-frame.mjs';
 
 export const EARLIER_MAX = 10;
 export const WORDS = Object.freeze({
@@ -110,7 +110,7 @@ export function replyOf(turn) {
   const key = Object.hasOwn(REASONS, r.rule) && r.rule !== 'unknown' ? r.rule : 'unknown';
   return { text: REASONS[key], tone: WARN.has(key) ? 'warn' : 'normal', voice: false, rule: r.rule };
 }
-const severeOf = (r) => (r ? r.cautions.filter((c) => c.neverFolded).flatMap(cautionWords) : []);
+const severeOf = (r) => (r ? cautionLines(r.cautions.filter((c) => c.neverFolded)).map((l) => l.text) : []);
 // a turn as an earlier entry: only final or sent words are a question (provisional ones never are); nothing to keep: null
 function entryOf(t) {
   if (!t) return null;
@@ -318,7 +318,7 @@ export function view(state) {
   const t = state && state.turn;
   const reply = replyOf(t);
   const r = t ? t.response : null;
-  const severe = r ? r.cautions.filter((c) => c.neverFolded).flatMap(cautionWords) : [];
+  const severe = severeOf(r);
   const turn = t && (t.you || reply || severe.length) ? { seq: t.seq, taskId: t.taskId,
     you: t.you && t.you.text ? { text: t.you.text, provisional: !t.you.final } : null, reply, severe, response: r, talk: t.talk ? t.talk.said : null } : null;
   const earlier = state ? state.earlier.map(({ response: _r, utterance: _u, voice: _v, spoken: _s, talk, ...e }) => (talk ? { ...e, talk: true } : e)) : [];

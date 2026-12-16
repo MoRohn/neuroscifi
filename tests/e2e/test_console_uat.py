@@ -442,8 +442,8 @@ def test_web_turned_off_elsewhere_and_writes_paused(uat, new_page):
     page.locator("#askBtn").click()                 # what the owner can then do: the same question is accepted
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     # U-07: 507 refreshes the header and says what to do
+    expect(page.locator("#writes")).to_have_text("allowed")
     limit_rows(uat.path, 0)   # writes paused: an empty journal is already full
-    expect(page.locator("#writes")).to_have_text("allowed")   # limit 0: even an empty journal is full
     page.locator("#askObjective").fill("How deep is Lake Orrin in summer?")
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Writes are paused by regulation (")

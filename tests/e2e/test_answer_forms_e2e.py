@@ -73,7 +73,11 @@ def check_form(page, frame, name, form, surface):
         expect(sides.nth(1).locator(".answersites li")).to_have_count(1)         # one site for its two pages
         expect(sides.nth(1).locator(".answersites li a")).to_have_count(2)
         expect(sides.nth(0).locator(".answersites li")).to_contain_text("published 2026-11-09")
-        expect(frame.locator("#answerCautions li", has_text="Some sources contradict others.")).to_be_visible()
+        joined = frame.locator("#answerCautions li[data-answer-caution~='contradictions']")   # one sentence (ADR-151)
+        expect(joined).to_have_text(["Sources contradict the claim that was checked, disagree about part of this answer and "
+                                     "contradict a statement in it."])
+        expect(joined).to_have_attribute("data-answer-caution", "contested claim-disputed contradictions verdict-disputed")
+        expect(joined).to_be_visible()
     if form == "outcome":
         block = want["blocks"][0]
         expect(frame.locator(".answerchecked")).to_have_text(block["checked"] + block["notChecked"])

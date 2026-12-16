@@ -7,6 +7,7 @@ frame cannot draw shown exactly as today. Pocket's half is in the same file, bel
 from contextlib import closing
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 import sys
 import time
@@ -31,6 +32,8 @@ REPORTS = F.all_reports()
 SEVERE = {"contested": "Sources disagree about part of this answer.", "contradictions": "Some sources contradict others.",
           "conflicting": "Credible sources conflict, and neither side clearly outweighs the other.",
           "not-live": "Read from the cache, not checked live now."}
+CONFLICT = ("Sources disagree about part of this answer; credible sources conflict, and neither side clearly outweighs "
+            "the other.")
 SAVED = ("From a saved copy last checked on "
          f"{datetime.fromtimestamp(REPORTS['memory'][0]['sources'][0]['retrieved_at'], timezone.utc):%Y-%m-%d}, not checked now.")
 
@@ -112,8 +115,11 @@ def severe_words(page, name, surface):
         if page.locator("#answerFrame").get_by_text(words, exact=True).count():
             expect(page.locator("#answerCautions li.severe", has_text=words)).to_be_visible()
     if name == "severe":
-        for key in ("contested", "contradictions", "conflicting"):
-            expect(page.locator("#answerCautions li.severe", has_text=SEVERE[key])).to_be_visible()
+        # the three conflict cautions are one sentence that keeps each fact (ADR-151), said first and once
+        joined = page.locator("#answerCautions li.severe", has_text=re.compile("disagree|conflict|contradict"))
+        expect(joined).to_have_text([CONFLICT])
+        expect(joined).to_have_attribute("data-answer-caution", "contested contradictions conflicting")
+        expect(joined).to_be_visible()
     if name == "memory":       # said once, by the trust line: a saved copy, its date, not checked now
         expect(page.locator("#answerTrust")).to_have_text(SAVED)
         expect(page.locator("#answerFrame").get_by_text(SEVERE["not-live"])).to_have_count(0)

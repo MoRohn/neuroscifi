@@ -42,6 +42,8 @@ SHELL = [
     ("neuroscifi-pocket-shell-62", "4ce5dcb6a9554bc502e90d9b8b753743c1cf3aeaa3d283b5d877392c8f0b3593"),   # who drives this research stays reachable beside its open report
     ("neuroscifi-pocket-shell-63", "98d577c5cdb966cac432dbc50928435b2ddc0fd01b9ccdd8d9b4accfe4d82125"),   # the bubble's fold slides in, its buttons full size from the first frame
     ("neuroscifi-pocket-shell-64", "0448a62ea0353949f7cf9d1540cb9003a57928aebc6465099030c12262e011a7"),   # RELATIONAL (talk-card.mjs, a conversation reply in the bubble; ADR-150)
+    ("neuroscifi-pocket-shell-65", "742e46170b45fccb5bbd705d6586963810c7c49ebb26bd544005fa1c574ea924"),   # the conflict cautions in one sentence (ADR-151)
+    ("neuroscifi-pocket-shell-66", "a6d2a26287693e2b049ef6a2133495218c82ae82ba7d276c447b297c845bb78e"),   # the form follows the conversation: five modules more (ADR-152)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
@@ -81,7 +83,7 @@ def test_the_history_is_ordered_and_its_digests_distinct():
 
 def test_every_shell_path_is_a_file_of_the_product():
     _, paths = cache_and_shell(SW.read_text())
-    assert len(paths) == len(set(paths)) == 61, paths
+    assert len(paths) == len(set(paths)) == 66, paths
     assert [p for p in paths if not source(p).is_file()] == []
     assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
 
