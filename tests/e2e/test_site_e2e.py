@@ -414,7 +414,7 @@ def test_site_follow_one_decision_plays_by_itself_and_rests_on_your_decision(new
     for selector in STEP_BUTTONS:
         expect(page.locator(selector)).to_have_count(0)
     expect(page.locator("#work .replay-label")).to_be_visible()
-    expect(page.locator("#work .replay-label")).to_have_text("Recorded replay (simulated: stand-in model)")
+    expect(page.locator("#work .replay-label")).to_have_text("Recorded example")
     page.wait_for_function("() => window.__walk.work.playing")        # in view: it plays, nobody pressed anything
     page.wait_for_function("() => window.__walk.work.at >= 2", timeout=6_000)
     expect(page.locator("#work-steps li[aria-current='step']")).to_have_count(1)

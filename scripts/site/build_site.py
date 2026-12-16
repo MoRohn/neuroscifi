@@ -101,7 +101,8 @@ ZIP_EPOCH = (1980, 1, 1)          # the zips' date before a build is qualified: 
 # The walkthrough's recordings: one research run's Presence readings and the two journeys of tests/site_replays.py
 SEQUENCES = ROOT / "tests" / "presence" / "fixtures" / "sequences.json"
 REPLAY_DIR = ROOT / "docs" / "release" / "evidence" / "site" / "replays"
-REPLAY_LABEL = "Recorded replay (simulated: stand-in model)"
+REPLAY_LABEL = "Recorded replay (simulated: stand-in model)"     # in the recordings themselves (JSON)
+PAGE_LABEL = "Recorded example"                                     # on the page; its How it works says the model was scripted
 IMPORT = re.compile(r"""^\s*(?:import|export)\s[^;]*?\sfrom\s+['"](\./[^'"]+)['"]""", re.M)
 
 
@@ -366,7 +367,7 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
     accepted, arrives = a["accepted"]["what_changed"], a["arrives"]["what_changed"]
     source = arrives["source"]["value"]
     remained = [f"{held[k]['statement']} (project {held[k]['project']})" for k in a["accepted"]["remained"]]
-    text_a = (f'<p class="replay-label">{REPLAY_LABEL}</p><dl class="change-dl">'
+    text_a = (f'<p class="replay-label">{PAGE_LABEL}</p><dl class="change-dl">'
               f"<dt>Before</dt><dd><del>{html.escape(accepted['prior_conclusion']['value']['statement'])}</del></dd>"
               f"<dt>Now</dt><dd><ins>{html.escape(accepted['current_recommendation']['value']['statement'])}</ins></dd>"
               f"<dt>What remained</dt><dd><ul>{_items(remained)}</ul></dd>"
@@ -378,7 +379,7 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
 
     def said(state: dict) -> str:
         return state["task"]["result"]["answer"][0]["text"]
-    text_b = (f'<p class="replay-label">{REPLAY_LABEL}</p><dl class="change-dl">'
+    text_b = (f'<p class="replay-label">{PAGE_LABEL}</p><dl class="change-dl">'
               f"<dt>With the permission</dt><dd>{html.escape(said(b['permitted']))} The folder held "
               f"{html.escape(', '.join(b['permitted']['files_before']))}; afterwards "
               f"{html.escape(', '.join(b['permitted']['files_after']))}.<ul>"
@@ -390,7 +391,7 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
     gone = [f for f in done["files_before"] if f not in done["files_after"]]
     added = [f for f in done["files_after"] if f not in done["files_before"]]
     replaced = (gone[0], added[0]) if len(gone) == 1 and len(added) == 1 else None
-    label = f'<p class="replay-label">{REPLAY_LABEL}</p>'
+    label = f'<p class="replay-label">{PAGE_LABEL}</p>'
     asked = (f'<p class="board-ask"><span class="board-k">Asked in the console</span> '
              f'{html.escape(done["task"]["objective"])}</p>')
     action = ('<figure class="seq-frame"><div class="frame frame-rec">'

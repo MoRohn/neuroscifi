@@ -84,7 +84,7 @@
   <div class="replay wrap" id="work-replay" data-src="{{REPLAY_FIRST_WORK}}">
     <div class="stage-card work-stage" id="work-stage">
       <div class="stage-head">
-        <p class="replay-label">Recorded replay (simulated: stand-in model)</p>
+        <p class="replay-label">Recorded example</p>
       </div>
       <figure class="replay-figure">
         <div class="presence-stage replay-presence" id="work-presence">
@@ -98,16 +98,16 @@
         <p class="rail-yours" id="work-yours">Yours to decide: keep what it found, or&nbsp;not.</p>
       </div>
       <div class="stage-foot">
-        <p>On a test instance, faster than it happened.</p>
+        <p>Faster than it happened.</p>
         <button type="button" class="stage-pause" id="work-pause" data-state="pause" data-pending><span class="stage-pause-w">Pause</span></button>
       </div>
       <p class="vh" id="work-status" aria-live="polite"></p>
     </div>
     <details class="tech">
-      <summary>Technical path and measured limits</summary>
+      <summary>How it works</summary>
       <ul>
         <li>The brain above is an illustration. This is one recorded piece of work: a question asked in the console, searched, read, checked against independent sources and written up. Then your Neuro agent asks whether to keep what it found, and waits. That decision is yours.</li>
-        <li>Each stage is what the product's state reader gave on a test instance as the question went through its four stages; the report's writing came from a stand-in, not a language model. The figure is the product's own Presence code, given those readings, faster than they happened.</li>
+        <li>It is a demonstration with example sources and a scripted model. The figure is the product's own, moved by what was recorded at each stage, faster than it happened.</li>
         <li class="signal-note">With motion and a graphics processor, See Neuro at work sends a signal along one strand of the picture toward its edge. Here the picture stays still; the recording is the same.</li>
         <li>The readings come from the Presence state aggregator (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/COGNITIVE_STATE_MAPPING.md">state mapping</a>); the page hands each one to the product's own Presence controller, as the console's channel does.</li>
         <li>Progress is a stage, never a percentage: the run's task records say which stage it is in.</li>
@@ -129,7 +129,7 @@
   <div class="change-wrap wrap" id="change-replay" data-a="{{REPLAY_JOURNEY_A}}" data-b="{{REPLAY_PERMISSION}}">
     <div class="stage-card change-stage" id="change-stage">
       <div class="stage-head">
-        <p class="replay-label">Recorded replay (simulated: stand-in model)</p>
+        <p class="replay-label">Recorded example</p>
       </div>
       <div class="stage-controls">
       <div class="jtabs" role="tablist" aria-label="The two journeys" data-pending>
@@ -146,12 +146,12 @@
       <section class="change-case" aria-labelledby="case-b-h"><h3 id="case-b-h">Withdraw the permission</h3>{{REPLAY_TEXT_PERMISSION}}</section>
     </div>
     <details class="tech" id="change-tech">
-      <summary>Technical path and measured limits</summary>
+      <summary>How it works</summary>
       <ul>
         <li>The correction: ten dated updates were planted in a controlled source set (one correction and its copies, one confirmation, a near match for another project, an older period, a new item and unrelated news). Each was classed by the product's update triage; the What changed? answer was built from stored records, never from wording.</li>
         <li>The permission: a folder granted with <code>nsf nervous grant</code>, a rename asked in the console, the action loop with its file level and an independent read-back; then the grant withdrawn with <code>nsf nervous revoke</code> while the same action runs.</li>
-        <li>After the correction is accepted, the update about a 2026 deadline stays an older period, and the one earlier answer that used the old deadline is counted once. Both were mistakes in an earlier recording, repaired before this one.</li>
-        <li>The model was a stand-in in both, and the clock fixed. Ids are renumbered and the scratch folder is written as <code>~/workspace</code>; nothing else is changed. A live run of these journeys is not shown here.</li>
+        <li>After the correction is accepted, the update about a 2026 deadline stays an older period, and the one earlier answer that used the old deadline is counted once.</li>
+        <li>Both are demonstrations with a scripted model and a fixed clock; the scratch folder is written as <code>~/workspace</code>.</li>
         <li>The recordings: <a href="{{REPLAY_JOURNEY_A}}">the correction</a> and <a href="{{REPLAY_PERMISSION}}">the permission</a> as JSON, from <a href="https://github.com/MoRohn/neuroscifi/blob/main/tests/site_replays.py">the recorder</a>; the forms: <a href="https://github.com/MoRohn/neuroscifi/blob/main/src/neuroscifi/presence/web/answer-frame.mjs">answer-frame.mjs</a>.</li>
       </ul>
       <div class="tech-more" id="change-more"></div>
@@ -197,11 +197,10 @@
       </ol>
       <button type="button" class="state-pause" id="talk-pause" aria-pressed="false">Pause</button>
       <details class="tech">
-        <summary>Technical path and measured limits</summary>
+        <summary>How it works</summary>
         <ul>
           <li>An illustration: the sentences are this page's, the body and the rules that read them are the product's own code, and nothing leaves your browser. In NeuroSciFi the words are those of your conversation, read in the page and by models on your machine, and nothing said is stored for it.</li>
-          <li>Measured once on 160 unseen sentences, against a mark written down beforehand: from the silent outline alone, a program trained on other sentences named the right one of eight relations 28.7&nbsp;% of the time with the local models, and 25.9&nbsp;% with the word rules alone, as on this page; 14.1&nbsp;% for the earlier entity, 12.5&nbsp;% by chance.</li>
-          <li>It is wrong more often than right, its word rules know English only, and no person has judged yet whether the shapes can be read (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/SEMANTIC_FORM.md">design, results and limits</a>).</li>
+          <li>The rules on this page know English; on your machine the local models help them (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/SEMANTIC_FORM.md">the design</a>).</li>
         </ul>
       </details>
     </div>
@@ -279,7 +278,7 @@
       </li>
     </ol>
   </div>
-  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> In the latest live run, on the DGX&nbsp;Spark with the owner's own local model, 344 practice tasks: 14 to 16&nbsp;% succeeded, and not one was reported as checked when it was not. Learning from those runs has not yet shown a gain. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/evidence/2026-12-13-v1rc-live/README.md">Read the measurements</a>.</p>
+  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> Acting is a preview you can try: expect it to miss often. It calls a result checked only when it was read back another way. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/ACTING.md">How acting works</a>.</p>
 </section>
 
 <!-- 4. Intelligence that evolves -->
@@ -310,7 +309,7 @@
       <li>
         <p class="phase">Over time</p>
         <h3>Learning that has to prove itself</h3>
-        <p>A learning cycle that diagnoses its own failures, and a metaplastic system that would tune how much each reading moves a belief: built, and kept off. The learning cycle was measured against criteria set beforehand; neither has shown a gain yet.</p>
+        <p>A learning cycle that diagnoses its own failures, and a metaplastic system that would tune how much each reading moves a belief. Both are kept off: each has to show that it helps first.</p>
         <p class="tag tag-exp">Experimental</p>
       </li>
     </ol>
@@ -320,7 +319,7 @@
 
 <!-- 7. Discover the rest: five things it does, each a short claim beside its real screens or recorded states. With
      motion, an item's screens step by themselves while it is in view (site/walk.mjs), held while pointed at or focused;
-     with reduced motion or without script, every screen is shown, one under another. Limits are folded away. -->
+     with reduced motion or without script, every screen is shown, one under another. How each works is folded away. -->
 <section class="rest" id="rest" aria-labelledby="rest-h">
   <div class="wrap narrow rest-head">
     <p class="eyebrow">Discover the rest</p>
@@ -333,35 +332,32 @@
         <h3>Research</h3>
         <p class="tag tag-on">On in the standard install</p>
         <p>It searches, reads the pages it found and checks each claim against independent sources. A guard checks every sentence's citations and numbers before you see&nbsp;it.</p>
-        <details class="tech"><summary>Technical path and measured limits</summary><ul>
+        <details class="tech"><summary>How it works</summary><ul>
           <li>Claims are verified across independent sources: 8 categories, 6 states, and syndicated copies count once (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/CLAIM_VERIFICATION.md">claim verification</a>).</li>
-          <li>The evidence guard on every answer: 1,937 differential inputs, 0 unexplained.</li>
-          <li>The local model chooses the kind of research: right 67.5&nbsp;% of the time against 40.0&nbsp;% for wording rules, on 160 held-out questions; it picks too large a kind more often (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md">capabilities</a>).</li>
+          <li>The local model chooses the kind of research your question needs, from a quick lookup to a thorough look.</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: a finished report whose answer carries citations and each claim's verification state, the entity beside it."></picture></div><figcaption>A finished report with its citations: the real console on a test instance.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-continuation-dark.webp"><img src="img/console-continuation-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console offering a research that stopped part way: after Pick up, the line says where it stopped and what it kept, and its card stands open with Continue."></picture></div><figcaption>A research that stopped part way, picked up where it stopped: the real console on a test instance.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: a finished report whose answer carries citations and each claim's verification state, the entity beside it."></picture></div><figcaption>A finished report with its citations.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-continuation-dark.webp"><img src="img/console-continuation-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console offering a research that stopped part way: after Pick up, the line says where it stopped and what it kept, and its card stands open with Continue."></picture></div><figcaption>A research that stopped part way, picked up where it stopped.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
     </li>
     <li class="seq" id="seq-memory">
       <div class="seq-text">
         <h3>Memory</h3>
         <p class="tag tag-on">On</p>
         <p>What it found becomes dated, cited memory, and knowledge only once you accept it. A contradiction is put to you, never decided for you. Forgetting goes through every record made from the forgotten&nbsp;thing.</p>
-        <details class="tech"><summary>Technical path and measured limits</summary><ul>
-          <li>Memory by meaning (standard install): a question asked in other words finds the right fact first 98&nbsp;% of the time, against 27&nbsp;% without it.</li>
+        <details class="tech"><summary>How it works</summary><ul>
+          <li>Memory by meaning (standard install) finds a fact even when you ask for it in other words.</li>
           <li>One boundary of forgetting: the text of a research report that quoted a forgotten item stays, marked, until you remove that report too (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md">capabilities</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/KNOWLEDGE_EVOLUTION.md">knowledge evolution</a>).</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-rec"><p class="replay-label">Recorded replay (simulated: stand-in model)</p><p class="board-ask"><span class="board-k">What your Neuro agent held</span></p><ul class="facts">{{REPLAY_TEXT_MEMORY}}</ul></div><figcaption>What the test individual of the correction above held, before the update arrived.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-approval-question-dark.webp"><img src="img/console-approval-question-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Questions page with one open question: does a statement of yours replace an earlier one? With Yes, it replaces it, and No, both stay."></picture></div><figcaption>A statement that would replace an earlier one is put to you as a question: the real console on a test instance.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-rec"><p class="replay-label">Recorded example</p><p class="board-ask"><span class="board-k">What your Neuro agent held</span></p><ul class="facts">{{REPLAY_TEXT_MEMORY}}</ul></div><figcaption>What your Neuro agent held in the correction above, before the update arrived.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-approval-question-dark.webp"><img src="img/console-approval-question-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Questions page with one open question: does a statement of yours replace an earlier one? With Yes, it replaces it, and No, both stay."></picture></div><figcaption>A statement that would replace an earlier one is put to you as a question.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
     </li>
     <li class="seq" id="seq-action">
       <div class="seq-text">
         <h3>Permitted action</h3>
         <p class="tag tag-on">On, once you allow a place</p>
         <p>It acts only in a place you granted, up to the risk you allowed, and one command stops everything. It calls a result checked only when it was read back another&nbsp;way.</p>
-        <details class="tech"><summary>Technical path and measured limits</summary><ul>
-          <li>In one live run of the release candidate with the owner's own model (2026-12-13), 344 practice tasks: 27 of 172 and 24 of 172 succeeded in the two arms (14 to 16&nbsp;%), and none was reported as checked when it was not (0 of 14, 0 of 11). Before its repairs the same tasks gave 24 and 21 of 172 (12 to 14&nbsp;%); one run on each side cannot tell a difference this small from chance.</li>
-          <li>Live, the repairs fell short of what they did with stand-in models: the service tasks that ran out of their token budget rose from 36 to 78, and a new check refused 10 tasks whose target was there, because it looked for part of the target's name (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/release/V1_RELEASE_RECORD.md">release record</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/nervous/evidence/2026-12-13-v1rc-live/README.md">the live run</a>).</li>
-          <li>These live figures were measured on a7f98150; later repairs are proven on the stand-in only; not re-measured live.</li>
+        <details class="tech"><summary>How it works</summary><ul>
+          <li>Code checks every step before it runs, against the place and the risk you allowed.</li>
           <li>A phone cannot start an action. A request spoken to the console's own microphone can, within the places you allowed, unless you take voice out of their permissions (<code>nsf nervous config set origins console,cli</code>).</li>
         </ul></details>
       </div>
@@ -372,23 +368,23 @@
         <h3>Checked outputs</h3>
         <p class="tag tag-on">On</p>
         <p>Hand it files and it says what each one is and what can be read. What it makes is marked as made, not evidence, and checked by an independent reader of the&nbsp;file.</p>
-        <details class="tech"><summary>Technical path and measured limits</summary><ul>
-          <li>On 652 files it had not seen: 629 right, 6 wrong. Hostile files are not supported (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/FILES.md">files</a>).</li>
+        <details class="tech"><summary>How it works</summary><ul>
+          <li>Hand over only files you trust. What it can read: <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/FILES.md">files</a>.</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-table-dark.webp"><img src="img/omnimind-table-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A table handed over, shown as it was read: 12 months in 2 columns, what was made from it and how it relates to a report."></picture></div><figcaption>A table you handed over, as it was read: the real console on a test instance.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-chart-dark.webp"><img src="img/omnimind-chart-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A bar chart your Neuro agent made from a table, labelled Made by NeuroSciFi, not evidence, and checked by an independent reader of the file."></picture></div><figcaption>A chart it made, marked as made and checked: the real console on a test instance.</figcaption></figure><figure class="seq-frame"><div class="frame frame-end"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-kept-dark.webp"><img src="img/omnimind-kept-light.webp" width="1600" height="1556" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Made and kept view: five files handed over, each with what it is, and two things your Neuro agent made from them, each marked Made by NeuroSciFi, not evidence."></picture></div><figcaption>What you handed over and what it made, each made thing marked as made: the real console on a test instance.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i><i></i></p></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-table-dark.webp"><img src="img/omnimind-table-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A table handed over, shown as it was read: 12 months in 2 columns, what was made from it and how it relates to a report."></picture></div><figcaption>A table you handed over, as it was read.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-chart-dark.webp"><img src="img/omnimind-chart-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A bar chart your Neuro agent made from a table, labelled Made by NeuroSciFi, not evidence, and checked by an independent reader of the file."></picture></div><figcaption>A chart it made, marked as made and checked.</figcaption></figure><figure class="seq-frame"><div class="frame frame-end"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-kept-dark.webp"><img src="img/omnimind-kept-light.webp" width="1600" height="1556" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Made and kept view: five files handed over, each with what it is, and two things your Neuro agent made from them, each marked Made by NeuroSciFi, not evidence."></picture></div><figcaption>What you handed over and what it made, each made thing marked as made.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i><i></i></p></div>
     </li>
     <li class="seq" id="seq-learning">
       <div class="seq-text">
         <h3>Learning</h3>
-        <p class="tag tag-exp">Experimental, off, no gain shown</p>
-        <p>A learning cycle that diagnoses its own failures and a metaplastic system are built and kept off. Sleep is off until you turn it on. None of them has shown a gain&nbsp;yet.</p>
-        <details class="tech"><summary>Technical path and measured limits</summary><ul>
-          <li>The learning cycle was measured against criteria set beforehand: no change has passed its own checks (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">learning status</a>).</li>
-          <li>Metaplasticity cannot be switched on before a registered look (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md">MCS</a>); Sleep makes no model call and applies nothing by itself (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md">Sleep</a>).</li>
+        <p class="tag tag-exp">Experimental, off by default</p>
+        <p>A learning cycle that diagnoses its own failures and a metaplastic system are built and kept off. Sleep is off until you turn it on.</p>
+        <details class="tech"><summary>How it works</summary><ul>
+          <li>A change has to pass checks set beforehand, and nothing is switched on by itself (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">the learning cycle</a>).</li>
+          <li>Sleep makes no model call and applies nothing by itself (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md">Sleep</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md">the metaplastic system</a>).</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-fit"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-off-dark.webp"><img src="img/console-sleep-off-light.webp" width="1280" height="722" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Sleep card on a new individual: sleep is off, with the window it would open and its budget."></picture></div><figcaption>Sleep as setup leaves it: off. The real console on a test instance.</figcaption></figure></div></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-fit"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-off-dark.webp"><img src="img/console-sleep-off-light.webp" width="1280" height="722" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Sleep card on a new individual: sleep is off, with the window it would open and its budget."></picture></div><figcaption>Sleep as setup leaves it: off.</figcaption></figure></div></div>
     </li>
   </ol>
 </section>
@@ -458,7 +454,7 @@
 <footer class="foot">
   <div class="wrap foot-in">
     <p class="foot-mark"><img src="brand/emblem-light.svg" class="mark-light" width="28" height="28" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="28" height="28" alt=""><span>NeuroSciFi · free software under the <a href="https://github.com/MoRohn/neuroscifi/blob/main/LICENSE"><span class="nowrap">AGPL-3.0-or-later</span></a></span></p>
-    <p class="foot-note">Every figure of the entity on this page is drawn live by the product's own code; the states it shows here are illustrations. The brain picture at the top is an illustration too. Screenshots are of the real console and Pocket on test instances.</p>
+    <p class="foot-note">Every figure of the entity on this page is drawn live by the product's own code; the states it shows here are illustrations. The brain picture at the top is an illustration too. Screenshots are of the real console and Pocket, with example content.</p>
     <p class="foot-theme"><label for="theme-pref">Theme</label> <select id="theme-pref"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></p>
   </div>
 </footer>

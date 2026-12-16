@@ -189,9 +189,9 @@ the other, each as before, the change arriving and after, with what changed mark
 beside it) and what remained left in place and quiet; the stage is built from the recordings by `build_site.py`
 (`journeys_html()`), a two-part tab indicator moves between the journeys, and the product's revision and outcome forms
 (`answer-frame.mjs`), the classed updates and the written-out text are in the details; `#rest` shows research, memory,
-permitted action, checked outputs and learning ("Experimental, off, no gain shown"), each a short claim beside its
-real screenshots or recorded states in one frame of one size, stepping by themselves while in view, each with its
-technical path and measured limits folded away; `get/#try` says how to run `nsf check`'s offline example, then your
+permitted action, checked outputs and learning ("Experimental, off by default"), each a short claim beside its
+real screenshots or recorded states in one frame of one size, stepping by themselves while in view, each with
+"How it works" folded away; `get/#try` says how to run `nsf check`'s offline example, then your
 own work.
 
 No part has step buttons (lane s2, the owner's request of 2026-12-14). Each plays by itself once in view
@@ -202,7 +202,8 @@ it shows a recording. With reduced motion nothing advances by itself: `#work` sh
 correction's end (the tab shows the permission's) with the written-out text in view, and `#rest` every screen one under
 another. Without script: the rail as text, the still of Pocket, the written-out journeys and every screen.
 
-Every replay is labelled "Recorded replay (simulated: stand-in model)": the journeys ran on a throwaway individual
+Every replay is labelled "Recorded example" on the page, its "How it works" says the model was scripted, and the
+recording itself says "Recorded replay (simulated: stand-in model)". The journeys ran on a throwaway individual
 with the nervous tests' scripted gateway and a fixed clock, no model server. `build_site.py` serves the recordings as
 `app/replays/<name>.<first 12 hex of sha256>.json` and writes the same content out as text in the page
 (`{{REPLAY_TEXT_*}}`), which is what a visitor without script reads. Nothing of the walkthrough loads at first paint:

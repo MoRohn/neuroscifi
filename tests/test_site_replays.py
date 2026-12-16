@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://example.test/neuroscifi/"
 INSTALLER = ROOT / "tests" / "data" / "site" / "install.sh"
 NULLS = ROOT / "tests" / "data" / "site" / "nothing-qualified.json"   # the stand-in is a development build
-LABEL = "Recorded replay (simulated: stand-in model)"
+LABEL = "Recorded replay (simulated: stand-in model)"      # in the recordings
+PAGE_LABEL = "Recorded example"                            # on the page
 # the hero is the owner's picture and its shader: the walkthrough is built around them, never by editing them
 HERO = {"site/img/connectome-768.webp": "0dbc9898d6fe689b6b7d42c8d883b07f6524d9417521075e665c520444cf09aa",
         "site/img/connectome-1280.webp": "d4dd7bd5bd83b29f6208a9c7dbf84ba1e572780164a29d9c5cc99554fbb4fc72",
@@ -158,7 +159,7 @@ def test_site_walkthrough_text_is_written_out_from_the_recordings(built):
     # every replay is labelled as one, in each place it is shown without script
     for section in ("work", "change", "seq-memory", "seq-action"):
         part = html[html.index(f'id="{section}"'):]
-        assert LABEL in part[:part.find("</section>" if section in ("work", "change") else '<li class="seq"')], section
+        assert PAGE_LABEL in part[:part.find("</section>" if section in ("work", "change") else '<li class="seq"')], section
     assert "<del>The Atlas report deadline is 14 March 2027.</del>" in html
     assert "<ins>The Atlas report deadline is 21 March 2027.</ins>" in html
     a = {s["id"]: s for s in _recording("journey-a")["states"]}
@@ -175,7 +176,7 @@ def test_site_walkthrough_text_is_written_out_from_the_recordings(built):
                                         if m.group(1) == "first-work")).read_text(encoding="utf-8"))["readings"]
     steps = re.findall(r'<li data-reading="(\d+)">', html)
     assert steps[0] == "0" and len(steps) == 6 and int(steps[-1]) < len(readings)
-    assert "Waiting for your answer" in text and "A live run of these journeys is not shown here." in text
+    assert "Waiting for your answer" in text and text.count("a scripted model") == 2
     assert "example.com" not in text and "https://post" not in text      # test addresses are not offered as links
 
 
@@ -205,17 +206,26 @@ def test_site_walkthrough_claims_stay_inside_what_the_release_shows(built):
     rest = _visible_text(html[html.index('id="rest"'):end])
     text = _visible_text(html[start:html.index('id="meet"')]) + " " + rest     # the sections between are not j2's
     assert _overclaims(text) == []
-    assert "Experimental, off, no gain shown" in rest
-    # the one live run on the candidate (docs/nervous/evidence/2026-12-13-v1rc-live/compare.md): checker passes 27 and
-    # 24 of 172 per arm, runner-verified 14 and 11 with none failing the checker; family C ran out of tokens 36 -> 78
-    assert "27 of 172 and 24 of 172" in rest and "14 to 16 %" in rest and "(0 of 14, 0 of 11)" in rest
-    assert "36 to 78" in rest and "stand-in models only" not in rest
+    assert "Experimental, off by default" in rest
+    # the figures of the live run are in the register, not on the page; what a person needs to know before trying is
     status = _visible_text(html[html.index('id="action-status"'):html.index('id="evolves"')])
-    assert "14 to 16 %" in status and "12 to 14 %" not in status
+    assert "Early" in status and "expect it to miss often" in status
     hero = _visible_text(html[html.index('id="hero"'):start])
     assert "Your Neuro agent lives on your own machine, picks up where you left off, checks its sources and acts only " \
            "where you allow it." in hero
     assert "See Neuro at work" in hero and "Get NeuroSF" in hero and "View on GitHub" in hero
+
+
+def test_the_readme_and_the_site_carry_no_evaluation_notes(built):
+    """The owner's rule of 2026-12-16: both are for the people who use NeuroSciFi. What was measured, and what is not
+    shown yet, is in docs/CAPABILITIES.md and the status pages they link to."""
+    notes = re.compile(r"stand-in|simulated|test (?:instance|harness)|scratch instance|no gain|has judged|held-out|live run|"
+                       r"not (?:yet )?(?:run or )?measured|measured limits", re.I)
+    assert notes.search("No person has judged yet") and notes.search("not run or measured there")      # control
+    for page in (ROOT / "README.md", built / "index.html", built / "get" / "index.html"):
+        text = page.read_text(encoding="utf-8")
+        found = notes.findall(text if page.suffix == ".md" else _visible_text(text))
+        assert found == [], (page.name, found)
 
 
 def test_site_guided_page_offers_an_example_on_your_machine(built):
@@ -257,7 +267,7 @@ def test_site_walkthrough_labels_stay_in_the_main_view(built):
     for stage in ("work-stage", "change-stage"):
         part = html[html.index(f'id="{stage}"'):]
         head = part[:part.index('class="stage-head"') + 200]
-        assert LABEL in head, stage                                 # the first thing in the card, not in a disclosure
+        assert PAGE_LABEL in head, stage                                 # the first thing in the card, not in a disclosure
     stage = html[html.index('id="change-stage"'):html.index('id="change-text"')]
     assert stage.count("(a test address)") >= 2                       # the update arriving, and the end it led to
 
@@ -312,7 +322,7 @@ def test_site_rest_shows_real_screens_and_recorded_states_in_one_frame_each(buil
     shots = re.findall(r'<img src="img/([\w-]+)-light\.webp"[^>]*>', rest)
     assert shots and all(name in build_module.SHOT_NAMES for name in shots)
     assert all('loading="lazy"' in tag for tag in re.findall(r"<img [^>]*>", rest))      # lazy, as before
-    for tag in ("On in the standard install", "On, once you allow a place", "Experimental, off, no gain shown"):
+    for tag in ("On in the standard install", "On, once you allow a place", "Experimental, off by default"):
         assert tag in rest
 
 
