@@ -350,8 +350,13 @@ export function mountAsk(root, options = {}) {
   }
 
   function sync() {
-    // the turn's own report open: no fold beside it, unless a question to the person (an approval) needs its details
-    if (readingOwn() && !(shownVm.from === 'task' && shownVm.state === 'awaiting_approval')) {
+    // the turn's own report open: no fold beside it, unless a question to the person (an approval) needs its details, or
+    // the page has a part of its own there (Pocket: who drives this research, its hand-off): then only that part
+    const own = readingOwn() && !(shownVm.from === 'task' && shownVm.state === 'awaiting_approval');
+    const pagePart = Boolean(pageDetails && pageDetails.parentNode === details && pageDetails.childNodes.length);
+    if (own && pagePart) details.setAttribute('data-page-only', ''); else details.removeAttribute('data-page-only');
+    if (own) turnBox.hidden = !pagePart && !B.view(bubble).late.length;   // the icon is in the turn's box
+    if (own && !pagePart) {
       if (toggle.getAttribute('aria-expanded') === 'true') { toggle.setAttribute('aria-expanded', 'false'); details.hidden = true; }
       toggle.hidden = true;
     }

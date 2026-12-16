@@ -49,7 +49,8 @@
 //   ask.resetBubble()                       the bubble emptied and drawn again, its timers ended (unpairing).
 //   ask.reading(taskId | null)              the report the page shows now. The turn's OWN task's report open with
 //                                           its answer there: the bubble does not repeat it (no words, reply, cautions or fold: the report
-//                                           shows them); a running task's row with Cancel, an approval, a question, an
+//                                           shows them; a page's own part, as Pocket's "Who drives this research",
+//                                           stays behind the icon); a running task's row with Cancel, an approval, a question, an
 //                                           error and another task's serious cautions stay. Another task's report
 //                                           open: the turn folded and small (one row and its serious cautions). null,
 //                                           another report or a new question brings the turn back, folded. "Full
