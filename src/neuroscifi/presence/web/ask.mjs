@@ -88,6 +88,7 @@
 import { ACTIONS, LIMITS, TEXT, disclosure, fromDraft, fromSubmit, fromTask } from './ask-state.mjs';
 import * as B from './bubble.mjs';
 import { drawDisclosures } from './answer-frame.mjs';
+import { share, shareDraft } from './shared.mjs';
 
 export const ANNOUNCE_GAP_MS = 1500;
 export const TYPING_MS = 2500;   // no change in the field for this long ends a run of typing (nsf:ask stopped)
@@ -800,6 +801,7 @@ export function mountAsk(root, options = {}) {
   function bubbleChanged(next) {
     if (disposed || next === bubble) return;
     bubble = next;
+    share(bubble);
     drawTurn();
     drawThread(shownVm.thread);
     sync();
@@ -829,6 +831,7 @@ export function mountAsk(root, options = {}) {
   function resetBubble() {
     if (disposed) return;
     bubble = B.start();
+    share(bubble);
     if (before) before = B.start();
     readingId = null;
     turnSeq = 0; saidTurn = ''; saidLate = new Set();
@@ -895,6 +898,7 @@ export function mountAsk(root, options = {}) {
     tell('sent');
     before = bubble;
     bubble = B.sent(bubble, trimmed);              // drawn with the "sending" model below
+    share(bubble);
     clearPrivacy();                               // a new send closes the refusal; its outcome may open a new one
     keptFor = null; cancelling = null; endHold();     // a new question: the last Cancel's hold is over
     lastSaid = '';                                // each attempt is announced, even with the same words as the last
@@ -922,6 +926,7 @@ export function mountAsk(root, options = {}) {
     bubble = outKind[0] === 'accepted' ? B.accepted(bubble, outKind[1]) : vm.accepted ? bubble : B.withdraw(bubble, before);
     before = null;
     if (outcome && outcome.kind === 'talk' && vm.accepted) bubble = B.talked(bubble, { said: vm.quote, turn: outcome.turn });
+    share(bubble);
     if (vm.accepted && field.value === text) field.value = '';
     if (vm.override && row) {
       // own: the field's text (it is marked invalid); else the page's own question, which the field does not hold
@@ -952,6 +957,7 @@ export function mountAsk(root, options = {}) {
   });
   on(field, 'input', () => {
     if (field.value.trim() === '') endRun('stopped'); else typed();
+    shareDraft(field.value);     // for the entity in this page only (shared.mjs); nothing is sent for a draft
     // as console.js clearPrivacy on input: the override and every action of the last outcome go; a task's own actions
     // stay while the thread follows it (LIVING S1: Cancel stays next to the field while the person types)
     clearPrivacy();

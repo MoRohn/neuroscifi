@@ -1405,6 +1405,7 @@
       "api": [
         "GET /api/presence",
         "POST /api/presence/expression",
+        "POST /api/presence/meaning",
         "POST /api/presence/scene"
       ],
       "auth": "owner-loopback",
@@ -6112,7 +6113,8 @@
       ],
       "api": [
         "POST /api/presence",
-        "POST /api/presence/expression"
+        "POST /api/presence/expression",
+        "POST /api/presence/meaning"
       ],
       "auth": "family",
       "privacy": [],

@@ -15,6 +15,7 @@ import { readingOf, eventsBetween, ASK_RECORDS } from './events.mjs';
 import { direct, initialDirection, PLAIN } from './director.mjs';
 import { Performer, eyeLimiter } from './behavior.mjs';
 import { Living } from './living.mjs';
+import { onShared } from './shared.mjs';
 
 // Text entry only: typing into these means the owner is writing (a radio, checkbox or slider change is not typing).
 const TEXT_ENTRY = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type]), '
@@ -69,9 +70,11 @@ export class Presence {
     let store = null;
     try { store = sessionStorage; } catch { /* storage is off: the body starts fresh on every page */ }
     this.living = new Living(this.engine, { name: current() ?? 'neuro', store, ask: channel?.requestExpression ? (...a) => channel.requestExpression(...a) : null,
+      meaning: channel?.requestMeaning ? (body) => channel.requestMeaning(body) : null,
       may: () => this.player.active });   // nothing is asked for a figure nobody sees moving
     this.living.deliberate = true;   // the local model always composes how it moves for a question (no setting)
     this.player.living = this.living;
+    this.unshare = onShared((e) => this.living.hear(e));   // what both sides say, from the conversation bubble, inside this page
     this.views = [this.svg];   // every SVG of this presence on the page (the main figure plus indicators)
     // the behaviour engine (MOTION_ENGINE.md §Behaviour engine): readings -> events (events.mjs) -> the director
     // (director.mjs) -> postures and gestures on the rig (behavior.mjs). The page's clock and timers are passed in.
@@ -448,7 +451,7 @@ export class Presence {
       ['Progress', i.step ? `stage ${i.step.index} of ${i.step.of} (no percentage is known)` : 'not measured'],
       ['Intensity', i.intensity >= 0.6 ? 'high' : i.intensity >= 0.25 ? 'moderate' : 'low'],
       ['Conditions', i.condition.length ? i.condition.join(', ').replaceAll('_', ' ') : 'healthy'],
-      ...(!this.living.on ? [['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]] : (({ expression, moves }) => [['Expression', expression], ['Moved by', moves]])(this.living.account())),
+      ...(!this.living.on ? [['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]] : (({ shape, expression, moves }) => [['Shape', shape], ['Expression', expression], ['Moved by', moves]])(this.living.account())),
       // the motion list: the last gesture by what it does, and the event that caused it (behavior.mjs, events.mjs)
       ['Last gesture', this.played.length
         ? PLAIN[this.played.at(-1).event] ?? 'none yet' : 'none yet']];
@@ -466,6 +469,7 @@ export class Presence {
 
   destroy() {
     this.channel?.stop();
+    this.unshare();
     this.player.stop();
     this.announcer.dispose();
     clearTimeout(this.commitTimer);

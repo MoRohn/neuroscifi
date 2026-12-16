@@ -378,7 +378,9 @@ BEHAVIOUR_FILES = {"events.mjs": "text/javascript; charset=utf-8", "director.mjs
                    "behavior.mjs": "text/javascript; charset=utf-8",
                    # the living body (MORPHOGENESIS.md)
                    **{f"{n}.mjs": "text/javascript; charset=utf-8"
-                      for n in ("morphology", "nerve", "expression", "organism", "living")}}
+                      for n in ("morphology", "nerve", "expression", "organism", "living",
+                                # what the conversation is about, as its form (SEMANTIC_FORM.md)
+                                "discourse", "context", "form", "converse", "shared")}}
 
 
 def test_both_apps_serve_the_composer_files_with_their_types(console, tmp_path):
@@ -427,3 +429,28 @@ def test_pocket_serves_presence_modules_and_not_the_gallery(spark):
         r.read()
         c.close()
         assert r.status == want, route
+
+
+def test_whatever_a_served_module_imports_is_served_too(console, tmp_path):
+    """A module missing from the list of served files stops every page that imports it, and nothing but a browser or
+    this test sees it."""
+    import re
+    (tmp_path / "pocket").mkdir()
+    pocket = Spark(tmp_path / "pocket")
+    web = Path(expression.__file__).with_name("web")
+    try:
+        for port in (console.server_port, pocket.server.server_port):
+            todo, seen = ["presence.mjs", "ask.mjs"], set()
+            while todo:
+                name = todo.pop()
+                if name in seen:
+                    continue
+                seen.add(name)
+                c = HTTPConnection("127.0.0.1", port, timeout=30)
+                c.request("GET", f"/presence/{name}")
+                assert c.getresponse().status == 200, name
+                c.close()
+                todo += re.findall(r"(?:from|import)\s*\(?'\./([\w-]+\.mjs)'", (web / name).read_text())
+            assert {"living.mjs", "converse.mjs", "discourse.mjs", "shared.mjs"} <= seen
+    finally:
+        pocket.close()

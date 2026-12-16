@@ -6,6 +6,7 @@ import { Nerve } from './nerve.mjs';
 import { Organism } from './organism.mjs';
 import { compose, readWording, readingErrors, expressionErrors, signature } from './expression.mjs';
 import { hash } from './morphology.mjs';
+import { Converse } from './converse.mjs';
 
 export const KEEP_KEY = 'nsf.presence.body';
 export const KEEP_MS = 10 * 60 * 1000;
@@ -30,7 +31,8 @@ export function signsOf(scene) {
 export class Living {
   // engine: the motion engine, whose environment, level and gesture rig are this body's reflexes. name: whose body it
   // is (the same name, the same habits). ask(taskId, moment, deliberate) -> promise of the server's reply, or null.
-  constructor(engine, { name = 'neuro', ask = null, store = null, now = () => Date.now(), may = () => true, without = [] } = {}) {
+  constructor(engine, { name = 'neuro', ask = null, store = null, now = () => Date.now(), may = () => true, without = [], meaning = null } = {}) {
+    this.talk = without.includes('meaning') ? null : new Converse({ name, ask: meaning, may });   // what is being talked about, as a form of the body
     Object.assign(this, { engine, ask, store, now, may, without, name });
     this.on = true; this.failures = 0; this.detail = 0; this.cost = 0; this.compact = false;
     this.readings = new Map();     // task id -> { reading, seed } (the last 8)
@@ -43,7 +45,7 @@ export class Living {
   }
   // Also the new start after a fault: what the page last said is said again, so no sign is lost.
   begin() {
-    this.nerve = new Nerve(); this.body = new Organism({ seed: this.name }); this.signs = [];
+    this.nerve = new Nerve(); this.body = new Organism({ seed: this.name }); this.body.form = this.talk?.form ?? null; this.signs = [];
     if (this.last) this.feel(...this.last);
   }
 
@@ -55,13 +57,15 @@ export class Living {
     if (what && this.what && what !== this.what && !intent.subtle) { const d = load - this.load; this.body.start((d < 0 ? -1 : 1) * (0.6 + 0.4 * Math.min(1, Math.abs(d)))); }
     this.what = what; this.load = load;
     const s = signsOf(scene);
-    this.signs = s.slots; this.body.avoid = s.avoid; this.tone = intent?.concept === 'disconnected' ? 'secondary' : 'ink';
+    this.hush = s.hush; this.signs = s.slots; this.body.avoid = s.avoid; this.tone = intent?.concept === 'disconnected' ? 'secondary' : 'ink';
     const id = intent && !intent.unknown ? intent.taskId ?? null : null;
     if (id !== this.lead) { this.lead = id; this.ticket++; this.body.release(); }   // an expression belongs to its task
     this.label = intent?.label ?? null; this.quiet = !!intent?.subtle || intent?.priority === 'background';
     // work nobody is waiting for keeps to its drop (nerve.apart): the body is not given over to it
     this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.hush;
   }
+  // What was just said, by either side (shared.mjs): the words stay in this page.
+  hear(event) { if (this.on) { try { this.talk?.hear(event); } catch { this.talk?.clear(); } } }
   events(list) {
     this.nerve.events(list, { without: this.without });
     if (this.without.includes('expression')) return;
@@ -114,7 +118,7 @@ export class Living {
   remember(task, reading, seed) { this.readings.set(task, { reading, seed }); if (this.readings.size > 8) this.readings.delete(this.readings.keys().next().value); }
   // Long work goes on being expressed: the same reading under what is going on now, leaning away from what was shown.
   again() {
-    const known = this.readings.get(this.lead);
+    const asked = this.readings.get(this.lead), now = this.talk?.ctx.reading(), known = asked && now ? { ...asked, reading: now } : asked;   // what is talked about now, where that is known
     if (known) this.show(compose(known.reading, { dims: this.nerve.goal, seed: known.seed + 7919 * ++this.turn, recent: this.body.past, moment: 'asked' }), known.reading.source, `again|${this.lead}`);
   }
   show(e, source, id) { if (this.body.express(e, { source, id })) { this.since = 0; this.shown = { intention: e.intention, source, operators: signature(e) }; return true; } return false; }
@@ -125,8 +129,11 @@ export class Living {
     if (!this.on) { this.engine.skin = null; return false; }
     const t0 = performance.now();
     try {
+      try { this.talk?.tick(dt, this.nerve.now, { mute: !!this.hush }); } catch { this.talk = null; this.body.form = null; }   // a fault in the meaning costs the meaning, not the body
       this.body.advance(dt, this.nerve, this.engine);
       this.since += dt;
+      // a talk has no task: how the body carries what is said now follows from the same measured meaning
+      if (!this.lead && !this.hush && this.talk?.recent && this.since > PACE.between && this.talk.ctx.reading()) { const r = this.talk.ctx.reading(); this.show(compose(r, { dims: this.nerve.goal, seed: hash(`${this.name} ${this.talk.taken} ${++this.turn}`), recent: this.body.past, moment: this.talk.ctx.change.settle > 0.3 ? 'found' : 'asked' }), r.source, 'talk'); }
       if (this.busy && this.since > PACE.between && !this.body.expressing?.e) this.again();
       else if (this.busy && this.body.expressing && this.body.expressing.t > this.body.expressing.e.tempo.attack + this.body.expressing.e.tempo.hold) this.again();
       const d = this.compact ? DETAIL[2] : DETAIL[this.detail];
@@ -155,7 +162,7 @@ export class Living {
     try { this.store.setItem(KEEP_KEY, JSON.stringify({ at: this.now(), body: s })); } catch { /* not kept */ }
   }
   // The pairing or the session is over: nothing of the body stays in the tab, and nothing more is written.
-  forget() { try { this.store?.removeItem(KEEP_KEY); } catch { /* storage is off */ } this.store = null; }
+  forget() { try { this.store?.removeItem(KEEP_KEY); } catch { /* storage is off */ } this.store = null; this.talk?.clear(); }
   recall() {
     if (!this.store) return false;
     try {
@@ -171,12 +178,17 @@ export class Living {
     const top = Object.entries(this.nerve.goal).filter(([d, v]) => WORD[d] && v > 0.15).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const from = { model: 'composed by the local model', meaning: 'from the meaning of the question', words: 'from the meaning of its words', wording: 'from the wording only' };
     const x = this.body.expressing;
-    return { expression: x && this.shown ? `${this.shown.intention} (${from[x.source]})` : 'none right now',
+    return { shape: this.shape(), expression: x && this.shown ? `${this.shown.intention} (${from[x.source]})` : 'none right now',
       moves: top.length ? top.map(([d]) => { const w = this.nerve.why[d] ?? []; return `${WORD[d]} (${w.map(([f, k]) => `${f}, ${k}`).slice(0, 1).join('; ') || 'a recent event'})`; }).join('; ') : 'its own rhythm only' };
+  }
+  // How the ideas being talked about stand to each other, as the body shows it: relations only, never the words.
+  shape() {
+    const f = this.talk?.form.says(), WORD = { in: 'one inside another', needs: 'one resting on another', against: 'two against each other', then: 'one leading to another', over: 'one above another', like: 'two alike', with: 'two joined', apart: 'two kept apart' };
+    return f && f.hold > 0.15 && f.relations.length ? `${f.parts} ideas: ${[...new Set(f.relations)].slice(0, 3).map((k) => WORD[k]).join(', ')}` : 'its own form';
   }
   stats() {
     const b = this.body;
     return { on: this.on, failures: this.failures, fault: this.fault ?? null, detail: this.compact ? 2 : this.detail, cost: this.cost, t: b.t, speed: b.speed, mass: b.mass,
-      dims: { ...this.nerve.now }, apart: this.nerve.apart, level: this.nerve.level, worn: !!this.engine.skin, centre: [b.centre.x, b.centre.y], pieces: this.engine.skin?.loops?.filter((l) => l.area < 0).length ?? 0, expressing: b.expressing ? { source: b.expressing.source, t: b.expressing.t, ...this.shown } : null };
+      dims: { ...this.nerve.now }, apart: this.nerve.apart, level: this.nerve.level, worn: !!this.engine.skin, centre: [b.centre.x, b.centre.y], pieces: this.engine.skin?.loops?.filter((l) => l.area < 0).length ?? 0, talk: this.talk ? { ...this.talk.form.says(), ideas: this.talk.ctx.present.length, change: { ...this.talk.ctx.change }, taken: this.talk.taken, queued: this.talk.queue.length, source: this.talk.ctx.source } : null, expressing: b.expressing ? { source: b.expressing.source, t: b.expressing.t, ...this.shown } : null };
   }
 }

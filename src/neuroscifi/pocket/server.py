@@ -1143,7 +1143,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(421)
         route = self.path.removeprefix("/api/")
         from ..voice.http import POCKET_ROUTES as VOICE
-        if self.path != "/api/" + route or route not in ROUTES | RESEARCH | VOICE | {"presence", "presence/expression", PUSH}:
+        if self.path != "/api/" + route or route not in ROUTES | RESEARCH | VOICE | {"presence", "presence/expression", "presence/meaning", PUSH}:
             return self.reply(404)
         # Every reply of a research or push route, refusals and errors included, is signed over this nonce
         # (ADR-042 section 4); field, presence and voice replies are not (signed is None).
@@ -1176,7 +1176,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(404, nonce=signed)  # invisible while off, like an unknown route
             size = int(self.headers.get("Content-Length", "0"))
             # a push endpoint URL can take several hundred bytes (WNS), so `push` shares research_submit's 1 KiB
-            limit = SUBMIT_BODY_LIMIT if route == "research_submit" else RESEARCH_BODY_LIMIT if route == PUSH else BODY_LIMIT
+            limit = SUBMIT_BODY_LIMIT if route == "research_submit" else RESEARCH_BODY_LIMIT if route in (PUSH, "presence/meaning") else BODY_LIMIT
             if self.headers.get_content_type() != "application/json" or not 2 <= size <= limit:
                 return self.reply(400, nonce=signed)
             raw = self.read_body(size)
@@ -1238,6 +1238,9 @@ class Handler(BaseHTTPRequestHandler):
             if route == "presence/expression":  # how the entity may express one of the family's tasks
                 from ..presence.routes import pocket_expression
                 return self.reply(*pocket_expression(self.server, auth[7:], data))
+            if route == "presence/meaning":  # what the conversation on its screen is about, for the entity's shape
+                from ..presence.routes import pocket_meaning
+                return self.reply(*pocket_meaning(self.server, auth[7:], data))
             leaving = None
             if route == "unpair" and data in ({}, {"family": True}):
                 family = self.server.store.family(auth[7:])

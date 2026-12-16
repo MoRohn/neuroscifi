@@ -50,6 +50,7 @@ export class Organism {
     this.past = [];           // operator weights of the last expressions (signature), for composing the next
     this.inner = 0; this.speed = 0; this.lively = false;
     this.cells = new Float64Array(CELLS * 3 + 3); this.contour = new Contour();
+    this.form = null;         // how the matter is shared among what is being talked about (form.mjs), or null
     this.avoid = null;        // a sign's place: [x, y, how much room it needs]
     this.home = own() * 40; this.orbit = 3;
     for (let i = 0; i < 240; i++) this.tick(CALM, null);   // it is already itself when first seen
@@ -129,6 +130,10 @@ export class Organism {
     const a4 = 0.5 + 0.5 * drift(t * 0.028, 7, S) + this.habit.tilt, a3 = 2.2 * drift(t * 0.023, 8, S), a2 = -1.1 + 1.4 * drift(t * 0.019, 9, S);
     const reach = 21.5 * (1 - 0.1 * n.focus + 0.16 * n.breadth + 0.05 * n.growth + 0.07 * n.output) * (1 - 0.2 * nerve.resolve), out = [0, 0, 1], u = [0, 0];
     const ax = Math.cos(this.axis), ay = Math.sin(this.axis);
+    // the arrangement of what is being talked about: it says where each cell's seat is; everything else goes on as it
+    // does (the pulse, the feelers, the flow, the material), and without one nothing below differs by a number
+    const F = this.form; let H = 0;
+    if (F) { F.px ??= new Float64Array(CELLS); F.py ??= new Float64Array(CELLS); for (let i = 0; i < CELLS; i++) { F.px[i] = p[2 * i] - c.x; F.py[i] = p[2 * i + 1] - c.y; } F.tick(dt); if (F.live) H = F.hold * (1 - rest) * (1 - 0.7 * clamp(nerve.hush, 0, 1)); }
     let top = 0;
     for (let i = 0; i < CELLS; i++) {
       const k = 2 * i, sAng = seat[i].a + (i === 0 ? 0.35 * drift(t * 0.03, 10, S) : this.spin), free = i > 5 ? 1 : 0.4;
@@ -136,6 +141,7 @@ export class Organism {
       // matter gathers at the lobes and leaves the waists
       const ang = sAng - (i === 0 ? 0 : 0.17 * (1 - rest) * Math.sin(4 * sAng - a4));
       let rad = seat[i].d * reach * (1 + L4 * Math.cos(4 * ang - a4) + L2 * Math.cos(2 * ang + a2) + L3 * Math.sin(3 * ang + a3));
+      const still = rad;
       rad += beat * Math.sin(this.phase[i]) * free;
       // feelers: in doubt, or searching, single cells go out, feel about and come back; a warm one may leave for a while
       const feel = noise(this.stray, i * 3.7, 2.5, S);
@@ -147,8 +153,9 @@ export class Organism {
       }
       hx *= 1 + (0.3 + 0.012 * hy) * rest; hy = hy * (1 - 0.36 * rest) - 2.4 * n.growth * (hy < 0 ? 1 : 0);
       let tx = hx, ty = hy, gr = 1;
-      for (const [o, w, at] of live) {
-        const now = CURRENT.has(o.op);
+      if (H > 0) { const wide = reach / 21.5, life = lerp(0.7, 0.3, F.thin[i]) * (rad - still); tx = lerp(hx, F.x[i] * wide + Math.cos(ang) * life, H); ty = lerp(hy, F.y[i] * wide + Math.sin(ang) * life, H); gr = lerp(1, F.g[i], H); }
+      for (const [o, w0, at] of live) {
+        const now = CURRENT.has(o.op), w = H > 0 ? w0 * (1 - (FORM.has(o.op) ? 0.95 : 0.65) * H) : w0;   // the arrangement says what; the forces then only say how
         pull(o, { i, n: CELLS, seat: sAng, depth: i === 0 ? 0.5 : seat[i].d, qx: now ? p[k] - c.x : tx, qy: now ? p[k + 1] - c.y : ty }, at, out);
         const m = Math.min(0.92, w); tx += (out[0] - tx) * m; ty += (out[1] - ty) * m; gr *= 1 + (out[2] - 1) * Math.max(0, m);
       }
@@ -156,23 +163,24 @@ export class Organism {
         const a = smooth(nerve.apart); const far = 46 + 3 * noise(this.t * 0.11, 4.2, this.home, 29); tx = lerp(tx, Math.cos(this.orbit) * far, a); ty = lerp(ty, Math.sin(this.orbit) * far, a); gr = lerp(gr, 0.5, a);
       }
       const far = Math.hypot(tx, ty); if (far > 44) { tx *= 44 / far; ty *= 44 / far; }   // the figure's own room
-      this.grow[i] += ((i === 0 ? Math.max(1, gr) : gr) - this.grow[i]) * ease(dt, 2);
+      this.grow[i] += ((i === 0 && H === 0 ? Math.max(1, gr) : gr) - this.grow[i]) * ease(dt, 2);
       // warmth: matter low in the body takes up heat and rises, matter high up gives it off and sinks
       const rel = (p[k + 1] - c.y) / 24;
       this.warm[i] += dt * ((0.25 + 0.9 * n.activation) * rel - 0.3 * this.warm[i]);
       curl(p[k] - c.x, p[k + 1] - c.y, this.flow, 24, S, u);
-      const ux = u[0] * stir, uy = u[1] * stir - clamp(this.warm[i], -1, 1) * (3.2 + 9 * n.energy) * calm * free;
-      let fx = stiff * (c.x + tx - p[k]) + damp * (ux - v[k]), fy = stiff * (c.y + ty - p[k + 1]) + damp * (uy - v[k + 1]);
+      const wall = H > 0 ? F.thin[i] * H : 0, held = 1 - 0.7 * wall, firm = stiff * (1 + 0.8 * wall);   // a wall is firmer and less stirred, or it would fray
+      const ux = u[0] * stir * held, uy = u[1] * stir * held - clamp(this.warm[i], -1, 1) * (3.2 + 9 * n.energy) * calm * free * held;
+      let fx = firm * (c.x + tx - p[k]) + damp * (ux - v[k]), fy = firm * (c.y + ty - p[k + 1]) + damp * (uy - v[k + 1]);
       const R = this.size[i] * this.grow[i] * this.mass;
       for (let j = 0; j < CELLS; j++) if (j !== i) {   // matter keeps a little room: it can be pressed, not stacked
         const dx = p[k] - p[2 * j], dy = p[k + 1] - p[2 * j + 1], d = Math.hypot(dx, dy) || 0.01, room = 0.5 * (R + this.size[j] * this.mass);
         if (d < room) { const f = (26 * (room - d)) / d; fx += dx * f * 0.5; fy += dy * f * 0.5; }
       }
-      const pad = 4.5 + 1.12 * R * (1 + 0.25 * level) + 6 * level, wall = 140;
-      if (p[k] < pad) fx += wall * (pad - p[k]); else if (p[k] > 100 - pad) fx -= wall * (p[k] - 100 + pad);
-      if (p[k + 1] < pad) fy += wall * (pad - p[k + 1]);
+      const pad = 4.5 + 1.12 * R * (1 + 0.25 * level) + 6 * level, edge = 140;
+      if (p[k] < pad) fx += edge * (pad - p[k]); else if (p[k] > 100 - pad) fx -= edge * (p[k] - 100 + pad);
+      if (p[k + 1] < pad) fy += edge * (pad - p[k + 1]);
       const ground = lerp(100, LIMIT.floor, rest) - 0.92 * R;
-      if (p[k + 1] > ground) fy -= lerp(wall, 320, rest) * (p[k + 1] - ground);
+      if (p[k + 1] > ground) fy -= lerp(edge, 320, rest) * (p[k + 1] - ground);
       if (this.avoid) { const dx = p[k] - this.avoid[0], dy = p[k + 1] - this.avoid[1], d = Math.hypot(dx, dy) || 1, room = this.avoid[2] + R; if (d < room) { fx += (dx / d) * 45 * (room - d); fy += (dy / d) * 45 * (room - d); } }
       v[k] += clamp(fx, -900, 900) * dt; v[k + 1] += clamp(fy, -900, 900) * dt;
       const sp = Math.hypot(v[k], v[k + 1]); if (sp > LIMIT.speed) { v[k] *= LIMIT.speed / sp; v[k + 1] *= LIMIT.speed / sp; }
@@ -181,7 +189,7 @@ export class Organism {
     }
     this.speed += (top - this.speed) * ease(dt, 4);
     let g2 = 0; for (let i = 0; i < CELLS; i++) g2 += this.grow[i] * this.grow[i];
-    this.thin = clamp(0.35 + 0.65 * g2 / CELLS, 0.95, 1.1);   // an open or branching form keeps its slender parts
+    this.thin = clamp(0.35 + 0.65 * g2 / CELLS, lerp(0.95, 0.74, H), 1.1);   // an open or branching form keeps its slender parts
     // the amount of matter stays the same: a body drawn out grows thin, one that gathers grows full
     if (this.count % 6 === 0) {
       this.load(this.p, 1);

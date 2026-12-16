@@ -9,7 +9,7 @@ __pycache__/
 *.nsfa
 *.nsg
 *vapid*.pem
-node_modules/
+node_modules
 .pytest_cache/
 .ruff_cache/
 /state/

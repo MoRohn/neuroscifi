@@ -117,15 +117,19 @@ class Channel {
   }
 }
 
-// How the entity may express one task (presence/expression.py): the server reads the question itself. Null on failure.
-async function postExpression(token, taskId, moment, deliberate) {
+// A question about the entity's expression to this page's own server; null on failure.
+async function post(path, token, body) {
   if (!token) return null;
   try {
-    const response = await fetch('/api/presence/expression', { method: 'POST', cache: 'no-store', credentials: 'omit',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: taskId, moment, deliberate }) });
+    const response = await fetch(path, { method: 'POST', cache: 'no-store', credentials: 'omit',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return response.ok ? await response.json() : null;
   } catch { return null; }
 }
+// How it may express one task (presence/expression.py): the server reads the question itself.
+const postExpression = (token, taskId, moment, deliberate) => post('/api/presence/expression', token, { task_id: taskId, moment, deliberate });
+// What the words on the screen are about (presence/meaning.py): { texts } or { text, ideas }, as living.mjs asks.
+const postMeaning = (token, body) => post('/api/presence/meaning', token, body);
 
 export class ConsoleChannel extends Channel {
   constructor(options) { super(options); this.wait = options.wait ?? 20; }
@@ -142,6 +146,8 @@ export class ConsoleChannel extends Channel {
   pace() { return 0; }   // the server holds the request until something changes
 
   requestExpression(taskId, moment, deliberate) { return postExpression(this.token(), taskId, moment, deliberate); }
+
+  requestMeaning(body) { return postMeaning(this.token(), body); }
 
   async requestScene(concept) {
     const token = this.token();
@@ -194,6 +200,8 @@ export class PocketChannel extends Channel {
   }
 
   requestExpression(taskId, moment, deliberate) { return postExpression(this.token(), taskId, moment, deliberate); }
+
+  requestMeaning(body) { return postMeaning(this.token(), body); }
 
   pace() { return this.idle && this.now() >= this.fastUntil ? this.idleMs : this.busyMs; }
 }

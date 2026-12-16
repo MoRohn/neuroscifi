@@ -9,6 +9,8 @@ conditional poll answered at once; the page asks every 2 s while something runs 
 for 30 s after it sends a question), and not at all while hidden. Family scope: only the family's own tasks.
 POST /api/presence/expression (both apps): how the entity may express one task (expression.py). Pocket may ask only
 about its family's own tasks; any other task gets the reply of a task that does not exist.
+POST /api/presence/meaning (both apps): what clauses on the screen are about, and how their ideas stand to each other
+(meaning.py, expression.relate), for the entity's shape. Pocket's body may take 1 KiB, as a question's.
 Each state carries `seq` (aggregator._seq): the clients drop a reading numbered at or below the last one applied.
 """
 from __future__ import annotations
@@ -102,6 +104,46 @@ def console_expression(c, b):
     return expression.reading(c.db, c.path, b["task_id"])
 
 
+def _meaning_request(b):
+    """(what is wrong, the call to make) for a request about the words on the screen: {"texts": [...]}, what each clause is
+    about, or {"text": "...", "ideas": [...]}, how the ideas of one exchange stand to each other."""
+    from . import expression, meaning
+    if set(b) == {"texts"}:
+        return meaning.wrong(b["texts"]), lambda db, path, who: meaning.readings(db, path, b["texts"])
+    if set(b) == {"text", "ideas"}:
+        return expression.wrong_exchange(b["text"], b["ideas"]), lambda db, path, who: expression.relate(db, path, b["text"], b["ideas"], who=who)
+    return 'body must be {"texts": [...]} or {"text": "...", "ideas": [...]}', None
+
+
+def console_meaning(c, b):
+    """POST /api/presence/meaning: the meaning of clauses already on the owner's screen (meaning.py, expression.relate),
+    for the entity's shape. Nothing of them is kept."""
+    from ..instance.errors import ValidationError
+    wrong, call = _meaning_request(b)
+    if wrong:
+        raise ValidationError(wrong)
+    return call(c.db, c.path, "console")
+
+
+def pocket_meaning(server, token, data):
+    """(status, body) for Pocket's POST /api/presence/meaning: console_meaning's answers for a paired device, about words
+    it has already sent or been sent. It reads no record of anyone. PermissionError (unknown credential) -> 403."""
+    family = server.store.family(token)
+    wrong, call = _meaning_request(data)
+    if wrong:
+        raise ValueError(wrong)
+    from ..pocket.server import research_db
+    db = research_db(server)
+    if db is None:
+        return 200, {"status": "unavailable", "reason": "not_shared"}
+    try:
+        reply = call(db, server.instance_db, str(family))
+        # why there is none (busy, asleep, not on this machine) would tell a phone what the owner's machine is doing
+        return 200, reply if reply["status"] == "ok" else {"status": "unavailable"}
+    finally:
+        db.close()
+
+
 def pocket_state(server, token, data):
     """(status, body) for Pocket's POST /api/presence. PermissionError (unknown credential) propagates -> 403."""
     family = server.store.family(token)
@@ -152,4 +194,5 @@ def pocket_expression(server, token, data):
         db.close()
 
 
-__all__ = ["console_expression", "console_scene", "console_state", "pocket_expression", "pocket_state"]
+__all__ = ["console_expression", "console_meaning", "console_scene", "console_state", "pocket_expression", "pocket_meaning",
+           "pocket_state"]

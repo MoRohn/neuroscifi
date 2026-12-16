@@ -60,9 +60,9 @@ def _row(index, word):
     return next((index[word[:n]] for n in range(len(word) - 1, PREFIX - 1, -1) if word[:n] in index), None)
 
 
-def read(text) -> dict | None:
-    """{"source": "words", "axes": {name: 0..1}, "latent": [8 numbers in -1..1]}, or None when it knows no word of it."""
-    from .expression import AXES
+def sums(text) -> list | None:
+    """The 20 numbers of a text, summed over its words (12 for the AXES, 8 for the latent), or None when it knows no
+    word of it."""
     if (table := _table()) is None:
         return None
     header, index, rows = table
@@ -72,9 +72,14 @@ def read(text) -> dict | None:
         at = _row(index, word)
         if at is not None:
             total = [t + x for t, x in zip(total, rows[at * size:(at + 1) * size])]
-    if not any(total):
+    return [t * s for t, s in zip(total, scale)] if any(total) else None
+
+
+def read(text) -> dict | None:
+    """{"source": "words", "axes": {name: 0..1}, "latent": [8 numbers in -1..1]}, or None when it knows no word of it."""
+    from .expression import AXES
+    if (total := sums(text)) is None:
         return None
-    total = [t * s for t, s in zip(total, scale)]
     scores, side = total[:-LATENT], total[-LATENT:]
     mean = sum(scores) / len(scores)
     spread = math.sqrt(sum((s - mean) ** 2 for s in scores) / len(scores)) or 1.0
@@ -84,4 +89,4 @@ def read(text) -> dict | None:
             "latent": [round(math.tanh(0.9 * unit * x), 3) for x in side]}
 
 
-__all__ = ["DATA", "read"]
+__all__ = ["DATA", "read", "sums"]
