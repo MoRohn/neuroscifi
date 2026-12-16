@@ -458,7 +458,7 @@ def continuity(browser, tmp, raw):
         u = Uat(folder)
         try:
             seed(u)
-            ctx = context(browser, 1440, 900, "light")
+            ctx = context(browser, *((1920, 1200) if name == "continuation" else (1440, 900)), "light")   # tall enough for the entity above an open card
             page = ctx.new_page()
             page.goto(u.url)
             show(page)
@@ -575,7 +575,17 @@ def approvals(browser, tmp, raw):
 
 
 # ---- conversation (RELATIONAL) ---------------------------------------------------------------------------------------
-TALK_SAID = "I walked past the old stone bridge in town today."
+TALK_SAID = "My garden and my work pull against each other this spring."
+TALK_REPLY = ("They compete for the same hours. And yet the work needs the garden: it is where you rest."
+              "\n[[look up: What do studies say about gardening and rest?]]")
+PHONE_SAID = "We put the seed inside an old teacup."
+PHONE_REPLY = "So the teacup holds the seed for now. What did you plant?\n[[look up: When does a seedling need a bigger pot?]]"
+
+
+def took_shape(page):
+    """Both sides' words have reached the body and it has had the time to take their form (docs/presence/SEMANTIC_FORM.md)."""
+    page.wait_for_function("() => { const t = window.__nsfPresence?.living().talk; return !!t && t.ideas > 1 && t.queued === 0; }")
+    page.wait_for_timeout(6_000)
 
 
 def talk(browser, tmp, raw):
@@ -590,6 +600,7 @@ def talk(browser, tmp, raw):
     folder = tmp / "talk"
     folder.mkdir()
     model = tt.TalkModel(folder)
+    tt.REPLIES[TALK_SAID.rstrip(".").lower()], tt.REPLIES[PHONE_SAID.rstrip(".").lower()] = TALK_REPLY, PHONE_REPLY
     shots = {}
     u = Uat(folder)
     try:
@@ -601,6 +612,7 @@ def talk(browser, tmp, raw):
         page.locator("#askObjective").fill(TALK_SAID)
         page.locator("#askBtn").click()
         expect(page.locator("#askStatus")).to_have_text(tt.LABEL)
+        took_shape(page)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [["#instanceId", "demo"]])
@@ -641,9 +653,10 @@ def talk(browser, tmp, raw):
         pair(page)
         dismiss(page)
         nav.go(page, "presence")
-        page.locator("#objective").fill(TALK_SAID)
+        page.locator("#objective").fill(PHONE_SAID)
         page.locator("#researchsubmit").click()
         expect(page.locator("#researchmsg")).to_have_text(tt.LABEL)
+        took_shape(page)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [])                                                # no focus ring left on the field
@@ -658,7 +671,7 @@ def talk(browser, tmp, raw):
     return shots
 
 
-# ---- the console's Presence page with an answered question (the hero's console) ------------------------------------
+# ---- an answered question, and the entity calm again ---------------------------------------------------------------
 CALM = ("idle", "resting", "present")
 
 
@@ -683,60 +696,17 @@ def answered(page):
     return turn
 
 
-def console_answered(browser, tmp, raw):
-    """The console's Presence page after a question asked there was answered: the entity large, under it the bubble
-    with the question, your Neuro agent's short reply and the icon that unfolds the rest (folded, as each new answer
-    starts). The knowledge item the run proposed is accepted first (else the entity waits for that answer), so the
-    entity is calm. It is the hero's console (no picture of its own)."""
-    global WEAK_TOO
-    folder = tmp / "answered"
-    folder.mkdir()
-    model, key = start_model(folder)
-    r = research_console(folder, model, key, pages={k: (t, d, paras[:1]) for k, (t, d, paras) in NUMPY.items()})
-    WEAK_TOO = False
-    shots = {}
-    try:
-        ctx = context(browser, 1440, 900, "light")
-        page = ctx.new_page()
-        page.goto(r.url)
-        console_go(page, "research", "Research")
-        tcr.enable_web(page)
-        nav.go(page, "presence")
-        tcr.ask(page, NUMPY_Q)
-        tcr.finish(page)
-        answered(page)
-        accept_questions(page)
-        nav.go(page, "presence")
-        answered(page)
-        expect(page.locator("#announce")).to_be_empty(timeout=15_000)   # the floating notice of the accepted item
-        calm, activity = calm_entity(page)
-        expect(page.locator("html[data-inflight='0']")).to_have_count(1)
-        if os.environ.get("NSF_SHOTS_DEBUG"):
-            page.screenshot(path=str(raw / "console-answered-full.png"), full_page=True)
-        for theme in THEMES:
-            page.emulate_media(color_scheme=theme)
-            mask(page, [["#instanceId", "demo"]])
-            page.evaluate("window.scrollTo(0, 0)")
-            settle(page, 900)
-            expect(calm).to_have_count(1)
-            path = raw / f"console-answered-{theme}.png"
-            snap(page, path, path.stem)
-            shots[theme] = path
-        ctx.close()
-    finally:
-        WEAK_TOO = True
-        r.close()
-        model.stop()
-    return shots
-
-
 # ---- the entity, alive: an animated clip of every composition, in a shuffled order ---------------------------------
 CLIP_FPS = 20
 CLIP_VIEW = (640, 560)
 REEL_SEED = 20261129        # the shuffle: the same order in both themes, and on every regeneration
 REEL_DWELL = 3.6            # seconds a state is held: the living body needs a few to follow it
-REEL = ("present", "reading", "thinking", "asking", "ideation", "exploring", "responding", "achievement", "listening", "resting")
-REEL_ASKED = {"reading": "How are the parts of the immune system connected?", "thinking": "Why do the tides turn twice a day?",
+REEL = {"present": "Present", "listening": "Listening", "thinking": "Thinking", "researching": "Searching", "reading": "Reading sources",
+        "discovery": "Found something", "ideation": "Ideas", "asking": "Asking you", "execution": "Acting", "experiment": "Checking",
+        "exploring": "Exploring", "responding": "Answering", "achievement": "Finished", "resting": "Resting"}    # state: the word under it
+REEL_ASKED = {"researching": "How do bees find their way home?", "discovery": "What ties the moon to the sea?",
+              "execution": "Sort the letters in the inbox folder", "experiment": "Does the claim hold against its sources?",
+              "reading": "How are the parts of the immune system connected?", "thinking": "Why do the tides turn twice a day?",
               "ideation": "What would a map of silence show?", "responding": "How did cities grow in the 19th century?"}
 REEL_SIZE = 300             # the figure, CSS pixels
 REEL_CSS = """
@@ -749,10 +719,10 @@ body > header, #gcontent > :not(.gharness), .gharness > :not(#live) { display: n
 #live .pc-word { display: none; }
 #reelName { margin: 0; font: 600 15px/1.3 system-ui, sans-serif; letter-spacing: .01em; color: var(--pc-panel-muted); }
 """
-REEL_SHOW_JS = """([name, how]) => {
+REEL_SHOW_JS = """([name, how, word]) => {
   let cap = document.getElementById('reelName');
   if (!cap) { cap = document.createElement('p'); cap.id = 'reelName'; document.getElementById('live').append(cap); }
-  cap.textContent = name;
+  cap.textContent = word;
   const g = window.__presenceGallery;
   g.presence.local.connection = how.connection ?? 'ok';
   if (how.connection) g.presence.request(); else g.set(how.activity, how.opts ?? {});
@@ -809,15 +779,19 @@ def gallery_stage(browser, r, theme, css=""):
     return ctx, page
 
 
+def stage_region(page):
+    """The gallery's figure and the line under it, with a margin (CSS pixels)."""
+    fig, cap = page.locator("#live .pc-svg").bounding_box(), page.locator("#reelName").bounding_box()
+    side, top = fig["width"] * 1.3, fig["y"] - fig["height"] * 0.1
+    return (fig["x"] + fig["width"] / 2 - side / 2, top, side, cap["y"] + cap["height"] + 22 - top)
+
+
 def film(ctx, page, raw, stem, play):
     """What `play()` shows on the stage -> (frames with their real timestamps, the stage region). Frames come from
     Chromium's screencast as they are painted; the region is cropped out at encoding."""
     import base64
     leak_check(page, stem)
-    frames, (w, h) = [], CLIP_VIEW
-    fig, cap = page.locator("#live .pc-svg").bounding_box(), page.locator("#reelName").bounding_box()
-    side, top = fig["width"] * 1.3, fig["y"] - fig["height"] * 0.1
-    region = (fig["x"] + fig["width"] / 2 - side / 2, top, side, cap["y"] + cap["height"] + 22 - top)
+    frames, (w, h), region = [], CLIP_VIEW, stage_region(page)
     cdp = ctx.new_cdp_session(page)
 
     def on_frame(ev):
@@ -838,7 +812,7 @@ def film(ctx, page, raw, stem, play):
 
 def entity_clip(browser, tmp, raw, theme):
     """The presence gallery's live harness with motion ON: the living body (docs/presence/MORPHOGENESIS.md) through the
-    ten states of REEL, each named under it. The states are synthetic, set through the harness; the interpreter, planner,
+    states of REEL, each named under it. The states are synthetic, set through the harness; the interpreter, planner,
     motion engine and renderer are the production ones. The clip starts and ends on the same state; the body never takes
     the same form twice, so the loop has a small jump."""
     folder = tmp / f"clip-{theme}"
@@ -855,17 +829,17 @@ def entity_clip(browser, tmp, raw, theme):
             raise RuntimeError(f"only {len(states)} compositions can be drawn through a state: {sorted(states)}")
         print(f"entity clip ({theme}): {len(states)} of {len(names)} compositions; no state draws: "
               f"{', '.join(left_out) or 'none'}")
-        states = {n: states[n] for n in REEL}                # with motion on every state is the one body: ten say it
+        states = {n: states[n] for n in REEL}                # with motion on every state is the one body: these say it
         order = list(REEL)
         for name, question in REEL_ASKED.items():            # work has a question, so the body has something to express
             states[name] = {**states[name], "opts": {**states[name].get("opts", {}), "task_id": f"reel-{name}", "label": question}}
-        page.evaluate(REEL_SHOW_JS, [order[0], states[order[0]]])
+        page.evaluate(REEL_SHOW_JS, [order[0], states[order[0]], REEL[order[0]]])
         page.wait_for_timeout(2500)                          # the first composition, settled, before recording
         shown = []
 
         def play():
             for name in order[1:] + order[:1]:               # back to the first one: the loop closes where it began
-                page.evaluate(REEL_SHOW_JS, [name, states[name]])
+                page.evaluate(REEL_SHOW_JS, [name, states[name], REEL[name]])
                 page.wait_for_timeout(int(REEL_DWELL * 1000))
                 shown.append(page.evaluate("window.__nsfPresence.scene()"))
         frames, region = film(ctx, page, raw, f"clip-{theme}", play)
@@ -887,8 +861,11 @@ TALK_LINES = (("you", "Theory and experiment pull against each other.", "against
               ("neuro", "They are opposed, and yet theory needs experiment.", "needs"),
               ("you", "So theory and experiment belong together.", "with"),
               ("you", "Something else: the seed sits inside the fruit.", "in"),
-              ("neuro", "And the fruit becomes a tree.", "in"))
-TALK_DWELL = 5.5
+              ("neuro", "And the fruit becomes a tree.", "in"),
+              ("you", "Something else: the conductor leads the orchestra.", "over"),
+              ("neuro", "And the orchestra is like a river.", "like"),
+              ("you", "Something else: the moon has nothing to do with the price.", "apart"))    # two parts, as at the start: the loop closes
+TALK_DWELL = 5.0
 TALK_CSS = "#reelName { white-space: pre-line; text-align: center; max-width: 340px; min-height: 3.9em; }"   # who, then the line
 TALK_SAY_JS = """([who, text, turn]) => {
   let cap = document.getElementById('reelName');
@@ -1124,7 +1101,12 @@ def pocket(browser, tmp, raw):
         for theme in THEMES:
             shots[("phone", theme)] = capture_now(phone, "phone", theme, activity, raw)
 
+        slow_down(s.web, LIBRARY, 9.0)                       # its sources take a while: the hero's tablet, at work
         pocket_ask(tablet, LIBRARY_Q)
+        wait_activity(tablet, "reading")
+        tablet.wait_for_timeout(2_500)
+        for theme in THEMES:
+            shots[("reading", theme)] = capture_now(tablet, "reading", theme, "reading", raw)
         answered(tablet)
         _, activity = calm_entity(tablet)
         toggle = tablet.locator(".ask-toggle:visible")
@@ -1148,7 +1130,7 @@ def pocket(browser, tmp, raw):
 
 
 # ---- console: voice ------------------------------------------------------------------------------------------------
-HEARD = {"utterance": "readme-voice-1", "text": "Which Python versions does the latest NumPy", "settled": "Which Python versions",
+HEARD = {"utterance": "readme-voice-1", "text": "Does memory depend on sleep, or does sleep depend on", "settled": "Does memory depend on sleep,",
          "final": False}     # the person's words while they speak: provisional, not yet final
 
 
@@ -1181,6 +1163,8 @@ def voice(browser, tmp, raw):
         expect(words).to_have_text(HEARD["text"])
         activity = page.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
         print(f"  the entity shows {activity!r} while the person speaks")
+        page.wait_for_function("() => (window.__nsfPresence?.living().talk?.ideas ?? 0) > 1")      # the words shape it already
+        page.wait_for_timeout(4_000)
         if os.environ.get("NSF_SHOTS_DEBUG"):
             page.screenshot(path=str(raw / "voice-full.png"), full_page=True)
         for theme in THEMES:
@@ -1601,19 +1585,24 @@ def main():
             browser = chromium(pw)
             try:
                 caps = {}
-                if want("hero"):
-                    for theme, path in console_answered(browser, tmp, raw).items():
-                        caps[("console", theme)] = path
+                if want("hero") or want("talk"):
+                    for (which, theme), path in talk(browser, tmp, raw).items():
+                        caps[(f"talk-{which}", theme)] = path
+                        written += encode(path, a.out, f"{'pocket' if which == 'phone' else 'console'}-"
+                                                       f"{'talk' if which != 'howwetalk' else which}-{theme}",
+                                          780 if which == "phone" else 1600)
                 if want("console"):
                     for theme, path in console_research(browser, tmp, raw).items():
                         written += encode(path, a.out, f"console-research-{theme}", 1600)
                 if want("pocket") or want("hero"):
                     for (device, theme), path in pocket(browser, tmp, raw).items():
                         caps[(device, theme)] = path
+                        if device == "reading":     # the hero's tablet only
+                            continue
                         written += encode(path, a.out, f"pocket-{device}-{theme}", 780 if device == "phone" else 1100)
-                if want("hero"):   # three answered questions: folded on the console and the phone, unfolded on the tablet
+                if want("hero"):   # three states: a conversation, sources being read, a question answered
                     for theme in THEMES:
-                        path = hero(browser, raw, theme, caps[("console", theme)], caps[("tablet", theme)],
+                        path = hero(browser, raw, theme, caps[("talk-console", theme)], caps[("reading", theme)],
                                     caps[("phone", theme)])
                         written += encode(path, a.out, f"hero-{theme}", 1600)
                 if want("voice"):   # a browser whose microphone is Chromium's fake capture device
@@ -1637,11 +1626,6 @@ def main():
                     for (which, theme), path in approvals(browser, tmp, raw).items():
                         name = "console-approval-question" if which == "question" else "console-approvals"
                         written += encode(path, a.out, f"{name}-{theme}", 1600)
-                if want("talk"):
-                    for (which, theme), path in talk(browser, tmp, raw).items():
-                        written += encode(path, a.out, f"{'pocket' if which == 'phone' else 'console'}-"
-                                                       f"{'talk' if which != 'howwetalk' else which}-{theme}",
-                                          780 if which == "phone" else 1600)
                 if want("setup"):
                     for (which, theme), path in add_a_phone(browser, tmp, raw).items():
                         written += encode(path, a.out, f"setup-{which}-{theme}", 1280 if which == "console" else 640)

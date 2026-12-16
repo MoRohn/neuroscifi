@@ -19,7 +19,7 @@ SUBPATH = "neuroscifi"
 # Chromium's software WebGL: the same flags on every host, so the shader runs in headless mode with or without a GPU
 SOFTWARE_GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 NAV = ("work", "beyond", "action", "evolves", "experience", "begin")     # "At work": the walkthrough (lane j2)
-TABS = ("devices", "research", "voice", "phone", "sleep")
+TABS = ("devices", "talk", "research", "voice", "phone", "sleep")
 # the hero figure of the entity (#meet); every figure is built once its place comes near the screen
 HERO = "window.__site.figures.find(f => f.host.id === 'hero-entity')"
 
@@ -275,7 +275,7 @@ def test_site_tabs_follow_the_aria_keyboard_pattern(new_page, site):
 
     tab["devices"].focus()
     page.keyboard.press("ArrowRight")
-    shown("research")
+    shown("talk")
     page.keyboard.press("End")
     shown("sleep")
     page.keyboard.press("ArrowRight")                # wraps to the first

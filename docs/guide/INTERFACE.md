@@ -35,9 +35,9 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/entity-alive-dark.webp">
-  <img src="../assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
+  <img src="../assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through fourteen states, each named under it: present, listening, thinking, searching, reading sources, found something, ideas, asking you, acting, checking, exploring, answering, finished and resting">
 </picture>
-<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers, through ten states, drawn by the production interpreter and renderer ([how it works](../presence/MORPHOGENESIS.md)). It moves with reduced motion too. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
+<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers, through fourteen states, drawn by the production interpreter and renderer ([how it works](../presence/MORPHOGENESIS.md)). It moves with reduced motion too. In use, its state is what your Neuro agent is really doing; here the gallery's test harness sets it.</sub>
 </p>
 
 <table>
@@ -61,7 +61,7 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/voice-dark.png">
-  <img src="../assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, its body in motion, with the word Listening; under it the bubble with the words being spoken, Which Python versions does the latest NumPy, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
+  <img src="../assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, its body in motion, with the word Listening; under it the bubble with the words being spoken, Does memory depend on sleep, or does sleep depend on, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
 </picture>
 <br><b>Voice.</b> Voice mode on the console's Presence page, the microphone on: the entity listens, and your words appear in the bubble as you speak, grey until they are final. The same research path answers, and every reply says how it was made. The session's controls are on the Voice page.
 </td>

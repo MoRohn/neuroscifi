@@ -15,7 +15,7 @@ const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const INTENT = { condition: [], others: [], secondary: [], priority: 'foreground', interaction: [] };
 const figures = [];
 // What your Neuro agent would be doing when it is in one of the states shown here: this is what moves the living body.
-const DOING = { present: 'idle', resting: 'resting', listening: 'listening', thinking: 'reasoning', reading: 'reading', researching: 'searching',
+const DOING = { present: 'idle', resting: 'resting', listening: 'listening', thinking: 'reasoning', reading: 'reading', ideation: 'reasoning', researching: 'searching',
   exploration: 'searching', discovery: 'analyzing', execution: 'executing', experiment: 'verifying', construction: 'consolidating',
   growth: 'learning', asking: 'waiting', achievement: 'responding' };
 
@@ -141,9 +141,12 @@ const MOMENTS = [
   ['present', 'Present', 'Aware of you, and quiet until there is something to do.'],
   ['listening', 'Listening', 'You speak; it listens through your machine, not a cloud.'],
   ['thinking', 'Thinking', 'It weighs what it knows before it answers.'],
+  ['researching', 'Searching', 'It looks for sources, with only a screened question leaving your machine.'],
   ['reading', 'Reading sources', 'It reads the pages it found and checks them against each other.'],
   ['discovery', 'Found something', 'A claim held up across independent sources.'],
+  ['ideation', 'Ideas', 'It turns a question over before it settles on a form.'],
   ['execution', 'Acting', 'It works in a place you allowed, one checked step at a time.'],
+  ['experiment', 'Checking', 'It reads the result back another way before it calls it done.'],
   ['asking', 'Asking you', 'When something is yours to decide, it waits for you.'],
   ['resting', 'Resting', 'Nothing to do. It rests, and says so.'],
   ['achievement', 'Finished', 'Done, and checked.'],

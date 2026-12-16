@@ -6,6 +6,7 @@ mistake.
 
 ## Unreleased
 
+- **Fixed:** a kept calculation's What if form on the console ended in the words "nullnullnull".
 - **The entity's shape follows what you talk about.** How it moves is unchanged. What you say and what your Neuro agent
   answers now arrange the body: ideas become parts of it, and how they stand to each other (one inside another, opposed,
   joined, one leading to another) decides how those parts lie. A correction regroups them, a new subject lets the old one

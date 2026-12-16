@@ -3780,11 +3780,11 @@ function calculationBlock(t) {
   const draw = (c, note = '', again = null, error = '') => {
     last = c;
     const form = drawCalculation(c, { h, recalc: (a) => ask(a) });
-    holder.replaceChildren(form ?? empty('This calculation cannot be shown.'),
+    holder.replaceChildren(...[form ?? empty('This calculation cannot be shown.'),
       note ? h('p', { class: 'msg ok', id: 'calculationNote', text: note }) : null,
       error ? h('p', { class: 'msg error', id: 'calculationNote', text: error }) : null,
       again ? h('div', { class: 'buttons' }, h('button', { type: 'button', id: 'calculationKeep', text: CALC_WORDS.keep,
-        onclick: () => ask(again, true) })) : null);
+        onclick: () => ask(again, true) })) : null].filter(Boolean));      // a null would be written out as a word
   };
   draw(t.calculation);
   return holder;

@@ -27,7 +27,7 @@ made from the installer) and the installer itself (`install.sh`), and a 404 page
 
 ## The figure that takes shape from a conversation (`#talked`)
 
-In `#meet`, under the tour: the product's living body beside five lines of a made-up conversation, written in the page. `site.mjs`
+In `#meet`, under the tour: the product's living body beside eight lines of a made-up conversation, written in the page. `site.mjs`
 hands each line to `Living.hear`, the call the product's bubble makes, so the product's own word rules read it and its own words
 name the shape under the figure. No model is asked and nothing is sent. Pause holds the line shown; with reduced motion it starts
 paused on the first line, and the figure goes on moving. Design, results and limits: [SEMANTIC_FORM.md](../presence/SEMANTIC_FORM.md).

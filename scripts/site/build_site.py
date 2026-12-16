@@ -88,7 +88,7 @@ BRAND_FILES = {
     "raster/social-preview-1280x640.png": "social-preview.png",
 }
 # The README's pictures the site shows (webp: the smaller of the two encodings the screenshot script writes).
-SHOT_NAMES = ("hero", "console-research", "voice", "pocket-phone", "pocket-tablet", "setup-console",
+SHOT_NAMES = ("hero", "console-talk", "console-research", "voice", "pocket-phone", "pocket-tablet", "setup-console",
               "console-sleep-report", "console-sleep-off", "omnimind-chart", "console-continuation",
               "console-approval-question", "omnimind-table", "omnimind-kept")
 # The downloads: (zip, the file inside it). One line of install.sh differs in each.

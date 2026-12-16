@@ -84,4 +84,4 @@ def test_the_clips_conversation_is_the_websites():
     said = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "TALK_LINES")
     page = (SCRIPT.parents[2] / "site" / "index.html").read_text()
     shown = re.findall(r'<li data-who="(\w+)"><b>[^<]+</b> ([^<]+)</li>', page)
-    assert [(who, text) for who, text, _ in said] == shown and len(shown) == 5
+    assert [(who, text) for who, text, _ in said] == shown and len(shown) == 8

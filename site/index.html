@@ -191,6 +191,9 @@
         <li data-who="you"><b>You</b> So theory and experiment belong together.</li>
         <li data-who="you"><b>You</b> Something else: the seed sits inside the fruit.</li>
         <li data-who="neuro"><b>Your Neuro agent</b> And the fruit becomes a tree.</li>
+        <li data-who="you"><b>You</b> Something else: the conductor leads the orchestra.</li>
+        <li data-who="neuro"><b>Your Neuro agent</b> And the orchestra is like a river.</li>
+        <li data-who="you"><b>You</b> Something else: the moon has nothing to do with the price.</li>
       </ol>
       <button type="button" class="state-pause" id="talk-pause" aria-pressed="false">Pause</button>
       <details class="tech">
@@ -400,14 +403,19 @@
   <div class="viewer wrap" id="viewer">
     <div class="tabs" role="tablist" aria-label="Screens of NeuroSciFi">
       <button type="button" role="tab" id="tab-devices" aria-controls="panel-devices" aria-selected="true">Every device</button>
+      <button type="button" role="tab" id="tab-talk" aria-controls="panel-talk" aria-selected="false" tabindex="-1">Conversation</button>
       <button type="button" role="tab" id="tab-research" aria-controls="panel-research" aria-selected="false" tabindex="-1">Research</button>
       <button type="button" role="tab" id="tab-voice" aria-controls="panel-voice" aria-selected="false" tabindex="-1">Voice</button>
       <button type="button" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1">Phone</button>
       <button type="button" role="tab" id="tab-sleep" aria-controls="panel-sleep" aria-selected="false" tabindex="-1">Morning report</button>
     </div>
     <figure class="panel" role="tabpanel" id="panel-devices" aria-labelledby="tab-devices" tabindex="0">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.webp"><img src="img/hero-light.webp" width="1600" height="867" loading="lazy" decoding="async" class="shot" data-themed alt="NeuroSciFi on a desktop console, a tablet and a phone, each with the entity large and under it one conversation bubble above the same ask box: on the console and the phone a question and your Neuro agent's short answer, folded; on the tablet the bubble unfolded, with how far to trust the answer and the links to its sources and evidence."></picture>
-      <figcaption>The console, a tablet and a phone, each with a question answered in the bubble under the entity; on the tablet it is unfolded.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.webp"><img src="img/hero-light.webp" width="1600" height="867" loading="lazy" decoding="async" class="shot" data-themed alt="NeuroSciFi on a desktop console, a tablet and a phone, the entity large on each and one conversation bubble above the same ask box: on the console a conversation that has shaped the entity, on the tablet sources being read, on the phone a question with your Neuro agent's short answer."></picture>
+      <figcaption>Three devices, three states: in conversation on the console, reading sources on a tablet, done on a phone.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="panel-talk" aria-labelledby="tab-talk" tabindex="0" hidden>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-talk-dark.webp"><img src="img/console-talk-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console after a remark about a garden and work pulling against each other: the entity large, shaped by what was said, and under it the bubble with the remark, the reply, the words Conversation; nothing was looked up, and the buttons Look it up and Forget this."></picture>
+      <figcaption>Conversation: a remark gets a reply, not a web search, and the entity takes its shape from both.</figcaption>
     </figure>
     <figure class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research" tabindex="0" hidden>
       <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: the entity reading beside a finished report whose model-written answer carries citations and each claim's verification state."></picture>

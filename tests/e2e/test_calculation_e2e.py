@@ -54,6 +54,7 @@ def test_the_report_shows_the_kept_calculation_and_asks_again_without_writing(co
     go(page, "research")
     open_report(page, QUESTION)
     frame = page.locator("#report #calculationFrame")
+    expect(page.locator("#calculation")).not_to_contain_text("null")                          # a note that is not there is not a word
     expect(frame.locator("h4")).to_have_text("What if")
     expect(frame.locator(".answerresult")).to_have_text("Result: 2027-01-16")                  # 4 January + 12 days
     expect(frame.locator(".answerflips")).to_have_text("With these assumptions the conclusion no longer holds.")
