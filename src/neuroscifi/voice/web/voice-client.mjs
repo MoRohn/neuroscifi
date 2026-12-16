@@ -10,7 +10,19 @@
 // not interrupt. Presence contract: window "nsf:voice" CustomEvent {mic_capturing, speaking, output_muted, mode,
 // level, interrupted?} on every change and at LEVEL_HZ while capturing or speaking; level = RMS 0..1 from an
 // AnalyserNode (mic while listening, output while speaking); interrupted: true once, when a barge-in or stop cut a
-// playing reply (the same moment the server is told).
+// playing reply (the same moment the server is told). "nsf:voice" never carries words.
+// Words (docs/voice/STREAMING_AND_TRANSCRIPTS.md §7), events of this client only (voice-talk.mjs hands them to the
+// page that mounted the control; nothing here stores or logs them):
+//   "heard"  {utterance, text, settled, final}: what the person said, as it is recognised. Provisional readings come
+//            from the chunk's answer and the `transcript` event, whichever is first, in reading order (an older
+//            reading never after a newer one, nothing after the final); `settled` is the leading words two
+//            consecutive readings agreed on (local agreement: they stay), `text` all of it. The final text replaces
+//            everything (settled = text). An utterance cancelled (mic off), refused or dropped (too short, noise,
+//            recognition failed) that showed words is withdrawn once: text "" and final true.
+//   "spoken" {turn, n, text, at, duration, task, utterance}: sentence n of a spoken reply, when its audio starts (at:
+//            performance.now() ms; duration: ms; task: the id of the research task the reply is about, or null;
+//            utterance: the id of the utterance the reply answers, or null).
+//            None for a sentence stopped before it began.
 
 import { VAD, vadStep } from "./vad.mjs";
 
@@ -33,6 +45,20 @@ export const ASR_DOWN = "Speech recognition is unavailable, so the microphone is
 const NO_LEASE = "The voice service did not answer, so the microphone stays off.";
 const DEVICE_ENDED = "The microphone stopped: the browser or the device ended the capture.";
 const TIMED_OUT = Symbol("timed out");
+const HEARD_KEPT = 16;   // utterances whose "heard" state is kept (a late reading of an older one is still dropped)
+
+// Local agreement of two consecutive readings: the leading words they share, compared without case or punctuation.
+const plain = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
+export function agree(st, text) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  let k = 0;
+  while (k < words.length && k < st.prev.length && plain(words[k]) === plain(st.prev[k])) k++;
+  if (k > st.settled.length) st.settled = words.slice(0, k);
+  // a settled word never goes; one the newest reading agrees with takes that reading's form (its punctuation)
+  st.settled = st.settled.map((w, i) => (i < words.length && plain(words[i]) === plain(w) ? words[i] : w));
+  st.prev = words;
+  return { settled: st.settled.join(" "), text: st.settled.concat(words.slice(st.settled.length)).join(" ") };
+}
 const CANCELLED = Symbol("cancelled");
 
 // ---- transports -----------------------------------------------------------------------------------------------
@@ -166,6 +192,7 @@ export class VoiceClient extends EventTarget {
     this.playback = { turn: null, n: 0, sources: [], nextStart: 0, playing: 0, fetching: false };
     this._level = 0;
     this._polling = false;
+    this._heard = new Map();   // utterance -> {n: newest reading shown, settled, prev, shown, done}
   }
 
   _stored(k) { try { return this.storage ? this.storage.getItem(k) : null; } catch { return null; } }
@@ -440,6 +467,7 @@ export class VoiceClient extends EventTarget {
     }
     this.micOn = false;
     if (wasOn) sendCapture("voice", false);
+    if (this.vad.active && this.vad.confirmed && this.vad.utt) this._withdraw(this.vad.utt);   // no final will come
     this.userSpeaking = false;
     clearInterval(this._renew);
     if (this.node) { try { this.node.port.postMessage("stop"); this.node.disconnect(); } catch { /* gone */ } }
@@ -578,13 +606,55 @@ export class VoiceClient extends EventTarget {
           if (m) { m.final_ack = performance.now(); m.transcript = r.text || ""; m.asr_ms = r.asr_ms; }
         }
         this.emit("upload", { utterance: utt, final, result: r });
-        if ((r.status === "asr_failed" || r.status === "provisional_failed") && this.micOn) await this.micOff(ASR_DOWN);
+        if (final) {
+          if ((r.status === "final" || r.status === "busy") && r.text) this._heardFinal(utt, r.text);
+          else if (r.status !== "duplicate") this._withdraw(utt);   // too short, noise, recognition failed
+        } else if (r.text && Number.isInteger(r.reading)) this._heardReading(utt, r.text, r.reading);
+        // the final recognition failed, or two readings of live text in a row: never capture for nothing. One failed
+        // reading alone changes nothing: the next reading and the final recognition still come
+        if ((r.status === "asr_failed" || (r.status === "provisional_failed" && !(r.failures < 2))) && this.micOn) await this.micOff(ASR_DOWN);
       } catch (err) {
+        this._withdraw(utt);   // refused: this utterance goes no further
         this.emit("notice", `Audio not accepted: ${err.message}`);
         if (err.status === 409 && /hold the microphone|text-only|consent/.test(err.message)) await this.micOff();
       }
     });
   }
+
+  // ---- what was heard (see the header) -------------------------------------------------------------------------------
+  _heardState(utt) {
+    let st = this._heard.get(utt);
+    if (!st) {
+      st = { n: 0, settled: [], prev: [], shown: false, done: false };
+      this._heard.set(utt, st);
+      if (this._heard.size > HEARD_KEPT) this._heard.delete(this._heard.keys().next().value);
+    }
+    return st;
+  }
+
+  _heardReading(utt, text, reading) {
+    const st = this._heardState(utt);
+    if (st.done || reading <= st.n) return;   // after the final, or older than what is shown
+    st.n = reading;
+    st.shown = true;
+    this.emit("heard", { utterance: utt, ...agree(st, text), final: false });
+  }
+
+  _heardFinal(utt, text) {
+    const st = this._heardState(utt);
+    if (st.done) return;
+    st.done = st.shown = true;
+    this.emit("heard", { utterance: utt, text, settled: text, final: true });
+  }
+
+  _withdraw(utt) {
+    const st = this._heardState(utt);
+    if (st.done) return;
+    st.done = true;
+    if (st.shown) this.emit("heard", { utterance: utt, text: "", settled: "", final: true });
+  }
+
+  _withdrawAll() { for (const utt of [...this._heard.keys()]) this._withdraw(utt); }
 
   async say(text) {   // typed input through the same bridge (works in every mode, without voice services)
     return this.t.post("text", { session: this.session, text });
@@ -631,7 +701,15 @@ export class VoiceClient extends EventTarget {
 
   _event(e) {
     // the session ended or the conversation was forgotten (a fresh session): consent given in this page is over
-    if (e.type === "forgotten" || (e.type === "session" && e.status === "ended")) this.consentedHere = false;
+    if (e.type === "forgotten" || (e.type === "session" && e.status === "ended")) {
+      this.consentedHere = false;
+      this._withdrawAll();
+    }
+    const seg = e.type === "transcript" && e.segment && e.segment.speaker === "user" && e.segment.source === "asr"
+      ? e.segment : null;
+    if (seg && seg.status === "provisional" && Number.isInteger(e.reading)) this._heardReading(seg.utterance, seg.text, e.reading);
+    else if (seg && seg.status === "final" && seg.text) this._heardFinal(seg.utterance, seg.text);
+    if (e.type === "transcript_dropped" && e.utterance) this._withdraw(e.utterance);
     if (e.type === "transcript" || e.type === "interrupted") { if (e.segment) this.emit("segment", e.segment); }
     else if (e.type === "reply") {
       if (e.segment) this.emit("segment", e.segment);
@@ -643,7 +721,7 @@ export class VoiceClient extends EventTarget {
       if (m) m.reply_event = rec.reply_event;
       if (e.reply.confirm) { this.pending = e.reply.confirm; this._report(); }
       this.emit("reply", e.reply);
-      if (e.turn && this.mode === "voice_text" && !this.outputMuted) this._play(e.turn, m, rec);
+      if (e.turn && this.mode === "voice_text" && !this.outputMuted) this._play(e.turn, m, rec, e.reply.task_id);
     } else if (e.type === "mode") { this._applyMode(e.mode); }
     else if (e.type === "stop_speaking") { this.stopSpeaking("stop"); }
     else if (e.type === "confirm") { this.pending = e.confirm; this._report(); }
@@ -655,12 +733,13 @@ export class VoiceClient extends EventTarget {
   }
 
   // ---- playback ---------------------------------------------------------------------------------------------------------
-  async _play(turn, metric, rec) {
+  async _play(turn, metric, rec, task = null) {
     const ctx = this._ensureContext();
     await ctx.resume().catch(() => {});
     this.stopSpeaking("superseded");
     const pb = this.playback = { turn: turn.id, n: 0, total: turn.sentences, sources: [], nextStart: 0, playing: 0,
-                                 metric };
+                                 metric, timers: new Map() };
+    const said = Array.isArray(turn.sentence_text) ? turn.sentence_text : [];
     for (let n = 0; n < turn.sentences; n++) {
       if (this.playback !== pb) return;
       let buf;
@@ -684,6 +763,16 @@ export class VoiceClient extends EventTarget {
         if (this.playback === pb && pb.playing === 0 && pb.n >= pb.total) this._finished(pb);
       };
       src.start(at);
+      // "spoken" when this sentence's audio starts; stopSpeaking() cancels it for a sentence not begun
+      const startsAt = performance.now() + Math.max(0, (at - ctx.currentTime) * 1000);
+      const spoken = { turn: turn.id, n, text: typeof said[n] === "string" ? said[n] : "", at: startsAt,
+                       duration: Math.round(buf.duration * 1000), task: typeof task === "string" && task ? task : null,
+                       utterance: (rec && rec.responding_to) || null };
+      const timer = setTimeout(() => {
+        pb.timers.delete(timer);
+        if (this.playback === pb) this.emit("spoken", spoken);
+      }, Math.max(0, startsAt - performance.now()));
+      pb.timers.set(timer, spoken);
       pb.sources.push(src);
       pb.playing++;
       if (n === 0) {
@@ -708,6 +797,11 @@ export class VoiceClient extends EventTarget {
     const pb = this.playback;
     for (const src of pb.sources || []) { try { src.onended = null; src.stop(); src.disconnect(); } catch { /* done */ } }
     const stopped = performance.now();
+    for (const [timer, spoken] of pb.timers || []) {   // a sentence whose audio began just before the stop is told
+      clearTimeout(timer);
+      if (spoken.at <= stopped) this.emit("spoken", spoken);
+    }
+    if (pb.timers) pb.timers.clear();
     const had = pb.turn && (pb.sources || []).length;
     // a barge-in or stop of a reply that was playing is an interruption: Presence hears it from this event
     // (`interrupted: true`) and the server from the interrupt call below, so both agree (T2-05)

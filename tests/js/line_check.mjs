@@ -30,7 +30,9 @@ const composer = { getBoundingClientRect: () => ({ top: composerTop }), getAttri
   setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k) };
 const fit = lineUnder(presence, line, composer);
 assert.equal(typeof fit, "function");
-assert.deepEqual(observers.map(([k]) => k), ["resize", "mutation", "mutation"], "the line's size, the word, the root");
+assert.deepEqual(observers.map(([k]) => k), ["resize", "mutation", "mutation", "mutation"], "the line's size, the word, the root, the bubble");
+assert.equal(observers[3][1], composer);
+assert.deepEqual(observers[3][3], { attributes: true, attributeFilter: ["data-turn"] });
 assert.equal(observers[0][1], line);
 assert.deepEqual(observers[2][3], { attributes: true, attributeFilter: ["data-concept", "data-activity"] });
 assert.deepEqual(resizes.map(([t]) => t), ["resize"]);
@@ -44,6 +46,11 @@ presence.intent = { short: "Reading sources", detail: "Reading sources", activit
 assert.equal(line.hidden, true);
 // a detail that adds something: shown, and as many lines as fit above the composer (at least one)
 presence.intent = { short: "Finished", detail: "Research finished with a partial report", activity: "finished" }; show();
+assert.equal(line.hidden, false); assert.equal(line.textContent, "Research finished with a partial report");
+// the conversation bubble holds a turn: it says it, so the line is hidden; gone again, the line is back
+composer.setAttribute("data-turn", ""); observers[3][2]();
+assert.equal(line.hidden, true);
+composer.removeAttribute("data-turn"); observers[3][2]();
 assert.equal(line.hidden, false); assert.equal(line.textContent, "Research finished with a partial report");
 fit(); assert.equal(line.props.get("--line-fits"), "4", "(400 - 300 - 1) / 24 -> 4 lines");
 composerTop = 310; fit(); assert.equal(line.props.get("--line-fits"), "1", "never fewer than one line");

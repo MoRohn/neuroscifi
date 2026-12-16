@@ -104,6 +104,7 @@ class Node {
 const all = (n) => [n, ...(n.childNodes ?? []).filter((c) => c.tagName).flatMap(all)];
 const tick = () => new Promise((r) => setImmediate(r));
 
+let getRow = (id) => ({ id, status: 'reading' });
 function pocket() {
   // the page's clock: timers are kept until the check runs them (later(ms)); the window's resize listener is kept
   const timers = new Map();
@@ -127,6 +128,8 @@ function pocket() {
     openVoice: () => { calls.voice += 1; },
     dictate: () => { calls.dictate += 1; },
     cancelDictation: () => { calls.cancel += 1; },
+    openReport: (id) => { calls.act.push(['open-report', id]); },
+    get: async (id) => { calls.get = [...(calls.get ?? []), id]; return getRow(id); },
   });
   const $ = (id) => doc.getElementById(id);
   const line = () => $('researchmsg').textContent;
@@ -223,10 +226,14 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   p.box.follow({ id: 'task-1', status: 'reading', spent: { searches: 4, pages: 2 } });
   p.press('cancel');
   eq(p.calls.act.at(-1), ['cancel', 'task-1'], '"Cancel research" is about the task the ask box sent');
-  p.box.follow({ id: 'task-1', status: 'completed' });
+  p.box.follow({ id: 'task-1', status: 'completed', objective: 'q', report: { question: 'q', reasoning: { generated_by: 'template' }, answer: [], sources: [] } });
   eq([p.line(), p.box.following(), p.box.focused()], ['Completed', null, 'task-1'], 'finished: no longer followed, still the focus');
-  p.press('open');
-  eq(p.calls.act.at(-1), ['open', 'task-1'], '"Open" opens it');
+  // the bubble holds this task's turn (ADR-149): no Open on the line; the fold's last item, "Full report", opens it
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'open'), 'no Open while the bubble holds its turn');
+  const full = all(p.$('researchform')).find((n) => n.getAttribute('data-disclosure') === 'full');
+  ok(full && full.textContent === 'Full report', 'the fold ends with "Full report"');
+  full.dispatch('click');
+  eq(p.calls.act.at(-1), ['open-report', 'task-1'], '"Full report" opens it');
   p.box.follow({ id: 'task-1', status: 'reading' });
   eq(p.line(), 'Completed', 'a finished task is not followed again');
   p.box.track('task-2');
@@ -251,8 +258,8 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   eq(p.line(), L.queued, 'not for a task the line is no longer about');
   p.box.workerMissing('task-10');
   eq(p.line(), L.queuedNoWorker, 'for the task just queued');
-  p.press('open');
-  eq(p.calls.act.at(-1), ['open', 'task-10'], 'with its Open');
+  // no Open while the bubble holds the turn of the question just queued (ADR-149): its report opens from the fold
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'open'), 'without an Open of its own');
   p.box.follow({ id: 'task-10', status: 'queued' }, true);
   eq(p.line(), L.queuedNoWorker, 'and the poll\'s first "Queued" does not replace it');
   await p.send('q');
@@ -540,4 +547,78 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   eq(p.box.saying('A'), false, 'T1: a message: it does not');
 }
 
+{
+  // the conversation bubble (ADR-149): a finished task this phone asked answers in the bubble, once; a failed one,
+  // a task only opened, and a task of another surface do not; a page opened while its question runs follows it again
+  const REPORT = { question: 'q', reasoning: { generated_by: 'template' }, answer: [], sources: [] };
+  const reply = (p) => all(p.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  const p = pocket();
+  await p.send('How long is the Varnel River?');
+  p.box.follow({ id: 'task-1', status: 'completed', objective: 'How long is the Varnel River?', report: REPORT });
+  ok(reply(p) && !reply(p).hidden && reply(p).textContent.length > 0, 'a finished question: the reply in the bubble');
+  const said = reply(p).textContent;
+  p.box.follow({ id: 'task-1', status: 'completed', objective: 'How long is the Varnel River?', report: REPORT });
+  eq(reply(p).textContent, said, 'answered once');
+  eq([P.answerable({ id: 'a', status: 'completed', report: REPORT }), P.answerable({ id: 'a', status: 'completed' }),
+    P.answerable({ id: 'a', status: 'partial', report: REPORT }), P.answerable({ id: 'a', status: 'partial', cancel_requested: true, report: REPORT }),
+    P.answerable({ id: 'a', status: 'failed', report: REPORT })], [true, false, true, false, false], 'answerable');
+  const f = pocket();
+  await f.send('What does the Orrin carry?');
+  f.box.follow({ id: 'task-1', status: 'failed', objective: 'What does the Orrin carry?' });
+  ok(!reply(f) || reply(f).hidden || reply(f).textContent === '', 'failed: no reply');
+  ok(f.line().length > 0, 'failed: the line says it');
+  const o = pocket();
+  o.box.open({ id: 'opened', status: 'completed', objective: 'q', report: REPORT });
+  ok(!reply(o) || reply(o).hidden || reply(o).textContent === '', 'an opened report is not an answer of the box');
+  eq(P.runningAsked([{ id: 'a', status: 'queued', created: 1 }, { id: 'b', status: 'reading', created: 2 },
+    { id: 'c', status: 'reading', created: 3, followed: true }, { id: 'd', status: 'completed', created: 4 }])?.id, 'b',
+  'runningAsked: the newest unfinished task of this phone');
+  const r = pocket();
+  eq(r.box.adopt([{ id: 'run-1', status: 'reading', objective: 'q2', created: 1 }]), 'run-1', 'opened while it runs: followed again');
+  eq([r.box.focused(), r.box.following()], ['run-1', 'run-1'], 'it is the focus task, followed');
+  r.box.follow({ id: 'run-1', status: 'completed', objective: 'q2', report: REPORT });
+  ok(reply(r) && !reply(r).hidden && reply(r).textContent.length > 0, 'and its answer reaches the bubble');
+  eq(pocket().box.adopt([]), null, 'nothing runs: nothing taken up');
+  // the continuation first (as before the bubble): the running question is only registered; its answer reaches the
+  // bubble as a late answer, and the continuation, its offer and the project stay on the line
+  const k = pocket();
+  eq(k.box.register([{ id: 'run-2', status: 'reading', objective: 'q3', created: 1 }]), 'run-2', 'registered');
+  eq(k.box.continuity({ kind: 'which_task', question: 'Which one do you mean?', active_project: 'atlas',
+    candidates: [{ id: 'run-2', objective: 'q3' }, { id: 'x', objective: 'q4' }] }, true), true, 'the continuation is offered');
+  const before = k.line(), picks = () => all(k.doc.body).filter((x) => x.getAttribute('data-action') === 'choose' && x.getAttribute('data-task') === 'x').length;
+  eq([before.includes('Which one do you mean?'), picks(), k.box.focused()], [true, 1, null], 'its line is not drawn');
+  // the list says it ended before any poll read it: it is asked for (a few times at most), until its answer is here
+  const ended = [{ id: 'run-2', status: 'completed', objective: 'q3' }, { id: 'other', status: 'completed', objective: 'q4' }];
+  eq([k.box.unanswered([{ id: 'run-2', status: 'reading' }]), k.box.unanswered(ended)], [[], ['run-2']], 'ended unseen: its report is read');
+  k.box.follow({ id: 'run-2', status: 'completed', objective: 'q3', report: REPORT });
+  eq(k.box.unanswered(ended), [], 'answered: not read again');
+  ok(reply(k) && !reply(k).hidden && reply(k).textContent.length > 0, 'a registered question: its answer reaches the bubble');
+  eq([k.line(), picks(), k.box.focused()], [before, 1, null], 'a late answer: the continuation and its candidates stay');
+  const u = pocket();
+  u.box.follow({ id: 'not-mine', status: 'completed', objective: 'q5', report: REPORT });
+  ok(!reply(u) || reply(u).hidden || reply(u).textContent === '', 'a task never asked here: no answer');
+  // dictation's words while heard: provisional in the bubble; the voice events are wired
+  const d = pocket();
+  ok(typeof d.talk.o.onHeard === 'function' && typeof d.talk.o.onSpoken === 'function', 'the voice events are wired');
+  d.box.hearing('dictation-1', 'how long');
+  ok(all(d.doc.body).some((x) => String(x.getAttribute('class') ?? '').split(' ').includes('ask-you') && x.textContent === 'how long'), 'dictated words in the bubble');
+}
+{
+  // a voice turn about a research task: its report (research_get) reaches the bubble once; unpairing (clear) empties the
+  // bubble of the old pairing's questions, replies and buttons (ADR-149)
+  const REPORT = { question: 'q', reasoning: { generated_by: 'template' }, answer: [], sources: [] };
+  getRow = (id) => ({ id, status: 'completed', objective: 'How long is the Varnel River?', report: REPORT });
+  const p = pocket();
+  p.talk.o.onSpoken({ turn: 't1', n: 0, text: 'It is 412 km long.', task: 'v1' });
+  await tick(); await tick(); await tick();
+  eq(p.calls.get, ['v1'], 'the voice turn\'s task is read');
+  ok(all(p.$('researchform')).some((n) => n.getAttribute('data-disclosure') === 'full'), 'the voice answer has its fold');
+  p.box.clear();
+  const reply = all(p.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  ok(!reply || reply.hidden || reply.textContent === '', 'unpaired: no reply of the old pairing');
+  ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-disclosure') === 'full'), 'unpaired: no button of the old pairing');
+  const you = all(p.doc.body).find((x) => String(x.getAttribute('class') ?? '').split(' ').includes('ask-you'));
+  ok(!you || you.hidden || you.textContent === '', 'unpaired: no question of the old pairing');
+  getRow = (id) => ({ id, status: 'reading' });
+}
 console.log(`ask pocket check ok (${checks} checks)`);

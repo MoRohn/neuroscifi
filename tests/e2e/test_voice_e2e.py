@@ -571,3 +571,45 @@ def test_voice_pocket_asks_and_the_owner_hands_over_the_microphone(browser, tmp_
         srv.shutdown()
         srv.server_close()
         console.close()
+
+
+def test_voice_provisional_words_reach_the_page_before_the_final(launch, tmp_path):
+    """Package B of the conversation bubble: real capture + Whisper. The client's "heard" events give provisional
+    words while each sentence is spoken (settled words a prefix of the text), then the final text once, nothing after
+    it; "nsf:voice" carries no words."""
+    need_speech()
+    said = WER_SENTENCES[:3]
+    wav = fake_capture_wav(tmp_path / "heard.wav", [1.0, *[x for s in said for x in (s, 2.2)], 30.0])
+    console = Console(tmp_path)
+    try:
+        page = launch(wav, console)
+        start_session(page, "voice_in_text_out", mic=False)
+        page.evaluate("""() => {
+          window.__heard = []; window.__voiceWords = 0;
+          window.__nsfVoice.client.addEventListener('heard', (e) => window.__heard.push({...e.detail, t: performance.now()}));
+          window.addEventListener('nsf:voice', (e) => { if ('text' in e.detail) window.__voiceWords += 1; });
+        }""")
+        page.get_by_role("button", name="Turn microphone on").click()
+        page.get_by_role("button", name="Allow microphone").click()
+        deadline, finals_seen = time.monotonic() + 240, []
+        while time.monotonic() < deadline:
+            heard = page.evaluate("() => window.__heard")
+            finals_seen = [h for h in heard if h["final"] and h["text"]]
+            if len(finals_seen) >= len(said):
+                break
+            page.wait_for_timeout(500)
+        assert len(finals_seen) >= len(said), heard
+        for h in finals_seen[:len(said)]:
+            mine = [x for x in heard if x["utterance"] == h["utterance"]]
+            assert mine.index(h) == len(mine) - 1, mine      # nothing after the final
+            early = [x for x in mine if not x["final"]]
+            assert early, f"no provisional words before the final: {mine}"
+            assert all(x["text"].startswith(x["settled"]) for x in early), early
+            assert h["settled"] == h["text"]
+        record("heard", {"utterances": [[{k: x[k] for k in ("text", "settled", "final")} | {"ms": round(x["t"])}
+                                         for x in heard if x["utterance"] == f["utterance"]]
+                                        for f in finals_seen[:len(said)]]})
+        assert page.evaluate("() => window.__voiceWords") == 0
+        assert not page.problems, page.problems
+    finally:
+        console.close()

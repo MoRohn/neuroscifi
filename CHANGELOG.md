@@ -6,6 +6,13 @@ mistake.
 
 ## Unreleased
 
+- **One conversation bubble, and answers folded by default** (owner's words of 2026-12-15). On the console and on
+  Pocket, one bubble under the entity holds your words and your Neuro agent's short reply. In voice mode your words
+  appear while you speak and the reply appears sentence by sentence as it is spoken. Every serious caution stays in
+  words, and a small icon unfolds sources, checks and the earlier questions. Pocket no longer opens the report by
+  itself after a Send. Reports on the Research page and on Pocket keep the answer, its trust line and its cautions
+  open and fold the other sections under their headings. These are the lead's defaults, which you may change.
+  (ADR-149)
 - **The entity is one living body.** The figure is no longer one of 23 drawings but a piece of soft
   matter that is simulated all the time: it flows, parts, merges and gathers, and never repeats itself at rest.
   Everything that runs moves it at once, and so do the sources read and the claims that disagree. A question is

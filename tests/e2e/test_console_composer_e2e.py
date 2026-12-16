@@ -131,7 +131,10 @@ def test_submit_says_working_then_queued_then_follows_the_task_to_completed(rese
     page.unroute("**/api/web/tasks")
     expect(line(page)).to_have_text("Completed", timeout=60_000)
     expect(page.locator("html[data-view='presence']")).to_have_count(1)
-    page.locator("#askForm").get_by_role("button", name="Open").click()
+    # the bubble holds this question's answer (ADR-149): no Open on the line; the icon, then "Full report"
+    expect(page.locator("#askForm").get_by_role("button", name="Open", exact=True)).to_have_count(0)
+    page.locator("#askForm .ask-toggle:visible").first.click()
+    page.locator("#askForm [data-disclosure='full']").click()
     expect(page.locator("html[data-view='research']")).to_have_count(1)
     expect(page.locator("#report .question")).to_have_text(QUESTION)
     assert page.problems == [], page.problems

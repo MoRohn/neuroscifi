@@ -6,7 +6,9 @@
 // (RESPONSIVE_SPEC §2.3 gives the line one line); a sentence that wraps runs on below it, so nothing above the line
 // ever moves. The anticipative cue of O3 (b) ("Your research on … is ready", with Dismiss) is package 4A's. The line
 // writes the entity's lead task on the ask box (data-lead), so the box's thread leaves the stage word to the entity
-// when it is the same task (LIVING S1); the line itself shows as before S1 (fix round, M2).
+// when it is the same task (LIVING S1); the line itself shows as before S1 (fix round, M2). While the ask box's
+// conversation bubble holds a turn (data-turn on the box, ask.mjs) the line is hidden: the bubble says it, under the
+// entity, and the stage is the entity's (transcript plan, package A).
 //
 // addsNothing(word, detail): the two are compared as sets of words, without case or punctuation and without "a",
 // "the", "research" and "task" (the word already stands for the research and its task). Equal sets add nothing:
@@ -34,7 +36,8 @@ export function lineUnder(presence, line, composer) {
     if (composer && composer.getAttribute('data-lead') !== lead) {
       if (lead) composer.setAttribute('data-lead', lead); else composer.removeAttribute('data-lead');
     }
-    const detail = intent?.detail && !resting && !addsNothing(intent.short, intent.detail) ? intent.detail : '';
+    const held = Boolean(composer && composer.getAttribute('data-turn') !== null);
+    const detail = intent?.detail && !resting && !held && !addsNothing(intent.short, intent.detail) ? intent.detail : '';
     if (line.textContent !== detail) line.textContent = detail;
     line.hidden = !detail;
   };
@@ -50,6 +53,7 @@ export function lineUnder(presence, line, composer) {
   addEventListener('resize', fit);
   new MutationObserver(show).observe(presence.word, { childList: true, characterData: true, subtree: true });
   new MutationObserver(show).observe(presence.root, { attributes: true, attributeFilter: ['data-concept', 'data-activity'] });
+  if (composer) new MutationObserver(show).observe(composer, { attributes: true, attributeFilter: ['data-turn'] });
   show();
   return fit;
 }

@@ -149,13 +149,12 @@ def test_pocket_cancel_stays_on_screen_at_320x568_with_the_keyboard_open(spark, 
     part = page.locator("#researchform .ask-foot-in").bounding_box()
     top, bottom = max(box["y"], part["y"], head), min(box["y"] + box["height"], part["y"] + part["height"], vvh)
     print(f"S1 Cancel at {text} {scheme}: {box['y']:.1f}-{box['y'] + box['height']:.1f}, shown {top:.1f}-{bottom:.1f}")
-    # whole, at either text size (G4): a short screen draws the thread as one row; at 200 % the actions no longer
-    # share a line, so Open is in Details and Cancel alone stays on the row
+    # whole, at either text size (G4): a short screen draws the thread as one row; Cancel is the row's one action (the
+    # conversation bubble, the coordinator's rule 7: no Open beside the turn; the report is the fold's "Full report")
     assert top == box["y"] and bottom == box["y"] + box["height"], (box, part, head, vvh)
     expect(page.locator("#researchform[data-compact]")).to_have_count(1)
-    if text != "100%":
-        expect(page.locator("#researchform[data-tight]")).to_have_count(1)
-        expect(page.locator("#researchform .ask-actions [data-action='open']")).to_be_hidden()
+    expect(page.locator("#researchform[data-tight]")).to_have_count(0)
+    expect(page.locator("#researchform .ask-actions [data-action]")).to_have_count(1)
     assert box["height"] >= 43.5, box
     for b in (x.bounding_box() for x in page.locator("#researchform .ask-foot :is(button, a)").all() if x.is_visible()):
         assert b["height"] >= 43.5, b
@@ -165,11 +164,10 @@ def test_pocket_cancel_stays_on_screen_at_320x568_with_the_keyboard_open(spark, 
     assert bottom <= field["y"] + 0.5, (box, field)
     page.keyboard.press("Shift+Tab")                            # one Shift+Tab from the field
     expect(cancel).to_be_focused()
-    if text != "100%":                                          # Open, one more Shift+Tab away: Details
-        page.keyboard.press("Shift+Tab")
-        expect(page.locator("#researchform .ask-toggle")).to_be_focused()
-        page.keyboard.press("Enter")
-        expect(page.locator("#researchform .ask-details-actions [data-action='open']")).to_be_visible()
+    page.keyboard.press("Shift+Tab")                            # the fold button, one more Shift+Tab away
+    expect(page.locator("#researchform .ask-toggle")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#researchform .ask-fold-full [data-disclosure='full']")).to_be_visible()
     assert not page.problems, page.problems
 
 
@@ -345,11 +343,48 @@ def test_console_the_step_and_cancel_stay_on_the_line_in_one_row(research, new_p
         page.evaluate("t => document.documentElement.style.setProperty('font-size', t)", text)
     page.wait_for_timeout(400)
     expect(page.locator("#askForm[data-compact]")).to_have_count(1)
-    if text != "100%":
-        expect(page.locator("#askForm[data-tight]")).to_have_count(1)
+    # the conversation bubble (the coordinator's rule 7): while work runs one quiet row with Cancel alone, no Open (the
+    # report is the fold's "Full report"), so the row never needs its tight form, at either text size
+    expect(page.locator("#askForm[data-tight]")).to_have_count(0)
+    expect(page.locator("#askForm .ask-actions [data-action]")).to_have_count(1)
     expect(page.locator("#askForm .ask-step")).to_be_visible()
     expect(page.locator("#askForm .ask-actions [data-action='cancel']")).to_be_visible()
     expect(page.locator("#askForm .ask-marks")).to_be_hidden()
     page.locator("#askForm .ask-toggle").click()
     expect(page.locator("#askForm .ask-details")).to_contain_text("pages so far")
+    expect(page.locator("#askForm .ask-details > .ask-fold-full [data-disclosure='full']")).to_have_text("Full report")
+    assert not page.problems, page.problems
+
+
+def test_console_bubble_holds_the_sent_question_with_one_folded_icon_button(research, new_page):  # noqa: F811
+    """The conversation bubble (transcript plan, package A): a typed Send starts a turn above the field with the sent
+    words in the ink (never announced: they are the person's own), the form says it holds a turn (the line under the
+    entity gives way), and the fold is ONE icon button, no visible word, named in plain words for what a press does,
+    folded at first, unfolding in place and folding again by Escape, its target at least 44 px."""
+    page = new_page(390, 844, has_touch=True, is_mobile=True)
+    page.goto(research.url)
+    nav.go(page, "research")
+    enable_web(page)
+    page.evaluate(HEARD)
+    console_ask(page, "Where does the okapi live?")
+    you = page.locator("#askForm .ask-you")
+    expect(you).to_have_text("Where does the okapi live?", timeout=30_000)
+    assert you.get_attribute("data-provisional") is None
+    expect(page.locator("#askForm[data-turn]")).to_have_count(1)
+    toggle = page.locator("#askForm .ask-toggle")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(toggle).to_have_attribute("aria-label", "Show details")
+    assert toggle.inner_text().strip() == "" and toggle.locator("svg[aria-hidden='true']").count() == 1
+    box = toggle.bounding_box()
+    assert box["width"] >= 43.5 and box["height"] >= 43.5, box
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(toggle).to_have_attribute("aria-label", "Hide details")
+    expect(page.locator("#askForm .ask-details")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#askForm .ask-details")).to_be_hidden()
+    page.wait_for_timeout(1600)
+    heard = page.evaluate("window.heard")
+    assert not [t for who, t in heard if who == "thread" and t == "Where does the okapi live?"], heard
     assert not page.problems, page.problems

@@ -215,6 +215,16 @@ def test_compose_answer_speaks_checked_model_text_concisely():
     assert "[1, 2]" in r.text and "Verdict: supported" in r.text and len(r.sources) == 2
 
 
+def test_more_is_on_screen_only_for_a_reply_about_a_task():
+    """ADR-149 decision 6: "More is on screen." closes a spoken answer whose report the bubble can unfold (a reply
+    about a task); a reply that names no task has nothing more on screen and never says it."""
+    about = vbridge.compose_answer({"id": "t", "status": "completed", "objective": "q", "result": REPORT_MODEL})
+    assert about.task_id == "t" and about.speech[-1] == "More is on screen."
+    none = vbridge.compose_answer({"status": "completed", "objective": "q", "result": REPORT_MODEL})
+    assert none.task_id is None and "More is on screen." not in none.speech
+    assert all("on screen" not in s for s in none.speech)
+
+
 @pytest.mark.parametrize("status, why, act_why", [("failed", "did not finish", "did not finish"),
                                                    ("cancelled", "was cancelled", "was stopped")])
 def test_act_task_is_not_called_research(status, why, act_why):

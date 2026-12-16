@@ -176,6 +176,8 @@ SITES = {
         (1, "request", "waiting, bounded by a deadline, for a model slot one background call needs"),
     ("neuroscifi.voice.hub:VoiceHub._write_later", "thread"):
         (1, "request", "the voice session's single writer thread; ends when the session closes"),
+    ("neuroscifi.voice.hub:VoiceHub.audio", "thread"):
+        (1, "request", "one live reading of the words being said, at most one at a time; ends with the recognizer's answer"),
     ("neuroscifi.voice.hub:VoiceHub._resume_follow", "thread"):
         (1, "request", "following research the owner asked about by voice, resumed with the owner's session"),
     ("neuroscifi.voice.hub:VoiceHub._final.persist", "thread"):
