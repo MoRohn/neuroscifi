@@ -96,8 +96,9 @@ _BUYING = _rx(r"^\W*(?:(?:what|which)(?:'?s| is| are)? (?:the )?|the )?(?:best|c
 # What a source settles, however technical the words: whether something is true, what was released and when. Not "when is
 # the lock released": that is how a thing works.
 _CHECKABLE = _rx(r"^\W*(?:(?:hey|hi|ok|okay|so|and|but|neuro)\W+)*is it (?:really |actually |still )?true\b|"
-                 r"\b(?:(?:was|were|been|got|get) (?:(?:[^.?!\n]|\.(?=\d)){1,40} )?released|release date|came out|come out|"
-                 r"end of life|(?:latest|newest|current|most recent) (?:stable |lts )?(?:version|release))\b")
+                 r"\b(?:latest|newest|current|most recent) (?:stable |lts )?(?:version|release)\b")
+_RELEASED = _rx(r"\b(?:(?:was|were|been|got) (?:(?:[^.?!\n]|\.(?=\d)){1,40} )?released|release date|came out|come out|end of life)\b")
+_VERSIONED = _rx(r"\d|\b(?:yet|new|next|latest|newest)\b")
 _POLITE = _rx(r"\b(?:can|could|would) you (?:please )?(?:tell me|say)\b|\bdo you know\b|\btell me\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
                  r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) |what(?:'s| is| was| are| were) the (?:\w+ )?(?:capital|population|"
@@ -337,8 +338,8 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
                 _BUYING.search(text)                                    # often asked without a question mark
                 or _SOURCED.search(text) and _FACTUAL.match(text) and not _FEELING.search(text))):
         found.add("look_up")
-    if {"question", "technical"} <= found and _CHECKABLE.search(text) and not _SELF.search(_POLITE.sub("", text)) \
-            and not found & {"opinion", "make", "about_neuro", "heavy", "risk"}:
+    if {"question", "technical"} <= found and not _SELF.search(_POLITE.sub("", text)) and (
+            _CHECKABLE.search(text) or _RELEASED.search(text) and _VERSIONED.search(text)) and not found & {"opinion", "make", "about_neuro", "heavy", "risk"}:
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")

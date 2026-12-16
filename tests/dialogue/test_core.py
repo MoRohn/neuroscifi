@@ -455,6 +455,8 @@ def test_doubt_that_leans_on_others_is_still_a_doubt():
     ("What's the latest version of CUDA?", "research"),
     ("How does a mutex work?", "talk"),
     ("When is the lock released in Python?", "talk"),
+    ("Does the mutex get released if the thread panics?", "talk"),
+    ("Why won't the docker container come out of restart?", "talk"),
     ("How do I revert a released migration in git?", "talk"),
     ("I released my first python package today!", "talk"),
 ])
