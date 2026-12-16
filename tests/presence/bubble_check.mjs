@@ -674,6 +674,12 @@ const tick = () => new Promise((r) => setImmediate(r));
   const back = B.heard(B.forgot(heard, 'dt_2'), { utterance: 'u9', text: '', final: true });
   ok(!JSON.stringify(back).includes('Any time.'), 'a withdrawn utterance does not bring a forgotten exchange back');
   ok(!JSON.stringify(B.forgot(two, 'dt_1')).includes('Evening.'), 'nor is it kept behind the turn');
+  const three = B.sent(two, 'and another');          // a send in flight that comes back unsent: the mount forgets in both
+  eq(JSON.stringify(B.withdraw(B.forgot(three, 'dt_2'), B.forgot(two, 'dt_2'))).includes('Any time.'), false, 'an unsent message does not bring it back');
+  const voice = B.spoken(B.heard(two, { utterance: 'u10', text: 'long day', final: true }), { turn: 'v1', n: 0, text: 'It sounds it.', utterance: 'u10' });
+  const study = B.accepted(B.sent(voice, 'how long is the Varnel'), 'task-9');
+  const left = B.forgotAll(study);
+  eq([B.view(left).turn.you.text, left.earlier.length, /Evening|Any time|sounds it/.test(JSON.stringify(left))], ['how long is the Varnel', 0, false], 'all forgotten: the spoken ones too, the research question kept');
   eq([B.forgot(two, null) === two, B.talked(B.start(), { said: 'x', turn: 'dt_3' }).turn], [true, null], 'no id, no turn: nothing');
 }
 const src = fs.readFileSync(new URL('../../src/neuroscifi/presence/web/bubble.mjs', import.meta.url), 'utf8');

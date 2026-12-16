@@ -44,6 +44,8 @@
 //                                           question: …" until its turn shows them, and they are announced once.
 //   ask.forget(talk)                        a conversation exchange the person had forgotten: its words and reply leave
 //                                           the bubble, the current turn and the earlier ones (forgot).
+//   ask.forgetAll()                         every conversation forgotten (How we talk): the same for all of them, spoken
+//                                           ones included (forgotAll), and the line when it was about one.
 //   ask.resetBubble()                       the bubble emptied and drawn again, its timers ended (unpairing).
 //   ask.reading(taskId | null)              the report the page shows now. The turn's OWN task's report open with
 //                                           its answer there: the bubble does not repeat it (no words, reply, cautions or fold: the report
@@ -230,15 +232,20 @@ export function talked(state, event) {
   if (!text || !t || !t.typed || t.taskId) return state;
   return freeze({ ...state, turn: { ...t, talk: { text, said, id: idOf(event.turn) } } });
 }
-// that exchange forgotten: nothing of it stays in the bubble
-export function forgot(state, talk) {
-  const id = idOf(talk);
-  if (id === null) return state;
-  const is = (x) => Boolean(x && x.talk && x.talk.id === id);
+function without(state, is) {
   const keep = (list) => (list.some(is) ? list.filter((e) => !is(e)) : list);
   const t = state.turn, p = t && t.prev;
   const prev = p ? { turn: is(p.turn) ? null : p.turn, earlier: keep(p.earlier) } : null;
   return freeze({ ...state, turn: !t || is(t) ? null : { ...t, prev }, earlier: keep(state.earlier) });
+}
+// that exchange forgotten: nothing of it stays in the bubble
+export function forgot(state, talk) {
+  const id = idOf(talk);
+  return id === null ? state : without(state, (x) => Boolean(x && x.talk && x.talk.id === id));
+}
+// every conversation forgotten (How we talk): the typed ones, and the spoken turns that are about no research task
+export function forgotAll(state) {
+  return without(state, (x) => Boolean(x && (x.talk || (!x.taskId && !x.response && (x.spoken || []).some(Boolean)))));
 }
 
 // an earlier entry given its answer late: its reply if it had none, its serious cautions kept (shown unfolded)

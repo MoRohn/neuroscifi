@@ -35,7 +35,7 @@
 //           askDiscloseRow); the same id twice in one mount, or an id already in the document, throws
 //   ask.render(vm)  ask.setAvailability({ send, reason, online })  ask.value  ask.busy  ask.focus()
 //   ask.clear()  ask.setDraft(text)  ask.send(text, extra)  ask.fit()  ask.rest(vm)  ask.dispose()  ask.slots.{voice, more}
-//   ask.heard(e)  ask.spoken(e)  ask.answer(e)  ask.bind(e)  ask.forget(id)  ask.resetBubble()  ask.reading(id): the conversation bubble (bubble.mjs's head)
+//   ask.heard(e)  ask.spoken(e)  ask.answer(e)  ask.bind(e)  ask.forget(id)  ask.forgetAll()  ask.resetBubble()  ask.reading(id): the conversation bubble (bubble.mjs's head)
 //   ask.send(text, extra): the page's own question (the console's "Research this on the web now"), sent as a Send of
 //           that text with `extra` given to onSubmit; the field keeps the person's draft
 //
@@ -318,6 +318,7 @@ export function mountAsk(root, options = {}) {
   let resting = null;
   let contextText = '', contextActive = false;   // ask.setContext (V1 K3)
   let bubble = B.start(), turnSeq = 0;
+  let before = null;                   // the bubble as it was before the send in flight: shown again if that comes back unsent
   // the task whose report the page shows (ask.reading()): the turn of that task is not repeated beside it; with another
   // task's report open the turn is folded and small
   let readingId = null;
@@ -811,10 +812,19 @@ export function mountAsk(root, options = {}) {
     for (const e of v.late) for (const w of e.severe) if (fresh(e.taskId, w)) parts.push(B.WORDS.late(e.question, w));
     if (parts.length) announce(parts.join(' '));
   }
+  // an exchange forgotten leaves the bubble, what an unsent message would bring back, and the screen reader's region at
+  // once (its words stay there until the next announcement)
+  function drop(f) {
+    say.textContent = '';
+    pendingSay = null;
+    if (before) before = f(before);
+    bubbleChanged(f(bubble));
+  }
   // the bubble emptied (unpairing): drawn again, its announcement and the Cancel hold ended
   function resetBubble() {
     if (disposed) return;
     bubble = B.start();
+    if (before) before = B.start();
     readingId = null;
     turnSeq = 0; saidTurn = ''; saidLate = new Set();
     if (timer && typeof win.clearTimeout === 'function') win.clearTimeout(timer);
@@ -878,7 +888,7 @@ export function mountAsk(root, options = {}) {
     busy = true;
     endRun(null);
     tell('sent');
-    const before = bubble;
+    before = bubble;
     bubble = B.sent(bubble, trimmed);              // drawn with the "sending" model below
     clearPrivacy();                               // a new send closes the refusal; its outcome may open a new one
     keptFor = null; cancelling = null; endHold();     // a new question: the last Cancel's hold is over
@@ -905,6 +915,7 @@ export function mountAsk(root, options = {}) {
     tell(...outKind);
     // the turn takes its task id, or is taken back when nothing was sent
     bubble = outKind[0] === 'accepted' ? B.accepted(bubble, outKind[1]) : vm.accepted ? bubble : B.withdraw(bubble, before);
+    before = null;
     if (outcome && outcome.kind === 'talk' && vm.accepted) bubble = B.talked(bubble, { said: vm.quote, turn: outcome.turn });
     if (vm.accepted && field.value === text) field.value = '';
     if (vm.override && row) {
@@ -1154,7 +1165,11 @@ export function mountAsk(root, options = {}) {
     spoken(event) { bubbleChanged(B.spoken(bubble, event)); },
     answer(event) { bubbleChanged(B.answer(bubble, event)); },
     bind(event) { bubbleChanged(B.bind(bubble, event)); },
-    forget(talk) { bubbleChanged(B.forgot(bubble, talk)); },
+    forget(talk) { drop((b) => B.forgot(b, talk)); },
+    forgetAll() {
+      drop(B.forgotAll);
+      if ([shownVm.primary, shownVm.secondary].some((a) => a && a.action === 'forget-talk')) render(fromSubmit({ kind: 'forgotten', all: true }, { app }));
+    },
     // the report the page shows now (its task id), or null: see the head of bubble.mjs
     reading(taskId) {
       const id = typeof taskId === 'string' && taskId ? taskId : null;

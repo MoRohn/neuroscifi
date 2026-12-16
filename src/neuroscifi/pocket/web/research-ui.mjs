@@ -61,7 +61,7 @@ const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:pre
   // the card open on Research, if any (the bubble leaves the report room while it is read)
   reading:()=>current&&!$("researchview").hidden?current.id:null});
 const talkCard=mountTalkCard($("talkbody"),$("talkmsg"),{read:()=>call("talk_state",{}),send:body=>call("talk_change",body),
-  confirm:(title,text)=>confirm(title+" "+text)});
+  confirm:(title,text)=>confirm(title+" "+text),onForgotten:()=>pocketAsk.ask.forgetAll()});
 $("talkcard").addEventListener("toggle",()=>{if($("talkcard").open)talkCard.load();});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
 window.pocketOpenReport=id=>{document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(id);};   // a voice answer's report (V1 P-d)

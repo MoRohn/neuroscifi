@@ -297,6 +297,8 @@ def test_console_how_we_talk(tmp_path, model, new_page, theme, size):
         card.get_by_role("button", name="Forget our conversations").click()
         page.locator("#confirmOk").click()
         expect(card_status(page)).to_have_text("Forgotten: our conversations and what was learned from them.")
+        gone(page, "Good evening")
+        assert REPLIES[GREETING] not in page.locator("#askForm").inner_text()
         assert turns(u.path) == []
         assert page.problems == [], page.problems
     finally:
@@ -405,6 +407,24 @@ def test_pocket_forget_this(spark, new_page):
         assert db.execute("SELECT count(*) FROM dialogue_turns").fetchone() == (0,)
     assert page.problems == [], page.problems
 
+
+def test_pocket_forget_our_conversations_empties_the_bubble(spark, new_page):
+    page = new_page(390, 844)
+    page.goto(spark.url)
+    pair(page)
+    nav.go(page, "presence")
+    for words in ("Good evening", "I walked past the old stone bridge in town today."):
+        pocket_ask(page, words)
+        expect(page.locator(".ask-you")).to_have_text(words)
+        expect(page.locator("#researchmsg")).to_have_text(LABEL)
+    nav.go(page, "spark")
+    page.locator("#talkcard summary").click()
+    page.locator("#talkbody").get_by_role("button", name="Forget our conversations").click()
+    expect(page.locator("#researchmsg")).to_have_text("Forgotten: our conversations and what was learned from them.")
+    for words in ("Good evening", "stone bridge"):
+        gone(page, words)
+        assert words not in page.locator("#researchask").inner_text()
+    assert page.problems == [], page.problems
 
 
 def test_pocket_on_the_owner_s_own_device_changes_nothing(spark, new_page):

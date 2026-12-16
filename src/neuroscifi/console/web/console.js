@@ -3694,7 +3694,7 @@ async function loadPrivacy() {
   if (status) renderWebStatus(status);
 }
 const talkCard = mountTalkCard($('talkCard'), $('talkStatus'), { read: () => api('GET', '/api/talk'),
-  send: (body) => api('POST', '/api/talk', body), confirm: (title, text, ok) => confirmAction(title, text, ok, 'memory.forget') });
+  send: (body) => api('POST', '/api/talk', body), confirm: (title, text, ok) => confirmAction(title, text, ok, 'memory.forget'), onForgotten: () => askBox?.ask.forgetAll() });
 
 // the kinds of research and the web-off rule come with the status; the list after it
 async function loadMonitors() {

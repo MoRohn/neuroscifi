@@ -56,7 +56,9 @@ const sent = [];
 let answer = VIEW, refuse = null, agree = true;
 const host = node('div'), status = node('p');
 host.setAttribute('aria-busy', 'true');
+let told = 0;
 const card = mountTalkCard(host, status, {
+  onForgotten: () => { told += 1; },
   read: async () => VIEW,
   send: async (body) => { sent.push(body); if (refuse) throw new Error(refuse); return answer; },
   confirm: async () => agree,
@@ -94,7 +96,7 @@ eq(sent.length, before, 'a forget not confirmed sends nothing');
 agree = true;
 button(W.forget).fire('click');
 await settle();
-eq([sent.at(-1), status.textContent], [{ forget: true }, W.forgotten], 'Forget our conversations, confirmed');
+eq([sent.at(-1), status.textContent, told], [{ forget: true }, W.forgotten, 1], 'Forget our conversations, confirmed, and the page told once');
 button(W.reset).fire('click');
 await settle();
 eq([sent.at(-1), status.textContent], [{ reset: true }, W.resetDone], 'Start over, confirmed');

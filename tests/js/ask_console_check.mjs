@@ -124,6 +124,7 @@ function console_(o = {}) {
       calls.api.push([method, path, body]);
       const a = method === 'POST' && path === '/api/web/tasks' ? answers.post : method === 'GET' ? (typeof answers.get === 'function' ? answers.get(path) : answers.get) : path.endsWith('/resume') ? row({ id: 'n2' }) : {};
       if (a instanceof Error) throw a;
+      if (path === '/api/talk' && answers.talk instanceof Error) throw answers.talk;
       return a;
     },
     confirmAction: async (title, text, okLabel) => { calls.confirm.push([title, text, okLabel]); return true; },
@@ -563,6 +564,12 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq(f.calls.confirm, [[A.TEXT.talk.forgetTitle, A.TEXT.talk.forgetText, A.TEXT.talk.forgetOk]], 'Forget this asks first');
   eq(f.calls.api.at(-1), ['POST', '/api/talk', { forget: 'dt_1' }], 'then forgets that exchange');
   eq(f.$('askStatus').textContent, A.TEXT.talk.forgotten, 'and says so');
+  const g = console_({ status: { config: { enabled: true }, talk: true }, post: TALKED });
+  await g.send('good evening');
+  g.answers.talk = new Error('busy');
+  all(g.bar).find((n) => n.getAttribute('data-action') === 'forget-talk').dispatch('click');
+  await tick(); await tick(); await tick();
+  eq([g.calls.after.length, bubble(g, 'ask-reply').textContent], [1, 'Evening. <b>Long</b> `day`?'], 'not forgotten: the page says why, the reply stays');
   ok(bubble(f, 'ask-you').hidden && bubble(f, 'ask-reply').hidden && !bubble(f, 'ask-reply').textContent, 'nothing of it stays in the bubble');
 }
 {

@@ -209,6 +209,7 @@ export const TEXT = Object.freeze({
   talk: Object.freeze({
     label: 'Conversation; nothing was looked up',
     forgotten: 'Forgotten: that exchange and what was learned from it.',
+    forgottenAll: 'Forgotten: our conversations and what was learned from them.',
     forgetTitle: 'Forget this exchange?',
     forgetText: 'What you said, the reply and what was learned from them are forgotten. This cannot be undone.',
     forgetOk: 'Forget',
@@ -531,7 +532,7 @@ function pocketLine(t, status, at, workerMissing) {
 //                                             label; "Look it up" (the offered question, else `asked`, the words sent)
 //                                             and "Forget this" (the exchange `turn`; not with `read_only`: a
 //                                             device that follows the owner read-only forgets nothing of theirs)
-//   {kind:'forgotten'}                        that exchange was forgotten
+//   {kind:'forgotten', all}                   that exchange was forgotten, or (all: true) every conversation
 //   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent. The console's
 //                                             ask box adds `question` (the refused text is the page's own, ask.send:
 //                                             the line names it) or `edited: true` (the person changed the field while
@@ -580,7 +581,7 @@ function submitModel(o, app, workerMissing) {
       primary: question ? act(app, 'look-up', { question }) : null,
       secondary: typeof turn === 'string' && turn ? act(app, 'forget-talk', { turn }) : null });
   }
-  if (kind === 'forgotten') return say('completed', TEXT.talk.forgotten, { word: '' });
+  if (kind === 'forgotten') return say('completed', own(o, 'all') === true ? TEXT.talk.forgottenAll : TEXT.talk.forgotten, { word: '' });
   if (kind === 'refused') return refusal(own(o, 'kinds'), app, own(o, 'question'), own(o, 'edited') === true);
   if (kind === 'web-off') return webOff(app);
   if (kind === 'continuity') return fromContinuity(own(o, 'answer'), { app });

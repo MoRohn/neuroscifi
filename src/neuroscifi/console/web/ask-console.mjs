@@ -311,7 +311,7 @@ export function mountConsoleAsk(root, ctx) {
       if (action === 'forget-talk') {
         const w = TEXT.talk;
         if (!on.turn || !(await ctx.confirmAction(w.forgetTitle, w.forgetText, w.forgetOk, 'memory.forget'))) return;
-        await ctx.api('POST', '/api/talk', { forget: on.turn });
+        try { await ctx.api('POST', '/api/talk', { forget: on.turn }); } catch (error) { ctx.after(error); return; }   // not forgotten: it stays, and the page says why
         ask.forget(on.turn);
         ask.render(fromSubmit({ kind: 'forgotten' }, { app: 'console' }));
         return;

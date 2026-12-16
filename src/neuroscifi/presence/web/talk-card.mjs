@@ -2,7 +2,8 @@
 // in Pocket's "Your machine" section, for the person the page talks as (the owner, or a Pocket family).
 //   talkModel(view)            pure: what the card says and offers, in the fixed words below; the server's words for an
 //                              item and the person's own words stay strings, for the page to set as text
-//   mountTalkCard(host, status, {read, send, confirm})   draws it into `host` with createElement and
+//   onForgotten()   told once the server has forgotten every conversation: the page's bubble empties itself of them
+//   mountTalkCard(host, status, {read, send, confirm, onForgotten})   draws it into `host` with createElement and
 //                              textContent only, sends one change at a time (send(body) -> the new view) and says the
 //                              outcome on `status`, the card's polite status line; confirm(title, text, ok) asks before
 //                              Start over and Forget our conversations
@@ -72,7 +73,7 @@ export function talkModel(view) {
   };
 }
 
-export function mountTalkCard(host, status, { read, send, confirm } = {}) {
+export function mountTalkCard(host, status, { read, send, confirm, onForgotten } = {}) {
   const doc = host.ownerDocument;
   let busy = false, readOnly = false, last = null;      // last: the view the server sent last
   const el = (tag, attrs = {}, text = null) => {
@@ -94,7 +95,9 @@ export function mountTalkCard(host, status, { read, send, confirm } = {}) {
     busy = true;
     say(W.working);
     try {
-      draw(await send(body));
+      const view = await send(body);
+      if (body.forget === true) onForgotten?.();
+      draw(view);
       say(done);
     } catch (error) {
       draw(last);
