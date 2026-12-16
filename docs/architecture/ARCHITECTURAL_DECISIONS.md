@@ -9600,7 +9600,8 @@ reportBody) and Pocket (`research-ui.mjs` show) each drew every report in one fi
    with its own cautions in words. A sentence that cites one source is marked "Cites one source." (the mark the
    model label promises), and the gaps caution says the gaps themselves ("Missing from the evidence: ...") or is
    left out (reader fixes 1-5).
-5. **The cautions**: every severe one in words, always (since ADR-151 those about one conflict in one sentence); mild ones three at a time, the rest behind one "n more"
+5. **The cautions**: every severe one in words, always (since ADR-151 those about one conflict in one sentence);
+   mild ones three at a time, the rest behind one "n more"
    button (`aria-expanded`), and only those whose facts the page's own sections below always say (`SHOWN_BELOW`:
    on the console the source flags, Limitations and Uncertainties; on Pocket "Undated" and Limitations, so Pocket
    folds too, only those two). Any other mild caution is shown on top. Severe rows come first in the table and
@@ -11171,7 +11172,8 @@ sets several, so a reply stood above three or four lines that sounded alike.
    drawn: the report's frame, a finding's own cautions, the bubble and its announcement, on the console and Pocket.
    A single conflict caution keeps its own words.
 2. **Every fact stays**: what is contradicted, that the sources are divided among themselves, and that neither side
-   outweighs the other. A caution goes unsaid only where the sentence already says it. The sentence for each of the 31
+   outweighs the other. A caution goes unsaid only where the sentence already says it, and the sentence never opens
+   with "The sources", which beside a division would read as all of them. The sentence for each of the 31
    combinations is written out in `tests/presence/answer_model_check.mjs`.
 3. **Only the words are joined.** The response (`nsf.response/1`) holds every caution as before, the trust line counts
    them as before, and the drawn line names them all in `data-answer-caution`.

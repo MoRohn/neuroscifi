@@ -1025,7 +1025,8 @@ const CAUTION_BY_ID = new Map(CAUTIONS.map((row) => [row.id, row]));
 // that keeps every fact: what the sources contradict (the checked claim, a statement in the answer), that they are
 // divided among themselves, and that credible ones conflict with neither side ahead. A row is left unsaid only where
 // the sentence already says it: "some contradict each other" beside "they disagree about part of this answer" or
-// "credible sources conflict". Contradicting the claim or a statement alone never says the sources are divided.
+// "credible sources conflict". Contradicting the claim or a statement alone never says the sources are divided, and the
+// joined sentence says "Sources", not the claim row's "The sources", which beside a division would read as all of them.
 // Only the words are joined: the response keeps every row (validateResponse), and so does the trust line's count.
 // These are also the rows beside which the trust line may not say anything but that the sources disagree (M2).
 export const DISAGREEMENT = Object.freeze(['contested', 'claim-disputed', 'contradictions', 'conflicting', 'verdict-disputed']);
@@ -1034,14 +1035,12 @@ export function conflictWords(ids) {
   const held = DISAGREEMENT.filter(has);
   if (held.length < 2) return held.length ? CAUTION_BY_ID.get(held[0]).words : null;
   const weighed = 'credible sources conflict, and neither side clearly outweighs the other';
-  const part = 'disagree about part of this answer';
-  let head = null;
-  if (has('verdict-disputed') || has('claim-disputed')) {
-    head = has('verdict-disputed') ? 'The sources contradict the claim that was checked' : 'Sources contradict a statement in this answer';
-    if (has('verdict-disputed') && has('claim-disputed')) head += ' and a statement in this answer';
-    if (has('contested') && !has('claim-disputed')) head += `, and they ${part}`;
-    else if ((has('contested') || has('contradictions')) && !has('conflicting')) head += ', and some contradict each other';
-  } else if (has('contested')) head = `Sources ${part}`;
+  const claim = has('verdict-disputed') ? 'contradict the claim that was checked' : null;
+  const part = has('contested') ? 'disagree about part of this answer' : null;
+  const statement = has('claim-disputed') ? (part ? 'contradict a statement in it' : 'contradict a statement in this answer') : null;
+  const said = claim && statement && !part ? [`${claim} and a statement in this answer`] : [claim, part, statement].filter(Boolean);
+  let head = said.length ? `Sources ${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]}` : null;
+  if (head && has('contradictions') && !part && !has('conflicting')) head += ', and some contradict each other';
   if (!has('conflicting')) return `${head}.`;
   return head ? `${head}; ${weighed}.` : CAUTION_BY_ID.get('conflicting').words;
 }
