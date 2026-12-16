@@ -12962,7 +12962,7 @@
         "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3386,
+        "line": 3391,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -13136,7 +13136,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3469,
+        "line": 3474,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13869,7 +13869,7 @@
         "view": "autonomy",
         "section": "autonomy",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 2439,
+        "line": 2444,
         "match": "AUTO_POLL_MS = 15000"
       },
       "label": "Autonomy refreshes itself",
@@ -13898,7 +13898,7 @@
         "view": "research",
         "section": "taskList",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 1576,
+        "line": 1581,
         "match": "POLL_MS = 2000"
       },
       "label": "Research refreshes while a task runs",
@@ -13927,7 +13927,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3553,
+        "line": 3558,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",

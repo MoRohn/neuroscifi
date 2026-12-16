@@ -398,6 +398,44 @@ def test_send_is_usable_again_after_the_server_stopped_during_a_send(research, n
     assert page.problems == [], page.problems
 
 
+def test_a_late_answer_to_an_older_request_does_not_hide_that_the_server_stopped(research, new_page):
+    """A request made before the failure and answered after it says nothing about now: the banner stays until a newer
+    request is answered."""
+    web_on(research)
+    page = new_page(1280, 900)
+    page.goto(research.url)
+    landed(page)
+    nav.go(page, "research")
+    held, down = [], []
+
+    def server(route):
+        if route.request.method == "POST" and route.request.url.endswith("/api/web/tasks"):
+            down.append(route)
+            route.abort()
+        elif not down and route.request.method == "GET" and "/api/web/tasks" in route.request.url:
+            held.append(route)                                        # asked before the failure, answered after it
+        elif down:
+            route.abort()
+        else:
+            route.continue_()
+    page.route("**/api/**", server)
+    page.locator("#refreshResearch").click()
+    for _ in range(50):
+        if held:
+            break
+        page.wait_for_timeout(100)
+    assert held, "no request was on its way"
+    page.locator("#emblem").click()                                   # Presence asks nothing by itself while it rests
+    landed(page)
+    page.locator("#askObjective").fill("How long is the Varnel River?")
+    page.locator("#askBtn").click()
+    expect(page.locator("#offline")).to_be_visible()
+    for route in held:
+        route.continue_()
+    page.wait_for_timeout(700)
+    expect(page.locator("#offline")).to_be_visible()
+
+
 def test_an_empty_composer_goes_nowhere(console, new_page):  # noqa: F811
     page = new_page(1280, 900)
     posts = sent(page)

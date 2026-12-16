@@ -256,6 +256,7 @@ async function api(method, path, body) {
   }
 }
 
+let requestsMade = 0, failedAfter = 0;   // requests made so far; the count when the last one failed
 async function request(method, path, body) {
   const options = { method, cache: 'no-store', credentials: 'omit', headers: { Authorization: `Bearer ${state.token}` } };
   if (method === 'POST') {
@@ -265,13 +266,17 @@ async function request(method, path, body) {
     options.headers['Content-Type'] = 'application/json';
   }
   let response;
+  const mine = ++requestsMade;
   try {
     response = await fetch(path, options);
   } catch {
+    failedAfter = requestsMade;
     setOffline(true);
     throw new ApiError(0, OFFLINE_TEXT);
   }
-  if (state.offline) setOffline(false);
+  // the server answers again only when it answers a request made after the failure: an older one's late answer says
+  // nothing about now
+  if (state.offline && mine > failedAfter) setOffline(false);
   let data = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok) {

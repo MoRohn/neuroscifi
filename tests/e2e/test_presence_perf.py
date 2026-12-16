@@ -117,8 +117,15 @@ def test_presence_performance(spark, new_page, browser):
     t_open = time.monotonic()
     while not page.evaluate("window.__nsfPresence.stats().settled") and time.monotonic() - t_open < 90:
         page.wait_for_timeout(500)   # resting decays to stillness (wait_for_function needs eval, blocked by the CSP)
+    # the living body has no drawn scene to settle, so "settled" comes at once: the reaction to the page opening and to
+    # the pointer must be over too, two seconds without one livelier frame
+    while time.monotonic() - t_open < 90:
+        a0 = page.evaluate("window.__nsfPresence.stats()")
+        page.wait_for_timeout(2000)
+        a1 = page.evaluate("window.__nsfPresence.stats()")
+        if a1["frames"] > a0["frames"] and a1["ambientFrames"] - a0["ambientFrames"] == a1["frames"] - a0["frames"]:
+            break
     settle_s = round(time.monotonic() - t_open, 1)
-    page.wait_for_timeout(2000)
     s0 = page.evaluate("window.__nsfPresence.stats()")
     page.wait_for_timeout(10_000)
     s1 = page.evaluate("window.__nsfPresence.stats()")
