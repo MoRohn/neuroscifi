@@ -1,0 +1,9 @@
+wal bytes 745752
+turns in main+wal: 6
+turns after WAL deleted: 3  integrity: ok 
+started after 2s
+self: 200
+walmarkone: 0
+walmarktwo: 0
+walmarkthree: 0
+stopped

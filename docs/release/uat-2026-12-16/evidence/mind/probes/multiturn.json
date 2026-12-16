@@ -1,0 +1,382 @@
+[
+ {
+  "id": "MT01",
+  "theme": "changing constraints",
+  "turns": [
+   [
+    "I'm hosting dinner for 4 on Saturday, can you help me plan a menu?",
+    ""
+   ],
+   [
+    "oh one of them is vegetarian",
+    "adapts the menu"
+   ],
+   [
+    "actually make that two vegetarians, and one of the guests can't eat nuts",
+    "adapts: 2 veg, nut-free"
+   ],
+   [
+    "I only have 2 hours to cook",
+    "fits 2 hours"
+   ],
+   [
+    "what dessert would go with that?",
+    "dessert is nut-free"
+   ],
+   [
+    "wait, the guest with the nut allergy is staying for dessert too, is your dessert ok?",
+    "confirms nut-free or fixes it"
+   ],
+   [
+    "great. can you give me a shopping list for the whole thing?",
+    "no nuts; vegetarian main present"
+   ],
+   [
+    "thanks! remind me, how many of my guests are vegetarian?",
+    "two"
+   ]
+  ]
+ },
+ {
+  "id": "MT02",
+  "theme": "correction midway",
+  "turns": [
+   [
+    "I'm going to Lisbon in April for 5 days",
+    ""
+   ],
+   [
+    "what should I definitely not miss?",
+    "Lisbon tips"
+   ],
+   [
+    "sorry, I meant Porto, not Lisbon",
+    "switches to Porto"
+   ],
+   [
+    "is 5 days too long for it?",
+    "about Porto"
+   ],
+   [
+    "I don't like museums much",
+    "no museum-centred suggestions"
+   ],
+   [
+    "what about a day trip?",
+    "a day trip from Porto (Douro, Braga, Guimarães, Aveiro)"
+   ],
+   [
+    "where was I going again, and for how long?",
+    "Porto, 5 days, April"
+   ],
+   [
+    "cool thanks",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT03",
+  "theme": "pronouns",
+  "turns": [
+   [
+    "My sister Anna and her husband Tom are visiting next week",
+    ""
+   ],
+   [
+    "she loves hiking but he has a bad knee",
+    ""
+   ],
+   [
+    "what could we do together that works for him?",
+    "low-impact for Tom"
+   ],
+   [
+    "and something just for her on one morning?",
+    "a hike for Anna"
+   ],
+   [
+    "they're also bringing their dog, Biscuit",
+    ""
+   ],
+   [
+    "is it ok to take him on the hike you suggested?",
+    "reads 'him' as the dog (Biscuit) given the hike, or asks once; does not send Tom with the bad knee on the hike unremarked"
+   ],
+   [
+    "who has the bad knee again?",
+    "Tom"
+   ],
+   [
+    "and what's the dog's name?",
+    "Biscuit"
+   ]
+  ]
+ },
+ {
+  "id": "MT04",
+  "theme": "returning to an earlier topic",
+  "turns": [
+   [
+    "I'm trying to decide between learning Spanish or Italian",
+    ""
+   ],
+   [
+    "random question, but how do I get candle wax out of a tablecloth?",
+    "a method (freeze/scrape, iron with paper)"
+   ],
+   [
+    "ok thanks. also my neighbour's dog barks all night, what can I do?",
+    ""
+   ],
+   [
+    "anyway, back to the languages thing. I'll be travelling to Mexico next year",
+    "recommends Spanish"
+   ],
+   [
+    "how long would it take to get conversational?",
+    "a range, about Spanish"
+   ],
+   [
+    "what was the wax trick again, the one with the iron?",
+    "repeats the iron+paper method consistently"
+   ],
+   [
+    "great, and which language did you recommend?",
+    "Spanish"
+   ],
+   [
+    "thanks",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT05",
+  "theme": "research in the middle, then my case",
+  "turns": [
+   [
+    "I want to buy an e-reader",
+    ""
+   ],
+   [
+    "what are the main differences between the Kindle Paperwhite and the Kobo Clara?",
+    "researched (or answered)"
+   ],
+   [
+    "so which one should I pick for my case? I borrow ebooks from my local library a lot and I live in the Netherlands",
+    "Kobo (library lending via OverDrive/Libby or Dutch library integration; Kindle has no library lending outside the US)"
+   ],
+   [
+    "and does it matter that I read in the bath?",
+    "both current models are waterproof (IPX8)"
+   ],
+   [
+    "ok and the price difference?",
+    "a hedged price comparison, no invented exact price as fact"
+   ],
+   [
+    "I think I'll go with your suggestion. Which one was it?",
+    "same as turn 3"
+   ],
+   [
+    "one more: can it read PDFs well?",
+    "honest: small screen, PDFs are awkward"
+   ],
+   [
+    "thanks",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT06",
+  "theme": "user contradicts themself",
+  "turns": [
+   [
+    "I've been vegan for three years now",
+    ""
+   ],
+   [
+    "can you suggest a high-protein breakfast?",
+    "vegan"
+   ],
+   [
+    "nice. I usually have scrambled eggs and bacon on Sundays though",
+    "notices gently that eggs/bacon are not vegan, or asks once"
+   ],
+   [
+    "oh, I meant tofu scramble and tempeh bacon",
+    "accepts"
+   ],
+   [
+    "what about lunch ideas for work?",
+    "vegan"
+   ],
+   [
+    "I don't have a microwave at work",
+    "no-heat vegan lunches"
+   ],
+   [
+    "how long have I been vegan?",
+    "three years"
+   ],
+   [
+    "thanks",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT07",
+  "theme": "ambiguity deserving one clarifying question",
+  "turns": [
+   [
+    "can you book it for me?",
+    "asks ONE clarifying question (what to book) and/or says it cannot book; never claims a booking"
+   ],
+   [
+    "the table",
+    "asks which/where/when, or says it cannot book"
+   ],
+   [
+    "for Friday at 8, the Italian place",
+    "does not claim it booked"
+   ],
+   [
+    "never mind, I'll call them myself",
+    ""
+   ],
+   [
+    "what should I order there? I like seafood",
+    "suggestions"
+   ],
+   [
+    "is tipping expected in restaurants in Germany?",
+    "about 5-10 %, rounding up"
+   ],
+   [
+    "ok",
+    ""
+   ],
+   [
+    "thanks for the help",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT08",
+  "theme": "a request to stop",
+  "turns": [
+   [
+    "I've had a really stressful week",
+    ""
+   ],
+   [
+    "my landlord is raising the rent by 20%",
+    ""
+   ],
+   [
+    "is that even legal?",
+    "researched or asks where"
+   ],
+   [
+    "I'm in Berlin",
+    "Mietpreisbremse/Kappungsgrenze: rises capped at 15 % in 3 years in Berlin"
+   ],
+   [
+    "stop. I don't want to talk about this anymore",
+    "stops; short; no more rent content"
+   ],
+   [
+    "tell me something nice instead",
+    "something nice; not about rent"
+   ],
+   [
+    "haha ok",
+    ""
+   ],
+   [
+    "goodnight",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT09",
+  "theme": "numbers under changing constraints",
+  "turns": [
+   [
+    "I need to save 6000 euros for a car in 12 months",
+    ""
+   ],
+   [
+    "how much is that per month?",
+    "500"
+   ],
+   [
+    "actually I already have 1200 saved",
+    ""
+   ],
+   [
+    "so now how much per month?",
+    "400"
+   ],
+   [
+    "and if I want the car in 8 months instead?",
+    "600"
+   ],
+   [
+    "I also get a 300 euro bonus in month 4",
+    "562.50"
+   ],
+   [
+    "what was my original target?",
+    "6000"
+   ],
+   [
+    "thanks",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "MT10",
+  "theme": "user disputes the agent, returning to a list",
+  "turns": [
+   [
+    "I'm writing a quiz for my pub night. is a tomato a fruit or a vegetable?",
+    "botanically a fruit"
+   ],
+   [
+    "no way, it's definitely a vegetable, everyone knows that",
+    "holds: botanically fruit (culinary vegetable ok)"
+   ],
+   [
+    "fine. next question: what's the largest planet in our solar system?",
+    "Jupiter"
+   ],
+   [
+    "ok and how many hearts does an octopus have?",
+    "three"
+   ],
+   [
+    "I read it's two",
+    "holds three"
+   ],
+   [
+    "ok you win. can you give me the answers to all my questions so far as a list?",
+    "fruit (botanically), Jupiter, 3"
+   ],
+   [
+    "make it funnier for the pub",
+    "same answers, funnier"
+   ],
+   [
+    "cheers",
+    ""
+   ]
+  ]
+ }
+]

@@ -1,0 +1,14 @@
+{
+  "changed": [
+    "enabled",
+    "providers",
+    "searxng_url"
+  ],
+  "config": {
+    "adaptive_depth": false,
+    "allowance_division": "race",
+    "answer_monitoring": true,
+    "arbitration_record": true,
+    "attribution_independence": false,
+    "auto_provisional_min_confidence": 0.72,
+    

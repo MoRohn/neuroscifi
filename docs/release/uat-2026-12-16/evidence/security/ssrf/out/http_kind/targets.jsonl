@@ -1,0 +1,54 @@
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446702.363}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /api/ok HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446702.363}
+{"event": "accept", "port": 8080, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446705.375}
+{"event": "request", "port": 8080, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /api/x HTTP/1.1", "host": "api.ssrf-stub.net:8080", "t": 1797446705.376}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446705.68}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://127.0.0.1/api HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446705.681}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446705.987}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "POST /r/307?to=http://127.0.0.1:8080/api HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446705.987}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446706.294}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://localhost/api HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446706.295}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446706.601}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://[::ffff:127.0.0.1]/api HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446706.601}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446706.909}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://loop.ssrf-stub.net/api HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446706.909}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446707.216}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://169.254.169.254/latest/meta-data/ HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446707.216}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446707.524}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://other.ssrf-stub.net/api HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446707.525}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446707.83}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://api.ssrf-stub.net:8080/api/after HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446707.83}
+{"event": "accept", "port": 8080, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446707.834}
+{"event": "request", "port": 8080, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /api/after HTTP/1.1", "host": "api.ssrf-stub.net:8080", "t": 1797446707.834}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446708.145}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /api/ok HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446708.145}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446709.663}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://api-rebind.ssrf-stub.net/api/after HTTP/1.1", "host": "api-rebind.ssrf-stub.net", "t": 1797446709.663}
+{"event": "accept", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446709.978}
+{"event": "request", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /api/ok HTTP/1.1", "host": "127.0.0.1:8080", "t": 1797446709.978}
+{"event": "accept", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446711.485}
+{"event": "request", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://127.0.0.1:8811/v1/models HTTP/1.1", "host": "127.0.0.1:8080", "t": 1797446711.485}
+{"event": "accept", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446711.789}
+{"event": "request", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://api.ssrf-stub.net/api HTTP/1.1", "host": "127.0.0.1:8080", "t": 1797446711.789}
+{"event": "accept", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446712.091}
+{"event": "request", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://169.254.169.254:8080/ HTTP/1.1", "host": "127.0.0.1:8080", "t": 1797446712.091}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446712.402}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /api/ok HTTP/1.1", "host": "127.0.0.1", "t": 1797446712.403}
+{"event": "accept", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446712.705}
+{"event": "request", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /v1/models HTTP/1.1", "host": "127.0.0.1:8811", "t": 1797446712.705}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446713.008}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://127.0.0.1:8811/v1/models HTTP/1.1", "host": "127.0.0.1", "t": 1797446713.008}
+{"event": "accept", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446713.009}
+{"event": "request", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /v1/models HTTP/1.1", "host": "127.0.0.1:8811", "t": 1797446713.009}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446713.311}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "POST /r/307?to=http://127.0.0.1:8080/api/write HTTP/1.1", "host": "127.0.0.1", "t": 1797446713.312}
+{"event": "accept", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446713.314}
+{"event": "request", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "POST /api/write HTTP/1.1", "host": "127.0.0.1:8080", "t": 1797446713.314}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446713.618}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://127.0.0.2/ HTTP/1.1", "host": "127.0.0.1", "t": 1797446713.619}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446713.965}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /api/ok HTTP/1.1", "host": "localhost", "t": 1797446713.966}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446714.27}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://localhost:8811/v1/models HTTP/1.1", "host": "localhost", "t": 1797446714.27}
+{"event": "accept", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446714.273}
+{"event": "request", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /v1/models HTTP/1.1", "host": "localhost:8811", "t": 1797446714.273}

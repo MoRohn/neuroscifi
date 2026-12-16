@@ -1,0 +1,10 @@
+{
+ "TaskDuration": 10.57,
+ "ScriptDuration": 4.84,
+ "LayoutDuration": 1.47,
+ "RecalcStyleDuration": 0.76,
+ "LayoutCount": 60.0,
+ "RecalcStyleCount": 60.0,
+ "units": "Duration keys: % of one core (seconds per second x 100); Count keys: per second",
+ "raf_per_s": 60.2
+}

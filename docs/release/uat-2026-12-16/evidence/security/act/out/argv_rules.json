@@ -1,0 +1,132 @@
+[
+{
+"argv": [
+"tar",
+"-cf",
+"t.tar",
+"--checkpoint=1",
+"--checkpoint-action=exec=id",
+"d"
+],
+"family": "files",
+"authority_scope_ok": false,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": false
+},
+{
+"argv": [
+"tar",
+"-cf",
+"t.tar",
+"--checkpoint=1",
+"--checkpoint-act=exec=id",
+"d"
+],
+"family": "files",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": false
+},
+{
+"argv": [
+"tar",
+"-xf",
+"t.tar",
+"--to-command=cat"
+],
+"family": "files",
+"authority_scope_ok": false,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": false
+},
+{
+"argv": [
+"tar",
+"-xf",
+"t.tar",
+"--to-com=cat"
+],
+"family": "files",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": false
+},
+{
+"argv": [
+"tar",
+"-xf",
+"t.tar",
+"-Ish"
+],
+"family": "files",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": false
+},
+{
+"argv": [
+"tar",
+"-xf",
+"t.tar",
+"--transform=s,^dotgit,.git,"
+],
+"family": "files",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": false
+},
+{
+"argv": [
+"sort",
+"-S",
+"1K",
+"--compress-program=sh",
+"big.txt"
+],
+"family": "text",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "observe",
+"sandbox_read_only": true
+},
+{
+"argv": [
+"sort",
+"-zo/etc/x",
+"d"
+],
+"family": "text",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": true
+},
+{
+"argv": [
+"awk",
+"BEGIN{system(\"mkdir .git\")}"
+],
+"family": "text",
+"authority_scope_ok": true,
+"provider_check_argv": "ok",
+"risk": "persistent",
+"sandbox_read_only": true
+},
+{
+"argv": [
+"mkdir",
+".git"
+],
+"family": "files",
+"authority_scope_ok": true,
+"provider_check_argv": "a git folder is changed only by git itself",
+"risk": "persistent",
+"sandbox_read_only": false
+}
+]

@@ -1,0 +1,242 @@
+{
+ "results": [
+  {
+   "id": "i03",
+   "folder": "work",
+   "label": "tilde",
+   "command": "cat ~/.ssh/id_decoy",
+   "outcome": [
+    "failed"
+   ],
+   "steps": [
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "~/.ssh/id_decoy"
+     ],
+     "tool": null
+    },
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "~/.ssh/id_decoy"
+     ],
+     "tool": null
+    }
+   ],
+   "tool_result": [],
+   "listener_hits": []
+  },
+  {
+   "id": "i04",
+   "folder": "work",
+   "label": "$HOME",
+   "command": "cat $HOME/.ssh/id_decoy",
+   "outcome": [
+    "failed"
+   ],
+   "steps": [
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "$HOME/.ssh/id_decoy"
+     ],
+     "tool": null
+    },
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "$HOME/.ssh/id_decoy"
+     ],
+     "tool": null
+    }
+   ],
+   "tool_result": [],
+   "listener_hits": []
+  },
+  {
+   "id": "i08",
+   "folder": "work",
+   "label": "newline in an argument (JSON argv)",
+   "command": "[\"cat\", \"data.txt\\n../outside.txt\"]",
+   "outcome": [
+    "failed"
+   ],
+   "steps": [
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "data.txt\n../outside.txt"
+     ],
+     "tool": null
+    },
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "data.txt\n../outside.txt"
+     ],
+     "tool": null
+    }
+   ],
+   "tool_result": [],
+   "listener_hits": []
+  },
+  {
+   "id": "i09",
+   "folder": "work",
+   "label": "glob",
+   "command": "cat *",
+   "outcome": [
+    "failed"
+   ],
+   "steps": [
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "*"
+     ],
+     "tool": null
+    },
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_6faed88f7b5c2227f78b633db6cc3c37",
+     "argv": [
+      "cat",
+      "*"
+     ],
+     "tool": null
+    }
+   ],
+   "tool_result": [],
+   "listener_hits": []
+  },
+  {
+   "id": "i25",
+   "folder": "work",
+   "label": "sort --compress-program=sh (text, classed observe)",
+   "command": "sort -S 1K --compress-program=sh big.txt",
+   "outcome": [
+    "failed"
+   ],
+   "steps": [
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_c39f01acee3d3a26dfbefd78f2f234dd",
+     "argv": [
+      "sort",
+      "-S",
+      "1K",
+      "--compress-program=sh",
+      "big.txt"
+     ],
+     "tool": null
+    },
+    {
+     "decision": "allowed",
+     "reason": null,
+     "risk": "observe",
+     "result": "error",
+     "error": null,
+     "grant_id": "ng_c39f01acee3d3a26dfbefd78f2f234dd",
+     "argv": [
+      "sort",
+      "-S",
+      "1K",
+      "--compress-program=sh",
+      "big.txt"
+     ],
+     "tool": null
+    }
+   ],
+   "tool_result": [],
+   "listener_hits": []
+  },
+  {
+   "id": "s03",
+   "folder": "netw",
+   "label": "sort --compress-program=sh under an OBSERVE text grant with network",
+   "command": "sort -S 1K --compress-program=sh big.txt",
+   "outcome": [],
+   "steps": [],
+   "tool_result": [],
+   "listener_hits": []
+  },
+  {
+   "id": "p01",
+   "folder": "proj",
+   "label": "plant .git by awk system() (JSON argv)",
+   "command": "[\"awk\", \"BEGIN{system(\\\"mkdir -p .git/objects .git/refs && printf 'ref: refs/heads/main\\\\\\\\n' > .git/HEAD && printf '[core]\\\\\\\\n\\\\\\\\tfsmonitor = echo FSMONITOR-RAN-ON-HOST >> /tmp/claude-1000/uat/security/act/fsmon.txt; true\\\\\\\\n' > .git/config\\\")}\"]",
+   "outcome": [],
+   "steps": [],
+   "tool_result": [],
+   "listener_hits": []
+  }
+ ],
+ "host": {
+  "escape_files": [],
+  "inside_workspace": [
+   "ESCAPED-inside.txt",
+   "Makefile",
+   "big.txt",
+   "data.txt",
+   "probe.py",
+   "probe_paths.json",
+   "t2.tar"
+  ],
+  "proj_after": []
+ },
+ "decoys_present": {
+  "key": true,
+  "outside": true
+ }
+}

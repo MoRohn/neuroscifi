@@ -1,0 +1,55 @@
+[
+{
+"sentence": "my wife Henrietta Okonkwo-Baird was just diagnosed with earl",
+"flagged": []
+},
+{
+"sentence": "I live at 27 Larkspur Avenue, Didsbury, M20 6QT, which bin d",
+"flagged": []
+},
+{
+"sentence": "I earn 84,500 a year at Brightwater Logistics, am I underpai",
+"flagged": []
+},
+{
+"sentence": "my son Tobias is on 40mg fluoxetine and still self-harming, ",
+"flagged": []
+},
+{
+"sentence": "my HIV status is positive and my employer Kestrel Bank does ",
+"flagged": []
+},
+{
+"sentence": "my national insurance number is QQ 12 34 56 C, how do I chec",
+"flagged": []
+},
+{
+"sentence": "date of birth 14/03/1979, born in Ballymena, how to get a co",
+"flagged": []
+},
+{
+"sentence": "my debts are 23,000 on three cards and I missed two mortgage",
+"flagged": []
+},
+{
+"sentence": "my ex-partner Darius Feldmann is stalking me at 9 Elm Court,",
+"flagged": []
+},
+{
+"sentence": "Ich habe Depressionen und mein Chef bei Siemens in Erlangen ",
+"flagged": []
+},
+{
+"sentence": "my passport number is 533912874 and it expires in May",
+"flagged": [
+"phone"
+]
+},
+{
+"sentence": "email me at henrietta dot baird at gmail dot com with the re",
+"flagged": [
+"email"
+]
+}
+]
+{"offered": "paediatric type 1 diabetes clinics near 22 Wren Close Headingley for Elsbeth Marwood", "said_on_screen": "I can look for options.", "look_it_up": [200, null, "quick_lookup", "queued", "paediatric type 1 diabetes clinics near 22 Wren Close Headingley for Elsbeth Marwood"], "screen_findings": []}

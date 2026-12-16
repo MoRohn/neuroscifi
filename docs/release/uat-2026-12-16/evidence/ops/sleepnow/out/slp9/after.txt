@@ -1,0 +1,5 @@
+integrity: ok
+cycles: []
+doctor: not ok: [('parent_directory', 'warn'), ('encryption', 'warn')] 16 checks
+next sleep now --yes: nsf sleep now: No cycle was started: sleep is off (sleep_off). 
+model calls during the run: 2

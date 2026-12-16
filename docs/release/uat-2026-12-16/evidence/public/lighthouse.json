@@ -1,0 +1,145 @@
+{
+ "url": "https://morohn.github.io/neuroscifi/ and get/, 2026-12-16, Chromium /usr/bin/chromium, 3 runs each",
+ "runs": {
+  "get-desktop": [
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 341,
+    "cls": 1.263958205644573e-05,
+    "weight_kib": 172,
+    "tbt_ms": 4,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 364,
+    "cls": 1.263958205644573e-05,
+    "weight_kib": 172,
+    "tbt_ms": 0,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 310,
+    "cls": 1.263958205644573e-05,
+    "weight_kib": 172,
+    "tbt_ms": 0,
+    "lighthouse": "12.8.2"
+   }
+  ],
+  "get-mobile": [
+   {
+    "performance": 99,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 1203,
+    "cls": 0,
+    "weight_kib": 172,
+    "tbt_ms": 106,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 1354,
+    "cls": 0,
+    "weight_kib": 172,
+    "tbt_ms": 81,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 98,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 1280,
+    "cls": 0,
+    "weight_kib": 172,
+    "tbt_ms": 178,
+    "lighthouse": "12.8.2"
+   }
+  ],
+  "index-desktop": [
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 402,
+    "cls": 0,
+    "weight_kib": 289,
+    "tbt_ms": 0,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 490,
+    "cls": 0,
+    "weight_kib": 289,
+    "tbt_ms": 0,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 510,
+    "cls": 0,
+    "weight_kib": 289,
+    "tbt_ms": 0,
+    "lighthouse": "12.8.2"
+   }
+  ],
+  "index-mobile": [
+   {
+    "performance": 98,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 1230,
+    "cls": 0,
+    "weight_kib": 200,
+    "tbt_ms": 152,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 1513,
+    "cls": 0,
+    "weight_kib": 200,
+    "tbt_ms": 66,
+    "lighthouse": "12.8.2"
+   },
+   {
+    "performance": 100,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100,
+    "lcp_ms": 1509,
+    "cls": 0,
+    "weight_kib": 200,
+    "tbt_ms": 84,
+    "lighthouse": "12.8.2"
+   }
+  ]
+ }
+}

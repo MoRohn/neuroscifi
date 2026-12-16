@@ -1,0 +1,17 @@
+{
+ "run1": {
+  "banner_s": 0.77,
+  "console_page_200_s": 0.67,
+  "note": "launch via setsid + capped (systemd-run scope) included; this host (aarch64), stand-in services"
+ },
+ "run2": {
+  "banner_s": 0.72,
+  "console_page_200_s": 0.67,
+  "note": "launch via setsid + capped (systemd-run scope) included; this host (aarch64), stand-in services"
+ },
+ "run3": {
+  "banner_s": 0.77,
+  "console_page_200_s": 0.72,
+  "note": "launch via setsid + capped (systemd-run scope) included; this host (aarch64), stand-in services"
+ }
+}

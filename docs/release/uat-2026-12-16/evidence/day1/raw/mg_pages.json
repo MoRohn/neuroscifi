@@ -1,0 +1,338 @@
+{
+ "pages": {
+  "Overview": {
+   "hash": "overview",
+   "text": "Overview\nRefresh\n\nWho your Neuro agent is, what is remembered and whether new evidence may be accepted.\n\nInstance\n620764bc\nState version\n68\nWrites\nallowed\nWhat it is doing now\n\nRight now: no research is running; 12 questions waiting for you.\n\nMy last background look was a look while nothing else was queued (completed); 3 predictions checked so far, 1 turned out wrong.\n\nWhat am I doing?\nno research running; 12 questions waiting for you\nWhat do I know?\n0 readings in the journal; 5 knowledge items (0 accepted)\nWhat am I uncertain about?\nno epoch yet; 1 open contradiction; 72 predictions not yet settled\nWhat can I do next?\nno epoch to decide for; writes allowed; background research allowed; 9 autonomous searches left today\nWhat supports that decision?\n\u2014\n\nBuilt from the records at state version 68; every value names its source. A functional description, not an inner experience.\n\nTechnical detail\nWhat we were just doing\n\u201cWhat is the capital of France?\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201cWhat is the capital of France?\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201cWhat is the capital of France?\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201csort my downloads by month\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201cMy name is Sam and I work as a nurse in Leeds.\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201cWhat is the boiling point of water at the top of Mount Everest?\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201chow are you today?\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\n\u201chello\u201d \u00b7 console \u00b7 completed \u00b7 within the last hour Open\nResources\n\nMemory is fine\n\nBackground research\nallowed\nVoice\nno voice audio now\nBackground model slots\n2\nModel services\nvllm: no unload recorded; asr: no unload recorded; tts: no unload recorded; sear",
+   "buttons": [
+    "Refresh",
+    "Technical detail",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Technical detail",
+    "Measure GPU, containers and the model server"
+   ],
+   "terminal_cmds": [
+    "nsf llm config",
+    "nsf llm status",
+    "nsf quiet on"
+   ]
+  },
+  "Autonomy": {
+   "hash": "autonomy",
+   "text": "Autonomy\nRefresh\n\nResearch without being asked is off until you switch it on. It spends only its own daily budget and runs only when your Neuro agent's records give a reason worth the expected information gain. Nothing found this way is accepted without your review.\n\nOwner switch\nState\nOn\nEnabled by\nowner:setup, 2026-12-16 18:15:58 UTC\nRunning now\n0 of 2 autonomous investigations\nIdle check\nat most every 5 minutes\nCooldown\na subject waits 24 hours before it is investigated again\nAutonomous research\nOn\n\nSwitching on asks you to confirm, then records you as the owner who enabled it and when. Switching off is recorded too and stops new investigations at once; running ones finish or can be cancelled under Research.\n\nApprovals\n\nWhat your Neuro agent asks you before going ahead. A question you chose to skip is answered as approved, and the record says \u201callowed by your standing choice\u201d; your grants, budgets and refusals still apply. Only you, here or on the command line (nsf approvals), can skip a question or ask it again; a phone or voice can answer one question but not this. Asking again applies from the next time.\n\nAccept as knowledge \u00b7 ask each time\n\nAsk each time: Accept as knowledge\nAsked\n\nSkipping it: a conclusion of research you asked on the console or the command line (or of a refresh) is accepted as soon as it is offered, and Remember by voice needs no confirmation; any other research's conclusion is still asked. Asked: a question on Questions: Accept as knowledge \u00ab\u2026\u00bb? (from a research's conclusion, or Remember by voice).\n\nKeep it as knowledge \u00b7 ask each time\n\nAsk each time: Keep it as knowledge\nAsked\n\nSkipping it: a held item of your own research that your own research or a refresh disputes stays accepted (the dispute is still recorded with its sources); any other d",
+   "buttons": [
+    "Refresh",
+    "Save limits",
+    "Undo changes",
+    "Technical detail",
+    "Technical detail",
+    "Technical detail",
+    "Technical detail",
+    "Technical detail",
+    "Open its task under Research",
+    "Technical detail",
+    "Open its task under Research",
+    "Technical detail",
+    "Open its task under Research",
+    "Technical detail",
+    "Open its task under Research",
+    "Technical detail",
+    "Open its task under Research",
+    "Technical detail"
+   ],
+   "terminal_cmds": [
+    "nsf approvals",
+    "nsf nervous trash",
+    "nsf sleep now"
+   ]
+  },
+  "Checkpoints": {
+   "hash": "checkpoints",
+   "text": "Checkpoints\nRefresh\n\nVerified archives of the whole individual, written next to the instance file in a .checkpoints folder. Forgetting evidence or datasets marks older checkpoints stale.\n\nCreate a checkpoint\nCompression policy\ncold: smallest file, slower\nfast: quicker, larger file\nexperimental\n Create checkpoint\n\nRetention\n\nPruning deletes the oldest valid archive files beyond the newest N. Rebuilding writes one fresh checkpoint, deletes the stale archives, then prunes.\n\nValid checkpoints to keep (newest)\nCompression policy for a rebuild\ncold: smallest file, slower\nfast: quicker, larger file\nexperimental\nPrune (keep 7)\nRebuild stale archives (keep 7)\n\nArchive registry\n\nNo checkpoints yet. Create one to keep a verified archive of this individual.",
+   "buttons": [
+    "Refresh",
+    "Create checkpoint",
+    "Prune (keep 7)",
+    "Rebuild stale archives (keep 7)"
+   ],
+   "terminal_cmds": []
+  },
+  "Add a phone": {
+   "hash": "phones",
+   "text": "Add a phone or tablet\n\nPoint the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.\n\nWaiting for your phone\u2026\n\n1\nTrust your machine\n\nOnce per phone. Scan it, then follow the steps on the phone; about a minute.\n\nAlready done on this phone? Go straight to 2.\n\nCheck it is really your machine (optional)\n2\nPair this phone\n\nScan it, then tap Pair on the phone.\n\nWorks once, for 4:58 more. New codes appear by themselves while this page is open.\n\nShow new codes\nCan't scan the codes?\nAdding a tablet or a second phone to the same family?",
+   "buttons": [
+    "Check it is really your machine (optional)",
+    "Show new codes",
+    "Can't scan the codes?",
+    "Adding a tablet or a second phone to the same fami"
+   ],
+   "terminal_cmds": []
+  },
+  "Privacy and web": {
+   "hash": "privacy",
+   "text": "Privacy and web\nRefresh\nWeb settings\nWeb access\nOn\nAutonomous research\nOn\nPocket research\nOn\nJavaScript rendering\nOff\nTask runner\nexternal: the neuroscifi-webcortex service (nsf web work)\nTasks\n17 completed\nPublic cache\n55 documents, 14.03 MiB\nChange web settings\n\nWhen you ask a question\n\nUp to 2000 characters. Do not include private names, e-mail addresses or other personal details: the question is sent to search providers.\n\nHow we talk\nTalk with your Neuro agent\n\nOff: every question goes to research, as before.\n\nLet your Neuro agent learn how you like to be talked to\n\nOff: nothing new is learned; what you said yourself stays in force.\n\nNo answer model is set up, so your Neuro agent cannot talk yet. Add one with nsf setup --with model.\n\nWhat your Neuro agent has learned\n\nNothing learned yet.\n\nChoose for yourself\nStart over\nForget our conversations",
+   "buttons": [
+    "Refresh",
+    "Change web settings",
+    "Choose for yourself",
+    "Start over",
+    "Forget our conversations"
+   ],
+   "terminal_cmds": [
+    "nsf setup --with",
+    "nsf web work"
+   ]
+  },
+  "Memory log": {
+   "hash": "memory",
+   "text": "Memory log\nRefresh\n\nWhat was deleted and what the executive decided, newest first, and every other kind of memory on request.\n\nDeletion log\nDeletion log, newest first\nId\tTime\tTarget\tEffects\tFailure\n6\t2026-12-16 18:16:02 UTC\tweb_setting searxng_url\tWeb setting changed by owner:cli; the value is not recorded.\tnone\n5\t2026-12-16 18:15:58 UTC\tsetting form_learning\tSetting changed from \"off\" to \"record\".\tnone\n4\t2026-12-16 18:15:58 UTC\tsetting console_artifact_upload\tSetting changed from false to true.\tnone\n3\t2026-12-16 18:15:58 UTC\tweb_setting autonomous\tWeb setting changed by owner:setup; the value is not recorded.\tnone\n2\t2026-12-16 18:15:58 UTC\tweb_setting pocket_research\tWeb setting changed by owner:setup; the value is not recorded.\tnone\n1\t2026-12-16 18:15:58 UTC\tweb_setting enabled\tWeb setting changed by owner:setup; the value is not recorded.\tnone\nRecorded decisions\n\nNo decisions recorded yet. Use \u201cRecord decision\u201d under Teach & beliefs.\n\nBrowse memory\nKind of memory\nevidence\nconsolidated\nbelief\ngraph\ndataset\ncheckpoint\ndeletion\ndecision\npending\nresearch\nclaim\nknowledge\nsource\nmonitor\nMemory of kind research, newest first\nId\tTime\tScope\tRecord\n88c03994-3251-4617-bf30-d9100e4fb510\t2026-12-16 19:01:36 UTC\tcontext web\t\nShow record\n\n578f9f01-a565-4f98-8d87-d31e9070541e\t2026-12-16 18:57:49 UTC\tcontext web\t\nShow record\n\nef568a76-13b8-4fb1-972e-f5ee33696492\t2026-12-16 18:56:35 UTC\tcontext web\t\nShow record\n\n4f30592f-8546-43f7-972b-bdef18bfd0e3\t2026-12-16 18:51:31 UTC\tcontext web\t\nShow record\n\na082f7ff-481c-4484-9ffc-fde4cbd1d79d\t2026-12-16 18:46:29 UTC\tcontext web\t\nShow record\n\nde779a17-dead-4482-ada2-e229923fbe16\t2026-12-16 18:41:27 UTC\tcontext web\t\nShow record\n\nfba1c154-f7b3-45e2-b593-f5957adf6a95\t2026-12-16 18:36:22 UTC\tcontext web\t\nShow record\n\n78af86dd-fbe1-4bd6-9714-d7d8fa1",
+   "buttons": [
+    "Refresh",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record",
+    "Show record"
+   ],
+   "terminal_cmds": [
+    "nsf checkpoint restore",
+    "nsf graph rollback",
+    "nsf memory --db"
+   ]
+  },
+  "Knowledge": {
+   "hash": "knowledge",
+   "text": "Knowledge\nRefresh\n\nWhat your Neuro agent learned from the web, version by version. Provisional items wait for your review; accepted items answer later questions without searching while they are fresh.\n\nFind knowledge\nTopic (leave empty for the most recently changed items)\nSearch\nShow\nAll statuses\nAwaiting review (provisional)\nAccepted\nStale\nContested\nArchived\nRejected\nNepal and China announced the current height of 8,848.86 m on 8 December 2020, based on surveys in 2019 and 2020.\n\nProvisional\nconfidence 80%\n#5 \u00b7 version 1\n\nFreshness class\nstable\nLast checked against sources\n2026-12-16 18:51:40 UTC (within the last hour)\nFirst seen\n2026-12-16 18:51:40 UTC\nOpen question\n#10\nSources\nElevation of Mount Everest, Nepal and China: 29,032 ft (8,849 m) \u00b7 undated \u00b7 https://earthbrowser.com/elevation/of/mount-everest\nHow Tall Is Mount Everest? 8,848.86 m (29,032 ft) Explained \u00b7 2026-12-07 \u00b7 https://nepalfootprintholiday.com/blog/how-tall-is-mount-everest\nHow Tall Is Mount Everest? 29,032 Feet Explained \u00b7 2026-12-14 \u00b7 https://geographypin.com/mount-everest-height\nHow High Is Mount Everest? 8,849 m (29,032 ft) \u00b7 undated \u00b7 https://guessthesize.com/sizes/mount-everest\nVersion history (1)\nWhat changed\n2026-12-16 18:51:40 UTC: new (confidence \u2014 \u2192 80%)\nTechnical detail\nAccept\nReject\nRefresh\nArchive\nForget\n\nThe advert tells the story of a young boy who is desperate for his mum to watch him perform the starring role of Joseph in his school nativity play.\n\nProvisional\nconfidence 72%\n#4 \u00b7 version 1\n\nFreshness class\nstable\nLast checked against sources\n2026-12-16 18:47:02 UTC (within the last hour)\nFirst seen\n2026-12-16 18:47:02 UTC\nOpen question\n#8\nSources\nBetter than John Lewis' filmmaker returns with emotional new Christmas advert - Yahoo News UK \u00b7 2026-12-04 \u00b7 https://uk.news.yahoo.com/bet",
+   "buttons": [
+    "Refresh",
+    "Search",
+    "https://earthbrowser.com/elevation/of/mount-everes",
+    "https://nepalfootprintholiday.com/blog/how-tall-is",
+    "https://geographypin.com/mount-everest-height",
+    "https://guessthesize.com/sizes/mount-everest",
+    "Version history (1)",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Refresh",
+    "Archive",
+    "Forget",
+    "https://uk.news.yahoo.com/better-john-lewis-filmma",
+    "https://dailymail.com/video/news/video-3752319/Fil",
+    "https://dewsburyreporter.co.uk/business/the-nativi",
+    "Version history (1)",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Refresh",
+    "Archive",
+    "Forget",
+    "https://dailymail.com/lifestyle/article-16341547/B",
+    "https://uk.news.yahoo.com/better-john-lewis-filmma",
+    "https://yorkshirepost.co.uk/lifestyle/christmas/sa",
+    "https://chimeo.com/article/The-Christmas-Ad-Weve-B",
+    "https://thetelegraphandargus.co.uk/news/26787370.y",
+    "Version history (1)",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Refresh",
+    "Archive",
+    "Forget",
+    "https://watercalculator.us/blog/water-science/boil",
+    "https://temperatures.com/guides/water-boiling-poin",
+    "Version history (1)",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Refresh",
+    "Archive",
+    "Forget",
+    "https://dailymail.com/lifestyle/article-16341547/B",
+    "https://yorkshirepost.co.uk/lifestyle/christmas/sa",
+    "https://chimeo.com/article/The-Christmas-Ad-Weve-B",
+    "https://dewsburyreporter.co.uk/business/the-nativi",
+    "Version history (1)",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Refresh",
+    "Archive",
+    "Forget"
+   ],
+   "terminal_cmds": []
+  },
+  "Teach & beliefs": {
+   "hash": "teach",
+   "text": "Teach & beliefs\nRefresh\n\nRecord what was commanded and what was observed. Beliefs, change detection and the executive's next step update from the stored evidence.\n\nCalibration epoch\nCurrent epoch\nNo epochs yet\n\nStart an epoch to begin teaching.\n\nNew epoch name\nNote (optional)\nPanel context (optional)\n\nThe graph context whose active graph models this panel's dynamics.\n\nStart epoch\n\nRecord an observation\nChannel\nCamera reading\nPartner word\nMechanical reference\nCommanded action\n0 \u00b7 commanded direction A, as declared by the owner\n1 \u00b7 commanded direction B, as declared by the owner\nObserved reading\n0 \u00b7 observed as commanded direction A, as declared by the owner\n1 \u00b7 observed as commanded direction B, as declared by the owner\nCamera root\nSample id (optional; copies of one sample count once)\nMemory only: keep it, but do not learn from it\nEvent id (idempotent: resending the same id and payload is a duplicate)\nNew id\nRecord observation\n\nStart or choose an epoch first.\n\nBeliefs\n\nNo epoch yet. Start one, then record camera readings, partner words and references.\n\nChange detection\n\nNo epoch selected.\n\nExecutive decision\n\nNo epoch selected.\n\nRecord decision\n\nStart or choose an epoch first.\n\nWhich experience supports each belief\n\nNo epoch selected.\n\nRevision history\n\nNo epoch selected.",
+   "buttons": [
+    "Refresh",
+    "Start epoch",
+    "New id",
+    "Record observation",
+    "Record decision"
+   ],
+   "terminal_cmds": []
+  },
+  "Questions": {
+   "hash": "questions",
+   "text": "Questions\nRefresh\n\nQuestions the executive asked instead of acting. Your answer is recorded as a teacher intervention.\n\nInclude resolved questions\nOpen\n#1 \u00b7 ask \u00b7 knowledge #1\n\nAccept as knowledge: \u00abThe film, made in two days on a budget of just \u00a34,000, racked up more than 40 million views and left viewers in floods of tears.\u00bb (2 independent sources, confidence 0.72, freshness class stable, verified by corroboration)?\n\nEpoch\n\u2014\nAsked\n2026-12-16 18:21:29 UTC\nTechnical detail\nAccept\nReject\nSkip the approval on these going forward\nYour answer to question 1\nResolve question 1\n\nOpen\n#2 \u00b7 ask \u00b7 web question\n\nAutonomous research \u00abA West Yorkshire filmmaker whose budget Christmas advert racked up 40 million views and was dubbed \u201cbetter than John Lew\u00bb found: 1 newly verified statement(s) (knowledge candidates). See the console (Research) or nsf web evidence for the sources; answer to dismiss.\n\nEpoch\n\u2014\nAsked\n2026-12-16 18:21:29 UTC\nTechnical detail\nYour answer to question 2\nResolve question 2\n\nOpen\n#3 \u00b7 ask \u00b7 sources disagree\n\n\u00abAt sea level, water boils at 212 \u00b0F (100 \u00b0C).\u00bb: Sources disagree about F: one says 212 \u00b0f, 100 \u00b0c, another says 193 \u00b0f, 89.6 \u00b0c, 19 \u00b0f.; Sources disagree about F: one says 212 \u00b0f, another says 193 \u00b0f, 89.6 \u00b0c, 19 \u00b0f. Nothing was stored as knowledge. Which holds?\n\nEpoch\n\u2014\nAsked\n2026-12-16 18:36:33 UTC\nTechnical detail\n212 \u00b0f, 100 \u00b0c holds\n193 \u00b0f, 89.6 \u00b0c, 19 \u00b0f. holds\nYour answer to question 3\nResolve question 3\n\nOpen\n#4 \u00b7 ask \u00b7 sources disagree\n\n\u00abAt standard sea-level pressure, pure water boils at 212\u00b0F (100\u00b0C) and freezes at 32\u00b0F (0\u00b0C) (jump between scales with the \u00b0F to \u00b0C converter).\u00bb: Sources disagree about F: one says 212 \u00b0f, 100 \u00b0c, 32 \u00b0f, 0 \u00b0c, another says 250 \u00b0f, 121 \u00b0c, 240 \u00b0f, 115 \u00b0c, 227 \u00b0f, 108 \u00b0c. Nothing was stored as knowledge. Which holds?\n",
+   "buttons": [
+    "Refresh",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Skip the approval on these going forward",
+    "Resolve question 1",
+    "Technical detail",
+    "Resolve question 2",
+    "Technical detail",
+    "212 \u00b0f, 100 \u00b0c holds",
+    "193 \u00b0f, 89.6 \u00b0c, 19 \u00b0f. holds",
+    "Resolve question 3",
+    "Technical detail",
+    "212 \u00b0f, 100 \u00b0c, 32 \u00b0f, 0 \u00b0c holds",
+    "250 \u00b0f, 121 \u00b0c, 240 \u00b0f, 115 \u00b0c, 227 \u00b0f, 108 \u00b0c hol",
+    "Resolve question 4",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Skip the approval on these going forward",
+    "Resolve question 5",
+    "Technical detail",
+    "Resolve question 6",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Skip the approval on these going forward",
+    "Resolve question 7",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Skip the approval on these going forward",
+    "Resolve question 8",
+    "Technical detail",
+    "Resolve question 9",
+    "Technical detail",
+    "Accept",
+    "Reject",
+    "Skip the approval on these going forward",
+    "Resolve question 10",
+    "Technical detail",
+    "Resolve question 11",
+    "Technical detail",
+    "Resolve question 12"
+   ],
+   "terminal_cmds": [
+    "nsf web evidence",
+    "nsf web knowledge",
+    "nsf web review"
+   ]
+  },
+  "Appearance": {
+   "hash": "appearance",
+   "text": "Appearance\nKeyboard\nSingle-key shortcuts\n\nWhen this is on, / opens the menu, ? opens this page, and g then p goes back to Presence. They never act while you type in a field. Ctrl K (\u2318 K on a Mac) always opens the menu.\n\nTheme and motion are in the figure\u2019s own panel: choose the figure to open it.",
+   "buttons": [],
+   "terminal_cmds": []
+  },
+  "Research": {
+   "hash": "research",
+   "text": "Research\nRefresh\n\nAsk your Neuro agent to research the public web. Every answer sentence is quoted from a cited source or computed from them, and nothing enters accepted knowledge without your review.\n\nReport\n\nChoose \u201cOpen\u201d on a task to follow its progress and read its report.\n\nResearch history\nStatus\nAll tasks\nActive\nCompleted\nPartial\nFailed\nCancelled\nObjective contains\n\nThe capital of France has been Paris since its liberation in 1944.\n\nCompleted, 2026-12-16 19:01:36 UTC, Curiosity (autonomous), Check a claim\n\nOpen\n\nWhat is the capital of France?\n\nCompleted, 2026-12-16 18:57:49 UTC, Owner console, Quick lookup\n\nOpen\n\nDetailed boiling-point table by elevation, including the Everest summit example.\n\nCompleted, 2026-12-16 18:56:35 UTC, Curiosity (autonomous), Check a claim\n\nOpen\n\nMount Everest is 29,032 ft (8,849 m) high, according to the 2020 survey by Nepal and China.\n\nCompleted, 2026-12-16 18:51:31 UTC, Curiosity (autonomous), Check a claim\n\nOpen\n\nA filmmaker whose budget Christmas advert was watched 40 million times and was dubbed \u201cbetter than John Lewis\u201d is back with another heart-wrenching festive campaign.\n\nCompleted, 2026-12-16 18:46:29 UTC, Curiosity (autonomous), Check a claim\n\nOpen\n\n29 032 ft air\n\nCompleted, 2026-12-16 18:41:27 UTC, Curiosity (autonomous), Fill a knowledge gap\n\nOpen\n\nWater boils 158 F 70.3 C instead 212\n\nCompleted, 2026-12-16 18:36:22 UTC, Curiosity (autonomous), Fill a knowledge gap\n\nOpen\n\nWhat is the capital of France?\n\nCompleted, 2026-12-16 18:35:49 UTC, Owner console, Quick lookup\n\nOpen\n\nAt the summit of Mount Everest (29,032 ft / 8,849 m), water boils at roughly 161.5 \u00b0F (72 \u00b0C) \u2014 about 50 \u00b0F below the sea-level boiling point.\n\nCompleted, 2026-12-16 18:31:21 UTC, Curiosity (autonomous), Check a claim\n\nOpen\n\nWhat is the capital of France?\n",
+   "buttons": [
+    "Refresh",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open",
+    "Open"
+   ],
+   "terminal_cmds": []
+  },
+  "Made and kept": {
+   "hash": "artifacts",
+   "text": "Made and kept\nRefresh\n\nFiles you handed over, and what NeuroSciFi made from them. Everything it made is marked \u201cmade by NeuroSciFi, not evidence\u201d: it is never used as a source of facts.\n\nMake something\n\nTick one or more files in the list below to make something from them.\n\nWhat do you want to know or see?\n\nFor example \u201chow do they compare?\u201d. The form is chosen for you; when a few words answer it, you get words and nothing is made.\n\nMake\n\nDrop files here, or choose files\n\nHand over only files you trust: a file made to attack the reader is not always refused.\n\nShown here\n\nChoose something in the list to show it here.\n\nKept\n\nNothing is kept yet. Keep a file with nsf artifact add FILE, or make something from one with nsf artifact make FILE --request \"\u2026\".",
+   "buttons": [
+    "Refresh",
+    "Make",
+    "choose files"
+   ],
+   "terminal_cmds": [
+    "nsf artifact add",
+    "nsf artifact make"
+   ]
+  },
+  "Evidence": {
+   "hash": "evidence",
+   "text": "Evidence\n\nThe evidence journal of one epoch. Forgetting deletes the row and leaves only a payload-free tombstone; promoting keeps a row beyond its default lifetime.\n\nJournal\nEpoch\nNo epochs yet\nChannel\nAll channels\ncamera\nword\nreference\nRoot\nApply filters\n\nNo epoch yet. Start one under Teach & beliefs.\n\nForget this epoch\n\nDeletes every evidence row of the selected epoch and its questions, decisions and belief revisions, and marks affected checkpoints stale.\n\nForget epoch\n\nStart or choose an epoch first.\n\nForget a partner\nPartner root\n Forget partner\nForget a camera\nCamera root\n Forget camera",
+   "buttons": [
+    "Apply filters",
+    "Forget epoch",
+    "Forget partner",
+    "Forget camera"
+   ],
+   "terminal_cmds": []
+  },
+  "Growth": {
+   "hash": "growth",
+   "text": "Growth\nRefresh\n\nHow your Neuro agent is developing, what was imagined, and what is worth looking into next.\n\nSleep\n\nOff Sleep is off.\n\nIf you turn it on, the first window\nWed 16 Dec 23:00 to Thu 17 Dec 06:00\n\nWhen sleep is on, your Neuro agent works through the records already held, inside each window and within a fixed budget a cycle: at most 90 minutes of work and 8 research tasks, no model calls and no money.\n\nResearch during sleep is charged to the daily allowance for autonomous research, so it runs only while autonomous research is on. Nothing is applied without you: what research finds stays provisional, and no setting changes.\n\nSleep\nOff\n\nTurning sleep on asks you to confirm. Turning it off cancels an open cycle (at once, or at its next step if it is working right now).\n\nSleep now\n\nNot now: sleep is off.\n\nHistory\n\nNo cycle has run yet.\n\nSchedule, intensity and budget\n\nDevelopment counters\n\nNo development yet: record evidence or run a graph job.\n\nImagined, not evidence\n\nImagined, not evidence Content your Neuro agent produced, not taken from a source. It is never used as evidence or knowledge, and it expires. Read-only.\n\nNothing imagined is kept (0 what-if, 0 possibility, 0 model conclusion).\n\nCuriosity\n\nWhat your Neuro agent would investigate next, by expected information gain per cost. Read only: proposals are made from the command line (nsf web curiosity --propose).\n\nAt sea level, water boils at 212 \u00b0F (100 \u00b0C).\nFill a knowledge gap: Sources disagree and nothing is known yet.\nTechnical detail\nThe \"212\u00b0F = boiling\" rule is true ONLY at sea level with pure water and standard atmospheric pressure.\nFill a knowledge gap: Sources disagree and nothing is known yet.\nTechnical detail\nThe capital of France has been Paris since its liberation in 1944.\nFill a knowledge gap",
+   "buttons": [
+    "Refresh",
+    "Sleep now",
+    "Schedule, intensity and budget",
+    "Technical detail",
+    "Technical detail",
+    "Technical detail",
+    "Technical detail",
+    "Technical detail"
+   ],
+   "terminal_cmds": [
+    "nsf web curiosity"
+   ]
+  }
+ },
+ "goto": {
+  "forget": "Menu\nGo to\n\n1 match\n\nNeeds you\n12 questions\nGo to Questions\nMatches\nMemory log\nWhat was kept, decided and deleted",
+  "privacy": "Menu\nGo to\n\n1 match\n\nNeeds you\n12 questions\nGo to Questions\nMatches\nPrivacy and web\nWhat a question sends to search providers",
+  "phone": "Menu\nGo to\n\n2 matches\n\nNeeds you\n12 questions\nGo to Questions\nMatches\nAdd a phone\nAdd a phone or tablet\nPrivacy and web\nWhat a question sends to search providers",
+  "backup": "Menu\nGo to\n\n1 match\n\nNeeds you\n12 questions\nGo to Questions\nMatches\nCheckpoints\nSave and restore states",
+  "update": "Menu\nGo to\n\nNothing matches \u201cupdate\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "export": "Menu\nGo to\n\nNothing matches \u201cexport\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "remove": "Menu\nGo to\n\nNothing matches \u201cremove\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "uninstall": "Menu\nGo to\n\nNothing matches \u201cuninstall\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "talk": "Menu\nGo to\n\n1 match\n\nNeeds you\n12 questions\nGo to Questions\nMatches\nVoice\nTalk and listen",
+  "permission": "Menu\nGo to\n\nNothing matches \u201cpermission\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "folder": "Menu\nGo to\n\nNothing matches \u201cfolder\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "places": "Menu\nGo to\n\nNothing matches \u201cplaces\u201d.\n\nNeeds you\n12 questions\nGo to Questions",
+  "about me": "Menu\nGo to\n\nNothing matches \u201cabout me\u201d.\n\nNeeds you\n12 questions\nGo to Questions"
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "console_addphone_text": "Add a phone or tablet\n\nPoint the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.\n\nWaiting for your phone\u2026\n\n1\nTrust your machine\n\nOnce per phone. Scan it, then follow the steps on the phone; about a minute.\n\nAlready done on this phone? Go straight to 2.\n\nCheck it is really your machine (optional)\n2\nPair this phone\n\nScan it, then tap Pair on the phone.\n\nWorks once, for 5 minutes. New codes appear by themselves while this page is open.\n\nShow new codes\nCan't scan the codes?\nAdding a tablet or a second phone to the same family?",
+ "qr1": "http://127.0.0.1:28080/",
+ "qr2_redacted": "https://127.0.0.1:28443/#pair=<redacted>",
+ "setup_page_text": "Set up Pocket on this phone\n\nAbout two minutes, once per phone. Your phone learns to trust your machine, so everything between them stays private.\n\nDownload the certificate\n\nIt is a small file that tells this phone your machine is genuine. It is not an app and holds no secrets.\n\nDownload certificate\n\nIf your phone asks what the file is for, choose VPN and apps and name it NeuroSciFi.\n\nInstall it\n\nOpen Settings and search for CA certificate. Choose Install a certificate \u203a CA certificate \u203a Install anyway, and pick neuroscifi-ca.crt from your downloads. Then come back to this page.\n\nMenu names differ a little between phone makers. On Samsung: Settings \u203a Security and privacy \u203a More security settings \u203a Install from device storage \u203a CA certificate.\n\nPair with your machine\n\nThis phone trusts your machine.\n\nNow scan the second code on your machine's screen with your camera, and tap Pair.\n\nCheck it is really your machine",
+ "setup_links": [
+  [
+   "Download certificate",
+   "/neuroscifi-ca.crt"
+  ]
+ ],
+ "pixel_invited_text": "Skip to content\nYour Neuro agent: Not connected. Show details\n\nNot connected. Not signed in or not paired; activity unknown.\n\nPhone only\nMenu\n\nPocket\nYour machine\n\nThis device was invited to pair with your machine. Tap Pair to finish.\n\nPairing code\nPair\n\nMobile sensory bridge",
+ "pixel_after_pair": "Your machine\n\nThis tab is paired. Shared observations expire after 24 hours.\n\nYour machine's key fingerprint, pinned when this device paired: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B\n\nRefresh history\nLink my phone or tablet\n\nNo learning observations retained.\n\nForget this pairing and its records\nForget all linked devices\nNotify me when a question finishes\n\nOff by default. Works only while Pocket is open and visible, for example beside another window, and uses no push service. A hidden or closed Pocket checks nothing here; when you come back, Pocket lists what finished.\n\nYour Neuro agent researc",
+ "console_after_pair": "Add a phone or tablet\n\nPoint the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.\n\nPaired.\n\nYour phone is paired\n\nOpen Pocket on it to ask your first question. Add it to the home screen from the browser's share or menu button to open it like an app.\n\nAdd another phone\nShow new codes\nCan't scan the codes?\nAdding a tablet or a second ",
+ "pixel_after_reload": "Your machine\n\nEnter the one-use code shown by your machine. You can try sensing before pairing.\n\nPairing code\nPair",
+ "pixel_paired_visible_after_reload": false,
+ "dialogs": []
+}

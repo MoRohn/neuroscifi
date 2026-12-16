@@ -1,0 +1,19 @@
+# scripts/bench_sleep.py run --split development --n 4 --cycles 14 --arms all (vs the same 4 instances of docs/quality/evidence/sleep_dev_14.json.gz)
+sl-dev-skewed/1001: 25.8 s
+sl-dev-even/1002: 29.6 s
+sl-dev-skewed/1002: 26.5 s
+wrote /tmp/claude-1000/uat/connectome/e1/demo/sb4.json
+digests equal: True
+leaf differences excluding bytes/wall time: 12
+  ("('sl-dev-skewed', 1001)/arms/S+:all/sleep/decisions[2]/first[0]", '21e0de111f878fea', 'b7dbffd86199b9fc')
+  ("('sl-dev-skewed', 1001)/arms/S+:all/sleep/decisions[3]/first[0]", '21e0de111f878fea', 'b7dbffd86199b9fc')
+  ("('sl-dev-skewed', 1001)/arms/S+:all/sleep/decisions[4]/first[0]", '21e0de111f878fea', 'b7dbffd86199b9fc')
+  ("('sl-dev-skewed', 1001)/arms/S+:all/sleep/decisions[5]/first[0]", '21e0de111f878fea', 'b7dbffd86199b9fc')
+  ("('sl-dev-skewed', 1001)/arms/S+:all/sleep/decisions[6]/first[0]", '21e0de111f878fea', 'b7dbffd86199b9fc')
+S0 submissions all 60 recorded: {'submit:allowance_spent': 10068, 'submit:nothing_admitted': 12}
+S0 recorded(4) {'submit:allowance_spent': 660, 'submit:nothing_admitted': 12} observed(4) {'submit:allowance_spent': 660, 'submit:nothing_admitted': 12}
+S+:recheck_order recorded(4) {'submit:allowance_spent': 672} observed(4) {'submit:allowance_spent': 672}
+('sl-dev-even', 1001) growth S0/E rec 1.2274 obs 1.2270; PA S0-E rec 0.0000 obs 0.0000; S0 tasks rec 56 obs 56
+('sl-dev-skewed', 1001) growth S0/E rec 1.2737 obs 1.2827; PA S0-E rec 0.0000 obs 0.0000; S0 tasks rec 41 obs 41
+('sl-dev-even', 1002) growth S0/E rec 1.2424 obs 1.2292; PA S0-E rec 0.0000 obs 0.0000; S0 tasks rec 56 obs 56
+('sl-dev-skewed', 1002) growth S0/E rec 1.2900 obs 1.2847; PA S0-E rec 0.0000 obs 0.0000; S0 tasks rec 42 obs 42

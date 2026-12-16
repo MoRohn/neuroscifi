@@ -1,0 +1,60 @@
+[    1.5s] NeuroSciFi removal
+[    1.5s] NeuroSciFi on your machine:
+[    1.5s]   the installer's record of this install: ~/.local/state/neuroscifi/install.json  (4 KB)
+[    1.5s]   the installer's log: ~/.local/state/neuroscifi/install.log  (4 KB)
+[    1.5s]   the nsf command: ~/.local/bin/nsf  (4 KB)
+[    1.5s]   uv, which the installer put here: ~/.local/bin/uv  (33 MB)
+[    1.5s]   uvx, which came with uv: ~/.local/bin/uvx  (299 KB)
+[    1.5s]   uv's install receipt: ~/.config/uv/uv-receipt.json  (4 KB)
+[    1.5s]   the app folder, with its Python environment: ~/.local/share/neuroscifi/app  (286 MB)
+[    1.5s]   the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu  (4 KB)
+[    1.5s]     other uv environments of yours made with Python 3.12 may use it too: they would need `uv python install 3.12` again
+[    1.5s]   the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu  (100 MB)
+[    1.5s]     other uv environments of yours made with Python 3.12 may use it too: they would need `uv python install 3.12` again
+
+[    1.5s] Your Neuro agent's memory, settings and keys:
+[    1.5s]   the installer's folder (and the removal's log): ~/.local/state/neuroscifi  (4 KB)
+[    1.5s]   your settings and keys (Pocket's certificate and its authority among them): ~/.config/neuroscifi  (33 KB)
+[    1.5s]   your Neuro agent's memory: the individual, Pocket's pairings and your files there: ~/.local/share/neuroscifi  (3 MB)
+[    1.5s]     your individual: ~/.local/share/neuroscifi/individual.sqlite
+
+[    1.5s] Kept in any case:
+[    1.5s]   uv's other Pythons and tools: ~/.local/share/uv  (4 KB)
+[    1.5s]     kept: other projects of yours may use them; to remove them: rm -rf ~/.local/share/uv
+[    1.5s]   uv's download cache: ~/.cache/uv  (123 MB)
+[    1.5s]     kept: shared with other projects of yours; to empty it: uv cache clean (once uv is removed: rm -rf ~/.cache/uv)
+
+[    1.5s] Remove everything, including your Neuro agent's memory, settings and keys.
+[    1.5s] This removes your Neuro agent's memory for good. Type everything to confirm: 
+[    1.5s] <<driver: matched '[Tt]ype .?everything.?[^\\n]*:\\s*$', sends 'everything\n'>>
+[    1.8s] everything
+
+[    1.8s] Remove everything, including your Neuro agent's memory, settings and keys: removing…
+
+[    2.2s] Removed:
+[    2.2s]   the installer's record of this install: ~/.local/state/neuroscifi/install.json  (4 KB)
+[    2.2s]   the installer's log: ~/.local/state/neuroscifi/install.log  (4 KB)
+[    2.2s]   the nsf command: ~/.local/bin/nsf  (4 KB)
+[    2.2s]   uv, which the installer put here: ~/.local/bin/uv  (33 MB)
+[    2.2s]   uvx, which came with uv: ~/.local/bin/uvx  (299 KB)
+[    2.2s]   uv's install receipt: ~/.config/uv/uv-receipt.json  (4 KB)
+[    2.2s]   the installer's folder (and the removal's log): ~/.local/state/neuroscifi  (4 KB)
+[    2.2s]   your settings and keys (Pocket's certificate and its authority among them): ~/.config/neuroscifi  (33 KB)
+[    2.2s]   your Neuro agent's memory: the individual, Pocket's pairings and your files there: ~/.local/share/neuroscifi  (3 MB)
+[    2.2s]   the app folder, with its Python environment: ~/.local/share/neuroscifi/app  (286 MB)
+[    2.2s]   the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12-linux-aarch64-gnu  (4 KB)
+[    2.2s]   the Python 3.12 uv downloaded for NeuroSciFi: ~/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu  (100 MB)
+[    2.2s] Space freed: about 423 MB.
+
+[    2.2s] Kept, where they are:
+[    2.2s]   uv's other Pythons and tools: ~/.local/share/uv  (4 KB)
+[    2.2s]     kept: other projects of yours may use them; to remove them: rm -rf ~/.local/share/uv
+[    2.2s]   uv's download cache: ~/.cache/uv  (123 MB)
+[    2.2s]     kept: shared with other projects of yours; to empty it: uv cache clean (once uv is removed: rm -rf ~/.cache/uv)
+
+[    2.2s] Nothing of your Neuro agent's memory was kept: a new install starts afresh.
+
+[    2.2s] On your phone: Pocket cannot reach your machine any more, and a phone cannot be reached from the computer. Remove Pocket from the phone's home screen yourself (touch and hold its icon, then remove it), and, if you installed NeuroSciFi's certificate there, remove that certificate in the phone's settings.
+[    2.2s] Log: ~/.local/state/neuroscifi-uninstall.log
+
+[    2.3s] <<exit 0>>

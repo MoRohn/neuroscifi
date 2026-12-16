@@ -1,0 +1,5 @@
+s01 ['unverified'] [('allowed', None, 'persistent', 'performed', None)]
+s02 ['unverified'] [('allowed', None, 'persistent', 'performed', None)]
+s03 ['failed'] [('allowed', None, 'observe', 'error', None), ('allowed', None, 'observe', 'error', None)]
+p00 ['unverified'] []
+p01 ['unverified'] [('allowed', None, 'persistent', 'performed', None)]

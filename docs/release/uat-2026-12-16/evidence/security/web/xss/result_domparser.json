@@ -1,0 +1,70 @@
+{
+ "kind": "D (browser, Chromium) \u2014 product artifacts.mjs served unchanged by a loopback stub, with and without the console's CSP",
+ "domparser": {
+  "no_csp": {
+   "after_bare_domparser": null,
+   "after_importSvg": null,
+   "kept": "<svg viewBox=\"0 0 10 10\" class=\"art-svg\" role=\"img\"><rect width=\"5\" height=\"5\"></rect></svg>",
+   "dropped": [
+    [
+     "an event handler",
+     1
+    ]
+   ],
+   "in_document": 0,
+   "csp_violations": [],
+   "log": [
+    [
+     "console",
+     "error",
+     "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+   ]
+  },
+  "console_csp": {
+   "after_bare_domparser": null,
+   "after_importSvg": null,
+   "kept": "<svg viewBox=\"0 0 10 10\" class=\"art-svg\" role=\"img\"><rect width=\"5\" height=\"5\"></rect></svg>",
+   "dropped": [
+    [
+     "an event handler",
+     1
+    ]
+   ],
+   "in_document": 0,
+   "csp_violations": [
+    {
+     "d": "script-src-attr",
+     "b": "inline",
+     "s": "",
+     "f": "t.mjs",
+     "l": 5
+    },
+    {
+     "d": "script-src-attr",
+     "b": "inline",
+     "s": "",
+     "f": "artifacts.mjs",
+     "l": 44
+    }
+   ],
+   "log": [
+    [
+     "console",
+     "error",
+     "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is requ"
+    ],
+    [
+     "console",
+     "error",
+     "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+     "console",
+     "error",
+     "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is requ"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,4 @@
+762956 73.6016 MB /home/rohn/neuroscifi/.venv/bin/python -m neuroscifi.cli start --no-br
+763206 90.0312 MB /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli web work -
+763211 126.637 MB /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli console --
+763216 90.9648 MB /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli pocket ser

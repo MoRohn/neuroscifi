@@ -1,0 +1,20 @@
+== worker offset -86400 s: task [status, error, created-now, started-created, finished-started, updated-now, lease_expires-now]
+   ['completed', None, -13, -86400, 1, -86412, None]
+   /api/web/status worker: {'embedded': False, 'running': False, 'alive': False, 'beat_at': -86404, 'note': 'Your machine has no research worker running: queued questions wait until one starts (`nsf web work`, the neuroscifi-webcortex service, or `nsf console --web-worker`)'}
+   resume task: None kind which_task
+   newest task in /api/web/tasks: Capital punishment in Portugal has been abolished since 1976.
+== worker offset -31536000 s: task [status, error, created-now, started-created, finished-started, updated-now, lease_expires-now]
+   ['completed', None, -13, -31536000, 1, -31536012, None]
+   /api/web/status worker: {'embedded': False, 'running': False, 'alive': False, 'beat_at': -31536004, 'note': 'Your machine has no research worker running: queued questions wait until one starts (`nsf web work`, the neuroscifi-webcortex service, or `nsf console --web-worker`)'}
+   resume task: None kind which_task
+   newest task in /api/web/tasks: Capital punishment in Portugal has been abolished since 1976.
+== worker offset 691200 s: task [status, error, created-now, started-created, finished-started, updated-now, lease_expires-now]
+   ['completed', None, -17, 691203, 3, 691188, None]
+   /api/web/status worker: {'embedded': False, 'running': False, 'alive': True, 'beat_at': 691192, 'note': None}
+   resume task: None kind which_task
+   newest task in /api/web/tasks: Capital punishment in Portugal has been abolished since 1976.
+== worker offset 17280000 s: task [status, error, created-now, started-created, finished-started, updated-now, lease_expires-now]
+   ['completed', None, -15, 17280000, 2, 17279987, None]
+   /api/web/status worker: {'embedded': False, 'running': False, 'alive': True, 'beat_at': 17279994, 'note': None}
+   resume task: None kind which_task
+   newest task in /api/web/tasks: The Azores, officially the Autonomous Region of the Azores, is an archipelago of Portugal, in the Atlantic Ocean, about 1,400 km (870 miles) west of the Portuguese mainland.

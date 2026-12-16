@@ -1,0 +1,17 @@
+== checkpoint list
+nsf: No instance at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite; create one with `nsf init --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite`
+
+== checkpoint restore 2
+nsf: No instance at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite; create one with `nsf init --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite`
+
+checkpoint-20261216T182653Z-62.nsfa
+checkpoint-20261216T182653Z-63.nsfa
+== archive unpack /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-63.nsfa
+
+== vs expected (core)
+same: 4  differ: belief_revisions [2, '127bec008bdd'] -> [3, '1d5f9548cdde'], evidence [24, '253033852c52'] -> [29, '6996791e5b78'], dialogue_turns [3, 'd12b3e78da09'] -> [4, 'b5d42a749fa1']
+quartzbanana in restored: 0
+plumtangerine in restored: 1
+forgetmeLATER in restored: 0
+forgetmeQUEST in restored: 0
+cam-b in restored: 3

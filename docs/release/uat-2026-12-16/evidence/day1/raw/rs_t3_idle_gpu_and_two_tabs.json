@@ -1,0 +1,2692 @@
+{
+"mode": "gpu",
+"idle": [
+{
+"t": 1797453282.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 144
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 36.7,
+"rss_mb": 195
+},
+"gpu-process:1528572": {
+"cpu_pct": 36.8,
+"rss_mb": 378
+}
+},
+"tabs": [
+{
+"task_pct": 23.4,
+"script_pct": 11.18,
+"recalc_per_s": 60.0,
+"heap_mb": 10.4
+}
+]
+},
+{
+"t": 1797453292.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 144
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 27.9,
+"rss_mb": 217
+},
+"gpu-process:1528572": {
+"cpu_pct": 36.4,
+"rss_mb": 402
+}
+},
+"tabs": [
+{
+"task_pct": 16.2,
+"script_pct": 7.58,
+"recalc_per_s": 60.0,
+"heap_mb": 14.6
+}
+]
+},
+{
+"t": 1797453302.5,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.8,
+"rss_mb": 213
+},
+"renderer:1528612": {
+"cpu_pct": 0.5,
+"rss_mb": 140
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 26.5,
+"rss_mb": 235
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.4,
+"rss_mb": 381
+}
+},
+"tabs": [
+{
+"task_pct": 16.2,
+"script_pct": 7.75,
+"recalc_per_s": 60.0,
+"heap_mb": 15.0
+}
+]
+},
+{
+"t": 1797453312.5,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 213
+},
+"renderer:1528612": {
+"cpu_pct": 0.6,
+"rss_mb": 139
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 21.4,
+"rss_mb": 228
+},
+"gpu-process:1528572": {
+"cpu_pct": 18.9,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 12.0,
+"script_pct": 5.41,
+"recalc_per_s": 60.0,
+"heap_mb": 7.0
+}
+]
+},
+{
+"t": 1797453322.6,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 213
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 139
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 26.5,
+"rss_mb": 225
+},
+"gpu-process:1528572": {
+"cpu_pct": 18.6,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 16.6,
+"script_pct": 8.04,
+"recalc_per_s": 60.0,
+"heap_mb": 8.2
+}
+]
+},
+{
+"t": 1797453332.6,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.7,
+"rss_mb": 213
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 139
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 27.2,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.7,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 15.2,
+"script_pct": 6.9,
+"recalc_per_s": 60.0,
+"heap_mb": 7.8
+}
+]
+},
+{
+"t": 1797453342.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.3,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 1.1,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 32.5,
+"rss_mb": 216
+},
+"gpu-process:1528572": {
+"cpu_pct": 37.5,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 19.0,
+"script_pct": 8.83,
+"recalc_per_s": 60.1,
+"heap_mb": 7.4
+}
+]
+},
+{
+"t": 1797453352.8,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 34.3,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 37.1,
+"rss_mb": 381
+}
+},
+"tabs": [
+{
+"task_pct": 20.1,
+"script_pct": 9.31,
+"recalc_per_s": 60.0,
+"heap_mb": 5.9
+}
+]
+},
+{
+"t": 1797453362.8,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 33.6,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 42.0,
+"rss_mb": 404
+}
+},
+"tabs": [
+{
+"task_pct": 18.6,
+"script_pct": 8.51,
+"recalc_per_s": 60.0,
+"heap_mb": 8.5
+}
+]
+},
+{
+"t": 1797453372.9,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 35.3,
+"rss_mb": 216
+},
+"gpu-process:1528572": {
+"cpu_pct": 40.5,
+"rss_mb": 381
+}
+},
+"tabs": [
+{
+"task_pct": 20.4,
+"script_pct": 9.68,
+"recalc_per_s": 60.0,
+"heap_mb": 6.0
+}
+]
+},
+{
+"t": 1797453382.9,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 34.5,
+"rss_mb": 214
+},
+"gpu-process:1528572": {
+"cpu_pct": 34.3,
+"rss_mb": 381
+}
+},
+"tabs": [
+{
+"task_pct": 20.5,
+"script_pct": 9.47,
+"recalc_per_s": 60.0,
+"heap_mb": 6.3
+}
+]
+},
+{
+"t": 1797453393.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.4,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 29.4,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 28.2,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 17.9,
+"script_pct": 8.55,
+"recalc_per_s": 60.0,
+"heap_mb": 7.6
+}
+]
+},
+{
+"t": 1797453403.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 26.3,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 19.7,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 15.2,
+"script_pct": 7.25,
+"recalc_per_s": 60.0,
+"heap_mb": 7.9
+}
+]
+},
+{
+"t": 1797453413.1,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 23.1,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 19.5,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 14.2,
+"script_pct": 6.81,
+"recalc_per_s": 59.9,
+"heap_mb": 7.3
+}
+]
+},
+{
+"t": 1797453423.1,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 25.7,
+"rss_mb": 213
+},
+"gpu-process:1528572": {
+"cpu_pct": 22.9,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 15.7,
+"script_pct": 7.5,
+"recalc_per_s": 59.9,
+"heap_mb": 7.1
+}
+]
+},
+{
+"t": 1797453433.2,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 29.0,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 20.1,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 18.4,
+"script_pct": 8.85,
+"recalc_per_s": 59.9,
+"heap_mb": 9.0
+}
+]
+},
+{
+"t": 1797453443.2,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 30.1,
+"rss_mb": 214
+},
+"gpu-process:1528572": {
+"cpu_pct": 20.4,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 19.5,
+"script_pct": 9.37,
+"recalc_per_s": 59.9,
+"heap_mb": 5.8
+}
+]
+},
+{
+"t": 1797453453.3,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 24.5,
+"rss_mb": 215
+},
+"gpu-process:1528572": {
+"cpu_pct": 21.3,
+"rss_mb": 382
+}
+},
+"tabs": [
+{
+"task_pct": 14.6,
+"script_pct": 6.94,
+"recalc_per_s": 60.0,
+"heap_mb": 7.1
+}
+]
+},
+{
+"t": 1797453463.3,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 20.6,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 30.5,
+"rss_mb": 405
+}
+},
+"tabs": [
+{
+"task_pct": 10.3,
+"script_pct": 4.66,
+"recalc_per_s": 60.1,
+"heap_mb": 9.4
+}
+]
+},
+{
+"t": 1797453473.3,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 25.6,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.8,
+"rss_mb": 394
+}
+},
+"tabs": [
+{
+"task_pct": 15.2,
+"script_pct": 7.18,
+"recalc_per_s": 59.9,
+"heap_mb": 7.5
+}
+]
+},
+{
+"t": 1797453483.3,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 25.3,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.3,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 13.9,
+"script_pct": 6.65,
+"recalc_per_s": 60.0,
+"heap_mb": 10.3
+}
+]
+},
+{
+"t": 1797453493.3,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 26.5,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.8,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 14.7,
+"script_pct": 6.93,
+"recalc_per_s": 60.0,
+"heap_mb": 11.9
+}
+]
+},
+{
+"t": 1797453503.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.1,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 28.8,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 27.8,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 16.3,
+"script_pct": 7.74,
+"recalc_per_s": 60.0,
+"heap_mb": 9.5
+}
+]
+},
+{
+"t": 1797453513.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 28.4,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 18.6,
+"rss_mb": 383
+}
+},
+"tabs": [
+{
+"task_pct": 16.3,
+"script_pct": 7.58,
+"recalc_per_s": 60.0,
+"heap_mb": 11.2
+}
+]
+},
+{
+"t": 1797453523.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 27.4,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 23.5,
+"rss_mb": 383
+}
+},
+"tabs": [
+{
+"task_pct": 16.8,
+"script_pct": 7.97,
+"recalc_per_s": 59.9,
+"heap_mb": 5.5
+}
+]
+},
+{
+"t": 1797453533.5,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 27.9,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.5,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 16.2,
+"script_pct": 7.63,
+"recalc_per_s": 60.0,
+"heap_mb": 9.6
+}
+]
+},
+{
+"t": 1797453543.5,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 25.8,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.6,
+"rss_mb": 395
+}
+},
+"tabs": [
+{
+"task_pct": 13.2,
+"script_pct": 6.14,
+"recalc_per_s": 60.0,
+"heap_mb": 6.4
+}
+]
+},
+{
+"t": 1797453553.6,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 21.6,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.3,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 11.5,
+"script_pct": 5.39,
+"recalc_per_s": 60.0,
+"heap_mb": 9.3
+}
+]
+},
+{
+"t": 1797453563.6,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 23.5,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 25.3,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 13.8,
+"script_pct": 6.73,
+"recalc_per_s": 60.0,
+"heap_mb": 9.6
+}
+]
+},
+{
+"t": 1797453573.6,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.3,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.1,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 20.1,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 17.5,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 9.3,
+"script_pct": 4.29,
+"recalc_per_s": 59.9,
+"heap_mb": 5.6
+}
+]
+},
+{
+"t": 1797453583.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 27.2,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 26.6,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 16.7,
+"script_pct": 8.09,
+"recalc_per_s": 60.0,
+"heap_mb": 9.4
+}
+]
+},
+{
+"t": 1797453593.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 23.8,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 27.7,
+"rss_mb": 406
+}
+},
+"tabs": [
+{
+"task_pct": 14.2,
+"script_pct": 6.78,
+"recalc_per_s": 60.0,
+"heap_mb": 8.7
+}
+]
+},
+{
+"t": 1797453603.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 24.3,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 19.8,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 14.4,
+"script_pct": 6.92,
+"recalc_per_s": 60.0,
+"heap_mb": 6.4
+}
+]
+},
+{
+"t": 1797453613.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 28.3,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.3,
+"rss_mb": 373
+}
+},
+"tabs": [
+{
+"task_pct": 19.0,
+"script_pct": 9.13,
+"recalc_per_s": 60.0,
+"heap_mb": 11.2
+}
+]
+},
+{
+"t": 1797453623.8,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 22.6,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 25.0,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 13.2,
+"script_pct": 6.35,
+"recalc_per_s": 60.0,
+"heap_mb": 7.0
+}
+]
+},
+{
+"t": 1797453633.8,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.3,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 24.6,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 25.1,
+"rss_mb": 407
+}
+},
+"tabs": [
+{
+"task_pct": 14.4,
+"script_pct": 6.88,
+"recalc_per_s": 60.0,
+"heap_mb": 8.0
+}
+]
+},
+{
+"t": 1797453643.8,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 21.7,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 13.2,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 13.5,
+"script_pct": 6.46,
+"recalc_per_s": 60.0,
+"heap_mb": 11.1
+}
+]
+},
+{
+"t": 1797453653.9,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 29.9,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 27.0,
+"rss_mb": 407
+}
+},
+"tabs": [
+{
+"task_pct": 18.3,
+"script_pct": 8.69,
+"recalc_per_s": 60.1,
+"heap_mb": 8.8
+}
+]
+},
+{
+"t": 1797453664.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 21.9,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 19.0,
+"rss_mb": 407
+}
+},
+"tabs": [
+{
+"task_pct": 14.2,
+"script_pct": 6.77,
+"recalc_per_s": 59.9,
+"heap_mb": 12.2
+}
+]
+},
+{
+"t": 1797453674.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.0,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 23.3,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.4,
+"rss_mb": 407
+}
+},
+"tabs": [
+{
+"task_pct": 14.9,
+"script_pct": 7.03,
+"recalc_per_s": 59.9,
+"heap_mb": 5.7
+}
+]
+},
+{
+"t": 1797453684.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 21.8,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 21.0,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 12.7,
+"script_pct": 5.91,
+"recalc_per_s": 60.0,
+"heap_mb": 7.6
+}
+]
+},
+{
+"t": 1797453694.1,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 16.5,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 21.2,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 9.2,
+"script_pct": 4.27,
+"recalc_per_s": 60.0,
+"heap_mb": 9.7
+}
+]
+},
+{
+"t": 1797453704.1,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 22.4,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 21.3,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 14.7,
+"script_pct": 7.04,
+"recalc_per_s": 60.0,
+"heap_mb": 7.4
+}
+]
+},
+{
+"t": 1797453714.2,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 23.1,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 24.1,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 12.3,
+"script_pct": 5.78,
+"recalc_per_s": 60.0,
+"heap_mb": 10.6
+}
+]
+},
+{
+"t": 1797453724.2,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 32.6,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 31.0,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 21.1,
+"script_pct": 10.18,
+"recalc_per_s": 60.0,
+"heap_mb": 6.8
+}
+]
+},
+{
+"t": 1797453734.3,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 26.5,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 38.3,
+"rss_mb": 407
+}
+},
+"tabs": [
+{
+"task_pct": 14.0,
+"script_pct": 6.5,
+"recalc_per_s": 60.0,
+"heap_mb": 10.9
+}
+]
+},
+{
+"t": 1797453744.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 31.5,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 38.9,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 20.5,
+"script_pct": 9.71,
+"recalc_per_s": 60.0,
+"heap_mb": 6.7
+}
+]
+},
+{
+"t": 1797453754.4,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.3,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.1,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 37.2,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 37.8,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 22.0,
+"script_pct": 10.21,
+"recalc_per_s": 60.1,
+"heap_mb": 5.7
+}
+]
+},
+{
+"t": 1797453764.5,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 31.3,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 34.2,
+"rss_mb": 373
+}
+},
+"tabs": [
+{
+"task_pct": 18.8,
+"script_pct": 8.8,
+"recalc_per_s": 60.0,
+"heap_mb": 10.0
+}
+]
+},
+{
+"t": 1797453774.6,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 36.6,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 33.9,
+"rss_mb": 373
+}
+},
+"tabs": [
+{
+"task_pct": 23.2,
+"script_pct": 10.9,
+"recalc_per_s": 60.0,
+"heap_mb": 8.0
+}
+]
+},
+{
+"t": 1797453784.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 33.7,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 36.5,
+"rss_mb": 407
+}
+},
+"tabs": [
+{
+"task_pct": 19.9,
+"script_pct": 9.33,
+"recalc_per_s": 60.0,
+"heap_mb": 6.9
+}
+]
+},
+{
+"t": 1797453794.7,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 38.7,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 41.1,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 24.4,
+"script_pct": 11.52,
+"recalc_per_s": 60.0,
+"heap_mb": 9.9
+}
+]
+},
+{
+"t": 1797453804.8,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 35.6,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.2,
+"rss_mb": 374
+}
+},
+"tabs": [
+{
+"task_pct": 21.9,
+"script_pct": 10.22,
+"recalc_per_s": 60.0,
+"heap_mb": 6.0
+}
+]
+},
+{
+"t": 1797453814.9,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 28.5,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 31.6,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 17.3,
+"script_pct": 8.1,
+"recalc_per_s": 60.1,
+"heap_mb": 11.9
+}
+]
+},
+{
+"t": 1797453824.9,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 35.1,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.5,
+"rss_mb": 374
+}
+},
+"tabs": [
+{
+"task_pct": 22.3,
+"script_pct": 10.7,
+"recalc_per_s": 60.0,
+"heap_mb": 4.9
+}
+]
+},
+{
+"t": 1797453835.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 31.2,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 27.7,
+"rss_mb": 374
+}
+},
+"tabs": [
+{
+"task_pct": 18.9,
+"script_pct": 9.05,
+"recalc_per_s": 60.0,
+"heap_mb": 5.8
+}
+]
+},
+{
+"t": 1797453845.0,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 20.6,
+"rss_mb": 221
+},
+"gpu-process:1528572": {
+"cpu_pct": 29.1,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 9.6,
+"script_pct": 4.48,
+"recalc_per_s": 60.1,
+"heap_mb": 11.6
+}
+]
+},
+{
+"t": 1797453855.1,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 28.1,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 38.2,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 16.8,
+"script_pct": 8.2,
+"recalc_per_s": 60.0,
+"heap_mb": 9.4
+}
+]
+},
+{
+"t": 1797453865.2,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 26.8,
+"rss_mb": 222
+},
+"gpu-process:1528572": {
+"cpu_pct": 32.1,
+"rss_mb": 384
+}
+},
+"tabs": [
+{
+"task_pct": 14.9,
+"script_pct": 6.95,
+"recalc_per_s": 60.0,
+"heap_mb": 10.6
+}
+]
+},
+{
+"t": 1797453875.2,
+"tag": "idle",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.7,
+"rss_mb": 212
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 136
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"renderer:1528625": {
+"cpu_pct": 28.7,
+"rss_mb": 223
+},
+"gpu-process:1528572": {
+"cpu_pct": 32.9,
+"rss_mb": 385
+}
+},
+"tabs": [
+{
+"task_pct": 18.3,
+"script_pct": 8.93,
+"recalc_per_s": 60.0,
+"heap_mb": 6.9
+}
+]
+}
+],
+"hidden": [
+{
+"t": 1797453888.7,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 139
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 107
+},
+"renderer:1528625": {
+"cpu_pct": 1.1,
+"rss_mb": 223
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.3,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.6,
+"script_pct": 0.26,
+"recalc_per_s": 1.0,
+"heap_mb": 8.4
+}
+]
+},
+{
+"t": 1797453898.7,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 107
+},
+"renderer:1528625": {
+"cpu_pct": 2.7,
+"rss_mb": 209
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 1.8,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.9,
+"script_pct": 0.27,
+"recalc_per_s": 1.0,
+"heap_mb": 4.9
+}
+]
+},
+{
+"t": 1797453908.7,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.5,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.8,
+"rss_mb": 206
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 1.8,
+"rss_mb": 361
+}
+},
+"tabs": [
+{
+"task_pct": 0.4,
+"script_pct": 0.13,
+"recalc_per_s": 1.0,
+"heap_mb": 5.4
+}
+]
+},
+{
+"t": 1797453918.8,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.9,
+"rss_mb": 206
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.1,
+"rss_mb": 377
+}
+},
+"tabs": [
+{
+"task_pct": 0.5,
+"script_pct": 0.2,
+"recalc_per_s": 1.0,
+"heap_mb": 5.0
+}
+]
+},
+{
+"t": 1797453928.8,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.8,
+"rss_mb": 206
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.4,
+"rss_mb": 371
+}
+},
+"tabs": [
+{
+"task_pct": 0.5,
+"script_pct": 0.23,
+"recalc_per_s": 1.0,
+"heap_mb": 5.4
+}
+]
+},
+{
+"t": 1797453938.9,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.6,
+"rss_mb": 215
+},
+"renderer:1528612": {
+"cpu_pct": 0.1,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.1,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.7,
+"rss_mb": 206
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.2,
+"rss_mb": 371
+}
+},
+"tabs": [
+{
+"task_pct": 0.4,
+"script_pct": 0.13,
+"recalc_per_s": 1.0,
+"heap_mb": 5.0
+}
+]
+},
+{
+"t": 1797453948.9,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.9,
+"rss_mb": 206
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.0,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.4,
+"script_pct": 0.16,
+"recalc_per_s": 0.9,
+"heap_mb": 5.3
+}
+]
+},
+{
+"t": 1797453959.0,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 2.7,
+"rss_mb": 160
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.3,
+"rss_mb": 373
+}
+},
+"tabs": [
+{
+"task_pct": 1.1,
+"script_pct": 0.19,
+"recalc_per_s": 1.2,
+"heap_mb": 5.3
+}
+]
+},
+{
+"t": 1797453969.1,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 1.1,
+"rss_mb": 160
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.1,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.7,
+"script_pct": 0.35,
+"recalc_per_s": 1.0,
+"heap_mb": 4.9
+}
+]
+},
+{
+"t": 1797453979.1,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.8,
+"rss_mb": 161
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 1.9,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.5,
+"script_pct": 0.22,
+"recalc_per_s": 1.0,
+"heap_mb": 5.3
+}
+]
+},
+{
+"t": 1797453989.2,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.4,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 1.0,
+"rss_mb": 161
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.3,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.5,
+"script_pct": 0.24,
+"recalc_per_s": 1.0,
+"heap_mb": 4.9
+}
+]
+},
+{
+"t": 1797453999.3,
+"tag": "hidden",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 0.9,
+"rss_mb": 161
+},
+"renderer:1588605": {
+"cpu_pct": 0.1,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 2.0,
+"rss_mb": 370
+}
+},
+"tabs": [
+{
+"task_pct": 0.4,
+"script_pct": 0.17,
+"recalc_per_s": 1.0,
+"heap_mb": 5.4
+}
+]
+},
+{
+"t": 1797454012.4,
+"tag": "back",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 32.6,
+"rss_mb": 172
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 36.5,
+"rss_mb": 390
+}
+},
+"tabs": [
+{
+"task_pct": 20.2,
+"script_pct": 9.58,
+"recalc_per_s": 60.0,
+"heap_mb": 5.1
+}
+]
+},
+{
+"t": 1797454022.4,
+"tag": "back",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.1,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 33.6,
+"rss_mb": 174
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 31.5,
+"rss_mb": 392
+}
+},
+"tabs": [
+{
+"task_pct": 22.0,
+"script_pct": 10.55,
+"recalc_per_s": 60.0,
+"heap_mb": 7.0
+}
+]
+},
+{
+"t": 1797454032.4,
+"tag": "back",
+"proc": {
+"browser:1528540": {
+"cpu_pct": 0.2,
+"rss_mb": 214
+},
+"renderer:1528612": {
+"cpu_pct": 0.0,
+"rss_mb": 137
+},
+"renderer:1528621": {
+"cpu_pct": 0.0,
+"rss_mb": 111
+},
+"renderer:1528625": {
+"cpu_pct": 30.4,
+"rss_mb": 174
+},
+"renderer:1588605": {
+"cpu_pct": 0.0,
+"rss_mb": 73
+},
+"gpu-process:1528572": {
+"cpu_pct": 38.4,
+"rss_mb": 393
+}
+},
+"tabs": [
+{
+"task_pct": 17.4,
+"script_pct": 8.12,
+"recalc_per_s": 60.0,
+"heap_mb": 5.6
+}
+]
+}
+],
+"two": [
+[
+0.0,
+"Your Neuro agent: Present and ready",
+"Your Neuro agent: Resting",
+false
+],
+[
+1.1,
+"Your Neuro agent: Present and ready",
+"Your Neuro agent: Present and ready",
+false
+],
+[
+2.2,
+"Your Neuro agent: Searching for sources",
+"Your Neuro agent: Searching for sources",
+false
+],
+[
+3.7,
+"Your Neuro agent: Reading sources",
+"Your Neuro agent: Reading sources",
+false
+],
+[
+5.6,
+"Your Neuro agent: Reasoning",
+"Your Neuro agent: Reasoning",
+false
+],
+[
+10.4,
+"Your Neuro agent: Finished",
+"Your Neuro agent: Finished",
+false
+],
+[
+18.5,
+"Your Neuro agent: Present and ready",
+"Your Neuro agent: Present and ready",
+false
+]
+],
+"gpu": {
+"devices": [
+{
+"vendorString": "Google Inc. (NVIDIA Corporation)",
+"deviceString": "ANGLE (NVIDIA Corporation, NVIDIA GB10/PCIe, OpenGL ES 3.2 NVIDIA 615.78.08)",
+"driverVendor": "NVIDIA"
+}
+],
+"aux": {
+"displayType": "ANGLE_OPENGL",
+"glImplementationParts": "(gl=egl-angle,angle=opengl)",
+"glRenderer": "ANGLE (NVIDIA Corporation, NVIDIA GB10/PCIe, OpenGL ES 3.2 NVIDIA 615.78.08)",
+"glVersion": "OpenGL ES 3.0 (ANGLE 2.1.28967 git hash: dfeede58b618)"
+},
+"feature": {
+"2d_canvas": "enabled",
+"gpu_compositing": "enabled",
+"rasterization": "enabled",
+"webgl": "enabled"
+}
+},
+"label_at_rest": "Your Neuro agent: Present",
+"vis_after_cover": [
+"visible",
+"visible"
+],
+"vis_after_back": "visible",
+"two_end": [
+"s conflict, and neither side clearly outweighs the other.\nThe model's self-check flagged a sentence; the checks did not confirm the problem.\nThe sources may be out of date for this question.\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nSome statements rest on sources that cannot be shown to be independent.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted",
+" than one piece of work is open: \u00abCreate a new file called list.txt in my Downloads with the text: milk, eggs, bread.\u00bb (failed); \u00abSort my Downloads into folders by month.\u00bb (failed); \u00abWrite a short shopping list into a file called list.txt in my Downloads: milk, eggs, bread, apples.\u00bb (failed); \u00abRename the photos in my Downloads to the date they were taken.\u00bb (failed); \u00abMake a folder called taxes in my Downloads and move the invoices into it.\u00bb (failed). Which one do you mean? Ask again and name it."
+]
+}

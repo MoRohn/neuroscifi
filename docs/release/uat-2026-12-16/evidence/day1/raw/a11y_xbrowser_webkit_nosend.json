@@ -1,0 +1,304 @@
+{
+ "browser": "webkit",
+ "errors": [],
+ "console": [
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+  "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy."
+ ],
+ "steps": [
+  {
+   "step": "Ctrl+K",
+   "focus": {
+    "el": "input#menuSearch.shell-search-field",
+    "role": null,
+    "name": "Go to",
+    "x": 909,
+    "y": 177,
+    "w": 326,
+    "h": 45,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": true
+   },
+   "dialog": true
+  },
+  {
+   "step": "on Overview",
+   "focus": {
+    "el": "a.shell-entry",
+    "role": null,
+    "name": "Overview Health, resources and instance details",
+    "x": 909,
+    "y": 547,
+    "w": 326,
+    "h": 64,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": true
+   }
+  },
+  {
+   "step": "Enter -> page",
+   "focus": {
+    "el": "h1#h-overview",
+    "role": null,
+    "name": "Overview",
+    "x": 28,
+    "y": 98,
+    "w": 124,
+    "h": 41,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false
+   },
+   "hash": "#overview"
+  },
+  {
+   "step": "Ctrl+K then Escape",
+   "focus": {
+    "el": "h1#h-overview",
+    "role": null,
+    "name": "Overview",
+    "x": 28,
+    "y": 98,
+    "w": 124,
+    "h": 41,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false
+   },
+   "dialog": false
+  },
+  {
+   "step": "back to Presence (hash)",
+   "focus": {
+    "el": "h1#h-presence.vh",
+    "role": null,
+    "name": "Presence",
+    "x": 27,
+    "y": 63,
+    "w": 1,
+    "h": 1,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false
+   },
+   "reply": null
+  }
+ ],
+ "version": "27.2",
+ "ready_s": 0.3,
+ "entity_first": {
+  "svg": true,
+  "w": 336,
+  "h": 336,
+  "paths": 14,
+  "moved_in_1s": true
+ },
+ "axe_first": {
+  "dark": {
+   "violations": [],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    }
+   ],
+   "serious_critical": [],
+   "other": [],
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   }
+  },
+  "light": {
+   "violations": [],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    }
+   ],
+   "serious_critical": [],
+   "other": [],
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   }
+  }
+ },
+ "aria_first": "- link \"Skip to content\":\n  - /url: \"#main\"\n- banner:\n  - link \"NeuroSciFi\":\n    - /url: \"#presence\"\n  - button \"11 questions\"\n  - button \"Menu\"\n- paragraph: 11 questions wait for you\n- main:\n  - region \"Presence\":\n    - heading \"Presence\" [level=1]\n    - 'button \"Your Neuro agent: Waiting for your answer. Show details\"'\n    - paragraph\n    - paragraph: \"Waiting for your answer. Waiting for your answer: 5 open questions (5 about research). Note: questions are waiting for you.\"\n    - paragraph: \"Waiting for your answer: 5 open questions (5 about research)\"\n  - paragraph: No project\n  - paragraph: \"Pick up where you stopped: “What is the capital of France?” (finished).\"\n  - button \"Pick up\"\n  - paragraph\n  - text: Question or objective\n  - textbox \"Question or objective\":\n    - /placeholder: Ask anything…\n  - button \"Talk\"\n  - button \"Start research\" [disabled]\n  - status: \"Pick up where you stopped: “What is the capital of France?” (finished).\"",
+ "tab_cycle": [
+  [
+   "a.skip",
+   "Skip to content",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "a#emblem.nsf-emblem",
+   "NeuroSciFi",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button#attention.shell-chip",
+   "11 questions",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button#menuBtn.shell-menu-btn",
+   "Menu",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button.pc-toggle",
+   "Your Neuro agent: Waiting fo",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button.ask-action",
+   "Pick up",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "textarea#askObjective.ask-field",
+   "Question or objective",
+   true,
+   "none"
+  ],
+  [
+   "button.nsfv-talk",
+   "Talk",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button#askBtn.ask-btn",
+   "Start research",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "body",
+   "",
+   null,
+   null
+  ],
+  [
+   "a.skip",
+   "Skip to content",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "a#emblem.nsf-emblem",
+   "NeuroSciFi",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button#attention.shell-chip",
+   "11 questions",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ],
+  [
+   "button#menuBtn.shell-menu-btn",
+   "Menu",
+   true,
+   "solid 3px rgb(238, 233, 234)"
+  ]
+ ],
+ "axe_menu_dark": {
+  "violations": [],
+  "incomplete": [],
+  "serious_critical": [],
+  "other": []
+ },
+ "axe_page_dark": {
+  "violations": [],
+  "incomplete": [
+   {
+    "id": "aria-valid-attr-value",
+    "impact": "critical",
+    "n": 2
+   }
+  ],
+  "serious_critical": [],
+  "other": []
+ },
+ "reflow_320": {
+  "vw": 320,
+  "scrollW": 320,
+  "hscroll": false,
+  "bodyScrollW": 320,
+  "scrollH": 640,
+  "vh": 640,
+  "out": []
+ },
+ "pocket_entity": {
+  "svg": true,
+  "w": 218,
+  "h": 218,
+  "paths": 14,
+  "moved_in_1s": true
+ },
+ "pocket_axe_dark": {
+  "violations": [],
+  "incomplete": [
+   {
+    "id": "aria-valid-attr-value",
+    "impact": "critical",
+    "n": 1
+   }
+  ],
+  "serious_critical": [],
+  "other": []
+ },
+ "setup_axe_dark": {
+  "violations": [],
+  "incomplete": [],
+  "serious_critical": [],
+  "other": []
+ },
+ "setup_text": "Set up Pocket on this phone\n\nAbout two minutes, once per phone. Your phone learns to trust your machine, so everything between them stays private.\n\nThis setup page is resting\n\nFor safety it only offers the certificate for 15 minutes after you choose Add a phone. On your machine, open the console and choose Add a phone again (or run nsf add-phone), then scan the first code once more.\n\nDownload the certificate\n\nIt is a small file that tells this phone your machine is genuine. It is not an app and holds no secrets.\n\nDownload certificate\nInstall it\n\nOpen the downloaded file and add it to this devi"
+}

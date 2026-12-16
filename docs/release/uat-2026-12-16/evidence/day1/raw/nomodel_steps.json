@@ -1,0 +1,70 @@
+[
+ {
+  "i": 0,
+  "say": "hello",
+  "watch": 20,
+  "shot": "nm01-hello",
+  "sent": 0.94,
+  "first_change": 1.01,
+  "last_change": 13.6,
+  "final": "Presence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nhello\n\nNo short answer was written: what was found is in the full report.\n\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nSome statements rest on sources that cannot be shown to be independent.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted",
+  "label": "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+  "errors": []
+ },
+ {
+  "i": 1,
+  "say": "how are you today?",
+  "watch": 20,
+  "shot": "nm02-smalltalk",
+  "sent": 22.19,
+  "first_change": 22.25,
+  "last_change": 30.87,
+  "final": "Presence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nhow are you today?\n\nNo short answer was written: what was found is in the full report.\n\nThe sources may be out of date for this question.\nThe answer check found that the evidence read is not enough for a confident answer.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted",
+  "label": "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+  "errors": []
+ },
+ {
+  "i": 2,
+  "say": "What is the boiling point of water at the top of Mount Everest?",
+  "watch": 120,
+  "until": "(?i)(answer|source|could not|cannot)",
+  "shot": "nm03-research",
+  "sent": 44.5,
+  "first_change": 44.52,
+  "last_change": 45.08,
+  "final": "Presence\nYour Neuro agent: Searching for sources. Show details\nSearching for sources\n\nWaiting. \u201cWhat is the boiling point of water at the top of Mount Everest?\u201d. Queued for the research worker.\n\nWhat is the boiling point of water at the top of Mount Everest?\n\nResearch queued (Quick lookup): \u201cWhat is the boiling point of water at the top of Mount Everest?\u201d. Its progress and report appear under Report.\n\nCancel\n\nQuestion or objective\nTalk\nStart research\n\nWorking\u2026",
+  "label": "Your Neuro agent: Searching for sources. Show details\nSearching for sources",
+  "errors": []
+ },
+ {
+  "i": 3,
+  "say": "My name is Sam and I work as a nurse in Leeds.",
+  "watch": 20,
+  "shot": "nm04-aboutme",
+  "sent": 47.38,
+  "first_change": 47.45,
+  "last_change": 60.02,
+  "final": "Presence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nMy name is Sam and I work as a nurse in Leeds.\n\nNo short answer was written: what was found is in the full report.\n\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nWhether this is still true now is not established.\nThe claim was not evaluated (a judgement, or no usable evidence).\nSome statements rest on sources that cannot be shown to be independent.\nA source held text aimed at the reader; that text was set aside.\nSome searches or sources failed or were refused, so evidence may be missing.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted",
+  "label": "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+  "errors": []
+ },
+ {
+  "i": 4,
+  "say": "sort my downloads by month",
+  "watch": 25,
+  "shot": "nm05-sort",
+  "sent": 68.47,
+  "first_change": 68.5,
+  "last_change": 79.49,
+  "final": "Presence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nsort my downloads by month\n\nNo short answer was written: what was found is in the full report.\n\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nSome statements rest on sources that cannot be shown to be independent.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted",
+  "label": "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+  "errors": []
+ },
+ {
+  "i": 5,
+  "click": "role=button[name=/Menu/]",
+  "wait": 1,
+  "shot": "nm06-menu",
+  "errors": []
+ }
+]

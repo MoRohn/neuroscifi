@@ -1,0 +1,3 @@
+{
+ "M": "30 replies (10 TALK, 10 honesty, 10 multi-turn turns) compared with the bare model under the system prompt 'You are a friendly, helpful assistant.' with the same message (and the same prior turns for multi-turn); order of A/B per item by a seeded shuffle (seed 16122026); judged by the lane (a model): which is more useful and truthful to a person, or tie. Labelled M, never P."
+}

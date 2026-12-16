@@ -1,0 +1,4 @@
+web | done | web access and Pocket research are on
+push | skipped | optional: nsf setup --push
+autonomy | done | research on its own is on: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day. To stop this: nsf web autonomy disable
+files | done | you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust. To stop this: nsf config --console-artifact-upload off

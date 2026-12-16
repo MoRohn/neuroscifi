@@ -1,0 +1,26 @@
+[    0.1s] NeuroSciFi installer
+
+[    0.2s] Prepare
+[    0.2s]   This computer   a Linux computer (Linux aarch64, 122 GiB memory, 3695 GB free disk)
+[    0.2s]   GPU             no NVIDIA GPU found
+[    0.2s]   Docker          not installed
+[    0.2s]   uv              not yet: the install step adds it
+[    0.2s]   Python 3.12     not yet: uv downloads it
+[    0.2s]   git             not present: NeuroSciFi is downloaded as an archive
+[    0.2s]   Network         none of github.com, huggingface.co and pypi.org answers
+[    0.2s]   Already here    nothing yet
+[    0.2s]   Recommended     the core install: NeuroSciFi without its four services, because
+[    0.2s]                   - no NVIDIA GPU was found: the local model, memory by meaning and voice need one
+[    0.2s]   Runs here       your individual and everything it remembers, the console, Pocket and the services setup starts
+[    0.2s]   May leave       only web research: its searches go to search engines and public catalogues (such as Wikipedia,
+[    0.2s]                   arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it
+[    0.2s]                   with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it
+[    0.2s]                   on (a model elsewhere, phone notifications, an action you allow)
+[    0.2s]   Optional        each service (--without NAME, or --core for none of them) and a Brave Search key
+[    0.2s]   Works at once   nsf check runs an example task on this computer, with no model, key, phone or service
+
+[    0.3s]   Prepare stopped: this computer cannot reach pypi.org and github.com, where NeuroSciFi and its parts are downloaded from
+[    0.3s]   Fix             check the network connection (behind a proxy, set HTTPS_PROXY), then run the same command again
+[    0.3s]   Details         ~/.local/state/neuroscifi/install.log
+
+[    0.3s] <<exit 2>>

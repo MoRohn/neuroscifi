@@ -1,0 +1,97 @@
+{
+ "landing_buttons": [
+  "Skip to content",
+  "",
+  "11 questions",
+  "Menu",
+  "Your Neuro agent: Present. Show details\nPresent",
+  "Talk",
+  "Start research"
+ ],
+ "menu_text": "Skip to content\n11 questions\nMenu\n\n11 questions wait for you\n\nPresence\nYour Neuro agent: Waiting for your answer. Show details\nWaiting for your answer\n\nPresent. Connecting\u2026.\n\nWaiting for your answer: 5 open questions (5 about research)\n\nNo project\n\nPick up where you stopped: \u201cWhat is the capital of France?\u201d (finished).\n\nPick up\n\nQuestion or objective\nTalk\nStart research\n\nPick up where you stopped: \u201cWhat is the capital of France?\u201d (finished).\n\nMenu\nGo to\n\nNeeds you\n11 questions\nGo to Questions\nPresence\nPresence\nAsk, and see what your Neuro agent is doing now\nVoice\nTalk and listen\nWorkspace\nResearch\nAsk the web, follow tasks, read reports\nQuestions\n11 open\nQuestions waiting for your answer\nMade and kept\nMake, upload and keep things\nMind\nKnowledge\nWhat your Neuro agent has learned, and the review queue\nMonitors\nTopics your Neuro agent re-checks on a schedule\nTeach & beliefs\nTeach your Neuro agent and review beliefs\nEvidence\nThe record behind what your Neuro agent believes\nGraphs\nRelationship graphs and fitting jobs\nMemory log\nWhat was kept, decided and deleted\nGrowth\nHow your Neuro agent is developing, what was imagined, curiosity\nSystem\nOverview\nHealth, resources and instance details\nAutonomy\nWhat your Neuro agent may do without being asked\nCheckpoints\nSave and restore states\nAdd a phone\nAdd a phone or tablet\nPrivacy and web\nWhat a question sends to search providers\nAppearance\nKeyboard shortcuts",
+ "menu_items": [
+  [
+   "A",
+   "Go to Questions"
+  ],
+  [
+   "A",
+   "Presence\nAsk, and see what your Neuro agent is doing now"
+  ],
+  [
+   "A",
+   "Voice\nTalk and listen"
+  ],
+  [
+   "A",
+   "Research\nAsk the web, follow tasks, read reports"
+  ],
+  [
+   "A",
+   "Questions\n11 open\nQuestions waiting for your answer"
+  ],
+  [
+   "A",
+   "Made and kept\nMake, upload and keep things"
+  ],
+  [
+   "A",
+   "Knowledge\nWhat your Neuro agent has learned, and the review "
+  ],
+  [
+   "A",
+   "Monitors\nTopics your Neuro agent re-checks on a schedule"
+  ],
+  [
+   "A",
+   "Teach & beliefs\nTeach your Neuro agent and review beliefs"
+  ],
+  [
+   "A",
+   "Evidence\nThe record behind what your Neuro agent believes"
+  ],
+  [
+   "A",
+   "Graphs\nRelationship graphs and fitting jobs"
+  ],
+  [
+   "A",
+   "Memory log\nWhat was kept, decided and deleted"
+  ],
+  [
+   "A",
+   "Growth\nHow your Neuro agent is developing, what was imagined"
+  ],
+  [
+   "A",
+   "Overview\nHealth, resources and instance details"
+  ],
+  [
+   "A",
+   "Autonomy\nWhat your Neuro agent may do without being asked"
+  ],
+  [
+   "A",
+   "Checkpoints\nSave and restore states"
+  ],
+  [
+   "A",
+   "Add a phone\nAdd a phone or tablet"
+  ],
+  [
+   "A",
+   "Privacy and web\nWhat a question sends to search providers"
+  ],
+  [
+   "A",
+   "Appearance\nKeyboard shortcuts"
+  ]
+ ],
+ "inputs": [
+  [
+   null,
+   null
+  ]
+ ],
+ "goto": {}
+}

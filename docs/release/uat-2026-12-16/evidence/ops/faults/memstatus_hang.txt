@@ -1,0 +1,35 @@
+{
+  "contradictions": "a new statement is also compared with the stored one that states the same property of the same subject in other words, when the answer model confirms the pair",
+  "effect": "memory is ranked by the reranker; statements under the floor are not returned",
+  "enabled": true,
+  "providers": {
+    "embed": {
+      "configured": true,
+      "endpoint": "http://127.0.0.1:27502/v1",
+      "key_present": true,
+      "model": "",
+      "reason": "no answer within the deadline",
+      "state": "unavailable"
+    },
+    "rerank": {
+      "configured": true,
+      "endpoint": "http://127.0.0.1:27503/v1",
+      "key_present": true,
+      "model": "",
+      "reason": "no answer within the deadline",
+      "state": "unavailable"
+    }
+  },
+  "settings": {
+    "candidates": 10,
+    "contradictions": true,
+    "enabled": true,
+    "floor": 0.02,
+    "pair_check": true,
+    "pair_floor": 0.8,
+    "pair_similarity": 0.6,
+    "rerank_template": "qwen3",
+    "timeout": 2.0
+  },
+  "vectors_held_by_this_process": 0
+}

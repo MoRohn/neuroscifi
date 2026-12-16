@@ -1,0 +1,11 @@
+--- /home/rohn/neuroscifi/.claude/worktrees/uat/scripts/soak_sim.py	2026-12-16 13:09:17.058159565 -0500
++++ /tmp/claude-1000/uat/ops/hist/s/soak_sim_gc.py	2026-12-16 15:14:29.780682546 -0500
+@@ -208,7 +208,7 @@
+             owner_asked += 1
+         while marks["sample"] + HOUR <= now:
+             marks["sample"] += HOUR
+-            if day(marks["sample"]) != day(marks["sample"] - 1):
++            if day(marks["sample"]) != day(marks["sample"] - 1) or marks["sample"] + HOUR > end:   # UAT: also the run's last sample
+                 # the day's last sample, which the growth check reads: what is held, not cyclic garbage the collector
+                 # has not reached yet (in a process holding many long-lived objects, a test suite's, full collections
+                 # are rare and the uncollected garbage read as megabytes of growth)

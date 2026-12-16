@@ -1,0 +1,26 @@
+[    0.4s] NeuroSciFi installer
+[    0.4s] Check only: this computer is looked at, nothing is changed.
+
+[    2.1s] Prepare
+[    2.1s]   This computer   a Linux computer (Linux aarch64, 122 GiB memory, 3698 GB free disk)
+[    2.1s]   GPU             no NVIDIA GPU found
+[    2.1s]   Docker          not installed
+[    2.1s]   uv              not yet: the install step adds it
+[    2.1s]   Python 3.12     not yet: uv downloads it
+[    2.1s]   git             not present: NeuroSciFi is downloaded as an archive
+[    2.1s]   Network         github.com, huggingface.co and pypi.org answer
+[    2.1s]   Already here    nothing yet
+[    2.1s]   Recommended     the core install: NeuroSciFi without its four services, because
+[    2.1s]                   - no NVIDIA GPU was found: the local model, memory by meaning and voice need one
+[    2.1s]   Runs here       your individual and everything it remembers, the console, Pocket and the services setup starts
+[    2.1s]   May leave       only web research: its searches go to search engines and public catalogues (such as Wikipedia,
+[    2.1s]                   arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it
+[    2.1s]                   with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it
+[    2.1s]                   on (a model elsewhere, phone notifications, an action you allow)
+[    2.1s]   Optional        each service (--without NAME, or --core for none of them) and a Brave Search key
+[    2.1s]   Works at once   nsf check runs an example task on this computer, with no model, key, phone or service
+
+[    2.1s]   This was a check only: nothing was changed. To install:
+[    2.1s]     curl -fsSL https://morohn.github.io/neuroscifi/install.sh | sh
+
+[    2.1s] <<exit 0>>

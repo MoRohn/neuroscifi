@@ -1,0 +1,46 @@
+[
+ {
+  "task": "h research on its own off: control found",
+  "path": "Menu > Autonomy",
+  "clicks": 2,
+  "note": "switches=5 names=['Autonomous research\\nOn', 'Ask each time: Run a proposed research\\nAsked', 'Ask each time: Discard a stopped research\\nAsked', 'Ask each time: Revoke a research node\\nAsked', 'Ask each time: Turn on research without being asked\\nAsked']"
+ },
+ {
+  "task": "h switched off",
+  "path": "Menu > Autonomy > switch",
+  "clicks": 3,
+  "note": "checked=False dialog=None status=Autonomy\nRefresh\n\nResearch without being asked is off until you switch it on. It spends only its own daily budget and runs only when your Neuro agent's records give a reason worth the expected information gain. Nothing found this way is accepted without your review.\n\nOwner switch\nState\nOff\nEnabled by\nowner:setup, 2026-12-16 18:15:58 UTC\nLast switched off\nyou, in this console, 2026-12-16 19:06:56 U"
+ },
+ {
+  "task": "h switched back on",
+  "path": "switch + confirm",
+  "clicks": 5,
+  "note": "dialog=Let your Neuro agent research without being asked?\n\nWhile idle, your Neuro agent may start investigations for which the records give a reason: up to 20 searches, 60 pages, 30 minutes of active time and $1.00 a day, 2 at a time, each with an expected gain of at least 0.05 bits. Nothing found this way is accepted without your review, and you are notified only of meaningful findings. Your decision is recorded with the time.\n\nCancel\nSwitch on\nSkip the approval on these going forward checked=True"
+ },
+ {
+  "task": "e export/backup",
+  "path": "Menu > Checkpoints > Create checkpoint",
+  "clicks": 3,
+  "note": "dialog=None page=Checkpoints\nRefresh\n\nVerified archives of the whole individual, written next to the instance file in a .checkpoints folder. Forgetting evidence or datasets marks older checkpoints stale.\n\nCreate a checkpoint\nCompression policy\ncold: smallest file, slower\nfast: quicker, larger file\nexperimental\n Create checkpoint\n\nCheckpoint 1 created (cold) at state version 72. This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. It holds what your Neuro agent captured while acting (pages, screens, command output and tool replies) and the full bytes of kept files, so keep it as private as your machine. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.\n\nRetention\n\nPruning deletes the "
+ },
+ {
+  "task": "c forget one item (knowledge)",
+  "path": "Menu > Knowledge > Forget (on an item) > Forget/Confirm",
+  "clicks": 4,
+  "note": "label=Forget: Nepal and China announced the current height of 8,848.86 m \u2026 dialog=Forget this knowledge?\n\n\u201cNepal and China announced the current height of 8,848.86 m \u2026\u201d and every earlier version of it are deleted from memory. This cannot be undone.\n\nCancel\nForget\nSkip the approval on these going forward (what it allows cannot be undone) after=Knowledge\nRefresh\n\nWhat your Neuro agent learned from the web, version by version. Provisional items wait for your review; accepted items answer later questions without searching while they are fresh.\n\nFind knowledge\nTopic (leave empty for the most recently changed items)\nSearch\nShow\nAll statuses\nAwaiting review (provisional)\nAccepted\nStale\nContested\nArchived\nRejected\nThe advert tells the story of a young boy who is desperate for his mum to watch him perform the starring role of Joseph in his school nativity play.\n\nProvisional\nconfidence 72%\n#4 \u00b7 version 1\n\nFreshness class\nstable\nLast checked against sources\n2026-12-16 18:47:02 UTC (within the last hour)\nFirst seen\n2026-12-16 18:47:02 UTC\nOp toast=Forgot knowledge #5 and its version history."
+ },
+ {
+  "task": "g revoke a permission",
+  "path": "Menu > Autonomy",
+  "clicks": 2,
+  "note": "grant/place mentions: What your Neuro agent asks you before going ahead. A question you chose to skip is answered as approved, and the record says \u201callowed by your standing choice\u201d; your grants, budgets and refusals still apply. Only you, here or on the command line (nsf approvals), can skip a question or ask it again; a phone or voice can answer one question but not this. Asking again applies from the next time. | Replace what you said before \u00b7 ask each time | Ask each time: Replace what you said before | Skipping it: a statement of yours that shares its subject with an earlier one replaces it at once; the earlier one is kept only as an old version. Asked: a question on Questions: You said \u00ab\u2026\u00bb. Does it replace knowledge #N \u00ab\u2026\u00bb? | Revoke a research node \u00b7 ask each time | Ask each time: Revoke a research node | Skipping it: a node loses its sessions and its key at once; it must enrol again. Asked: the console'",
+  "buttons": [
+   "Refresh",
+   "Save limits",
+   "Undo changes"
+  ]
+ },
+ {
+  "errors": []
+ }
+]

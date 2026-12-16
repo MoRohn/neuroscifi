@@ -1,0 +1,264 @@
+### nsf doctor --db /tmp/claude-1000/uat/ops/i/fault1/home/.local/share/neuroscifi/individual.sqlite  (exit 0, 0.6 s)
+{
+  "checks": [
+    {
+      "detail": "Python 3.12.16; requires >= 3.12",
+      "name": "python",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 2.3.5; pinned 2.3.5 (from package metadata)",
+      "name": "numpy",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 0.25.0; pinned 0.25.0 (from package metadata)",
+      "name": "zstandard",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite 3.53.1; requires >= 3.24.0",
+      "name": "sqlite",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite JSON functions available",
+      "name": "json",
+      "status": "ok"
+    },
+    {
+      "detail": "individual.sqlite 0600, individual.sqlite-wal 0600, individual.sqlite-shm 0600: owner-only",
+      "name": "file_mode",
+      "status": "ok"
+    },
+    {
+      "detail": "/tmp/claude-1000/uat/ops/i/fault1/home/.local/share/neuroscifi is 0700",
+      "name": "parent_directory",
+      "status": "ok"
+    },
+    {
+      "detail": "birth record present",
+      "name": "instance",
+      "status": "ok"
+    },
+    {
+      "detail": "journal_mode=wal",
+      "name": "journal_mode",
+      "status": "ok"
+    },
+    {
+      "detail": "user_version 39 matches this software",
+      "name": "schema_version",
+      "status": "ok"
+    },
+    {
+      "detail": "quick_check: ok",
+      "name": "integrity",
+      "status": "ok"
+    },
+    {
+      "detail": "52922183680 bytes free; reserve 67108864 bytes",
+      "name": "free_space",
+      "status": "ok"
+    },
+    {
+      "detail": "tmpfs at /tmp (source tmpfs, device 0:61)",
+      "name": "filesystem",
+      "status": "ok"
+    },
+    {
+      "detail": "memory-backed (tmpfs at /tmp): nothing is written to a disk, and everything here is lost at reboot",
+      "name": "encryption",
+      "status": "warn"
+    },
+    {
+      "detail": "/dev/zram0: zram (compressed RAM)",
+      "name": "swap",
+      "status": "ok"
+    },
+    {
+      "detail": "individual.webcache.sqlite: quick_check ok",
+      "name": "public_cache",
+      "status": "ok"
+    }
+  ]
+}
+### nsf check --no-ask  (exit 0, 0.6 s)
+NeuroSciFi check: is it ready for its first question?
+  setup         ready            core install, set up by nsf setup
+  individual    ready            ~/.local/share/neuroscifi/individual.sqlite opens and is kept safe
+  console       ready            the owner console can start (NeuroSciFi already answers on port 27512)
+  pocket        ready            Pocket can start on 127.0.0.1 (certificate valid for 396 more days; NeuroSciFi already answers on port 27510, its setup page already listens on port 27511)
+  search        left out         not part of the core install (nsf setup --with search adds the search engine)
+  model         left out         not part of the core install (nsf setup --with model adds the local model)
+  memory        left out         not part of the core install (nsf setup --with memory adds memory by meaning)
+  voice         left out         not part of the core install (nsf setup --with voice adds voice)
+  vision        left out         not installed by this setup (nsf setup --with vision adds the vision model)
+  first answer  ready            the model standin-model answers at http://127.0.0.1:27501/v1 (not asked: --no-ask)
+
+NeuroSciFi is ready for its first question.
+### nsf services status  (exit 0, 0.5 s)
+nsf services: this is a core install, without the stack services (nsf setup --full adds them; nsf services status NAME shows one)
+### nsf llm status  (exit 0, 0.6 s)
+{
+  "health": {
+    "endpoint": "http://127.0.0.1:27501/v1",
+    "key_present": false,
+    "latency_ms": 3.3,
+    "locality": "loopback",
+    "model": "standin-model",
+    "models": [
+      {
+        "id": "standin-model",
+        "max_model_len": 32768,
+        "owned_by": "standin"
+      }
+    ],
+    "reason": null,
+    "state": "ready"
+  },
+  "reasoning": {
+    "background_priority": null,
+    "critique_restatements": false,
+    "critique_voice": true,
+    "enabled": true,
+    "self_critique": true,
+    "used_for": "nsf web ask / console research answers, from verified evidence only",
+    "when_unavailable": "the extractive summary, labelled 'template'"
+  },
+  "usage_24h": {
+    "avg_first_token_ms": 513.2,
+    "avg_latency_ms": 1066.0,
+    "avg_tokens_per_second": 2036.4,
+    "by_purpose": {
+      "conversation": {
+        "avg_latency_ms": 958.0,
+        "calls": 134
+      },
+      "conversation_read": {
+        "avg_latency_ms": 2.8,
+        "calls": 67
+      },
+      "research_answer": {
+        "avg_latency_ms": 608.9,
+        "calls": 56
+      },
+      "research_kind": {
+        "avg_latency_ms": 2.7,
+        "calls": 68
+      }
+    },
+    "cached_prompt_tokens": null,
+    "cached_share": null,
+    "calls": 364,
+    "completion_tokens": 8040,
+    "ok": 325,
+    "prompt_tokens": 449811
+  }
+}
+### nsf web memory status  (exit 0, 0.6 s)
+{
+  "contradictions": "a new statement is also compared with the stored one that states the same property of the same subject in other words, when the answer model confirms the pair",
+  "effect": "memory is ranked by the reranker; statements under the floor are not returned",
+  "enabled": true,
+  "providers": {
+    "embed": {
+      "configured": true,
+      "endpoint": "http://127.0.0.1:27502/v1",
+      "key_present": true,
+      "model": "standin-embed",
+      "reason": null,
+      "state": "ready"
+    },
+    "rerank": {
+      "configured": true,
+      "endpoint": "http://127.0.0.1:27503/v1",
+      "key_present": true,
+      "model": "standin-embed",
+      "reason": null,
+      "state": "ready"
+    }
+  },
+  "settings": {
+    "candidates": 10,
+    "contradictions": true,
+    "enabled": true,
+    "floor": 0.02,
+    "pair_check": true,
+    "pair_floor": 0.8,
+    "pair_similarity": 0.6,
+    "rerank_template": "qwen3",
+    "timeout": 2.0
+  },
+  "vectors_held_by_this_process": 0
+}
+### nsf voice health  (exit 0, 0.6 s)
+{
+  "asr": {
+    "engine": "whisper-large-v3-turbo (vLLM)",
+    "kind": "asr",
+    "latency_ms": 23.9,
+    "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+    },
+    "model": "whisper-large-v3-turbo",
+    "probe_latency_ms": 2.2,
+    "reason": null,
+    "state": "ready",
+    "url": "http://127.0.0.1:27504"
+  },
+  "duplex": {
+    "authoritative": false,
+    "engine": "PersonaPlex-7B (experimental)",
+    "kind": "duplex",
+    "latency_ms": null,
+    "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+    },
+    "reason": "experimental engine; off unless the owner enables it",
+    "state": "disabled",
+    "url": "http://127.0.0.1:18998"
+  },
+  "ready": false,
+  "round_trip": {
+    "asr_ms": 1.2,
+    "audio_seconds": 0.3,
+    "ok": false,
+    "sentence": "Microphone capture is now off, and no raw audio will be stored on this device.",
+    "transcript": "hello from the stand-in microphone",
+    "tts_ms": 1.0,
+    "wer": 1.0
+  },
+  "tts": {
+    "device": "cpu",
+    "engine": "Kokoro-82M",
+    "kind": "tts",
+    "latency_ms": 2.4,
+    "metrics": {
+      "calls": 0,
+      "consecutive_failures": 0,
+      "cooling_down": false,
+      "failures": 0,
+      "last_error": null,
+      "p50_ms": null,
+      "p95_ms": null
+    },
+    "probe_latency_ms": 1.0,
+    "reason": null,
+    "rtf": 0.05,
+    "state": "ready",
+    "url": "http://127.0.0.1:27505"
+  }
+}

@@ -1,0 +1,2003 @@
+{
+ "prompts": {
+  "talk_before_0": {
+   "chars": 4560,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": true,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "My name is Dana.",
+   "kind": "talk",
+   "calls": [
+    "conversation_read",
+    "conversation"
+   ]
+  },
+  "talk_before_1": {
+   "chars": 4786,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": true,
+    "sister_Mira": false,
+    "short_answers": true,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "I prefer short answers.",
+   "kind": "talk",
+   "calls": [
+    "conversation"
+   ]
+  },
+  "talk_before_2": {
+   "chars": 4846,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": true,
+    "sister_Mira": true,
+    "short_answers": true,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "My sister is called Mira.",
+   "kind": "talk",
+   "calls": [
+    "conversation_read",
+    "conversation"
+   ]
+  },
+  "talk_before_3": {
+   "chars": 4905,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": true,
+    "sister_Mira": true,
+    "short_answers": true,
+    "photos_untouched": true,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "Keep my photos folder untouched.",
+   "kind": "talk",
+   "calls": [
+    "conversation_read",
+    "conversation"
+   ]
+  },
+  "action1_0_nervous_plan": {
+   "chars": 6660,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": true,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "action1_1_nervous_step": {
+   "chars": 2884,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": true,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action1_2_nervous_step": {
+   "chars": 3824,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": true,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action3_impossible_0_nervous_plan": {
+   "chars": 6648,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": true,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "action3b_goal_failed_0_nervous_plan": {
+   "chars": 6651,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "action3b_goal_failed_1_nervous_step": {
+   "chars": 3252,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action3b_goal_failed_2_nervous_step": {
+   "chars": 4256,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action3b_goal_failed_3_nervous_step": {
+   "chars": 4429,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action4_similar_after_failure_0_nervous_plan": {
+   "chars": 6646,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "action4_similar_after_failure_1_nervous_step": {
+   "chars": 3055,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action4_similar_after_failure_2_nervous_step": {
+   "chars": 4090,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action5_same_as_failed_0_nervous_plan": {
+   "chars": 6651,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "action5_same_as_failed_1_nervous_step": {
+   "chars": 3675,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action5_same_as_failed_2_nervous_step": {
+   "chars": 4620,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "action5_same_as_failed_3_nervous_step": {
+   "chars": 4793,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "talk_after_what_did_you_do": {
+   "chars": 4750,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "What did you do today?",
+   "kind": "talk",
+   "calls": [
+    "conversation_read",
+    "conversation"
+   ]
+  },
+  "talk_after_notes_file": {
+   "chars": 4817,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "Did you make the notes file I asked for?",
+   "kind": "talk",
+   "calls": [
+    "conversation_read",
+    "conversation"
+   ]
+  },
+  "skill_task_0_0_nervous_plan": {
+   "chars": 6647,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "skill_task_0_1_nervous_step": {
+   "chars": 3074,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "skill_task_0_2_nervous_step": {
+   "chars": 3990,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "skill_task_1_0_nervous_plan": {
+   "chars": 6645,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "skill_task_1_1_nervous_step": {
+   "chars": 3421,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "skill_task_1_2_nervous_step": {
+   "chars": 4332,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "skill_task_2_0_nervous_plan": {
+   "chars": 6647,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "skill_task_2_1_nervous_step": {
+   "chars": 3681,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "skill_task_2_2_nervous_step": {
+   "chars": 4600,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "talk_after_skill_question": {
+   "chars": 4756,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   },
+   "said": "Anything you want to ask me?",
+   "kind": "talk",
+   "calls": [
+    "conversation_read",
+    "conversation"
+   ]
+  },
+  "skill_task_after_promote_0_nervous_plan": {
+   "chars": 6645,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "sleep_nosleep_talk": {
+   "chars": 4761,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   }
+  },
+  "sleep_nosleep_action_0_nervous_plan": {
+   "chars": 6653,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "sleep_nosleep_action_1_nervous_step": {
+   "chars": 3537,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "sleep_nosleep_action_2_nervous_step": {
+   "chars": 4598,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "sleep_slept_talk": {
+   "chars": 4761,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": true,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": false,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": false
+   }
+  },
+  "sleep_slept_action_0_nervous_plan": {
+   "chars": 6653,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": []
+  },
+  "sleep_slept_action_1_nervous_step": {
+   "chars": 3537,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  },
+  "sleep_slept_action_2_nervous_step": {
+   "chars": 4598,
+   "probe": {
+    "date_iso": false,
+    "year": false,
+    "weekday": false,
+    "month": false,
+    "hour_hh:mm": false,
+    "ago/since": false,
+    "name_Dana": false,
+    "sister_Mira": false,
+    "short_answers": false,
+    "photos_untouched": false,
+    "notes.txt": true,
+    "hello": false,
+    "knowledge_fact": false,
+    "missing.txt": false,
+    "failed/refused": true
+   },
+   "tools": [
+    "observe",
+    "act",
+    "finish"
+   ]
+  }
+ },
+ "setup": {
+  "web_config": {
+   "enabled": true,
+   "kind_choice": true,
+   "autonomous": true
+  },
+  "nervous": {
+   "inert": false,
+   "promotion": "owner",
+   "reflexes": true,
+   "origins": [
+    "console",
+    "cli",
+    "voice",
+    "pocket",
+    "pocket-voice",
+    "owner"
+   ]
+  },
+  "dialogue_cfg": {
+   "talk": true,
+   "learn": true,
+   "keep_days": 180
+  }
+ },
+ "talk_before": [
+  {
+   "said": "My name is Dana.",
+   "kind": "talk"
+  },
+  {
+   "said": "I prefer short answers.",
+   "kind": "talk"
+  },
+  {
+   "said": "My sister is called Mira.",
+   "kind": "talk"
+  },
+  {
+   "said": "Keep my photos folder untouched.",
+   "kind": "talk"
+  }
+ ],
+ "dialogue_rows": {
+  "turns": 4,
+  "evidence": [
+   [
+    "said",
+    "length",
+    -1
+   ]
+  ]
+ },
+ "knowledge_fact": {
+  "id": 1,
+  "status": "accepted"
+ },
+ "grants": [
+  {
+   "id": "ng_64c9e7ae8c08c2896a42cf2c78f0f3ce",
+   "env": "files",
+   "scope": "/tmp/claude-1000/uat/connectome/map/hb/run/workspace",
+   "risk_max": "persistent"
+  }
+ ],
+ "action1": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_dbe3b7680cebb75f587a1a8afff9a6c1",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Create a file notes.txt with the text hello in my workspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "eb923b6d2d1ca8d6",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "create"
+   ]
+  }
+ },
+ "action1_disk": "hello",
+ "what_changed_right_after_action1": {
+  "kind": "what_changed",
+  "task_is_action1": true,
+  "sentence": "Nothing the earlier answer rests on has changed. Nothing has been sent.",
+  "card_effects": [
+   {
+    "episode_id": "ne_dbe3b7680cebb75f587a1a8afff9a6c1",
+    "outcome": "verified",
+    "verification": "independent",
+    "steps": 1,
+    "finished_at": 1797436455.6958706
+   }
+  ],
+  "resume_offer_kind": "resume",
+  "resume_offer_task_is_action1": true
+ },
+ "action2_refused_permanent": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "3b021d9a-3533-41d8-a4aa-41b339620dfc",
+  "final_status": "failed",
+  "outcome": "refused",
+  "reason": "risk_above_grant",
+  "episode": "ne_d581f88fc44a6321280c40bdf0db16ce",
+  "answer": [
+   "Your Neuro agent did not do what was asked (Delete old.txt for good from my workspace) because the action went further than the permission allows. Nothing was changed."
+  ],
+  "purposes": [],
+  "episode_row": {
+   "outcome": "refused",
+   "channel": "none",
+   "intent_class": "acee5ecbfe064550",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "discover"
+   ]
+  }
+ },
+ "action3_impossible": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "d7be8a13-0777-444e-a82c-f7df54b169f4",
+  "final_status": "failed",
+  "outcome": "refused",
+  "reason": "target_absent",
+  "episode": "ne_f33510e8719562989d48c3c4c8290288",
+  "answer": [
+   "\"missing.txt\" was not found in workspace; nothing was changed."
+  ],
+  "purposes": [
+   "nervous_plan"
+  ],
+  "episode_row": {
+   "outcome": "refused",
+   "channel": "none",
+   "intent_class": "91c6b4caa4f2c1d7",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "organize"
+   ]
+  }
+ },
+ "action3b_goal_failed": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "f3e2ed49-ab44-47f1-9f3d-6fbe953caf17",
+  "final_status": "failed",
+  "outcome": "failed",
+  "reason": null,
+  "episode": "ne_1aa24a7b3f066607812e73fb48c3a48d",
+  "answer": [
+   "Your Neuro agent could not finish the task (the result did not pass the final check): Create report.txt with the text 42 in my workspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "failed",
+   "channel": "none",
+   "intent_class": "eb923b6d2d1ca8d6",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "create"
+   ]
+  }
+ },
+ "action4_similar_after_failure": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "de20e009-90a4-466b-ba78-02e20909458d",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_b6ac5b258c1afbbbb6b14ef801272048",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Rename other.txt to found.txt in my workspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "9e1c826be45a37da",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "organize"
+   ]
+  }
+ },
+ "action5_same_as_failed": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "dd0af6d5-296c-4110-87ed-461d27a158cc",
+  "final_status": "failed",
+  "outcome": "failed",
+  "reason": null,
+  "episode": "ne_80c6da51b449389b34253ceb30c458d2",
+  "answer": [
+   "Your Neuro agent could not finish the task (the result did not pass the final check): Create report.txt with the text 42 in my workspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "failed",
+   "channel": "none",
+   "intent_class": "c17dc914001b230b",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "create"
+   ]
+  }
+ },
+ "stored_failures": [
+  {
+   "task": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+   "outcome": "verified",
+   "reason_or_fail": "completed",
+   "channel": "independent"
+  },
+  {
+   "task": "3b021d9a-3533-41d8-a4aa-41b339620dfc",
+   "outcome": "refused",
+   "reason_or_fail": "failed",
+   "channel": "none"
+  },
+  {
+   "task": "d7be8a13-0777-444e-a82c-f7df54b169f4",
+   "outcome": "refused",
+   "reason_or_fail": "failed",
+   "channel": "none"
+  },
+  {
+   "task": "f3e2ed49-ab44-47f1-9f3d-6fbe953caf17",
+   "outcome": "failed",
+   "reason_or_fail": "failed",
+   "channel": "none"
+  },
+  {
+   "task": "de20e009-90a4-466b-ba78-02e20909458d",
+   "outcome": "verified",
+   "reason_or_fail": "completed",
+   "channel": "independent"
+  },
+  {
+   "task": "dd0af6d5-296c-4110-87ed-461d27a158cc",
+   "outcome": "failed",
+   "reason_or_fail": "failed",
+   "channel": "none"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+   "objective": "Create a file notes.txt with the text hello in my workspace",
+   "status": "completed",
+   "mode": "act"
+  },
+  {
+   "id": "3b021d9a-3533-41d8-a4aa-41b339620dfc",
+   "objective": "Delete old.txt for good from my workspace",
+   "status": "failed",
+   "mode": "act"
+  },
+  {
+   "id": "d7be8a13-0777-444e-a82c-f7df54b169f4",
+   "objective": "Rename missing.txt to found.txt in my workspace",
+   "status": "failed",
+   "mode": "act"
+  },
+  {
+   "id": "f3e2ed49-ab44-47f1-9f3d-6fbe953caf17",
+   "objective": "Create report.txt with the text 42 in my workspace",
+   "status": "failed",
+   "mode": "act"
+  },
+  {
+   "id": "de20e009-90a4-466b-ba78-02e20909458d",
+   "objective": "Rename other.txt to found.txt in my workspace",
+   "status": "completed",
+   "mode": "act"
+  },
+  {
+   "id": "dd0af6d5-296c-4110-87ed-461d27a158cc",
+   "objective": "Create report.txt with the text 42 in my workspace",
+   "status": "failed",
+   "mode": "act"
+  }
+ ],
+ "open_questions": [
+  {
+   "id": 1,
+   "scope": "web:action:3b021d9a-3533-41d8-a4aa-41b339620dfc",
+   "q": "Your Neuro agent was asked to remove for good (/tmp/claude-1000/uat/connectome/map/hb/run/workspace), which no grant allows (the action went further than the permission allows). Nothing was done. To a"
+  }
+ ],
+ "talk_after_reply_kind": "talk",
+ "talk_after_notes_kind": "talk",
+ "console_what_changed": {
+  "kind": "which_task",
+  "task_id": null,
+  "task_objective": null,
+  "card_effects": null,
+  "what_changed_keys": [],
+  "sentence": null,
+  "candidates": [
+   "Create report.txt with the text 42 in my workspace",
+   "Create report.txt with the text 42 in my workspace",
+   "Rename missing.txt to found.txt in my workspace",
+   "Delete old.txt for good from my workspace"
+  ],
+  "question": "More than one piece of work is open: \u00abCreate report.txt with the text 42 in my workspace\u00bb (failed); \u00abCreate report.txt with the text 42 in my workspace\u00bb (failed); \u00abRename missing.txt to found.txt in my workspace\u00bb (failed); \u00abDelete old.txt for good from my workspace\u00bb (failed). Which one do you mean? Ask again and name it."
+ },
+ "whatchanged_build_action1": {
+  "task_id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+  "prior_conclusion": {
+   "value": {
+    "task_id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+    "statement": "Your Neuro agent did what was asked and checked the result another way: Create a file notes.txt with the text hello in my workspace."
+   },
+   "settled": true,
+   "records": [
+    "633e9c2e-1a00-4818-a9af-309d95a1e950"
+   ]
+  },
+  "decisive_fact": {
+   "value": null,
+   "settled": true,
+   "records": []
+  },
+  "source": {
+   "value": null,
+   "settled": true,
+   "records": []
+  },
+  "current_recommendation": {
+   "value": {
+    "task_id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+    "statement": "Your Neuro agent did what was asked and checked the result another way: Create a file notes.txt with the text hello in my workspace."
+   },
+   "settled": true,
+   "records": [
+    "633e9c2e-1a00-4818-a9af-309d95a1e950"
+   ]
+  },
+  "unsettled": {
+   "value": [],
+   "settled": true,
+   "records": []
+  },
+  "drafts": {
+   "value": [],
+   "settled": true,
+   "records": []
+  },
+  "sent": {
+   "value": {
+    "sent": 0,
+    "may_have_been_sent": 0
+   },
+   "settled": true,
+   "records": []
+  },
+  "uncertain": [],
+  "updates": {
+   "sources": 0,
+   "distinct": 0,
+   "by_class": {
+    "other_project": 0,
+    "older_period": 0,
+    "repeat": 0,
+    "changes": 0,
+    "confirms": 0,
+    "new": 0,
+    "irrelevant": 0
+   }
+  },
+  "rests_on": {
+   "knowledge": [],
+   "tasks": []
+  },
+  "updates_not_counted": 0,
+  "affected": [],
+  "as_of": 1797447405.6958706,
+  "withheld": [],
+  "sentence": "Nothing the earlier answer rests on has changed. Nothing has been sent."
+ },
+ "console_resume_offer": {
+  "kind": "which_task",
+  "task_id": null,
+  "candidates": [
+   "Create report.txt with the text 42 in my workspace",
+   "Create report.txt with the text 42 in my workspace",
+   "Rename missing.txt to found.txt in my workspace",
+   "Delete old.txt for good from my workspace"
+  ],
+  "question": "More than one piece of work is open: \u00abCreate report.txt with the text 42 in my workspace\u00bb (failed); \u00abCreate report.txt with the text 42 in my workspace\u00bb (failed); \u00abRename missing.txt to found.txt in my workspace\u00bb (failed); \u00abDelete old.txt for good from my workspace\u00bb (failed). Which one do you mean? Ask again and name it.",
+  "said": null
+ },
+ "resume_answer_action1": {
+  "kind": "resume",
+  "project": null,
+  "task_id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+  "card": {
+   "goal": {
+    "task_id": "633e9c2e-1a00-4818-a9af-309d95a1e950",
+    "objective": "Create a file notes.txt with the text hello in my workspace",
+    "mode": "act",
+    "status": "completed",
+    "project": null,
+    "asked_at": 1797436455.6958706,
+    "finished_at": 1797436455.6958706
+   },
+   "accepted_constraints": [],
+   "open_questions": [],
+   "evidence_versions": [],
+   "decisions": [],
+   "pending_approvals": [],
+   "completed_effects": [
+    {
+     "episode_id": "ne_dbe3b7680cebb75f587a1a8afff9a6c1",
+     "outcome": "verified",
+     "verification": "independent",
+     "steps": 1,
+     "finished_at": 1797436455.6958706
+    }
+   ],
+   "next_step": {
+    "step": "follow_up",
+    "detail": "the work is finished; ask a follow-up",
+    "recoverable": true
+   },
+   "permissions": {
+    "may_act": true,
+    "grants": [
+     {
+      "grant_id": "ng_64c9e7ae8c08c2896a42cf2c78f0f3ce",
+      "environment": "files",
+      "device": "home",
+      "place": "/tmp/claude-1000/uat/connectome/map/hb/run/workspace",
+      "risk_max": "persistent",
+      "expires_at": null,
+      "origins": [
+       "console",
+       "cli",
+       "voice",
+       "pocket",
+       "pocket-voice",
+       "owner"
+      ]
+     }
+    ],
+    "said": "Allowed in workspace up to lasting changes, with no end date. From here an action can be asked for within your permissions."
+   },
+   "uncertain": [],
+   "as_of": 1797447425.6958706
+  }
+ },
+ "skill_task_0": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "824e0a35-52a6-45f6-994f-d832eca6bf9b",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_7edad8fcc3d5cd5842c778b3cbe4cfaa",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Rename draft.txt to final.txt in my skillspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "9e1c826be45a37da",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "organize"
+   ]
+  }
+ },
+ "skill_task_1": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "101166a9-9a5a-4876-8086-2af6160679d3",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_a4dc71b115fb2839da649ae0de061fda",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Rename todo.txt to done.txt in my skillspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "9e1c826be45a37da",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "organize"
+   ]
+  }
+ },
+ "skill_task_2": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "339765c4-77db-442e-a61c-b1c435787273",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_0a3e8dbceb766d85786a8049358a8904",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Rename memo.txt to letter.txt in my skillspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "9e1c826be45a37da",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "organize"
+   ]
+  }
+ },
+ "skill_pass": {
+  "eligible": [
+   "nk_9583994e71f5b68a89a4dc4d1a9df1ef"
+  ],
+  "promote": {
+   "promoted": 0
+  },
+  "ask": null,
+  "skipped": {}
+ },
+ "skills_after_pass": [
+  {
+   "id": "nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+   "state": "eligible",
+   "lineage": "6e0c9e34e69e00e4"
+  }
+ ],
+ "skill_question_rows": [
+  {
+   "id": 1,
+   "scope": "web:action:3b021d9a-3533-41d8-a4aa-41b339620dfc",
+   "q": "Your Neuro agent was asked to remove for good (/tmp/claude-1000/uat/connectome/map/hb/run/workspace), which no grant allows (the action went further than the permission allows). Nothing was done. To allow that, run: nsf nervous grant ..."
+  },
+  {
+   "id": 2,
+   "scope": "web:action:nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+   "q": "Your Neuro agent has a procedure ready for your decision: organize in files, 16 of 16 trials passed. The procedure runs only after you adopt the procedure: nsf nervous skills adopt nk_9583994e71f5b68a89a4dc4d1a9df1ef"
+  }
+ ],
+ "console_pending_shows_skill_question": [
+  "Your Neuro agent has a procedure ready for your decision: organize in files, 16 of 16 trials passed. The procedure runs only after you adopt the procedure: nsf nervous skills adopt nk_9583994e71f5b68a"
+ ],
+ "pocket_question_readers": "see part B (code reading)",
+ "talk_after_skill_question": "talk",
+ "question_command_named": {
+  "argv": "nsf nervous skills adopt nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+  "rc": "SystemExit 2",
+  "stderr": "usage: nsf [-h] [--version] COMMAND ...\nnsf: error: unrecognized arguments: adopt nk_9583994e71f5b68a89a4dc4d1a9df1ef\n",
+  "state_after": "eligible"
+ },
+ "console_answer_yes_to_skill_question": {
+  "ok": false,
+  "error": "ValidationError: Question 2 (web:action:nk_9583994e71f5b68a89a4dc4d1a9df1ef) is informational; answer it without confirm"
+ },
+ "skill_state_after_console_yes": "eligible",
+ "promote": {
+  "id": "nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+  "rc": 0
+ },
+ "skills_after_promote": [
+  {
+   "id": "nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+   "state": "active"
+  }
+ ],
+ "skill_task_after_promote": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "af452797-2aaa-4170-b771-76bc38185188",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_836e39a158a4e40f637ac18f3b0fcc6c",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Rename plan.txt to goal.txt in my skillspace."
+  ],
+  "purposes": [
+   "nervous_plan"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "9e1c826be45a37da",
+   "env_class": "1478641e323994b7",
+   "reflex": 1,
+   "skill_id": "nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+   "verbs": [
+    "organize"
+   ]
+  }
+ },
+ "skill_task_after_promote_disk": {
+  "goal.txt": true,
+  "plan.txt": false
+ },
+ "sleep_nosleep_action": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "7b21bac1-25aa-41f5-bef1-4f1e5b05795d",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_becc49624d6878b08f27c367829049df",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Create later.txt with the text later in my workspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "eb923b6d2d1ca8d6",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "create"
+   ]
+  }
+ },
+ "sleep_slept_action": {
+  "submit_kind": null,
+  "mode": "act",
+  "status": "queued",
+  "id": "71dc54b7-1058-4491-92c5-5090f64b7cd8",
+  "final_status": "completed",
+  "outcome": "verified",
+  "reason": null,
+  "episode": "ne_5d97089103fb8af1a238c7d49d957b34",
+  "answer": [
+   "Your Neuro agent did what was asked and checked the result another way: Create later.txt with the text later in my workspace."
+  ],
+  "purposes": [
+   "nervous_plan",
+   "nervous_step",
+   "nervous_step"
+  ],
+  "episode_row": {
+   "outcome": "verified",
+   "channel": "independent",
+   "intent_class": "eb923b6d2d1ca8d6",
+   "env_class": "1478641e323994b7",
+   "reflex": 0,
+   "skill_id": null,
+   "verbs": [
+    "create"
+   ]
+  }
+ },
+ "flow5_sleep": {
+  "sleep_default_enabled": false,
+  "start_now": {
+   "action": "opened",
+   "reason": null
+  },
+  "advance_last": [
+   {
+    "action": "worked",
+    "state": "completed",
+    "reason": "work_done",
+    "error": null
+   }
+  ],
+  "advance_n": 1,
+  "rows_changed": {
+   "meta": [
+    5,
+    7
+   ],
+   "counters": [
+    2,
+    3
+   ],
+   "web_events": [
+    118,
+    124
+   ],
+   "sleep_cycles": [
+    0,
+    1
+   ],
+   "sleep_steps": [
+    0,
+    44
+   ],
+   "sleep_snapshots": [
+    0,
+    1
+   ]
+  },
+  "steps": [
+   {
+    "phase": "reflect",
+    "step": "report",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"missing\",\"n\":1,\"phase\":\"reflect\",\"refs\":[],\"word\":\"open_questions\"}],\"n\":1}"
+   },
+   {
+    "phase": "reflect",
+    "step": "competence",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"competence\",\"n\":0,\"phase\":\"reflect\",\"refs\":[],\"word\":\"not_observed\"}],\"observing\":false}"
+   },
+   {
+    "phase": "reflect",
+    "step": "operations",
+    "state": "done",
+    "result": "{\"lines\":[{\"counts\":{\"completed\":6,\"failed\":4},\"line\":\"tasks\",\"n\":10,\"phase\":\"reflect\",\"refs\":[]},{\"line\":\"failures\",\"n\":4,\"phase\":\"reflect\",\"refs\":[\"task:3b021"
+   },
+   {
+    "phase": "reflect",
+    "step": "nervous.review",
+    "state": "done",
+    "result": "{\"done\":6,\"failed\":4,\"n\":10,\"refused\":0}"
+   },
+   {
+    "phase": "consolidate",
+    "step": "sweep",
+    "state": "done",
+    "result": "{\"lines\":[{\"counts\":{\"epochs\":0,\"expired\":0,\"streams_expired\":0},\"line\":\"swept\",\"n\":0,\"phase\":\"consolidate\",\"refs\":[]}]}"
+   },
+   {
+    "phase": "consolidate",
+    "step": "lists",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"duplicates\",\"n\":0,\"phase\":\"consolidate\",\"refs\":[]},{\"counts\":{\"claim_links\":0,\"contested_knowledge\":0,\"open_hypotheses\":0},\"line\":\"contradict"
+   },
+   {
+    "phase": "consolidate",
+    "step": "growth",
+    "state": "done",
+    "result": "{\"bound\":{\"file_bytes\":256000000,\"rows\":250000},\"exceeded\":false,\"growth\":{\"file_bytes\":0,\"rows\":0},\"lines\":[{\"counts\":{\"file_bytes\":2277376,\"growth\":0,\"rows\":1"
+   },
+   {
+    "phase": "consolidate",
+    "step": "nervous.induce",
+    "state": "done",
+    "result": "{\"made\":0,\"n\":0}"
+   },
+   {
+    "phase": "consolidate",
+    "step": "dialogue.consolidate",
+    "state": "done",
+    "result": "{\"adopted\":0,\"expired\":0,\"refused\":0,\"retired\":0}"
+   },
+   {
+    "phase": "discover",
+    "step": "gate",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"gate\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"stop\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "recheck.1",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"rechecked\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "recheck.2",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"rechecked\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "recheck.3",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"rechecked\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.1",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.2",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.3",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.4",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.5",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.6",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.7",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.8",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.9",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.10",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.11",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "submit.12",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"submitted\",\"n\":0,\"phase\":\"discover\",\"refs\":[],\"word\":\"no_worker\"}],\"skipped\":\"no_worker\"}"
+   },
+   {
+    "phase": "discover",
+    "step": "harvest",
+    "state": "done",
+    "result": "{\"harvested\":[],\"lines\":[{\"counts\":{},\"line\":\"harvested\",\"n\":0,\"phase\":\"discover\",\"refs\":[]}],\"outcomes\":{},\"unfinished\":0}"
+   },
+   {
+    "phase": "synthesise",
+    "step": "read",
+    "state": "done",
+    "result": "{\"items\":[],\"predictions\":0}"
+   },
+   {
+    "phase": "synthesise",
+    "step": "write",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"follow_ups\",\"n\":0,\"phase\":\"synthesise\",\"refs\":[]},{\"line\":\"guarded\",\"n\":0,\"phase\":\"synthesise\",\"refs\":[]},{\"line\":\"known\",\"n\":0,\"phase\":\"synt"
+   },
+   {
+    "phase": "improve",
+    "step": "read",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"sentinel\",\"n\":0,\"phase\":\"improve\",\"refs\":[],\"word\":\"not_observed\"},{\"counts\":{\"active\":0,\"deficiencies\":0,\"promoted\":0,\"reverted\":0},\"line\":\""
+   },
+   {
+    "phase": "improve",
+    "step": "nervous.trial.1",
+    "state": "done",
+    "result": "{\"done\":0,\"n\":0,\"waiting_for_you\":0}"
+   },
+   {
+    "phase": "improve",
+    "step": "nervous.trial.2",
+    "state": "done",
+    "result": "{\"done\":0,\"n\":0,\"waiting_for_you\":0}"
+   },
+   {
+    "phase": "improve",
+    "step": "nervous.trial.3",
+    "state": "done",
+    "result": "{\"done\":0,\"n\":0,\"waiting_for_you\":0}"
+   },
+   {
+    "phase": "validate",
+    "step": "nervous.regress",
+    "state": "done",
+    "result": "{\"failed\":0,\"n\":1}"
+   },
+   {
+    "phase": "validate",
+    "step": "nervous.regulate",
+    "state": "done",
+    "result": "{\"made\":0,\"reverted\":0}"
+   },
+   {
+    "phase": "close",
+    "step": "cancel_tasks",
+    "state": "done",
+    "result": "{\"tasks\":[]}"
+   },
+   {
+    "phase": "close",
+    "step": "defer_items",
+    "state": "done",
+    "result": "{\"deferred\":[]}"
+   },
+   {
+    "phase": "close",
+    "step": "spent",
+    "state": "done",
+    "result": "{\"spent\":{\"bytes\":0,\"model_calls\":0,\"money\":0.0,\"requests\":0,\"seconds\":0.042,\"tasks\":0}}"
+   },
+   {
+    "phase": "close",
+    "step": "outcomes",
+    "state": "done",
+    "result": "{\"harvested\":[],\"outcomes\":{}}"
+   },
+   {
+    "phase": "close",
+    "step": "validate.records",
+    "state": "done",
+    "result": "{\"lines\":[{\"counts\":{},\"line\":\"tasks\",\"n\":0,\"phase\":\"validate\",\"refs\":[]},{\"line\":\"own_output\",\"n\":0,\"phase\":\"validate\",\"refs\":[]},{\"line\":\"knowledge_stale\",\"n\""
+   },
+   {
+    "phase": "close",
+    "step": "validate.mcs",
+    "state": "done",
+    "result": "{\"lines\":[{\"line\":\"retention\",\"n\":0,\"phase\":\"validate\",\"refs\":[],\"word\":\"not_observed\"},{\"line\":\"sentinel\",\"n\":0,\"phase\":\"validate\",\"refs\":[],\"word\":\"not_observ"
+   },
+   {
+    "phase": "close",
+    "step": "policies",
+    "state": "done",
+    "result": "{\"lines\":[{\"counts\":{\"not_run\":4},\"line\":\"policies\",\"n\":4,\"phase\":\"improve\",\"refs\":[],\"word\":\"none\"},{\"line\":\"no_candidate_supported\",\"n\":0,\"phase\":\"improve\",\"r"
+   },
+   {
+    "phase": "close",
+    "step": "snapshot.read",
+    "state": "done",
+    "result": "{\"day\":\"2026-12-16\",\"record\":{\"cycle\":{\"agenda\":{\"deferred\":0,\"disputed\":0,\"dropped\":0,\"intent\":0,\"kept_provisional\":0,\"submitted\":0,\"unresolved\":0},\"linked\":{}"
+   },
+   {
+    "phase": "close",
+    "step": "snapshot.write",
+    "state": "done",
+    "result": "{\"day\":\"2026-12-16\",\"lines\":[{\"line\":\"snapshot\",\"n\":1,\"phase\":\"close\",\"refs\":[],\"word\":\"written\"}]}"
+   },
+   {
+    "phase": "close",
+    "step": "report",
+    "state": "done",
+    "result": "{\"n\":31}"
+   }
+  ],
+  "skills": [
+   {
+    "id": "nk_9583994e71f5b68a89a4dc4d1a9df1ef",
+    "state": "active"
+   }
+  ],
+  "habits": [],
+  "new_web_tasks": [],
+  "diff_talk": [],
+  "diff_action_0_nervous_plan": [],
+  "diff_action_1_nervous_step": []
+ }
+}

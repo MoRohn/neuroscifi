@@ -1,0 +1,76 @@
+{
+ "stages": [
+  {
+   "stage": "console add a phone + decode",
+   "ok": true,
+   "s": 1.9,
+   "out": [
+    "http://127.0.0.1:28080/",
+    "https://127.0.0.1:28443/#pair=<redacted>"
+   ]
+  },
+  {
+   "stage": "pixel pairs by code 2",
+   "ok": true,
+   "s": 9.7,
+   "out": {
+    "phone": "This tab is paired. Shared observations expire after 24 hours.",
+    "console": "Paired. | Your phone is paired\n\nOpen Pocket on it to ask your first question. Add it to the home screen from the browser's share o"
+   }
+  },
+  {
+   "stage": "pixel keeps pairing in vault",
+   "ok": true,
+   "s": 6.4,
+   "out": {
+    "menu": "Menu\nGo to\n\nPresence\nPresence\nAsk, and see what your Neuro agent is doing\nVoice\nTalk to your Neuro agent\nWorkspace\nResearch\nAnswers from your Neuro agent\nField session\nPredict, sense, mark and review\nMind\nMemory\nWhat this device keeps\nEvening review\nReview and forget what was learned today\nSystem\nYour machine\nPairing, linked devices and notices\nAppearance\nTheme and motion",
+    "status": "Device memory\n\nVault unlocked \u00b7 Online shell\n\nKeep episodes on this device\n\nOpen a passphrase vault before starting. It locks when you leave. Without a vault, hiding the page clears field memory.\n\nVault passphrase\nOpen or create vault\nKeep pairing in this vault for 24 hours\nLock and clear view\nErase local vault\n\nPairing protected by this vault for 24 hours.",
+    "msg": ""
+   }
+  },
+  {
+   "stage": "tablet joins phone family by Link",
+   "ok": false,
+   "err": "Locator.tap: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#code\")\n    - locator resolved to <input id=\"code\" required=\"\" type=\"password\" autocomplete=\"off\"/>\n  - attempting tap action\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying tap action\n    - waiting 20ms\n    2 \u00d7 waiting for element to be visible, enabled and stable\n"
+  },
+  {
+   "stage": "tablet keeps pairing in vault",
+   "ok": true,
+   "s": 6.2,
+   "out": {
+    "menu": "Menu\nGo to\n\nPresence\nPresence\nAsk, and see what your Neuro agent is doing\nWorkspace\nField session\nPredict, sense, mark and review\nMind\nMemory\nWhat this device keeps\nEvening review\nReview and forget what was learned today\nSystem\nYour machine\nPairing, linked devices and notices\nAppearance\nTheme and motion",
+    "status": "Device memory\n\nVault unlocked \u00b7 Online shell\n\nKeep episodes on this device\n\nOpen a passphrase vault before starting. It locks when you leave. Without a vault, hiding the page clears field memory.\n\nVault passphrase\nOpen or create vault\nKeep pairing in this vault for 24 hours\nLock and clear view\nErase local vault\n\nOpen a vault and pair with your machine first.",
+    "msg": ""
+   }
+  },
+  {
+   "stage": "save storage states",
+   "ok": true,
+   "s": 0.3,
+   "out": [
+    740,
+    253
+   ]
+  },
+  {
+   "stage": "phone asks Q1",
+   "ok": false,
+   "err": "Locator.tap: Timeout 30000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"textbox\", name=re.compile(r\"Question|Ask\"))\n"
+  },
+  {
+   "stage": "phone offline send, then online",
+   "ok": false,
+   "err": "Locator.tap: Timeout 30000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"textbox\", name=re.compile(r\"Question|Ask\"))\n"
+  },
+  {
+   "stage": "phone sees console's questions?",
+   "ok": false,
+   "err": "Locator.tap: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#menuBtn\")\n    - locator resolved to <button id=\"menuBtn\" type=\"button\" aria-controls=\"menu\" aria-expanded=\"true\" class=\"shell-menu-btn\" aria-haspopup=\"dialog\" title=\"Menu (Ctrl K or \u2318 K)\" aria-keyshortcuts=\"Control+K Meta+K /\">\u2026</button>\n  - attempting tap action\n    2 \u00d7 waiting for element to be visible, enabled and stable"
+  },
+  {
+   "stage": "tablet forgets its pairing",
+   "ok": false,
+   "err": "Locator.tap: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#unpair\")\n    - locator resolved to <button id=\"unpair\">Forget this pairing and its records</button>\n  - attempting tap action\n    2 \u00d7 waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying tap action\n    - waiting 20ms\n    2 \u00d7 waiting for element to be visible, enabled and stable"
+  }
+ ]
+}

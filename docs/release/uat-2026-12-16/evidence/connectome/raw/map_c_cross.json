@@ -1,0 +1,193 @@
+{
+ "switches": {
+  "foresight_mode": "off",
+  "learning_mode": "off",
+  "sleep_enabled": false,
+  "mcs_observe": false,
+  "mcs_plasticity": "off",
+  "executive_rule": "rules-v1",
+  "predictive_regulation": false,
+  "internal_state_history": true,
+  "autonomy_enabled": true,
+  "learning_progress_on": false,
+  "epochs": 0
+ },
+ "talk": [
+  {
+   "kind": "talk",
+   "situation": "casual",
+   "look_up": null,
+   "thread": "dh_8d5548f4961c9c1e715415e1201af58d"
+  },
+  {
+   "kind": "talk",
+   "situation": "technical",
+   "look_up": null,
+   "thread": "dh_8d5548f4961c9c1e715415e1201af58d"
+  },
+  {
+   "kind": "talk",
+   "situation": "casual",
+   "look_up": null,
+   "thread": "dh_e1a3641a1feb922839625b3d4904c3b9"
+  }
+ ],
+ "dialogue_turns_rows": 3,
+ "asserted": [
+  {
+   "id": 1,
+   "status": "accepted",
+   "provenance": "user_asserted",
+   "key": null
+  },
+  {
+   "id": 2,
+   "status": "accepted",
+   "provenance": "user_asserted",
+   "key": null
+  }
+ ],
+ "web_projects": [
+  [
+   "knowledge",
+   "2",
+   "bread"
+  ]
+ ],
+ "topics_after_talk_and_assertions": {
+  "goals": [],
+  "curiosity_rank": [
+   {
+    "kind": "fresh",
+    "target": "Tokio is the most used Rust async runtime",
+    "excluded": true,
+    "reason": "excluded: expected gain 0.000 bits < 0.02 (verified just now, well supported); avoid unnecessary searches"
+   },
+   {
+    "kind": "fresh",
+    "target": "A sourdough starter needs feeding every 12 hours at room temperature",
+    "excluded": true,
+    "reason": "excluded: expected gain 0.000 bits < 0.02 (verified just now, well supported); avoid unnecessary searches"
+   }
+  ],
+  "chosen": [
+   {
+    "kind": "owner_assertion",
+    "objective": "Tokio Rust async runtime",
+    "owner": true,
+    "goal_signal": 0.0,
+    "priority": 0.639565
+   },
+   {
+    "kind": "owner_assertion",
+    "objective": "sourdough starter needs feeding every 12 room temperature",
+    "owner": true,
+    "goal_signal": 0.0,
+    "priority": 0.639565
+   }
+  ],
+  "refused": []
+ },
+ "monitor_added": true,
+ "topics_with_owner_monitor": {
+  "goals": [
+   "sourdough hydration ratios"
+  ],
+  "curiosity_rank": [
+   {
+    "kind": "fresh",
+    "target": "Tokio is the most used Rust async runtime",
+    "excluded": true,
+    "reason": "excluded: expected gain 0.000 bits < 0.02 (verified just now, well supported); avoid unnecessary searches"
+   },
+   {
+    "kind": "fresh",
+    "target": "A sourdough starter needs feeding every 12 hours at room temperature",
+    "excluded": true,
+    "reason": "excluded: expected gain 0.000 bits < 0.02 (verified just now, well supported); avoid unnecessary searches"
+   }
+  ],
+  "chosen": [
+   {
+    "kind": "owner_assertion",
+    "objective": "sourdough starter needs feeding every 12 room temperature",
+    "owner": true,
+    "goal_signal": 0.083333,
+    "priority": 0.662738
+   },
+   {
+    "kind": "owner_assertion",
+    "objective": "Tokio Rust async runtime",
+    "owner": true,
+    "goal_signal": 0.0,
+    "priority": 0.639565
+   }
+  ],
+  "refused": []
+ },
+ "autonomy_idle": {
+  "action": "queued",
+  "reason": null,
+  "objective": null,
+  "task_id": "bcb62cd1-60b6-43e1-b762-b74697938ba9",
+  "key": null
+ },
+ "autonomy_idle_task": [
+  "sourdough starter needs feeding every 12 room temperature",
+  "curiosity",
+  "queued"
+ ],
+ "internal_state_fields": [
+  "audio_active",
+  "background_gate",
+  "background_model_slots",
+  "idle_unloaded",
+  "internal_disagreement",
+  "knowledge_staleness",
+  "memory",
+  "model_calls",
+  "model_services_in_use",
+  "prediction_errors",
+  "quiet",
+  "research_queue",
+  "worker",
+  "writes"
+ ],
+ "internal_state_history_enabled": true,
+ "gate_normal": {
+  "allowed": true,
+  "reason": null,
+  "why": null,
+  "level": "normal"
+ },
+ "gate_critical": {
+  "allowed": false,
+  "reason": "memory pressure critical (MemAvailable 2%); background autonomy is not started",
+  "why": "memory",
+  "level": "critical"
+ },
+ "predictive_on": false,
+ "self_description_executive_now": {
+  "value": null,
+  "source": "instance.executive.decide (computed now, not recorded)",
+  "at": 1797447004.7384422,
+  "age_seconds": 0.0
+ },
+ "self_description_short": [
+  "Right now: 0 research tasks running and 1 queued.",
+  "My last background look was a look while nothing else was queued (queued)."
+ ],
+ "turn3_prompt_scan": {
+  "year": false,
+  "weekday_or_month": false,
+  "clock_time": false,
+  "days_ago": [
+   "yesterday"
+  ],
+  "sourdough": false,
+  "rust": false,
+  "tokio": false
+ },
+ "turn4": "talk",
+ "turn4_prompt_lines": []
+}

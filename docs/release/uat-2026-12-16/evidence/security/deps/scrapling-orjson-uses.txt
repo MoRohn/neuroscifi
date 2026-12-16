@@ -1,0 +1,20 @@
+x/scrapling/cli.py:12:from orjson import loads as json_loads, JSONDecodeError
+x/scrapling/spiders/result.py:12:import orjson
+x/scrapling/spiders/result.py:27:        return orjson.dumps(value, option=orjson.OPT_SERIALIZE_NUMPY).decode()
+x/scrapling/spiders/result.py:46:        options = orjson.OPT_SERIALIZE_NUMPY
+x/scrapling/spiders/result.py:48:            options |= orjson.OPT_INDENT_2
+x/scrapling/spiders/result.py:52:        file.write_bytes(orjson.dumps(list(self), option=options))
+x/scrapling/spiders/result.py:63:                f.write(orjson.dumps(item, option=orjson.OPT_SERIALIZE_NUMPY))
+x/scrapling/spiders/request.py:6:import orjson
+x/scrapling/spiders/request.py:28:        return orjson.dumps(value, option=orjson.OPT_SORT_KEYS, default=repr).decode()
+x/scrapling/spiders/request.py:98:            body = orjson.dumps(post_data) if post_data is not None else b""
+x/scrapling/spiders/request.py:126:        fp = hashlib.sha1(orjson.dumps(data, option=orjson.OPT_SORT_KEYS), usedforsecurity=False).digest()
+x/scrapling/spiders/cache.py:5:import orjson
+x/scrapling/spiders/cache.py:30:                data: Dict[str, Any] = orjson.loads(await f.read())
+x/scrapling/spiders/cache.py:60:            serialized = orjson.dumps(
+x/scrapling/engines/toolbelt/fingerprints.py:14:from orjson import loads
+x/scrapling/core/storage.py:7:from orjson import dumps, loads
+x/scrapling/core/shell.py:25:from orjson import loads as json_loads, JSONDecodeError
+x/scrapling/core/custom_types.py:5:from orjson import dumps, loads
+x/scrapling/core/custom_types.py:123:        # Using str function as a workaround for orjson issue with subclasses of str.
+x/scrapling/core/custom_types.py:124:        # Check this out: https://github.com/ijl/orjson/issues/445

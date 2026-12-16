@@ -1,0 +1,16 @@
+D4 forget matrix (UAT 2026-12-16, security web sub-lane; words {'voice_asr': 'Plumtrexvoiceasrfe7efc', 'voice_typed': 'Plumtrexvoicetypedfe7efc', 'know_research': 'Plumtrexknowresfe7efc', 'know_assert': 'Plumtrexknowassertfe7efc', 'proj_console': 'Plumtrexprojconfe7efc', 'proj_pocket': 'Plumtrexprojpocfe7efc'})
+counts = occurrences (UTF-8 + UTF-16LE, case-insensitive); before = at the checkpoint, after = right after that route's forget
+route / word                             archive status   live rows (after)            live bytes archive   restore  after manual rewrite
+voice / voice_asr                        valid            {}                           0          6->0      0        "-"
+voice / voice_typed                      valid            {}                           0          5->0      0        "-"
+knowledge_research / know_research       stale            {"ind:web_events": 4, "ind:w 75         81->81     65       {"archive": 65, "restore": 65}
+research_task / know_research            valid            {}                           0          81->0      0        "-"
+knowledge_assertion / know_assert        stale            {}                           0          4->4      0        {"archive": 0, "restore": 0}
+project_console / proj_console           valid            {}                           1          3->1      1        "-"
+project_pocket_unpaired / proj_pocket    valid            {"ind:web_projects": 1}      4          3->3      3        "-"
+project_pocket_task_cli / proj_pocket    valid            {}                           0          3->1      1        "-"
+
+final scan after_forget: checkpoints [(1, 'valid')]; files 29; found {"proj_console": {"archive:after_forget-unpacked-0": 1, "restore:after_forget-restore-1/neuro.sqlite": 1}, "proj_pocket": {"archive:after_forget-unpacked-0": 1, "restore:after_forget-restore-1/neuro.sqlite": 1}}
+final scan after_maintenance: checkpoints [(1, 'valid')]; files 31; found {"proj_console": {"archive:after_maintenance-unpacked-0": 1, "restore:after_maintenance-restore-1/neuro.sqlite": 1}, "proj_pocket": {"archive:after_maintenance-unpacked-0": 1, "restore:after_maintenance-restore-1/neuro.sqlite": 1}}
+final scan stopped (live files only): checkpoints [(1, 'valid')]; files 29; found {}
+notes: project_console live bytes 1 = the main file's old page of web_surfaces, superseded by a WAL frame after 'no project' (gone at the next WAL checkpoint: 0 in the 'stopped' scan). project_pocket_unpaired: the family's task (and its project tag) outlives Erase this pairing. Remaining archive/restore hits after every forget and rewrite: web_surfaces.project.

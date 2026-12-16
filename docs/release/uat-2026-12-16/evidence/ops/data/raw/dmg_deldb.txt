@@ -1,0 +1,63 @@
+== scenario deldb
+drwx------ 2 rohn rohn    100 Dec 16 13:28 individual.sqlite.resources
+-rw------- 1 rohn rohn    119 Dec 16 13:23 individual.sqlite.spark-key
+== doctor
+{
+  "checks": [
+    {
+      "detail": "Python 3.12.16; requires >= 3.12",
+      "name": "python",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 2.3.5; pinned 2.3.5 (from package metadata)",
+      "name": "numpy",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 0.25.0; pinned 0.25.0 (from package metadata)",
+      "name": "zstandard",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite 3.53.1; requires >= 3.24.0",
+      "name": "sqlite",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite JSON functions available",
+      "name": "json",
+      "status": "ok"
+    },
+    {
+      "detail": "no instance file at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite",
+      "name": "database",
+      "status": "fail"
+    }
+  ]
+}
+
+== start
+sed: can't read /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.console.url: No such file or directory
+started after 60s
+-- start.log
+[console] nsf: No instance at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite; create one with `nsf init --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite`
+[research] nsf: No instance at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite; create one with `nsf init --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite`
+[pocket] usage: cli.py [-h] [--db DB] [--bind BIND] [--port PORT] [--cert CERT]
+[pocket] cli.py: error: cannot open instance /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite: No instance at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite; create one with `nsf init --db /tmp/claude-1000/uat/ops/i/data1/home/.local/sh
+
+NeuroSciFi is running.
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+nsf start: the research worker stopped (exit 2); stopping the others. Its messages are above, marked [research].
+
+-- processes
+-- console /api/self
+000
+-- remark
+
+-- nsf web tasks
+nsf: No instance at /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite; create one with `nsf init --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.sqlite`
+
+stopped

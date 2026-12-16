@@ -1,0 +1,103 @@
+NeuroSciFi installer
+
+Prepare
+  This computer   a Linux computer (Linux aarch64, 122 GiB memory, 3695 GB free disk)
+  GPU             no NVIDIA GPU found
+  Docker          not installed
+  uv              not yet: the install step adds it
+  Python 3.12     present
+  Network         github.com, huggingface.co and pypi.org answer
+  Already here    nothing yet
+  Recommended     the core install: NeuroSciFi without its four services, because
+                  - no NVIDIA GPU was found: the local model, memory by meaning and voice need one
+  Runs here       your individual and everything it remembers, the console, Pocket and the services setup starts
+  May leave       only web research: its searches go to search engines and public catalogues (such as Wikipedia,
+                  arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it
+                  with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it
+                  on (a model elsewhere, phone notifications, an action you allow)
+  Optional        each service (--without NAME, or --core for none of them) and a Brave Search key
+  Works at once   nsf check runs an example task on this computer, with no model, key, phone or service
+
+Install
+  Installing      the core install (recommended)
+  Build           NeuroSciFi 1.0.0, the qualified build (commit 7168f53807c0555461d9eef3be18245c7ece80d2)
+  This will:
+    - install uv 0.13.14, the tool that sets up Python programs, into ~/.local/bin (astral's installer, checked against its sha256)
+    - get NeuroSciFi 1.0.0 (commit 7168f53807c0555461d9eef3be18245c7ece80d2) from https://github.com/MoRohn/neuroscifi.git into ~/.local/share/neuroscifi/app
+    - set up its Python 3.12 environment in ~/.local/share/neuroscifi/app/.venv and its packages (about 150 MB)
+    - make the nsf command available in ~/.local/bin
+    - then run nsf setup, which shows its own plan and asks before it downloads anything
+  Going ahead (--yes).
+
+  uv              installing uv 0.13.14 from https://astral.sh/uv/0.13.14/install.sh ... done: uv 0.13.14 (1 s)
+  App folder      getting NeuroSciFi 1.0.0 (commit 7168f53807c0555461d9eef3be18245c7ece80d2) from https://github.com/MoRohn/neuroscifi.git ... done (4 s)
+  Python          creating the Python 3.12 environment ... done: Python 3.12.3 (0 s)
+  Packages        installing NeuroSciFi's Python packages (a first install takes a few minutes) ... done (7 s)
+  nsf             linked: ~/.local/bin/nsf
+                  ~/.local/bin is not on your PATH yet. To type nsf in a new terminal, add this line to your
+                  shell's startup file (~/.profile, or ~/.bashrc, ~/.zshrc), then open a new terminal:
+                    export PATH="$HOME/.local/bin:$PATH"
+
+Initialize
+  Running         nsf setup --core --yes --db ~/.local/share/neuroscifi/individual.sqlite
+
+nsf setup: /home/ada/.local/share/neuroscifi/individual.sqlite
+   1. individual  done            created /home/ada/.local/share/neuroscifi/individual.sqlite
+      Its folder is not on a disk this computer shows as encrypted; for real use keep it on one (nsf doctor checks it).
+   2. web         done            web access and Pocket research are on
+   3. pocket_tls  done            created the CA and issued a certificate for a591c9427413, a591c9427413.local, localhost, 172.17.0.8, 127.0.0.1 (valid until 2028-01-17)
+   4. ca_export   done            CA for phones: /home/ada/.config/neuroscifi/pocket/neuroscifi-ca.crt (Android) and /home/ada/.config/neuroscifi/pocket/neuroscifi-ca.pem; SHA-256 B3:63:36:48:A9:FF:97:1B:F9:19:A1:F3:4E:79:57:17:1A:5A:54:AC:91:A9:EA:1A:8F:94:DB:FB:21:49:AA:40
+   5. search      skipped         --core: not part of the core install (nsf setup --full adds it, or nsf setup --with search)
+   6. model       skipped         no model answered at http://127.0.0.1:8811/v1 (unavailable); answers stay extractive until `nsf llm config --url URL`
+   7. memory      skipped         memory is ranked by its words: the memory models are not installed here (optional: bash deploy/memory/run.sh start, then nsf setup again)
+   8. voice       skipped         --core: not part of the core install (nsf setup --full adds it, or nsf setup --with voice)
+   9. vision      skipped         --core: not part of the core install (nsf setup --full adds it, or nsf setup --with vision)
+  10. brave       skipped         key missing (optional: nsf setup --brave-key-stdin, or nsf web provider set-key brave --stdin)
+  11. push        skipped         optional: nsf setup --push
+  12. autonomy    done            research on its own is on: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day. To stop this: nsf web autonomy disable
+  13. files       done            you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust. To stop this: nsf config --console-artifact-upload off
+
+NeuroSciFi is set up. Next:
+  1. Start it:     nsf start
+                   (runs the research worker, the owner console and Pocket, and opens the console)
+  2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
+                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;
+                   code 2 pairs it. No typing, no files to copy.
+
+To run the services separately (for example as system services), use these commands:
+  research worker:
+    nsf web work --db /home/ada/.local/share/neuroscifi/individual.sqlite
+  owner console (open the URL written to the file, on this computer):
+    nsf console --db /home/ada/.local/share/neuroscifi/individual.sqlite --url-file /home/ada/.local/share/neuroscifi/individual.console.url --pocket-db /home/ada/.local/share/neuroscifi/individual.pocket.sqlite
+  Pocket bridge:
+    nsf pocket serve --bind 172.17.0.8 --port 8765 --cert /home/ada/.config/neuroscifi/pocket/tls/fullchain.pem --key /home/ada/.config/neuroscifi/pocket/tls/privkey.pem --db /home/ada/.local/share/neuroscifi/individual.pocket.sqlite --instance-db /home/ada/.local/share/neuroscifi/individual.sqlite --allowed-host a591c9427413 --allowed-host a591c9427413.local --allowed-host localhost --allowed-host 172.17.0.8 --allowed-host 127.0.0.1 --setup-port 8764 --ca-file /home/ada/.config/neuroscifi/pocket/neuroscifi-ca.crt
+
+Awaken
+  Check           is NeuroSciFi ready for its first question? (nsf check)
+
+NeuroSciFi check: is it ready for its first question?
+  setup         ready            core install, set up by nsf setup
+  individual    ready            ~/.local/share/neuroscifi/individual.sqlite opens and is kept safe
+                                 Note: its folder is not on a disk this computer shows as encrypted; for real use keep it on one.
+  console       ready            the owner console can start (port 8766 is free)
+  pocket        ready            Pocket can start on 172.17.0.8 (certificate valid for 396 more days; port 8765 is free, port 8764 is free)
+  search        left out         not part of the core install (nsf setup --with search adds the search engine)
+  model         left out         not part of the core install (nsf setup --with model adds the local model)
+  memory        left out         not part of the core install (nsf setup --with memory adds memory by meaning)
+  voice         left out         not part of the core install (nsf setup --with voice adds voice)
+  vision        left out         not installed by this setup (nsf setup --with vision adds the vision model)
+  first answer  left out         no model is configured, so your Neuro agent answers extractively (from your own records and the sources found) until one is (nsf llm config --url URL)
+  example       ready            a sample task ran offline on a separate example individual, removed afterwards
+
+Example (a sample task run offline on a separate example individual, which was removed afterwards; nothing entered your memory):
+  Question  How much rain fell on an average day of this example week, and what was the most in one day?
+  Answer    3.3 mm on an average day over 7 days; the most in one day was 12 mm.
+  Evidence  the example file example-rainfall.csv (59 bytes, sha256 5d7d2d0b5953…), kept by the artifact store and read back with its hash checked
+            read as a csv table: the bytes are text (valid UTF-8); 8 lines with the same 2 comma-separated fields; the file name ends in .csv, which agrees
+            the column rain_mm: 7 values, 0 missing; mean 3.286 and largest 12 (min, max, mean and population standard deviation over the finite values)
+
+NeuroSciFi is ready for its first question.
+
+  NeuroSciFi is installed. To start it: ~/.local/bin/nsf start
+    It opens the owner console in your browser: ask your Neuro agent a first question there.
+    To add a phone: in the console's menu choose "Add a phone" and scan its two codes.

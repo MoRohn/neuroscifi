@@ -1,0 +1,31 @@
+dr-x------ 4 rohn rohn 260 Dec 16 13:29 /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi
+== doctor
+      "detail": "memory-backed (tmpfs at /tmp): nothing is written to a disk, and everything here is lost at reboot",
+      "detail": "individual.webcache.sqlite is corrupt (attempt to write a readonly database); it is disposable: the next research run renames it to .corrupt-<time> and starts an empty cache",
+== start
+sed: can't read /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.console.url: No such file or directory
+started after 60s
+[pocket] Machine key fingerprint: 4BD3-23AA-65A7-E9B6-3216-A742-3977-9E89
+[pocket] Pairing: in the console choose "Add a phone", or run: nsf add-phone
+[pocket] Listening on https://127.0.0.1:27610
+[pocket] Open on your phone or tablet (names on the certificate): https://<hostname>:27610, https://<hostname>.local:27610, https://<LAN-IP>:27610, https://[<ULA-IPv6>]:27610
+[pocket] Phone setup page (plain HTTP, the CA certificate only): http://<LAN-IP>:27611/
+[pocket] Pair another family later without a restart: nsf pocket invite --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.pocket.sqlite
+[pocket] Add a phone with QR codes: nsf add-phone --pocket-db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.pocket.sqlite  (or the console's Add a phone)
+[console] Traceback (most recent call last):
+[console] PermissionError: [Errno 13] Permission denied: '/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/.individual.console.url.954919.tmp'
+[research] nsf: database error: attempt to write a readonly database
+
+NeuroSciFi is running.
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+nsf start: the owner console (open the URL written to the file, on this computer) stopped (exit 1); stopping the others. Its messages are above, marked [console].
+-- self
+000
+-- remark
+
+-- memory
+nsf: database error: attempt to write a readonly database
+
+stopped

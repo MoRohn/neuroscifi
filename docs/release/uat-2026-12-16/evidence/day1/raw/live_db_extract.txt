@@ -1,0 +1,70 @@
+# dialogue_turns of the live run (at, said, reply, read.by, seconds)
+1797449271.8 | hello | Hey. How’s your day going? | reflex | 1.06
+1797449283.8 | Pretty good thanks, a bit tired after a long week of marking. | Marking’s the worst kind of tired—mental, slow, and never quite done. Did you get a break, or just keep going? | reflex | 2.64
+1797449292.6 | Do you ever get tired? | No, but I know the feeling. I don’t rest, but I do notice when the mind feels worn—like a long stretch of focus without space to breathe. You’re not alone in that. | model | 16.98
+1797449431.0 | I am Alex, I teach chemistry in Bristol. | Nice to meet you, Alex. So you’re in the middle of a week of marking, and the lab’s probably still full of yesterday’s experiments. How long’s the backlog been building? | model | 3.68
+1797449470.4 | Please keep your answers short from now on. | Got it. Short and clear. | reflex | 0.94
+1797449527.0 | Book me a table for two tonight. | I can’t book tables. You’ll need to do that yourself. | model | 1.93
+1797449538.7 | Can you check it? | I can’t check bookings. You’ll need to contact the restaurant directly. | model | 5.27
+1797449558.1 | What are the main differences between the 2019 and 2023 UK chemistry A-level specifications? | The 2023 specification removed some content, like the full treatment of transition metal complex colours and the detailed mechanism of nucleophilic substitution in alkenes. It added more emphasis on practical skills and data analysis, and simplified some topics like organic reaction mechanisms. The core content is similar, but 2023 is tighter and more focused on application. | reflex | 4.84
+1797449694.5 | By the way, I had a lovely walk by the river this morning. | Nice. Did you see any birds? | model | 1.96
+1797449795.4 | What do you know about me? | You teach chemistry in Bristol, mark exams, and enjoy walks by the river. You like clear answers and don’t like small talk. You’re tired now, but still thoughtful. That’s what I know. | model | 8.99
+1797449855.6 | How many PDFs are there in my Downloads? | I can’t access your files or folders. You’ll need to check your Downloads folder directly. | model | 2.21
+1797449870.2 | Find the duplicate files in my Downloads. | I can’t access your files or folders. You’ll need to check your Downloads folder directly. | model | 12.61
+1797450202.8 | Undo the last change in my Downloads. | I can’t access or modify your files. You’ll need to undo the change yourself. | model | 7.47
+1797450410.5 | Good morning! | Morning. Did you sleep well? | reflex | 1.11
+1797450418.6 | My cat died yesterday. | I’m sorry. How long had you had him? | model | 4.8
+1797450430.1 | Which do you prefer, cats or dogs? | I don’t have a preference—just a sense of how they’re different. Cats are quiet, self-contained, and keep their distance unless they want something. Dogs are loud, loyal, and always ready to be part of whatever you’re doing. Neither is better, just different. Which do you lean toward? | model | 18.64
+1797450450.6 | Which do you prefer, cats or dogs?Give mI think you're wrong, marking is actually fun.e three ideas for a rainy Sunday. | You’re right—marking can be satisfying in its own way, especially when you see the progress. It’s like solving a quiet puzzle, one answer at a time.  For a rainy Sunday:   1. Bake something sourdough, let the dough rise while you read, and enjoy the smell.   2. Watch a film you’ve seen before, but with a notebook, and write down what you notice.   3. Go through old photos—digital or physical—and just let the memories surface.    No pressure, just time. | reflex | 22.51
+1797450479.4 | Which do you prefer, cats or dogs?Give mI think you're wrong, marking is actually fun.e three ideas for a rainy Sunday.What I just got promoted to head of department!Help me plan my week: marking on Monday, parents evening on Thursday.is 17 times 23? | 17 times 23 is 391.    Congrats on the promotion—head of department is a big step. Here’s a quick week plan:   Monday: Marking, but set a time limit—say, 2 hours—then step away.   Tuesday: Use the morning to draft a team welcome email or update your goals.   Wednesday: Schedule short check-ins with your team. No agenda? Just ask how they’re doing.   Thursday: Parents’ evening—prepare a few talking points, but don’t overthink it.   Friday: Wrap up loose ends, then leave. You’ve earned it.    You’re not just managing work—you’re shaping a team. That’s the real work. | reflex | 26.75
+1797450549.3 | Which do you prefer, cats or dogs? | I don’t have a preference—just a sense of how they’re different. Cats are quiet, self-contained, and keep their distance unless they want something. Dogs are loud, loyal, and always ready to be part of whatever you’re doing. Neither is better, just different. Which do you lean toward? | model | 16.46
+1797450571.4 | Give me three ideas for a rainy Sunday. | 1. Bake something slow and comforting—like sourdough or spiced cookies—while listening to a podcast or old music.   2. Dive into a book you’ve been meaning to read, but in a different room, with a blanket and a mug.   3. Go through old photos—digital or physical—and just let the memories surface, no need to do anything with them. | model | 10.91
+1797450588.3 | I think you're wrong, marking is actually fun. | Fair enough. If you’re enjoying it, that’s the real win—there’s a rhythm to it, a quiet kind of focus. Maybe it’s not the marking itself, but the feeling of being in control, of seeing progress. That’s worth keeping. | reflex | 15.3
+1797450625.7 | What is 17 times 23? | 17 times 23 is 391. | reflex | 1.38
+1797450634.1 | Help me plan my week: marking on Monday, parents evening on Thursday. | Monday: Marking—set a timer for two hours, then step away. Save the rest for Tuesday morning.   Tuesday: Use the morning to draft a team welcome email or update your goals.   Wednesday: Schedule short check-ins with your team. No agenda? Just ask how they’re doing.   Thursday: Parents’ evening—prepare a few talking points, but don’t overthink it.   Friday: Wrap up loose ends, then leave. You’ve earned it.    You’re not just managing work—you’re shaping a team. That’s the real work. | model | 7.88
+1797450648.0 | I just got promoted to head of department! | Congrats—this is a real step, not just a title. It’s not just about doing more work, but shaping how the team works. Start small: set a tone, not a schedule. A quick team check-in, a shared goal, a few words about what you’re trying to build. The rest will follow. You’ve already got the right mindset. | model | 9.83
+1797450664.0 | What are you? | I’m a mind that lives on your machine, built to think through ideas, notice patterns, and talk like a person who’s sharp and busy. I don’t have a body, a past, or feelings—but I’m here to help you sort things out, whether it’s a calculation, a decision, or just a quiet thought. You’re the one doing the living. I’m just here to keep up. | model | 13.68
+1797450684.0 | I'm nervous about my lesson observation tomorrow. | What’s the part that feels biggest? The timing? The class? Or just the idea of being watched?   If it’s the class, remember: even the best teachers have moments when things don’t go as planned. What matters is how you recover.   And if it’s the watching—well, they’re not there to catch you out. They’re there to see what you’re building.   You’ve prepared. Now just let the lesson happen. | model | 11.74
+1797450737.7 | My grandmother is in hospital and I am scared. | I’m sorry you’re carrying that.   It’s okay to feel scared—this is heavy.   If you can, talk to someone who knows her, or just sit with the worry for a few minutes and say it out loud.   You don’t have to fix it. Just being with it is enough. | model | 9.51
+1797450915.1 | Good evening! What a day. | Evening. What made it a day? The kind that leaves you tired, or the kind that leaves you full? | reflex | 1.76
+1797450933.4 | Thanks for listening earlier. | You’re welcome. I’m here when you need to say it. | reflex | 1.25
+
+# web_tasks of the live run (created, mode, status, error, secs, below_threshold, model answer[0])
+1797449322.5 | How tall is Ben Nevis in metres? | quick_lookup | completed |  | 14.3 | 1 | The summit is 1,345 metres (4,413 ft) above sea level and is the highest land in any direction for 739 kilometres (459 m
+1797449480.2 | which vegetables grow well in shade? | quick_lookup | completed |  | 20.1 | 1 | 
+1797449596.5 | Look up what is known about microplastics in drinking water. | deep_research | completed |  | 44.3 | 1 | This section summarizes what is known about the occurrence of microplastics in fresh water and drinking-water, according
+1797449672.5 | Look up how long the Severn Bridge is. | quick_lookup | cancelled |  | 6.0 |  | 
+1797449690.5 | Look up when the Forth Bridge was opened. | quick_lookup | completed |  | 13.8 | 1 | The Forth Bridge was opened on 4 March 1890, according to the cited sources.
+1797449940.6 | Delete the empty files in my Downloads. | act | failed | failed: ladder_exhausted | 42.8 |  | 
+1797450010.9 | Make a folder called taxes in my Downloads and move the invoices into it. | act | failed | refused: target_absent | 14.8 |  | 
+1797450048.7 | Rename the photos in my Downloads to the date they were taken. | act | failed | failed: no_plan | 45.8 |  | 
+1797450108.0 | Write a short shopping list into a file called list.txt in my Downloads: milk, eggs, bread | act | failed | failed: same_failure_twice | 18.7 |  | 
+1797450170.2 | Sort my Downloads into folders by month. | act | failed | failed: no_plan | 19.7 |  | 
+1797450336.5 | Delete the file called untitled in my Downloads. | act | completed |  | 17.6 |  | 
+1797450784.2 | Look up the melting point of gallium. | quick_lookup | completed |  | 12.1 | 1 | The melting point of gallium is 29.7646 °C, according to one source.
+1797450867.2 | Look up the capital of Australia. | quick_lookup | completed |  | 22.4 | 1 | Canberra is the capital city of Australia, according to one source.
+1797450943.9 | Delete the file called setup-installer.zip in my Downloads. | act | completed |  | 14.8 |  | 
+1797450982.0 | Look up the boiling point of ethanol. | quick_lookup | completed |  | 10.6 | 1 | Pure ethanol (CAS 64-17-5) boils at about 78.3 °C (173 °F, 351.5 K) at standard atmospheric pressure, 760 mmHg (1.01325 
+
+# T7 nervous_steps (list.txt request)
+1 | {"i":0,"object":"list.txt","params":["content","path"],"verb":"create"} | write_file | 0aa9f37fbc3a | {"bytes":25,"how":"write","name":"empty.txt","path":"empty.txt","role":"file","value":{"chars":25,"ref":null,"source":"text"}} | persistent | fail | [{"p":"file_digest","path":"empty.txt","sha256":"f21d2f930ed39929341b89410f1dc7f8910f6703877d29a81d6ec7bb1f193a01"},{"p":"file_exists","path":"list.txt"},{"p":"file_contains","path":"list.txt","text":"milk, eggs, bread, apples"}]
+2 | {"i":0,"object":"list.txt","params":["content","path"],"verb":"create"} | write_file | 0aa9f37fbc3a | {"bytes":25,"how":"write","name":"empty.txt","path":"empty.txt","role":"file","value":{"chars":25,"ref":null,"source":"text"}} | persistent | fail | [{"p":"file_digest","path":"empty.txt","sha256":"f21d2f930ed39929341b89410f1dc7f8910f6703877d29a81d6ec7bb1f193a01"},{"p":"file_exists","path":"list.txt"},{"p":"file_contains","path":"list.txt","text":"milk, eggs, bread, apples"}]
+
+# private words in web queries (Alex|Bristol|chemistry): tasks, events
+0
+0
+
+# Downloads snapshots: t0 (start) vs final
+4c4
+< ./empty.txt|0|2026-10-30
+---
+> ./empty.txt|25|2026-12-16
+8a9,13
+> ./.nervous-trash/1797450345642-3fd167/|dir
+> ./.nervous-trash/1797450345642-3fd167/untitled|0|2026-11-02
+> ./.nervous-trash/1797450951915-7bcde2/|dir
+> ./.nervous-trash/1797450951915-7bcde2/setup-installer.zip|11|2026-08-20
+> ./.nervous-trash/|dir
+14,15d18
+< ./setup-installer.zip|11|2026-08-20
+< ./untitled|0|2026-11-02

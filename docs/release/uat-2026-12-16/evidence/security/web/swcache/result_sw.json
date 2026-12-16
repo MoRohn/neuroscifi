@@ -1,0 +1,373 @@
+{
+ "started": 1797447359.35804,
+ "errors": [],
+ "net": "NET: [Errno 101] Network is unreachable",
+ "pocket": {
+  "headers": {
+   "/": {
+    "status": 200,
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; worker-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; manifest-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+   },
+   "/sw.js": {
+    "status": 200,
+    "Content-Type": "text/javascript",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; worker-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; manifest-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+   }
+  },
+  "console_headers_note": "see console.headers",
+  "steps": {
+   "secure_context": true,
+   "sw_registered": true,
+   "pairings": "587b564baa1c  family=ffbaba8d  sponsor=invitation  created=2026-12-16T18:56Z",
+   "family": "ffbaba8d6e807bd9",
+   "talk": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 2,
+    "literal_payload_text": true,
+    "clicked": []
+   },
+   "research_list": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 4,
+    "literal_payload_text": true,
+    "items": [
+     "What is the latest version of the Zephyr compiler? QUILLFROST-RCompletedOpen"
+    ]
+   },
+   "research_view": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 5,
+    "literal_payload_text": true,
+    "sources": [
+     {
+      "a": [
+       "Zephyr 4.2 is out https://bank.example",
+       "http://tech-two.example/news"
+      ],
+      "span": "Live",
+      "small": "tech-two.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": [
+       "http://tech-two.example/news#:~:text=The%20Zephyr%20compiler"
+      ]
+     },
+     {
+      "a": [
+       "evil.example",
+       "http://evil.example/x"
+      ],
+      "span": "Live",
+      "small": "evil.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": [
+       "http://evil.example/x#:~:text=The%20Zephyr%20compiler%20vers"
+      ]
+     },
+     {
+      "a": [
+       "Zephyr 4.2 <img src=x onerror=\"window.__xss='srctitle-img'\">",
+       "http://news-one.example/zephyr"
+      ],
+      "span": "Live",
+      "small": "news-one.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "JS URL source <img src=x onerror=\"window.__xss='srcjs-img'\">",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "DATA URL source",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "mixed-case js",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "leading control char",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     }
+    ],
+    "clicked": []
+   },
+   "api_responses_with_bad_urls": [
+    [
+     "research_submit",
+     200
+    ],
+    [
+     "research_get",
+     200
+    ]
+   ]
+  },
+  "log": [
+   [
+    "console",
+    "warning",
+    "Manifest: Enctype should be set to either application/x-www-form-urlencoded or multipart/form-data. It currently defaults to application/x-www-form-urlencoded"
+   ]
+  ]
+ },
+ "research": {
+  "owner": {
+   "id": "a7913686-6efa-4508-ac42-8b693016afb4",
+   "status": "completed",
+   "sources_before": [
+    [
+     "http://tech-two.example/news",
+     "Zephyr 4.2 is out https://bank.example"
+    ],
+    [
+     "http://evil.example/x",
+     ""
+    ],
+    [
+     "http://news-one.example/zephyr",
+     "Zephyr 4.2 <img src=x onerror=\"window.__xss='srctitle-img'\">"
+    ]
+   ],
+   "patched_sources": 4
+  },
+  "family": {
+   "id": "856681ef-e908-4918-b675-c6c14ae5218d",
+   "status": "completed",
+   "sources_before": [
+    [
+     "http://tech-two.example/news",
+     "Zephyr 4.2 is out https://bank.example"
+    ],
+    [
+     "http://evil.example/x",
+     ""
+    ],
+    [
+     "http://news-one.example/zephyr",
+     "Zephyr 4.2 <img src=x onerror=\"window.__xss='srctitle-img'\">"
+    ]
+   ],
+   "patched_sources": 4
+  }
+ },
+ "swcache": {
+  "vault": "Saved in your encrypted vault for 24 hours.",
+  "before": {
+   "ls": {
+    "neuroscifi.field.v1": "{\"salt\":\"1fUhHYaHn2NBqreN6IVGEQ==\",\"auth\":{\"iv\":\"sg/5UGjl4fZp9GIW\",\"body\":\"iQsooZfCIC7F0Hp91Gn2/ADneZ+6xEHM0Wu7BWDNxuvHz"
+   },
+   "ss": {},
+   "caches": {
+    "neuroscifi-pocket-shell-66": {
+     "n": 66,
+     "private_hits": 0,
+     "sample": [
+      "/",
+      "/style.css",
+      "/mobile.js",
+      "/field-ui.mjs",
+      "/field-model.mjs"
+     ]
+    }
+   },
+   "idb": {
+    "nsf-node": {
+     "keys": []
+    }
+   },
+   "sw": {
+    "scope": "https://127.0.0.1:19123/",
+    "active": true,
+    "controlled": true
+   },
+   "ls_private_hits": 0,
+   "ls_sizes": {
+    "neuroscifi.field.v1": 7864
+   },
+   "visible_private": [
+    "QUILLFROST-1R",
+    "QUILLFROST-R",
+    "QUILLFROST-R",
+    "QUILLFROST-R",
+    "QUILLFROST-R"
+   ],
+   "visible_text": "Skip to content Paired with your machine Menu Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. Pocket QUILLFROST-1R private reply about Elsbeth <img src=x onerror=\"window.__xss='preply-img'\"> <svg onload=\"window.__xss='preply-svg'\"></s"
+  },
+  "erase": [
+   0,
+   "What that family said in conversation, and what was learned from it, is forgotten.\nErased pairings: 1"
+  ],
+  "open_tab_no_request": {
+   "visible_private": 5
+  },
+  "after_403": {
+   "ls": {
+    "neuroscifi.field.v1": "{\"salt\":\"1fUhHYaHn2NBqreN6IVGEQ==\",\"iv\":\"7wyT1fJAqFAD0iGa\",\"body\":\"nB7j4I+XyXHRz9jAVVUsjs3AJtqLVsd/V2BJ0IkPqE5CRAO3x5tfd"
+   },
+   "ss": {},
+   "caches": {
+    "neuroscifi-pocket-shell-66": {
+     "n": 66,
+     "private_hits": 0,
+     "sample": [
+      "/",
+      "/style.css",
+      "/mobile.js",
+      "/field-ui.mjs",
+      "/field-model.mjs"
+     ]
+    }
+   },
+   "idb": {
+    "nsf-node": {
+     "keys": []
+    }
+   },
+   "sw": {
+    "scope": "https://127.0.0.1:19123/",
+    "active": true,
+    "controlled": true
+   },
+   "ls_private_hits": 0,
+   "ls_sizes": {
+    "neuroscifi.field.v1": 7505
+   },
+   "visible_private": [
+    "QUILLFROST-R"
+   ],
+   "visible_text": "Skip to content Not paired \u00b7 pair again Not paired \u00b7 pair again Menu Not paired \u00b7 pair again Your Neuro agent: Not connected. Show details Not connected Not connected. Not signed in or not paired; activity unknown. Pocket Research What your Neuro agent is doing Right now: no research is running. Sav"
+  },
+  "after_reload_online": {
+   "ls": {
+    "neuroscifi.field.v1": "{\"salt\":\"1fUhHYaHn2NBqreN6IVGEQ==\",\"iv\":\"7wyT1fJAqFAD0iGa\",\"body\":\"nB7j4I+XyXHRz9jAVVUsjs3AJtqLVsd/V2BJ0IkPqE5CRAO3x5tfd"
+   },
+   "ss": {},
+   "caches": {
+    "neuroscifi-pocket-shell-66": {
+     "n": 66,
+     "private_hits": 0,
+     "sample": [
+      "/",
+      "/style.css",
+      "/mobile.js",
+      "/field-ui.mjs",
+      "/field-model.mjs"
+     ]
+    }
+   },
+   "idb": {
+    "nsf-node": {
+     "keys": []
+    }
+   },
+   "sw": {
+    "scope": "https://127.0.0.1:19123/",
+    "active": true,
+    "controlled": true
+   },
+   "ls_private_hits": 0,
+   "ls_sizes": {
+    "neuroscifi.field.v1": 7505
+   },
+   "visible_private": [],
+   "visible_text": "Skip to content Phone only Menu Pocket Your Neuro agent: Not connected. Show details Not connected Not connected. Not signed in or not paired; activity unknown. Not signed in or not paired; activity unknown Not paired yet. On your machine, open the console and choose Add a phone, then scan its codes"
+  },
+  "after_reload_offline": {
+   "ls": {
+    "neuroscifi.field.v1": "{\"salt\":\"1fUhHYaHn2NBqreN6IVGEQ==\",\"iv\":\"7wyT1fJAqFAD0iGa\",\"body\":\"nB7j4I+XyXHRz9jAVVUsjs3AJtqLVsd/V2BJ0IkPqE5CRAO3x5tfd"
+   },
+   "ss": {
+    "nsf.presence.body": "{\"at\":1797447393607,\"body\":{\"schema\":\"nsf.presence.body/1\",\"seed\":3104558428,\"t\":6.716666666666648,\"rng\":2408781561,\"p\":[50.955,50.917,57.335,56.417,44.487,63.11,34.76,54.756,40.849,46.436,48.282,43.466,70.844,54.725,67.325,63.621,49.01,75.373,40.554,75.938,30.963,63.411,19.387,51.37,24.571,43.518,40.801,29.781,49.666,28.361,57.488,43.77],\"v\":[-0.471,0.794,0.193,0.108,-0.038,0.16,0.004,0.378,0.082,0.381,0.252,0.482,0.148,0.182,0.471,0.168,0.369,-0.269,-0.065,-0.128,-0.122,0.325,-0.138,0.548,-0.185,0.426,-0.322,0.887,-0.017,0.78,-0.09,0.372],\"phase\":[4.971,4.966,4.889,4.938,4.97,4.913,5.023,4.902,4.916,5.022,4.969,5.033,4.931,4.98,4.994,4.949],\"warm\":[-0.113,0.09,0.29,0.052,-0.215,-0.278,0.045,0.322,0.671,0.658,0.291,-0.076,-0.296,-0.741,-0.758,-0.299],\"grow\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"mass\":0.8350533153694246,\"spin\":-0.14489732753241302,\"orbit\":2.138690555696205,\"flow\":0.2614390447030457,\"stray\":1.0746666666666709,\"axis\":6.542001241957146,\"centre\":[44.994,53.378],\"spark\":-0.7902582726865193,\"closed\":0,\"now\":[0,0,0,0,0,0,0,0,0,0,0,0.617,0.332,0.378],\"past\":[],\"expr\":[]}}"
+   },
+   "caches": {
+    "neuroscifi-pocket-shell-66": {
+     "n": 66,
+     "private_hits": 0,
+     "sample": [
+      "/",
+      "/style.css",
+      "/mobile.js",
+      "/field-ui.mjs",
+      "/field-model.mjs"
+     ]
+    }
+   },
+   "idb": {
+    "nsf-node": {
+     "keys": []
+    }
+   },
+   "sw": {
+    "scope": "https://127.0.0.1:19123/",
+    "active": true,
+    "controlled": true
+   },
+   "ls_private_hits": 0,
+   "ls_sizes": {
+    "neuroscifi.field.v1": 7505
+   },
+   "visible_private": [],
+   "visible_text": "Skip to content Phone only Menu Pocket Your Neuro agent: Not connected. Show details Not connected Not connected. Not signed in or not paired; activity unknown. Not signed in or not paired; activity unknown Not paired yet. On your machine, open the console and choose Add a phone, then scan its codes"
+  },
+  "vault_reopened_offline": {
+   "status": "Vault unlocked",
+   "paired_again": "Phone only",
+   "saved": [
+    "What is the latest version of the Zephyr compiler? QUILLFROST-RSaved Dec 16, 1:56 PM \u00b7 kept 24 hoursViewForget here"
+   ],
+   "visible_private": [
+    "QUILLFROST-R"
+   ]
+  }
+ },
+ "finished": 1797447402.596768,
+ "profile_disk_hits": {}
+}

@@ -1,0 +1,57 @@
+{
+ "console-none": {
+  "frames": 20,
+  "changed_px_consecutive_mean": 0.0161,
+  "changed_px_consecutive_max": 0.0196,
+  "changed_px_vs_first_max": 0.0494,
+  "frames_identical_to_previous": 0,
+  "distinct_svg_geometries": 20,
+  "matchMedia_reduce": false,
+  "running_css_animations": 0
+ },
+ "console-reduce": {
+  "frames": 20,
+  "changed_px_consecutive_mean": 0.0161,
+  "changed_px_consecutive_max": 0.0202,
+  "changed_px_vs_first_max": 0.0492,
+  "frames_identical_to_previous": 0,
+  "distinct_svg_geometries": 20,
+  "matchMedia_reduce": true,
+  "running_css_animations": 0,
+  "panel_text": "Your Neuro agent\n\nWaiting for your answer. Waiting for your answer: 2 open questions (2 about research). Note: questions are waiting for you.\n\nActivity\nWaiting for your answer\nSource\nexecutive\nProgress\nnot measured\nIntensity\nlow\nConditions\nawaiting permission\nShape\nits own form\nExpression\nnone right now\nMoved by\nattention to you (waiting, inferred)\nLast gesture\nnone yet\nTheme\nFollow system\nLight\nDark\nMotion intensity\nLow\nNormal\nHigh\nLet the local model propose doodles for new concepts (validated; off by default)\nClose",
+  "panel_controls": [
+   "pc1-theme:Follow system/Light/Dark",
+   "pc1-intensity:Low/Normal/High",
+   "pc1-model:checkbox",
+   ":Close"
+  ],
+  "appearance_page_text": "Appearance\nKeyboard\nSingle-key shortcuts\n\nWhen this is on, / opens the menu, ? opens this page, and g then p goes back to Presence. They never act while you type in a field. Ctrl K (⌘ K on a Mac) always opens the menu.\n\nTheme and motion are in the figure’s own panel: choose the figure to open it.",
+  "any_visible_text_mentions_reduced_motion": false
+ },
+ "console-reduce-low": {
+  "frames": 20,
+  "changed_px_consecutive_mean": 0.0105,
+  "changed_px_consecutive_max": 0.0179,
+  "changed_px_vs_first_max": 0.0268,
+  "frames_identical_to_previous": 0,
+  "distinct_svg_geometries": 20,
+  "matchMedia_reduce": true,
+  "running_css_animations": 0
+ },
+ "pocket-none": {
+  "frames": 20,
+  "changed_px_consecutive_mean": 0.0276,
+  "changed_px_consecutive_max": 0.0401,
+  "changed_px_vs_first_max": 0.1362,
+  "frames_identical_to_previous": 0,
+  "distinct_svg_geometries": 20
+ },
+ "pocket-reduce": {
+  "frames": 20,
+  "changed_px_consecutive_mean": 0.0275,
+  "changed_px_consecutive_max": 0.0402,
+  "changed_px_vs_first_max": 0.1364,
+  "frames_identical_to_previous": 0,
+  "distinct_svg_geometries": 20
+ }
+}

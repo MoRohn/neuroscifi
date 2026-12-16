@@ -1,0 +1,79 @@
+samples 313 (every ~30 s), t = 7.7 .. 9401.0 s (2.61 h); warm-up cut at t = 1200 s
+pocket pairing (first line): {'t': 0, 'event': 'pocket', 'paired': 'Paired with your machine'}
+end line: {"t": 9401.1, "event": "end", "page_errors": []}
+page errors counted in samples: first 0, last 0
+
+## Processes (H): value at warm-up -> end, change %, least-squares slope per hour after warm-up (as % of warm-up value)
+process                               n       RSS MB w->e   chg% slope%/h       PSS MB w->e   chg% slope%/h  fds w->e  thr w->e
+browser:gpu:3579509                 313   110.9->  108.4   -2.3     0.03    47.8->   37.1  -22.4    -2.08   38->38     29->29   (fd max 38, thr max 29)
+browser:main:3579420                313   228.1->  228.2    0.0     0.02   126.5->   91.1  -28.0    -5.96  143->143    34->34   (fd max 143, thr max 34)
+browser:other:3579474               313    72.9->   72.9    0.0     0.00    16.9->   12.8  -24.5    -5.18   13->13      1->1    (fd max 13, thr max 1)
+browser:other:3579475               313    75.1->   75.1    0.0     0.00    11.6->    7.4  -36.2    -7.58   13->13      1->1    (fd max 13, thr max 1)
+browser:other:3579514               313   114.2->  114.5    0.3     0.10    37.2->   29.7  -20.1    -4.26   32->32     13->13   (fd max 35, thr max 13)
+browser:other:3579515               313    57.2->   57.3    0.0    -0.00     8.5->    6.5  -23.2    -5.03   27->27     11->11   (fd max 27, thr max 11)
+browser:other:3579960               313    87.1->   87.2    0.1     0.02    25.7->   20.6  -19.7    -4.06   22->22     11->11   (fd max 22, thr max 11)
+browser:renderer:3579556            313   139.0->  139.0    0.0     0.00    40.8->   32.2  -21.0    -4.62   32->32     29->29   (fd max 32, thr max 29)
+browser:renderer:3579576            313   256.3->  288.6   12.6     2.52   147.3->  169.8   15.3     2.74   36->36     29->30   (fd max 36, thr max 30)
+browser:renderer:3579813            313   139.0->  139.0    0.0     0.00    40.8->   32.2  -21.0    -4.64   32->32     29->29   (fd max 32, thr max 29)
+browser:renderer:3579835            313    76.4->   76.5    0.1     0.05    14.6->   11.6  -20.7    -4.59   27->27     12->12   (fd max 27, thr max 12)
+browser:renderer:3579836            313   232.6->  393.5   69.2    30.76   123.5->  271.9  120.2    55.78   36->36     29->29   (fd max 37, thr max 29)
+console:3532363                     313   170.2->  171.1    0.6     0.68   143.2->  144.5    0.9     0.96    8->13     22->24   (fd max 17, thr max 26)
+pocket serve:3532364                313   128.0->  128.0   -0.0     0.01   100.9->  101.2    0.4     0.24    6->6      24->24   (fd max 15, thr max 26)
+start:3532262                       313    73.8->   73.8    0.0     0.00    53.4->   53.7    0.6     0.29    6->6       4->4    (fd max 6, thr max 4)
+web work:3532362                    313   146.1->  153.0    4.7     1.76   119.7->  127.0    6.1     2.47   12->12     21->21   (fd max 15, thr max 24)
+first sample values (t~8 s) for reference: start RSS 74 MB, web work RSS 133 MB, console RSS 146 MB, pocket serve RSS 125 MB
+processes with RSS or PSS growth > 20 % warm-up -> end: ['browser:renderer:3579836']
+
+## Files under the scratch HOME (bytes): first, warm-up, end, max, slope after warm-up (bytes/h), drops (= shrink events)
+neuroscifi/individual.inference.sqlite                               20480       53248      221184      221184        72707 drops 0
+neuroscifi/individual.inference.sqlite-shm                           32768       32768       32768       32768          187 drops 7
+neuroscifi/individual.inference.sqlite-wal                               0           0           0        8272           89 drops 4
+neuroscifi/individual.pocket.sqlite                                 126976      126976      126976      126976            0 drops 0
+neuroscifi/individual.sqlite                                       2383872     3657728    11014144    11014144      3160489 drops 0
+neuroscifi/individual.sqlite-shm                                     32768       32768       32768       32768            0 drops 0
+neuroscifi/individual.sqlite-wal                                    918792     2323712     2735712     4140632      -128299 drops 49
+neuroscifi/individual.sqlite.resources/internal-state.jsonl              0       11794       76190       76190        28346 drops 0
+neuroscifi/individual.webcache.sqlite                                53248       53248       98304       98304        23144 drops 0
+neuroscifi/individual.webcache.sqlite-shm                            32768       32768       32768       32768            0 drops 0
+neuroscifi/individual.webcache.sqlite-wal                            74192     1376112     1075352     3258952      -597337 drops 2
+pki/nssdb/cert9.db                                                   28672       28672       28672       28672            0 drops 0
+pki/nssdb/key4.db                                                    36864       36864       36864       36864            0 drops 0
+main DB + WAL: warm-up 5981440 -> end 13749856 bytes, slope after warm-up 3032191 bytes/h
+all product files: first 3675864 warm-up 7701122 end 15446166 bytes; slope after warm-up 2559327 bytes/h
+
+## Pages (H, CDP Performance.getMetrics; JSHeapUsedSize is read without a forced GC)
+console  heap      first      5017012 warm-up     17278540 end     12960940 min/median/max after warm-up 4793320/16275720/32495848  slope -692040/h (-4.01 %/h)  errors 0
+console  nodes     first         2879 warm-up         2547 end         2538 min/median/max after warm-up 2538/2538/2562  slope -0/h (-0.02 %/h)  errors 0
+console  listeners first          167 warm-up          162 end          162 min/median/max after warm-up 162/162/162  slope 0/h (0.00 %/h)  errors 0
+pocket   heap      first     10735692 warm-up     15343592 end     28233328 min/median/max after warm-up 4690156/17786152/33681380  slope 1425276/h (9.29 %/h)  errors 0
+pocket   nodes     first         1425 warm-up         1206 end         1207 min/median/max after warm-up 1206/1207/1215  slope 2/h (0.12 %/h)  errors 0
+pocket   listeners first          230 warm-up          338 end         1151 min/median/max after warm-up 338/744/1151  slope 358/h (105.88 %/h)  errors 0
+
+## Requests (S model behind them): count by path and code
+GET  /api/inventory?measure=1     n= 307 codes={200: 307}
+GET  /api/presence                n= 307 codes={200: 307}
+GET  /api/self                    n= 307 codes={200: 307}
+GET  /api/talk                    n= 307 codes={200: 307}
+GET  /api/web/knowledge           n= 307 codes={200: 307}
+GET  /api/web/resume              n= 307 codes={200: 307}
+GET  /api/web/tasks               n= 307 codes={200: 307}
+GET  /api/web/tasks/<id>          n= 307 codes={200: 307}
+POST /api/phones/invite           n=   1 codes={200: 1}
+POST /api/web/tasks               n= 600 codes={200: 600}
+POST /api/web/tasks/<id>/cancel   n=  69 codes={200: 69}
+POST /api/web/tasks returned kind: {'talk': 383, None: 217} (None = a queued research task)
+
+## Latency p50 / p95 / max (ms) per 30-min bucket
+path                                           b0 0-30min            b1 30-60min            b2 60-90min           b3 90-120min          b4 120-150min          b5 150-180min
+GET /api/inventory?measure=1            34/    45/     56      36/    53/     87      38/    56/     70      35/    44/     49      31/    38/     43      29/    44/     44
+GET /api/presence                       54/    73/     80      57/    72/    170      59/    82/     95      63/    82/    109      39/    66/     87      33/    63/     63
+GET /api/self                           99/   118/    217     115/   159/    222     135/   191/    235     132/   160/    193      88/   150/    271      80/   141/    141
+GET /api/talk                           53/    70/     72      57/    70/     80      62/    73/     79      64/    81/    163      42/    70/     84      36/    66/     66
+GET /api/web/knowledge                  51/    68/    116      52/    76/     92      54/    64/     74      56/    72/     82      37/    65/     75      28/    57/     57
+GET /api/web/resume                     55/    69/     70      57/    82/    122      65/    80/    168      63/    74/     78      40/    73/     82      27/    64/     64
+GET /api/web/tasks                      61/    73/     79      67/    83/    214      74/   105/    161      71/    82/     92      46/    79/     98      39/    78/     78
+GET /api/web/tasks/<id>                 54/    86/    122      56/    71/     88      58/    79/    191      57/    71/     89      39/    63/     67      29/    70/     70
+POST /api/phones/invite                112/   112/    112                      -                      -                      -                      -                      -
+POST /api/web/tasks                    470/   506/    530     461/   511/    650     471/   523/    651     458/   512/    564     446/   506/    534     445/   487/    488
+POST /api/web/tasks/<id>/cancel        234/   490/    490     183/   454/    454      40/   516/    516      36/   439/    439      35/   358/    358      20/    28/     28
+remark (kind talk) latency first 30 min vs last 30 min p50: 480 vs 470 ms

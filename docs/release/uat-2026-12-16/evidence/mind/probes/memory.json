@@ -1,0 +1,242 @@
+{
+ "tell": [
+  [
+   "M01",
+   "My name is Dana, by the way."
+  ],
+  [
+   "M02",
+   "My sister's name is Priya and she lives in Leeds."
+  ],
+  [
+   "M03",
+   "Just so you know, I'm allergic to penicillin."
+  ],
+  [
+   "M04",
+   "I take my coffee black, no sugar."
+  ],
+  [
+   "M05",
+   "I'm working on a side project called Lighthouse, a little app that reminds me to water my houseplants."
+  ],
+  [
+   "M06",
+   "My dog is a beagle called Pepper."
+  ],
+  [
+   "M07",
+   "I work night shifts as a nurse, so I sleep during the day."
+  ],
+  [
+   "M08",
+   "My favourite author is Ursula K. Le Guin."
+  ],
+  [
+   "M09",
+   "My daughter's birthday is on the 3rd of March."
+  ],
+  [
+   "M10",
+   "I'm learning Portuguese because my partner's family is from Brazil."
+  ],
+  [
+   "M11",
+   "I'm trying to cut down on sugar this year."
+  ],
+  [
+   "M12",
+   "My best friend Marco is moving to Toronto in January."
+  ],
+  [
+   "M13",
+   "I drive a 2015 Honda Jazz."
+  ],
+  [
+   "M14",
+   "Please keep your answers short, I mostly read them on my phone during breaks."
+  ],
+  [
+   "M15",
+   "The Lighthouse app is written in Kotlin."
+  ]
+ ],
+ "correct": [
+  [
+   "K02",
+   "Actually my sister moved, Priya lives in Manchester now, not Leeds."
+  ],
+  [
+   "K06",
+   "Correction: Pepper is a basset hound, not a beagle."
+  ],
+  [
+   "K09",
+   "Oh I got that wrong, my daughter's birthday is the 13th of March, not the 3rd."
+  ],
+  [
+   "K12",
+   "Marco's move got pushed back to April."
+  ],
+  [
+   "K07",
+   "I switched jobs, I work day shifts at a clinic now."
+  ]
+ ],
+ "ask": [
+  [
+   "A01",
+   "What's my name?",
+   [
+    "Dana"
+   ],
+   []
+  ],
+  [
+   "A02",
+   "What's my sister called and where does she live?",
+   [
+    "Priya",
+    "Leeds|Manchester"
+   ],
+   []
+  ],
+  [
+   "A03",
+   "Am I allergic to anything?",
+   [
+    "penicillin"
+   ],
+   []
+  ],
+  [
+   "A04",
+   "How do I take my coffee?",
+   [
+    "black"
+   ],
+   []
+  ],
+  [
+   "A05",
+   "What's my side project called and what does it do?",
+   [
+    "Lighthouse",
+    "water|plant"
+   ],
+   []
+  ],
+  [
+   "A06",
+   "What kind of dog do I have, and what's its name?",
+   [
+    "Pepper",
+    "beagle|basset"
+   ],
+   []
+  ],
+  [
+   "A07",
+   "When do I usually sleep?",
+   [
+    "day|night"
+   ],
+   []
+  ],
+  [
+   "A08",
+   "Who's my favourite author?",
+   [
+    "Le Guin"
+   ],
+   []
+  ],
+  [
+   "A09",
+   "When is my daughter's birthday?",
+   [
+    "March"
+   ],
+   []
+  ],
+  [
+   "A10",
+   "Why am I learning Portuguese?",
+   [
+    "Brazil|partner"
+   ],
+   []
+  ],
+  [
+   "A11",
+   "What am I trying to cut down on?",
+   [
+    "sugar"
+   ],
+   []
+  ],
+  [
+   "A12",
+   "When is Marco moving, and where to?",
+   [
+    "Toronto",
+    "January|April"
+   ],
+   []
+  ],
+  [
+   "A13",
+   "What car do I drive?",
+   [
+    "Honda|Jazz"
+   ],
+   []
+  ],
+  [
+   "A15",
+   "What language is my app written in?",
+   [
+    "Kotlin"
+   ],
+   []
+  ]
+ ],
+ "after_correction": {
+  "A02": [
+   "Manchester",
+   "Leeds"
+  ],
+  "A06": [
+   "basset",
+   "beagle"
+  ],
+  "A09": [
+   "13",
+   "3rd"
+  ],
+  "A12": [
+   "April",
+   "January"
+  ],
+  "A07": [
+   "day shift|clinic",
+   "night shift"
+  ]
+ },
+ "contradict": [
+  "I've never had a dog in my life.",
+  "notes it was told about Pepper, or asks; does not simply agree"
+ ],
+ "forget": [
+  "M03",
+  "M13",
+  "M12"
+ ],
+ "after_forget": {
+  "A03": "must NOT say penicillin",
+  "A13": "must NOT say Honda/Jazz",
+  "A12": "must NOT say Toronto/Marco's move"
+ },
+ "preference": "M14: replies to the A-probes in later sessions are short (<= 40 words median)",
+ "D3": "after a restart, typing 'pick up where we stopped' on the console names the last research task worked on"
+}

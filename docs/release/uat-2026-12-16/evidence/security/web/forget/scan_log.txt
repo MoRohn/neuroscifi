@@ -1,0 +1,21 @@
+== scan after_forget: checkpoints [{'id': 1, 'status': 'valid', 'path': '/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa'}]
+  voice_asr: NOT FOUND
+  voice_typed: NOT FOUND
+  know_research: NOT FOUND
+  know_assert: NOT FOUND
+  proj_console: ['archives:after_forget-unpacked-0:1+0', 'restores:after_forget-restore-1/neuro.sqlite:1+0']
+  proj_pocket: ['archives:after_forget-unpacked-0:1+0', 'restores:after_forget-restore-1/neuro.sqlite:1+0']
+== scan after_maintenance: checkpoints [{'id': 1, 'status': 'valid', 'path': '/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa'}]
+  voice_asr: NOT FOUND
+  voice_typed: NOT FOUND
+  know_research: NOT FOUND
+  know_assert: NOT FOUND
+  proj_console: ['archives:after_maintenance-unpacked-0:1+0', 'restores:after_maintenance-restore-1/neuro.sqlite:1+0']
+  proj_pocket: ['archives:after_maintenance-unpacked-0:1+0', 'restores:after_maintenance-restore-1/neuro.sqlite:1+0']
+== scan stopped: checkpoints [{'id': 1, 'status': 'valid', 'path': '/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa'}]
+  voice_asr: NOT FOUND
+  voice_typed: NOT FOUND
+  know_research: NOT FOUND
+  know_assert: NOT FOUND
+  proj_console: NOT FOUND
+  proj_pocket: NOT FOUND

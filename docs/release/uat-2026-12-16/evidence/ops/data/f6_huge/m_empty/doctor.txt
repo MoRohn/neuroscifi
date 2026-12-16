@@ -1,0 +1,84 @@
+{
+  "checks": [
+    {
+      "detail": "Python 3.12.16; requires >= 3.12",
+      "name": "python",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 2.3.5; pinned 2.3.5 (from package metadata)",
+      "name": "numpy",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 0.25.0; pinned 0.25.0 (from package metadata)",
+      "name": "zstandard",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite 3.53.1; requires >= 3.24.0",
+      "name": "sqlite",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite JSON functions available",
+      "name": "json",
+      "status": "ok"
+    },
+    {
+      "detail": "individual.sqlite 0600, individual.sqlite-wal 0600, individual.sqlite-shm 0600: owner-only",
+      "name": "file_mode",
+      "status": "ok"
+    },
+    {
+      "detail": "/tmp/claude-1000/uat/ops/i/empty/home/.local/share/neuroscifi is 0700",
+      "name": "parent_directory",
+      "status": "ok"
+    },
+    {
+      "detail": "birth record present",
+      "name": "instance",
+      "status": "ok"
+    },
+    {
+      "detail": "journal_mode=wal",
+      "name": "journal_mode",
+      "status": "ok"
+    },
+    {
+      "detail": "user_version 39 matches this software",
+      "name": "schema_version",
+      "status": "ok"
+    },
+    {
+      "detail": "quick_check: ok",
+      "name": "integrity",
+      "status": "ok"
+    },
+    {
+      "detail": "52996612096 bytes free; reserve 67108864 bytes",
+      "name": "free_space",
+      "status": "ok"
+    },
+    {
+      "detail": "tmpfs at /tmp (source tmpfs, device 0:61)",
+      "name": "filesystem",
+      "status": "ok"
+    },
+    {
+      "detail": "memory-backed (tmpfs at /tmp): nothing is written to a disk, and everything here is lost at reboot",
+      "name": "encryption",
+      "status": "warn"
+    },
+    {
+      "detail": "/dev/zram0: zram (compressed RAM)",
+      "name": "swap",
+      "status": "ok"
+    },
+    {
+      "detail": "individual.webcache.sqlite: quick_check ok",
+      "name": "public_cache",
+      "status": "ok"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+[console] Traceback (most recent call last):
+[console]   File "/home/rohn/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu/lib/python3.12/socketserver.py", line 457, in __init__
+[console]     self.server_bind()
+[console]   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/localserver.py", line 15, in server_bind
+[console]     socketserver.TCPServer.server_bind(self)
+[console]   File "/home/rohn/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu/lib/python3.12/socketserver.py", line 478, in server_bind
+[console]     self.socket.bind(self.server_address)
+[console] OSError: [Errno 98] Address already in use
+[console] 
+[console] During handling of the above exception, another exception occurred:
+[console] 
+[console] Traceback (most recent call last):
+[console]   File "<frozen runpy>", line 198, in _run_module_as_main
+[console]   File "<frozen runpy>", line 88, in _run_code
+[console]   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 73, in <module>
+[console]     raise SystemExit(main())
+[console]                      ^^^^^^
+[console]   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 69, in main
+[console]     return args.handler(args)
+[console]            ^^^^^^^^^^^^^^^^^^
+[console]   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/console/cli.py", line 63, in _serve
+[console]     console = server.ConsoleServer(store.resolve_db(args), args.port, web_worker=args.web_worker,
+[console]               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[console]   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/console/server.py", line 1234, in __init__
+[console]     super().__init__((BIND, port), Handler)
+[console]   File "/home/rohn/.local/share/uv/python/cpython-3.12.16-linux-aarch64-gnu/lib/python3.12/socketserver.py", line 460, in __init__
+[console]     self.server_close()
+[console]   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/console/server.py", line 1262, in server_close
+[console]     self.audio_beacon.close()
+[console]     ^^^^^^^^^^^^^^^^^
+[console] AttributeError: 'ConsoleServer' object has no attribute 'audio_beacon'
+[pocket] Machine key fingerprint: 61D4-1C95-3991-5B52-4960-D29F-702E-DD1F
+[pocket] nsf: cannot listen on 127.0.0.1:27416: Address already in use
+
+NeuroSciFi is running.
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+nsf start: the owner console (open the URL written to the file, on this computer) stopped (exit 1); stopping the others. Its messages are above, marked [console].
+[research] nsf web work: signal 15; finishing the current task
+[research] {
+[research]   "processed": [],
+[research]   "stopped_by_signal": true
+[research] }

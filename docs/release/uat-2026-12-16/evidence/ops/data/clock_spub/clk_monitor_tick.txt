@@ -1,0 +1,18 @@
+-- add a 1-hour monitor with the clock at +8 d (one command), then tick at true time
+  "updated_at": 1798138203.8699908
+}
+   columns ['status', 'created_at', 'updated_at', 'last_run_at', 'next_run_at', 'last_task_id']
+    {'id': 1, 'topic': 'price of tomatoes', 'status': 'active', 'created_at': 691200, 'updated_at': 691200, 'last_run_at': None, 'next_run_at': 691200}
+   queued monitor tasks: 0
+-- tick at +8d+2h
+{  "admission": "unified",  "at": 1798145404.6116745,  "cache": {    "bytes_after": 2868,    "bytes_before": 2868,    "removed_documents": 0,    "removed_robots": 0,    "removed_urls": 0  },  "findings": [],  "predictions": [],  "queued": [    {      "origin": "monitor:1",      "task_id": "e23395b9-
+
+   columns ['status', 'created_at', 'updated_at', 'last_run_at', 'next_run_at', 'last_task_id']
+    {'id': 1, 'topic': 'price of tomatoes', 'status': 'active', 'created_at': 691199, 'updated_at': 698400, 'last_run_at': 698400, 'next_run_at': 702000}
+   queued monitor tasks: 0
+-- tick at true time + 2h (clock corrected, 2 h later)
+{  "admission": "unified",  "at": 1797454205.41421,  "cache": {    "bytes_after": 2868,    "bytes_before": 2868,    "removed_documents": 0,    "removed_robots": 0,    "removed_urls": 0  },  "findings": [],  "predictions": [],  "queued": [],  "ran": [],  "skipped": [    {      "reason": "investigated
+
+   columns ['status', 'created_at', 'updated_at', 'last_run_at', 'next_run_at', 'last_task_id']
+    {'id': 1, 'topic': 'price of tomatoes', 'status': 'active', 'created_at': 691198, 'updated_at': 698399, 'last_run_at': 698399, 'next_run_at': 701999}
+   queued monitor tasks: 0

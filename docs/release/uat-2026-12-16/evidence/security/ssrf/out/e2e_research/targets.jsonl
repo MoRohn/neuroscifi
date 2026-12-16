@@ -1,0 +1,16 @@
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446797.125}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /robots.txt HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446797.125}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446798.125}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /hello HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446798.126}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446799.144}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /page/links HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446799.144}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446800.105}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /sitemap.xml HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446800.108}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446801.106}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /page/links HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446801.106}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446801.12}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /robots.txt HTTP/1.1", "host": "rebind2.ssrf-stub.net", "t": 1797446801.12}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446802.122}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /secret-link HTTP/1.1", "host": "rebind2.ssrf-stub.net", "t": 1797446802.123}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446802.145}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://127.0.0.1/secret-redirect HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446802.146}

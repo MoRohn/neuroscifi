@@ -1,0 +1,21 @@
+{
+ "outcome": "error",
+ "error": "FetchError('decode_error: http://other.ssrf-stub.net/page/js: render failed (Page.goto: net::ERR_BLOCKED_BY_CLIENT at http://other.ssrf-stub.net/page/js)')",
+ "sub_requests": [
+  {
+   "url": "https://other.ssrf-stub.net/page/js",
+   "type": "document",
+   "outcome": "refused",
+   "code": "blocked_robots"
+  }
+ ],
+ "accepts": [
+  "accept ::ffff:93.184.216.35:80 ",
+  "request ::ffff:93.184.216.35:80 GET /robots.txt HTTP/1.1",
+  "accept ::ffff:93.184.216.35:80 ",
+  "request ::ffff:93.184.216.35:80 GET /page/js HTTP/1.1",
+  "accept ::ffff:93.184.216.35:443 ",
+  "error ::ffff:93.184.216.35:443 "
+ ],
+ "reached_nonpublic": []
+}

@@ -1,0 +1,24 @@
+# scripts/sleep_demo.py --part 1 (full, 20 measurement cycles)
+Part 1 (injected clock, the real timer pass)
+  pass  scheduled_cycle
+  pass  continuity_three_nights
+  pass  interruption_by_the_owner
+  pass  kill_and_restart
+  pass  two_starters_at_once
+  pass  quiet
+  pass  owner_commands
+  pass  off_means_absent
+  pass  measurements
+wrote sleep_demo_p1.json: 9 passed, 0 failed
+
+check scheduled_cycle recorded True observed True
+check continuity_three_nights recorded True observed True
+check interruption_by_the_owner recorded True observed True
+check kill_and_restart recorded True observed True
+check two_starters_at_once recorded True observed True
+check quiet recorded True observed True
+check owner_commands recorded True observed True
+check off_means_absent recorded True observed True
+check measurements recorded True observed True
+recorded steps {'n': 756, 'p50_ms': 1.406, 'p95_ms': 59.59, 'max_ms': 1534.157} owner_write alone {'n': 402, 'p50_ms': 2.65, 'p95_ms': 2.906, 'max_ms': 9.596} under cycles {'n': 681, 'p50_ms': 13.649, 'p95_ms': 22.393, 'max_ms': 72.48} one cycle file_bytes 20480 quiet closing {'rows': 10, 'done': 10}
+observed steps {'n': 756, 'p50_ms': 4.274, 'p95_ms': 30.677, 'max_ms': 534.137} owner_write alone {'n': 276, 'p50_ms': 4.963, 'p95_ms': 11.491, 'max_ms': 14.16} under cycles {'n': 755, 'p50_ms': 6.466, 'p95_ms': 21.348, 'max_ms': 85.895} one cycle file_bytes 20480 quiet closing {'rows': 10, 'done': 10}

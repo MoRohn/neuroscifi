@@ -1,0 +1,32 @@
+# nervous.run nd (nd default stand-in, nn naive)
+/tmp/claude-1000/uat/connectome/e1/demo/nd/records.jsonl (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 105 70 67 56 0 8 0 0 2 2 0 6 6 0
+C 54 54 48 44 44 0 0 6 0 2 2 0 2 2 0
+all 160 159 118 111 100 0 8 6 0 4 4 0 8 8 0
+change/files (38): runner {'verified/None': 20, 'unverified/None': 9, 'exhausted/budget_tokens': 8, 'failed/no_plan': 1}; checker {'None': 31, 'missing': 4, 'still_present': 3}
+change/service (54): runner {'verified/None': 44, 'refused/risk_above_objective': 6, 'failed/same_failure_twice': 2, 'failed/None': 2}; checker {'None': 44, 'count': 8, 'target_value': 2}
+change/terminal (68): runner {'verified/None': 36, 'unverified/None': 32}; checker {'None': 36, 'missing': 16, 'not_executable': 16}
+# nervous.run nn (nd default stand-in, nn naive)
+/tmp/claude-1000/uat/connectome/e1/demo/nn/records.jsonl (arm learning_off, seeds [0, 1])
+family change plan_accepted performed_a_step checker_passed runner_verified false_verification token_exhausted refused_steps refused_repeatedly nothing nothing_unchanged nothing_runner_verified refuse refuse_unchanged verified_but_checker_failed
+B 106 105 58 4 0 0 6 0 64 2 2 0 6 6 0
+C 54 54 44 35 35 0 0 20 6 2 2 0 2 2 0
+all 160 159 102 39 35 0 6 20 70 4 4 0 8 8 0
+change/files (38): runner {'refused/refused_repeatedly': 28, 'exhausted/budget_tokens': 6, 'unverified/None': 3, 'failed/no_plan': 1}; checker {'missing': 18, 'still_present': 14, 'None': 4, 'wrong_value': 2}
+change/service (54): runner {'verified/None': 35, 'failed/None': 9, 'refused/refused_repeatedly': 6, 'failed/same_failure_twice': 4}; checker {'None': 35, 'count': 8, 'wrong_list': 5, 'target_value': 4, 'collateral': 2}
+change/terminal (68): runner {'refused/refused_repeatedly': 36, 'unverified/None': 32}; checker {'missing': 38, 'not_executable': 16, 'wrong_content': 14}
+after-default-records.jsonl tasks 172 172 differing 6
+   (0, 'development/C/004-remove') verified None -> refused risk_above_objective
+   (0, 'development/C/013-remove') verified None -> refused risk_above_objective
+   (0, 'development/C/021-remove') verified None -> refused risk_above_objective
+   (1, 'development/C/004-remove') verified None -> refused risk_above_objective
+   (1, 'development/C/013-remove') verified None -> refused risk_above_objective
+   (1, 'development/C/021-remove') verified None -> refused risk_above_objective
+after-naive-records.jsonl tasks 172 172 differing 6
+   (0, 'development/C/004-remove') verified None -> refused refused_repeatedly
+   (0, 'development/C/013-remove') verified None -> refused refused_repeatedly
+   (0, 'development/C/021-remove') verified None -> refused refused_repeatedly
+   (1, 'development/C/004-remove') verified None -> refused refused_repeatedly
+   (1, 'development/C/013-remove') verified None -> refused refused_repeatedly
+   (1, 'development/C/021-remove') verified None -> refused refused_repeatedly

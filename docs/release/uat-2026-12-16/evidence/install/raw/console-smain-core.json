@@ -1,0 +1,28 @@
+{
+ "url_host": "http://127.0.0.1:8766/",
+ "steps": [
+  {
+   "t": 4.4,
+   "what": "opened",
+   "title": "NeuroSF \u00b7 Owner console",
+   "text": "Skip to content\nMenu\n\nPresence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nNo project\n\nPick up where you stopped: \u201cWhat is the boiling point of water at sea level?\u201d (stopped).\n\nPick up\n\nQuestion or objective\nTalk\nStart research\n\nPick up where you stopped: \u201cWhat is the boiling point of water at sea level?\u201d (stopped)."
+  },
+  {
+   "t": 31.9,
+   "what": "asked: hi",
+   "waited_s": 27.5,
+   "text_after": "Skip to content\nMenu\n\nPresence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running. Note: some search providers are failing.\n\nhi\n\nNo short answer was written: what was found is in the full report.\n\nThe sources may be out of date for this question.\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nSome statements rest on sources that cannot be shown to be independent.\nSome searches or sources failed or were refused, so evidence may be missing.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted"
+  },
+  {
+   "t": 59.3,
+   "what": "asked: What is the capital of Australia?",
+   "waited_s": 27.4,
+   "text_after": "Skip to content\nMenu\n\nPresence\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running. Note: some search providers are failing.\n\nWhat is the capital of Australia?\n\nNo short answer was written: what was found is in the full report.\n\nThe sources may be out of date for this question.\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nSome statements rest on sources that cannot be shown to be independent.\nSome searches or sources failed or were refused, so evidence may be missing.\n\nQuestion or objective\nTalk\nStart research\n\nCompleted"
+  }
+ ],
+ "box": "textarea[placeholder*=\"Ask\"]",
+ "opened": [
+  "open failed: Locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"link\", name=\"Open\").last\n",
+  "open failed: Locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"link\", name=\"Open\").last\n"
+ ]
+}

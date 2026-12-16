@@ -1,0 +1,4 @@
+{"event": "accept", "port": 443, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446877.746}
+{"event": "request", "port": 443, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /robots.txt HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446877.75}
+{"event": "accept", "port": 443, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446877.752}
+{"event": "request", "port": 443, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /page/js HTTP/1.1", "host": "pub.ssrf-stub.net", "t": 1797446877.755}

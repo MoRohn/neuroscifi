@@ -1,0 +1,358 @@
+{
+  "checks": {
+    "budget": "ok",
+    "decisions": "ok",
+    "drift": "ok",
+    "growth": "heap grew 3117456 bytes on the last day (median 154281)",
+    "leases": "ok",
+    "reset": "ok"
+  },
+  "days": {
+    "2026-11-23": {
+      "autonomous": {
+        "pages": 28,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 71,
+      "user": {
+        "pages": 54,
+        "searches": 18,
+        "seconds": 36.0
+      },
+      "user_tasks": 8
+    },
+    "2026-11-24": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 4,
+      "ticks": 96,
+      "user": {
+        "pages": 54,
+        "searches": 25,
+        "seconds": 44.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-25": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-26": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 59,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-27": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-28": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-29": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-11-30": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-01": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-02": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-03": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-04": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-05": {
+      "autonomous": {
+        "pages": 27,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-06": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 96,
+      "user": {
+        "pages": 73,
+        "searches": 25,
+        "seconds": 50.0
+      },
+      "user_tasks": 11
+    },
+    "2026-12-07": {
+      "autonomous": {
+        "pages": 25,
+        "searches": 20,
+        "seconds": 40.0
+      },
+      "autonomous_tasks": 5,
+      "ticks": 25,
+      "user": {
+        "pages": 16,
+        "searches": 4,
+        "seconds": 8.0
+      },
+      "user_tasks": 2
+    }
+  },
+  "decisions": {
+    "enabled": 1,
+    "inputs": 74,
+    "no meaningful finding: no notification": 74,
+    "refused": 3283
+  },
+  "events": 9856,
+  "faults": {
+    "crashed_task": [
+      {
+        "at": "2026-11-25T12:15:46+00:00",
+        "task_id": "a190cc6f-bf2c-43e1-8258-b94a30e7e2da"
+      }
+    ],
+    "page_outage_end": 1,
+    "page_outage_start": 1,
+    "provider_search_failures": 16,
+    "worker_crash": 1
+  },
+  "growth": {
+    "db_bytes_end_of_day": {
+      "2026-11-23": 4892734,
+      "2026-11-24": 6420310,
+      "2026-11-25": 7996750,
+      "2026-11-26": 8827734,
+      "2026-11-27": 7317358,
+      "2026-11-28": 9841494,
+      "2026-11-29": 12604686,
+      "2026-11-30": 11840342,
+      "2026-12-01": 14838398,
+      "2026-12-02": 14049118,
+      "2026-12-03": 16655630,
+      "2026-12-04": 15269286,
+      "2026-12-05": 18745118,
+      "2026-12-06": 18137358,
+      "2026-12-07": 17080142
+    },
+    "db_growth_per_day": [
+      1527576,
+      1576440,
+      830984,
+      -1510376,
+      2524136,
+      2763192,
+      -764344,
+      2998056,
+      -789280,
+      2606512,
+      -1386344,
+      3475832,
+      -607760,
+      -1057216
+    ],
+    "heap_end_of_day": {
+      "2026-11-23": 30335126,
+      "2026-11-24": 30536618,
+      "2026-11-25": 31652315,
+      "2026-11-26": 31828232,
+      "2026-11-27": 32013621,
+      "2026-11-28": 32141672,
+      "2026-11-29": 32291979,
+      "2026-11-30": 32455071,
+      "2026-12-01": 32598332,
+      "2026-12-02": 32720891,
+      "2026-12-03": 32873242,
+      "2026-12-04": 33017050,
+      "2026-12-05": 33173261,
+      "2026-12-06": 33306270,
+      "2026-12-07": 36423726
+    },
+    "heap_growth_per_day": [
+      201492,
+      1115697,
+      175917,
+      185389,
+      128051,
+      150307,
+      163092,
+      143261,
+      122559,
+      152351,
+      143808,
+      156211,
+      133009,
+      3117456
+    ],
+    "rss_kB": {
+      "first": 164412,
+      "last": 234520,
+      "max": 234520
+    }
+  },
+  "limits": {
+    "concurrent": 2,
+    "pages": 60,
+    "searches": 20,
+    "seconds": 1800.0,
+    "spend_usd": 1.0
+  },
+  "owner_questions": 42,
+  "simulated": {
+    "days": 14,
+    "end": "2026-12-07T06:00:28+00:00",
+    "start": "2026-11-23T06:00:00+00:00",
+    "wall_seconds": 561.8
+  },
+  "tasks": {
+    "by_origin": {
+      "console": 42,
+      "curiosity": 74,
+      "monitor": 112
+    },
+    "by_status": {
+      "completed": 223,
+      "failed": 3,
+      "partial": 1,
+      "queued": 1
+    },
+    "total": 228
+  },
+  "worker_starts": 16
+}

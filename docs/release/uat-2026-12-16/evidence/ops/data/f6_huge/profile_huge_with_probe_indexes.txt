@@ -1,0 +1,20 @@
+== self: total 2.799s, 244 statements, error=None
+  0.353s  SELECT id FROM web_tasks WHERE mode='quick_lookup' AND status IN ('completed','partial') ORDER BY coalesce(finished_at, updated_at) DESC, rowid DESC LIMIT 100
+  0.186s  SELECT id FROM web_tasks WHERE mode='technical' AND status IN ('completed','partial') ORDER BY coalesce(finished_at, updated_at) DESC, rowid DESC LIMIT 100
+  0.186s  SELECT id FROM web_tasks WHERE mode='gap_resolution' AND status IN ('completed','partial') ORDER BY coalesce(finished_at, updated_at) DESC, rowid DESC LIMIT 100
+  0.185s  SELECT id FROM web_tasks WHERE mode='fact_verification' AND status IN ('completed','partial') ORDER BY coalesce(finished_at, updated_at) DESC, rowid DESC LIMIT 100
+== presence: total 0.188s, 17 statements, error=None
+  0.174s  SELECT id,objective,mode,status,stage,origin,created_at,updated_at,started_at,finished_at,cancel_requested,lease_holder,lease_expires_at,error FROM web_tasks WHERE status NOT IN ('completed','partial','failed','cancelled') ORDER B
+  0.006s  SELECT context, holder, expires_at FROM graph_leases WHERE expires_at>1797448373.74432 ORDER BY context LIMIT 4
+  0.003s  SELECT count(*) FROM evidence
+  0.001s  SELECT id, kind, scope, created_at FROM pending WHERE resolved_at IS NULL ORDER BY created_at DESC LIMIT 50
+== web/tasks: total 0.002s, 101 statements, error=None
+  0.000s  SELECT project FROM web_projects WHERE kind='task' AND ref='c2ad895e-721b-47fe-9188-2338fdac62d6'
+  0.000s  SELECT id FROM web_tasks ORDER BY created_at DESC, rowid DESC LIMIT 50
+  0.000s  SELECT project FROM web_projects WHERE kind='task' AND ref='21499479-5441-4117-847d-b23b83a316a4'
+  0.000s  SELECT project FROM web_projects WHERE kind='task' AND ref='b2b7763e-b323-47d0-9813-f28ec75a46a2'
+== web/resume: total 0.002s, 138 statements, error=None
+  0.000s  SELECT id, origin, status, stage, objective, updated_at, created_at FROM web_tasks WHERE 1 ORDER BY updated_at DESC, created_at DESC, rowid DESC LIMIT 200
+  0.000s  SELECT scope, question FROM pending WHERE resolved_at IS NULL AND (scope IN ('web:action:' || 'wt_uat010999885da7ffc', 'web:research:' || 'wt_uat010999885da7ffc', 'web:review:' || 'wt_uat010999885da7ffc') OR scope LIKE 'web:findin
+  0.000s  SELECT project, task_id FROM web_surfaces WHERE surface='console'
+  0.000s  SELECT scope, question FROM pending WHERE resolved_at IS NULL AND (scope IN ('web:action:' || 'wt_uat0109806e3a6b76c', 'web:research:' || 'wt_uat0109806e3a6b76c', 'web:review:' || 'wt_uat0109806e3a6b76c') OR scope LIKE 'web:findin

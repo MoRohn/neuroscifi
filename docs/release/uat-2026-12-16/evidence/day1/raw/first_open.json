@@ -1,0 +1,14 @@
+{
+ "dark": {
+  "ready_s": 0.3,
+  "visible_text": "Skip to content\nMenu\n\nPresence\nYour Neuro agent: Resting. Show details\nResting\n\nResting. Nothing is running; conserving resources.\n\nQuestion or objective\nTalk\nStart research",
+  "axe": [],
+  "console": []
+ },
+ "light": {
+  "ready_s": 0.29,
+  "visible_text": "Skip to content\nMenu\n\nPresence\nYour Neuro agent: Resting. Show details\nResting\n\nResting. Nothing is running; conserving resources.\n\nQuestion or objective\nTalk\nStart research",
+  "axe": [],
+  "console": []
+ }
+}

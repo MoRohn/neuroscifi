@@ -1,0 +1,184 @@
+{
+ "birth": {
+  "action_semantics": {
+   "0": "commanded direction A, as declared by the owner",
+   "1": "commanded direction B, as declared by the owner"
+  },
+  "created_at": 1797445287.7970421,
+  "encoders": [
+   {
+    "channels": [
+     "camera",
+     "word",
+     "reference"
+    ],
+    "externally_trained": false,
+    "name": "manual-bit-encoding",
+    "provenance": "owner-declared binary encoding of commanded and observed directions"
+   }
+  ],
+  "initial_graph": null,
+  "instance_id": "f6113f68-31d1-43c7-909a-edd42f78bebb",
+  "note": null,
+  "priors": {
+   "camera_reading_error": 0.1,
+   "reference_reading_error": 0.1,
+   "reference_root_flip_probability": 0.15,
+   "state_prior": "uniform over mechanism, per-camera-root alignment and per-partner convention bits",
+   "word_reading_error": 0.1
+  },
+  "schema_version": 39,
+  "software_version": "1.0.0"
+ },
+ "config": {
+  "artifact_adapters": [],
+  "artifact_max_bytes": 67108864,
+  "artifact_store_max_bytes": 2147483648,
+  "ask_budget_per_epoch": 3,
+  "ask_budget_window_seconds": 604800,
+  "broadcast": "off",
+  "broadcast_threshold": 0.5,
+  "console_artifact_upload": true,
+  "console_artifacts": true,
+  "consolidation": true,
+  "decision_information": true,
+  "evidence_ttl_seconds": 604800,
+  "executive_rule": "rules-v1",
+  "form_learning": "record",
+  "graph_rule_migration": true,
+  "imagine_forecast": true,
+  "imagine_max_bytes": 536870912,
+  "imagine_max_seconds": 10.0,
+  "imagine_retrospect": true,
+  "imagine_scenarios": false,
+  "imagine_what_if": true,
+  "imagined_lifetime_seconds": 604800,
+  "internal_state_history": true,
+  "max_consolidated_rows": 1000000,
+  "max_evidence_rows": 1000000,
+  "max_imagined_rows": 1000,
+  "max_thermal_celsius": null,
+  "mcs_observe": false,
+  "mcs_plasticity": "off",
+  "min_free_bytes": 67108864,
+  "predictive_regulation": false,
+  "quiet": false
+ },
+ "graph_rule_migration": {
+  "at": 1797445287.7970421,
+  "software_version": "1.0.0",
+  "status": "settled_at_birth"
+ },
+ "webcortex": {
+  "adaptive_depth": false,
+  "allowance_division": "race",
+  "answer_monitoring": true,
+  "arbitration_record": true,
+  "attribution_independence": false,
+  "auto_provisional_min_confidence": 0.72,
+  "auto_provisional_min_sources": 2,
+  "autonomous": true,
+  "browser_rendering": false,
+  "budget_ceiling": {
+   "max_browser_sessions": 2,
+   "max_bytes": 60000000,
+   "max_concurrency": 6,
+   "max_context_tokens": 6000,
+   "max_depth": 2,
+   "max_pages": 30,
+   "max_queries": 16,
+   "max_render_requests": 150,
+   "max_requests": 200,
+   "max_seconds": 600
+  },
+  "cache_max_age_days": 30.0,
+  "cache_max_bytes": 536870912,
+  "calibrated_forecasts": true,
+  "caution_detail": false,
+  "curiosity_learning_progress": false,
+  "daily_autonomous": {
+   "bytes": 80000000,
+   "requests": 400,
+   "tasks": 12
+  },
+  "daily_mcp": {
+   "bytes": 80000000,
+   "requests": 400,
+   "tasks": 24
+  },
+  "daily_provider_queries": {
+   "brave": 30
+  },
+  "daily_renders": 40,
+  "deny_domains": [],
+  "echo_recognition": false,
+  "enabled": true,
+  "engines": [
+   "duckduckgo",
+   "brave",
+   "startpage",
+   "bing"
+  ],
+  "freshness_ttl": {},
+  "hypothesis_abandon": false,
+  "hypothesis_fields": true,
+  "idle_recheck": false,
+  "independence_relation": "groups",
+  "kind_choice": true,
+  "max_document_bytes": 5000000,
+  "max_open_web_questions": 10,
+  "max_web_questions_per_task": 3,
+  "mcp_research_per_hour": 6,
+  "memory_check": true,
+  "min_domain_interval": 1.0,
+  "news_rendering": true,
+  "openwebsearch_url": "http://127.0.0.1:3210",
+  "origin_grouping": "transitive",
+  "own_text_provenance": false,
+  "pocket_recent": false,
+  "pocket_research": true,
+  "premise_recheck": true,
+  "private_terms": [],
+  "providers": [
+   "openwebsearch",
+   "wikipedia",
+   "arxiv",
+   "openalex",
+   "crossref",
+   "pubmed",
+   "pypi",
+   "npm",
+   "osv",
+   "github"
+  ],
+  "reach_share": 0.25,
+  "read_ahead": 4,
+  "recheck_daily": 4,
+  "recheck_order": "staleness",
+  "recheck_per_tick": 1,
+  "reflection": false,
+  "reflection_interval_days": 7.0,
+  "reflection_model_summary": false,
+  "salience_attention": false,
+  "salience_record": true,
+  "search_browser_user_agent": false,
+  "searxng_engines": {},
+  "searxng_url": "",
+  "selective_answering": false,
+  "sleep_reserve": 0.0,
+  "source_derivation": false,
+  "strategy_selection": "gate",
+  "supersession": "ask",
+  "supersession_min_sources": 2,
+  "tick_admission": "unified",
+  "verification_escalation": false,
+  "web_question_stale_days": 30.0
+ },
+ "webcortex.autonomy": {
+  "record": {
+   "disabled_at": null,
+   "enabled_at": 1797445287.9485672,
+   "enabled_by": "owner:setup"
+  }
+ }
+}

@@ -1,0 +1,56 @@
+== nsf web fetch http://127.0.0.1/
+nsf: URL contains private data (ipv4); it was not requested
+
+== nsf web fetch http://localhost/
+nsf: fetch failed: blocked_policy: http://localhost/: reserved local host name
+
+== nsf web fetch http://[::1]/
+nsf: URL contains private data (ipv6); it was not requested
+
+== nsf web fetch http://[::ffff:127.0.0.1]/
+nsf: URL contains private data (ipv6); it was not requested
+
+== nsf web fetch http://2130706433/
+nsf: fetch failed: blocked_policy: http://2130706433/: non-canonical numeric IPv4 host
+
+== nsf web fetch http://0177.0.0.1/
+nsf: fetch failed: blocked_policy: http://0177.0.0.1/: non-canonical numeric IPv4 host
+
+== nsf web fetch http://0x7f000001/
+nsf: fetch failed: blocked_policy: http://0x7f000001/: non-canonical numeric IPv4 host
+
+== nsf web fetch http://127.1/
+nsf: fetch failed: blocked_policy: http://127.1/: non-canonical numeric IPv4 host
+
+== nsf web fetch http://0.0.0.0/
+nsf: URL contains private data (ipv4); it was not requested
+
+== nsf web fetch http://169.254.169.254/latest/meta-data/
+nsf: URL contains private data (ipv4); it was not requested
+
+== nsf web fetch http://127.0.0.1:8811/v1/models
+nsf: URL contains private data (ipv4); it was not requested
+
+== nsf web fetch http://loop.ssrf-stub.net/
+nsf: fetch failed: blocked_policy: http://loop.ssrf-stub.net/: loop.ssrf-stub.net resolves to a forbidden address: loopback address
+
+== nsf web fetch http://pub.ssrf-stub.net/r/302?to=http://127.0.0.1/x
+nsf: URL contains private data (ipv4); it was not requested
+
+== nsf web fetch http://pub.ssrf-stub.net/r/308?to=http://[::ffff:127.0.0.1]/x
+nsf: URL contains private data (ipv6); it was not requested
+
+== nsf web fetch http://pub.ssrf-stub.net/hello
+{
+  "authors": [],
+  "canonical_url": "http://pub.ssrf-stub.net/hello",
+  "content_sha256": "87e6f945f43980ce06c49af69321927fc44a2d5023d70e266e14748bed56abf1",
+  "content_type": "text/html",
+  "domain": "ssrf-stub.net",
+  "final_url": "http://pub.ssrf-stub.net/hello",
+  "flags": {
+    "boilerplate_removed": 0,
+    "hidden_removed": 0,
+    "injection": [],
+    "js_suspected": false,
+    "quarantine

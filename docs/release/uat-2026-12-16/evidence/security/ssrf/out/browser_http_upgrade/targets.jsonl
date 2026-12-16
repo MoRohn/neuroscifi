@@ -1,0 +1,6 @@
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.35", "peer": "::ffff:93.184.216.35", "reached": false, "t": 1797446904.664}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.35", "peer": "::ffff:93.184.216.35", "reached": false, "line": "GET /robots.txt HTTP/1.1", "host": "other.ssrf-stub.net", "t": 1797446904.664}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.35", "peer": "::ffff:93.184.216.35", "reached": false, "t": 1797446904.665}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.35", "peer": "::ffff:93.184.216.35", "reached": false, "line": "GET /page/js HTTP/1.1", "host": "other.ssrf-stub.net", "t": 1797446904.665}
+{"event": "accept", "port": 443, "local": "::ffff:93.184.216.35", "peer": "::ffff:93.184.216.35", "reached": false, "t": 1797446905.545}
+{"event": "error", "port": 443, "local": "::ffff:93.184.216.35", "peer": "::ffff:93.184.216.35", "reached": false, "error": "SSLError(1, '[SSL: SSLV3_ALERT_BAD_CERTIFICATE] ssl/tls alert bad certificate (_ssl.c:1011)')", "t": 1797446905.55}

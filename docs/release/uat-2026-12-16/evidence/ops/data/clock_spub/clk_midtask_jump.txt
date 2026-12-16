@@ -1,0 +1,25 @@
+== jump 86400 s 0.4 s after asking: ['partial', None, 0, 86401, None]
+   events: ['submitted', 'decision', 'started', 'stage', 'decision', 'query', 'query', 'search', 'stage', 'fetch', 'stage', 'extract', 'claim', 'stage', 'synthesized', 'decision', 'consolidated', 'partial']
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'id'
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+IndexError: list index out of range
+== jump -86400 s 0.4 s after asking: 
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'id'
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+IndexError: list index out of range
+== jump -31536000 s 0.4 s after asking: 
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'id'
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+IndexError: list index out of range
+== jump 17280000 s 0.4 s after asking: 
+processes alive: 4
+0

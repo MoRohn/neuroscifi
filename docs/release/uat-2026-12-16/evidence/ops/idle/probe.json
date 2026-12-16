@@ -1,0 +1,95 @@
+{
+ "note": "kind H, headless Chromium (--use-angle=swiftshader-webgl: software GL, no GPU) on this host",
+ "cpu_console": {
+  "main": 0.26,
+  "other": 0.04,
+  "gpu": 11.96,
+  "renderer": 43.54
+ },
+ "cpu_about_blank": {
+  "main": 0.23,
+  "other": 0.01,
+  "gpu": 0.0,
+  "renderer": 0.26
+ },
+ "paired": "Paired with your machine",
+ "pocket": [
+  {
+   "min": 0,
+   "listeners": 218,
+   "heap": 4248032,
+   "nodes": 1208,
+   "renderer_rss_kb": [
+    75836,
+    149468,
+    179080
+   ]
+  },
+  {
+   "min": 1,
+   "listeners": 224,
+   "heap": 4850664,
+   "nodes": 1207,
+   "renderer_rss_kb": [
+    75472,
+    142796,
+    171584
+   ]
+  },
+  {
+   "min": 2,
+   "listeners": 230,
+   "heap": 4651552,
+   "nodes": 1207,
+   "renderer_rss_kb": [
+    75472,
+    140076,
+    171880
+   ]
+  },
+  {
+   "min": 3,
+   "listeners": 236,
+   "heap": 4601680,
+   "nodes": 1207,
+   "renderer_rss_kb": [
+    75472,
+    140076,
+    172200
+   ]
+  },
+  {
+   "min": 4,
+   "listeners": 242,
+   "heap": 4422812,
+   "nodes": 1207,
+   "renderer_rss_kb": [
+    75472,
+    140076,
+    172760
+   ]
+  },
+  {
+   "min": 5,
+   "listeners": 248,
+   "heap": 4442176,
+   "nodes": 1207,
+   "renderer_rss_kb": [
+    75472,
+    141192,
+    173704
+   ]
+  },
+  {
+   "min": 6,
+   "listeners": 254,
+   "heap": 4451304,
+   "nodes": 1207,
+   "renderer_rss_kb": [
+    75472,
+    141192,
+    173868
+   ]
+  }
+ ]
+}

@@ -1,0 +1,868 @@
+{
+"base": "https://morohn.github.io/neuroscifi/",
+"runs": [
+{
+"page": "index",
+"width": 320,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.77,
+"overflow": {
+"scrollWidth": 320,
+"clientWidth": 320,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 320,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.21,
+"overflow": {
+"scrollWidth": 320,
+"clientWidth": 320,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 390,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.2,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 390,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.26,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 768,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.32,
+"overflow": {
+"scrollWidth": 768,
+"clientWidth": 768,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 768,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.25,
+"overflow": {
+"scrollWidth": 768,
+"clientWidth": 768,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 1280,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.2,
+"overflow": {
+"scrollWidth": 1280,
+"clientWidth": 1280,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 1280,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.23,
+"overflow": {
+"scrollWidth": 1280,
+"clientWidth": 1280,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 1920,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.21,
+"overflow": {
+"scrollWidth": 1920,
+"clientWidth": 1920,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 1920,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.3,
+"overflow": {
+"scrollWidth": 1920,
+"clientWidth": 1920,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "index",
+"width": 390,
+"scheme": "light",
+"reduced": "no-preference",
+"js": false,
+"load_s": 2.17,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [
+"https://morohn.github.io/neuroscifi/app/planner.mjs",
+"https://morohn.github.io/neuroscifi/app/motion.mjs",
+"https://morohn.github.io/neuroscifi/app/renderer.mjs",
+"https://morohn.github.io/neuroscifi/app/living.mjs"
+],
+"placeholders": [],
+"axe_violations": null
+},
+{
+"page": "index",
+"width": 1280,
+"scheme": "light",
+"reduced": "no-preference",
+"js": false,
+"load_s": 2.14,
+"overflow": {
+"scrollWidth": 1280,
+"clientWidth": 1280,
+"offenders": []
+},
+"console_errors": [],
+"failed": [
+"https://morohn.github.io/neuroscifi/app/planner.mjs",
+"https://morohn.github.io/neuroscifi/app/motion.mjs",
+"https://morohn.github.io/neuroscifi/app/renderer.mjs",
+"https://morohn.github.io/neuroscifi/app/living.mjs"
+],
+"placeholders": [],
+"axe_violations": null
+},
+{
+"page": "index",
+"width": 390,
+"scheme": "dark",
+"reduced": "reduce",
+"js": true,
+"load_s": 2.3,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 320,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 3.21,
+"overflow": {
+"scrollWidth": 320,
+"clientWidth": 320,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 320,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.29,
+"overflow": {
+"scrollWidth": 320,
+"clientWidth": 320,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 390,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.28,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 390,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.41,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 768,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.27,
+"overflow": {
+"scrollWidth": 768,
+"clientWidth": 768,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 768,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.22,
+"overflow": {
+"scrollWidth": 768,
+"clientWidth": 768,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 1280,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.26,
+"overflow": {
+"scrollWidth": 1280,
+"clientWidth": 1280,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 1280,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.26,
+"overflow": {
+"scrollWidth": 1280,
+"clientWidth": 1280,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 1920,
+"scheme": "light",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.26,
+"overflow": {
+"scrollWidth": 1920,
+"clientWidth": 1920,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 1920,
+"scheme": "dark",
+"reduced": "no-preference",
+"js": true,
+"load_s": 2.25,
+"overflow": {
+"scrollWidth": 1920,
+"clientWidth": 1920,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+},
+{
+"page": "get",
+"width": 390,
+"scheme": "light",
+"reduced": "no-preference",
+"js": false,
+"load_s": 2.03,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [
+"https://morohn.github.io/neuroscifi/app/planner.mjs",
+"https://morohn.github.io/neuroscifi/app/motion.mjs",
+"https://morohn.github.io/neuroscifi/app/renderer.mjs",
+"https://morohn.github.io/neuroscifi/app/living.mjs",
+"https://morohn.github.io/neuroscifi/app/behavior.mjs"
+],
+"placeholders": [],
+"axe_violations": null
+},
+{
+"page": "get",
+"width": 1280,
+"scheme": "light",
+"reduced": "no-preference",
+"js": false,
+"load_s": 2.01,
+"overflow": {
+"scrollWidth": 1280,
+"clientWidth": 1280,
+"offenders": []
+},
+"console_errors": [],
+"failed": [
+"https://morohn.github.io/neuroscifi/app/planner.mjs",
+"https://morohn.github.io/neuroscifi/app/motion.mjs",
+"https://morohn.github.io/neuroscifi/app/renderer.mjs",
+"https://morohn.github.io/neuroscifi/app/living.mjs",
+"https://morohn.github.io/neuroscifi/app/behavior.mjs"
+],
+"placeholders": [],
+"axe_violations": null
+},
+{
+"page": "get",
+"width": 390,
+"scheme": "dark",
+"reduced": "reduce",
+"js": true,
+"load_s": 2.31,
+"overflow": {
+"scrollWidth": 390,
+"clientWidth": 390,
+"offenders": []
+},
+"console_errors": [],
+"failed": [],
+"placeholders": [],
+"axe_violations": []
+}
+],
+"keyboard": [
+{
+"page": "index",
+"tab_stops": 44,
+"visible_interactive": 64,
+"no_focus_indicator": [],
+"not_in_view_when_focused": [
+"SUMMARY:How it works",
+"SUMMARY:How it works",
+"BUTTON:Present",
+"BUTTON:Listening",
+"BUTTON:Thinking",
+"BUTTON:Searching",
+"BUTTON:Reading sources",
+"BUTTON:Found something",
+"BUTTON:Ideas",
+"BUTTON:Acting",
+"BUTTON:Checking",
+"BUTTON:Asking you",
+"BUTTON:Resting",
+"BUTTON:Finished",
+"BUTTON:Pause"
+],
+"order": [
+"A:Skip to content",
+"A:NeuroSciFi, back to the top",
+"A:At work",
+"A:Connectome",
+"A:Nervous system",
+"A:Learning",
+"A:See it",
+"A:GitHub",
+"A:Begin",
+"A:Get NeuroSF",
+"A:See Neuro at work",
+"A:View on GitHub",
+"SUMMARY:How it works",
+"SUMMARY:How it works",
+"BUTTON:Present",
+"BUTTON:Listening",
+"BUTTON:Thinking",
+"BUTTON:Searching",
+"BUTTON:Reading sources",
+"BUTTON:Found something",
+"BUTTON:Ideas",
+"BUTTON:Acting",
+"BUTTON:Checking",
+"BUTTON:Asking you",
+"BUTTON:Resting",
+"BUTTON:Finished",
+"BUTTON:Pause",
+"BUTTON:Pause",
+"SUMMARY:How it works",
+"A:How acting works",
+"SUMMARY:How it works",
+"SUMMARY:How it works",
+"SUMMARY:How it works",
+"SUMMARY:How it works",
+"SUMMARY:How it works",
+"BUTTON:Every device",
+"FIGURE:Three devices, three states: in conversa",
+"A:Get NeuroSF",
+"A:The full guide",
+"A:The repository",
+"A:Documentation",
+"A:Architecture",
+"A:AGPL-3.0-or-later",
+"SELECT:Follow system\nLight\nDark"
+]
+},
+{
+"page": "get",
+"tab_stops": 19,
+"visible_interactive": 35,
+"no_focus_indicator": [],
+"not_in_view_when_focused": [
+"SUMMARY:Prefer a terminal, or setting up over SS",
+"SUMMARY:What exactly am I installing?",
+"SUMMARY:Can my computer run NeuroSF?",
+"SUMMARY:Which install is best for my computer?",
+"SUMMARY:Does it work without a cloud AI provider",
+"SUMMARY:Do I need an API key or a paid subscript",
+"SUMMARY:What stays private, on my machine?",
+"SUMMARY:What resources will it use?",
+"SUMMARY:What works straight away?",
+"SUMMARY:Can I change my choices or add devices l",
+"SUMMARY:What if something goes wrong?",
+"SUMMARY:How do I remove NeuroSF from my computer",
+"A:AGPL-3.0-or-later",
+"SELECT:Follow system\nLight\nDark"
+],
+"order": [
+"A:Skip to content",
+"A:NeuroSciFi, the product page",
+"A:Questions",
+"A:Download for Linux",
+"INPUT:linux",
+"SUMMARY:Prefer a terminal, or setting up over SS",
+"SUMMARY:What exactly am I installing?",
+"SUMMARY:Can my computer run NeuroSF?",
+"SUMMARY:Which install is best for my computer?",
+"SUMMARY:Does it work without a cloud AI provider",
+"SUMMARY:Do I need an API key or a paid subscript",
+"SUMMARY:What stays private, on my machine?",
+"SUMMARY:What resources will it use?",
+"SUMMARY:What works straight away?",
+"SUMMARY:Can I change my choices or add devices l",
+"SUMMARY:What if something goes wrong?",
+"SUMMARY:How do I remove NeuroSF from my computer",
+"A:AGPL-3.0-or-later",
+"SELECT:Follow system\nLight\nDark"
+]
+}
+],
+"links": {
+"index": {
+"hrefs": [
+"https://github.com/MoRohn/neuroscifi",
+"https://github.com/MoRohn/neuroscifi#get-started",
+"https://github.com/MoRohn/neuroscifi/blob/main/LICENSE",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/README.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/architecture/SYSTEM_ARCHITECTURE.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/ACTING.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/FILES.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/CLAIM_VERIFICATION.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/KNOWLEDGE_EVOLUTION.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/COGNITIVE_STATE_MAPPING.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/SEMANTIC_FORM.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/src/neuroscifi/presence/web/answer-frame.mjs",
+"https://github.com/MoRohn/neuroscifi/blob/main/tests/presence/sequence_fixtures.py",
+"https://github.com/MoRohn/neuroscifi/blob/main/tests/site_replays.py",
+"https://morohn.github.io/neuroscifi/#action",
+"https://morohn.github.io/neuroscifi/#begin",
+"https://morohn.github.io/neuroscifi/#beyond",
+"https://morohn.github.io/neuroscifi/#evolves",
+"https://morohn.github.io/neuroscifi/#experience",
+"https://morohn.github.io/neuroscifi/#hero",
+"https://morohn.github.io/neuroscifi/#main",
+"https://morohn.github.io/neuroscifi/#work",
+"https://morohn.github.io/neuroscifi/app/replays/first-work.4197e523490d.json",
+"https://morohn.github.io/neuroscifi/app/replays/journey-a.49529a6a7211.json",
+"https://morohn.github.io/neuroscifi/app/replays/permission.6df422410b84.json",
+"https://morohn.github.io/neuroscifi/get/"
+],
+"missing_anchors": []
+},
+"get": {
+"hrefs": [
+"https://github.com/MoRohn/neuroscifi/blob/main/LICENSE",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/INSTALL.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/INSTALL.md#removing-neuroscifi",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/OVERVIEW.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/PRIVACY.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REQUIREMENTS.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md",
+"https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/SERVICES.md#brave-search-api-key",
+"https://github.com/MoRohn/neuroscifi/releases",
+"https://github.com/MoRohn/neuroscifi/releases/download/installer-a3e13899cd13/NeuroSF-Installer-Linux.zip",
+"https://github.com/MoRohn/neuroscifi/releases/download/installer-a3e13899cd13/NeuroSF-Installer-Mac.zip",
+"https://github.com/MoRohn/neuroscifi/releases/tag/installer-a3e13899cd13",
+"https://morohn.github.io/neuroscifi/",
+"https://morohn.github.io/neuroscifi/get/#main",
+"https://morohn.github.io/neuroscifi/get/#questions"
+],
+"missing_anchors": []
+}
+},
+"meta": {
+"index": {
+"null": "default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'",
+"viewport": "width=device-width,initial-scale=1,viewport-fit=cover",
+"referrer": "strict-origin-when-cross-origin",
+"color-scheme": "light",
+"theme-color": "#F6F4F3",
+"description": "NeuroSciFi is a local-first AI agent built around one developing artificial connectome. It lives on your own machine, researches with cited evidence, acts only where you allow it, checks its own work and shows you what it is really doing.",
+"canonical": "https://morohn.github.io/neuroscifi/",
+"og:type": "website",
+"og:site_name": "NeuroSciFi",
+"og:title": "NeuroSciFi \u00b7 Meet your Neuro agent",
+"og:description": "One developing artificial connectome that lives on your machine: it researches with cited evidence, acts where you allow it, checks its own work and learns only what you accept.",
+"og:url": "https://morohn.github.io/neuroscifi/",
+"og:image": "https://morohn.github.io/neuroscifi/brand/social-preview.png",
+"og:image:width": "1280",
+"og:image:height": "640",
+"og:image:alt": "The NeuroSciFi brain emblem beside the NeuroSF wordmark",
+"twitter:card": "summary_large_image",
+"twitter:title": "NeuroSciFi \u00b7 Meet your Neuro agent",
+"twitter:description": "A local-first AI agent built around one developing artificial connectome.",
+"twitter:image": "https://morohn.github.io/neuroscifi/brand/social-preview.png",
+"icon": "brand/icon.svg",
+"icon-32x32": "brand/favicon-32.png",
+"apple-touch-icon": "brand/apple-touch-icon-180.png",
+"title": "NeuroSciFi \u00b7 Meet your Neuro agent",
+"lang": "en"
+},
+"get": {
+"null": "default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'",
+"viewport": "width=device-width,initial-scale=1,viewport-fit=cover",
+"referrer": "strict-origin-when-cross-origin",
+"color-scheme": "light",
+"theme-color": "#F6F4F3",
+"description": "Get NeuroSciFi, your own local-first AI agent, on your machine: download the installer, open it, and a window checks your machine, asks before it changes anything, sets everything up and opens your Neuro agent.",
+"canonical": "https://morohn.github.io/neuroscifi/get/",
+"og:type": "website",
+"og:site_name": "NeuroSciFi",
+"og:title": "Get NeuroSF",
+"og:description": "Download, open, say hello: your Neuro agent on your own machine.",
+"og:url": "https://morohn.github.io/neuroscifi/get/",
+"og:image": "https://morohn.github.io/neuroscifi/brand/social-preview.png",
+"og:image:width": "1280",
+"og:image:height": "640",
+"og:image:alt": "The NeuroSciFi brain emblem beside the NeuroSF wordmark",
+"twitter:card": "summary_large_image",
+"icon": "../brand/icon.svg",
+"icon-32x32": "../brand/favicon-32.png",
+"apple-touch-icon": "../brand/apple-touch-icon-180.png",
+"title": "Get NeuroSF",
+"lang": "en"
+}
+},
+"perf": [
+{
+"lcp_ms": 620,
+"cls": 0,
+"transfer_kb": 197,
+"resources": 28,
+"biggest": [
+[
+"img/connectome-768.webp",
+25
+],
+[
+"app/motion.mjs",
+12
+],
+[
+"app/organism.mjs",
+11
+],
+[
+"app/discourse.mjs",
+10
+],
+[
+"neuroscifi/site.css",
+10
+]
+],
+"page": "index",
+"throttled_fast3g": false,
+"load_s": 0.76
+},
+{
+"lcp_ms": 2684,
+"cls": 0,
+"transfer_kb": 197,
+"resources": 28,
+"biggest": [
+[
+"img/connectome-768.webp",
+25
+],
+[
+"app/motion.mjs",
+12
+],
+[
+"app/organism.mjs",
+11
+],
+[
+"app/discourse.mjs",
+10
+],
+[
+"neuroscifi/site.css",
+10
+]
+],
+"page": "index",
+"throttled_fast3g": true,
+"load_s": 4.14
+},
+{
+"lcp_ms": 628,
+"cls": 0,
+"transfer_kb": 169,
+"resources": 29,
+"biggest": [
+[
+"app/motion.mjs",
+12
+],
+[
+"app/organism.mjs",
+11
+],
+[
+"app/discourse.mjs",
+10
+],
+[
+"neuroscifi/site.css",
+10
+],
+[
+"app/canonical.mjs",
+9
+]
+],
+"page": "get",
+"throttled_fast3g": false,
+"load_s": 0.8
+},
+{
+"lcp_ms": 3116,
+"cls": 0,
+"transfer_kb": 169,
+"resources": 29,
+"biggest": [
+[
+"app/motion.mjs",
+12
+],
+[
+"app/organism.mjs",
+11
+],
+[
+"app/discourse.mjs",
+10
+],
+[
+"neuroscifi/site.css",
+10
+],
+[
+"app/canonical.mjs",
+9
+]
+],
+"page": "get",
+"throttled_fast3g": true,
+"load_s": 4.59
+}
+],
+"phone_get": {
+"visible_texts": [
+"Download for Linux\n\nNeuroSF-Installer-Linux.zip \u00b7 128\u00a0kB \u00b7 for a 64-bit Linux computer (x86_64 or aarch64)",
+"Download for Linux",
+"You seem to be on a phone or tablet. Download it on the computer your Neuro agent will live on."
+],
+"visible_download_links": [
+"Download for Linux -> https://github.com/MoRohn/neuroscifi/releases/download/installer-a3e13899cd13/NeuroSF-Installer-Linux.zip"
+]
+},
+"reduced_motion": {
+"index": {
+"no-preference": {
+"first_screen_changed": true,
+"canvases": 0,
+"running_css_animations": 2
+},
+"reduce": {
+"first_screen_changed": false,
+"canvases": 0,
+"running_css_animations": 0
+}
+},
+"get": {
+"no-preference": {
+"first_screen_changed": true,
+"canvases": 0,
+"running_css_animations": 0
+},
+"reduce": {
+"first_screen_changed": true,
+"canvases": 0,
+"running_css_animations": 0
+}
+}
+},
+"zoom200": {
+"index": {
+"scrollWidth": 640,
+"clientWidth": 640,
+"offenders": []
+},
+"get": {
+"scrollWidth": 640,
+"clientWidth": 640,
+"offenders": []
+}
+}
+}

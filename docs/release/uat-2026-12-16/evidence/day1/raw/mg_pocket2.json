@@ -1,0 +1,119 @@
+{
+ "stages": [
+  {
+   "stage": "phone reopens Pocket and unlocks vault",
+   "ok": true,
+   "s": 7.9,
+   "out": {
+    "before_unlock": "Not paired yet. On your machine, open the console and choose Add a phone, then scan its codes with this device's camera. Have a code? Enter it under Your machine.",
+    "after_unlock": "This tab is paired from your vault. Shared observations expire after 24 hours."
+   }
+  },
+  {
+   "stage": "phone asks Q1",
+   "ok": true,
+   "s": 123.7,
+   "out": {
+    "labels": [
+     [
+      0.0,
+      "Your Neuro agent: Present and ready. Show details / Present and ready",
+      "Your Neuro agent: Resting. Show details / Resting"
+     ],
+     [
+      1.0,
+      "Your Neuro agent: Waiting. Show details / Waiting",
+      "Your Neuro agent: Searching for sources. Show details / Searching for sources"
+     ],
+     [
+      3.2,
+      "Your Neuro agent: Reading sources. Show details / Reading sources",
+      "Your Neuro agent: Reading sources. Show details / Reading sources"
+     ],
+     [
+      4.8,
+      "Your Neuro agent: Reading sources. Show details / Reading sources",
+      "Your Neuro agent: Finished. Show details / Finished"
+     ],
+     [
+      5.3,
+      "Your Neuro agent: Finished. Show details / Finished",
+      "Your Neuro agent: Finished. Show details / Finished"
+     ],
+     [
+      12.9,
+      "Your Neuro agent: Finished. Show details / Finished",
+      "Your Neuro agent: Present and ready. Show details / Present and ready"
+     ],
+     [
+      13.4,
+      "Your Neuro agent: Present and ready. Show details / Present and ready",
+      "Your Neuro agent: Present and ready. Show details / Present and ready"
+     ]
+    ],
+    "phone_main": "Pocket\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nWhat is the boiling point of ethanol?\n\nNo short answer was written: what was found is in the full report.\n\nPart of this answer rests on a single source.\nThe answer check found that the evidence read is not enough for a confident answer.\nThe evidence for part of this answer is insufficient.\nWhether this is still true now is not established.\nThe claim was not evaluated (a judgement, or no usable evidence).\nSome statements rest on sources that cannot be shown to be independent.\n\nQuestion or objective\nTalk\nStart research\n\nNo short answer was written: what was found is in the full report. Part of this answer rests on a single source. The answer check found that the evidence read is not enough for a confident answer. The evidence for part of this answer is insufficient. Wh"
+   }
+  },
+  {
+   "stage": "phone offline send, then online",
+   "ok": true,
+   "s": 12.5,
+   "out": {
+    "offline_text": "Pocket\nYour Neuro agent: Not connected. Show details\nNot connected\n\nNot connected. Connection lost; activity unknown. Note: connection lost.\n\nHow long is the Danube river?\n\nYour machine is out of reach, so the question waits on this device. Pocket sends it once your machine answers.\n\nQuestion or objective\nTalk\nStart research\n\nYour machine is out of reach, so the question waits on this device. Pocket sends it once your machine answers.",
+    "delivered": [
+     1.1,
+     [
+      "pocket",
+      "discovering"
+     ]
+    ],
+    "phone_after": "Pocket\nYour Neuro agent: Reading sources. Show details\nReading sources\n\nReading sources (step 2 of 4). \u201cHow long is the Danube river?\u201d.\n\nHow long is the Danube river?\n\nSent a waiting question to your machine.\n\nOpen\n\nQuestion or objective\nTalk\nStart research\n\nSent a waiting question to your machine."
+   }
+  },
+  {
+   "stage": "phone sees console's questions?",
+   "ok": true,
+   "s": 1.5,
+   "out": {
+    "research_view": "Pocket\n\nHow long is the Danube river?\n\nSent a waiting question to your machine.\n\nOpen\n\nQuestion or objective\nTalk\nStart research\n\nSent a waiting question to your machine.\n\nResearch\nQuestions from your linked devices\n\nUpdates by itself every 10 seconds while Pocket is open.\n\nHow long is the Danube river?\nReading \u00b7 step 2 of 4 \u00b7 2 searches, 2 pages so far\nOpen\nWhat is the boiling point of ethanol?\nCompleted\nOpen\nRefresh questions\nWhat your Neuro agent is doing\n\nRight now: 1 research task running and 0 queued.",
+    "sees_sort_question": false,
+    "sees_everest": false
+   }
+  },
+  {
+   "stage": "tablet joins phone family by Link",
+   "ok": true,
+   "s": 14.2,
+   "out": {
+    "phone_dialog": [
+     "Allow your other device to read and forget shared field episodes? Keep this code private."
+    ],
+    "handoff": "Enter on your other device within five minutes: <code>",
+    "tablet": "This tab is paired. Shared observations expire after 24 hours.",
+    "tablet_main": "Pocket\nYour machine\n\nThis tab is paired. Shared observations expire after 24 hours.\n\nYour machine's key fingerprint, pinned when this device paired: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B\n\nRefresh history\nLink my phone or tablet\n\nNo learning observations retained.\n\nForget this pairing and its recor"
+   }
+  },
+  {
+   "stage": "tablet sees family's questions",
+   "ok": true,
+   "s": 1.4,
+   "out": {
+    "sees_Q1": true,
+    "sees_Q2": true,
+    "text": "Pocket\n\nNo project\n\nPick up where you stopped: \u201cHow long is the Danube river?\u201d (finished).\n\nPick up\n\nQuestion or objective\nTalk\nStart research\n\nPick up where you stopped: \u201cHow long is the Danube river?\u201d (finished).\n\nResearch\nQuestions from your linked devices\n\nUpdates by itself every 10 seconds while Pocket is open.\n\nHow long is the Danube river?\nCompleted\nOpen\nWhat is the boiling point of ethanol?\nCompleted\nOpen\nRefresh questions\nWhat your Neuro agent is doing\n\nRight now: no research is running"
+   }
+  },
+  {
+   "stage": "tablet forgets its pairing",
+   "ok": true,
+   "s": 9.0,
+   "out": {
+    "tablet_dialogs": [
+     "Erase this pairing, its observations, and its learned counts?"
+    ],
+    "tablet": "Skip to content\nYour Neuro agent: Not connected. Show details\nNot connected\n\nNot connected. Not signed in or not paired; activity unknown.\n\nPaired with your machine\nMenu\n\nPocket\nYour machine\n\nThis tab is paired. Shared observations expire after 24 hours.\n\nYour machine's key fingerprint, pinned when ",
+    "phone_still": "This tab is paired from your vault. Shared observations expire after 24 hours."
+   }
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+queued: 200 act 0c358454-13e7-47ef-bd1f-ac7f52fcd8cb
+{
+ "mode": "stop",
+ "stop_said": "Stopped: 1 queued or running action cancelled, 0 delegations revoked, 0 grants revoked.\nStopped: nothing acts until `nsf nervous resume`; your Neuro agent does nothing in your environments meanwhile.",
+ "first_file_to_stop_s": 0.67,
+ "files_seconds_after_stop": {
+  "stop0.txt": null,
+  "stop1.txt": null,
+  "stop2.txt": null
+ },
+ "after_restart": {
+  "stop0.txt": false,
+  "stop1.txt": false,
+  "stop2.txt": false
+ },
+ "task_status": "cancelled",
+ "worker_out_tail": "{\n  \"processed\": [\n    {\n      \"resumed\": false,\n      \"status\": \"completed\",\n      \"task_id\": \"6d651f84-792c-45d5-b694-597cf4decd91\"\n    }\n  ],\n  \"stopped_by_signal\": false\n}\n"
+}

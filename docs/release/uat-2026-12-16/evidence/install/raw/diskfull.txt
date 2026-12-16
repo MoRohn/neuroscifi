@@ -1,0 +1,43 @@
+[    0.1s] NeuroSciFi installer
+
+[    2.0s] Prepare
+[    2.0s]   This computer   a Linux computer (Linux aarch64, 122 GiB memory, 3 GB free disk)
+[    2.0s]   GPU             no NVIDIA GPU found
+[    2.0s]   Docker          not installed
+[    2.0s]   uv              not yet: the install step adds it
+[    2.0s]   Python 3.12     not yet: uv downloads it
+[    2.0s]   git             not present: NeuroSciFi is downloaded as an archive
+[    2.0s]   Network         github.com, huggingface.co and pypi.org answer
+[    2.0s]   Already here    nothing yet
+[    2.0s]   Recommended     the core install: NeuroSciFi without its four services, because
+[    2.0s]                   - no NVIDIA GPU was found: the local model, memory by meaning and voice need one
+[    2.0s]   Runs here       your individual and everything it remembers, the console, Pocket and the services setup starts
+[    2.0s]   May leave       only web research: its searches go to search engines and public catalogues (such as Wikipedia,
+[    2.0s]                   arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it
+[    2.0s]                   with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it
+[    2.0s]                   on (a model elsewhere, phone notifications, an action you allow)
+[    2.0s]   Optional        each service (--without NAME, or --core for none of them) and a Brave Search key
+[    2.0s]   Works at once   nsf check runs an example task on this computer, with no model, key, phone or service
+
+[    2.0s] Install
+[    2.0s]   Installing      the core install (recommended)
+[    2.0s]   Build           NeuroSciFi 1.0.0, the qualified build (commit 7168f53807c0555461d9eef3be18245c7ece80d2)
+[    2.0s]   This will:
+[    2.0s]     - install uv 0.13.14, the tool that sets up Python programs, into ~/.local/bin (astral's installer, checked against its sha256)
+[    2.0s]     - get NeuroSciFi 1.0.0 (commit 7168f53807c0555461d9eef3be18245c7ece80d2) from https://github.com/MoRohn/neuroscifi.git into ~/.local/share/neuroscifi/app
+[    2.0s]     - set up its Python 3.12 environment in ~/.local/share/neuroscifi/app/.venv and its packages (about 150 MB)
+[    2.0s]     - make the nsf command available in ~/.local/bin
+[    2.0s]     - then run nsf setup, which shows its own plan and asks before it downloads anything
+[    2.0s]   Going ahead (--yes).
+
+[    3.9s]   Archive         downloading NeuroSciFi 1.0.0 from GitHub and checking it ... done (2 s)
+[    5.5s]   uv              installing uv 0.13.14 from https://astral.sh/uv/0.13.14/install.sh ... done: uv 0.13.14 (2 s)
+[    5.8s]   App folder      unpacking NeuroSciFi into ~/.local/share/neuroscifi/app ... done (0 s)
+[    7.5s]   Python          downloading Python 3.12 and creating the environment (about 30 MB) ... done: Python 3.12.16 (2 s)
+[    7.5s]   Packages        installing NeuroSciFi's Python packages (a first install takes a few minutes) ... not done (0 s)
+
+[    7.6s]   Install stopped: NeuroSciFi's Python packages could not be installed
+[    7.6s]   Fix             run the same command again (what was downloaded is kept); if it stops again, the log says why
+[    7.6s]   Details         ~/.local/state/neuroscifi/install.log
+
+[    7.6s] <<exit 2>>

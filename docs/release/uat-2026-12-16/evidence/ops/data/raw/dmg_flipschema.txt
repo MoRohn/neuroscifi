@@ -1,0 +1,118 @@
+== scenario flipschema
+-rw------- 1 rohn rohn 2363392 Dec 16 13:34 individual.sqlite
+drwx------ 2 rohn rohn     100 Dec 16 13:28 individual.sqlite.resources
+-rw------- 1 rohn rohn   32768 Dec 16 13:29 individual.sqlite-shm
+-rw------- 1 rohn rohn     119 Dec 16 13:23 individual.sqlite.spark-key
+-rw------- 1 rohn rohn       0 Dec 16 13:29 individual.sqlite-wal
+== doctor
+{
+  "checks": [
+    {
+      "detail": "Python 3.12.16; requires >= 3.12",
+      "name": "python",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 2.3.5; pinned 2.3.5 (from package metadata)",
+      "name": "numpy",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 0.25.0; pinned 0.25.0 (from package metadata)",
+      "name": "zstandard",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite 3.53.1; requires >= 3.24.0",
+      "name": "sqlite",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite JSON functions available",
+      "name": "json",
+      "status": "ok"
+    },
+    {
+      "detail": "individual.sqlite 0600, individual.sqlite-wal 0600, individual.sqlite-shm 0600: owner-only",
+      "name": "file_mode",
+      "status": "ok"
+    },
+    {
+      "detail": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi is 0700",
+      "name": "parent_directory",
+      "status": "ok"
+    },
+    {
+      "detail": "birth record present",
+      "name": "instance",
+      "status": "ok"
+    },
+    {
+      "detail": "journal_mode=wal",
+      "name": "journal_mode",
+      "status": "ok"
+    },
+    {
+      "detail": "user_version 39 matches this software",
+      "name": "schema_version",
+      "status": "ok"
+    },
+    {
+      "detail": "quick_check: ok",
+      "name": "integrity",
+      "status": "ok"
+    },
+    {
+      "detail": "53967933440 bytes free; reserve 67108864 bytes",
+      "name": "free_space",
+      "status": "ok"
+    },
+    {
+      "de
+== start
+started after 1s
+-- start.log
+[console] Console URL (with its one-time session token) written to /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.console.url
+[pocket] Machine key fingerprint: 4BD3-23AA-65A7-E9B6-3216-A742-3977-9E89
+[pocket] Pairing: in the console choose "Add a phone", or run: nsf add-phone
+[pocket] Listening on https://127.0.0.1:27610
+[pocket] Open on your phone or tablet (names on the certificate): https://<hostname>:27610, https://<hostname>.local:27610, https://<LAN-IP>:27610, https://[<ULA-IPv6>]:27610
+[pocket] Phone setup page (plain HTTP, the CA certificate only): http://<LAN-IP>:27611/
+[pocket] Pair another family later without a restart: nsf pocket invite --db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.pocket.sqlite
+[pocket] Add a phone with QR codes: nsf add-phone --pocket-db /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.pocket.sqlite  (or the console's Add a phone)
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+
+-- processes
+4021961 /home/rohn/neuroscifi/.venv/bin/python -m neuroscifi.cli start --no-browser 
+4022102 /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli web work --db /tmp/cla
+4022103 /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli console --db /tmp/clau
+4022104 /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli pocket serve --bind 12
+-- console /api/self
+200
+-- remark
+{"kind": "talk", "said": "Stand-in reply. the stand-in model answers this plainly so the product can be exercised without a real.", "label": "Conversation; nothing was looked up", "turn": "dt_1b4a2ec523339ac99cc32b68db735a42", "thread": "dh_305a4a1647539586cc2c16df1512b4e1", "situation": "casual", "
+-- nsf web tasks
+[
+  {
+    "budget": {
+      "max_browser_sessions": 1,
+      "max_bytes": 20000000,
+      "max_concurrency": 4,
+      "max_context_tokens": 2000,
+      "max_depth": 0,
+      "max_pages": 8,
+      "max_queries": 6,
+      "max_render_requests": 100,
+      "max_requests": 40,
+      "max_seconds": 120
+    },
+    "cancel_requested": false,
+    "created_at": 1797446071.0688949,
+    "error": null,
+    "e
+stopped

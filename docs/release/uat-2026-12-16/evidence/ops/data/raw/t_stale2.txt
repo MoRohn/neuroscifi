@@ -1,0 +1,25 @@
+[(1, 'deleted'), (2, 'deleted'), (3, 'valid')]
+-- forget one turn via CLI talk
+                [--learned | --set DIMENSION CHOICE | --off | --on | --learning {on,off} | --reset | --forget | --reflect]
+                [text ...]
+--
+  --reset               start over: forget what was learned (what was said
+Talking: on. Learning how you like to be talked to: on.
+Nothing learned yet.
+
+[(1, 'deleted'), (2, 'deleted'), (3, 'stale')]
+-- rewrite
+{
+  "not_rewritten": [],
+  "rewritten": [
+    {
+      "bytes": 142850,
+      "id": 3,
+      "new_sha256": "bd3757583ca154856220d97e0ace472132509deb316fd54388bde35aaadb1633",
+      "old_bytes": 149864,
+      "old_sha256": "c6e2d70c309b008ea70c0e2104080aa4d8d726cb3ed07a6821b243853990a98c",
+      "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T184032Z-75.nsfa",
+      "removed": {
+        "consolidated_removed": 0,
+        "datasets_b
+[(1, 'deleted'), (2, 'deleted'), (3, 'valid')]

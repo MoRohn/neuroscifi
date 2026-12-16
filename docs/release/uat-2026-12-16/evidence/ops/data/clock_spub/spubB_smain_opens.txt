@@ -1,0 +1,54 @@
+--- S-main nsf start log (spubB, made by S-pub 1.0.0)
+[research] Upgrading this individual to this version of NeuroSciFi: first a safety copy of it, about 2 MB, is saved in /tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.checkpoints, which can take 
+[research] Safety copy saved: /tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T185309Z-20.nsfa. It is short-lived: the nightly checkpoint job deletes it after the f
+[console] Console URL (with its one-time session token) written to /tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.console.url
+[pocket] Machine key fingerprint: FC72-8ADD-BB6E-D172-CE66-ABBC-6C3F-B64F
+[pocket] Pairing: in the console choose "Add a phone", or run: nsf add-phone
+[pocket] Listening on https://127.0.0.1:27670
+[pocket] Open on your phone or tablet (names on the certificate): https://<hostname>:27670, https://<hostname>.local:27670, https://<LAN-IP>:27670, https://[<ULA-IPv6>]:27670
+[pocket] Phone setup page (plain HTTP, the CA certificate only): http://<LAN-IP>:27671/
+[pocket] Pair another family later without a restart: nsf pocket invite --db /tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.pocket.sqlite
+[pocket] Add a phone with QR codes: nsf add-phone --pocket-db /tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.pocket.sqlite  (or the console's Add a phone)
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in /tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+
+Stopping NeuroSciFi…
+[research] nsf web work: signal 15; finishing the current task
+[research] {
+[research]   "processed": [
+[research]     {
+[research]       "resumed": false,
+[research]       "status": "completed",
+[research]       "task_id": "77c2c60a-8d55-4770-8809-4e16fbe0911a"
+[research]     }
+[research]   ],
+[research]   "stopped_by_signal": true
+[research] }
+--- nsf checkpoint list
+[
+  {
+    "bytes": 108879,
+    "created_at": 1797447189.91189,
+    "id": 1,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/uat/ops/i/spubB/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T185309Z-20.nsfa",
+    "policy": "cold",
+    "sha256": "015784ffcc24ab3d836e497d0b56f172db108ce0bc578739778972c0da48fbaa",
+    "state_version": 20,
+    "status": "valid",
+    "verified_at": null
+  }
+]
+--- files written since S-main start
+61440 .local/share/neuroscifi/individual.webcache.sqlite
+126976 .local/share/neuroscifi/individual.pocket.sqlite
+12288 .local/share/neuroscifi/individual.inference.sqlite
+2293760 .local/share/neuroscifi/individual.sqlite
+108879 .local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T185309Z-20.nsfa
+0 .local/share/neuroscifi/individual.checkpoints/.upgrade.lock
+0 .local/share/neuroscifi/individual.sqlite.resources/model-slot-0.lock
+468 .local/share/neuroscifi/individual.sqlite.resources/internal-state.jsonl

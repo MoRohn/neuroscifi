@@ -1,0 +1,7 @@
+# scripts/bench_learning_cycles.py run --split development
+dev-steady no-loop 0.624 baseline 0.672 (sd 0.066) gain +0.048 (3 of 3) all 0.699 RR 0.866 oracle 0.993
+dev-churn no-loop 0.558 baseline 0.645 (sd 0.102) gain +0.086 (3 of 3) all 0.636 RR 0.777 oracle 0.982
+wall_seconds 65.27197
+# recorded docs/mcs/BASELINE.md:133-134
+| dev-steady (41-43) | 0.624 | 0.672 (sd 0.066) | +0.048 (3 of 3) | 0.699 | 0.866 | 0.993 |
+| dev-churn (41-43) | 0.558 | 0.645 (sd 0.102) | +0.086 (3 of 3) | 0.636 | 0.777 | 0.982 |

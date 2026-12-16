@@ -1,0 +1,8 @@
+[
+ {"say": "hello", "watch": 20, "shot": "nm01-hello"},
+ {"say": "how are you today?", "watch": 20, "shot": "nm02-smalltalk"},
+ {"say": "What is the boiling point of water at the top of Mount Everest?", "watch": 120, "until": "(?i)(answer|source|could not|cannot)", "shot": "nm03-research"},
+ {"say": "My name is Sam and I work as a nurse in Leeds.", "watch": 20, "shot": "nm04-aboutme"},
+ {"say": "sort my downloads by month", "watch": 25, "shot": "nm05-sort"},
+ {"click": "role=button[name=/Menu/]", "wait": 1, "shot": "nm06-menu"}
+]

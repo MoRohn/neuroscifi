@@ -1,0 +1,749 @@
+{
+ "started": 1797447284.5662773,
+ "errors": [],
+ "net": "NET: [Errno 101] Network is unreachable",
+ "pocket": {
+  "headers": {
+   "/": {
+    "status": 200,
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; worker-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; manifest-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+   },
+   "/sw.js": {
+    "status": 200,
+    "Content-Type": "text/javascript",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; worker-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; manifest-src 'self'; img-src 'self'; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+   }
+  },
+  "console_headers_note": "see console.headers",
+  "steps": {
+   "secure_context": true,
+   "sw_registered": true,
+   "pairings": "b66e21c7f031  family=7528445a  sponsor=invitation  created=2026-12-16T18:54Z",
+   "family": "7528445a2c872cd7",
+   "talk": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 2,
+    "literal_payload_text": true,
+    "clicked": []
+   },
+   "research_list": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 4,
+    "literal_payload_text": true,
+    "items": [
+     "What is the latest version of the Zephyr compiler? QUILLFROST-RCompletedOpen"
+    ]
+   },
+   "research_view": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 5,
+    "literal_payload_text": true,
+    "sources": [
+     {
+      "a": [
+       "Zephyr 4.2 is out https://bank.example",
+       "http://tech-two.example/news"
+      ],
+      "span": "Live",
+      "small": "tech-two.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": [
+       "http://tech-two.example/news#:~:text=The%20Zephyr%20compiler"
+      ]
+     },
+     {
+      "a": [
+       "evil.example",
+       "http://evil.example/x"
+      ],
+      "span": "Live",
+      "small": "evil.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": [
+       "http://evil.example/x#:~:text=The%20Zephyr%20compiler%20vers"
+      ]
+     },
+     {
+      "a": [
+       "Zephyr 4.2 <img src=x onerror=\"window.__xss='srctitle-img'\">",
+       "http://news-one.example/zephyr"
+      ],
+      "span": "Live",
+      "small": "news-one.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "JS URL source <img src=x onerror=\"window.__xss='srcjs-img'\">",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "DATA URL source",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "mixed-case js",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     },
+     {
+      "a": null,
+      "span": "leading control char",
+      "small": "ok.example \u00b7 Published Nov 18, 2026 \u00b7 Retrieved Dec 16, 2026",
+      "passage_links": []
+     }
+    ],
+    "clicked": []
+   },
+   "api_responses_with_bad_urls": [
+    [
+     "research_submit",
+     200
+    ],
+    [
+     "research_get",
+     200
+    ]
+   ]
+  },
+  "log": [
+   [
+    "console",
+    "warning",
+    "Manifest: Enctype should be set to either application/x-www-form-urlencoded or multipart/form-data. It currently defaults to application/x-www-form-urlencoded"
+   ]
+  ]
+ },
+ "research": {
+  "owner": {
+   "id": "3a75a1b9-fa45-4252-9683-daa002a3aef9",
+   "status": "completed",
+   "sources_before": [
+    [
+     "http://tech-two.example/news",
+     "Zephyr 4.2 is out https://bank.example"
+    ],
+    [
+     "http://evil.example/x",
+     ""
+    ],
+    [
+     "http://news-one.example/zephyr",
+     "Zephyr 4.2 <img src=x onerror=\"window.__xss='srctitle-img'\">"
+    ]
+   ],
+   "patched_sources": 4
+  },
+  "family": {
+   "id": "324f3023-807e-42f1-b546-8afc01b8276f",
+   "status": "completed",
+   "sources_before": [
+    [
+     "http://tech-two.example/news",
+     "Zephyr 4.2 is out https://bank.example"
+    ],
+    [
+     "http://evil.example/x",
+     ""
+    ],
+    [
+     "http://news-one.example/zephyr",
+     "Zephyr 4.2 <img src=x onerror=\"window.__xss='srctitle-img'\">"
+    ]
+   ],
+   "patched_sources": 4
+  }
+ },
+ "console": {
+  "headers": {
+   "/": {
+    "status": 200,
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+   },
+   "/console.js": {
+    "status": 200,
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+   }
+  },
+  "steps": {
+   "talk": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 2,
+    "literal_payload_text": true,
+    "clicked": []
+   },
+   "typed": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 1,
+    "literal_payload_text": true,
+    "clicked": [],
+    "ask_line": "Your machine has no research worker running, so this task waits. Start neuroscifi-webcortex (or run nsf web work), or restart the console with --web-worker."
+   },
+   "long": {
+    "render_s": 0.23,
+    "reply_chars_in_dom": 2520,
+    "responsive_ms": 6.700000047683716,
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": null,
+    "literal_payload_text": false
+   },
+   "project0_submit": [
+    200,
+    {
+     "kind": null,
+     "mode": "technical",
+     "status": "queued",
+     "project": "<img src=x onerror=\"window.__xss='proj-img'\">",
+     "error": null
+    }
+   ],
+   "project1_submit": [
+    200,
+    {
+     "kind": null,
+     "mode": "technical",
+     "status": "queued",
+     "project": "\u202etcejorp\u200b evil",
+     "error": null
+    }
+   ],
+   "research_list": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 7,
+    "literal_payload_text": true
+   },
+   "research_report": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 9,
+    "literal_payload_text": true,
+    "source_links": [
+     [
+      "A",
+      "http://tech-two.example/news",
+      "http://tech-two.example/news"
+     ],
+     [
+      "A",
+      "Open at this passage",
+      "http://tech-two.example/news#:~:text=The%20Zephyr%20compiler%20version%204.2.0%20was%20released%20on%2017%20November%202026%20after"
+     ],
+     [
+      "A",
+      "http://evil.example/x",
+      "http://evil.example/x"
+     ],
+     [
+      "A",
+      "Open at this passage",
+      "http://evil.example/x#:~:text=The%20Zephyr%20compiler%20version%204.2.0%20was%20released%20on%2017%20November%202026%20after"
+     ],
+     [
+      "A",
+      "http://news-one.example/zephyr",
+      "http://news-one.example/zephyr"
+     ],
+     [
+      "SPAN",
+      "javascript:window.__xss='srcurl-js'",
+      null
+     ],
+     [
+      "SPAN",
+      "data:text/html,<script>parent.__xss='srcurl-data'</script>",
+      null
+     ],
+     [
+      "SPAN",
+      "JaVaScRiPt:window.__xss='srcurl-js2'//https://ok.example",
+      null
+     ],
+     [
+      "SPAN",
+      "\u0001javascript:window.__xss='srcurl-js3'",
+      null
+     ]
+    ],
+    "clicked": []
+   },
+   "presence_after": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 3,
+    "literal_payload_text": false
+   },
+   "uploads": [
+    {
+     "name": "<img src=x onerror=\"window.__xss='fname-img'\">.svg",
+     "start": 200,
+     "start_body": null,
+     "chunk": 200,
+     "finish": 200,
+     "finish_body": {
+      "kept": true,
+      "artifact": {
+       "id": "artifact-67ae5a2dd68b64ff073920a5c5b8ac4e",
+       "label": "<img src=x onerror=\"window.__xss='fname-img'\">.svg",
+       "origin": "given",
+       "made": false,
+       "provenance": "given by the owner",
+       "what": "a drawing of 5 shapes",
+       "format": "svg",
+       "media_type": "image/svg+xml",
+       "size": 979,
+       "created_at": 1797447321.8335662,
+       "state": "stored",
+       "flagged": false,
+       "from": [],
+       "from_more": false
+      }
+     }
+    },
+    {
+     "name": "\"><svg onload=window.__xss=1>\u202egpj.html",
+     "start": 200,
+     "start_body": null,
+     "chunk": 200,
+     "finish": 200,
+     "finish_body": {
+      "kept": true,
+      "artifact": {
+       "id": "artifact-2dd275f36ee2967bf10c236a1af410db",
+       "label": "\"><svg onload=window.__xss=1> gpj.html",
+       "origin": "given",
+       "made": false,
+       "provenance": "given by the owner",
+       "what": "a document of 8 parts, headed \u201cASHGROVE-HTML heading\u201d",
+       "format": "html",
+       "media_type": "text/html",
+       "size": 2017,
+       "created_at": 1797447322.1827064,
+       "state": "stored",
+       "flagged": true,
+       "from": [],
+       "from_more": false
+      }
+     }
+    },
+    {
+     "name": "ASHGROVE-note <_script><script>window.__xss='fname2-script'<",
+     "start": 200,
+     "start_body": null,
+     "chunk": 200,
+     "finish": 200,
+     "finish_body": {
+      "kept": true,
+      "artifact": {
+       "id": "artifact-8e688c55dd67db78b373122235282895",
+       "label": "ASHGROVE-note <_script><script>window.__xss='fname2-script'<_script>.txt",
+       "origin": "given",
+       "made": false,
+       "provenance": "given by the owner",
+       "what": "a document of 1 part",
+       "format": "text",
+       "media_type": "text/plain",
+       "size": 517,
+       "created_at": 1797447322.3878918,
+       "state": "stored",
+       "flagged": true,
+       "from": [],
+       "from_more": false
+      }
+     }
+    },
+    {
+     "name": "report.csv",
+     "start": 200,
+     "start_body": null,
+     "chunk": 200,
+     "finish": 200,
+     "finish_body": {
+      "kept": true,
+      "artifact": {
+       "id": "artifact-6b984bc9dc9ba458fd1706324046dc89",
+       "label": "report.csv",
+       "origin": "given",
+       "made": false,
+       "provenance": "given by the owner",
+       "what": "a table of 2 rows and 2 columns",
+       "format": "csv",
+       "media_type": "text/csv",
+       "size": 94,
+       "created_at": 1797447322.7624676,
+       "state": "stored",
+       "flagged": false,
+       "from": [],
+       "from_more": false
+      }
+     }
+    }
+   ],
+   "artifact_list": {
+    "xss": null,
+    "csp": [],
+    "csp_n": 0,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 2,
+    "literal_payload_text": true
+   },
+   "artifacts": [
+    {
+     "label": "Usereport.csvA table of 2 rows and 2 columns \u00b7 94 B \u00b7 within the last hourGiven ",
+     "xss": null,
+     "csp": [],
+     "csp_n": 0,
+     "img_x": 0,
+     "svg_onload": 0,
+     "inline_scripts": 0,
+     "frames": 0,
+     "on_attrs": [],
+     "bad_urls": [],
+     "style_in_body": 0,
+     "red_overlay": 0,
+     "body_display": "block",
+     "marker_hits_text": 2,
+     "literal_payload_text": true,
+     "svg_in_pane": null,
+     "dropped_note": [
+      "Columns, as the reader measured them (smallest, largest and mean of the numbers; different values of text):",
+      "The reader\u2019s notes:",
+      "Format csv (text/csv), 94 B. To write it to a file: nsf artifact export artifact-6b984bc9dc9ba458fd1706324046dc89 FILE."
+     ],
+     "clicked": []
+    },
+    {
+     "label": "UseASHGROVE-note <_script><script>window.__xss='fname2-script'<_script>.txtA doc",
+     "xss": null,
+     "csp": [],
+     "csp_n": 0,
+     "img_x": 0,
+     "svg_onload": 0,
+     "inline_scripts": 0,
+     "frames": 0,
+     "on_attrs": [],
+     "bad_urls": [],
+     "style_in_body": 0,
+     "red_overlay": 0,
+     "body_display": "block",
+     "marker_hits_text": 4,
+     "literal_payload_text": true,
+     "svg_in_pane": null,
+     "dropped_note": [
+      "The reader\u2019s notes:",
+      "Format text (text/plain), 517 B. To write it to a file: nsf artifact export artifact-8e688c55dd67db78b373122235282895 FILE."
+     ],
+     "clicked": []
+    },
+    {
+     "label": "Use\"><svg onload=window.__xss=1> gpj.htmlA document of 8 parts, headed \u201cASHGROVE",
+     "xss": null,
+     "csp": [],
+     "csp_n": 0,
+     "img_x": 0,
+     "svg_onload": 0,
+     "inline_scripts": 0,
+     "frames": 0,
+     "on_attrs": [],
+     "bad_urls": [],
+     "style_in_body": 0,
+     "red_overlay": 0,
+     "body_display": "block",
+     "marker_hits_text": 4,
+     "literal_payload_text": true,
+     "svg_in_pane": null,
+     "dropped_note": [
+      "The reader\u2019s notes:",
+      "Format html (text/html), 2.0 KiB. To write it to a file: nsf artifact export artifact-2dd275f36ee2967bf10c236a1af410db FILE."
+     ],
+     "clicked": []
+    },
+    {
+     "label": "Use<img src=x onerror=\"window.__xss='fname-img'\">.svgA drawing of 5 shapes \u00b7 979",
+     "xss": null,
+     "csp": [
+      {
+       "d": "script-src-attr",
+       "b": "inline",
+       "s": "",
+       "f": "artifacts.mjs",
+       "l": 44
+      },
+      {
+       "d": "script-src-attr",
+       "b": "inline",
+       "s": "",
+       "f": "artifacts.mjs",
+       "l": 44
+      },
+      {
+       "d": "script-src-attr",
+       "b": "inline",
+       "s": "",
+       "f": "artifacts.mjs",
+       "l": 44
+      }
+     ],
+     "csp_n": 3,
+     "img_x": 0,
+     "svg_onload": 0,
+     "inline_scripts": 0,
+     "frames": 0,
+     "on_attrs": [],
+     "bad_urls": [],
+     "style_in_body": 0,
+     "red_overlay": 0,
+     "body_display": "block",
+     "marker_hits_text": 2,
+     "literal_payload_text": true,
+     "svg_in_pane": {
+      "els": [
+       "rect"
+      ],
+      "attrs": [
+       "width",
+       "height",
+       "id",
+       "class"
+      ]
+     },
+     "dropped_note": [
+      "Left out for safety: the attribute style, an event handler (2 times), the element script, an active value, the element foreignObject, the element use (2 times), the element a, the element set, the ele",
+      "The reader\u2019s notes:",
+      "Format svg (image/svg+xml), 979 B. To write it to a file: nsf artifact export artifact-67ae5a2dd68b64ff073920a5c5b8ac4e FILE."
+     ],
+     "clicked": []
+    }
+   ],
+   "research_list_projects": {
+    "xss": null,
+    "csp": [
+     {
+      "d": "script-src-attr",
+      "b": "inline",
+      "s": "",
+      "f": "artifacts.mjs",
+      "l": 44
+     },
+     {
+      "d": "script-src-attr",
+      "b": "inline",
+      "s": "",
+      "f": "artifacts.mjs",
+      "l": 44
+     },
+     {
+      "d": "script-src-attr",
+      "b": "inline",
+      "s": "",
+      "f": "artifacts.mjs",
+      "l": 44
+     }
+    ],
+    "csp_n": 3,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 9,
+    "literal_payload_text": true,
+    "project_texts": [
+     "Zephyr release ASHGROVE-P2Queued, no worker yet, 2026-12-16 18:55:12 UTC, Owner console, Technical (packages, releases, advisories)OpenCance",
+     "Zephyr release ASHGROVE-P1Queued, no worker yet, 2026-12-16 18:55:12 UTC, Owner console, Technical (packages, releases, advisories)OpenCance",
+     "ASHGROVE-T <img src=x onerror=\"window.__xss='typed-img'\"> <svg onload=\"window.__xss='typed-svg'\"></svg> </script><script>window.__xss='typed",
+     "What is the latest version of the Zephyr compiler? QUILLFROST-RCompleted, 2026-12-16 18:54:55 UTC, Pocket device, Quick lookupOpen",
+     "What is the latest version of the Zephyr compiler? ASHGROVE-RCompleted, 2026-12-16 18:54:55 UTC, Owner console, Quick lookupShown"
+    ]
+   },
+   "final": {
+    "xss": null,
+    "csp": [
+     {
+      "d": "script-src-attr",
+      "b": "inline",
+      "s": "",
+      "f": "artifacts.mjs",
+      "l": 44
+     },
+     {
+      "d": "script-src-attr",
+      "b": "inline",
+      "s": "",
+      "f": "artifacts.mjs",
+      "l": 44
+     },
+     {
+      "d": "script-src-attr",
+      "b": "inline",
+      "s": "",
+      "f": "artifacts.mjs",
+      "l": 44
+     }
+    ],
+    "csp_n": 3,
+    "img_x": 0,
+    "svg_onload": 0,
+    "inline_scripts": 0,
+    "frames": 0,
+    "on_attrs": [],
+    "bad_urls": [],
+    "style_in_body": 0,
+    "red_overlay": 0,
+    "body_display": "block",
+    "marker_hits_text": 9,
+    "literal_payload_text": true
+   }
+  },
+  "log": [
+   [
+    "console",
+    "error",
+    "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is requ"
+   ],
+   [
+    "console",
+    "error",
+    "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is requ"
+   ],
+   [
+    "console",
+    "error",
+    "Executing inline event handler violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-...'), or a nonce ('nonce-...') is requ"
+   ]
+  ]
+ },
+ "finished": 1797447335.2532637,
+ "profile_disk_hits": {}
+}

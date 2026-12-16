@@ -1,0 +1,21 @@
+[console] Console URL (with its one-time session token) written to ~idle/.local/share/neuroscifi/individual.console.url
+[pocket] Machine key fingerprint: D605-E231-308F-9E17-D19A-B1A2-C974-EAA8
+[pocket] Pairing: in the console choose "Add a phone", or run: nsf add-phone
+[pocket] Listening on https://127.0.0.1:27710
+[pocket] Open on your phone or tablet (names on the certificate): https://<hostname>:27710, https://<hostname>.local:27710, https://<LAN-IP>:27710, https://[<ULA-IPv6>]:27710
+[pocket] Phone setup page (plain HTTP, the CA certificate only): http://<LAN-IP>:27711/
+[pocket] Pair another family later without a restart: nsf pocket invite --db ~idle/.local/share/neuroscifi/individual.pocket.sqlite
+[pocket] Add a phone with QR codes: nsf add-phone --pocket-db ~idle/.local/share/neuroscifi/individual.pocket.sqlite  (or the console's Add a phone)
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in ~idle/.local/share/neuroscifi/individual.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+
+Stopping NeuroSciFi…
+[research] nsf web work: signal 15; finishing the current task
+[research] {
+[research]   "processed": [],
+[research]   "stopped_by_signal": true
+[research] }

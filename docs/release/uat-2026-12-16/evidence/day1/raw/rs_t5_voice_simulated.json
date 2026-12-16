@@ -1,0 +1,257 @@
+{
+ "seen": [
+  [
+   0.0,
+   "Your Neuro agent: Present and ready",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Present and ready. Show details / Present and ready /  / Present. Connecting…. /  / Microphone off / Start voice session / Turn microphone on / Mute speech /  / Checking voice services… /  / [settings]"
+  ],
+  [
+   0.6,
+   "Your Neuro agent: Present and ready",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Present and ready. Show details / Present and ready /  / Present. Connecting…. /  / Microphone off / Start voice session / Turn microphone on / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   1.6,
+   "Your Neuro agent: Present and ready",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Present and ready. Show details / Present and ready /  / Present and ready. Ready; nothing is running. Note: questions are waiting for you. /  / Microphone off / Start voice session / Turn microphone on / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   4.1,
+   "Your Neuro agent: Present and ready",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Present and ready. Show details / Present and ready /  / Present and ready. Ready; nothing is running. Note: questions are waiting for you. /  / Microphone off / End voice session / Turn microphone on / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   6.8,
+   "Your Neuro agent: Present and ready",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Present and ready. Show details / Present and ready /  / Present and ready. Ready; nothing is running. Note: questions are waiting for you. /  / Microphone off / End voice session / Turn microphone on / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Before the first capture on this device: when the microphone is on, your Neuro agent sends your speech to the speech recognition on your machine (never to an outside service) and keeps the transcript. Raw audio is not stored unless the owner turns retention on. You can turn the microphone off at any time; capture then stops. /  / Allow microphone / Not now /  / [settings]"
+  ],
+  [
+   9.1,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   10.6,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — hearing you / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   13.3,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   14.0,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   15.0,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   15.5,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   20.1,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   22.7,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — hearing you / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   24.8,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   25.8,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: searching for sources. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / [settings]"
+  ],
+  [
+   26.5,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: searching for sources. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: searching for sources /  / [settings]"
+  ],
+  [
+   27.5,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: reading sources. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: searching for sources /  / [settings]"
+  ],
+  [
+   28.5,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: reading sources. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: reading sources /  / [settings]"
+  ],
+  [
+   30.6,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: reading sources. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: reading sources /  / [settings]"
+  ],
+  [
+   31.6,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: reading sources. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   32.1,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: reasoning, writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   33.2,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: reasoning, writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   33.7,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: predicting. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   34.7,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: predicting. Note: questions are waiting for you. /  / ● Microphone on — hearing you · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   35.3,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: responding, predicting. Note: questions are waiting for you. /  / ● Microphone on — hearing you / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   36.8,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: responding, predicting. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   38.4,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: responding, writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   38.9,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: responding, writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   39.4,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: responding, writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   39.9,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: predicting. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   41.4,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   44.5,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   46.6,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — hearing you / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   49.1,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   50.2,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: waiting. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   51.2,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: waiting. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: reading sources /  / [settings]"
+  ],
+  [
+   51.7,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: reading sources. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: reading sources /  / [settings]"
+  ],
+  [
+   53.3,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: reasoning, writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   54.8,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Responding. Speaking the answer. Also: predicting. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   55.9,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Also: predicting. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   59.0,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: responding, predicting. Note: questions are waiting for you. /  / ● Microphone on — hearing you / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   61.0,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: responding, predicting. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   62.6,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Also: writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   63.1,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: writing a response. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   64.1,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Responding. Speaking the answer. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   68.4,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   71.0,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — hearing you / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   73.0,
+   "Your Neuro agent: Listening",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Listening. Show details / Listening /  / Listening. Listening (microphone on). Note: questions are waiting for you. /  / ● Microphone on — capturing / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: writing the answer /  / [settings]"
+  ],
+  [
+   74.5,
+   "Your Neuro agent: Responding",
+   "Voice /  / Talk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here. /  / Your Neuro agent: Responding. Show details / Responding /  / Listening. Listening (microphone on). Also: searching for sources. Note: questions are waiting for you. /  / ● Microphone on — capturing · Your Neuro agent speaking / End voice session / Turn microphone off / Mute speech /  / Speech recognition: ready · Speech output: ready · PersonaPlex (experimental, never answers questions): disabled. Text works in every mode. /  / Research: searching for sources /  / [settings]"
+  ]
+ ],
+ "errors": [],
+ "buttons": [
+  "Talk"
+ ],
+ "started": 3.4,
+ "mic_on": 6.2,
+ "allow": 8.4,
+ "end": "s since the 1990s, when the Tokyo Stock Exchange (TSE) was the world's largest, with a market capitalization about 1.5 times that of the NYSE, Tokyo is still a leading financial hub, and the TSE remains among the world's top five major stock exchanges. [2]\nCaution: Only one source says this.\n\nJapan Standard Time wikipedia.org\nTokyo wikipedia.org\nBACK IN TIME Tokyo diary.to\nOpen its report\nYou\n04:14:56 PM\nApproximate (speech recognition)\n\nWhat time is it in Tokyo?\n\nCorrect\nYour Neuro agent\n04:14:59 PM\nConversation; nothing was looked up\n\nIt’s 10:15 PM in Tokyo right now.  \nYou’re not planning a call, are you?\n\nYou\n04:15:08 PM\nApproximate (speech recognition)\n\nWhat time is it in Tokyo?\n\nCorrect\nYour Neuro agent\n04:15:11 PM\nTemplate reply (no model involved)\n\nI'm researching that now. I'll tell you what I find. Task: What time is it in Tokyo?\n\nOpen its report\nSearch transcripts\nType instead"
+}

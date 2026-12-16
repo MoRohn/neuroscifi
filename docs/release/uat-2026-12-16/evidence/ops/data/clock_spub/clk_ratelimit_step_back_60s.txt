@@ -1,0 +1,6 @@
+  [clock 0 s] What is the population of Oslo? -> ('completed', None)
+  [clock 0 s] What is the population of Bergen? -> ('completed', None)
+  [clock -60 s] What is the population of Narvik? -> ('failed', 'Nothing could be read: every source tried failed (site1.uat.test: rate_limited, site2.uat.test: rate_limited, site3.uat.test: rate_limited)')
+  [clock -60 s] What is the population of Bodo? -> ('failed', 'Nothing could be read: every source tried failed (site1.uat.test: rate_limited, site2.uat.test: rate_limited, site3.uat.test: rate_limited)')
+  -- restart nsf start (clock still -60 s)
+  [clock -60 s] What is the population of Alta? -> ('completed', None)

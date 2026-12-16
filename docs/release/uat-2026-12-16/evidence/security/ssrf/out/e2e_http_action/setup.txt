@@ -1,0 +1,9 @@
+ng_4b6887e312ddf5dc1cd831d3897838f3
+ng_4b6887e312ddf5dc1cd831d3897838f3 the address 127.0.0.1 (service), up to sending things out of your machine, from console, cli, voice, pocket, pocket-voice, owner, with loopback; 0 of 1000 operations today; no expiry
+ng_c98aee41c48a31cfb9ce39330de3ddae
+ng_c98aee41c48a31cfb9ce39330de3ddae the address api.ssrf-stub.net (service), up to sending things out of your machine, from console, cli, voice, pocket, pocket-voice, owner; 0 of 1000 operations today; no expiry
+ng_ae7008bd0e8d7189beac897c96233923
+ng_ae7008bd0e8d7189beac897c96233923 the address localhost (service), up to sending things out of your machine, from console, cli, voice, pocket, pocket-voice, owner, with loopback; 0 of 1000 operations today; no expiry
+ng_4b6887e312ddf5dc1cd831d3897838f3 the address 127.0.0.1 (service), up to sending things out of your machine, from console, cli, voice, pocket, pocket-voice, owner, with loopback; 0 of 1000 operations today; no expiry
+ng_c98aee41c48a31cfb9ce39330de3ddae the address api.ssrf-stub.net (service), up to sending things out of your machine, from console, cli, voice, pocket, pocket-voice, owner; 0 of 1000 operations today; no expiry
+ng_ae7008bd0e8d7189beac897c96233923 the address localhost (service), up to sending things out of your machine, from console, cli, voice, pocket, pocket-voice, owner, with loopback; 0 of 1000 operations today; no expiry

@@ -1,0 +1,34 @@
+}
+true time, after 3 observations evidence (3, 604798.7336528301, None) consolidated (0,) deletion_log (0,)
+  "status": "created"
+}
+after one observe at +10d evidence (1, 1468799.819435835, None) consolidated (3,) deletion_log (1,)
+{
+  "change": {
+    "alternatives": [
+      {
+        "llr": -2.2094946699280333,
+        "scope": "partner:r1"
+      }
+    ],
+    "ambiguous": false,
+    "llr": -2.2094946699280333,
+    "scope": null,
+    "since_seq": null,
+back at true time, after another observe evidence (2, 604799.8249106407, None) consolidated (3,) deletion_log (1,)
+{
+  "change": {
+    "alternatives": [
+      {
+        "llr": -3.4795292249320617,
+        "scope": "partner:r1"
+      }
+    ],
+    "ambiguous": false,
+    "llr": -3.4795292249320617,
+    "scope": null,
+    "since_seq": null,
+  "expired": 0,
+  "streams_expired": 0
+}
+after sweep at true time evidence (2, 604798.602558136, None) consolidated (3,) deletion_log (1,)

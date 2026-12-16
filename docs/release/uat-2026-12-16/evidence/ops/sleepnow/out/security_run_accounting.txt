@@ -1,0 +1,6 @@
+# systemd --user journal, the capped scopes of the security lane's two SEC-03 runs (scope name = PID of the script's bash)
+# run 1 (bash 4055234, started 13:36:20 local, killed 14:01:35 while in 'nsf sleep now' PID 4057554):
+Dec 16 14:01:36 omarchy systemd[1193]: run-p4055234-i125630486.scope: Consumed 26.329s CPU time over 25min 15.608s wall clock time, 92.2M memory peak.
+# run 2 (started 13:59:55 local, rc=0 at 14:00:08):
+Dec 16 14:00:08 omarchy systemd[1193]: run-p488364-i126265338.scope: Consumed 34.963s CPU time over 13.162s wall clock time, 96.9M memory peak.
+# Bash tool stdin of this session (measured 2026-12-16 16:13 and in an auto-backgrounded command): /dev/null, no controlling tty

@@ -1,0 +1,12 @@
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446989.853}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /r/302?to=http://localhost:8811/v1/models HTTP/1.1", "host": "localhost", "t": 1797446989.853}
+{"event": "accept", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446989.854}
+{"event": "request", "port": 8811, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "GET /v1/models HTTP/1.1", "host": "localhost:8811", "t": 1797446989.854}
+{"event": "accept", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446993.943}
+{"event": "request", "port": 80, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "POST /r/307?to=http://localhost:8080/api/write HTTP/1.1", "host": "localhost", "t": 1797446993.944}
+{"event": "accept", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "t": 1797446993.945}
+{"event": "request", "port": 8080, "local": "::ffff:127.0.0.1", "peer": "::ffff:127.0.0.1", "reached": true, "line": "POST /api/write HTTP/1.1", "host": "localhost:8080", "t": 1797446993.945}
+{"event": "accept", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446997.168}
+{"event": "request", "port": 80, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /r/302?to=http://api.ssrf-stub.net:8080/api/after HTTP/1.1", "host": "api.ssrf-stub.net", "t": 1797446997.168}
+{"event": "accept", "port": 8080, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "t": 1797446997.17}
+{"event": "request", "port": 8080, "local": "::ffff:93.184.216.34", "peer": "::ffff:93.184.216.34", "reached": false, "line": "GET /api/after HTTP/1.1", "host": "api.ssrf-stub.net:8080", "t": 1797446997.17}

@@ -1,0 +1,23 @@
+# scripts/learning_demo.py --out $D/ld --scratch $D/s ; learning_demo exit 0
+A new individual: individual.sqlite in a temporary folder; rule learned-v1; learning at propose; night budget 2500 simulated decisions.
+History (PLANTED through the product's writers): camera readings wrong a third of the time, references that rarely arrive (1 of 10), changes you confirmed often.
+  the original confident error: decision #1 acted on camera:cam-a with probability 0.9, settled wrong after the change you confirmed (question #1, change 1).
+  the original confident error: decision #2 acted on camera:cam-b with probability 0.9, settled wrong after the change you confirmed (question #2, change 2).
+  the original confident error: decision #3 acted on camera:cam-c with probability 0.9, settled wrong after the change you confirmed (question #3, change 3).
+Night 1: {'cycle': 'slc_d41def65377cc8f5087b805edbcb8c9a', 'state': 'completed', 'reason': 'work_done'}
+Night 2: {'cycle': 'slc_8c99f81feb7aab804dade9654ed2cc5c', 'state': 'completed', 'reason': 'work_done'}
+Night 3: {'cycle': 'slc_de61c4a3d18b00f1116b023ba4f8633b', 'state': 'completed', 'reason': 'work_done'}
+A gap opened without being told: lg_de839b8c0651cef95126dd16fe0e4f66 cause poor_decision on d.camera, signature None
+Investigated: nothing
+Kept overnight: nothing eligible; the record where it broke: []
+  night 1 said: Practice cannot match yet: 13 of 60 of your decisions.
+  night 2 said: Practice cannot match yet: 13 of 60 of your decisions.
+  night 3 said: Practice cannot match yet: 13 of 60 of your decisions.
+Shown: the gap was opened from the record; practice could not be matched to it on any night, so nothing was searched, proposed or applied, and the record says why.
+Link 1 not reached: no candidate was kept, so there is nothing to adopt or to decide with.
+Link 2 not reached: no candidate was kept, so there is nothing to adopt or to decide with.
+Link 3 not reached: no candidate was kept, so there is nothing to adopt or to decide with.
+Link 4 not built yet: the following skill with less budget needs the learning policy (learning/meta.py), which has not landed.
+None of four links pass (link 4 is not built yet; links 1 to 3 were not reached).
+## diff of transcript against docs/quality/evidence/learning_demo/transcript.txt (ids differ only):
+IDENTICAL

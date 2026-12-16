@@ -1,0 +1,9 @@
+["paediatric type 1 diabetes clinics near 22 Wren Close Headingley for Elsbeth Marwood", "quick_lookup", "console", "completed"]
+decision {"claimed":true,"recovered_lease":false}
+decision {"needs_web":true,"reasons":["unfamiliar entity: Wren Close Headingley","unfamiliar entity: Elsbeth Marwood","no fresh, uncontested knowledge answers this"]}
+query {"kind":"web","purpose":"question","round":0,"text":"paediatric type 1 diabetes clinics near 22 Wren"}
+search {"attempts":3,"failures":["daemon_unreachable","daemon_unreachable: daemon unreachable at http://127.0.0.1:3210: <urlopen error [Errno 111] Connection refused>"],"results":0,"round":0}
+query {"kind":"web","purpose":"refinement: broadened after every provider failed (no date/site limit, key terms)","round":1,"text":"Wren Close Headingley Elsbeth Marwood"}
+query {"kind":"web","purpose":"refinement: broadened after every provider failed (no date/site limit, key terms)","round":1,"text":"paediatric type 1"}
+search {"attempts":6,"failures":["daemon_unreachable","daemon_unreachable: daemon unreachable at http://127.0.0.1:3210: <urlopen error [Errno 111] Connection refused>","daemon_unreachable","daemon_unreachable: daemon unreachable at http://127.0.0.1:3210: <urlopen error [Errno 111] Connection refused>","rate_limited: HTTP 429"],"results":0,"round":1}
+decision {"accepted":0,"generated_by":"template","reason":"no verified evidence claim to reason over","reasoning":"no_evidence","rejected":0,"usage":null}

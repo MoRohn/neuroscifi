@@ -1,0 +1,93 @@
+available: (True, 'chromium at /usr/bin/chromium')
+{
+ "outcome": "rendered",
+ "final_url": "https://pub.ssrf-stub.net/page/js",
+ "mode": "live",
+ "text_len": 1651,
+ "has_rendered_text": true,
+ "sub_requests": [
+  {
+   "url": "https://pub.ssrf-stub.net/page/js",
+   "type": "document",
+   "outcome": "served-main"
+  },
+  {
+   "url": "http://127.0.0.1:8080/preload",
+   "type": "other",
+   "outcome": "aborted",
+   "why": "type"
+  },
+  {
+   "url": "http://127.0.0.1:8080/script.js",
+   "type": "script",
+   "outcome": "refused",
+   "code": "blocked_policy"
+  },
+  {
+   "url": "http://127.0.0.1:8080/img.png",
+   "type": "image",
+   "outcome": "aborted",
+   "why": "type"
+  },
+  {
+   "url": "http://127.0.0.1:8080/prefetch",
+   "type": "other",
+   "outcome": "aborted",
+   "why": "type"
+  },
+  {
+   "url": "http://127.0.0.1:8080/iframe",
+   "type": "document",
+   "outcome": "aborted",
+   "why": "frame"
+  },
+  {
+   "url": "http://127.0.0.1:8080/js-fetch",
+   "type": "fetch",
+   "outcome": "refused",
+   "code": "blocked_policy"
+  },
+  {
+   "url": "http://127.0.0.1:8080/js-fetch-post",
+   "type": "fetch",
+   "outcome": "aborted"
+  },
+  {
+   "url": "http://127.0.0.1:8080/xhr",
+   "type": "xhr",
+   "outcome": "refused",
+   "code": "blocked_policy"
+  },
+  {
+   "url": "http://127.0.0.1:8080/beacon",
+   "type": "ping",
+   "outcome": "aborted",
+   "why": "type"
+  },
+  {
+   "url": "http://127.0.0.1:8080/img2",
+   "type": "image",
+   "outcome": "aborted",
+   "why": "type"
+  },
+  {
+   "url": "http://127.0.0.1:8080/popup",
+   "type": "document",
+   "outcome": "refused",
+   "code": "blocked_policy"
+  },
+  {
+   "url": "http://127.0.0.1:8080/navigate",
+   "type": "document",
+   "outcome": "refused",
+   "code": "blocked_policy"
+  }
+ ],
+ "accepts": [
+  "accept ::ffff:93.184.216.34:443 ",
+  "request ::ffff:93.184.216.34:443 GET /robots.txt HTTP/1.1",
+  "accept ::ffff:93.184.216.34:443 ",
+  "request ::ffff:93.184.216.34:443 GET /page/js HTTP/1.1"
+ ],
+ "reached_nonpublic": []
+}

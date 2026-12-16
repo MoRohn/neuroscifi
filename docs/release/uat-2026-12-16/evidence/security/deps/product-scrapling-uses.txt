@@ -1,0 +1,40 @@
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/cognition/cycles.py:73:                 "selective_answering": False, "verification_escalation": False, "adaptive_depth": False,
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/cognition/cycles.py:213:# path's half released to the other when it has nothing admitted), and the adaptive share from each path's observed
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/cognition/integrated.py:84:            "verification_escalation": False, "adaptive_depth": False, "salience_attention": False,
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/learning/metrics.py:136:LEARNED_ARMS = ("learned", "generic_practice", "simple_replay", "adaptive_consolidation", "after_restart",
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:24:METHODS = ("raw", "deflate", "zstd", "xz", "delta16-zstd", "adaptive", "delta16-adaptive")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:27:TRIAL = COLD + ("adaptive", "delta16-adaptive")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:57:def adaptive(source, size=None):
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:115:    if method.endswith("adaptive"):
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:116:        return adaptive(data)
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:137:    elif method.endswith("adaptive"):
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/archive.py:138:        raw = adaptive(data, size)
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/client.py:281:                listed = self.get("/v1/models").json().get("data")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/cross.py:72:            listed = reply.json().get("data")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/memory.py:19:        return reply.json()
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/model.py:57:        return reply.json()
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/render.py:102:        prompt = reply.json().get("prompt")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/render.py:111:        return reply.json().get("tokens")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/render.py:129:            tokens = reply.json().get("tokens")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/search.py:16:        return reply.json()
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/stack/contract/voice.py:37:        return reply.json()
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/bench/__init__.py:54:            "packages": {n: _version(n) for n in ("neuroscifi", "scrapling", "trafilatura", "lxml", "pypdf",
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/bench/offline.py:4:limits, budgets, cache, ETag revalidation), extraction (scrapling / trafilatura), quarantine, claims, synthesis,
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/bench/offline.py:756:        engines = ("scrapling", "trafilatura", "auto")
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/bench/offline.py:778:        wins = Counter("trafilatura" if r["trafilatura"]["f1"] > r["scrapling"]["f1"] else
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/bench/offline.py:779:                       "scrapling" if r["scrapling"]["f1"] > r["trafilatura"]["f1"] else "tie" for r in rows)
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/config.py:234:    # weakest statement when the task's own budget still allows it. adaptive_depth: stop reading once the last
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/config.py:241:    adaptive_depth: bool = False
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/crawl.py:22:from scrapling.parser import Selector
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/extract.py:4:- HTML is parsed with `scrapling.parser.Selector(..., huge_tree=False)` (bounded tree size, no network, no scripts);
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/extract.py:65:from scrapling.parser import Selector
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/extract.py:721:    root = sel._root            # lxml tree behind scrapling's Selector (pinned scrapling==0.5.1)
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/extract.py:739:    used_engine = "scrapling"
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/foresee.py:6:(orchestrator._Run.page_claims / scored, the pipeline adaptive_depth reads while reading). It runs only when the
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/monitoring.py:45:(WebConfig.adaptive_depth uses the same count while reading to stop early, off by default).
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/orchestrator.py:112:DEPTH_MIN_PAGES = 4           # ADR-054 adaptive_depth: never stop before this many pages were read
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/orchestrator.py:912:        self.depth_stopped = self.escalated = None      # ADR-054: adaptive_depth / verification_escalation outcomes
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/orchestrator.py:1875:                if self.cfg.adaptive_depth and self.depth_stop(doc):
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/orchestrator.py:2209:        """adaptive_depth: after a page is read, count the statements that have MIN_GROUPS independent sources and
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/orchestrator.py:2224:        self.event("decision", {"adaptive_depth": f"stopped reading after {len(history)} pages: the last "
+/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/webcortex/state.py:126:                "verification_escalation", "adaptive_depth", "pocket_recent", "salience_attention",

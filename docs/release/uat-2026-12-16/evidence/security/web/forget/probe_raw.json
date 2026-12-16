@@ -1,0 +1,1236 @@
+{
+ "words": {
+  "voice_asr": "Plumtrexvoiceasrfe7efc",
+  "voice_typed": "Plumtrexvoicetypedfe7efc",
+  "know_research": "Plumtrexknowresfe7efc",
+  "know_assert": "Plumtrexknowassertfe7efc",
+  "proj_console": "Plumtrexprojconfe7efc",
+  "proj_pocket": "Plumtrexprojpocfe7efc"
+ },
+ "steps": [
+  {
+   "step": "voice_told",
+   "session": "5bc0d1210c55161a4715ad9f",
+   "start": 200,
+   "consent": 200,
+   "capture": [
+    200,
+    {
+     "granted": true,
+     "expires_in": 20.0,
+     "handed_off_from": null
+    }
+   ],
+   "audio": [
+    200,
+    {
+     "status": "final",
+     "text": "my neighbour Plumtrexvoiceasrfe7efc borrowed my ladder and never gave it back",
+     "asr_ms": 22.2
+    }
+   ],
+   "text": [
+    200,
+    {
+     "status": "final",
+     "segment": 3
+    }
+   ],
+   "event_types": [
+    "transcript",
+    "reply",
+    "transcript",
+    "reply"
+   ],
+   "rows_holding": {
+    "voice_asr": {
+     "ind:voice_segments": 2,
+     "ind:voice_audio": 1,
+     "ind:dialogue_turns": 1
+    },
+    "voice_typed": {
+     "ind:voice_segments": 2,
+     "ind:dialogue_turns": 1
+    }
+   }
+  },
+  {
+   "step": "knowledge_told",
+   "task": "b5444194-788b-416a-9058-29ccb8430496",
+   "task_status": "completed",
+   "knowledge_ids": [
+    1
+   ],
+   "knowledge_status": [
+    "provisional"
+   ],
+   "review": [
+    200,
+    {
+     "id": 1,
+     "previous_status": "provisional",
+     "status": "accepted",
+     "pending_closed": [
+      1
+     ],
+     "decisions_revised": [],
+     "state_version": 10
+    }
+   ],
+   "assert_rc": 0,
+   "assert_out": {
+    "id": 2,
+    "project": null,
+    "provenance": "user_asserted",
+    "state_version": 11,
+    "status": "accepted",
+    "superseded": null
+   },
+   "rows_holding": {
+    "know_research": {
+     "ind:pending": 1,
+     "ind:web_events": 4,
+     "ind:web_sources": 3,
+     "ind:web_claims": 5,
+     "ind:web_entities": 1,
+     "ind:web_feedback": 1,
+     "ind:web_predictions": 1,
+     "ind:web_claim_links": 2,
+     "ind:web_tasks": 1,
+     "ind:web_knowledge": 1
+    },
+    "voice_asr": {
+     "ind:voice_segments": 2,
+     "ind:voice_audio": 1,
+     "ind:dialogue_turns": 1
+    },
+    "voice_typed": {
+     "ind:voice_segments": 2,
+     "ind:dialogue_turns": 1
+    },
+    "know_assert": {
+     "ind:web_knowledge": 1
+    }
+   }
+  },
+  {
+   "step": "projects_told",
+   "console": [
+    200,
+    {
+     "id": "c50b1057-5eb3-4b5b-8397-670b7c43bcdc",
+     "objective": "what is the boiling point of water on a high mountain",
+     "mode": "quick_lookup",
+     "status": "queued",
+     "stage": null,
+     "origin": "console",
+     "family": null,
+     "parent_id": null,
+     "budget": {
+      "max_browser_sessions": 1,
+      "max_bytes": 20000000,
+      "max_concurrency": 4,
+      "max_context_tokens": 2000,
+      "max_depth": 0,
+      "max_pages": 3,
+      "max_queries": 3,
+      "max_render_requests": 100,
+      "max_requests": 20,
+      "max_seconds": 45
+     },
+     "usage": {
+      "browser_sessions": 0,
+      "bytes": 0,
+      "pages": 0,
+      "queries": 0,
+      "render_requests": 0,
+      "requests": 0,
+      "seconds": 0.0,
+      "tokens": 0
+     },
+     "result": null,
+     "error": null,
+     "executed_on": null,
+     "created_at": 1797446992.8972006,
+     "updated_at": 1797446992.8972006,
+     "started_at": null,
+     "finished_at": null,
+     "cancel_requested": false,
+     "stages_done": [],
+     "proposed": false,
+     "origin_label": "Owner console",
+     "worker_alive": null,
+     "project": "plumtrexprojconfe7efc",
+     "progress": [
+      {
+       "kind": "submitted",
+       "stage": null,
+       "at": 1797446992.8972006
+      }
+     ],
+     "choice": {
+      "because": "short",
+      "because_words": "a short answer should do",
+      "by": "rules",
+      "fallback": "unusable",
+      "fallback_words": "its answer was not usable",
+      "mode": "quick_lookup",
+      "rules_mode": "quick_lookup"
+     },
+     "active_project": "plumtrexprojconfe7efc"
+    }
+   ],
+   "pair": 201,
+   "pocket": [
+    201,
+    {
+     "id": "e6d5607a-b145-4582-8ce0-fad31a0a45fb"
+    }
+   ],
+   "rows_holding": {
+    "know_research": {
+     "ind:pending": 1,
+     "ind:web_events": 4,
+     "ind:web_sources": 3,
+     "ind:web_claims": 5,
+     "ind:web_entities": 1,
+     "ind:web_feedback": 1,
+     "ind:web_predictions": 1,
+     "ind:web_claim_links": 2,
+     "ind:web_tasks": 1,
+     "ind:web_knowledge": 1
+    },
+    "voice_asr": {
+     "ind:voice_segments": 2,
+     "ind:voice_audio": 1,
+     "ind:dialogue_turns": 1
+    },
+    "voice_typed": {
+     "ind:voice_segments": 2,
+     "ind:dialogue_turns": 1
+    },
+    "know_assert": {
+     "ind:web_knowledge": 1
+    },
+    "proj_console": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    },
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "checkpoint_created",
+   "rc": 0,
+   "checkpoint": {
+    "bytes": 116769,
+    "created_at": 1797446996.7937331,
+    "holds": {
+     "artifact_bytes": 0,
+     "artifacts": 0,
+     "capture_bytes": 0,
+     "captures": 0,
+     "database_bytes": 2248704
+    },
+    "id": 1,
+    "max_evidence_seq": 0,
+    "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+    "policy": "cold",
+    "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. It holds what your Neuro agent captured while acting (pages, screens, command output and tool replies) and the full bytes of kept files, so keep it as private as your machine. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+    "sha256": "8cfca44ec8c24c7942fb68a1a9652fcf5f29f2de83965e394548a50fce1560e4",
+    "state_version": 17,
+    "status": "valid",
+    "verified_at": null
+   },
+   "archives": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "voice_asr": {
+       "x/baseline-cp1.unpacked": 6
+      },
+      "voice_typed": {
+       "x/baseline-cp1.unpacked": 5
+      },
+      "know_research": {
+       "x/baseline-cp1.unpacked": 81
+      },
+      "know_assert": {
+       "x/baseline-cp1.unpacked": 4
+      },
+      "proj_console": {
+       "x/baseline-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/baseline-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "voice_asr": {
+       "x/baseline-cp1.restore/neuro.sqlite": 6
+      },
+      "voice_typed": {
+       "x/baseline-cp1.restore/neuro.sqlite": 5
+      },
+      "know_research": {
+       "x/baseline-cp1.restore/neuro.sqlite": 81
+      },
+      "know_assert": {
+       "x/baseline-cp1.restore/neuro.sqlite": 4
+      },
+      "proj_console": {
+       "x/baseline-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/baseline-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "know_research": {
+     "ind/neuro.webcache.sqlite": 10,
+     "ind/neuro.sqlite-wal": 442
+    },
+    "voice_asr": {
+     "ind/neuro.sqlite-wal": 15
+    },
+    "voice_typed": {
+     "ind/neuro.sqlite-wal": 6
+    },
+    "know_assert": {
+     "ind/neuro.sqlite-wal": 4
+    },
+    "proj_console": {
+     "ind/neuro.sqlite-wal": 8
+    },
+    "proj_pocket": {
+     "ind/neuro.sqlite-wal": 4
+    }
+   },
+   "rows_holding": {
+    "know_research": {
+     "ind:pending": 1,
+     "ind:web_events": 4,
+     "ind:web_sources": 3,
+     "ind:web_claims": 5,
+     "ind:web_entities": 1,
+     "ind:web_feedback": 1,
+     "ind:web_predictions": 1,
+     "ind:web_claim_links": 2,
+     "ind:web_tasks": 1,
+     "ind:web_knowledge": 1
+    },
+    "voice_asr": {
+     "ind:voice_segments": 2,
+     "ind:voice_audio": 1,
+     "ind:dialogue_turns": 1
+    },
+    "voice_typed": {
+     "ind:voice_segments": 2,
+     "ind:dialogue_turns": 1
+    },
+    "know_assert": {
+     "ind:web_knowledge": 1
+    },
+    "proj_console": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    },
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "voice",
+   "forget": [
+    200,
+    {
+     "status": "final",
+     "text": "forget this conversation",
+     "asr_ms": 11.0
+    }
+   ],
+   "confirm": [
+    200,
+    {
+     "status": "final",
+     "text": "confirm",
+     "asr_ms": 2.4
+    }
+   ],
+   "events": [
+    [
+     "transcript",
+     "forget this conversation",
+     null
+    ],
+    [
+     "reply",
+     "Delete this conversation's transcript? (Say 'confirm' or press Confirm within 60 seconds.)",
+     null
+    ],
+    [
+     "transcript",
+     "confirm",
+     null
+    ],
+    [
+     "reply",
+     "Transcript of this voice session deleted.",
+     null
+    ],
+    [
+     "forgotten",
+     null,
+     "9abccb87f78634b1ba6359d8"
+    ]
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "know_research": {
+       "x/voice-cp1.unpacked": 81
+      },
+      "know_assert": {
+       "x/voice-cp1.unpacked": 4
+      },
+      "proj_console": {
+       "x/voice-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/voice-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "know_research": {
+       "x/voice-cp1.restore/neuro.sqlite": 81
+      },
+      "know_assert": {
+       "x/voice-cp1.restore/neuro.sqlite": 4
+      },
+      "proj_console": {
+       "x/voice-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/voice-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "know_research": {
+     "ind/neuro.webcache.sqlite": 10,
+     "ind/neuro.sqlite": 81
+    },
+    "know_assert": {
+     "ind/neuro.sqlite": 4
+    },
+    "proj_console": {
+     "ind/neuro.sqlite": 3
+    },
+    "proj_pocket": {
+     "ind/neuro.sqlite": 3
+    }
+   },
+   "rows_holding": {
+    "know_research": {
+     "ind:pending": 1,
+     "ind:web_events": 4,
+     "ind:web_sources": 3,
+     "ind:web_claims": 5,
+     "ind:web_entities": 1,
+     "ind:web_feedback": 1,
+     "ind:web_predictions": 1,
+     "ind:web_claim_links": 2,
+     "ind:web_tasks": 1,
+     "ind:web_knowledge": 1
+    },
+    "know_assert": {
+     "ind:web_knowledge": 1
+    },
+    "proj_console": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    },
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "knowledge_research",
+   "forget": [
+    200,
+    {
+     "status": "forgotten",
+     "effects": {
+      "knowledge_deleted": [
+       1
+      ],
+      "versions_restored": [],
+      "versions_relinked": [],
+      "pending_closed": [
+       1
+      ],
+      "refresh_tasks_forgotten": [],
+      "premises": {
+       "premises_removed": 3,
+       "rechecks_removed": 0,
+       "marked": 0,
+       "details_removed": 0,
+       "rechecks_closed": 0,
+       "task_premises_removed": 1,
+       "reflection_lines_removed": 0
+      },
+      "checkpoints_stale": [
+       1
+      ],
+      "state_version": 21,
+      "wal_checkpoint": "ok"
+     },
+     "next_steps": [
+      "1 checkpoint archive(s) still hold the forgotten data and are now marked stale: rebuild them with `nsf checkpoint rebuild` (console: Checkpoints, Rebuild stale archives)"
+     ],
+     "public_cache": {
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.webcache.sqlite",
+      "exists": true,
+      "entries_removed": 0
+     },
+     "inference_ledger": {
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.inference.sqlite",
+      "calls_unlinked": 0
+     },
+     "remains": {
+      "tasks": [
+       "b5444194-788b-416a-9058-29ccb8430496"
+      ],
+      "says": "The report of research task b5444194-788b-416a-9058-29ccb8430496 still holds text the forgotten item was found in or quoted; `nsf forget research b5444194-788b-416a-9058-29ccb8430496` removes that task with its report."
+     }
+    }
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "stale",
+     "unpack_rc": 0,
+     "in_archive": {
+      "know_research": {
+       "x/knowledge_research-cp1.unpacked": 81
+      },
+      "know_assert": {
+       "x/knowledge_research-cp1.unpacked": 4
+      },
+      "proj_console": {
+       "x/knowledge_research-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_research-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "know_research": {
+       "x/knowledge_research-cp1.restore/neuro.sqlite": 65
+      },
+      "know_assert": {
+       "x/knowledge_research-cp1.restore/neuro.sqlite": 4
+      },
+      "proj_console": {
+       "x/knowledge_research-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_research-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "know_research": {
+     "ind/neuro.webcache.sqlite": 10,
+     "ind/neuro.sqlite": 65
+    },
+    "know_assert": {
+     "ind/neuro.sqlite": 4
+    },
+    "proj_console": {
+     "ind/neuro.sqlite": 3
+    },
+    "proj_pocket": {
+     "ind/neuro.sqlite": 3
+    }
+   },
+   "manual_rewrite": {
+    "rc": 0,
+    "reply": {
+     "not_rewritten": [],
+     "rewritten": [
+      {
+       "bytes": 104925,
+       "id": 1,
+       "new_sha256": "32bac4bc1eb7cf9faf584f9f9d74ed90057e5b864b6636dee4270b0fb637b456",
+       "old_bytes": 106535,
+       "old_sha256": "caa925e9f284521ab7bb727ff008bc93f491cffc44ee6543e1b1ef32bb5770e0",
+       "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+       "removed": {
+        "consolidated_removed": 0,
+        "datasets_blanked": 0,
+        "derived_rows_scrubbed": 0,
+        "epoch_rows_removed": 0,
+        "evidence_consolidated": 0,
+        "evidence_removed": 0,
+        "graph_effects_removed": 0,
+        "graphs_invalidated": [],
+        "imagined_removed": 0,
+        "node_revocations_applied": 0,
+        "scope_changes_removed": 0,
+        "settings_carried": {},
+        "settings_warnings": [],
+        "streams_removed": 0,
+        "tombstones_applied": 0,
+        "voice_audio_removed": 0,
+        "voice_sessions_removed": 0,
+        "web_forgotten_applied": 2,
+        "web_removed": {
+         "knowledge": 1,
+         "sources": 0,
+         "tasks": 0
+        }
+       },
+       "seconds": 0.25
+      }
+     ]
+    }
+   },
+   "archives_after_manual_rewrite": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "know_research": {
+       "x/knowledge_research-rw-cp1.unpacked": 65
+      },
+      "know_assert": {
+       "x/knowledge_research-rw-cp1.unpacked": 4
+      },
+      "proj_console": {
+       "x/knowledge_research-rw-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_research-rw-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "know_research": {
+       "x/knowledge_research-rw-cp1.restore/neuro.sqlite": 65
+      },
+      "know_assert": {
+       "x/knowledge_research-rw-cp1.restore/neuro.sqlite": 4
+      },
+      "proj_console": {
+       "x/knowledge_research-rw-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_research-rw-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "rows_holding": {
+    "know_research": {
+     "ind:web_events": 4,
+     "ind:web_sources": 3,
+     "ind:web_claims": 5,
+     "ind:web_claim_links": 2,
+     "ind:web_tasks": 1
+    },
+    "know_assert": {
+     "ind:web_knowledge": 1
+    },
+    "proj_console": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    },
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "research_task",
+   "discard": [
+    409,
+    {
+     "error": "only a research that stopped before it finished can be discarded; this one is finished"
+    }
+   ],
+   "cli": [
+    0,
+    {
+     "checkpoints_rewritten": [
+      {
+       "bytes": 98240,
+       "id": 1,
+       "old_bytes": 104925,
+       "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+       "seconds": 0.18
+      }
+     ],
+     "checkpoints_stale": [],
+     "effects": {
+      "cache": {
+       "sha256": [
+        "3c06148225658bedfaa9c4856fbb511c6ba9e6730dd0f4fc3b2cc24f73a1ed5e",
+        "67889fd5e26dd9f5f02083cdec449713d0838325ecd9aed0cadfca4213d719cf",
+        "ac23a6dc87188d77aae5c6be8d5f216509b6934d0b6bdaee037789e2e0a9ec4c"
+       ],
+       "urls": [
+        "http://blog-three.example/r",
+        "http://news-one.example/c",
+        "http://tech-two.example/n/c42"
+       ]
+      },
+      "checkpoints_stale": [
+       1
+      ],
+      "claims_removed": 5,
+      "deleted": {
+       "web_claim_links": 9,
+       "web_claims": 5,
+       "web_events": 27,
+       "web_feedback": 0,
+       "web_mentions": 0,
+       "web_sources": 3
+      },
+      "knowledge_deleted": [],
+      "knowledge_stale": [],
+      "pending_closed": [],
+      "premises": {
+       "details_removed": 2,
+       "marked": 0,
+       "premises_removed": 2,
+       "rechecks_closed": 0,
+       "rechecks_removed": 0,
+       "reflection_lines_removed": 0,
+       "task_premises_removed": 0
+      },
+      "questions_redacted": [],
+      "state_version": 23,
+      "transcript_lines_removed": 0,
+      "versions_relinked": [],
+      "versions_restored": [],
+      "wal_checkpoint": "ok"
+     },
+     "inference_ledger": {
+      "calls_unlinked": 1,
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.inference.sqlite"
+     },
+     "public_cache": {
+      "entries_removed": 3,
+      "exists": true,
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.webcache.sqlite"
+     },
+     "status": "forgotten"
+    }
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "know_assert": {
+       "x/research_task-cp1.unpacked": 4
+      },
+      "proj_console": {
+       "x/research_task-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/research_task-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "know_assert": {
+       "x/research_task-cp1.restore/neuro.sqlite": 4
+      },
+      "proj_console": {
+       "x/research_task-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/research_task-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "know_assert": {
+     "ind/neuro.sqlite": 4
+    },
+    "proj_console": {
+     "ind/neuro.sqlite": 3
+    },
+    "proj_pocket": {
+     "ind/neuro.sqlite": 3
+    }
+   },
+   "rows_holding": {
+    "know_assert": {
+     "ind:web_knowledge": 1
+    },
+    "proj_console": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    },
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "knowledge_assertion",
+   "listed_on_console": true,
+   "forget": [
+    200,
+    {
+     "status": "forgotten",
+     "effects": {
+      "knowledge_deleted": [
+       2
+      ],
+      "versions_restored": [],
+      "versions_relinked": [],
+      "pending_closed": [],
+      "refresh_tasks_forgotten": [],
+      "checkpoints_stale": [
+       1
+      ],
+      "state_version": 25,
+      "wal_checkpoint": "ok"
+     },
+     "next_steps": [
+      "1 checkpoint archive(s) still hold the forgotten data and are now marked stale: rebuild them with `nsf checkpoint rebuild` (console: Checkpoints, Rebuild stale archives)"
+     ],
+     "public_cache": {
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.webcache.sqlite",
+      "exists": true,
+      "entries_removed": 0
+     },
+     "inference_ledger": {
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.inference.sqlite",
+      "calls_unlinked": 0
+     }
+    }
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "stale",
+     "unpack_rc": 0,
+     "in_archive": {
+      "know_assert": {
+       "x/knowledge_assertion-cp1.unpacked": 4
+      },
+      "proj_console": {
+       "x/knowledge_assertion-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_assertion-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "proj_console": {
+       "x/knowledge_assertion-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_assertion-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "proj_console": {
+     "ind/neuro.sqlite": 3
+    },
+    "proj_pocket": {
+     "ind/neuro.sqlite": 3
+    }
+   },
+   "manual_rewrite": {
+    "rc": 0,
+    "reply": {
+     "not_rewritten": [],
+     "rewritten": [
+      {
+       "bytes": 97922,
+       "id": 1,
+       "new_sha256": "adfd62523e936fb8877dd0a7bb1200e77c3c9c9899eb04ca1cca3595e88d5f25",
+       "old_bytes": 98240,
+       "old_sha256": "edf4ebc680df46c75e40efbe59636883d55cae0678a2a87a73cd931748b7ae67",
+       "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+       "removed": {
+        "consolidated_removed": 0,
+        "datasets_blanked": 0,
+        "derived_rows_scrubbed": 0,
+        "epoch_rows_removed": 0,
+        "evidence_consolidated": 0,
+        "evidence_removed": 0,
+        "graph_effects_removed": 0,
+        "graphs_invalidated": [],
+        "imagined_removed": 0,
+        "node_revocations_applied": 0,
+        "scope_changes_removed": 0,
+        "settings_carried": {},
+        "settings_warnings": [],
+        "streams_removed": 0,
+        "tombstones_applied": 0,
+        "voice_audio_removed": 0,
+        "voice_sessions_removed": 0,
+        "web_forgotten_applied": 4,
+        "web_removed": {
+         "knowledge": 1,
+         "sources": 0,
+         "tasks": 0
+        }
+       },
+       "seconds": 0.23
+      }
+     ]
+    }
+   },
+   "archives_after_manual_rewrite": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "proj_console": {
+       "x/knowledge_assertion-rw-cp1.unpacked": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_assertion-rw-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "proj_console": {
+       "x/knowledge_assertion-rw-cp1.restore/neuro.sqlite": 3
+      },
+      "proj_pocket": {
+       "x/knowledge_assertion-rw-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "rows_holding": {
+    "proj_console": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    },
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "project_console",
+   "task_status": "completed",
+   "discard": [
+    409,
+    {
+     "error": "only a research that stopped before it finished can be discarded; this one is finished"
+    }
+   ],
+   "cli": [
+    0,
+    {
+     "checkpoints_rewritten": [
+      {
+       "bytes": 96213,
+       "id": 1,
+       "old_bytes": 97922,
+       "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+       "seconds": 0.17
+      }
+     ],
+     "checkpoints_stale": [],
+     "effects": {
+      "cache": {
+       "sha256": [],
+       "urls": []
+      },
+      "checkpoints_stale": [
+       1
+      ],
+      "claims_removed": 0,
+      "deleted": {
+       "web_claim_links": 0,
+       "web_claims": 0,
+       "web_events": 17,
+       "web_feedback": 0,
+       "web_mentions": 0,
+       "web_sources": 0
+      },
+      "knowledge_deleted": [],
+      "knowledge_stale": [],
+      "pending_closed": [],
+      "questions_redacted": [],
+      "state_version": 27,
+      "transcript_lines_removed": 0,
+      "versions_relinked": [],
+      "versions_restored": [],
+      "wal_checkpoint": "ok"
+     },
+     "inference_ledger": {
+      "calls_unlinked": 0,
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.inference.sqlite"
+     },
+     "public_cache": {
+      "entries_removed": 0,
+      "exists": true,
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.webcache.sqlite"
+     },
+     "status": "forgotten"
+    }
+   ],
+   "no_project": [
+    200,
+    {
+     "kind": "project",
+     "project": null,
+     "said": "No project is active here: only what applies everywhere is used.",
+     "active_project": null
+    }
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "proj_console": {
+       "x/project_console-cp1.unpacked": 1
+      },
+      "proj_pocket": {
+       "x/project_console-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "proj_console": {
+       "x/project_console-cp1.restore/neuro.sqlite": 1
+      },
+      "proj_pocket": {
+       "x/project_console-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "proj_pocket": {
+     "ind/neuro.sqlite-wal": 1,
+     "ind/neuro.sqlite": 3
+    },
+    "proj_console": {
+     "ind/neuro.sqlite": 1
+    }
+   },
+   "rows_holding": {
+    "proj_pocket": {
+     "ind:web_projects": 1,
+     "ind:web_surfaces": 1
+    }
+   }
+  },
+  {
+   "step": "project_pocket_unpaired",
+   "no_project": [
+    200,
+    {
+     "kind": "project",
+     "project": null,
+     "said": "No project is active here: only what applies everywhere is used."
+    }
+   ],
+   "unpair": [
+    200,
+    {}
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "proj_console": {
+       "x/project_pocket_unpaired-cp1.unpacked": 1
+      },
+      "proj_pocket": {
+       "x/project_pocket_unpaired-cp1.unpacked": 3
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "proj_console": {
+       "x/project_pocket_unpaired-cp1.restore/neuro.sqlite": 1
+      },
+      "proj_pocket": {
+       "x/project_pocket_unpaired-cp1.restore/neuro.sqlite": 3
+      }
+     }
+    }
+   ],
+   "live_bytes": {
+    "proj_pocket": {
+     "ind/neuro.sqlite-wal": 1,
+     "ind/neuro.sqlite": 3
+    },
+    "proj_console": {
+     "ind/neuro.sqlite": 1
+    }
+   },
+   "rows_holding": {
+    "proj_pocket": {
+     "ind:web_projects": 1
+    }
+   }
+  },
+  {
+   "step": "project_pocket_task_cli",
+   "cli": [
+    0,
+    {
+     "checkpoints_rewritten": [
+      {
+       "bytes": 92419,
+       "id": 1,
+       "old_bytes": 96213,
+       "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+       "seconds": 0.16
+      }
+     ],
+     "checkpoints_stale": [],
+     "effects": {
+      "cache": {
+       "sha256": [],
+       "urls": []
+      },
+      "checkpoints_stale": [
+       1
+      ],
+      "claims_removed": 0,
+      "deleted": {
+       "web_claim_links": 0,
+       "web_claims": 0,
+       "web_events": 17,
+       "web_feedback": 0,
+       "web_mentions": 0,
+       "web_sources": 0
+      },
+      "knowledge_deleted": [],
+      "knowledge_stale": [],
+      "pending_closed": [],
+      "questions_redacted": [],
+      "state_version": 29,
+      "transcript_lines_removed": 0,
+      "versions_relinked": [],
+      "versions_restored": [],
+      "wal_checkpoint": "ok"
+     },
+     "inference_ledger": {
+      "calls_unlinked": 0,
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.inference.sqlite"
+     },
+     "public_cache": {
+      "entries_removed": 0,
+      "exists": true,
+      "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.webcache.sqlite"
+     },
+     "status": "forgotten"
+    }
+   ],
+   "archives": [
+    {
+     "id": 1,
+     "status": "valid",
+     "unpack_rc": 0,
+     "in_archive": {
+      "proj_console": {
+       "x/project_pocket_task_cli-cp1.unpacked": 1
+      },
+      "proj_pocket": {
+       "x/project_pocket_task_cli-cp1.unpacked": 1
+      }
+     },
+     "restore_rc": 0,
+     "restore_note": null,
+     "in_restore": {
+      "proj_console": {
+       "x/project_pocket_task_cli-cp1.restore/neuro.sqlite": 1
+      },
+      "proj_pocket": {
+       "x/project_pocket_task_cli-cp1.restore/neuro.sqlite": 1
+      }
+     }
+    }
+   ],
+   "live_bytes": {},
+   "rows_holding": {}
+  }
+ ],
+ "checkpoint": {
+  "bytes": 116769,
+  "created_at": 1797446996.7937331,
+  "holds": {
+   "artifact_bytes": 0,
+   "artifacts": 0,
+   "capture_bytes": 0,
+   "captures": 0,
+   "database_bytes": 2248704
+  },
+  "id": 1,
+  "max_evidence_seq": 0,
+  "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+  "policy": "cold",
+  "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. It holds what your Neuro agent captured while acting (pages, screens, command output and tool replies) and the full bytes of kept files, so keep it as private as your machine. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+  "sha256": "8cfca44ec8c24c7942fb68a1a9652fcf5f29f2de83965e394548a50fce1560e4",
+  "state_version": 17,
+  "status": "valid",
+  "verified_at": null
+ },
+ "checkpoints_after_forget": [
+  {
+   "id": 1,
+   "status": "valid",
+   "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa"
+  }
+ ]
+}

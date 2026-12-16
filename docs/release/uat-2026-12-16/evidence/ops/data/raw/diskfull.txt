@@ -1,0 +1,44 @@
+tmpfs              71680 71680         0 100% /tmp/claude-1000/uat/ops/i/tiny
+tmpfs              71680 70656      1024  99% /tmp/claude-1000/uat/ops/i/tiny
+-- knowledge assert Disk test statement 1024 with a long tail x…(3000)
+rc=2
+nsf: statement must be a non-blank string of at most 2000 characters 
+-- observe ep1 dfobs1024 camera 1 1 cam-a
+rc=2
+nsf: 1015808 free bytes is below the 67108864-byte reserve 
+-- talk A remark while the disk is nearly full 1024
+rc=0
+Stand-in reply. the stand-in model answers this plainly so the product can be exercised without a real model; nothing here is a real. (Conversation; nothing was looked up) 
+-- checkpoint create --policy fast
+rc=2
+nsf: 1003520 free bytes in /tmp/claude-1000/uat/ops/i/tiny/d/individual.checkpoints is below the 69472256 bytes a checkpoint needs (database size, kept files and action captures, plus the free-space reserve) 
+-- forget knowledge 2
+rc=0
+{   "effects": {     "checkpoints_stale": [],     "knowledge_deleted": [       2     ],     "pending_closed": [],     "refresh_tasks_forgotten": [],     "state_version": 77,     "versions_relinked": [],     "versions_restored": [],     "wal_checkpoint": "ok"   },   "inference_ledger": {     "calls_unlinked": 0,     "path": "/tmp/claude-1000/uat/ops/i/tiny/d/individual.inference.sqlite"   },   "pub
+tmpfs              71680 71680         0 100% /tmp/claude-1000/uat/ops/i/tiny
+tmpfs              71680 71680         0 100% /tmp/claude-1000/uat/ops/i/tiny
+-- knowledge assert Disk test statement 0 with a long tail x…(3000)
+rc=2
+nsf: database error: disk I/O error 
+-- observe ep1 dfobs0 camera 1 1 cam-a
+rc=2
+nsf: database error: disk I/O error 
+-- talk A remark while the disk is nearly full 0
+rc=1
+Traceback (most recent call last):   File "<frozen runpy>", line 198, in _run_module_as_main   File "<frozen runpy>", line 88, in _run_code   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 73, in <module>     raise SystemExit(main())                      ^^^^^^   File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 69, in main     return ar
+-- checkpoint create --policy fast
+rc=2
+nsf: database error: disk I/O error 
+-- forget knowledge 2
+rc=2
+nsf: database error: disk I/O error 
+== space returns
+tmpfs              71680  2324     69356   4% /tmp/claude-1000/uat/ops/i/tiny
+ok
+-- knowledge assert After space returned
+rc=0
+{   "id": 4,   "project": null,   "provenance": "user_asserted",   "state_version": 78,   "status": "accepted",   "superseded": null } 
+-- doctor --db /tmp/claude-1000/uat/ops/i/tiny/d/individual.sqlite
+rc=0
+{   "checks": [     {       "detail": "Python 3.12.16; requires >= 3.12",       "name": "python",       "status": "ok"     },     {       "detail": "installed 2.3.5; pinned 2.3.5 (from package metadata)",       "name": "numpy",       "status": "ok"     },     {       "detail": "installed 0.25.0; pinned 0.25.0 (from package metadata)",       "name": "zstandard",       "status": "ok"     },     {   
+{'web_knowledge': 2, 'evidence': 24, 'dialogue_turns': 4, 'checkpoints': 2} ok

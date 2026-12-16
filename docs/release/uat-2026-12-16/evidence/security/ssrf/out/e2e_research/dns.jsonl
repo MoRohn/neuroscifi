@@ -1,0 +1,16 @@
+{"t": 1797446794.802, "q": "loop.ssrf-stub.net", "type": "A", "answer": ["127.0.0.1"]}
+{"t": 1797446794.803, "q": "loop.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446797.123, "q": "pub.ssrf-stub.net", "type": "A", "answer": ["93.184.216.34"]}
+{"t": 1797446797.124, "q": "pub.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446799.142, "q": "pub.ssrf-stub.net", "type": "A", "answer": ["93.184.216.34"]}
+{"t": 1797446799.142, "q": "pub.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446800.103, "q": "pub.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446800.104, "q": "pub.ssrf-stub.net", "type": "A", "answer": ["93.184.216.34"]}
+{"t": 1797446800.111, "q": "pub.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446800.111, "q": "pub.ssrf-stub.net", "type": "A", "answer": ["93.184.216.34"]}
+{"t": 1797446801.116, "q": "loop.ssrf-stub.net", "type": "A", "answer": ["127.0.0.1"]}
+{"t": 1797446801.117, "q": "loop.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446801.119, "q": "rebind2.ssrf-stub.net", "type": "A", "answer": ["93.184.216.34"]}
+{"t": 1797446801.119, "q": "rebind2.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446802.144, "q": "pub.ssrf-stub.net", "type": "AAAA", "answer": []}
+{"t": 1797446802.144, "q": "pub.ssrf-stub.net", "type": "A", "answer": ["93.184.216.34"]}

@@ -1,0 +1,5 @@
+grant_id|scope_value|risk_max|network|operations|outward
+ng_b86b2bbb370d25b25dc2f182f773ac93|text|observe|1|2|0
+ng_f52e466774a83701e620d0f93e3122fc|python|persistent|1|1|0
+ng_707a7716f72deac8dfac441dd76e89af|text|observe|1|4|0
+ng_f2cbc8937ee7a6f5232a33a189a1d7a1|python|persistent|1|1|0

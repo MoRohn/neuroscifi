@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run a command with NO outside network: a fresh network namespace with loopback only, then a nested user namespace
+# that maps back to uid 1000 (so the product runs as the normal user and its bwrap sandbox can nest), memory-capped.
+# Usage: nonet <command> [args...]
+exec unshare -rn sh -c 'ip link set lo up && exec unshare -U --map-user=1000 --map-group=1000 /home/rohn/neuroscifi/.omc/bin/capped "$@"' nonet "$@"

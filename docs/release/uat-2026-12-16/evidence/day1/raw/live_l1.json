@@ -1,0 +1,899 @@
+{
+"polls_logged": 615,
+"page_transitions": 115,
+"span_s": 1604.6,
+"lag_s": {
+"n": 110,
+"p50": 0.32,
+"max": 50.81,
+"over_1s": 1
+},
+"mismatch_polls": 95,
+"mismatch_kinds": {
+"<-idle": 6,
+"idle<-generating": 24,
+"generating<-idle": 18,
+"idle<-searching": 3,
+"searching<-reading": 5,
+"reading<-reasoning": 1,
+"reasoning<-responding": 2,
+"responding<-idle": 5,
+"idle<-waiting": 5,
+"verifying<-reasoning": 1,
+"consolidating<-responding": 1,
+"reasoning<-waiting": 1,
+"waiting<-responding": 1,
+"waiting<-searching": 1,
+"reading<-waiting": 1,
+"reading<-verifying": 1,
+"waiting<-idle": 4,
+"idle<-analyzing": 3,
+"analyzing<-interpreting": 5,
+"recovering<-executing": 1,
+"executing<-predicting": 1,
+"waiting<-analyzing": 1,
+"analyzing<-waiting": 1,
+"interpreting<-recovering": 1,
+"interpreting<-waiting": 1,
+"interpreting<-executing": 1
+},
+"invisible_work": {
+"n": 44,
+"total_s": 169.4,
+"max_s": 13.7,
+"spans": [
+{
+"from": 1797449271.6,
+"secs": 0.58
+},
+{
+"from": 1797449283.85,
+"secs": 0.33
+},
+{
+"from": 1797449292.65,
+"secs": 13.7
+},
+{
+"from": 1797449322.49,
+"secs": 2.34
+},
+{
+"from": 1797449431.05,
+"secs": 1.15
+},
+{
+"from": 1797449470.32,
+"secs": 0.28
+},
+{
+"from": 1797449471.66,
+"secs": 0.32
+},
+{
+"from": 1797449480.21,
+"secs": 1.73
+},
+{
+"from": 1797449526.98,
+"secs": 0.83
+},
+{
+"from": 1797449538.69,
+"secs": 3.83
+},
+{
+"from": 1797449558.15,
+"secs": 0.34
+},
+{
+"from": 1797449596.55,
+"secs": 1.66
+},
+{
+"from": 1797449672.44,
+"secs": 1.89
+},
+{
+"from": 1797449690.51,
+"secs": 4.03
+},
+{
+"from": 1797449795.25,
+"secs": 6.49
+},
+{
+"from": 1797449855.58,
+"secs": 0.94
+},
+{
+"from": 1797449870.22,
+"secs": 9.81
+},
+{
+"from": 1797449881.98,
+"secs": 1.0
+},
+{
+"from": 1797449940.63,
+"secs": 0.6
+},
+{
+"from": 1797450010.83,
+"secs": 0.4
+},
+{
+"from": 1797450048.71,
+"secs": 0.45
+},
+{
+"from": 1797450108.07,
+"secs": 0.3
+},
+{
+"from": 1797450170.3,
+"secs": 0.3
+},
+{
+"from": 1797450202.84,
+"secs": 6.07
+},
+{
+"from": 1797450336.45,
+"secs": 0.29
+},
+{
+"from": 1797450410.56,
+"secs": 0.3
+},
+{
+"from": 1797450411.85,
+"secs": 0.29
+},
+{
+"from": 1797450418.62,
+"secs": 3.98
+},
+{
+"from": 1797450430.12,
+"secs": 9.19
+},
+{
+"from": 1797450444.05,
+"secs": 12.01
+},
+{
+"from": 1797450465.0,
+"secs": 8.41
+},
+{
+"from": 1797450479.49,
+"secs": 6.14
+},
+{
+"from": 1797450495.57,
+"secs": 10.84
+},
+{
+"from": 1797450549.34,
+"secs": 12.44
+},
+{
+"from": 1797450571.47,
+"secs": 5.88
+},
+{
+"from": 1797450588.29,
+"secs": 6.18
+},
+{
+"from": 1797450598.11,
+"secs": 5.91
+},
+{
+"from": 1797450625.75,
+"secs": 0.27
+},
+{
+"from": 1797450634.12,
+"secs": 0.83
+},
+{
+"from": 1797450648.06,
+"secs": 5.28
+}
+]
+},
+"transitions": [
+{
+"t": 1797449209.98,
+"page": "",
+"words": "",
+"server": "idle"
+},
+{
+"t": 1797449260.79,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449272.46,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449273.19,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449284.52,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449286.99,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449306.62,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449309.94,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449325.3,
+"page": "searching",
+"words": "Your Neuro agent: Searching for sources",
+"server": "searching"
+},
+{
+"t": 1797449327.01,
+"page": "reading",
+"words": "Your Neuro agent: Reading sources",
+"server": "reading"
+},
+{
+"t": 1797449331.95,
+"page": "reasoning",
+"words": "Your Neuro agent: Reasoning",
+"server": "reasoning"
+},
+{
+"t": 1797449337.38,
+"page": "responding",
+"words": "Your Neuro agent: Finished",
+"server": "responding"
+},
+{
+"t": 1797449345.25,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449432.65,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449435.2,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449470.9,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449471.66,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449482.53,
+"page": "searching",
+"words": "Your Neuro agent: Searching for sources",
+"server": "searching"
+},
+{
+"t": 1797449483.64,
+"page": "reading",
+"words": "Your Neuro agent: Reading sources",
+"server": "reading"
+},
+{
+"t": 1797449485.37,
+"page": "verifying",
+"words": "Your Neuro agent: Verifying evidence",
+"server": "reasoning"
+},
+{
+"t": 1797449485.71,
+"page": "reasoning",
+"words": "Your Neuro agent: Reasoning",
+"server": "reasoning"
+},
+{
+"t": 1797449500.54,
+"page": "consolidating",
+"words": "our Neuro agent: Consolidating knowledge",
+"server": "responding"
+},
+{
+"t": 1797449501.2,
+"page": "responding",
+"words": "Your Neuro agent: Finished",
+"server": "responding"
+},
+{
+"t": 1797449508.89,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449528.09,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449529.25,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449542.84,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449544.42,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449558.8,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449563.17,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449598.63,
+"page": "searching",
+"words": "Your Neuro agent: Searching for sources",
+"server": "searching"
+},
+{
+"t": 1797449599.46,
+"page": "reading",
+"words": "Your Neuro agent: Reading sources",
+"server": "reading"
+},
+{
+"t": 1797449618.7,
+"page": "verifying",
+"words": "Your Neuro agent: Verifying evidence",
+"server": "verifying"
+},
+{
+"t": 1797449619.07,
+"page": "reasoning",
+"words": "Your Neuro agent: Reasoning",
+"server": "reasoning"
+},
+{
+"t": 1797449633.26,
+"page": "waiting",
+"words": "Your Neuro agent: Waiting",
+"server": "waiting"
+},
+{
+"t": 1797449641.62,
+"page": "responding",
+"words": "Your Neuro agent: Finished",
+"server": "responding"
+},
+{
+"t": 1797449649.33,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449675.08,
+"page": "waiting",
+"words": "Your Neuro agent: Waiting",
+"server": "searching"
+},
+{
+"t": 1797449675.39,
+"page": "searching",
+"words": "Your Neuro agent: Searching for sources",
+"server": "reading"
+},
+{
+"t": 1797449675.78,
+"page": "reading",
+"words": "Your Neuro agent: Reading sources",
+"server": "reading"
+},
+{
+"t": 1797449678.81,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449694.54,
+"page": "reading",
+"words": "Your Neuro agent: Reading sources",
+"server": "reading"
+},
+{
+"t": 1797449695.67,
+"page": "reasoning",
+"words": "Your Neuro agent: Reasoning",
+"server": "reasoning"
+},
+{
+"t": 1797449704.99,
+"page": "responding",
+"words": "Your Neuro agent: Finished",
+"server": "responding"
+},
+{
+"t": 1797449712.81,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449748.65,
+"page": "waiting",
+"words": "Your Neuro agent: Not connected",
+"server": "idle"
+},
+{
+"t": 1797449762.25,
+"page": "idle",
+"words": "Your Neuro agent: Present",
+"server": "idle"
+},
+{
+"t": 1797449802.18,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449804.72,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449856.52,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449858.2,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449880.4,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797449881.98,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797449941.59,
+"page": "analyzing",
+"words": "Your Neuro agent: Analysing",
+"server": "analyzing"
+},
+{
+"t": 1797449956.07,
+"page": "interpreting",
+"words": "r Neuro agent: Interpreting your request",
+"server": "interpreting"
+},
+{
+"t": 1797449957.12,
+"page": "executing",
+"words": "Your Neuro agent: Executing a task",
+"server": "executing"
+},
+{
+"t": 1797449966.87,
+"page": "recovering",
+"words": "Your Neuro agent: Recovering",
+"server": "recovering"
+},
+{
+"t": 1797449980.2,
+"page": "executing",
+"words": "Your Neuro agent: Executing a task",
+"server": "executing"
+},
+{
+"t": 1797449983.78,
+"page": "waiting",
+"words": "Your Neuro agent: A task failed",
+"server": "waiting"
+},
+{
+"t": 1797449991.86,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450011.86,
+"page": "waiting",
+"words": "Your Neuro agent: Waiting",
+"server": "analyzing"
+},
+{
+"t": 1797450012.18,
+"page": "analyzing",
+"words": "Your Neuro agent: Analysing",
+"server": "analyzing"
+},
+{
+"t": 1797450026.36,
+"page": "waiting",
+"words": "Your Neuro agent: A task failed",
+"server": "waiting"
+},
+{
+"t": 1797450033.9,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450049.63,
+"page": "analyzing",
+"words": "Your Neuro agent: Analysing",
+"server": "analyzing"
+},
+{
+"t": 1797450070.23,
+"page": "interpreting",
+"words": "r Neuro agent: Interpreting your request",
+"server": "interpreting"
+},
+{
+"t": 1797450094.83,
+"page": "waiting",
+"words": "Your Neuro agent: A task failed",
+"server": "waiting"
+},
+{
+"t": 1797450102.94,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450108.71,
+"page": "analyzing",
+"words": "Your Neuro agent: Analysing",
+"server": "analyzing"
+},
+{
+"t": 1797450119.7,
+"page": "interpreting",
+"words": "r Neuro agent: Interpreting your request",
+"server": "interpreting"
+},
+{
+"t": 1797450127.03,
+"page": "waiting",
+"words": "Your Neuro agent: A task failed",
+"server": "waiting"
+},
+{
+"t": 1797450135.02,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450170.99,
+"page": "analyzing",
+"words": "Your Neuro agent: Analysing",
+"server": "analyzing"
+},
+{
+"t": 1797450178.59,
+"page": "interpreting",
+"words": "r Neuro agent: Interpreting your request",
+"server": "interpreting"
+},
+{
+"t": 1797450190.46,
+"page": "waiting",
+"words": "Your Neuro agent: A task failed",
+"server": "waiting"
+},
+{
+"t": 1797450198.46,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450209.04,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450210.66,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450337.04,
+"page": "analyzing",
+"words": "Your Neuro agent: Analysing",
+"server": "analyzing"
+},
+{
+"t": 1797450342.16,
+"page": "interpreting",
+"words": "r Neuro agent: Interpreting your request",
+"server": "interpreting"
+},
+{
+"t": 1797450346.27,
+"page": "executing",
+"words": "Your Neuro agent: Executing a task",
+"server": "executing"
+},
+{
+"t": 1797450354.62,
+"page": "responding",
+"words": "Your Neuro agent: Finished",
+"server": "responding"
+},
+{
+"t": 1797450362.49,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450411.17,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450411.85,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450422.6,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450423.97,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450439.61,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450444.05,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450456.38,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450465.0,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450485.94,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450495.57,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450562.12,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450566.38,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450577.69,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450582.72,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450594.81,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450598.11,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450626.31,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450627.31,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450635.25,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450642.4,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450653.72,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450658.65,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450672.72,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450678.24,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450690.49,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450696.33,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450743.74,
+"page": "generating",
+"words": "Your Neuro agent: Writing a response",
+"server": "generating"
+},
+{
+"t": 1797450747.63,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+},
+{
+"t": 1797450786.2,
+"page": "searching",
+"words": "Your Neuro agent: Searching for sources",
+"server": "searching"
+},
+{
+"t": 1797450787.32,
+"page": "reading",
+"words": "Your Neuro agent: Reading sources",
+"server": "reading"
+},
+{
+"t": 1797450797.84,
+"page": "responding",
+"words": "Your Neuro agent: Finished",
+"server": "responding"
+},
+{
+"t": 1797450814.62,
+"page": "idle",
+"words": "Your Neuro agent: Present and ready",
+"server": "idle"
+}
+]
+}

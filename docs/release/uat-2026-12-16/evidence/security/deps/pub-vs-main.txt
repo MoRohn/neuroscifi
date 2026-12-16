@@ -1,0 +1,1 @@
+S-pub top-level requirements identical to S-main

@@ -1,0 +1,5 @@
+Upgrading this individual to this version of NeuroSciFi: first a safety copy of it, about 2 MB, is saved in /tmp/k/ind.checkpoints, which can take a while for a large individual. If this is interrupted nothing is lost, and the next command starts the upgrade again.
+Upgrading this individual to this version of NeuroSciFi: first a safety copy of it, about 2 MB, is saved in /tmp/k/ind.checkpoints, which can take a while for a large individual. If this is interrupted nothing is lost, and the next command starts the upgrade again.
+Safety copy saved: /tmp/k/ind.checkpoints/checkpoint-20261216T185323Z-8.nsfa. It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and in any case once seven newer checkpoints exist. The lasting way back to the earlier software is your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).
+{
+  "as_of": 1797447298.6357634,

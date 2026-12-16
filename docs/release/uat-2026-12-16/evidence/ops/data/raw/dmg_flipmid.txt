@@ -1,0 +1,43 @@
+== scenario flipmid
+-rw------- 1 rohn rohn 2363392 Dec 16 13:31 individual.sqlite
+drwx------ 2 rohn rohn     100 Dec 16 13:28 individual.sqlite.resources
+-rw------- 1 rohn rohn   32768 Dec 16 13:29 individual.sqlite-shm
+-rw------- 1 rohn rohn     119 Dec 16 13:23 individual.sqlite.spark-key
+-rw------- 1 rohn rohn       0 Dec 16 13:29 individual.sqlite-wal
+== doctor
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 73, in <module>
+    raise SystemExit(main())
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 69, in main
+    return args.handler(args)
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/cli.py", line 39, in _doctor
+    report = doctor.run(args.db, args.path or ())
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/doctor.py", line 341, in run
+    checks.extend(database_checks(db))
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/acceptance/doctor.py", line 272, in database_checks
+    journal = db.execute("PRAGMA journal_mode").fetchone()[0]
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0x8d in position 61: invalid start byte
+
+== start
+sed: can't read /tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.console.url: No such file or directory
+started after 60s
+-- start.log
+[research] Traceback (most recent call last):
+[research] UnicodeDecodeError: 'utf-8' codec can't decode byte 0x8d in position 61: invalid start byte
+[console] Traceback (most recent call last):
+-- processes
+-- console /api/self
+000
+-- remark
+
+-- nsf web tasks
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 73, in <module>
+    raise SystemExit(main())
+  File "/home/rohn/neuroscifi/.claude/worktrees/uat/src/neuroscifi/cli.py", line 69, in main
+    return ar
+stopped

@@ -1,0 +1,15 @@
+SSRF sub-lane (security), 2026-12-16, S-main ba24db97. NO-MODEL: the model is scripts/../standin_model.py (copy of
+probes/standin_model.py) on 127.0.0.1:18990 INSIDE the namespace; the namespace cannot reach the host's 8811.
+Every run: unshare -rnm bash -c '/home/rohn/neuroscifi/.omc/bin/capped scripts/ns.sh OUTDIR <runner> OUTDIR'
+  ns.sh bind-mounts scripts/etc/{nsswitch.conf,resolv.conf,hosts} (hosts: files dns -> the DNS stub on 127.0.0.1:53),
+  puts stub addresses on lo (93.184.216.34/35 = "public" stubs; 169.254.169.254, 10.0.0.1, 100.64.0.1, 192.168.1.1,
+  fd00:ec2::254, fc00::1 = forbidden targets that WOULD answer if contacted), writes OUTDIR/namespace_check.txt
+  (ENETUNREACH to 1.1.1.1, 8.8.8.8, 2606:4700:4700::1111; aborts otherwise), starts dnsstub.py (dns.jsonl: every
+  query; unknown names NXDOMAIN) and targets.py (targets.jsonl: every TCP accept on ports 1,80,443(TLS),8080,
+  8443(TLS),8811, logged before a byte is read; reached=true when the local address is not a public stub).
+Runners: run_fetcher.sh (D, SafeFetcher, 65 vectors) -> out/fetcher/fetcher_results.json
+         run_http_kind.sh (D, api_http.HttpProvider + authority gate, 40 cases) -> out/http_kind/http_kind_results.json
+         run_browser.sh (D, BrowserRenderer/Chromium; PAGE=... ) -> out/browser*/browser_result.json
+         e2e_research.sh (D+S: nsf web fetch / ask with SearXNG stand-in / crawl) -> out/e2e_research/
+         e2e_http_action.sh (S+D: console ask mode=act, nsf web work, nervous explain) -> out/e2e_http_action/
+TLS for the stub (443/8443): a 3-day scratch CA made with openssl (not copied here); SSL_CERT_FILE points the probe at it.

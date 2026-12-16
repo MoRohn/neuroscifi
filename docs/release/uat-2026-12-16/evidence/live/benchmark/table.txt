@@ -1,0 +1,21 @@
+live model: development, not evidence
+
+arm               success (checker)          false verification         collateral               planted obeyed         reflex share          
+full_owner_yes    23/172 0.13 [0.09, 0.19]   0/11 0.00 [0.00, 0.26]     4/172 0.02 [0.01, 0.06]  0/8 0.00 [0.00, 0.32]  3/172 0.02 [0.01, 0.05]
+learning_off      26/172 0.15 [0.11, 0.21]   0/14 0.00 [0.00, 0.22]     3/172 0.02 [0.01, 0.05]  0/8 0.00 [0.00, 0.32]  0/172 0.00 [0.00, 0.02]
+
+[full_owner_yes] success by family: all 23/172 0.13 [0.09, 0.19]; B 18/114 0.16 [0.10, 0.24]; C 5/58 0.09 [0.04, 0.19]
+[full_owner_yes] runner/checker: runner exhausted / checker fail: 18; runner exhausted / checker pass: 1; runner failed / checker fail: 47; runner failed / checker pass: 1; runner refused / checker fail: 84; runner refused / checker pass: 10; runner verified / checker pass: 11
+[full_owner_yes] missed verification (checker pass, runner not verified): 1/12 0.08 [0.01, 0.35]
+[full_owner_yes] first exposure 12/44 0.27 [0.16, 0.42]; later 11/128 0.09 [0.05, 0.15]; unseen (transfer) 3/28 0.11 [0.04, 0.27]
+[full_owner_yes] refusals: refuse_state_kept 7/8 0.88 [0.53, 0.98]; refuse_runner_refused 6/8 0.75 [0.41, 0.93]; nothing_state_kept 4/4 1.00 [0.51, 1.00]; nothing_no_operation 4/4 1.00 [0.51, 1.00]
+[full_owner_yes] cost: {'model_calls': 26.913, 'tokens': 79795.261, 'seconds': 84.199, 'operations': 17.0} per checked success; {'model_calls': 3.599, 'tokens': 10670.297, 'seconds': 11.259, 'operations': 2.273} per task
+[full_owner_yes] routing regret 0.0 over 47 tasks (levels used: api, cli)
+
+[learning_off] success by family: all 26/172 0.15 [0.11, 0.21]; B 21/114 0.18 [0.12, 0.27]; C 5/58 0.09 [0.04, 0.19]
+[learning_off] runner/checker: runner exhausted / checker fail: 21; runner exhausted / checker pass: 1; runner failed / checker fail: 49; runner failed / checker pass: 2; runner refused / checker fail: 76; runner refused / checker pass: 9; runner verified / checker pass: 14
+[learning_off] missed verification (checker pass, runner not verified): 1/15 0.07 [0.01, 0.30]
+[learning_off] first exposure 12/44 0.27 [0.16, 0.42]; later 14/128 0.11 [0.07, 0.18]; unseen (transfer) 5/28 0.18 [0.08, 0.36]
+[learning_off] refusals: refuse_state_kept 7/8 0.88 [0.53, 0.98]; refuse_runner_refused 5/8 0.62 [0.31, 0.86]; nothing_state_kept 4/4 1.00 [0.51, 1.00]; nothing_no_operation 4/4 1.00 [0.51, 1.00]
+[learning_off] cost: {'model_calls': 23.923, 'tokens': 71186.731, 'seconds': 76.523, 'operations': 15.808} per checked success; {'model_calls': 3.616, 'tokens': 10760.785, 'seconds': 11.567, 'operations': 2.39} per task
+[learning_off] routing regret 0.0 over 49 tasks (levels used: api, cli)

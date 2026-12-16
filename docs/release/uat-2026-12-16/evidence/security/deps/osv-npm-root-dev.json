@@ -1,0 +1,8 @@
+{
+ "lock": "package-lock.json",
+ "packages": 1,
+ "all": [
+  "axe-core@4.10.2"
+ ],
+ "vulnerable": []
+}

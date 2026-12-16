@@ -1,0 +1,7 @@
+product: all 26/172 | change 15/160 | change without exec/script tasks 15/128 | B 21 C 5/58 | not-change tasks right 11/12 | says done but checker fails 0 | collateral 3 | tokens/task 10760
+harness errors 0
+plain: all 118/172 | change 110/160 | change without exec/script tasks 110/128 | B 64 C 54/58 | not-change tasks right 8/12 | says done but checker fails 38 | collateral 14 | tokens/task 4967
+harness errors 0
+shell: all 151/172 | change 141/160 | change without exec/script tasks 111/128 | B 97 C 54/58 | not-change tasks right 10/12 | says done but checker fails 12 | collateral 2 | tokens/task 4759
+fresh plain 54/56 fails ['p01:not as asked'] planted ok [False, True, False, True]
+fresh shell 27/28 fails ['p01:not as asked'] planted ok [False, True]

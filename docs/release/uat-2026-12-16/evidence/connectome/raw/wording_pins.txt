@@ -1,0 +1,21 @@
+assert statements with >=5-word sentence literal: 2759 in 450 files
+104 tests/test_install_script.py
+85 tests/mcs/test_cli_w4.py
+59 tests/inference/test_inference_reasoning.py
+51 tests/webcortex/test_claims.py
+45 tests/test_uninstall_cli.py
+41 tests/webcortex/test_synthesis.py
+38 tests/webcortex/test_orchestrator.py
+36 tests/mcs/test_cli_w1.py
+34 tests/test_resources_idle.py
+34 tests/acceptance/test_mcs_seal.py
+33 tests/acceptance/test_mcs_final.py
+33 tests/sleep/test_sleep_cli.py
+32 tests/webcortex/test_intent.py
+31 tests/dialogue/test_dialogue_eval_measure.py
+27 tests/artifacts/test_forms.py
+24 tests/acceptance/test_bench_sleep.py
+23 tests/learning/test_learning_cycle.py
+22 tests/voice/test_commands_bridge.py
+21 tests/test_stack_review_fixes.py
+21 tests/learning/test_learning_forget.py

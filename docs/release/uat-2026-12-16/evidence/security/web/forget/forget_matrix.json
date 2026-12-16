@@ -1,0 +1,404 @@
+{
+ "words": {
+  "voice_asr": "Plumtrexvoiceasrfe7efc",
+  "voice_typed": "Plumtrexvoicetypedfe7efc",
+  "know_research": "Plumtrexknowresfe7efc",
+  "know_assert": "Plumtrexknowassertfe7efc",
+  "proj_console": "Plumtrexprojconfe7efc",
+  "proj_pocket": "Plumtrexprojpocfe7efc"
+ },
+ "kind": "D (product code) + S (stand-in model replies, stand-in ASR transcripts)",
+ "routes": {
+  "voice": {
+   "how": {
+    "forget": [
+     200,
+     {
+      "status": "final"
+     }
+    ],
+    "confirm": [
+     200,
+     {
+      "status": "final",
+      "text": "confirm",
+      "asr_ms": 2.4
+     }
+    ]
+   },
+   "archive_status_after_forget": "valid",
+   "manual_rewrite_needed": false,
+   "voice_asr": {
+    "before": {
+     "live_rows": {
+      "ind:voice_segments": 2,
+      "ind:voice_audio": 1,
+      "ind:dialogue_turns": 1
+     },
+     "live_bytes": 15,
+     "archive": 6,
+     "restore": 6
+    },
+    "after": {
+     "live_rows": {},
+     "live_bytes": {},
+     "archive": 0,
+     "restore_of_that_archive": 0
+    }
+   },
+   "voice_typed": {
+    "before": {
+     "live_rows": {
+      "ind:voice_segments": 2,
+      "ind:dialogue_turns": 1
+     },
+     "live_bytes": 6,
+     "archive": 5,
+     "restore": 5
+    },
+    "after": {
+     "live_rows": {},
+     "live_bytes": {},
+     "archive": 0,
+     "restore_of_that_archive": 0
+    }
+   }
+  },
+  "knowledge_research": {
+   "how": {
+    "forget": [
+     200,
+     {
+      "status": "forgotten",
+      "next_steps": [
+       "1 checkpoint archive(s) still hold the forgotten data and are now marked stale: rebuild them with `nsf checkpoint rebuild` (console: Checkpoints, Rebuild stale archives)"
+      ],
+      "remains": {
+       "tasks": [
+        "b5444194-788b-416a-9058-29ccb8430496"
+       ],
+       "says": "The report of research task b5444194-788b-416a-9058-29ccb8430496 still holds text the forgotten item was found in or quoted; `nsf forget research b5444194-788b-416a-9058-29ccb8430496` removes that task with its report."
+      }
+     }
+    ]
+   },
+   "archive_status_after_forget": "stale",
+   "manual_rewrite_needed": true,
+   "know_research": {
+    "before": {
+     "live_rows": {
+      "ind:pending": 1,
+      "ind:web_events": 4,
+      "ind:web_sources": 3,
+      "ind:web_claims": 5,
+      "ind:web_entities": 1,
+      "ind:web_feedback": 1,
+      "ind:web_predictions": 1,
+      "ind:web_claim_links": 2,
+      "ind:web_tasks": 1,
+      "ind:web_knowledge": 1
+     },
+     "live_bytes": 452,
+     "archive": 81,
+     "restore": 81
+    },
+    "after": {
+     "live_rows": {
+      "ind:web_events": 4,
+      "ind:web_sources": 3,
+      "ind:web_claims": 5,
+      "ind:web_claim_links": 2,
+      "ind:web_tasks": 1
+     },
+     "live_bytes": {
+      "ind/neuro.webcache.sqlite": 10,
+      "ind/neuro.sqlite": 65
+     },
+     "archive": 81,
+     "restore_of_that_archive": 65
+    },
+    "after_manual_rewrite": {
+     "archive": 65,
+     "restore": 65
+    }
+   }
+  },
+  "research_task": {
+   "how": {
+    "discard": [
+     409,
+     {
+      "error": "only a research that stopped before it finished can be discarded; this one is finished"
+     }
+    ],
+    "cli": [
+     0,
+     {
+      "status": "forgotten",
+      "checkpoints_rewritten": [
+       {
+        "bytes": 98240,
+        "id": 1,
+        "old_bytes": 104925,
+        "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+        "seconds": 0.18
+       }
+      ],
+      "checkpoints_stale": []
+     }
+    ]
+   },
+   "archive_status_after_forget": "valid",
+   "manual_rewrite_needed": false,
+   "know_research": {
+    "before": {
+     "live_rows": {
+      "ind:pending": 1,
+      "ind:web_events": 4,
+      "ind:web_sources": 3,
+      "ind:web_claims": 5,
+      "ind:web_entities": 1,
+      "ind:web_feedback": 1,
+      "ind:web_predictions": 1,
+      "ind:web_claim_links": 2,
+      "ind:web_tasks": 1,
+      "ind:web_knowledge": 1
+     },
+     "live_bytes": 452,
+     "archive": 81,
+     "restore": 81
+    },
+    "after": {
+     "live_rows": {},
+     "live_bytes": {},
+     "archive": 0,
+     "restore_of_that_archive": 0
+    }
+   }
+  },
+  "knowledge_assertion": {
+   "how": {
+    "forget": [
+     200,
+     {
+      "status": "forgotten",
+      "next_steps": [
+       "1 checkpoint archive(s) still hold the forgotten data and are now marked stale: rebuild them with `nsf checkpoint rebuild` (console: Checkpoints, Rebuild stale archives)"
+      ]
+     }
+    ],
+    "listed_on_console": true
+   },
+   "archive_status_after_forget": "stale",
+   "manual_rewrite_needed": true,
+   "know_assert": {
+    "before": {
+     "live_rows": {
+      "ind:web_knowledge": 1
+     },
+     "live_bytes": 4,
+     "archive": 4,
+     "restore": 4
+    },
+    "after": {
+     "live_rows": {},
+     "live_bytes": {},
+     "archive": 4,
+     "restore_of_that_archive": 0
+    },
+    "after_manual_rewrite": {
+     "archive": 0,
+     "restore": 0
+    }
+   }
+  },
+  "project_console": {
+   "how": {
+    "discard": [
+     409,
+     {
+      "error": "only a research that stopped before it finished can be discarded; this one is finished"
+     }
+    ],
+    "cli": [
+     0,
+     {
+      "status": "forgotten",
+      "checkpoints_rewritten": [
+       {
+        "bytes": 96213,
+        "id": 1,
+        "old_bytes": 97922,
+        "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+        "seconds": 0.17
+       }
+      ],
+      "checkpoints_stale": []
+     }
+    ],
+    "no_project": [
+     200,
+     {
+      "kind": "project",
+      "project": null,
+      "said": "No project is active here: only what applies everywhere is used.",
+      "active_project": null
+     }
+    ]
+   },
+   "archive_status_after_forget": "valid",
+   "manual_rewrite_needed": false,
+   "proj_console": {
+    "before": {
+     "live_rows": {
+      "ind:web_projects": 1,
+      "ind:web_surfaces": 1
+     },
+     "live_bytes": 8,
+     "archive": 3,
+     "restore": 3
+    },
+    "after": {
+     "live_rows": {},
+     "live_bytes": {
+      "ind/neuro.sqlite": 1
+     },
+     "archive": 1,
+     "restore_of_that_archive": 1
+    }
+   }
+  },
+  "project_pocket_unpaired": {
+   "how": {
+    "no_project": [
+     200,
+     {
+      "kind": "project",
+      "project": null,
+      "said": "No project is active here: only what applies everywhere is used."
+     }
+    ],
+    "unpair": [
+     200,
+     {}
+    ]
+   },
+   "archive_status_after_forget": "valid",
+   "manual_rewrite_needed": false,
+   "proj_pocket": {
+    "before": {
+     "live_rows": {
+      "ind:web_projects": 1,
+      "ind:web_surfaces": 1
+     },
+     "live_bytes": 4,
+     "archive": 3,
+     "restore": 3
+    },
+    "after": {
+     "live_rows": {
+      "ind:web_projects": 1
+     },
+     "live_bytes": {
+      "ind/neuro.sqlite-wal": 1,
+      "ind/neuro.sqlite": 3
+     },
+     "archive": 3,
+     "restore_of_that_archive": 3
+    }
+   }
+  },
+  "project_pocket_task_cli": {
+   "how": {
+    "cli": [
+     0,
+     {
+      "status": "forgotten",
+      "checkpoints_rewritten": [
+       {
+        "bytes": 92419,
+        "id": 1,
+        "old_bytes": 96213,
+        "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa",
+        "seconds": 0.16
+       }
+      ],
+      "checkpoints_stale": []
+     }
+    ]
+   },
+   "archive_status_after_forget": "valid",
+   "manual_rewrite_needed": false,
+   "proj_pocket": {
+    "before": {
+     "live_rows": {
+      "ind:web_projects": 1,
+      "ind:web_surfaces": 1
+     },
+     "live_bytes": 4,
+     "archive": 3,
+     "restore": 3
+    },
+    "after": {
+     "live_rows": {},
+     "live_bytes": {},
+     "archive": 1,
+     "restore_of_that_archive": 1
+    }
+   }
+  }
+ },
+ "final_scans": {
+  "after_forget": {
+   "checkpoints": [
+    {
+     "id": 1,
+     "status": "valid",
+     "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa"
+    }
+   ],
+   "found": {
+    "proj_console": {
+     "archive:after_forget-unpacked-0": 1,
+     "restore:after_forget-restore-1/neuro.sqlite": 1
+    },
+    "proj_pocket": {
+     "archive:after_forget-unpacked-0": 1,
+     "restore:after_forget-restore-1/neuro.sqlite": 1
+    }
+   },
+   "files_scanned": 29
+  },
+  "after_maintenance": {
+   "checkpoints": [
+    {
+     "id": 1,
+     "status": "valid",
+     "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa"
+    }
+   ],
+   "found": {
+    "proj_console": {
+     "archive:after_maintenance-unpacked-0": 1,
+     "restore:after_maintenance-restore-1/neuro.sqlite": 1
+    },
+    "proj_pocket": {
+     "archive:after_maintenance-unpacked-0": 1,
+     "restore:after_maintenance-restore-1/neuro.sqlite": 1
+    }
+   },
+   "files_scanned": 31
+  },
+  "stopped": {
+   "checkpoints": [
+    {
+     "id": 1,
+     "status": "valid",
+     "path": "/tmp/claude-1000/uat/security/web/fg/ind/neuro.checkpoints/checkpoint-20261216T184956Z-17.nsfa"
+    }
+   ],
+   "found": {},
+   "files_scanned": 29
+  }
+ }
+}

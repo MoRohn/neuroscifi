@@ -1,0 +1,32 @@
+== run 1: Ctrl-C at 'Archive         downloading': {"exit": 130, "seconds": 5.6, "unfired": ["Continue\\? \\[Y/n\\]", "just press Enter to skip: ", "Type a folder to allow, or just press Enter to skip: "]}
+[    4.8s]     - install uv 0.13.14, the tool that sets up Python programs, into ~/.local/bin (astral's installer, checked against its sha256)
+== run 2: Ctrl-C at 'uv              installing': {"exit": 130, "seconds": 5.1, "unfired": ["Continue\\? \\[Y/n\\]", "just press Enter to skip: ", "Type a folder to allow, or just press Enter to skip: "]}
+[    0.3s] Resuming the installation that stopped in Install: each step is checked again.
+[    2.1s]     - install uv 0.13.14, the tool that sets up Python programs, into ~/.local/bin (astral's installer, checked against its sha256)
+== run 3: Ctrl-C at 'Python          downloading': {"exit": 130, "seconds": 11.7, "unfired": ["Continue\\? \\[Y/n\\]", "just press Enter to skip: ", "Type a folder to allow, or just press Enter to skip: "]}
+[    0.3s] Resuming the installation that stopped in Install: each step is checked again.
+[    2.0s]     - install uv 0.13.14, the tool that sets up Python programs, into ~/.local/bin (astral's installer, checked against its sha256)
+[   10.4s]   Stopped. What was done is kept. Run the same command again to continue.
+== run 4: Ctrl-C at 'Packages        installing': {"exit": 130, "seconds": 4.5, "unfired": ["Continue\\? \\[Y/n\\]", "just press Enter to skip: ", "Type a folder to allow, or just press Enter to skip: "]}
+[    0.3s] Resuming the installation that stopped in Install: each step is checked again.
+[    2.5s]   App folder      ~/.local/share/neuroscifi/app, kept as it is (installed from an archive; to update it, remove the folder and run again)
+[    4.4s]   Stopped. What was done is kept. Run the same command again to continue.
+== run 5: Ctrl-C at 'This is what setup will do': {"exit": 130, "seconds": 10.9, "unfired": ["Continue\\? \\[Y/n\\]", "just press Enter to skip: ", "Type a folder to allow, or just press Enter to skip: "]}
+[    0.3s] Resuming the installation that stopped in Install: each step is checked again.
+[    2.6s]   App folder      ~/.local/share/neuroscifi/app, kept as it is (installed from an archive; to update it, remove the folder and run again)
+[   10.7s] nsf setup: stopped (Ctrl-C). What was done is kept, and a download continues where it stopped when you run nsf setup again.
+[   10.8s]   Stopped. What was done is kept. Run the same command again to continue.
+== run 6: Ctrl-C at 'NeuroSciFi check:': {"exit": 130, "seconds": 8.6, "unfired": []}
+[    0.3s] Resuming the installation that stopped in Initialize: each step is checked again.
+[    2.3s]   App folder      ~/.local/share/neuroscifi/app, kept as it is (installed from an archive; to update it, remove the folder and run again)
+[    6.6s]    7. memory      skipped         memory is ranked by its words: the memory models are not installed here (optional: bash deploy/memory/run.sh start, then nsf setup again)
+[    7.0s]   Check           is NeuroSciFi ready for its first question? (nsf check)
+[    8.2s] NeuroSciFi check: is it ready for its first question?
+[    8.2s] NeuroSciFi is ready for its first question.
+== run 7: Ctrl-C at 'NONE': {"exit": 137, "seconds": 26.7, "unfired": ["NONE"]}
+[    0.3s] NeuroSciFi was installed here before: each step is checked again, and what is in place is kept.
+[    2.5s]   App folder      ~/.local/share/neuroscifi/app, kept as it is (installed from an archive; to update it, remove the folder and run again)
+[    6.2s]    7. memory      skipped         memory is ranked by its words: the memory models are not installed here (optional: bash deploy/memory/run.sh start, then nsf setup again)
+[    6.6s]   Check           is NeuroSciFi ready for its first question? (nsf check)
+[    7.9s] NeuroSciFi check: is it ready for its first question?
+[    7.9s] NeuroSciFi is ready for its first question.

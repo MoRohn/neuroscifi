@@ -1,0 +1,130 @@
+{
+ "rss_mb_start": 79,
+ "endpoints": {
+  "GET /api/inventory?measure=1": {
+   "n": 20,
+   "p50": 0.05,
+   "p95": 0.057,
+   "max": 0.059,
+   "codes": {
+    "200": 20
+   },
+   "max_bytes": 2386,
+   "errors": []
+  },
+  "GET /api/self": {
+   "n": 20,
+   "p50": 0.078,
+   "p95": 0.09,
+   "max": 0.126,
+   "codes": {
+    "200": 20
+   },
+   "max_bytes": 15775,
+   "errors": []
+  },
+  "GET /api/web/tasks": {
+   "n": 20,
+   "p50": 0.05,
+   "p95": 0.061,
+   "max": 0.062,
+   "codes": {
+    "200": 20
+   },
+   "max_bytes": 2,
+   "errors": []
+  },
+  "GET /api/web/resume": {
+   "n": 20,
+   "p50": 0.047,
+   "p95": 0.055,
+   "max": 0.061,
+   "codes": {
+    "200": 20
+   },
+   "max_bytes": 147,
+   "errors": []
+  },
+  "GET /api/presence": {
+   "n": 20,
+   "p50": 0.053,
+   "p95": 0.066,
+   "max": 0.078,
+   "codes": {
+    "200": 20
+   },
+   "max_bytes": 988,
+   "errors": []
+  },
+  "POST /api/web/tasks": {
+   "n": 20,
+   "p50": 0.607,
+   "p95": 0.632,
+   "max": 0.633,
+   "codes": {
+    "200": 20
+   },
+   "max_bytes": 389,
+   "errors": []
+  }
+ },
+ "rss_mb_after_api": 104,
+ "page_load": [
+  {
+   "load_s": 0.215,
+   "ask_visible_s": 0.284,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.206,
+   "ask_visible_s": 0.327,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.298,
+   "ask_visible_s": 0.411,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.399,
+   "ask_visible_s": 0.518,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.215,
+   "ask_visible_s": 0.313,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  }
+ ],
+ "page_load_stats": {
+  "load_s": {
+   "n": 5,
+   "p50": 0.215,
+   "p95": 0.399,
+   "max": 0.399
+  },
+  "ask_visible_s": {
+   "n": 5,
+   "p50": 0.327,
+   "p95": 0.518,
+   "max": 0.518
+  },
+  "networkidle_s": null
+ },
+ "rss_mb_after_pages": 126
+}

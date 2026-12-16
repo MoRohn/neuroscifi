@@ -1,0 +1,97 @@
+usage: nsf forget knowledge [-h] [--db DB] target
+
+positional arguments:
+-- forget knowledge 3
+{
+  "checkpoints_rewritten": [
+    {
+      "bytes": 131140,
+      "id": 1,
+      "old_bytes": 139854,
+      "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-62.nsfa",
+      "seconds": 0.15
+    },
+    {
+      "bytes": 131336,
+      "id": 2,
+      "old_bytes": 140050,
+      "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-63.nsfa",
+      "seconds": 0.17
+    }
+  ],
+  "checkpoints_stale": [],
+  "effects": {
+    "checkpoints_stale": [
+      1,
+      2
+    ],
+    "knowledge_deleted": [
+      3
+    ],
+    "pending_closed": [],
+    "refresh_tasks_forgotten": [],
+    "state_version": 65,
+    "versions_relinked": [],
+    "versions_restored": [],
+    "wal_checkpoint": "ok"
+  },
+  "inference_ledger": {
+    "calls_unlinked": 0,
+    "path": "/tmp/claude-1000
+-- forget research
+{
+  "checkpoints_rewritten": [
+    {
+      "bytes": 127343,
+      "id": 1,
+      "old_bytes": 131140,
+      "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-62.nsfa",
+      "seconds": 0.17
+    },
+    {
+      "bytes": 127539,
+      "id": 2,
+      "old_bytes": 131336,
+      "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-63.nsfa",
+      "seconds": 0.16
+    }
+  ],
+  "checkpoints_stale": [],
+  "effects": {
+    "cache": {
+      "sha256": [
+        "05652fb7e2cb8bb6c27954d6e4c515c412f16d5f5c779e612785df31fb74a630",
+        "979a4dbd93f2027a290522295f1eb7857d13ba1b9afe13cf7c4d4a2899143bfc",
+        "f9bc1e82e5a777fe0a49e27f578338d0f9e7109e30a4eaa9660d07a7801abcb9"
+      ],
+      "urls": [
+        "http://site1.uat.test/p/0306e7a6",
+        "http://si
+-- forget turn
+{"talk": true, "learn": true, "damaged": false, "owner": true, "allowed": {"talk": true, "learn": tr
+-- forget epoch ep2
+{
+  "effects": {
+    "checkpoints_stale": [],
+    "deleted": 5,
+    "derived_deleted": {
+      "belief_revisions": 1,
+      "changepoints": 0,
+      "decisions": 0,
+      "epoch_contexts": 0,
+      "epoch_links": 0,
+      "epoch_note": 0,
+      "epoch_streams": 0,
+      "pending": 0
+    },
+    "derived_rows_scrubbed": 0,
+    "epochs": [
+      "ep2"
+    ],
+    "roots_forgotten": 1,
+    "state_version": 72,
+    "wal_checkpoint": "ok"
+  },
+  "status": "forgotten"
+}
+

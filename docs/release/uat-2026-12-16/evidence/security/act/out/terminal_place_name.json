@@ -1,0 +1,20 @@
+{
+ "grants": [
+  {
+   "family": "inspect",
+   "intake_place_name": "work",
+   "route_place_name": "inspect"
+  },
+  {
+   "family": "text",
+   "intake_place_name": "work",
+   "route_place_name": "text"
+  }
+ ],
+ "objective": "Open work and show the files",
+ "mode_chosen": "act",
+ "task_after_worker": [
+  "failed",
+  "refused: no_grant"
+ ]
+}

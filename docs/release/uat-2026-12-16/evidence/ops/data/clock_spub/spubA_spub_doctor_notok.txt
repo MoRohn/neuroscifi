@@ -1,0 +1,3 @@
+schema_version fail user_version 39 > 38: written by newer software
+encryption warn memory-backed (tmpfs at /tmp): nothing is written to a disk, and everything here is lost at reboot
+{}

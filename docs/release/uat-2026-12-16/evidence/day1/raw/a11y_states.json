@@ -1,0 +1,1945 @@
+{
+ "first": {
+  "320x640-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "320x640-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "768x1024-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 768,
+    "scrollW": 768,
+    "hscroll": false,
+    "bodyScrollW": 768,
+    "scrollH": 1024,
+    "vh": 1024,
+    "out": []
+   }
+  },
+  "768x1024-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 768,
+    "scrollW": 768,
+    "hscroll": false,
+    "bodyScrollW": 768,
+    "scrollH": 1024,
+    "vh": 1024,
+    "out": []
+   }
+  },
+  "1280x800-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 1280,
+    "scrollW": 1280,
+    "hscroll": false,
+    "bodyScrollW": 1280,
+    "scrollH": 800,
+    "vh": 800,
+    "out": []
+   }
+  },
+  "1280x800-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 1280,
+    "scrollW": 1280,
+    "hscroll": false,
+    "bodyScrollW": 1280,
+    "scrollH": 800,
+    "vh": 800,
+    "out": []
+   }
+  },
+  "1920x1080-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 1920,
+    "scrollW": 1920,
+    "hscroll": false,
+    "bodyScrollW": 1920,
+    "scrollH": 1080,
+    "vh": 1080,
+    "out": []
+   }
+  },
+  "1920x1080-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 1920,
+    "scrollW": 1920,
+    "hscroll": false,
+    "bodyScrollW": 1920,
+    "scrollH": 1080,
+    "vh": 1080,
+    "out": []
+   }
+  },
+  "640x400-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 640,
+    "scrollW": 640,
+    "hscroll": false,
+    "bodyScrollW": 640,
+    "scrollH": 400,
+    "vh": 400,
+    "out": []
+   }
+  },
+  "640x400-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 640,
+    "scrollW": 640,
+    "hscroll": false,
+    "bodyScrollW": 640,
+    "scrollH": 400,
+    "vh": 400,
+    "out": []
+   }
+  },
+  "320x200-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 3
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 275,
+    "vh": 200,
+    "out": []
+   }
+  },
+  "320x200-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 3
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 275,
+    "vh": 200,
+    "out": []
+   }
+  }
+ },
+ "menu": {
+  "320x640-dark": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "320x640-light": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "1280x800-dark": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 1280,
+    "scrollW": 1280,
+    "hscroll": false,
+    "bodyScrollW": 1280,
+    "scrollH": 800,
+    "vh": 800,
+    "out": []
+   }
+  },
+  "1280x800-light": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 1280,
+    "scrollW": 1280,
+    "hscroll": false,
+    "bodyScrollW": 1280,
+    "scrollH": 800,
+    "vh": 800,
+    "out": []
+   }
+  },
+  "320x200-dark": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 275,
+    "vh": 200,
+    "out": []
+   }
+  },
+  "320x200-light": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 275,
+    "vh": 200,
+    "out": []
+   }
+  }
+ },
+ "pages": {
+  "#questions": {
+   "h1": [
+    "Questions"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#presence": {
+   "h1": [],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#voice": {
+   "h1": [
+    "Voice"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#research": {
+   "h1": [
+    "Research"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#artifacts": {
+   "h1": [
+    "Made and kept"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#knowledge": {
+   "h1": [
+    "Knowledge"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#monitors": {
+   "h1": [
+    "Monitors"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#teach": {
+   "h1": [
+    "Teach & beliefs"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#evidence": {
+   "h1": [
+    "Evidence"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#graphs": {
+   "h1": [
+    "Graphs"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 6
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 6
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#memory": {
+   "h1": [
+    "Memory log"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#growth": {
+   "h1": [
+    "Growth"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#overview": {
+   "h1": [
+    "Overview"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#autonomy": {
+   "h1": [
+    "Autonomy"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#checkpoints": {
+   "h1": [
+    "Checkpoints"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#phones": {
+   "h1": [
+    "Add a phone or tablet"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#privacy": {
+   "h1": [
+    "Privacy and web"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "#appearance": {
+   "h1": [
+    "Appearance"
+   ],
+   "dark": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "light": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 2
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   }
+  }
+ },
+ "pages_reflow_320": {
+  "#questions": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 2125,
+   "vh": 640,
+   "out": []
+  },
+  "#presence": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 640,
+   "vh": 640,
+   "out": []
+  },
+  "#voice": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 2317,
+   "vh": 640,
+   "out": []
+  },
+  "#research": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 2538,
+   "vh": 640,
+   "out": []
+  },
+  "#artifacts": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 1642,
+   "vh": 640,
+   "out": []
+  },
+  "#knowledge": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 2240,
+   "vh": 640,
+   "out": [
+    "th. right=336",
+    "th. right=423"
+   ]
+  },
+  "#monitors": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 842,
+   "vh": 640,
+   "out": []
+  },
+  "#teach": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 2901,
+   "vh": 640,
+   "out": []
+  },
+  "#evidence": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 1626,
+   "vh": 640,
+   "out": []
+  },
+  "#graphs": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 2935,
+   "vh": 640,
+   "out": []
+  },
+  "#memory": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 4383,
+   "vh": 640,
+   "out": []
+  },
+  "#growth": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 3144,
+   "vh": 640,
+   "out": []
+  },
+  "#overview": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 10184,
+   "vh": 640,
+   "out": [
+    "th. right=361"
+   ]
+  },
+  "#autonomy": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 13724,
+   "vh": 640,
+   "out": []
+  },
+  "#checkpoints": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 1305,
+   "vh": 640,
+   "out": []
+  },
+  "#phones": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 1716,
+   "vh": 640,
+   "out": []
+  },
+  "#privacy": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 1651,
+   "vh": 640,
+   "out": []
+  },
+  "#appearance": {
+   "vw": 320,
+   "scrollW": 320,
+   "hscroll": false,
+   "bodyScrollW": 320,
+   "scrollH": 640,
+   "vh": 640,
+   "out": []
+  }
+ },
+ "pocket": {
+  "390x844-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 390,
+    "scrollW": 390,
+    "hscroll": false,
+    "bodyScrollW": 390,
+    "scrollH": 844,
+    "vh": 844,
+    "out": []
+   }
+  },
+  "390x844-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 390,
+    "scrollW": 390,
+    "hscroll": false,
+    "bodyScrollW": 390,
+    "scrollH": 844,
+    "vh": 844,
+    "out": []
+   }
+  },
+  "menu-390-dark": {
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   }
+  },
+  "320x640-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "320x640-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "768x1024-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 768,
+    "scrollW": 768,
+    "hscroll": false,
+    "bodyScrollW": 768,
+    "scrollH": 1024,
+    "vh": 1024,
+    "out": []
+   }
+  },
+  "768x1024-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 768,
+    "scrollW": 768,
+    "hscroll": false,
+    "bodyScrollW": 768,
+    "scrollH": 1024,
+    "vh": 1024,
+    "out": []
+   }
+  },
+  "320x200-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 437,
+    "vh": 200,
+    "out": []
+   }
+  },
+  "320x200-light": {
+   "theme": {
+    "bg": "rgb(246, 244, 243)",
+    "theme": "light",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [
+     {
+      "id": "aria-valid-attr-value",
+      "impact": "critical",
+      "n": 1
+     }
+    ],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 437,
+    "vh": 200,
+    "out": []
+   }
+  }
+ },
+ "setup": {
+  "390x844-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 390,
+    "scrollW": 390,
+    "hscroll": false,
+    "bodyScrollW": 390,
+    "scrollH": 912,
+    "vh": 844,
+    "out": []
+   }
+  },
+  "390x844-light": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 390,
+    "scrollW": 390,
+    "hscroll": false,
+    "bodyScrollW": 390,
+    "scrollH": 912,
+    "vh": 844,
+    "out": []
+   }
+  },
+  "320x640-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 1039,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "320x640-light": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 1039,
+    "vh": 640,
+    "out": []
+   }
+  },
+  "320x200-dark": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "dark"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 1039,
+    "vh": 200,
+    "out": []
+   }
+  },
+  "320x200-light": {
+   "theme": {
+    "bg": "rgb(18, 16, 17)",
+    "theme": "dark",
+    "scheme": "light"
+   },
+   "axe": {
+    "violations": [],
+    "incomplete": [],
+    "serious_critical": [],
+    "other": []
+   },
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 1039,
+    "vh": 200,
+    "out": []
+   }
+  }
+ },
+ "targets": {
+  "console-320": [
+   {
+    "el": "a.skip",
+    "name": "Skip to content",
+    "w": 1,
+    "h": 1,
+    "x": 0,
+    "y": 8,
+    "vis": true,
+    "inline_text": false,
+    "small": true
+   },
+   {
+    "el": "a#emblem.nsf-emblem",
+    "name": "NeuroSciFi",
+    "w": 44,
+    "h": 44,
+    "x": 8,
+    "y": 6,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#attention.shell-chip",
+    "name": "2 questions",
+    "w": 42,
+    "h": 44,
+    "x": 210,
+    "y": 6,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#menuBtn.shell-menu-btn",
+    "name": "Menu",
+    "w": 44,
+    "h": 44,
+    "x": 260,
+    "y": 6,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.pc-toggle",
+    "name": "Your Neuro agent: Waiting for your answe",
+    "w": 179.2,
+    "h": 207.2,
+    "x": 70,
+    "y": 179,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.ask-action",
+    "name": "Pick up",
+    "w": 90.9,
+    "h": 44,
+    "x": 200,
+    "y": 463,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "textarea#askObjective.ask-field",
+    "name": "Ask anything…",
+    "w": 184,
+    "h": 44,
+    "x": 24,
+    "y": 541,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.nsfv-talk",
+    "name": "Talk",
+    "w": 44,
+    "h": 44,
+    "x": 208,
+    "y": 541,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#askBtn.ask-btn",
+    "name": "Start research",
+    "w": 44,
+    "h": 44,
+    "x": 252,
+    "y": 541,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   }
+  ],
+  "console-1280": [
+   {
+    "el": "a.skip",
+    "name": "Skip to content",
+    "w": 1,
+    "h": 1,
+    "x": 0,
+    "y": 8,
+    "vis": true,
+    "inline_text": false,
+    "small": true
+   },
+   {
+    "el": "a#emblem.nsf-emblem",
+    "name": "NeuroSciFi",
+    "w": 44,
+    "h": 44,
+    "x": 24,
+    "y": 10,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#attention.shell-chip",
+    "name": "2 questions",
+    "w": 103.8,
+    "h": 44,
+    "x": 1096,
+    "y": 10,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#menuBtn.shell-menu-btn",
+    "name": "Menu",
+    "w": 44,
+    "h": 44,
+    "x": 1208,
+    "y": 10,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.pc-toggle",
+    "name": "Your Neuro agent: Waiting for your answe",
+    "w": 336,
+    "h": 368,
+    "x": 472,
+    "y": 169,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.ask-action",
+    "name": "Pick up",
+    "w": 90.9,
+    "h": 44,
+    "x": 896,
+    "y": 628,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "textarea#askObjective.ask-field",
+    "name": "Ask anything…",
+    "w": 616,
+    "h": 44,
+    "x": 288,
+    "y": 686,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.nsfv-talk",
+    "name": "Talk",
+    "w": 44,
+    "h": 44,
+    "x": 904,
+    "y": 686,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#askBtn.ask-btn",
+    "name": "Start research",
+    "w": 44,
+    "h": 44,
+    "x": 948,
+    "y": 686,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   }
+  ],
+  "pocket-390": [
+   {
+    "el": "a.skip",
+    "name": "Skip to content",
+    "w": 1,
+    "h": 1,
+    "x": 12,
+    "y": 8,
+    "vis": true,
+    "inline_text": false,
+    "small": true
+   },
+   {
+    "el": "a#emblem.nsf-emblem",
+    "name": "NeuroSciFi",
+    "w": 44,
+    "h": 44,
+    "x": 8,
+    "y": 6,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button#menuBtn.shell-menu-btn",
+    "name": "Menu",
+    "w": 44,
+    "h": 44,
+    "x": 330,
+    "y": 6,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "button.pc-toggle",
+    "name": "Your Neuro agent: Not connected. Show de",
+    "w": 218.4,
+    "h": 246.4,
+    "x": 86,
+    "y": 185,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "a",
+    "name": "Enter it under Your machine",
+    "w": 197.5,
+    "h": 17,
+    "x": 81,
+    "y": 561,
+    "vis": true,
+    "inline_text": true,
+    "small": true
+   }
+  ],
+  "setup-390": [
+   {
+    "el": "a#download.button",
+    "name": "Download certificate",
+    "w": 272,
+    "h": 48,
+    "x": 81,
+    "y": 391,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   },
+   {
+    "el": "summary",
+    "name": "Check it is really your machine",
+    "w": 358,
+    "h": 44,
+    "x": 16,
+    "y": 828,
+    "vis": true,
+    "inline_text": false,
+    "small": false
+   }
+  ]
+ },
+ "forced": {
+  "dark": {
+   "focus": {
+    "el": "textarea#askObjective.ask-field",
+    "role": null,
+    "name": "Question or objective",
+    "x": 288,
+    "y": 686,
+    "w": 616,
+    "h": 44,
+    "inView": true,
+    "outline": "none",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false
+   }
+  },
+  "light": {
+   "focus": {
+    "el": "textarea#askObjective.ask-field",
+    "role": null,
+    "name": "Question or objective",
+    "x": 288,
+    "y": 686,
+    "w": 616,
+    "h": 44,
+    "inView": true,
+    "outline": "none",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false
+   }
+  }
+ },
+ "routes": [
+  "#questions",
+  "#presence",
+  "#voice",
+  "#research",
+  "#artifacts",
+  "#knowledge",
+  "#monitors",
+  "#teach",
+  "#evidence",
+  "#graphs",
+  "#memory",
+  "#growth",
+  "#overview",
+  "#autonomy",
+  "#checkpoints",
+  "#phones",
+  "#privacy",
+  "#appearance"
+ ],
+ "pocket_aria": "- link \"Skip to content\":\n  - /url: \"#main\"\n- banner:\n  - link \"NeuroSciFi\":\n    - /url: \"#presence\"\n  - text: Phone only\n  - button \"Menu\"\n- paragraph\n- main:\n  - heading \"Pocket\" [level=1]\n  - 'button \"Your Neuro agent: Not connected. Show details\"'\n  - paragraph: Not connected. Not signed in or not paired; activity unknown.\n  - paragraph\n  - paragraph: Not signed in or not paired; activity unknown\n  - paragraph:\n    - text: Not paired yet. On your machine, open the console and choose Add a phone, then scan its codes with this device's camera. Have a code?\n    - link \"Enter it under Your machine\":\n      - /url: \"#spark\"\n    - text: .\n  - status\n  - status",
+ "pocket_menu_aria": "- link \"Skip to content\":\n  - /url: \"#main\"\n- banner:\n  - link \"NeuroSciFi\":\n    - /url: \"#presence\"\n  - text: Phone only\n  - button \"Menu\" [expanded]\n- paragraph\n- main:\n  - heading \"Pocket\" [level=1]\n  - 'button \"Your Neuro agent: Not connected. Show details\"'\n  - paragraph: Not connected. Not signed in or not paired; activity unknown.\n  - paragraph\n  - paragraph: Not signed in or not paired; activity unknown\n  - paragraph:\n    - text: Not paired yet. On your machine, open the console and choose Add a phone, then scan its codes with this device's camera. Have a code?\n    - link \"Enter it under Your machine\":\n      - /url: \"#spark\"\n    - text: .\n  - status\n  - status\n- dialog \"Menu\":\n  - heading \"Menu\" [level=2]\n  - button \"Close the menu\"\n  - text: Go to\n  - searchbox \"Go to\"\n  - status\n  - navigation \"Pages\":\n    - region \"Presence\":\n      - heading \"Presence\" [level=3]\n      - list:\n        - listitem:\n          - link \"Presence Ask, and see what your Neuro agent is doing\":\n            - /url: \"#presence\"\n    - region \"Workspace\":\n      - heading \"Workspace\" [level=3]\n      - list:\n        - listitem:\n          - link \"Field session Predict, sense, mark and review\":\n            - /url: \"#workspace\"\n    - region \"Mind\":\n      - heading \"Mind\" [level=3]\n      - list:\n        - listitem:\n          - link \"Memory What this device keeps\":\n            - /url: \"#localmem\"\n        - listitem:\n          - link \"Evening review Review and forget what was learned today\":\n            - /url: \"#evening\"\n    - region \"System\":\n      - heading \"System\" [level=3]\n      - list:\n        - listitem:\n          - link \"Your machine Pairing, linked devices and notices\":\n            - /url: \"#spark\"\n        - listitem:\n          - link \"Appearance Theme and motion\":\n            - /url: \"#appearance\"",
+ "setup_aria": "- main:\n  - heading \"Set up Pocket on this phone\" [level=1]\n  - paragraph: About two minutes, once per phone. Your phone learns to trust your machine, so everything between them stays private.\n  - list:\n    - listitem:\n      - heading \"Download the certificate\" [level=2]\n      - paragraph: It is a small file that tells this phone your machine is genuine. It is not an app and holds no secrets.\n      - link \"Download certificate\":\n        - /url: /neuroscifi-ca.crt\n    - listitem:\n      - heading \"Install it\" [level=2]\n      - paragraph: Open the downloaded file and add it to this device's trusted certificates (for websites). Then come back to this page.\n    - listitem:\n      - heading \"Pair with your machine\" [level=2]\n      - status: Not yet trusted. Follow the steps above, then come back here.\n  - group: Check it is really your machine"
+}

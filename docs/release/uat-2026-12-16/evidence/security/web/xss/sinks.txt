@@ -1,0 +1,27 @@
+console/web/artifacts.mjs:44:  const doc = new DOMParser().parseFromString(clean.text, 'image/svg+xml');
+console/web/artifacts.mjs:325:  const html = new DOMParser().parseFromString(unstyled(await v.content(x.id, 'text')).text, 'text/html');
+console/web/ask-console.mjs:141:    const cancel = [vm.primary, vm.secondary].find((a) => a && a.action === 'cancel');
+pocket/web/ask-pocket.mjs:152:      const c = [vm.primary, vm.secondary].find((a) => a && a.action === 'cancel');
+pocket/web/ask-pocket.mjs:159:    const cancel = task ? [task.primary, task.secondary].find((a) => a && a.action === 'cancel') : null;
+pocket/web/research-ui.mjs:348:  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=reveal($("rsrc-"+n));if(to){e.preventDefault();history.pushState(history.state,"",location.href);to.scrollIntoView({block:"center"});to.focus();}};span.append(" ",a);}
+pocket/web/research-ui.mjs:464:      if(href){const a=node("a",title);a.href=href;a.rel="noopener noreferrer";a.target="_blank";li.append(a);}else li.append(node("span",title));
+pocket/web/research-ui.mjs:471:        if(at){const a=node("a","Open at this passage");a.href=at;a.rel="noopener noreferrer";a.target="_blank";p.append(" ",a);}
+presence/web/ask.mjs:608:    const drawn = offered.filter((a) => a && ACTIONS.includes(a.action) && !(a.action === 'open' && turnOfLine()));
+presence/web/ask.mjs:611:    if (kept && kept.action === 'cancel' && !drawn.some((a) => a.action === 'cancel')) drawn.push(kept);
+presence/web/ask.mjs:1182:      if ([shownVm.primary, shownVm.secondary].some((a) => a && a.action === 'forget-talk')) render(fromSubmit({ kind: 'forgotten', all: true }, { app }));
+presence/web/context.mjs:133:    if (old) { old.s = more(old.s * 0.6, s); old.at = this.count; if (src !== 'axis') old.src = src; return; }
+presence/web/answer-model.mjs:311:  f.action = actionOf(get(r, 'action'));
+presence/web/answer-model.mjs:556:  f.action = null;                          // never sent: Pocket cannot start an action (phone_report sends none)
+presence/web/answer-model.mjs:679:  ['outcome', 'outcome', (f) => (f.action === U ? U : f.action !== null && f.action !== undefined)],
+presence/web/answer-model.mjs:1686:      src.href = passageLink(s.value.url, s.value.passage);
+voice/web/capture-worklet.mjs:16:    this.port.onmessage = (e) => { if (e.data === "stop") this.running = false; };
+voice/web/voice-ui.mjs:89:                    if (p && p.action === "handoff" && !client.micOn) {   // move the microphone here: capture now
+voice/web/voice-client.mjs:426:      this.src = ctx.createMediaStreamSource(this.stream);
+voice/web/voice-client.mjs:437:        this.node = this.src = this.stream = this.micAnalyser = null;
+voice/web/voice-client.mjs:476:    this.node = this.src = this.stream = this.micAnalyser = null;
+voice/web/voice-check.mjs:102:      this.src = ctx.createMediaStreamSource(stream);
+voice/web/voice-check.mjs:109:      this.node = this.src = this.stream = null;
+voice/web/voice-check.mjs:153:    this.node = this.src = null;
+console/web/console.js:77:  const markup = h('div', {}, ...next.map((n) => n instanceof Node ? n.cloneNode(true) : n)).innerHTML;
+console/web/console.js:1292:    const text = d.action === 'reject' ? `Rejected by ${d.by ?? 'owner'}: ${d.reason}`
+console/web/console.js:1293:      : d.action === 'demote' ? `Archived on ${fmtTime(d.decided_at)} by the graph-rule migration: ${d.check?.why ?? 'worse than a graph with no edges'}. Roll back to use it again.`

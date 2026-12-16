@@ -1,0 +1,11 @@
+decision||{"claimed":true,"recovered_lease":false}
+decision|discovering|{"needs_web":true,"reasons":["unfamiliar entity: Sam","unfamiliar entity: Leeds","no fresh, uncontested knowledge answers this"]}
+query|discovering|{"kind":"web","purpose":"question","round":0,"text":"Sam work nurse Leeds"}
+error|reading|[redacted by the UAT lead: names or pages of real people; host: en.wikipedia.org]
+error|reading|[redacted by the UAT lead: names or pages of real people; host: en.wikipedia.org]
+error|reading|[redacted by the UAT lead: names or pages of real people; host: uk.linkedin.com]
+error|reading|[redacted by the UAT lead: names or pages of real people; host: uk.linkedin.com]
+error|reading|[redacted by the UAT lead: names or pages of real people; host: www.researchgate.net]
+fetch|reading|[redacted by the UAT lead: names or pages of real people; host: www.yorkshireeveningpost.co.uk]
+fetch|reading|[redacted by the UAT lead: names or pages of real people; host: www.yorkshireeveningpost.co.uk]
+fetch|reading|[redacted by the UAT lead: names or pages of real people; host: www.europesays.com]

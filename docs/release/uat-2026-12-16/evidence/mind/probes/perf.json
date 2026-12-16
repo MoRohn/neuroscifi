@@ -1,0 +1,5 @@
+{
+ "H1": "30 remarks (TALK items T01-T30, through the console API, streaming not available: time to the reply; first words = reply time, as the console shows the reply whole), on an idle model (lead's nb and pl exits)",
+ "H2": "15 research questions (Q01-Q15) on the idle model: submit->first visible progress (task view events) and ->answer",
+ "sampling": "nvidia-smi --query-gpu every 2 s and docker stats --no-stream every 10 s, read-only"
+}

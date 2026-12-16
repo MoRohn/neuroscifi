@@ -1,0 +1,27 @@
+{
+  "deleted": [
+    1,
+    2
+  ],
+  "missing": [],
+  "new_checkpoint": {
+    "bytes": 149864,
+    "created_at": 1797446422.9462569,
+    "holds": {
+      "artifact_bytes": 0,
+      "artifacts": 0,
+      "capture_bytes": 0,
+      "captures": 0,
+      "database_bytes": 2363392
+    },
+    "id": 3,
+    
+[(1, 'deleted'), (2, 'deleted'), (3, 'valid')]
+-- forget epoch ep1
+{'checkpoints_not_rewritten': [{'id': 3, 'reason': 'made stale by a forget of kind epoch, which a rewrite cannot fully replay; rebuild replaces it'}], 'checkpoints_rewritten': [], 'checkpoints_stale': [3], 'next_steps': ['1 checkpoint archive(s) still hold the forgotten data and are now marked stale: rebuild them with `nsf checkpoint rebuild` (console: Checkpoints, Rebuild stale archives)'], 'status': 'forgotten'} [3]
+[(1, 'deleted'), (2, 'deleted'), (3, 'stale')]
+-- talk forget via CLI
+Talking: on. Learning how you like to be talked to: on.
+Nothing learned yet.
+
+[(1, 'deleted'), (2, 'deleted'), (3, 'stale')]

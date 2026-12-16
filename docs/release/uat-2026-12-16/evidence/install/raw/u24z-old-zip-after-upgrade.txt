@@ -1,0 +1,92 @@
+[    0.1s] NeuroSciFi installer
+
+[    0.1s]   NeuroSciFi is already on this machine.
+[    0.1s]     1) Update it
+[    0.1s]     2) Remove it
+[    0.1s]     3) Cancel
+[    0.1s]   Choose [1/2/3]: 
+[    0.1s] <<driver: matched 'Choose \\[1/2/3\\]: ', sends '1\n'>>
+[    0.4s] 1
+[    0.4s] NeuroSciFi was installed here before: each step is checked again, and what is in place is kept.
+
+[    1.9s] Prepare
+[    1.9s]   This computer   a Linux computer (Linux aarch64, 122 GiB memory, 3696 GB free disk)
+[    1.9s]   GPU             no NVIDIA GPU found
+[    1.9s]   Docker          not installed
+[    1.9s]   uv              present
+[    1.9s]   Python 3.12     present
+[    1.9s]   Network         github.com, huggingface.co and pypi.org answer
+[    1.9s]   Already here    the app folder ~/.local/share/neuroscifi/app (updated only by a fast-forward)
+[    1.9s]                   your individual (kept as it is)
+[    1.9s]                   your setup choices: a core install (setup keeps it)
+[    1.9s]                   (nsf setup --full adds the services to it)
+[    1.9s]   Recommended     the core install: NeuroSciFi without its four services, because
+[    1.9s]                   - no NVIDIA GPU was found: the local model, memory by meaning and voice need one
+[    1.9s]                   (for reference only: setup keeps the install it recorded)
+[    1.9s]   Runs here       your individual and everything it remembers, the console, Pocket and the services setup starts
+[    1.9s]   May leave       only web research: its searches go to search engines and public catalogues (such as Wikipedia,
+[    1.9s]                   arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it
+[    1.9s]                   with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it
+[    1.9s]                   on (a model elsewhere, phone notifications, an action you allow)
+[    1.9s]   Optional        each service (--without NAME, or --core for none of them) and a Brave Search key
+[    1.9s]   Works at once   nsf check runs an example task on this computer, with no model, key, phone or service
+
+[    1.9s] Install
+[    1.9s]   Installing      the core install you set up before
+[    1.9s]   Build           NeuroSciFi 1.0.0, the qualified build (commit 7168f53807c0555461d9eef3be18245c7ece80d2)
+[    1.9s]   This will:
+[    1.9s]     - move ~/.local/share/neuroscifi/app to NeuroSciFi 1.0.0, the qualified build, when it has no changes of yours (else keep it as it is)
+[    1.9s]     - set up its Python 3.12 environment in ~/.local/share/neuroscifi/app/.venv and its packages (about 150 MB)
+[    1.9s]     - make the nsf command available in ~/.local/bin
+[    1.9s]     - then run nsf setup, which shows its own plan and asks before it downloads anything
+[    1.9s]   Go ahead? [Y/n] 
+[    1.9s] <<driver: matched 'Go ahead\\? \\[Y/n\\]', sends '\n'>>
+
+
+[    2.4s]   uv              present (0.13.14)
+[    8.2s]   App folder      bringing ~/.local/share/neuroscifi/app up to date ... moved to the qualified commit 7168f53807c0555461d9eef3be18245c7ece80d2 (NeuroSciFi 1.0.0) (6 s)
+[    8.4s]   Python          the environment in ~/.local/share/neuroscifi/app/.venv is kept (Python 3.12.3)
+[   10.3s]   Packages        checking NeuroSciFi's Python packages ... done (2 s)
+[   11.0s]   nsf             ~/.local/bin/nsf already points to this install
+
+[   11.1s] Initialize
+[   11.2s]   Running         nsf setup
+
+[   11.8s] This is what setup will do:
+
+[   11.8s]   NeuroSciFi itself: your individual, the owner console and Pocket for your phones.
+[   11.8s]       Setup: will check it.
+[   11.8s]   Left out (the core install): the search engine, the local model, memory by meaning, voice, the vision model (nsf setup --with NAME brings one back, --full all).
+[   11.8s]   Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.
+[   11.8s]       Setup: nothing to do, it is on.
+[   11.8s]   Files in, results out: you can hand files to your Neuro agent from the console, and the results you keep are remembered. Hand over only files you trust.
+[   11.8s]       Setup: nothing to do, it is on.
+
+[   11.8s]   On your machine: your individual and everything it remembers, the owner console, Pocket, and the services setup starts (the model included).
+[   11.8s]   What may leave it: only web research. Its searches go to search engines and public catalogues (such as Wikipedia, arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it with --no-autonomy (or later nsf web autonomy disable); nsf web config --disable turns web access off. Nothing else leaves unless you turn it on (a model elsewhere, phone notifications, an action you allow).
+[   11.8s]   Optional: each service (leave one out with --without NAME, or all with --core) and a Brave Search key.
+[   11.8s]   Works right away: nsf check runs an example task on your machine, with no model, key, phone or service.
+
+[   11.8s]   Nothing to download.
+[   11.8s]   Time: about a minute.
+
+[   11.8s] Continue? [Y/n] 
+[   11.8s] <<driver: matched 'Continue\\? \\[Y/n\\]', sends '\n'>>
+
+
+[   12.1s] Optional: a Brave Search API key lets research also search with Brave.
+[   12.1s] Paste it and press Enter (it is not shown), or just press Enter to skip: 
+[   12.1s] <<driver: matched 'just press Enter to skip: ', sends '\n'>>
+
+
+[   12.5s] nsf setup: individual: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+[   12.7s]   Initialize stopped: nsf setup stopped with an error (its message is above)
+[   12.7s]   Fix             fix what it says, then run the same command again
+[   12.7s]   Details         ~/.local/state/neuroscifi/install.log
+
+[   12.7s]   Press Return to close this window. 
+[   12.7s] <<driver: matched 'Press Return to close', sends '\n'>>
+
+
+[   13.1s] <<exit 2>>

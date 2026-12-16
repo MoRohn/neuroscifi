@@ -1,0 +1,9 @@
+560:   "repo": "Hcompany/Holo-3.1-9B",
+561:   "revision": "bcd6a36af9f100f57cba28e2bf6481ac3feedf33",
+567:     "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+572:     "sha256": "792d1562f87bda9db6f0eb3aee3b4bf4a4596b1e55b26953265b759ef8fc6316"
+--
+637:   "repo": "Hcompany/Holo-3.1-9B",
+638:   "revision": "bcd6a36af9f100f57cba28e2bf6481ac3feedf33",
+667:   "repo": "Hcompany/Holo-3.1-9B",
+668:   "revision": "bcd6a36af9f100f57cba28e2bf6481ac3feedf33",

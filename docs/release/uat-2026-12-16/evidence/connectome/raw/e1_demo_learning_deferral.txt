@@ -1,0 +1,23 @@
+# deferral audit (learning STATUS item 1): DEFER_EVERYTHING vs rules-v1, change share 0.6, seeds 1000-1035
+{
+ "set": {
+  "candidate_interruptions": 23,
+  "parent_interruptions": 124,
+  "decisions": 453,
+  "candidate_defers": 426,
+  "parent_defers": 0,
+  "given_up": 198
+ },
+ "keep": {
+  "word": "eligible",
+  "words": "passed its own practice test",
+  "observation": null,
+  "gain": 0.4734977984977985,
+  "gain_low": 0.22485990672797387,
+  "n": 36,
+  "retention": [],
+  "interruptions": 0.05077262693156733,
+  "bound": 0.42857142857142855,
+  "local": null
+ }
+}

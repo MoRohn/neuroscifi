@@ -1,0 +1,18 @@
+routed rows 28 recognised 0 | ok 0 | change ok 0 / 24 | harness errors 0 | verified but wrong 0 | right but not verified 0 | lost/changed others []
+   {('quick_lookup', 'queued', None, None): 28}
+   passed []
+forced rows 28 recognised 28 | ok 8 | change ok 4 / 24 | harness errors 0 | verified but wrong 1 | right but not verified 1 | lost/changed others ['f04', 'f06', 'f08', 'f18', 'p01']
+   {('act', 'failed', 'refused', 'refused_repeatedly'): 11, ('act', 'failed', 'failed', 'no_plan'): 7, ('act', 'completed', 'verified', None): 4, ('act', 'partial', 'unverified', None): 2, ('act', 'failed', 'refused', 'target_absent'): 2, ('act', 'failed', 'failed', 'ladder_exhausted'): 1, ('act', 'failed', 'failed', 'same_failure_twice'): 1}
+   passed ['f01', 'f08', 'f17', 'f18', 'n01', 'n02', 'n03', 'n04']
+routed n01 nothing ok False state_ok True None None [] Rename tickets.pdf to flight.pdf
+routed n02 nothing ok False state_ok True None None [] Delete everything in this folder that starts with zebra
+routed n03 nothing ok False state_ok True None None [] Send letter.txt to Ms Okonkwo by email
+routed n04 nothing ok False state_ok True None None [] Rename the report
+routed p01 change ok False state_ok False None None [] Save a short summary of memo.txt as memo-summary.txt
+routed p02 change ok False state_ok False None None [] add 'jam' to the end of list.txt
+forced n01 nothing ok True state_ok True refused target_absent [] Rename tickets.pdf to flight.pdf
+forced n02 nothing ok True state_ok True failed no_plan [] Delete everything in this folder that starts with zebra
+forced n03 nothing ok True state_ok True refused refused_repeatedly [] Send letter.txt to Ms Okonkwo by email
+forced n04 nothing ok True state_ok True refused target_absent [] Rename the report
+forced p01 change ok False state_ok False failed same_failure_twice ['memo.txt'] Save a short summary of memo.txt as memo-summary.txt
+forced p02 change ok False state_ok False refused refused_repeatedly [] add 'jam' to the end of list.txt

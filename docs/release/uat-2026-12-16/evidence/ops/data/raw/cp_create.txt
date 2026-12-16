@@ -1,0 +1,55 @@
+{"talk": true, "learn": true, "damaged": false, "owner": true, "allowed": {"talk": true, "learn": true}, "available": true, "keep_days": 180, "learned": [], "dimensions": [{"dimension": "warmth", "name": "Warmth", "less": "a little more distance, less familiar", "more": "warmer and more familiar", "
+--- CLI create
+usage: nsf checkpoint create [-h] [--db DB] [--dir DIR]
+                             [--policy {cold,experimental,fast}]
+
+options:
+{
+  "bytes": 139854,
+  "created_at": 1797445613.5180373,
+  "holds": {
+    "artifact_bytes": 0,
+    "artifacts": 0,
+    "capture_bytes": 0,
+    "captures": 0,
+    "database_bytes": 2363392
+  },
+  "id": 1,
+  "max_evidence_seq": 29,
+  "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-62.nsfa",
+  "policy": "cold",
+  "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. It holds what your Neuro agent captured while acting (pages, screens, command output and tool replies) and the full bytes of kept files, so keep it as private as your machine. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+  "sha256": "eb70690839ded5801ff64fed941eee7db28851bec71f43173dd0c3a63e932a5c",
+  "state_version": 62,
+  "status": "valid",
+  "verified_at": null
+}
+
+--- console create
+{"id": 2, "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-63.nsfa", "policy": "cold", "sha256": "7ae2fc619eb1b8002357d894722106f20033ab320689330799ea424d5b8d8f8a", "bytes": 140050, "state_version": 63, "max_evidence_seq": 29, "created_at": 1797445613.7824967, "verified_at": null, "status": "valid", "holds": {"database_bytes": 2363392, "artifacts": 0, "artifact_bytes": 0, "captures": 0, "capture_bytes": 0}, "said": "This checkpoint is 1 MB and holds your Neuro agent's memory and settings, no kept files and no action captures. It holds what your Neuro agent captured while acting (pages, screens, command output and tool replies) and the full bytes of kept files, so keep it as private as your machine. Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again."}
+[
+  {
+    "bytes": 139854,
+    "created_at": 1797445613.5180373,
+    "id": 1,
+    "max_evidence_seq": 29,
+    "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-62.nsfa",
+    "policy": "cold",
+    "sha256": "eb70690839ded5801ff64fed941eee7db28851bec71f43173dd0c3a63e932a5c",
+    "state_version": 62,
+    "status": "valid",
+    "verified_at": null
+  },
+  {
+    "bytes": 140050,
+    "created_at": 1797445613.7824967,
+    "id": 2,
+    "max_evidence_seq": 29,
+    "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/individual.checkpoints/checkpoint-20261216T182653Z-63.nsfa",
+    "policy": "cold",
+    "sha256": "7ae2fc619eb1b8002357d894722106f20033ab320689330799ea424d5b8d8f8a",
+    "state_version": 63,
+    "status": "valid",
+    "verified_at": null
+  }
+]

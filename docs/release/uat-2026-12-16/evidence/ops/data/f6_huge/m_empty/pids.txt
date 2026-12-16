@@ -1,0 +1,4 @@
+762956 /home/rohn/neuroscifi/.venv/bin/python -m neuroscifi.cli start --no-browser 
+763206 /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli web work --db /tmp/claude-1000/uat/ops/i/empty/home/.local/share/neurosci
+763211 /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli console --db /tmp/claude-1000/uat/ops/i/empty/home/.local/share/neuroscif
+763216 /home/rohn/neuroscifi/.venv/bin/python -P -m neuroscifi.cli pocket serve --bind 127.0.0.1 --port 27650 --cert /tmp/claude-1000/uat/op

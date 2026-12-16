@@ -1,0 +1,7 @@
+db bytes: 784478208
+start_to_console_answering_s: 0.867921
+start_to_pocket_answering_s: 1.03125
+stop_s: 9.30675
+doctor_db_s: 1.44935 rc=0
+checkpoint_fast_s: 3.2362 rc=0
+75M	/tmp/claude-1000/uat/ops/i/huge/home/.local/share/neuroscifi/individual.checkpoints

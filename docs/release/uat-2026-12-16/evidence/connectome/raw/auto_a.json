@@ -1,0 +1,43 @@
+{
+ "scenario": "a",
+ "t0": 1797447757.1867251,
+ "talk": [],
+ "asked": [],
+ "grant": null,
+ "table_growth": {
+  "web_events": 289
+ },
+ "tasks": [],
+ "queries": [],
+ "g3_talk_word_hits_in_queries": [],
+ "model_calls": [],
+ "fetched": {},
+ "decisions_count": {
+  "{\"autonomy\":\"enabled\",\"by\":\"owner:setup\"}": 1,
+  "{\"autonomy\":\"nothing worth researching\",\"best_gain\":null,\"min_gain\":0.05,\"reason\":\"no candidate in the records\"}": 289
+ },
+ "decisions_first_last": [
+  {
+   "h": -0.02,
+   "task": null,
+   "d": "{\"autonomy\":\"enabled\",\"by\":\"owner:setup\"}"
+  },
+  {
+   "h": 0.25,
+   "task": null,
+   "d": "{\"autonomy\":\"nothing worth researching\",\"best_gain\":null,\"min_gain\":0.05,\"reason\":\"no candidate in the records\"}"
+  },
+  {
+   "h": 24.25,
+   "task": null,
+   "d": "{\"autonomy\":\"nothing worth researching\",\"best_gain\":null,\"min_gain\":0.05,\"reason\":\"no candidate in the records\"}"
+  }
+ ],
+ "active_steps": [],
+ "pending": [],
+ "task_decisions": [],
+ "counters": {
+  "state_version": 5
+ },
+ "nervous_events": []
+}

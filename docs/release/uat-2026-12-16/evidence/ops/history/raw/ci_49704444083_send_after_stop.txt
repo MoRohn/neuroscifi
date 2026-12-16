@@ -1,0 +1,15 @@
+62:__ test_send_is_usable_again_after_the_server_stopped_during_a_send[chromium] __
+63-
+64-research = <test_console_research.Research object at 0x73de7b6ae6c0>
+65-new_page = <function new_page.<locals>.make at 0x73de8dab4720>
+66-
+67-    def test_send_is_usable_again_after_the_server_stopped_during_a_send(research, new_page):
+68-        """Fix round item 2 (review M1): the server stops while Presence sends; when it answers again, Send is enabled."""
+69-        web_on(research)
+70-        page = new_page(1280, 900)
+71-        page.goto(research.url)
+72-        landed(page)
+73-        down = []
+74-    
+75-        def server(route):                                                # from the question on, nothing answers
+76-            if route.request.method == "POST" and route.request.url.endswith("/api/web/tasks"):

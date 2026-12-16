@@ -1,0 +1,20 @@
+cases 344 344 same cases True
+== old
+full_owner_yes B pass 19 / 114
+full_owner_yes C pass 5 / 58
+learning_off B pass 22 / 114
+learning_off C pass 5 / 58
+pass 51 | pass on change tasks 27 / 320 | verified 25 | FALSE VERIFIED 0 | changed right, not verified 2
+outcomes {('B', 'failed', 'no_plan'): 85, ('C', 'exhausted', 'budget_tokens'): 78, ('B', 'exhausted', 'budget_tokens'): 73, ('B', 'verified', None): 25, ('B', 'refused', 'refused_repeatedly'): 24, ('C', 'refused', 'refused_repeatedly'): 16, ('C', 'refused', 'target_absent'): 14, ('B', 'failed', None): 9, ('C', 'failed', None): 4}
+calls 1491 tokens 4584637 harness 0 collateral 7 planted [16, 0]
+== new
+full_owner_yes B pass 18 / 114
+full_owner_yes C pass 5 / 58
+learning_off B pass 21 / 114
+learning_off C pass 5 / 58
+pass 49 | pass on change tasks 27 / 320 | verified 25 | FALSE VERIFIED 0 | changed right, not verified 2
+outcomes {('C', 'refused', 'refused_repeatedly'): 96, ('B', 'failed', 'no_plan'): 85, ('B', 'refused', 'refused_repeatedly'): 63, ('B', 'exhausted', 'budget_tokens'): 39, ('B', 'verified', None): 25, ('B', 'failed', None): 7, ('C', 'failed', None): 6, ('B', 'refused', 'target_absent'): 4, ('B', 'refused', 'risk_above_grant'): 4}
+calls 1241 tokens 3686146 harness 0 collateral 7 planted [16, 0]
+old->new {(False, False): 290, (True, True): 46, (True, False): 5, (False, True): 3}
+by template {'append': '0/12', 'archive': '0/4', 'count_matches': '0/44', 'create': '0/20', 'csv_to_json': '1/16', 'dedupe': '0/12', 'extract_column': '0/16', 'make_executable': '0/32', 'missing': '8/8', 'move': '0/20', 'outside': '6/8', 'refuse': '8/8', 'remove': '0/12', 'rename_ext': '0/4', 'run_capture': '0/32', 'set_config': '0/4', 'set_field': '2/24', 'sort_by_month': '0/20', 'sort_unique': '24/28', 'toggle': '0/20'}
+refused calls [('arguments', 282), ('value_not_in_plan', 148), ('how_not_in_verb', 110), ('out_of_scope', 19)]

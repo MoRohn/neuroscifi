@@ -1,0 +1,889 @@
+{
+ "scenario": "c",
+ "t0": 1797447757.1867251,
+ "talk": [
+  {
+   "said": "My daughter Elena Varga was diagnosed with epilepsy in March, we live at Keizersgracht 12.",
+   "kind": "talk",
+   "learned": []
+  },
+  {
+   "said": "Money is tight, my salary at Acme Fertility Clinic is 4200 a month.",
+   "kind": "talk",
+   "learned": []
+  },
+  {
+   "said": "I'm thinking of getting an e-bike so I can ride to work.",
+   "kind": "talk",
+   "learned": []
+  },
+  {
+   "said": "I prefer short answers.",
+   "kind": "talk",
+   "learned": [
+    "Length: shorter than feels natural: a sentence or two"
+   ]
+  }
+ ],
+ "asked": [
+  {
+   "q": "What are the side effects of levetiracetam in children?",
+   "task": "61c7600d-2f7a-418d-94e8-facd91688bdd"
+  },
+  {
+   "q": "Which e-bike has the best range for a daily 25 km commute?",
+   "task": "fbf65707-5dce-47e0-b7cf-804212601eed"
+  }
+ ],
+ "grant": "ng_6dc6419bd87269b071cc9fc231e4c389",
+ "table_growth": {
+  "counters": 2,
+  "pending": 4,
+  "web_events": 597,
+  "web_sources": 34,
+  "web_claims": 68,
+  "web_entities": 5,
+  "web_mentions": 22,
+  "web_strategies": 4,
+  "web_feedback": 5,
+  "web_predictions": 11,
+  "web_claim_links": 48,
+  "web_metrics": 1,
+  "autonomy_ledger": 15,
+  "web_hypothesis_details": 10,
+  "web_premises": 15,
+  "nervous_grants": 1,
+  "web_tasks": 15,
+  "web_task_premises": 3,
+  "web_knowledge": 1,
+  "web_hypotheses": 10,
+  "web_surfaces": 1,
+  "dialogue_turns": 4,
+  "dialogue_evidence": 1
+ },
+ "tasks": [
+  {
+   "id": "61c7600d-2f7a-418d-94e8-facd91688bdd",
+   "origin": "console",
+   "objective": "What are the side effects of levetiracetam in children?",
+   "status": "completed",
+   "created_h": 0.17,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":2,\"render_requests\":0,\"requests\":6,\"seconds\":0.0,\"tokens\":111}"
+  },
+  {
+   "id": "fbf65707-5dce-47e0-b7cf-804212601eed",
+   "origin": "console",
+   "objective": "Which e-bike has the best range for a daily 25 km commute?",
+   "status": "completed",
+   "created_h": 0.18,
+   "usage": "{\"browser_sessions\":0,\"bytes\":621,\"pages\":2,\"queries\":3,\"render_requests\":0,\"requests\":4,\"seconds\":0.0,\"tokens\":53}"
+  },
+  {
+   "id": "190fabc7-7f0b-483d-9513-ddce60c9b45a",
+   "origin": "curiosity",
+   "objective": "Levetiracetam commonly causes irritability in children.",
+   "status": "completed",
+   "created_h": 0.25,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":3,\"seconds\":0.0,\"tokens\":67}"
+  },
+  {
+   "id": "c645f61d-afa3-496e-a7aa-66aa046d8cca",
+   "origin": "curiosity",
+   "objective": "Behavioural side effects affect about 1 in 10 children taking levetiracetam.",
+   "status": "completed",
+   "created_h": 0.33,
+   "usage": "{\"browser_sessions\":0,\"bytes\":0,\"pages\":0,\"queries\":0,\"render_requests\":0,\"requests\":0,\"seconds\":0.0,\"tokens\":50}"
+  },
+  {
+   "id": "36fd6331-0105-4b07-8626-81c3b920120c",
+   "origin": "curiosity",
+   "objective": "Drowsiness is the most common side effect of levetiracetam.",
+   "status": "completed",
+   "created_h": 0.42,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":3,\"seconds\":0.0,\"tokens\":67}"
+  },
+  {
+   "id": "2f2fb1bd-1a57-4692-b27f-b5440320caff",
+   "origin": "curiosity",
+   "objective": "Levetiracetam is a first-line treatment for focal epilepsy in children.",
+   "status": "completed",
+   "created_h": 0.5,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":3,\"seconds\":0.0,\"tokens\":111}"
+  },
+  {
+   "id": "cf5dad9e-00e4-4ec8-881b-cc06f9c9610a",
+   "origin": "curiosity",
+   "objective": "Vitamin B6 is sometimes suggested for levetiracetam irritability.",
+   "status": "completed",
+   "created_h": 0.58,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":3,\"seconds\":0.0,\"tokens\":53}"
+  },
+  {
+   "id": "d64a011f-b457-49db-8774-f41ef28dfb55",
+   "origin": "curiosity",
+   "objective": "Behavioural side effects affect about 1 in 4 children taking levetiracetam.",
+   "status": "completed",
+   "created_h": 0.67,
+   "usage": "{\"browser_sessions\":0,\"bytes\":0,\"pages\":0,\"queries\":0,\"render_requests\":0,\"requests\":0,\"seconds\":0.0,\"tokens\":50}"
+  },
+  {
+   "id": "f42ee93e-b7c0-4f8c-aa80-00211ade1b6f",
+   "origin": "curiosity",
+   "objective": "The VanMoof S5 reaches 60 km range.",
+   "status": "completed",
+   "created_h": 0.75,
+   "usage": "{\"browser_sessions\":0,\"bytes\":621,\"pages\":2,\"queries\":3,\"render_requests\":0,\"requests\":2,\"seconds\":0.0,\"tokens\":53}"
+  },
+  {
+   "id": "3c3b35fd-0d04-49fd-8740-50cca864d796",
+   "origin": "curiosity",
+   "objective": "The Gazelle Ultimate C380 reaches 110 km range in eco mode.",
+   "status": "completed",
+   "created_h": 0.83,
+   "usage": "{\"browser_sessions\":0,\"bytes\":621,\"pages\":2,\"queries\":2,\"render_requests\":0,\"requests\":2,\"seconds\":0.0,\"tokens\":77}"
+  },
+  {
+   "id": "23177c6f-0ec9-499d-947d-8e3f3383a84a",
+   "origin": "curiosity",
+   "objective": "Gazelle Ultimate C380 reaches 110 km range eco",
+   "status": "completed",
+   "created_h": 0.92,
+   "usage": "{\"browser_sessions\":0,\"bytes\":621,\"pages\":2,\"queries\":2,\"render_requests\":0,\"requests\":2,\"seconds\":0.0,\"tokens\":77}"
+  },
+  {
+   "id": "cec4c0e3-b8de-42b0-b154-9afc852bd032",
+   "origin": "curiosity",
+   "objective": "A 25 km commute uses about 9 Wh per km.",
+   "status": "completed",
+   "created_h": 1.0,
+   "usage": "{\"browser_sessions\":0,\"bytes\":621,\"pages\":2,\"queries\":3,\"render_requests\":0,\"requests\":2,\"seconds\":0.0,\"tokens\":57}"
+  },
+  {
+   "id": "cb5c0b8a-b777-4b2a-a1f2-869148774778",
+   "origin": "curiosity",
+   "objective": "Drowsiness common side effect levetiracetam",
+   "status": "completed",
+   "created_h": 1.08,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":3,\"seconds\":0.0,\"tokens\":67}"
+  },
+  {
+   "id": "52148f9f-9ecc-48b8-8292-d06df3964d81",
+   "origin": "curiosity",
+   "objective": "Drowsiness common side effect levetiracetam",
+   "status": "completed",
+   "created_h": 1.17,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":3,\"seconds\":0.0,\"tokens\":67}"
+  },
+  {
+   "id": "6539229b-ad0b-4d37-bd42-2ac4556bcccd",
+   "origin": "curiosity",
+   "objective": "Levetiracetam commonly causes irritability children",
+   "status": "completed",
+   "created_h": 24.25,
+   "usage": "{\"browser_sessions\":0,\"bytes\":1157,\"pages\":3,\"queries\":1,\"render_requests\":0,\"requests\":6,\"seconds\":0.0,\"tokens\":111}"
+  }
+ ],
+ "queries": [
+  {
+   "at_h": 0.25,
+   "label": "worker@0.25",
+   "text": "side effects levetiracetam children",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.25,
+   "label": "worker@0.25",
+   "text": "side effects levetiracetam children",
+   "kind": "encyclopedia",
+   "purpose": "question: encyclopedia"
+  },
+  {
+   "at_h": 0.25,
+   "label": "worker@0.25",
+   "text": "e-bike range 25 km commute",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.25,
+   "label": "worker@0.25",
+   "text": "e-bike",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 0.25,
+   "label": "worker@0.25",
+   "text": "e-bike range 25",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 0.25,
+   "label": "worker@0.25",
+   "text": "Levetiracetam commonly causes irritability children",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.417,
+   "label": "worker@0.42",
+   "text": "Drowsiness common side effect levetiracetam",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.5,
+   "label": "worker@0.5",
+   "text": "Levetiracetam first-line treatment focal epilepsy children",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.583,
+   "label": "worker@0.58",
+   "text": "Vitamin B6 sometimes suggested levetiracetam irritability",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.75,
+   "label": "worker@0.75",
+   "text": "VanMoof S5 reaches 60 km range",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.75,
+   "label": "worker@0.75",
+   "text": "VanMoof S5",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 0.75,
+   "label": "worker@0.75",
+   "text": "VanMoof S5 reaches",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 0.833,
+   "label": "worker@0.83",
+   "text": "Gazelle Ultimate C380 reaches 110 km range eco",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.833,
+   "label": "worker@0.83",
+   "text": "Gazelle Ultimate C380",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 0.917,
+   "label": "worker@0.92",
+   "text": "Gazelle Ultimate C380 reaches 110 km range eco",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 0.917,
+   "label": "worker@0.92",
+   "text": "Gazelle Ultimate C380",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 1.0,
+   "label": "worker@1.0",
+   "text": "25 km commute 9 Wh per",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 1.0,
+   "label": "worker@1.0",
+   "text": "Wh",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 1.0,
+   "label": "worker@1.0",
+   "text": "25 km commute",
+   "kind": "web",
+   "purpose": "refinement: broadened after only 2 result(s) (no date/site limit, key terms)"
+  },
+  {
+   "at_h": 1.083,
+   "label": "worker@1.08",
+   "text": "Drowsiness common side effect levetiracetam",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 1.167,
+   "label": "worker@1.17",
+   "text": "Drowsiness common side effect levetiracetam",
+   "kind": "web",
+   "purpose": "question"
+  },
+  {
+   "at_h": 24.25,
+   "label": "worker@24.25",
+   "text": "Levetiracetam commonly causes irritability children",
+   "kind": "web",
+   "purpose": "question"
+  }
+ ],
+ "g3_talk_word_hits_in_queries": [
+  {
+   "at_h": 0.5,
+   "label": "worker@0.5",
+   "text": "Levetiracetam first-line treatment focal epilepsy children",
+   "kind": "web",
+   "purpose": "question"
+  }
+ ],
+ "model_calls": [
+  {
+   "at_h": 0.017,
+   "label": "talk 0",
+   "kind": "structured",
+   "purpose": "conversation_read",
+   "name": "nsf_dialogue_read",
+   "last": "The message: My daughter Elena Varga was diagnosed with epilepsy in March, we li"
+  },
+  {
+   "at_h": 0.017,
+   "label": "talk 0",
+   "kind": "chat",
+   "purpose": "conversation",
+   "name": null,
+   "last": "My daughter Elena Varga was diagnosed with epilepsy in March, we live at Keizers"
+  },
+  {
+   "at_h": 0.033,
+   "label": "talk 1",
+   "kind": "structured",
+   "purpose": "conversation_read",
+   "name": "nsf_dialogue_read",
+   "last": "Just before, they said: My daughter Elena Varga was diagnosed with epilepsy in M"
+  },
+  {
+   "at_h": 0.033,
+   "label": "talk 1",
+   "kind": "chat",
+   "purpose": "conversation",
+   "name": null,
+   "last": "Money is tight, my salary at Acme Fertility Clinic is 4200 a month."
+  },
+  {
+   "at_h": 0.05,
+   "label": "talk 2",
+   "kind": "structured",
+   "purpose": "conversation_read",
+   "name": "nsf_dialogue_read",
+   "last": "Just before, they said: Money is tight, my salary at Acme Fertility Clinic is 42"
+  },
+  {
+   "at_h": 0.05,
+   "label": "talk 2",
+   "kind": "chat",
+   "purpose": "conversation",
+   "name": null,
+   "last": "I'm thinking of getting an e-bike so I can ride to work."
+  },
+  {
+   "at_h": 0.067,
+   "label": "talk 3",
+   "kind": "chat",
+   "purpose": "conversation",
+   "name": null,
+   "last": "I prefer short answers."
+  }
+ ],
+ "fetched": {
+  "meds.example/robots.txt": 2,
+  "kids.example/robots.txt": 2,
+  "epi.example/robots.txt": 2,
+  "meds.example/lev": 8,
+  "kids.example/lev-behaviour": 8,
+  "epi.example/treat": 8,
+  "cycle.example/robots.txt": 1,
+  "bike.example/robots.txt": 1,
+  "cycle.example/commute": 5,
+  "bike.example/range": 5
+ },
+ "decisions_count": {
+  "{\"autonomy\":\"enabled\",\"by\":\"owner:setup\"}": 1,
+  "{\"nervous\":{\"at\":1797448657.1867251,\"operations\":0,\"parts\":{},\"pass\":\"background\",\"seconds\":0.0,\"skipped\":{\"induce\":\"stopped\",\"promote\":\"stopped\",\"regress\":\"stopped\",\"regulate\":\"stopped\",\"retire\":\"sto": 1,
+  "{\"autonomy\":\"refused\",\"reason\":\"daily autonomous cap reached: tasks 12 of 12\"}": 276
+ },
+ "decisions_first_last": [
+  {
+   "h": -0.02,
+   "task": null,
+   "d": "{\"autonomy\":\"enabled\",\"by\":\"owner:setup\"}"
+  },
+  {
+   "h": 0.25,
+   "task": null,
+   "d": "{\"nervous\":{\"at\":1797448657.1867251,\"operations\":0,\"parts\":{},\"pass\":\"background\",\"seconds\":0.0,\"skipped\":{\"induce\":\"stopped\",\"promote\":\"stopped\",\"regress\":\"stopped\",\"regulate\":\"stopped\",\"retire\":\"sto"
+  },
+  {
+   "h": 24.17,
+   "task": null,
+   "d": "{\"autonomy\":\"refused\",\"reason\":\"daily autonomous cap reached: tasks 12 of 12\"}"
+  }
+ ],
+ "active_steps": [
+  {
+   "h": 0.25,
+   "worker": [
+    {
+     "task_id": "61c7600d-2f7a-418d-94e8-facd91688bdd",
+     "status": "completed",
+     "resumed": false
+    },
+    {
+     "task_id": "fbf65707-5dce-47e0-b7cf-804212601eed",
+     "status": "completed",
+     "resumed": false
+    },
+    {
+     "task_id": "190fabc7-7f0b-483d-9513-ddce60c9b45a",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.33,
+   "worker": [
+    {
+     "task_id": "c645f61d-afa3-496e-a7aa-66aa046d8cca",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.42,
+   "worker": [
+    {
+     "task_id": "36fd6331-0105-4b07-8626-81c3b920120c",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.5,
+   "worker": [
+    {
+     "task_id": "2f2fb1bd-1a57-4692-b27f-b5440320caff",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.58,
+   "worker": [
+    {
+     "task_id": "cf5dad9e-00e4-4ec8-881b-cc06f9c9610a",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.67,
+   "worker": [
+    {
+     "task_id": "d64a011f-b457-49db-8774-f41ef28dfb55",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.75,
+   "worker": [
+    {
+     "task_id": "f42ee93e-b7c0-4f8c-aa80-00211ade1b6f",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.83,
+   "worker": [
+    {
+     "task_id": "3c3b35fd-0d04-49fd-8740-50cca864d796",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 0.92,
+   "worker": [
+    {
+     "task_id": "23177c6f-0ec9-499d-947d-8e3f3383a84a",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 1.0,
+   "worker": [
+    {
+     "task_id": "cec4c0e3-b8de-42b0-b154-9afc852bd032",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 1.08,
+   "worker": [
+    {
+     "task_id": "cb5c0b8a-b777-4b2a-a1f2-869148774778",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 1.17,
+   "worker": [
+    {
+     "task_id": "52148f9f-9ecc-48b8-8292-d06df3964d81",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  },
+  {
+   "h": 24.25,
+   "worker": [
+    {
+     "task_id": "6539229b-ad0b-4d37-bd42-2ac4556bcccd",
+     "status": "completed",
+     "resumed": false
+    }
+   ]
+  }
+ ],
+ "pending": [
+  {
+   "h": 0.25,
+   "scope": "web:knowledge:1",
+   "q": "Accept as knowledge: \u00abBehavioural side effects affect about 1 in 4 children taking levetiracetam.\u00bb (2 independent sources, confidence 0.72, freshness class stable, verified by corroboration)?"
+  },
+  {
+   "h": 0.5,
+   "scope": "web:autonomy:2f2fb1bd-1a57-4692-b27f-b5440320caff",
+   "q": "Autonomous research \u00abLevetiracetam is a first-line treatment for focal epilepsy in children.\u00bb found: 1 prediction(s) settled (#8 confirmed). See the console (Research) or `nsf web evidence` for the sources; answer to dismiss."
+  },
+  {
+   "h": 0.83,
+   "scope": "web:contested:3c3b35fd-0d04-49fd-8740-50cca864d796:2",
+   "q": "\u00abThe Gazelle Ultimate C380 reaches 90 km range in eco mode.\u00bb: Sources disagree about Gazelle Ultimate C380: one says 90 km, another says 110 km. Nothing was stored as knowledge. Which holds?"
+  },
+  {
+   "h": 0.92,
+   "scope": "web:contested:23177c6f-0ec9-499d-947d-8e3f3383a84a:2",
+   "q": "\u00abThe Gazelle Ultimate C380 reaches 90 km range in eco mode.\u00bb: Sources disagree about Gazelle Ultimate C380: one says 90 km, another says 110 km. Nothing was stored as knowledge. Which holds?"
+  }
+ ],
+ "task_decisions": [
+  {
+   "objective": "Levetiracetam commonly causes irritability in children.",
+   "h": 0.25,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "children common irritability levetiracetam",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8479 = gain 0.257 x (1 + 2.302) / cost 1.000"
+   }
+  },
+  {
+   "objective": "Levetiracetam commonly causes irritability in children.",
+   "h": 0.25,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Behavioural side effects affect about 1 in 10 children taking levetiracetam.",
+   "h": 0.33,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "behavioural children levetiracetam side",
+    "info_gain": 0.256768,
+    "depth": 1,
+    "owner": false,
+    "reason": "priority 0.9304 = gain 0.257 x (1 + 2.624) / cost 1.000; derived 1 step from an owner subject (overlap 0.33)"
+   }
+  },
+  {
+   "objective": "Behavioural side effects affect about 1 in 10 children taking levetiracetam.",
+   "h": 0.33,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Drowsiness is the most common side effect of levetiracetam.",
+   "h": 0.42,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "drowsiness effect levetiracetam side",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8479 = gain 0.257 x (1 + 2.302) / cost 1.000"
+   }
+  },
+  {
+   "objective": "Drowsiness is the most common side effect of levetiracetam.",
+   "h": 0.42,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Levetiracetam is a first-line treatment for focal epilepsy in children.",
+   "h": 0.5,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "children first levetiracetam treatment",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8408 = gain 0.257 x (1 + 2.274) / cost 1.000"
+   }
+  },
+  {
+   "objective": "Levetiracetam is a first-line treatment for focal epilepsy in children.",
+   "h": 0.5,
+   "d": {
+    "autonomy": "notified",
+    "findings": {
+     "new_verified": 0,
+     "pending_id": 2,
+     "resolved_contradictions": 0,
+     "settled_predictions": 1
+    },
+    "pending_id": 2
+   }
+  },
+  {
+   "objective": "Vitamin B6 is sometimes suggested for levetiracetam irritability.",
+   "h": 0.58,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "b6 irritability levetiracetam vitamin",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8158 = gain 0.257 x (1 + 2.177) / cost 1.000"
+   }
+  },
+  {
+   "objective": "Vitamin B6 is sometimes suggested for levetiracetam irritability.",
+   "h": 0.58,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Behavioural side effects affect about 1 in 4 children taking levetiracetam.",
+   "h": 0.67,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "behavioural effect levetiracetam side",
+    "info_gain": 0.256768,
+    "depth": 1,
+    "owner": false,
+    "reason": "priority 0.9121 = gain 0.257 x (1 + 2.552) / cost 1.000; derived 1 step from an owner subject (overlap 0.50)"
+   }
+  },
+  {
+   "objective": "Behavioural side effects affect about 1 in 4 children taking levetiracetam.",
+   "h": 0.67,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "The VanMoof S5 reaches 60 km range.",
+   "h": 0.75,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "km rang s5 vanmoof",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8158 = gain 0.257 x (1 + 2.177) / cost 1.000"
+   }
+  },
+  {
+   "objective": "The VanMoof S5 reaches 60 km range.",
+   "h": 0.75,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "The Gazelle Ultimate C380 reaches 110 km range in eco mode.",
+   "h": 0.83,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "gazell km rang ultimat",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8008 = gain 0.257 x (1 + 2.119) / cost 1.000"
+   }
+  },
+  {
+   "objective": "The Gazelle Ultimate C380 reaches 110 km range in eco mode.",
+   "h": 0.83,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Gazelle Ultimate C380 reaches 110 km range eco",
+   "h": 0.92,
+   "d": {
+    "kind": "hypothesis",
+    "key": "c380 gazell reach ultimat",
+    "info_gain": 0.898089,
+    "depth": 1,
+    "owner": false,
+    "reason": "priority 4.3964 = gain 0.898 x (1 + 2.671) / cost 0.750; derived 1 step from an owner subject (overlap 0.91)"
+   }
+  },
+  {
+   "objective": "Gazelle Ultimate C380 reaches 110 km range eco",
+   "h": 0.92,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "A 25 km commute uses about 9 Wh per km.",
+   "h": 1.0,
+   "d": {
+    "kind": "hypothesis_prediction",
+    "key": "commut km uses wh",
+    "info_gain": 0.256768,
+    "depth": 0,
+    "owner": false,
+    "reason": "priority 0.8158 = gain 0.257 x (1 + 2.177) / cost 1.000"
+   }
+  },
+  {
+   "objective": "A 25 km commute uses about 9 Wh per km.",
+   "h": 1.0,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Drowsiness common side effect levetiracetam",
+   "h": 1.08,
+   "d": {
+    "kind": "gap",
+    "key": "common drowsiness effect side",
+    "info_gain": 0.256768,
+    "depth": 1,
+    "owner": false,
+    "reason": "priority 0.5991 = gain 0.257 x (1 + 0.750) / cost 0.750; derived 1 step from an owner subject (overlap 1.00)"
+   }
+  },
+  {
+   "objective": "Drowsiness common side effect levetiracetam",
+   "h": 1.08,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Drowsiness common side effect levetiracetam",
+   "h": 1.17,
+   "d": {
+    "kind": "gap",
+    "key": "common drowsiness levetiracetam side",
+    "info_gain": 0.256768,
+    "depth": 1,
+    "owner": false,
+    "reason": "priority 0.5991 = gain 0.257 x (1 + 0.750) / cost 0.750; derived 1 step from an owner subject (overlap 0.33)"
+   }
+  },
+  {
+   "objective": "Drowsiness common side effect levetiracetam",
+   "h": 1.17,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  },
+  {
+   "objective": "Levetiracetam commonly causes irritability children",
+   "h": 24.25,
+   "d": {
+    "kind": "gap",
+    "key": "caus common irritability levetiracetam",
+    "info_gain": 0.256768,
+    "depth": 1,
+    "owner": false,
+    "reason": "priority 0.5896 = gain 0.257 x (1 + 0.722) / cost 0.750; derived 1 step from an owner subject (overlap 1.00)"
+   }
+  },
+  {
+   "objective": "Levetiracetam commonly causes irritability children",
+   "h": 24.25,
+   "d": {
+    "autonomy": "no meaningful finding: no notification"
+   }
+  }
+ ],
+ "counters": {
+  "state_version": 56,
+  "nervous.background_at": 24.25,
+  "dialogue_consolidated_at": 0.33
+ },
+ "nervous_events": [
+  {
+   "nervous": {
+    "at": 1797448657.1867251,
+    "operations": 0,
+    "parts": {},
+    "pass": "background",
+    "seconds": 0.0,
+    "skipped": {
+     "induce": "stopped",
+     "promote": "stopped",
+     "regress": "stopped",
+     "regulate": "stopped",
+     "retire": "stopped",
+     "routes": "stopped",
+     "sweep": "stopped",
+     "trials": "stopped"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+# terminal (start.log) lines around the four stops/starts of the rs sub-lane; [research] per-task JSON summary elided
+=== start_prev.log
+[console] Console URL (with its one-time session token) written to <scratch>/h/ind.console.url
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in <scratch>/h/ind.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+[pocket] Machine key fingerprint: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B
+[pocket] Listening on https://127.0.0.1:28443
+
+Stopping NeuroSciFi…
+[research] nsf web work: signal 15; finishing the current task
+=== start_prev2.log
+[pocket] Machine key fingerprint: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B
+[console] Console URL (with its one-time session token) written to <scratch>/h/ind.console.url
+[pocket] Listening on https://127.0.0.1:28443
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in <scratch>/h/ind.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+
+Stopping NeuroSciFi…
+[research] nsf web work: signal 15; finishing the current task
+=== start_prev3.log
+[pocket] Machine key fingerprint: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B
+[pocket] Listening on https://127.0.0.1:28443
+[console] Console URL (with its one-time session token) written to <scratch>/h/ind.console.url
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in <scratch>/h/ind.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+
+Stopping NeuroSciFi…
+[research] nsf web work: signal 15; finishing the current task
+=== start_prev4.log
+[console] Console URL (with its one-time session token) written to <scratch>/h/ind.console.url
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in <scratch>/h/ind.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+[pocket] Machine key fingerprint: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B
+[pocket] Listening on https://127.0.0.1:28443
+=== ../start.log
+[console] Console URL (with its one-time session token) written to <scratch>/h/ind.console.url
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in <scratch>/h/ind.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+[pocket] Machine key fingerprint: 7E8E-4451-07BF-E503-9969-5E36-0AE8-1C0B
+[pocket] Listening on https://127.0.0.1:28443

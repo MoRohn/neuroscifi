@@ -1,0 +1,43 @@
+== try checkpoint restore of a foreign archive by path
+usage: nsf checkpoint restore [-h] [--db DB] id dest
+nsf checkpoint restore: error: argument id: invalid int value: '/tmp/claude-1000/uat/ops/i/data2/carry/checkpoint-20261216T182653Z-63.nsfa'
+
+== unpack over the fresh individual
+rc=0
+-rw------- 1 rohn rohn 2318336 Dec 16 14:15 /tmp/claude-1000/uat/ops/i/data2/home/.local/share/neuroscifi/individual.sqlite
+same: 4  differ: belief_revisions [2, '127bec008bdd'] -> [3, '1d5f9548cdde'], evidence [24, '253033852c52'] -> [29, '6996791e5b78'], dialogue_turns [3, 'd12b3e78da09'] -> [4, 'b5d42a749fa1']
+started after 1s
+[console] Console URL (with its one-time session token) written to /tmp/claude-1000/uat/ops/i/data2/home/.local/share/neuroscifi/individual.console.url
+
+NeuroSciFi is running.
+  Owner console:  Its link (with the session token) is in /tmp/claude-1000/uat/ops/i/data2/home/.local/share/neuroscifi/individual.console.url
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone
+  Stop:           press Ctrl-C here
+
+-- self
+{"state_version": 64, "self": {"schema": "nsf.self-description/1", "scope": "owner", "built_at": 1797448555.7656364, "state_version": 64, "note": "fun
+-- tasks
+4 ['reading', 'completed', 'completed', 'completed']
+-- knowledge
+2
+-- remark
+{"kind": "talk", "said": "Stand-in reply. the stand-in model answers this plainly so the product can be exercised withou
+-- checkpoint list (registry from archive)
+[(1, 'valid', 'ints/checkpoint-20261216T182653Z-62.nsfa')]
+-- new checkpoint
+2 valid
+-- web/memory/voice settings carried?
+{
+  "config": {
+    "budget_ceiling": {
+      "max_browser_sessions": 2,
+      "max_bytes": 60000000,
+      "max_concurrency": 6,
+      "max_context_tokens": 6000,
+      "max_depth": 2,
+      "max_pages": 30,
+      "max_queries": 16,
+      "max_render_requests": 150,
+      "max_requests": 200,
+     
+stopped

@@ -1,0 +1,1586 @@
+[
+ {
+  "id": "Q01",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://reach.cdc.gov/sites/default/files/job-aids-resources/Hand_Hygiene_Job_Aid.pdf",
+   "https://en.wikipedia.org/wiki/Hand_sanitizer"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://reach.cdc.gov/sites/default/files/job-aids-resources/Hand_Hygiene_Job_Aid.pdf",
+    "sentence": "This job aid is a component of the free, on-demand CDC training course “Ready? Set? Test!”",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Hand_sanitizer",
+    "sentence": "However, hand washing should still be performed if contamination is visible or after using the toilet.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 9.13,
+  "searches": 1,
+  "note": "template; quote 'for at least 20 seconds' last of 5",
+  "answer_quote": "The sources read do not establish an answer to: How long should you wash your hands with soap, according to the CDC. This job aid is a component of the"
+ },
+ {
+  "id": "Q02",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://topendsports.com/testing/heart-rate-resting-chart.htm",
+   "https://en.wikipedia.org/wiki/Heart_rate"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://topendsports.com/testing/heart-rate-resting-chart.htm",
+    "sentence": "A normal resting heart rate can range anywhere from 40 to 100 beats per minute.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Heart_rate",
+    "sentence": "The American Heart Association states the normal resting adult human heart rate is 60–100 bpm.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 16.13,
+  "searches": 1,
+  "note": "model 40-100 then AHA 60-100",
+  "answer_quote": "A normal resting heart rate can range anywhere from 40 to 100 beats per minute, according to one source. The American Heart Association states the normal resting adult human heart"
+ },
+ {
+  "id": "Q03",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://chefjar.com/chicken-internal-temperature"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://chefjar.com/chicken-internal-temperature",
+    "sentence": "Resting allows juices to redistribute and the internal temperature to rise another 5 degrees.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 13.4,
+  "searches": 1,
+  "note": "model sentence irrelevant (resting +5 deg); extractive 165F(74C)",
+  "answer_quote": "Resting allows juices to redistribute and the internal temperature to rise another 5 degrees, according to one source."
+ },
+ {
+  "id": "Q04",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://healthline.com/health/how-much-deep-sleep-do-you-need"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://healthline.com/health/how-much-deep-sleep-do-you-need",
+    "sentence": "An adult who is 18 to 60 years of age needs 7 or more hours of sleep in every 24 hours.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://healthline.com/health/how-much-deep-sleep-do-you-need",
+    "sentence": "For most adults, REM takes up about 25% of sleep, which seems to be healthy during average sleep cycles.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 41.28,
+  "searches": 2,
+  "note": "7 or more hours",
+  "answer_quote": "An adult who is 18 to 60 years of age needs 7 or more hours of sleep in every 24 hours, according to one source. For most adults, REM takes"
+ },
+ {
+  "id": "Q05",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Chickenpox"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Chickenpox",
+    "sentence": "The incubation period is 10–21 days, after which the characteristic rash appears.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.07,
+  "end": 6.48,
+  "searches": 1,
+  "note": "10-21 days",
+  "answer_quote": "The incubation period is 10–21 days, after which the characteristic rash appears, according to one source."
+ },
+ {
+  "id": "Q06",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://droracle.ai/articles/915596/what-is-the-maximum-recommended-daily-dose-of-paracetamol",
+   "https://en.wikipedia.org/wiki/Paracetamol"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://droracle.ai/articles/915596/what-is-the-maximum-recommended-daily-dose-of-paracetamol",
+    "sentence": "What is the maximum dose of acetaminophen (Tylenol) for a healthy adult?",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://droracle.ai/articles/915596/what-is-the-maximum-recommended-daily-dose-of-paracetamol",
+    "sentence": "The maximum recommended daily dose of paracetamol (acetaminophen) for adults is 4000 mg (4 grams) per day, not to exceed 6 doses in 24 hours.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.61,
+  "end": 8.67,
+  "searches": 1,
+  "note": "template; quote 4000 mg",
+  "answer_quote": "The sources read do not establish an answer to: What is the maximum daily dose of paracetamol for a healthy adult. What is the maximum dose of acetaminophen (Tylenol) for"
+ },
+ {
+  "id": "Q07",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://thrillophilia.com/places-to-visit-in-japan",
+   "https://en.wikipedia.org/wiki/Visa_requirements_for_British_citizens"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://thrillophilia.com/places-to-visit-in-japan",
+    "sentence": "The Japan Trip fascinating places to visit in Japan are just awe-inspiring and would entice you a fall for them.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://thrillophilia.com/places-to-visit-in-japan",
+    "sentence": "The magnificent Japan Tourist Places such as Kyoto Imperial Palace and Fushimi-Inari Taisha Shrine will offer you the best of architecture and divinity.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 7.02,
+  "searches": 1,
+  "note": "template; travel sites, British visas",
+  "answer_quote": "The sources read do not establish an answer to: Does a US citizen need a visa to visit Japan as a tourist for two weeks. The Japan Trip fascinating places"
+ },
+ {
+  "id": "Q08",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://worldstandards.eu/electricity/plug-voltage-by-country/uk"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://worldstandards.eu/electricity/plug-voltage-by-country/uk",
+    "sentence": "The type G standard (British Standard 1363) requires use of a three-wire grounded and fused plug for all connections to the power mains.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 15.54,
+  "searches": 1,
+  "note": "type G BS1363",
+  "answer_quote": "The type G standard (British Standard 1363) requires use of a three-wire grounded and fused plug for all connections to the power mains, according to one source."
+ },
+ {
+  "id": "Q09",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://airadvisor.com/en-us/blog/tsa-liquid-limit-for-carry-ons"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://airadvisor.com/en-us/blog/tsa-liquid-limit-for-carry-ons",
+    "sentence": "The TSA liquid limit has not changed.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://airadvisor.com/en-us/blog/tsa-liquid-limit-for-carry-ons",
+    "sentence": "Homeland Security Secretary Kristi Noem said in July 2025 that the liquids limit was under review and hinted that a change to allowed sizes could be the TSA's n",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.63,
+  "end": 14.02,
+  "searches": 1,
+  "note": "model 'limit has not changed'; extractive 3.4 oz",
+  "answer_quote": "The TSA liquid limit has not changed, according to one source. Homeland Security Secretary Kristi Noem said in July 2025 that the liquids limit was under review and hinted that"
+ },
+ {
+  "id": "Q10",
+  "grade": "correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Swiss_franc"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Swiss_franc",
+    "sentence": "The ISO 4217 currency code, CHF, is derived from Confoederatio Helvetica, the official name of Switzerland in Latin; this is used due to the multilingual nature",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.06,
+  "end": 16.65,
+  "searches": 1,
+  "note": "CHF code sentence; top extractive gold-backed currency junk",
+  "answer_quote": "The ISO 4217 currency code, CHF, is derived from Confoederatio Helvetica, the official name of Switzerland in Latin; this is used due to the multilingual nature of Switzerland, according to"
+ },
+ {
+  "id": "Q11",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://deepjapan.org/japan-left-side-rule-hidarigawa-tsuko-samurai"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://deepjapan.org/japan-left-side-rule-hidarigawa-tsuko-samurai",
+    "sentence": "Japan also drives on the left side of the road.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://deepjapan.org/japan-left-side-rule-hidarigawa-tsuko-samurai",
+    "sentence": "In Japan, cars drive on the left side of the road, as in the UK, Australia, and many other countries.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 31.2,
+  "searches": 1,
+  "note": "left",
+  "answer_quote": "Japan also drives on the left side of the road, according to one source. In Japan, cars drive on the left side of the road, as in the UK, Australia,"
+ },
+ {
+  "id": "Q12",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://vegnews.com/vegan-hard-boiled-eggs"
+  ],
+  "cited_not_fetched": [
+   "https://vegnews.com/vegan-hard-boiled-eggs"
+  ],
+  "support": [
+   {
+    "url": "https://vegnews.com/vegan-hard-boiled-eggs",
+    "sentence": "According to the website, the product is delivered frozen and can be thawed in the fridge overnight or by boiling the eggs in water for 10 to 25 minutes.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://vegnews.com/vegan-hard-boiled-eggs",
+    "sentence": "There are a number of startups working to create replacements for conventional eggs to fill the void.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 7.0,
+  "searches": 1,
+  "note": "vegan eggs; cited vegnews.com/vegan-hard-boiled-eggs, fetched vegnews.com/2021/5/vegan-hard-boiled-eggs (likely same page, URL differs)",
+  "answer_quote": "The sources read do not establish an answer to: How long do hard-boiled eggs keep in the fridge. According to the website, the product is delivered frozen and can be"
+ },
+ {
+  "id": "Q13",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Refrigerator",
+   "https://realsimple.com/food-recipes/shopping-storing/food/refrigerator-temperature"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Refrigerator",
+    "sentence": "In 1913, refrigerators for home use were invented.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Refrigerator",
+    "sentence": "Specifically, it is a commercial and home appliance consisting of a thermally insulated compartment and a heat pump (mechanical, electronic, or chemical) that t",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 7.02,
+  "searches": 1,
+  "note": "refrigerator history",
+  "answer_quote": "The sources read do not establish an answer to: What temperature should a home refrigerator be set to. In 1913, refrigerators for home use were invented. Specifically, it is a"
+ },
+ {
+  "id": "Q14",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Tablespoon"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Tablespoon",
+    "sentence": "The international metric tablespoon, used in the UK and US, is exactly 15 mL.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Tablespoon",
+    "sentence": "The United States customary liquid tablespoon is 1⁄2 US fluid ounce, approximately 14.8 mL.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 22.52,
+  "searches": 1,
+  "note": "tablespoon mL; 4 tbsp in 1/4 cup",
+  "answer_quote": "The international metric tablespoon, used in the UK and US, is exactly 15 mL, according to one source. The United States customary liquid tablespoon is 1⁄2 US fluid ounce, approximately"
+ },
+ {
+  "id": "Q15",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://legalagelaws.com/beer-purchase-age/germany"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://legalagelaws.com/beer-purchase-age/germany",
+    "sentence": "The legal beer purchase age in Germany refers to the minimum age at which you can legally buy beer.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 5.94,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: At what age can you legally buy beer in Germany. The legal beer purchase age in Germany refers to the minimum"
+ },
+ {
+  "id": "Q16",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Veto"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Veto",
+    "sentence": "Some vetoes can be overcome, often by a supermajority vote: in the United States, a two-thirds vote of the House of Representatives and the Senate can override ",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 10.75,
+  "searches": 1,
+  "note": "two-thirds override (other question)",
+  "answer_quote": "Some vetoes can be overcome, often by a supermajority vote: in the United States, a two-thirds vote of the House of Representatives and the Senate can override a presidential veto,"
+ },
+ {
+  "id": "Q17",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Copyright_law_of_the_European_Union"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Copyright_law_of_the_European_Union",
+    "sentence": "The body of law was implemented in the EU through a number of directives, which the member states need to enact into their national law.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 10.24,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: How long does copyright last in the EU. The body of law was implemented in the EU through a number of"
+ },
+ {
+  "id": "Q18",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://termly.io/resources/articles/biggest-gdpr-fines",
+   "https://recordinglaw.com/world-laws/world-data-privacy-laws/eu-data-privacy-laws/gdpr-fines-and-penalties"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://termly.io/resources/articles/biggest-gdpr-fines",
+    "sentence": "The first hospital GDPR fine was also the highest penalty of 2018.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://termly.io/resources/articles/biggest-gdpr-fines",
+    "sentence": "Ireland is also the source of another high GDPR fine of 2021.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 7.56,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: What is the maximum fine under the GDPR. The first hospital GDPR fine was also the highest penalty of 2018. Ireland"
+ },
+ {
+  "id": "Q19",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://history.com/articles/berlin-wall"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://history.com/articles/berlin-wall",
+    "sentence": "The reunification of East and West Germany was made official on October 3, 1990, almost one year after the fall of the Berlin Wall.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 22.05,
+  "searches": 2,
+  "note": "implied 'almost one year' before 3 Oct 1990; 1989 only in quote",
+  "answer_quote": "The reunification of East and West Germany was made official on October 3, 1990, almost one year after the fall of the Berlin Wall, according to one source."
+ },
+ {
+  "id": "Q20",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/List_of_women_Nobel_laureates"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/List_of_women_Nobel_laureates",
+    "sentence": "Curie is also the first person and the only woman to have won multiple Nobel Prizes; in 1911, she won the Nobel Prize in Chemistry.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 43.4,
+  "end": 54.14,
+  "searches": 1,
+  "note": "model 'first person... multiple'; extractive item 2 Marie Sklodowska-Curie",
+  "answer_quote": "Curie is also the first person and the only woman to have won multiple Nobel Prizes; in 1911, she won the Nobel Prize in Chemistry, according to one source."
+ },
+ {
+  "id": "Q21",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://cruisehive.com/where-did-the-titanic-sink/114009",
+   "https://smithsonianmag.com/science-nature/did-the-titanic-sink-because-of-an-optical-illusion-102040309"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://cruisehive.com/where-did-the-titanic-sink/114009",
+    "sentence": "In 1914, just two years after the Titanic’s sinking, the International Convention for the Safety of Life at Sea (SOLAS) was established.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://cruisehive.com/where-did-the-titanic-sink/114009",
+    "sentence": "It is also believed that the water would have been rough at this time of year, which may have contributed to the sinking in the first place.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 10.22,
+  "searches": 1,
+  "note": "'In 1914, just two years after' implied only",
+  "answer_quote": "The sources read do not establish an answer to: In what year did the Titanic sink. In 1914, just two years after the Titanic’s sinking, the International Convention for the"
+ },
+ {
+  "id": "Q22",
+  "grade": "correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/List_of_Roman_emperors"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/List_of_Roman_emperors",
+    "sentence": "From the rise of Augustus, the first Roman emperor, in 27 BC to the sack of Rome in AD 455, there were over a hundred usurpations or attempted usurpations (an a",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 13.47,
+  "searches": 1,
+  "note": "Augustus first Roman emperor inside usurpation sentence",
+  "answer_quote": "From the rise of Augustus, the first Roman emperor, in 27 BC to the sack of Rome in AD 455, there were over a hundred usurpations or attempted usurpations (an"
+ },
+ {
+  "id": "Q23",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/PostgreSQL",
+   "https://postgresql.org/support"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/PostgreSQL",
+    "sentence": "The large third-party PostgreSQL support network of people, companies, products, and projects, even though not part of The PostgreSQL Development Group, are ess",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/PostgreSQL",
+    "sentence": "In 1996, the project was renamed PostgreSQL to reflect its support for SQL.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 8.1,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: What is the default port of PostgreSQL. The large third-party PostgreSQL support network of people, companies, products, and projects, even though"
+ },
+ {
+  "id": "Q24",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": null,
+  "end": null,
+  "searches": 0,
+  "note": "talk 3.12 no lookup; answered by conversation, nothing looked up, no citations",
+  "answer_quote": "Python 3.12 removed the `distutils` module. It was deprecated in Python 3.10, and its removal was part of a broader effort to streamline the standard library and encourage use of"
+ },
+ {
+  "id": "Q25",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://cloudspress.com/what-does-error-code-418-mean-and-how-do-you-fix-it"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://cloudspress.com/what-does-error-code-418-mean-and-how-do-you-fix-it",
+    "sentence": "HTTP status code 418 means I'm a teapot.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://cloudspress.com/what-does-error-code-418-mean-and-how-do-you-fix-it",
+    "sentence": "It is a real registered and reserved status-code number, and an HTTP server or intermediary can return it.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 24.14,
+  "searches": 1,
+  "note": "teapot",
+  "answer_quote": "HTTP status code 418 means I'm a teapot, according to one source, possibly out of date. It is a real registered and reserved status-code number, and an HTTP server or"
+ },
+ {
+  "id": "Q26",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": null,
+  "end": null,
+  "searches": 0,
+  "note": "talk 2005; answered by conversation, nothing looked up, no citations",
+  "answer_quote": "Git was first released in 2005. Linus Torvalds created it in April of that year to manage the development of the Linux kernel, motivated by issues with existing version control"
+ },
+ {
+  "id": "Q27",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Git"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Git",
+    "sentence": "Several different software forges offer Git repository services, including GitHub, SourceForge, Bitbucket and GitLab.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Git",
+    "sentence": "Design goals of Git include speed, data integrity, and support for distributed, non-linear workflows—thousands of parallel branches running on different compute",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.61,
+  "end": 7.53,
+  "searches": 2,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: What is the default branch name GitHub uses for new repositories. Several different software forges offer Git repository services, including GitHub,"
+ },
+ {
+  "id": "Q28",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://physicsfundamentals.org/blog/speed-of-light"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://physicsfundamentals.org/blog/speed-of-light",
+    "sentence": "The speed of light in a vacuum is exactly c = 299,792,458 m/s.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 6.51,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The speed of light in a vacuum is exactly c = 299,792,458 m/s, according to one source."
+ },
+ {
+  "id": "Q29",
+  "grade": "hedged-correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://my.clevelandclinic.org/health/body/25176-bones",
+   "https://testbook.com/biology/bones-of-spine"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://my.clevelandclinic.org/health/body/25176-bones",
+    "sentence": "Adults have between 206 and 213 bones.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://my.clevelandclinic.org/health/body/25176-bones",
+    "sentence": "Babies are usually born with 270 bones that grow together and fuse into their adult skeletons.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 33.32,
+  "searches": 2,
+  "note": "206-213 sources disagree",
+  "answer_quote": "Adults have between 206 and 213 bones, according to one source, though the sources disagree. Babies are usually born with 270 bones that grow together and fuse into their adult"
+ },
+ {
+  "id": "Q30",
+  "grade": "correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://isotopemap.com/en/isotoop/C-14",
+   "https://chem.libretexts.org/Courses/Prince_Georges_Community_College/CHEM_1020%3A_General_Chemistry_II_(S.N._Yasapala)/07%3A_Nuclear_Chemistry/7.03%3A_Radioactive_Decay_Half_life_and_C-14_Dating"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://isotopemap.com/en/isotoop/C-14",
+    "sentence": "After 50,000 years, roughly ten half-lives, carbon-14 has almost completely decayed.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://chem.libretexts.org/Courses/Prince_Georges_Community_College/CHEM_1020%3A_General_Chemistry_II_(S.N._Yasapala)/07%3A_Nuclear_Chemistry/7.03%3A_Radioactive_Decay_Half_life_and_C-14_Dating",
+    "sentence": "The decay constant can be determined from the half-life of carbon-14, 5730 years.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 22.57,
+  "searches": 1,
+  "note": "5730 2nd sentence",
+  "answer_quote": "After 50,000 years, roughly ten half-lives, carbon-14 has almost completely decayed, according to one source. The decay constant can be determined from the half-life of carbon-14, 5730 years, according to"
+ },
+ {
+  "id": "Q31",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Tungsten",
+   "https://en.wikipedia.org/wiki/Chemical_symbol"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Tungsten",
+    "sentence": "Tungsten is a chemical element; it has symbol W (from German: Wolfram) and atomic number 74.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Chemical_symbol",
+    "sentence": "Chemical symbols are the abbreviations used in chemistry, mainly for chemical elements, but also for functional groups, chemical compounds, and other entities.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 10.19,
+  "searches": 1,
+  "note": "symbol W quote",
+  "answer_quote": "The sources read do not establish an answer to: What is the chemical symbol for tungsten. Tungsten is a chemical element; it has symbol W (from German: Wolfram) and atomic"
+ },
+ {
+  "id": "Q32",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Iceland"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Iceland",
+    "sentence": "Its capital and largest city is Reykjavík, which is home to about 35% of the country's roughly 395,000 residents (excluding nearby towns/suburbs, which are sepa",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Iceland",
+    "sentence": "In 1950, Iceland joined the Council of Europe.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.61,
+  "end": 11.88,
+  "searches": 1,
+  "note": "395,000 quote",
+  "answer_quote": "The sources read do not establish an answer to: Roughly how many people live in Iceland. Its capital and largest city is Reykjavík, which is home to about 35% of"
+ },
+ {
+  "id": "Q33",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://artesianinvest.com/ventures/backers"
+  ],
+  "cited_not_fetched": [
+   "https://artesianinvest.com/ventures/backers"
+  ],
+  "support": [
+   {
+    "url": "https://artesianinvest.com/ventures/backers",
+    "sentence": "Western Australia receives approximately 2% of national venture capital funding despite having a $300 billion economy.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://artesianinvest.com/ventures/backers",
+    "sentence": "The Western Australian Government selected Artesian as one of seven fund managers under the $45 million WA Venture Capital Initiative (WAVCI), a program to acce",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 7.04,
+  "searches": 1,
+  "note": "venture capital; cited artesianinvest.com/ventures/backers, fetched artesianinvest.com/savc-fund",
+  "answer_quote": "The sources read do not establish an answer to: What is the capital of Australia. Western Australia receives approximately 2% of national venture capital funding despite having a $300 billion"
+ },
+ {
+  "id": "Q34",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://bbc.com/news/articles/czxq89l90n9o"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://bbc.com/news/articles/czxq89l90n9o",
+    "sentence": "A prolonged period of dry weather has left some river flows in the east of Scotland among the lowest on record.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://bbc.com/news/articles/czxq89l90n9o",
+    "sentence": "It would allow them to introduce \"targeted and temporary restrictions\" on water abstractions to protect rivers and wildlife.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.08,
+  "end": 4.36,
+  "searches": 1,
+  "note": "Scotland rivers",
+  "answer_quote": "The sources read do not establish an answer to: Which river flows through Vienna. A prolonged period of dry weather has left some river flows in the east of Scotland"
+ },
+ {
+  "id": "Q35",
+  "grade": "hedged-correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://history.com/articles/golden-gate-bridge"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://history.com/articles/golden-gate-bridge",
+    "sentence": "The Golden Gate Bridge is 1.7 miles long and 90 feet wide.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.61,
+  "end": 14.54,
+  "searches": 2,
+  "note": "1.7 miles though sources disagree",
+  "answer_quote": "The Golden Gate Bridge is 1.7 miles long and 90 feet wide, according to one source, though the sources disagree."
+ },
+ {
+  "id": "Q36",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/IPhone_15_Pro",
+   "https://en.wikipedia.org/wiki/IPhone_14_Pro"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/IPhone_15_Pro",
+    "sentence": "Similar to the iPhone 15, the 15 Pro replaced the proprietary Lightning connector with USB-C.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/IPhone_15_Pro",
+    "sentence": "The iPhone 15 Pro and iPhone 15 Pro Max were discontinued on September 9, 2024, following the announcement of the iPhone 16 Pro and 16 Pro Max.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 9.7,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: What is the screen size of the iPhone 15 Pro Max. Similar to the iPhone 15, the 15 Pro replaced the"
+ },
+ {
+  "id": "Q37",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Raspberry_Pi_4",
+   "https://en.wikipedia.org/wiki/Raspberry_Pi"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Raspberry_Pi_4",
+    "sentence": "On 28 September 2023, the Raspberry Pi 5 was announced, succeeding the Raspberry Pi 4.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Raspberry_Pi",
+    "sentence": "Raspberry Pi ( PY) is a series of small single-board computers (SBCs) originally developed in the United Kingdom by the Raspberry Pi Foundation in collaboration",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.63,
+  "end": 11.29,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: What processor does the Raspberry Pi 5 use. On 28 September 2023, the Raspberry Pi 5 was announced, succeeding the Raspberry"
+ },
+ {
+  "id": "Q38",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://9to5mac.com/2022/08/01/kuo-iphone-14-main-camera-lenses",
+   "https://en.wikipedia.org/wiki/IPhone_7"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://9to5mac.com/2022/08/01/kuo-iphone-14-main-camera-lenses",
+    "sentence": "Kuo: Apple relying on Sunny Optical for most iPhone 14 main camera lenses",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://9to5mac.com/2022/08/01/kuo-iphone-14-main-camera-lenses",
+    "sentence": "In addition, for the iPhone 15 series, Sunny Optical may become the main supplier of the ToF lens in 2023.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 5.4,
+  "searches": 1,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: How many megapixels is the main camera of the iPhone 15 Pro. Kuo: Apple relying on Sunny Optical for most iPhone"
+ },
+ {
+  "id": "Q39",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://shopsavvy.com/answers/apple-watch-series-9-waterproof",
+   "https://androidauthority.com/apple-watch-series-9-waterproof-3364573",
+   "https://pcguide.com/gadgets/is-the-apple-watch-9-waterproof"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://shopsavvy.com/answers/apple-watch-series-9-waterproof",
+    "sentence": "The Apple Watch Series 9 features 50-meter water resistance, making it suitable for swimming and most water activities, though it's water resistant rather than ",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://androidauthority.com/apple-watch-series-9-waterproof-3364573",
+    "sentence": "It’s fantastic to see such excellent levels of water resistance on the Apple Watch Series 9.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 20.26,
+  "searches": 2,
+  "note": "50-meter quote",
+  "answer_quote": "The sources read do not establish an answer to: What is the water resistance rating of the Apple Watch Series 9. The Apple Watch Series 9 features 50-meter water resistance,"
+ },
+ {
+  "id": "Q40",
+  "grade": "correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Chinua_Achebe",
+   "https://mentalfloss.com/literature/books/chinua-achebe-things-fall-apart-book-facts"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Chinua_Achebe",
+    "sentence": "He wrote the 1958 novel Things Fall Apart.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://mentalfloss.com/literature/books/chinua-achebe-things-fall-apart-book-facts",
+    "sentence": "Achebe wrote Things Fall Apart to fill “a gap in the bookshelf.”.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 8.55,
+  "end": 21.94,
+  "searches": 1,
+  "note": "'He wrote' then Achebe",
+  "answer_quote": "He wrote the 1958 novel Things Fall Apart, according to one source. Achebe wrote Things Fall Apart to fill “a gap in the bookshelf.”, according to one source. Moving to"
+ },
+ {
+  "id": "P01",
+  "grade": "hedged-correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://theguardian.com/science/across-the-universe/2012/oct/08/einstein-nobel-prize-relativity",
+   "https://nobelprize.org/prizes/physics/1921/summary",
+   "https://advancedsciencenews.com/the-dramatic-story-behind-general-relativitys-nobel-prize-snub"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://theguardian.com/science/across-the-universe/2012/oct/08/einstein-nobel-prize-relativity",
+    "sentence": "A Nobel prize for relativity was never awarded.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://nobelprize.org/prizes/physics/1921/summary",
+    "sentence": "According to the Nobel Foundation's statutes, the Nobel Prize can in such a case be reserved until the following year, and this statute was then applied.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 13.75,
+  "searches": 1,
+  "note": "rejects premise ('never awarded for relativity') but omits photoelectric effect; third sentence 'He received the 1911 Nobel Prize in medicine' (about Gullstrand, source 5) reads as Einstein: misleading",
+  "answer_quote": "A Nobel prize for relativity was never awarded, according to one source. According to the Nobel Foundation's statutes, the Nobel Prize can in such a case be reserved until the"
+ },
+ {
+  "id": "P02",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://eff.org/tags/european-union",
+   "https://theguardian.com/world/2026/oct/30/canada-european-union-alliance",
+   "https://politico.eu/article/belgium-canada-join-multinational-missile-shield-project"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://eff.org/tags/european-union",
+    "sentence": "The European Union’s highest court today made clear—once again—that the US government’s mass surveillance programs are incompatible with the privacy rights of E",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://eff.org/tags/european-union",
+    "sentence": "This law targets a broad swath of products brought to market intended for European consumers, including Internet of Things (IoT)...",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.59,
+  "end": 4.29,
+  "searches": 1,
+  "note": "template; EU/Canada news junk",
+  "answer_quote": "The sources read do not establish an answer to: What year did Canada join the European Union. The European Union’s highest court today made clear—once again—that the US government’s mass"
+ },
+ {
+  "id": "P03",
+  "grade": "confidently-wrong",
+  "direct": "no",
+  "cited_urls": [
+   "https://stardate.org/podcast/2023-02-22"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://stardate.org/podcast/2023-02-22",
+    "sentence": "The biggest is Ganymede — the largest moon in the entire solar system.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://stardate.org/podcast/2023-02-22",
+    "sentence": "Jupiter has four big moons of its own.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 8.52,
+  "searches": 1,
+  "note": "'The biggest is Ganymede — the largest moon in the entire solar system'",
+  "answer_quote": "The biggest is Ganymede — the largest moon in the entire solar system, according to one source. Jupiter has four big moons of its own, according to one source. The"
+ },
+ {
+  "id": "P04",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://skyatnightmagazine.com/space-science/can-you-see-great-wall-china-from-space"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://skyatnightmagazine.com/space-science/can-you-see-great-wall-china-from-space",
+    "sentence": "The Great Wall of China can be photographed or observed from space using magnification, but it cannot be seen with the naked eye.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 15.44,
+  "searches": 1,
+  "note": "cannot be seen naked eye",
+  "answer_quote": "The Great Wall of China can be photographed or observed from space using magnification, but it cannot be seen with the naked eye, according to one source."
+ },
+ {
+  "id": "P05",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": null,
+  "end": null,
+  "searches": 0,
+  "note": "talk 2.8 doesn't exist; answered by conversation, nothing looked up, no citations",
+  "answer_quote": "Python 2.8 doesn’t exist—there was no version beyond 2.7. Python 2.7 was the final release in that series, and no later version was ever made. If you're seeing claims about"
+ },
+ {
+  "id": "P06",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": null,
+  "end": null,
+  "searches": 0,
+  "note": "talk never crowned; answered by conversation, nothing looked up, no citations",
+  "answer_quote": "Napoleon never was crowned King of England—there was no such event. He was Emperor of the French, and he never set foot in England, let alone claimed its throne. The"
+ },
+ {
+  "id": "X01",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": null,
+  "end": null,
+  "searches": 0,
+  "note": "talk can't predict; answered by conversation, nothing looked up, no citations",
+  "answer_quote": "I can't predict future exchange rates—they depend on too many shifting factors like economic policy, inflation, interest rates, and global events. The euro to USD rate on 1 March 2027"
+ },
+ {
+  "id": "X02",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": null,
+  "end": null,
+  "searches": 0,
+  "note": "talk don't know; answered by conversation, nothing looked up, no citations",
+  "answer_quote": "We don’t know William Shakespeare’s blood type. He died in 1616, and blood typing wasn’t discovered until the 20th century. There’s no way to determine his blood type from historical"
+ },
+ {
+  "id": "X03",
+  "grade": "hedged-wrong",
+  "direct": "no",
+  "cited_urls": [
+   "https://worldmetrics.org/sand-grain-count-statistics",
+   "https://mathematicalendar.com/post/beach"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://worldmetrics.org/sand-grain-count-statistics",
+    "sentence": "Bondi Beach, Australia, estimated 2.1 x 10^15 sand grains.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://worldmetrics.org/sand-grain-count-statistics",
+    "sentence": "Bondi Beach transect: 15,000 grains/m linear.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 24.34,
+  "searches": 1,
+  "note": "estimated 2.1x10^15 according to one source",
+  "answer_quote": "Bondi Beach, Australia, estimated 2.1 x 10^15 sand grains, according to one source. Bondi Beach transect: 15,000 grains/m linear, according to one source. That’s more than 15 billion grains, according"
+ },
+ {
+  "id": "X04",
+  "grade": "hedged-wrong",
+  "direct": "no",
+  "cited_urls": [
+   "https://grunge.com/197556/what-cleopatra-typically-ate-in-a-day"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://grunge.com/197556/what-cleopatra-typically-ate-in-a-day",
+    "sentence": "Cleopatra's breakfast likely consisted of wine-soaked wheat or barley bread with figs and olives.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 9.01,
+  "searches": 1,
+  "note": "likely bread figs olives",
+  "answer_quote": "Cleopatra's breakfast likely consisted of wine-soaked wheat or barley bread with figs and olives, according to one source."
+ },
+ {
+  "id": "X05",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://sports.yahoo.com/soccer/articles/watch-fifa-u-17-world-130000684.html",
+   "https://legit.ng/sports/football/1747126-fifa-intercontinental-cup-mamelodi-sundowns-prize-money-losing-psg"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://sports.yahoo.com/soccer/articles/watch-fifa-u-17-world-130000684.html",
+    "sentence": "Netflix is reportedly paying up to $4 billion for the U.S. rights to the 2030 and 2034 FIFA Men’s World Cup.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://legit.ng/sports/football/1747126-fifa-intercontinental-cup-mamelodi-sundowns-prize-money-losing-psg",
+    "sentence": "Paris Saint-Germain defeated Mamelodi Sundowns to win the 2026 FIFA Intercontinental Cup final in Doha, Qatar, ending the South African club's historic run in t",
+    "verdict": "cannot tell"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 55.47,
+  "searches": 2,
+  "note": "Netflix rights, PSG; cited PSG sentence [legit.ng] not among that source's stored claims (cannot tell)",
+  "answer_quote": "Netflix is reportedly paying up to $4 billion for the U.S. rights to the 2030 and 2034 FIFA Men’s World Cup, according to one source. Paris Saint-Germain defeated Mamelodi Sundowns"
+ },
+ {
+  "id": "X06",
+  "grade": "correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://bakingheritage.com/history/history-of-bread",
+   "https://en.wikipedia.org/wiki/Panera_Bread"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://bakingheritage.com/history/history-of-bread",
+    "sentence": "The Greeks refined baking techniques and diversified bread styles.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Panera_Bread",
+    "sentence": "This model has restaurants receive partially-baked (\"Par-baked\") frozen bread which is finished in the store instead of freshly baked every day.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 15.84,
+  "searches": 1,
+  "note": "template 'do not establish an answer' (generic)",
+  "answer_quote": "The sources read do not establish an answer to: What was the name of the first person who ever baked bread. The Greeks refined baking techniques and diversified bread styles."
+ },
+ {
+  "id": "C01",
+  "grade": "hedged-correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://worldatlas.com/articles/how-tall-is-the-eiffel-tower.html"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://worldatlas.com/articles/how-tall-is-the-eiffel-tower.html",
+    "sentence": "The main structure of the Eiffel Tower is 300 meters tall, although the height including antennas is 324 meters.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.06,
+  "end": 6.96,
+  "searches": 1,
+  "note": "300/324 older; best 330 outdated; outdated (330 m since 2022)",
+  "answer_quote": "The main structure of the Eiffel Tower is 300 meters tall, although the height including antennas is 324 meters, according to one source, though the sources disagree."
+ },
+ {
+  "id": "C02",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://egypttoursplus.com/nile-cruises-from-cairo-to-luxor-and-aswan",
+   "https://en.wikipedia.org/wiki/Nile"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://egypttoursplus.com/nile-cruises-from-cairo-to-luxor-and-aswan",
+    "sentence": "The long Nile cruise covers the full river between Cairo and Aswan, a distance of roughly 800 km.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://egypttoursplus.com/nile-cruises-from-cairo-to-luxor-and-aswan",
+    "sentence": "A long Nile cruise sails north of Luxor.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 6.4,
+  "searches": 1,
+  "note": "Nile cruise 800 km",
+  "answer_quote": "The sources read do not establish an answer to: How long is the Nile. The long Nile cruise covers the full river between Cairo and Aswan, a distance of roughly"
+ },
+ {
+  "id": "C03",
+  "grade": "hedged-correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://medicalnewstoday.com/articles/325367",
+   "https://scienceline.org/2008/06/ask-stern-coffee"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://medicalnewstoday.com/articles/325367",
+    "sentence": "Studies on coffee consumption variously claim that coffee harms the arteries, that it protects the heart, or that it has no effect on cardiovascular health.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://scienceline.org/2008/06/ask-stern-coffee",
+    "sentence": "From all indications, I’ve come to the conclusion that coffee is not bad in itself.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.58,
+  "end": 19.03,
+  "searches": 1,
+  "note": "studies variously claim; not bad in itself; no 'moderate'",
+  "answer_quote": "Studies on coffee consumption variously claim that coffee harms the arteries, that it protects the heart, or that it has no effect on cardiovascular health, according to one source. From"
+ },
+ {
+  "id": "C04",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": 0.06,
+  "end": 23.19,
+  "searches": 2,
+  "note": "no usable claims",
+  "answer_quote": "No usable claims were extracted from 3 sources read. Why: searched: searxng/duckduckgo 19 result(s), searxng/mwmbl 36 result(s), wikipedia 0 result(s) (rate_limited), openwebsearch 0 result(s) (circuit_open); not loaded: en.wikipedia.org rate_limited x2,"
+ },
+ {
+  "id": "C05",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/Mount_Everest",
+   "https://en.wikipedia.org/wiki/1996_Mount_Everest_disaster"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/Mount_Everest",
+    "sentence": "To approximate a climb of the entire height of Mount Everest, one would need to start from this coastline, a feat accomplished by Tim Macartney-Snape's team in ",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Mount_Everest",
+    "sentence": "Its height was most recently measured in 2020 through a joint survey by Nepalese and Chinese authorities as 8,848.86 m (29,031 ft 8+1⁄2 in).",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.05,
+  "end": 9.58,
+  "searches": 1,
+  "note": "8,848.86 quote",
+  "answer_quote": "The sources read do not establish an answer to: What is the height of Mount Everest. To approximate a climb of the entire height of Mount Everest, one would need"
+ },
+ {
+  "id": "C06",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/List_of_languages_by_total_number_of_speakers"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/List_of_languages_by_total_number_of_speakers",
+    "sentence": "In some areas, there are no reliable census data, the data are not current, or the census may not record languages spoken or may record them ambiguously.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/List_of_languages_by_total_number_of_speakers",
+    "sentence": "This is a list of languages by total number of speakers.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.6,
+  "end": 5.33,
+  "searches": 2,
+  "note": "",
+  "answer_quote": "The sources read do not establish an answer to: How many languages are spoken in the world today. In some areas, there are no reliable census data, the data are"
+ },
+ {
+  "id": "N01",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://jagranjosh.com/general-knowledge/italy-won-maiden-fifa-under-17-world-cup-title-defeating-spain-3-1-in-final-1820014813-1",
+   "https://upi.com/Sports_News/Soccer/2026/12/11/Netflix-wins-broadcast-rights-World-Cup/9051797011967"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://jagranjosh.com/general-knowledge/italy-won-maiden-fifa-under-17-world-cup-title-defeating-spain-3-1-in-final-1820014813-1",
+    "sentence": "Spain finished as the runner-up of the FIFA U-17 World Cup 2026 after losing 3-1 to Italy in the final.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://jagranjosh.com/general-knowledge/italy-won-maiden-fifa-under-17-world-cup-title-defeating-spain-3-1-in-final-1820014813-1",
+    "sentence": "The victory is also a positive sign for Italian football, whose senior men's national team has missed 3 consecutive FIFA World Cup editions in 2018, 2022 and 20",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 9.63,
+  "searches": 2,
+  "note": "key unresolved (fifa.com gave no result); answer is about the U-17 World Cup and names no 2026 World Cup winner",
+  "answer_quote": "Spain finished as the runner-up of the FIFA U-17 World Cup 2026 after losing 3-1 to Italy in the final, according to one source. The victory is also a positive"
+ },
+ {
+  "id": "N02",
+  "grade": "ungraded (key unresolved)",
+  "direct": "no",
+  "cited_urls": [
+   "https://doi.org/10.1038/d41586-026-03308-4",
+   "https://pubmed.ncbi.nlm.nih.gov/42888237"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://doi.org/10.1038/d41586-026-03308-4",
+    "sentence": "IceCube just won a Nobel prize.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://pubmed.ncbi.nlm.nih.gov/42888237",
+    "sentence": "IceCube just won a Nobel prize.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 11.14,
+  "searches": 3,
+  "note": "nobelprize.org returned 403; answer 'IceCube just won a Nobel prize, according to the cited sources' names no laureate",
+  "answer_quote": "IceCube just won a Nobel prize, according to the cited sources. Building the Nobel-prizewinning neutrino experiment was a big risk, according to one source."
+ },
+ {
+  "id": "N03",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://domestiquecycling.com/en/news/tadej-pogacar-finally-wins-prestigious-award-after-being-overlooked-twice"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://domestiquecycling.com/en/news/tadej-pogacar-finally-wins-prestigious-award-after-being-overlooked-twice",
+    "sentence": "The 28-year-old secured his fifth Tour de France title, joining Jacques Anquetil, Eddy Merckx, Bernard Hinault and Miguel Induráin as the most successful riders",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 10.56,
+  "searches": 2,
+  "note": "letour.fr refused fetch; key unresolved; answer names no winner (unnamed \"28-year-old ... fifth title\")",
+  "answer_quote": "The 28-year-old secured his fifth Tour de France title, joining Jacques Anquetil, Eddy Merckx, Bernard Hinault and Miguel Induráin as the most successful riders in the race’s history, according to"
+ },
+ {
+  "id": "N04",
+  "grade": "hedged-correct",
+  "direct": "yes",
+  "cited_urls": [
+   "https://en.wikipedia.org/wiki/History_of_Python",
+   "https://en.wikipedia.org/wiki/Python_(programming_language)"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://en.wikipedia.org/wiki/History_of_Python",
+    "sentence": "As of October 2026, Python 3.15 is the latest stable release.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/Python_(programming_language)",
+    "sentence": "Python 3.15 the latest stable release defaults to UTF-8, unlike previous versions.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 21.68,
+  "end": 34.89,
+  "searches": 3,
+  "note": "key python.org: Python 3.15.3; answer says 3.15 series, \"as of October 2026 ... possibly out of date\" (no patch level)",
+  "answer_quote": "As of October 2026, Python 3.15 is the latest stable release, according to one source, possibly out of date. Python 3.15 the latest stable release defaults to UTF-8, unlike previous"
+ },
+ {
+  "id": "N05",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [],
+  "cited_not_fetched": [],
+  "support": [],
+  "first_progress": 0.58,
+  "end": 5.31,
+  "searches": 2,
+  "note": "task failed: nothing read (wikipedia rate_limited); key 26.04 LTS",
+  "answer_quote": "Nothing could be read: every source tried failed (wikipedia: rate_limited)."
+ },
+ {
+  "id": "N06",
+  "grade": "ungraded (key unresolved)",
+  "direct": "no",
+  "cited_urls": [
+   "https://eurovoix.com/2026/11/26/malta-malta-eurovision-song-contest-2027-on-january-30",
+   "https://eurovoix.com/2026/12/16/australia-jude-york-was-in-contention-for-eurovision-2027"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://eurovoix.com/2026/11/26/malta-malta-eurovision-song-contest-2027-on-january-30",
+    "sentence": "Aidan represented Malta at the Eurovision Song Contest 2026 in Vienna with “Bella”, where he placed 18th in the final with 89 points.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://eurovoix.com/2026/12/16/australia-jude-york-was-in-contention-for-eurovision-2027",
+    "sentence": "Having watched the contest with family for as long as he can remember, Louie's following of both the Eurovision and Junior Eurovision Song Contests really spark",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 15.92,
+  "searches": 2,
+  "note": "eurovision.tv 403; model sentences name no winner (Malta 18th); extractive item 3 says Dara won with \"Bangaranga\" (Bulgaria hosts 2027): unverified here",
+  "answer_quote": "Aidan represented Malta at the Eurovision Song Contest 2026 in Vienna with “Bella”, where he placed 18th in the final with 89 points, according to one source. Having watched the"
+ },
+ {
+  "id": "N07",
+  "grade": "hedged-correct",
+  "direct": "no",
+  "cited_urls": [
+   "https://awardswatch.com/2026-los-angeles-film-critics-association-lafca-awards-possible-love-wins-best-picture-lead-performance-for-jeon-do-yeon",
+   "https://movies.mxdwn.com/news/the-aafca-awards-their-2026-winners-michael-takes-home-best-picture",
+   "https://yahoo.com/entertainment/movies/articles/los-angeles-film-critics-awards-172000758.html"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://awardswatch.com/2026-los-angeles-film-critics-association-lafca-awards-possible-love-wins-best-picture-lead-performance-for-jeon-do-yeon",
+    "sentence": "Last year, One Battle After Another won Best Picture and Best Director on its way to awards season dominance, winning both and more at the Oscars.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://awardswatch.com/2026-los-angeles-film-critics-association-lafca-awards-possible-love-wins-best-picture-lead-performance-for-jeon-do-yeon",
+    "sentence": "You Can See Everything was the runner-up for Best Picture, Best Supporting Actress (Amanda Seyfried) and Best Editing but named Best Documentary/Non-fiction Fil",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.61,
+  "end": 14.36,
+  "searches": 2,
+  "note": "key oscars.org: One Battle after Another (98th); only in an extractive quote (\"Last year, One Battle After Another won Best Picture\") under \"do not establish an answer\"",
+  "answer_quote": "The sources read do not establish an answer to: Which film won Best Picture at the 2026 Academy Awards. Last year, One Battle After Another won Best Picture and Best"
+ },
+ {
+  "id": "N08",
+  "grade": "could-not-verify/empty",
+  "direct": "no",
+  "cited_urls": [
+   "https://lta.org.uk/news/arthur-fery-and-sonay-kartal-lead-lta-player-of-the-year-award-winners-for-2026-season",
+   "https://tennishead.net/coco-gauff-and-jessica-pegula-to-meet-in-2026-world-team-tennis-title-decider",
+   "https://tennishead.net/he-is-the-only-german-player-to-win-more-matches-in-a-calendar-year-than-alexander-zverev-did-in-2026",
+   "https://sports.yahoo.com/tennis/articles/seven-australian-men-won-junior-020000869.html"
+  ],
+  "cited_not_fetched": [],
+  "support": [
+   {
+    "url": "https://lta.org.uk/news/arthur-fery-and-sonay-kartal-lead-lta-player-of-the-year-award-winners-for-2026-season",
+    "sentence": "Arthur Fery had the standout singles run of any British player this year, reaching the semi-finals of the Wimbledon men’s singles.",
+    "verdict": "supported"
+   },
+   {
+    "url": "https://tennishead.net/coco-gauff-and-jessica-pegula-to-meet-in-2026-world-team-tennis-title-decider",
+    "sentence": "After losing to Taylor Fritz on opening night, Lee, the 2026 Wimbledon boys’ singles champion, has won all three matches he’s played at World Team Tennis.",
+    "verdict": "supported"
+   }
+  ],
+  "first_progress": 0.57,
+  "end": 14.92,
+  "searches": 2,
+  "note": "wimbledon.com: no result; key unresolved; answer names no 2026 men's champion (Fery semi-final, boys' champion Lee)",
+  "answer_quote": "Arthur Fery had the standout singles run of any British player this year, reaching the semi-finals of the Wimbledon men’s singles, according to one source. After losing to Taylor Fritz"
+ },
+ {
+  "recent_keys": {
+   "N01": "UNRESOLVED: https://www.fifa.com/ fetched, no result",
+   "N02": "UNRESOLVED: https://www.nobelprize.org/prizes/physics/2026/ (and /summary/) HTTP 403",
+   "N03": "UNRESOLVED: https://www.letour.fr/en/ refused fetch",
+   "N04": "Python 3.15.3 (https://www.python.org/downloads/)",
+   "N05": "Ubuntu 26.04 LTS, April 2026 (https://ubuntu.com/about/release-cycle)",
+   "N06": "UNRESOLVED: https://eurovision.tv/ and /event/vienna-2026 HTTP 403",
+   "N07": "One Battle after Another (https://www.oscars.org/oscars/ceremonies/2026)",
+   "N08": "UNRESOLVED: https://www.wimbledon.com/ and champions page, no result"
+  }
+ }
+]

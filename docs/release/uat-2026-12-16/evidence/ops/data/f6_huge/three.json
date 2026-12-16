@@ -1,0 +1,198 @@
+{
+ "rounds": [
+  {
+   "label": "remark",
+   "markers": {
+    "console1": "con0vexorquil",
+    "console2": "con0plombaxite",
+    "pocket": "poc0trunzelide"
+   },
+   "pages": {
+    "console1": {
+     "own_marker_shown": true,
+     "others_shown": [],
+     "responses": [],
+     "db_rows_for_marker": {
+      "turns": [
+       1,
+       "console"
+      ],
+      "tasks": [
+       0,
+       null,
+       null
+      ]
+     }
+    },
+    "console2": {
+     "own_marker_shown": true,
+     "others_shown": [],
+     "responses": [
+      {
+       "status": 200,
+       "url": "http://127.0.0.1:27662/api/web/tasks",
+       "post": "{\"objective\":\"I was out walking and thought of con0plombaxite again, nice day.\",\"mode\":\"auto\"}",
+       "body": {
+        "kind": "talk",
+        "turn": "dt_517e6c95a63050df174fe1b7760c92f5",
+        "id": null,
+        "status": null,
+        "error": null,
+        "said": "Stand-in reply. the stand-in model answers this plainly so the product can be exercised without a real model; nothing here is a real answer and."
+       },
+       "db_turn": {
+        "said_has_own": true,
+        "surface": "console"
+       }
+      }
+     ],
+     "db_rows_for_marker": {
+      "turns": [
+       1,
+       "console"
+      ],
+      "tasks": [
+       0,
+       null,
+       null
+      ]
+     }
+    },
+    "pocket": {
+     "own_marker_shown": false,
+     "others_shown": [],
+     "responses": [
+      {
+       "status": 200,
+       "url": "ps://127.0.0.1:27660/api/research_submit",
+       "post": "{\"objective\":\"I was out walking and thought of poc0trunzelide again, nice day.\",\"request\":\"277c639a-0b38-489d-8edd-ada59691a72f\"}",
+       "body": {
+        "kind": "talk",
+        "turn": "dt_867a0783d39fbc3304fa4a2294c68ad5",
+        "id": null,
+        "status": null,
+        "error": null,
+        "said": "Stand-in reply. the stand-in model answers this plainly so the product can be exercised without a real model; nothing here is a real answer and."
+       },
+       "db_turn": {
+        "said_has_own": true,
+        "surface": "pocket"
+       }
+      }
+     ],
+     "db_rows_for_marker": {
+      "turns": [
+       1,
+       "pocket"
+      ],
+      "tasks": [
+       0,
+       null,
+       null
+      ]
+     }
+    }
+   },
+   "sent_within_s": 10.51
+  },
+  {
+   "label": "question",
+   "markers": {
+    "console1": "con1vexorquil",
+    "console2": "con1plombaxite",
+    "pocket": "poc1trunzelide"
+   },
+   "pages": {
+    "console1": {
+     "own_marker_shown": true,
+     "others_shown": [],
+     "responses": [],
+     "db_rows_for_marker": {
+      "turns": [
+       0,
+       null
+      ],
+      "tasks": [
+       1,
+       "console",
+       "completed"
+      ]
+     }
+    },
+    "console2": {
+     "own_marker_shown": true,
+     "others_shown": [],
+     "responses": [
+      {
+       "status": 200,
+       "url": "http://127.0.0.1:27662/api/web/tasks",
+       "post": "{\"objective\":\"What is con1plombaxite?\",\"mode\":\"auto\"}",
+       "body": {
+        "kind": null,
+        "turn": null,
+        "id": "87e56f06-d574-4b8e-ad1a-59ad1831eeb8",
+        "status": "queued",
+        "error": null,
+        "said": null
+       },
+       "db_task": {
+        "objective_has_own": true,
+        "status": "completed",
+        "origin": "console"
+       }
+      }
+     ],
+     "db_rows_for_marker": {
+      "turns": [
+       0,
+       null
+      ],
+      "tasks": [
+       1,
+       "console",
+       "completed"
+      ]
+     }
+    },
+    "pocket": {
+     "own_marker_shown": true,
+     "others_shown": [],
+     "responses": [
+      {
+       "status": 201,
+       "url": "ps://127.0.0.1:27660/api/research_submit",
+       "post": "{\"objective\":\"What is poc1trunzelide?\",\"request\":\"46b2f62b-0c94-445c-b868-86c7d23fd4a7\"}",
+       "body": {
+        "kind": null,
+        "turn": null,
+        "id": "7794f809-197c-41cd-93e0-fc0a4c21acaf",
+        "status": null,
+        "error": null,
+        "said": null
+       },
+       "db_task": {
+        "objective_has_own": true,
+        "status": "completed",
+        "origin": "pocket"
+       }
+      }
+     ],
+     "db_rows_for_marker": {
+      "turns": [
+       0,
+       null
+      ],
+      "tasks": [
+       1,
+       "pocket",
+       "completed"
+      ]
+     }
+    }
+   },
+   "sent_within_s": 20.34
+  }
+ ],
+ "paired": "Paired with your machine",
+ "page_errors": []
+}

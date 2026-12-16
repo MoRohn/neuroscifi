@@ -1,0 +1,8 @@
+Sleep is on.
+Windows (your machine's time zone): mon 23:00-06:00, tue 23:00-06:00, wed 23:00-06:00, thu 23:00-06:00, fri 23:00-06:00, sat 23:00-06:00, sun 23:00-06:00.
+Intensity standard; longest cycle 90 minutes; money cap $0.00.
+Sleep is on.
+Windows (your machine's time zone): mon 00:00-23:59, tue 00:00-23:59, wed 00:00-23:59, thu 00:00-23:59, fri 00:00-23:59, sat 00:00-23:59, sun 00:00-23:59.
+Intensity standard; longest cycle 90 minutes; money cap $0.00.
+Saved. Learning: propose; costs V1; act outcomes settled by owner.
+Proposing changes is an experiment: in testing it has not yet produced a change that passed its own checks. Your Neuro agent keeps its current rules unless you adopt a change yourself.

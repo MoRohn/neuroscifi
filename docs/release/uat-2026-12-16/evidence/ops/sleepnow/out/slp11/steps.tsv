@@ -1,0 +1,8 @@
+nsf init --db /tmp/claude-1000/uat/ops/i/slp11/i.sqlite	0.33	rc=0
+nsf llm config --db /tmp/claude-1000/uat/ops/i/slp11/i.sqlite --url http://127.0.0.1:18991/v1 --reasoning	0.31	rc=0
+/home/rohn/neuroscifi/.venv/bin/python - /tmp/claude-1000/uat/ops/i/slp11/i.sqlite Quexbridge9603	0.16	rc=0
+nsf checkpoint create --db /tmp/claude-1000/uat/ops/i/slp11/i.sqlite	0.31	rc=0
+/home/rohn/neuroscifi/.venv/bin/python - /tmp/claude-1000/uat/ops/i/slp11/i.sqlite	0.14	rc=0
+nsf sweep --db /tmp/claude-1000/uat/ops/i/slp11/i.sqlite	0.26	rc=0
+nsf web tick --db /tmp/claude-1000/uat/ops/i/slp11/i.sqlite --queue	0.33	rc=0
+nsf resources idle tick --db /tmp/claude-1000/uat/ops/i/slp11/i.sqlite	0.27	rc=2

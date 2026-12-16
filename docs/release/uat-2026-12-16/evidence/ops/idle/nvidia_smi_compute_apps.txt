@@ -1,0 +1,7 @@
+pid, used_gpu_memory [MiB]
+17303, 1492 MiB
+20274, 4156 MiB
+20550, 44526 MiB
+3552493, 2855 MiB
+3496076, 236 MiB
+# taken 2026-12-16 ~15:30 during the H3 run; none of these PIDs is a browser of this lane (ours run headless with SwiftShader; the one chromium gpu-process listed elsewhere was the desktop's own browser)

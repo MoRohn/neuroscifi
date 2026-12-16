@@ -1,0 +1,53 @@
+{
+  "checkpoint": 2,
+  "consolidated_removed": 0,
+  "datasets_blanked": 0,
+  "derived_rows_scrubbed": 2,
+  "dialogue_carried": {
+    "turns": 1
+  },
+  "epoch_rows_removed": 1,
+  "evidence_consolidated": 0,
+  "evidence_removed": 5,
+  "graph_effects_removed": 0,
+  "graphs_invalidated": [],
+  "imagined_removed": 0,
+  "node_revocations_applied": 0,
+  "not_in_checkpoint": "Not in a checkpoint, on purpose: Pocket's private database on this machine (mobile-private.sqlite) and the Pocket certificate key. They stay on this machine; after a restore on a new machine, pair your phones again.",
+  "path": "/tmp/claude-1000/uat/ops/i/data1/home/.local/share/neuroscifi/restored.sqlite",
+  "scope_changes_removed": 0,
+  "settings_carried": {
+    "deleted": 5,
+    "derived_deleted": {
+      "belief_revisions": 1,
+      "changepoints": 0,
+      "decisions": 0,
+      "epoch_contexts": 0,
+      "epoch_links": 0,
+      "epoch_note": 0,
+      "epoch_streams": 0,
+      "pending": 0
+    },
+    "derived_rows_scrubbed": 0,
+    "epochs": [
+      "ep2"
+    ],
+    "replayed": true,
+    "roots_forgotten": 1,
+    "state_version": 64
+  },
+  "settings_rows_carried": {
+    "webcortex.autonomy": "written"
+  },
+  "settings_warnings": [],
+  "streams_removed": 0,
+  "tombstones_applied": 5,
+  "voice_audio_removed": 0,
+  "voice_sessions_removed": 0,
+  "web_forgotten_applied": 2,
+  "web_removed": {
+    "knowledge": 0,
+    "sources": 0,
+    "tasks": 0
+  }
+}

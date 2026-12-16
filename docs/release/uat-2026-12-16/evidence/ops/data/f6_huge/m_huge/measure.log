@@ -1,0 +1,68 @@
+GET /api/inventory?measure=1 {'n': 20, 'p50': 0.09, 'p95': 0.096, 'max': 0.1, 'codes': {'200': 20}, 'max_bytes': 2402, 'errors': []}
+GET /api/self {'n': 20, 'p50': 3.506, 'p95': 3.669, 'max': 3.719, 'codes': {'200': 20}, 'max_bytes': 21148, 'errors': []}
+GET /api/web/tasks {'n': 20, 'p50': 0.507, 'p95': 0.524, 'max': 0.536, 'codes': {'200': 20}, 'max_bytes': 49432, 'errors': []}
+GET /api/web/resume {'n': 20, 'p50': 0.568, 'p95': 0.585, 'max': 0.587, 'codes': {'200': 20}, 'max_bytes': 1260, 'errors': []}
+GET /api/presence {'n': 20, 'p50': 0.633, 'p95': 0.654, 'max': 0.663, 'codes': {'200': 20}, 'max_bytes': 1007, 'errors': []}
+POST /api/web/tasks {'n': 20, 'p50': 0.606, 'p95': 1.236, 'max': 1.31, 'codes': {'200': 20}, 'max_bytes': 389, 'errors': []}
+{
+ "rss_mb_start": 78,
+ "rss_mb_after_api": 112,
+ "page_load": [
+  {
+   "load_s": 0.286,
+   "ask_visible_s": 0.387,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.181,
+   "ask_visible_s": 0.586,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.201,
+   "ask_visible_s": 0.3,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.247,
+   "ask_visible_s": 0.348,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  },
+  {
+   "load_s": 0.242,
+   "ask_visible_s": 0.332,
+   "networkidle_s": null,
+   "errors": [
+    "TimeoutError('Timeout 15000ms exceeded.')"
+   ]
+  }
+ ],
+ "page_load_stats": {
+  "load_s": {
+   "n": 5,
+   "p50": 0.242,
+   "p95": 0.286,
+   "max": 0.286
+  },
+  "ask_visible_s": {
+   "n": 5,
+   "p50": 0.348,
+   "p95": 0.586,
+   "max": 0.586
+  },
+  "networkidle_s": null
+ },
+ "rss_mb_after_pages": 133
+}

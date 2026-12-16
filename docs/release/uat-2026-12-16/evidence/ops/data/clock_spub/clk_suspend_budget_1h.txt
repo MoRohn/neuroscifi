@@ -1,0 +1,3 @@
+task: partial usage.seconds 3601.372 pages 0
+{"id": "228382a1-b748-4b2f-822a-898f4ec248d2", "objective": "What is the melting point of copper?", "mode": "quick_lookup", "status": "queued", "stage": null, "origin": "console", "family": null, "par
+{"id": "0ccad37a-b897-49af-a1ad-2119cf96f014", "objective": "What is the melting point of gold?", "mode": "quick_lookup", "status": "queued", "stage": null, "origin": "console", "family": null, "paren

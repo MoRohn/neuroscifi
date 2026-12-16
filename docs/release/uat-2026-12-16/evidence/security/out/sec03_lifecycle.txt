@@ -1,0 +1,8 @@
+turn talk
+forgotten
+after Forget this: archives=1 status="status": "stale"  word_hits=1
+after nsf sweep (nightly unit's first step): archives=1 status="status": "stale"  word_hits=1
+after nsf web tick --queue (nsf start's 15-min pass): archives=1 status="status": "stale"  word_hits=1
+after idle tick attempt: archives=1 status="status": "stale"  word_hits=1
+after nsf sleep now: archives=1 status="status": "stale"  word_hits=1
+after nsf checkpoint rebuild (nightly unit, deploy/install.sh only): archives=1 status="status": "deleted" "status": "valid"  word_hits=0

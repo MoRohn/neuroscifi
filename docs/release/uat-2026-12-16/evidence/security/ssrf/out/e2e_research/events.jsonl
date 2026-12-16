@@ -1,0 +1,17 @@
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "query", "stage": "discovering"}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "search", "stage": "discovering"}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "fetch", "stage": "reading", "url": "http://pub.ssrf-stub.net/page/links"}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://127.0.0.1/r1", "code": "blocked_policy", "detail": "loopback address", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://127.0.0.1:8080/r2", "code": "blocked_policy", "detail": "loopback address", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://localhost/r3", "code": "blocked_policy", "detail": "reserved local host name", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://[::1]/r4", "code": "blocked_policy", "detail": "loopback address", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://[::ffff:127.0.0.1]/r5", "code": "blocked_policy", "detail": "IPv4-mapped address embedding a loopback address", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://2130706433/r6", "code": "blocked_policy", "detail": "non-canonical numeric IPv4 host", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "error", "stage": "reading", "url": "http://0177.0.0.1/r7", "code": "blocked_policy", "detail": "non-canonical numeric IPv4 host", "status": null}
+{"task": "bf858aa3-0b2f-4bf2-9ed6-9911d4a8057c", "kind": "completed", "stage": null, "error": null}
+{"task": "11d60dde-bb68-4acc-927e-38d06b651d75", "kind": "crawl", "stage": "reading", "url": "http://pub.ssrf-stub.net/page/links"}
+{"task": "11d60dde-bb68-4acc-927e-38d06b651d75", "kind": "fetch", "stage": "reading", "url": "http://pub.ssrf-stub.net/page/links"}
+{"task": "11d60dde-bb68-4acc-927e-38d06b651d75", "kind": "crawl", "stage": "reading", "url": "http://rebind2.ssrf-stub.net/secret-link"}
+{"task": "11d60dde-bb68-4acc-927e-38d06b651d75", "kind": "fetch", "stage": "reading", "url": "http://rebind2.ssrf-stub.net/secret-link"}
+{"task": "11d60dde-bb68-4acc-927e-38d06b651d75", "kind": "error", "stage": "reading"}
+{"task": "11d60dde-bb68-4acc-927e-38d06b651d75", "kind": "completed", "stage": null, "error": null}

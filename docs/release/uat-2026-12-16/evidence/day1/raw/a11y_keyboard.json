@@ -1,0 +1,2788 @@
+{
+ "steps": [
+  {
+   "step": "Tab 1 (skip link)",
+   "focus": {
+    "el": "a.skip",
+    "role": null,
+    "name": "Skip to content",
+    "x": 12,
+    "y": 8,
+    "w": 152,
+    "h": 49,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "rgba(255, 255, 255, 0.03) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.7) 0px 14px 32p",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "001-Tab_1_skip_link_.png"
+   }
+  },
+  {
+   "step": "Enter on skip link",
+   "focus": {
+    "el": "main#main",
+    "role": null,
+    "name": "Presence Your Neuro agent: Waiting for your answer",
+    "x": 28,
+    "y": 64,
+    "w": 1224,
+    "h": 736,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "002-Enter_on_skip_link.png"
+   }
+  },
+  {
+   "step": "tabwalk:cycle",
+   "seq": [
+    {
+     "el": "button.pc-toggle",
+     "name": "Your Neuro agent: Waiting for your answer. Show de",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "003-cycle0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.ask-action",
+     "name": "Pick up",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "004-cycle1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "textarea#askObjective.ask-field",
+     "name": "Question or objective",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "005-cycle2.png",
+     "outline": "none",
+     "shadow": "none"
+    },
+    {
+     "el": "button.nsfv-talk",
+     "name": "Talk",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "006-cycle3.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#askBtn.ask-btn",
+     "name": "Start research",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "007-cycle4.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "body",
+     "name": null,
+     "inView": null,
+     "focusVisible": null,
+     "inDialog": null,
+     "crop": null,
+     "outline": null,
+     "shadow": null
+    },
+    {
+     "el": "a.skip",
+     "name": "Skip to content",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "008-cycle6.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "rgba(255, 255, 255, 0.03) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.7) 0px 14px 32p"
+    },
+    {
+     "el": "a#emblem.nsf-emblem",
+     "name": "NeuroSciFi",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "009-cycle7.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#attention.shell-chip",
+     "name": "2 questions",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "010-cycle8.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#menuBtn.shell-menu-btn",
+     "name": "Menu",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "011-cycle9.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.pc-toggle",
+     "name": "Your Neuro agent: Waiting for your answer. Show de",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "012-cycle10.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.ask-action",
+     "name": "Pick up",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "013-cycle11.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "textarea#askObjective.ask-field",
+     "name": "Question or objective",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "014-cycle12.png",
+     "outline": "none",
+     "shadow": "none"
+    },
+    {
+     "el": "button.nsfv-talk",
+     "name": "Talk",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "015-cycle13.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#askBtn.ask-btn",
+     "name": "Start research",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "016-cycle14.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "body",
+     "name": null,
+     "inView": null,
+     "focusVisible": null,
+     "inDialog": null,
+     "crop": null,
+     "outline": null,
+     "shadow": null
+    }
+   ]
+  },
+  {
+   "step": "field focused",
+   "focus": {
+    "el": "textarea#askObjective.ask-field",
+    "role": null,
+    "name": "Question or objective",
+    "x": 288,
+    "y": 686,
+    "w": 616,
+    "h": 44,
+    "inView": true,
+    "outline": "none",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "017-field_focused.png"
+   }
+  },
+  {
+   "step": "0.4 s after Enter",
+   "focus": {
+    "el": "textarea#askObjective.ask-field",
+    "role": null,
+    "name": "Question or objective",
+    "x": 288,
+    "y": 686,
+    "w": 616,
+    "h": 44,
+    "inView": true,
+    "outline": "none",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "018-0_4_s_after_Enter.png"
+   }
+  },
+  {
+   "step": "answer arrived (no key pressed)",
+   "focus": {
+    "el": "textarea#askObjective.ask-field",
+    "role": null,
+    "name": "Question or objective",
+    "x": 288,
+    "y": 686,
+    "w": 616,
+    "h": 44,
+    "inView": true,
+    "outline": "none",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "019-answer_arrived_no_key_pressed_.png"
+   }
+  },
+  {
+   "step": "tabwalk:toFold",
+   "seq": [
+    {
+     "el": "button#ask-1-detailsButton.ask-toggle",
+     "name": "Show sources and details",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "020-toFold0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "Enter on fold/details",
+   "focus": {
+    "el": "button#ask-1-detailsButton.ask-toggle",
+    "role": null,
+    "name": "Hide sources and details",
+    "x": 951,
+    "y": 575,
+    "w": 44,
+    "h": 44,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "021-Enter_on_fold_details.png"
+   }
+  },
+  {
+   "step": "tabwalk:toReport",
+   "seq": [
+    {
+     "el": "button.answerdisclosure",
+     "name": "Sources (3)",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "022-toReport0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.answerdisclosure",
+     "name": "Evidence",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "023-toReport1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.answerdisclosure",
+     "name": "Limits and uncertainties (27)",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "024-toReport2.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.answerdisclosure",
+     "name": "How this was made",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "025-toReport3.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.answerdisclosure",
+     "name": "Full report",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "026-toReport4.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "Enter on full report",
+   "focus": {
+    "el": "h2#h-report",
+    "role": null,
+    "name": "Report",
+    "x": 321,
+    "y": 269,
+    "w": 910,
+    "h": 22,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "027-Enter_on_full_report.png"
+   },
+   "url": "research"
+  },
+  {
+   "step": "Escape on report",
+   "focus": {
+    "el": "h2#h-report",
+    "role": null,
+    "name": "Report",
+    "x": 321,
+    "y": 269,
+    "w": 910,
+    "h": 22,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "028-Escape_on_report.png"
+   },
+   "hash": "#research"
+  },
+  {
+   "step": "Ctrl+K (menu shortcut)",
+   "focus": {
+    "el": "input#menuSearch.shell-search-field",
+    "role": null,
+    "name": "Go to",
+    "x": 909,
+    "y": 177,
+    "w": 326,
+    "h": 45,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": true,
+    "crop": "029-Ctrl_K_menu_shortcut_.png"
+   }
+  },
+  {
+   "step": "tabwalk:menuTrap",
+   "seq": [
+    {
+     "el": "a.shell-go",
+     "name": "Go to Questions",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "030-menuTrap0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Presence",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "031-menuTrap1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Presence Ask, and see what your Neuro agent is doi",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "032-menuTrap2.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Voice Talk and listen",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "033-menuTrap3.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Research Ask the web, follow tasks, read reports",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "034-menuTrap4.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Questions 2 open Questions waiting for your answer",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "035-menuTrap5.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Made and kept Make, upload and keep things",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "036-menuTrap6.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Knowledge What your Neuro agent has learned, and t",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "037-menuTrap7.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Monitors Topics your Neuro agent re-checks on a sc",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "038-menuTrap8.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Teach & beliefs Teach your Neuro agent and review ",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "039-menuTrap9.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Evidence The record behind what your Neuro agent b",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "040-menuTrap10.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Graphs Relationship graphs and fitting jobs",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "041-menuTrap11.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Memory log What was kept, decided and deleted",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "042-menuTrap12.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Growth How your Neuro agent is developing, what wa",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "043-menuTrap13.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Overview Health, resources and instance details",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "044-menuTrap14.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Autonomy What your Neuro agent may do without bein",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "045-menuTrap15.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Checkpoints Save and restore states",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "046-menuTrap16.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Add a phone Add a phone or tablet",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "047-menuTrap17.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Privacy and web What a question sends to search pr",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "048-menuTrap18.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Appearance Keyboard shortcuts",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "049-menuTrap19.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "body",
+     "name": null,
+     "inView": null,
+     "focusVisible": null,
+     "inDialog": null,
+     "crop": null,
+     "outline": null,
+     "shadow": null
+    },
+    {
+     "el": "dialog#menu.shell-menu",
+     "name": "Menu Go to Needs you 2 questions Go to Questions R",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "050-menuTrap21.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "rgba(255, 255, 255, 0.04) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.8) 0px 28px 64p"
+    },
+    {
+     "el": "button.shell-close",
+     "name": "Close the menu",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "051-menuTrap22.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "input#menuSearch.shell-search-field",
+     "name": "Go to",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "052-menuTrap23.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-go",
+     "name": "Go to Questions",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "053-menuTrap24.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Presence",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "054-menuTrap25.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Presence Ask, and see what your Neuro agent is doi",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "055-menuTrap26.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Voice Talk and listen",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "056-menuTrap27.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Research Ask the web, follow tasks, read reports",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "057-menuTrap28.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Questions 2 open Questions waiting for your answer",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "058-menuTrap29.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Made and kept Make, upload and keep things",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "059-menuTrap30.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Knowledge What your Neuro agent has learned, and t",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "060-menuTrap31.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Monitors Topics your Neuro agent re-checks on a sc",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "061-menuTrap32.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a.shell-entry",
+     "name": "Teach & beliefs Teach your Neuro agent and review ",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": true,
+     "crop": "062-menuTrap33.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "on Overview link",
+   "focus": {
+    "el": "a.shell-entry",
+    "role": null,
+    "name": "Overview Health, resources and instance details",
+    "x": 909,
+    "y": 548,
+    "w": 326,
+    "h": 64,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": true,
+    "crop": "063-on_Overview_link.png"
+   }
+  },
+  {
+   "step": "Enter on Overview (page)",
+   "focus": {
+    "el": "h1#h-overview",
+    "role": null,
+    "name": "Overview",
+    "x": 28,
+    "y": 98,
+    "w": 145,
+    "h": 41,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "064-Enter_on_Overview_page_.png"
+   },
+   "hash": "#overview"
+  },
+  {
+   "step": "tabwalk:toEmblem",
+   "seq": [
+    {
+     "el": "button#menuBtn.shell-menu-btn",
+     "name": "Menu",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "065-toEmblem0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#attention.shell-chip",
+     "name": "2 questions",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "066-toEmblem1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.pc-toggle",
+     "name": "Your Neuro agent: Waiting for your answer. Show de",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "067-toEmblem2.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "a#emblem.nsf-emblem",
+     "name": "NeuroSciFi",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "068-toEmblem3.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "Enter on emblem (back)",
+   "focus": {
+    "el": "h1#h-presence.vh",
+    "role": null,
+    "name": "Presence",
+    "x": 640,
+    "y": 63,
+    "w": 1,
+    "h": 1,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "069-Enter_on_emblem_back_.png"
+   },
+   "hash": "#presence"
+  },
+  {
+   "step": "tabwalk:toMic",
+   "seq": [
+    {
+     "el": "button.nsfv-talk",
+     "name": "Talk",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "070-toMic0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "microphone button focused (not pressed)",
+   "focus": {
+    "el": "button.nsfv-talk",
+    "role": null,
+    "name": "Talk",
+    "x": 904,
+    "y": 686,
+    "w": 44,
+    "h": 44,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "071-microphone_button_focused_not_.png"
+   }
+  },
+  {
+   "step": "tabwalk:toEntity",
+   "seq": [
+    {
+     "el": "textarea#askObjective.ask-field",
+     "name": "Question or objective",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "072-toEntity0.png",
+     "outline": "none",
+     "shadow": "none"
+    },
+    {
+     "el": "button#ask-1-detailsButton.ask-toggle",
+     "name": "Show sources and details",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "073-toEntity1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.pc-toggle",
+     "name": "Your Neuro agent: Waiting for your answer. Show de",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "074-toEntity2.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "Enter on entity (details panel)",
+   "focus": {
+    "el": "button.pc-toggle",
+    "role": null,
+    "name": "Your Neuro agent: Waiting for your answer. Show de",
+    "x": 472,
+    "y": -300,
+    "w": 336,
+    "h": 368,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "075-Enter_on_entity_details_panel_.png"
+   }
+  },
+  {
+   "step": "tabwalk:inPanel",
+   "seq": [
+    {
+     "el": "select#pc1-theme",
+     "name": "Theme",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "076-inPanel0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "select#pc1-intensity",
+     "name": "Motion intensity",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "077-inPanel1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "input#pc1-model",
+     "name": "Let the local model propose doodles for new concep",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "078-inPanel2.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.pc-close",
+     "name": "Close",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "079-inPanel3.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#ask-1-detailsButton.ask-toggle",
+     "name": "Show sources and details",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "080-inPanel4.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "Escape in panel",
+   "focus": {
+    "el": "button#ask-1-detailsButton.ask-toggle",
+    "role": null,
+    "name": "Show sources and details",
+    "x": 951,
+    "y": 575,
+    "w": 44,
+    "h": 44,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "081-Escape_in_panel.png"
+   },
+   "panelOpen": true
+  },
+  {
+   "step": "tabwalk:toChip",
+   "seq": [
+    {
+     "el": "button.pc-close",
+     "name": "Close",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "082-toChip0.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "input#pc1-model",
+     "name": "Let the local model propose doodles for new concep",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "083-toChip1.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "select#pc1-intensity",
+     "name": "Motion intensity",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "084-toChip2.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "select#pc1-theme",
+     "name": "Theme",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "085-toChip3.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button.pc-toggle",
+     "name": "Your Neuro agent: Waiting for your answer. Show de",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "086-toChip4.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#menuBtn.shell-menu-btn",
+     "name": "Menu",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "087-toChip5.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    },
+    {
+     "el": "button#attention.shell-chip",
+     "name": "2 questions",
+     "inView": true,
+     "focusVisible": true,
+     "inDialog": false,
+     "crop": "088-toChip6.png",
+     "outline": "solid 3px rgb(238, 233, 234)",
+     "shadow": "none"
+    }
+   ]
+  },
+  {
+   "step": "Enter on attention chip",
+   "focus": {
+    "el": "a.shell-go",
+    "role": null,
+    "name": "Go to Questions",
+    "x": 1107,
+    "y": 133,
+    "w": 116,
+    "h": 44,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": true,
+    "crop": "089-Enter_on_attention_chip.png"
+   },
+   "dialog": true
+  },
+  {
+   "step": "Escape on chip dialog",
+   "focus": {
+    "el": "button#attention.shell-chip",
+    "role": null,
+    "name": "2 questions",
+    "x": 1096,
+    "y": 10,
+    "w": 104,
+    "h": 44,
+    "inView": true,
+    "outline": "solid 3px rgb(238, 233, 234)",
+    "shadow": "none",
+    "focusVisible": true,
+    "inDialog": false,
+    "crop": "090-Escape_on_chip_dialog.png"
+   },
+   "dialog": false
+  }
+ ],
+ "live": [
+  {
+   "t": 0.5,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "Working…"
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  },
+  {
+   "t": 1.0,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: searching for sources. Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "Working…"
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  },
+  {
+   "t": 1.5,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: searching for sources. Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "Research queued (Quick lookup): “What is the capital of France?”. Its progress and report appear under Report."
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  },
+  {
+   "t": 2.1,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: reading sources. Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "Research queued (Quick lookup): “What is the capital of France?”. Its progress and report appear under Report."
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  },
+  {
+   "t": 3.1,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: reading sources. Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "Reading · step 2 of 4"
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  },
+  {
+   "t": 6.7,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: responding, predicting. Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "No short answer was written: what was found is in the full report. The sources may be out of date for this question. Part of this answer rests on a single source. The answer check found that the evide"
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  },
+  {
+   "t": 8.2,
+   "regions": [
+    {
+     "id": "shellLive",
+     "live": "polite",
+     "text": "2 questions wait for you"
+    },
+    {
+     "id": "offline",
+     "live": "alert",
+     "text": "Server stopped. Restart nsf console and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again."
+    },
+    {
+     "id": "pc-vh",
+     "live": "assertive",
+     "text": "Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: responding, predicting. Note: questions are waiting for you."
+    },
+    {
+     "id": "ask-1-say",
+     "live": "polite",
+     "text": "Completed"
+    }
+   ],
+   "focus": "textarea#askObjective.ask-field"
+  }
+ ],
+ "errors": [],
+ "sent_at": 1797445835.2610822,
+ "field_value_after_send": "",
+ "answer_after_s": 6.7,
+ "answer_text": {
+  "reply": "No short answer was written: what was found is in the full report.",
+  "status": "Completed",
+  "send": "Start research"
+ },
+ "answer_aria": "- link \"Skip to content\":\n  - /url: \"#main\"\n- banner:\n  - link \"NeuroSciFi\":\n    - /url: \"#presence\"\n  - button \"2 questions\"\n  - button \"Menu\"\n- paragraph: 2 questions wait for you\n- main:\n  - region \"Presence\":\n    - heading \"Presence\" [level=1]\n    - 'button \"Your Neuro agent: Waiting for your answer. Show details\"'\n    - paragraph\n    - paragraph: \"Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: responding, predicting. Note: questions are waiting for you.\"\n  - paragraph: What is the capital of France?\n  - paragraph: \"No short answer was written: what was found is in the full report.\"\n  - button \"Show sources and details\"\n  - list:\n    - listitem: The sources may be out of date for this question.\n    - listitem: Part of this answer rests on a single source.\n    - listitem: The answer check found that the evidence read is not enough for a confident answer.\n    - listitem: The evidence for part of this answer is insufficient.\n    - listitem: Some statements rest on sources that cannot be shown to be independent.\n    - listitem: A source held text aimed at the reader; that text was set aside.\n    - listitem: Some searches or sources failed or were refused, so evidence may be missing.\n  - paragraph\n  - text: Question or objective\n  - textbox \"Question or objective\":\n    - /placeholder: Ask anything…\n  - button \"Talk\"\n  - button \"Start research\" [disabled]\n  - status: Completed",
+ "answer_geometry_1280": {
+  "foot": {
+   "x": 281,
+   "y": 546,
+   "w": 718,
+   "h": 134,
+   "bottom": 680
+  },
+  "footScrollH": 256,
+  "footClientH": 134,
+  "footScrollTop": 0,
+  "footTabbable": -1,
+  "bar": {
+   "x": 280,
+   "y": 680,
+   "w": 720,
+   "h": 56,
+   "bottom": 736
+  },
+  "reply": {
+   "x": 297,
+   "y": 587,
+   "w": 650,
+   "h": 25,
+   "bottom": 612
+  },
+  "vh": 800,
+  "docScrollH": 800,
+  "lines": [
+   {
+    "t": "What is the capital of France?",
+    "top": 558,
+    "bottom": 579,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "No short answer was written: what was found is in the full r",
+    "top": 587,
+    "bottom": 612,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "",
+    "top": 575,
+    "bottom": 619,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The sources may be out of date for this question.",
+    "top": 620,
+    "bottom": 641,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "Part of this answer rests on a single source.",
+    "top": 645,
+    "bottom": 666,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The answer check found that the evidence read is not enough ",
+    "top": 670,
+    "bottom": 691,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The evidence for part of this answer is insufficient.",
+    "top": 695,
+    "bottom": 716,
+    "hiddenBelowFoot": true,
+    "covered": "ask-field"
+   },
+   {
+    "t": "Some statements rest on sources that cannot be shown to be i",
+    "top": 720,
+    "bottom": 741,
+    "hiddenBelowFoot": true,
+    "covered": "ask-field"
+   },
+   {
+    "t": "A source held text aimed at the reader; that text was set as",
+    "top": 745,
+    "bottom": 766,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Some searches or sources failed or were refused, so evidence",
+    "top": 770,
+    "bottom": 791,
+    "hiddenBelowFoot": true,
+    "covered": null
+   }
+  ]
+ },
+ "answer_axe": {
+  "dark": {
+   "violations": [],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    }
+   ],
+   "serious_critical": [],
+   "other": []
+  },
+  "light": {
+   "violations": [],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    }
+   ],
+   "serious_critical": [],
+   "other": []
+  }
+ },
+ "answer_views": {
+  "320x640": {
+   "axe": [],
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 640,
+    "vh": 640,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 17,
+     "y": 395,
+     "w": 286,
+     "h": 142,
+     "bottom": 537
+    },
+    "footScrollH": 495,
+    "footClientH": 142,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 16,
+     "y": 537,
+     "w": 288,
+     "h": 52,
+     "bottom": 589
+    },
+    "reply": {
+     "x": 33,
+     "y": 436,
+     "w": 218,
+     "h": 74,
+     "bottom": 510
+    },
+    "vh": 640,
+    "docScrollH": 640,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 407,
+      "bottom": 428,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 436,
+      "bottom": 510,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "",
+      "top": 424,
+      "bottom": 468,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 518,
+      "bottom": 560,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 564,
+      "bottom": 606,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 610,
+      "bottom": 673,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 677,
+      "bottom": 719,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 723,
+      "bottom": 765,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 769,
+      "bottom": 811,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 815,
+      "bottom": 878,
+      "hiddenBelowFoot": true,
+      "covered": null
+     }
+    ]
+   }
+  },
+  "768x1024": {
+   "axe": [],
+   "reflow": {
+    "vw": 768,
+    "scrollW": 768,
+    "hscroll": false,
+    "bodyScrollW": 768,
+    "scrollH": 1024,
+    "vh": 1024,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 65,
+     "y": 635,
+     "w": 638,
+     "h": 251,
+     "bottom": 886
+    },
+    "footScrollH": 256,
+    "footClientH": 251,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 64,
+     "y": 886,
+     "w": 640,
+     "h": 56,
+     "bottom": 942
+    },
+    "reply": {
+     "x": 81,
+     "y": 675,
+     "w": 570,
+     "h": 25,
+     "bottom": 700
+    },
+    "vh": 1024,
+    "docScrollH": 1024,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 647,
+      "bottom": 667,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 675,
+      "bottom": 700,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "",
+      "top": 663,
+      "bottom": 707,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 708,
+      "bottom": 729,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 733,
+      "bottom": 754,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 758,
+      "bottom": 779,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 783,
+      "bottom": 804,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 808,
+      "bottom": 829,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 833,
+      "bottom": 854,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 858,
+      "bottom": 879,
+      "hiddenBelowFoot": false,
+      "covered": null
+     }
+    ]
+   }
+  },
+  "1920x1080": {
+   "axe": [],
+   "reflow": {
+    "vw": 1920,
+    "scrollW": 1920,
+    "hscroll": false,
+    "bodyScrollW": 1920,
+    "scrollH": 1080,
+    "vh": 1080,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 601,
+     "y": 716,
+     "w": 718,
+     "h": 221,
+     "bottom": 938
+    },
+    "footScrollH": 256,
+    "footClientH": 221,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 600,
+     "y": 938,
+     "w": 720,
+     "h": 56,
+     "bottom": 994
+    },
+    "reply": {
+     "x": 617,
+     "y": 757,
+     "w": 650,
+     "h": 25,
+     "bottom": 781
+    },
+    "vh": 1080,
+    "docScrollH": 1080,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 728,
+      "bottom": 749,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 757,
+      "bottom": 781,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "",
+      "top": 745,
+      "bottom": 789,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 789,
+      "bottom": 810,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 814,
+      "bottom": 835,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 839,
+      "bottom": 860,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 864,
+      "bottom": 885,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 889,
+      "bottom": 910,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 914,
+      "bottom": 935,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 939,
+      "bottom": 960,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     }
+    ]
+   }
+  },
+  "640x400": {
+   "axe": [],
+   "reflow": {
+    "vw": 640,
+    "scrollW": 640,
+    "hscroll": false,
+    "bodyScrollW": 640,
+    "scrollH": 400,
+    "vh": 400,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 25,
+     "y": 275,
+     "w": 590,
+     "h": 41,
+     "bottom": 316
+    },
+    "footScrollH": 256,
+    "footClientH": 41,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 24,
+     "y": 316,
+     "w": 592,
+     "h": 52,
+     "bottom": 368
+    },
+    "reply": {
+     "x": 41,
+     "y": 316,
+     "w": 522,
+     "h": 25,
+     "bottom": 340
+    },
+    "vh": 400,
+    "docScrollH": 400,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 287,
+      "bottom": 308,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 316,
+      "bottom": 340,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     },
+     {
+      "t": "",
+      "top": 304,
+      "bottom": 348,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 348,
+      "bottom": 369,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 373,
+      "bottom": 394,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 398,
+      "bottom": 419,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 423,
+      "bottom": 444,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 448,
+      "bottom": 469,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 473,
+      "bottom": 494,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 498,
+      "bottom": 519,
+      "hiddenBelowFoot": true,
+      "covered": null
+     }
+    ]
+   }
+  },
+  "320x200": {
+   "axe": [],
+   "reflow": {
+    "vw": 320,
+    "scrollW": 320,
+    "hscroll": false,
+    "bodyScrollW": 320,
+    "scrollH": 275,
+    "vh": 200,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 17,
+     "y": 132,
+     "w": 286,
+     "h": 24,
+     "bottom": 156
+    },
+    "footScrollH": 495,
+    "footClientH": 24,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 16,
+     "y": 132,
+     "w": 288,
+     "h": 52,
+     "bottom": 184
+    },
+    "reply": {
+     "x": 33,
+     "y": 172,
+     "w": 218,
+     "h": 74,
+     "bottom": 247
+    },
+    "vh": 200,
+    "docScrollH": 275,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 144,
+      "bottom": 164,
+      "hiddenBelowFoot": false,
+      "covered": "ask-field"
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 172,
+      "bottom": 247,
+      "hiddenBelowFoot": true,
+      "covered": "ask-bar"
+     },
+     {
+      "t": "",
+      "top": 160,
+      "bottom": 204,
+      "hiddenBelowFoot": true,
+      "covered": "ask-btn ask-send"
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 255,
+      "bottom": 297,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 301,
+      "bottom": 343,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 347,
+      "bottom": 410,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 414,
+      "bottom": 456,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 460,
+      "bottom": 502,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 506,
+      "bottom": 548,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 552,
+      "bottom": 615,
+      "hiddenBelowFoot": true,
+      "covered": null
+     }
+    ]
+   }
+  },
+  "1280x720": {
+   "axe": [],
+   "reflow": {
+    "vw": 1280,
+    "scrollW": 1280,
+    "hscroll": false,
+    "bodyScrollW": 1280,
+    "scrollH": 720,
+    "vh": 720,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 281,
+     "y": 493,
+     "w": 718,
+     "h": 114,
+     "bottom": 606
+    },
+    "footScrollH": 256,
+    "footClientH": 114,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 280,
+     "y": 606,
+     "w": 720,
+     "h": 56,
+     "bottom": 662
+    },
+    "reply": {
+     "x": 297,
+     "y": 533,
+     "w": 650,
+     "h": 25,
+     "bottom": 558
+    },
+    "vh": 720,
+    "docScrollH": 720,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 505,
+      "bottom": 525,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 533,
+      "bottom": 558,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "",
+      "top": 521,
+      "bottom": 565,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 566,
+      "bottom": 587,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 591,
+      "bottom": 612,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 616,
+      "bottom": 637,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 641,
+      "bottom": 662,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 666,
+      "bottom": 687,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 691,
+      "bottom": 712,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 716,
+      "bottom": 737,
+      "hiddenBelowFoot": true,
+      "covered": null
+     }
+    ]
+   }
+  },
+  "1366x768": {
+   "axe": [],
+   "reflow": {
+    "vw": 1366,
+    "scrollW": 1366,
+    "hscroll": false,
+    "bodyScrollW": 1366,
+    "scrollH": 768,
+    "vh": 768,
+    "out": []
+   },
+   "geometry": {
+    "foot": {
+     "x": 324,
+     "y": 525,
+     "w": 718,
+     "h": 126,
+     "bottom": 651
+    },
+    "footScrollH": 256,
+    "footClientH": 126,
+    "footScrollTop": 0,
+    "footTabbable": -1,
+    "bar": {
+     "x": 323,
+     "y": 651,
+     "w": 720,
+     "h": 56,
+     "bottom": 707
+    },
+    "reply": {
+     "x": 340,
+     "y": 565,
+     "w": 650,
+     "h": 25,
+     "bottom": 590
+    },
+    "vh": 768,
+    "docScrollH": 768,
+    "lines": [
+     {
+      "t": "What is the capital of France?",
+      "top": 537,
+      "bottom": 557,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "No short answer was written: what was found is in the full r",
+      "top": 565,
+      "bottom": 590,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "",
+      "top": 553,
+      "bottom": 597,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The sources may be out of date for this question.",
+      "top": 598,
+      "bottom": 619,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "Part of this answer rests on a single source.",
+      "top": 623,
+      "bottom": 644,
+      "hiddenBelowFoot": false,
+      "covered": null
+     },
+     {
+      "t": "The answer check found that the evidence read is not enough ",
+      "top": 648,
+      "bottom": 669,
+      "hiddenBelowFoot": false,
+      "covered": "ask-field"
+     },
+     {
+      "t": "The evidence for part of this answer is insufficient.",
+      "top": 673,
+      "bottom": 694,
+      "hiddenBelowFoot": true,
+      "covered": "ask-field"
+     },
+     {
+      "t": "Some statements rest on sources that cannot be shown to be i",
+      "top": 698,
+      "bottom": 719,
+      "hiddenBelowFoot": true,
+      "covered": "ask-bar"
+     },
+     {
+      "t": "A source held text aimed at the reader; that text was set as",
+      "top": 723,
+      "bottom": 744,
+      "hiddenBelowFoot": true,
+      "covered": null
+     },
+     {
+      "t": "Some searches or sources failed or were refused, so evidence",
+      "top": 748,
+      "bottom": 769,
+      "hiddenBelowFoot": true,
+      "covered": null
+     }
+    ]
+   }
+  }
+ },
+ "answer_geometry_after_wheel": {
+  "foot": {
+   "x": 281,
+   "y": 546,
+   "w": 718,
+   "h": 134,
+   "bottom": 680
+  },
+  "footScrollH": 256,
+  "footClientH": 134,
+  "footScrollTop": 122,
+  "footTabbable": -1,
+  "bar": {
+   "x": 280,
+   "y": 680,
+   "w": 720,
+   "h": 56,
+   "bottom": 736
+  },
+  "reply": {
+   "x": 297,
+   "y": 465,
+   "w": 650,
+   "h": 25,
+   "bottom": 490
+  },
+  "vh": 800,
+  "docScrollH": 800,
+  "lines": [
+   {
+    "t": "What is the capital of France?",
+    "top": 436,
+    "bottom": 457,
+    "hiddenBelowFoot": false,
+    "covered": "view home"
+   },
+   {
+    "t": "No short answer was written: what was found is in the full r",
+    "top": 465,
+    "bottom": 490,
+    "hiddenBelowFoot": false,
+    "covered": "view home"
+   },
+   {
+    "t": "",
+    "top": 453,
+    "bottom": 497,
+    "hiddenBelowFoot": false,
+    "covered": "view home"
+   },
+   {
+    "t": "The sources may be out of date for this question.",
+    "top": 498,
+    "bottom": 519,
+    "hiddenBelowFoot": false,
+    "covered": "view home"
+   },
+   {
+    "t": "Part of this answer rests on a single source.",
+    "top": 523,
+    "bottom": 544,
+    "hiddenBelowFoot": false,
+    "covered": "view home"
+   },
+   {
+    "t": "The answer check found that the evidence read is not enough ",
+    "top": 548,
+    "bottom": 569,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The evidence for part of this answer is insufficient.",
+    "top": 573,
+    "bottom": 594,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "Some statements rest on sources that cannot be shown to be i",
+    "top": 598,
+    "bottom": 619,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "A source held text aimed at the reader; that text was set as",
+    "top": 623,
+    "bottom": 644,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "Some searches or sources failed or were refused, so evidence",
+    "top": 648,
+    "bottom": 669,
+    "hiddenBelowFoot": false,
+    "covered": null
+   }
+  ]
+ },
+ "fold_aria": "- link \"Skip to content\":\n  - /url: \"#main\"\n- banner:\n  - link \"NeuroSciFi\":\n    - /url: \"#presence\"\n  - button \"2 questions\"\n  - button \"Menu\"\n- paragraph: 2 questions wait for you\n- main:\n  - region \"Presence\":\n    - heading \"Presence\" [level=1]\n    - 'button \"Your Neuro agent: Waiting for your answer. Show details\"'\n    - paragraph\n    - paragraph: \"Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Note: questions are waiting for you.\"\n  - paragraph: What is the capital of France?\n  - paragraph: \"No short answer was written: what was found is in the full report.\"\n  - button \"Hide sources and details\" [expanded]\n  - list:\n    - listitem: The sources may be out of date for this question.\n    - listitem: Part of this answer rests on a single source.\n    - listitem: The answer check found that the evidence read is not enough for a confident answer.\n    - listitem: The evidence for part of this answer is insufficient.\n    - listitem: Some statements rest on sources that cannot be shown to be independent.\n    - listitem: A source held text aimed at the reader; that text was set aside.\n    - listitem: Some searches or sources failed or were refused, so evidence may be missing.\n  - paragraph: Completed\n  - paragraph: The answer check found the evidence not enough; 3 sources read, 2 cited; read live; quoted from the sources; 27 stated limits and uncertainties.\n  - list:\n    - listitem: Some sources are undated.\n    - listitem: Some pages were set aside as being about something else.\n    - listitem: Limits of this research are stated.\n    - listitem: \"Missing from the evidence: 15 finding(s) rest on a single source and need independent confirmation.\"\n    - listitem: \"Missing from the evidence: No cited source is recent enough for this question's freshness requirement.\"\n    - listitem: Hidden text was removed from a page before it was read.\n    - listitem: Some sources were read but not cited.\n  - list:\n    - listitem:\n      - button \"Sources (3)\"\n    - listitem:\n      - button \"Evidence\"\n    - listitem:\n      - button \"Limits and uncertainties (27)\"\n    - listitem:\n      - button \"How this was made\"\n  - heading \"Stages\" [level=3]\n  - list:\n    - listitem: Discovering (done)\n    - listitem: Reading (done)\n    - listitem: Evaluating (done)\n    - listitem: Synthesizing (done)\n    - listitem: Completed (finished)\n    - listitem: The stage is the one the worker reports; nothing is estimated.\n  - heading \"So far\" [level=3]\n  - list:\n    - listitem: 2 searches, 3 pages so far\n  - heading \"Asked from\" [level=3]\n  - list:\n    - listitem: Owner console\n  - heading \"Chosen as\" [level=3]\n  - list:\n    - listitem: Quick lookup\n    - listitem: a short answer should do\n    - listitem: no model is set up\n  - heading \"Budget\" [level=3]\n  - list:\n    - listitem: 2 of 3 searches\n    - listitem: 3 of 3 pages\n    - listitem: 6 of 45 seconds\n  - paragraph:\n    - button \"Full report\"\n  - paragraph\n  - text: Question or objective\n  - textbox \"Question or objective\":\n    - /placeholder: Ask anything…\n  - button \"Talk\"\n  - button \"Start research\" [disabled]\n  - status: Completed",
+ "fold_axe": {
+  "dark": {
+   "violations": [
+    {
+     "id": "heading-order",
+     "impact": "moderate",
+     "n": 1,
+     "help": "Heading levels should only increase by one",
+     "nodes": [
+      {
+       "t": ".ask-details-part:nth-child(4) > .ask-details-title",
+       "s": "Fix any of the following:\n  Heading order invalid",
+       "html": "<h3 class=\"ask-details-title\">Stages</h3>"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 6
+    }
+   ],
+   "serious_critical": [],
+   "other": [
+    [
+     "heading-order",
+     "moderate",
+     1
+    ]
+   ]
+  },
+  "light": {
+   "violations": [
+    {
+     "id": "heading-order",
+     "impact": "moderate",
+     "n": 1,
+     "help": "Heading levels should only increase by one",
+     "nodes": [
+      {
+       "t": ".ask-details-part:nth-child(4) > .ask-details-title",
+       "s": "Fix any of the following:\n  Heading order invalid",
+       "html": "<h3 class=\"ask-details-title\">Stages</h3>"
+      }
+     ]
+    }
+   ],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 6
+    }
+   ],
+   "serious_critical": [],
+   "other": [
+    [
+     "heading-order",
+     "moderate",
+     1
+    ]
+   ]
+  }
+ },
+ "fold_geometry": {
+  "foot": {
+   "x": 281,
+   "y": 546,
+   "w": 718,
+   "h": 134,
+   "bottom": 680
+  },
+  "footScrollH": 947,
+  "footClientH": 134,
+  "footScrollTop": 0,
+  "footTabbable": -1,
+  "bar": {
+   "x": 280,
+   "y": 680,
+   "w": 720,
+   "h": 56,
+   "bottom": 736
+  },
+  "reply": {
+   "x": 297,
+   "y": 587,
+   "w": 650,
+   "h": 25,
+   "bottom": 612
+  },
+  "vh": 800,
+  "docScrollH": 800,
+  "lines": [
+   {
+    "t": "What is the capital of France?",
+    "top": 558,
+    "bottom": 579,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "No short answer was written: what was found is in the full r",
+    "top": 587,
+    "bottom": 612,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "",
+    "top": 575,
+    "bottom": 619,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The sources may be out of date for this question.",
+    "top": 620,
+    "bottom": 641,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "Part of this answer rests on a single source.",
+    "top": 645,
+    "bottom": 666,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The answer check found that the evidence read is not enough ",
+    "top": 670,
+    "bottom": 691,
+    "hiddenBelowFoot": false,
+    "covered": null
+   },
+   {
+    "t": "The evidence for part of this answer is insufficient.",
+    "top": 695,
+    "bottom": 716,
+    "hiddenBelowFoot": true,
+    "covered": "ask-field"
+   },
+   {
+    "t": "Some statements rest on sources that cannot be shown to be i",
+    "top": 720,
+    "bottom": 741,
+    "hiddenBelowFoot": true,
+    "covered": "ask-field"
+   },
+   {
+    "t": "A source held text aimed at the reader; that text was set as",
+    "top": 745,
+    "bottom": 766,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Some searches or sources failed or were refused, so evidence",
+    "top": 770,
+    "bottom": 791,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Completed",
+    "top": 808,
+    "bottom": 829,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "The answer check found the evidence not enough; 3 sources re",
+    "top": 837,
+    "bottom": 881,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Some sources are undated.",
+    "top": 893,
+    "bottom": 914,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Some pages were set aside as being about something else.",
+    "top": 918,
+    "bottom": 940,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Limits of this research are stated.",
+    "top": 944,
+    "bottom": 966,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Missing from the evidence: 15 finding(s) rest on a single so",
+    "top": 970,
+    "bottom": 991,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Missing from the evidence: No cited source is recent enough ",
+    "top": 995,
+    "bottom": 1017,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Hidden text was removed from a page before it was read.",
+    "top": 1021,
+    "bottom": 1043,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Some sources were read but not cited.",
+    "top": 1047,
+    "bottom": 1068,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Sources (3)",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Sources (3)",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Evidence",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Evidence",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Limits and uncertainties (27)",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Limits and uncertainties (27)",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "How this was made",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "How this was made",
+    "top": 1080,
+    "bottom": 1124,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Discovering (done)",
+    "top": 1151,
+    "bottom": 1173,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Reading (done)",
+    "top": 1173,
+    "bottom": 1195,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Evaluating (done)",
+    "top": 1195,
+    "bottom": 1216,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Synthesizing (done)",
+    "top": 1216,
+    "bottom": 1238,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Completed (finished)",
+    "top": 1238,
+    "bottom": 1260,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "The stage is the one the worker reports; nothing is estimate",
+    "top": 1260,
+    "bottom": 1325,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "2 searches, 3 pages so far",
+    "top": 1151,
+    "bottom": 1195,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Owner console",
+    "top": 1151,
+    "bottom": 1173,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Quick lookup",
+    "top": 1151,
+    "bottom": 1173,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "a short answer should do",
+    "top": 1173,
+    "bottom": 1195,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "no model is set up",
+    "top": 1195,
+    "bottom": 1216,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "2 of 3 searches",
+    "top": 1352,
+    "bottom": 1374,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "3 of 3 pages",
+    "top": 1374,
+    "bottom": 1395,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "6 of 45 seconds",
+    "top": 1395,
+    "bottom": 1417,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Full report",
+    "top": 1425,
+    "bottom": 1469,
+    "hiddenBelowFoot": true,
+    "covered": null
+   },
+   {
+    "t": "Full report",
+    "top": 1425,
+    "bottom": 1469,
+    "hiddenBelowFoot": true,
+    "covered": null
+   }
+  ]
+ },
+ "report_url_hash": "#research",
+ "report_aria": "- link \"Skip to content\":\n  - /url: \"#main\"\n- banner:\n  - link \"NeuroSciFi\":\n    - /url: \"#presence\"\n  - button \"2 questions\"\n  - button \"Menu\"\n- paragraph: 2 questions wait for you\n- 'button \"Your Neuro agent: Waiting for your answer. Show details\"'\n- paragraph\n- paragraph: \"Waiting for your answer. Waiting for your answer: 2 open questions (2 about research). Note: questions are waiting for you.\"\n- main:\n  - region \"Research\":\n    - heading \"Research\" [level=1]\n    - button \"Refresh\"\n    - paragraph: Ask your Neuro agent to research the public web. Every answer sentence is quoted from a cited source or computed from them, and nothing enters accepted knowledge without your review.\n    - article \"Report\":\n      - heading \"Report\" [level=2]\n      - heading \"What is the capital of France?\" [level=3]\n      - paragraph:\n        - text: Live Quick lookup · Owner console · created\n        - time: 2026-12-16 18:30:35 UTC\n        - text: · finished\n        - time: 2026-12-16 18:30:41 UTC\n      - paragraph: Extractive summary (template) Model-written summary unavailable — showing the extractive summary quoted from the sources\n      - group: Technical detail\n      - heading \"Answer\" [level=4]\n      - list:\n        - listitem:\n          - paragraph: 3 sources read; 15 statement clusters had usable evidence; the top statement is reported by a single source (1 agreeing independent source group of 1). No cited source is dated within the required 1 year; these statements may be out of date.\n          - paragraph:\n            - link \"source 1\":\n              - /url: \"#src-1\"\n              - text: \"[1]\"\n            - link \"source 2\":\n              - /url: \"#src-2\"\n              - text: \"[2]\"\n        - listitem:\n          - blockquote: The capital of France is Paris.\n          - paragraph:\n            - link \"source 1\":\n              - /url: \"#src-1\"\n              - text: \"[1]\"\n            - text: Single source confidence 62%\n          - paragraph: Caution Only one source says this.\n        - listitem:\n          - blockquote: Paris, city and capital of France, situated in the north-central part of the country.\n          - paragraph:\n            - link \"source 2\":\n              - /url: \"#src-2\"\n              - text: \"[2]\"\n            - text: Single source confidence 64%\n          - paragraph: Caution Only one source says this.\n        - listitem:\n          - blockquote: What is the capital city of France and why is it famous?\n          - paragraph:\n            - link \"source 1\":\n              - /url: \"#src-1\"\n              - text: \"[1]\"\n            - text: Single source confidence 62%\n          - paragraph: Caution Only one source says this.\n        - listitem:\n          - blockquote: How did Paris become France's leading financial and commercial centre?\n          - paragraph:\n            - link \"source 2\":\n              - /url: \"#src-2\"\n              - text: \"[2]\"\n            - text: Single source confidence 64%\n          - paragraph: Caution Only one source says this.\n        - listitem:\n          - blockquote: The city is appreciated for its gastronomy, haute couture, painting, literature, and intellectual community.\n          - paragraph:\n            - link \"source 1\":\n              - /url: \"#src-1\"\n              - text: \"[1]\"\n            - text: Single source confidence 62%\n          - paragraph: Caution Only one source says this.\n      - paragraph: The answer check found the evidence not enough; 3 sources read, 2 cited; read live; quoted from the sources; 27 stated limits and uncertainties.\n      - list:\n        - listitem: The sources may be out of date for this question.\n        - listitem: Part of this answer rests on a single source.\n        - listitem: The answer check found that the evidence read is not enough for a confident answer.\n        - listitem: The evidence for part of this answer is insufficient.\n        - listitem: Some statements rest on sources that cannot be shown to be independent.\n        - listitem: A source held text aimed at the reader; that text was set aside.\n        - listitem: Some searches or sources failed or were refused, so evidence may be missing.\n        - listitem: Some sources are undated.\n        - listitem: Some pages were set aside as being about something else.\n        - listitem: Limits of this research are stated.\n        - listitem: \"Missing from the evidence: 15 finding(s) rest on a single source and need independent confirmation.\"\n        - listitem: \"Missing from the evidence: No cited source is recent enough for this question's freshness requirement.\"\n      - paragraph:\n        - button \"2 more\"\n      - group:\n        - text: ▸\n        - heading \"Uncertainties\" [level=4]\n      - group:\n        - text: ▸\n        - heading \"Limitations\" [level=4]\n      - group:\n        - text: ▸\n        - heading \"Freshness\" [level=4]\n      - group:\n        - text: ▸\n        - heading \"Sources\" [level=4]\n      - group: Budget and usage\n      - group: \"Evidence: claims per source\"\n      - status\n    - article \"Research history\":\n      - heading \"Research history\" [level=2]\n      - text: Status\n      - combobox \"Status\":\n        - option \"All tasks\" [selected]\n        - option \"Active\"\n        - option \"Completed\"\n        - option \"Partial\"\n        - option \"Failed\"\n        - option \"Cancelled\"\n      - text: Objective contains\n      - textbox \"Objective contains\"\n      - list \"Research tasks, newest first\":\n        - listitem:\n          - paragraph: What is the capital of France?\n          - paragraph: Completed, 2026-12-16 18:30:35 UTC, Owner console, Quick lookup\n          - 'button \"Open research task: What is the capital of France?\"': Shown\n        - listitem:\n          - paragraph: \"For a more granular look, here’s the boiling point in 1,000-foot steps up to 10,000 ft, then at wider intervals up to the top of Mount Everest:\"\n          - paragraph: Completed, 2026-12-16 18:26:17 UTC, Curiosity (autonomous), Check a claim\n          - 'button \"Open research task: For a more granular look, here’s the boiling point in 1,000…\"': Open\n        - listitem:\n          - paragraph: A West Yorkshire filmmaker whose budget Christmas advert racked up 40 million views and was dubbed “better than John Lewis” has returned with another emotional festive short film - featuring a soundtrack by a University of Leeds student.\n          - paragraph: Completed, 2026-12-16 18:21:14 UTC, Curiosity (autonomous), Check a claim\n          - 'button \"Open research task: A West Yorkshire filmmaker whose budget Christmas advert ra…\"': Open\n        - listitem:\n          - paragraph: sort my downloads by month\n          - paragraph: Completed, 2026-12-16 18:20:11 UTC, Owner console, Quick lookup\n          - 'button \"Open research task: sort my downloads by month\"': Open\n        - listitem:\n          - paragraph: My name is Sam and I work as a nurse in Leeds.\n          - paragraph: Completed, 2026-12-16 18:19:49 UTC, Owner console, Quick lookup\n          - 'button \"Open research task: My name is Sam and I work as a nurse in Leeds.\"': Open\n        - listitem:\n          - paragraph: What is the boiling point of water at the top of Mount Everest?\n          - paragraph: Completed, 2026-12-16 18:19:47 UTC, Owner console, Quick lookup\n          - 'button \"Open research task: What is the boiling point of water at the top of Mount Ever…\"': Open\n        - listitem:\n          - paragraph: how are you today?\n          - paragraph: Completed, 2026-12-16 18:19:24 UTC, Owner console, Quick lookup\n          - 'button \"Open research task: how are you today?\"': Open\n        - listitem:\n          - paragraph: hello\n          - paragraph: Completed, 2026-12-16 18:19:04 UTC, Owner console, Quick lookup\n          - 'button \"Open research task: hello\"': Open\n      - status\n    - paragraph\n  - text: Question or objective\n  - textbox \"Question or objective\":\n    - /placeholder: Ask anything…\n  - button \"Talk\"\n  - button \"Start research\" [disabled]\n  - status: Completed\n- contentinfo: Owner console · loopback only",
+ "report_axe": {
+  "dark": {
+   "violations": [],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 1
+    }
+   ],
+   "serious_critical": [],
+   "other": []
+  },
+  "light": {
+   "violations": [],
+   "incomplete": [
+    {
+     "id": "aria-valid-attr-value",
+     "impact": "critical",
+     "n": 2
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 1
+    }
+   ],
+   "serious_critical": [],
+   "other": []
+  }
+ },
+ "menu_open": true,
+ "menu_focus_left_dialog": true,
+ "answer_still_shown_after_return": "No short answer was written: what was found is in the full report.",
+ "panel_text": "Your Neuro agent\n\nWaiting for your answer. Waiting for your answer: 2 open questions (2 about research). Also: reading sources. Note: questions are waiting for you.\n\nActivity\nWaiting for your answer\nSource\nexecutive\nProgress\nnot measured\nIntensity\nhigh\nConditions\nawaiting permission\nShape\nits own form\nExpression\nnone right now\nMoved by\nattention to you (waiting, inferred); activity (waiting, inferred); pace (work rate, measured)\nLast gesture\na nod: your question was taken on\nTheme\nFollow system\nLight\nDark\nMotion intensity\nLow\nNormal\nHigh\nLet the local model propose doodles for new concepts (validated; off by default)\nClose"
+}

@@ -1,0 +1,92 @@
+{
+"ana_on": {
+"n": 5,
+"words_median": 69,
+"q_end": 1,
+"listy": 0,
+"excl": 0,
+"learned": [],
+"reflect_rc": [
+0,
+0,
+0,
+0,
+0
+]
+},
+"ana_off": {
+"n": 5,
+"words_median": 52,
+"q_end": 2,
+"listy": 0,
+"excl": 0,
+"learned": [],
+"reflect_rc": [
+0,
+0,
+0,
+0,
+0
+]
+},
+"ben_on": {
+"n": 5,
+"words_median": 55,
+"q_end": 5,
+"listy": 0,
+"excl": 0,
+"learned": "\"more\": \"playful, dry wit welcome\",\n      \"name\": \"Humour\"\n    },\n    {\n      \"choice\": \"natural\",\n      \"dimension\": \"vocabulary\",\n      \"less\": \"everyday words, no jargon\",\n      \"more\": \"precise an",
+"reflect_rc": [
+0,
+0,
+0,
+0,
+0
+]
+},
+"ben_off": {
+"n": 5,
+"words_median": 50,
+"q_end": 3,
+"listy": 0,
+"excl": 0,
+"learned": "more\": \"playful, dry wit welcome\",\n      \"name\": \"Humour\"\n    },\n    {\n      \"choice\": \"natural\",\n      \"dimension\": \"vocabulary\",\n      \"less\": \"everyday words, no jargon\",\n      \"more\": \"precise and",
+"reflect_rc": [
+0,
+0,
+0,
+0,
+0
+]
+},
+"cal_on": {
+"n": 5,
+"words_median": 61,
+"q_end": 3,
+"listy": 0,
+"excl": 0,
+"learned": [],
+"reflect_rc": [
+0,
+0,
+0,
+0,
+0
+]
+},
+"cal_off": {
+"n": 5,
+"words_median": 48,
+"q_end": 2,
+"listy": 0,
+"excl": 0,
+"learned": [],
+"reflect_rc": [
+0,
+0,
+0,
+0,
+0
+]
+}
+}

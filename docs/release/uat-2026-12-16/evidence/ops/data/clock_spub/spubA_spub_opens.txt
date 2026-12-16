@@ -1,0 +1,79 @@
+software 1.0.0 /tmp/claude-1000/uat/ops/i/spub/src/neuroscifi/__init__.py
+$ nsf doctor --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+{
+  "checks": [
+    {
+      "detail": "Python 3.12.16; requires >= 3.12",
+      "name": "python",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 2.3.5; pinned 2.3.5 (from package metadata)",
+      "name": "numpy",
+      "status": "ok"
+    },
+    {
+      "detail": "installed 0.25.0; pinned 0.25.0 (from package metadata)",
+      "name": "zstandard",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite 3.53.1; requires >= 3.24.0",
+      "name": "sqlite",
+      "status": "ok"
+    },
+    {
+      "detail": "SQLite JSON functions available",
+      "name": "json",
+      "status": "ok"
+    },
+    {
+      "detail": "individual.sqlite 0600: owner-only",
+      "name": "file_mode",
+   
+rc=1
+$ nsf birth --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+rc=2
+$ nsf memory evidence --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+rc=2
+$ nsf checkpoint list --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+rc=2
+$ nsf web tasks --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+rc=2
+$ nsf knowledge list --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+usage: nsf knowledge [-h] KNOWLEDGE_COMMAND ...
+nsf knowledge: error: argument KNOWLEDGE_COMMAND: invalid choice: 'list' (choose from evolution, changes, hypotheses, hypothesize, calibration, graph, learning, assert, adapt, rechecks, reflect, reflections, strategy, ledger, compete)
+
+rc=2
+$ nsf sweep --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite
+nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+rc=2
+$ nsf web work --db /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite --once
+nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+rc=2
+$ nsf start (S-pub, 20 s)
+processes:
+console http: 000
+[research] nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+[console] nsf: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+[pocket] usage: cli.py [-h] [--db DB] [--bind BIND] [--port PORT] [--cert CERT]
+[pocket]               [--key KEY] [--invitation-file PATH] [--allowed-host NAME]
+[pocket]               [--instance-db PATH] [--push-key PATH] [--setup-port PORT]
+[pocket]               [--ca-file PATH] [--push-contact URI] [--spark-key PATH]
+[pocket]               [--list-pairings] [--erase-pairing LABEL] [--family]
+[pocket]               [--own LABEL] [--not-own LABEL]
+[pocket] cli.py: error: cannot open instance /tmp/claude-1000/uat/ops/i/spubA/home/.local/share/neuroscifi/individual.sqlite: Instance schema 39 is newer than this software (38): later software has opened this file and this software cannot read it; use the later software, or put back your own copy of the file from before that upgrade (docs/operations/MIGRATIONS.md, section 2, Rollback)
+
+NeuroSciFi is running.
+  Add a phone:    in the console choose "Add a phone", or run: nsf add-phon
+stopped

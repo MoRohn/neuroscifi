@@ -1,0 +1,31 @@
+# Machine and services, read-only, 2026-12-16T18:16:31Z
+Linux 7.3.0-3.1-omarchy aarch64
+NVIDIA GB10, 615.78.08
+               total        used        free      shared  buff/cache   available
+Mem:           121Gi        80Gi        32Gi       1.4Gi        16Gi        41Gi
+Swap:          121Gi        26Gi        95Gi
+/dev/mapper/root  3.8T  368G  3.4T  10% /
+Python 3.14.8
+v26.13.0
+Docker version 29.9.1, build dfc520dcc2
+neuroscifi-memory-ports | 48c0a41e8268 | Up 5 days
+neuroscifi-memory | 48c0a41e8268 | Up 5 days (healthy)
+neuroscifi-vllm | 48c0a41e8268 | Up 2 weeks (healthy)
+neuroscifi-voice-tts | neuroscifi-voice-tts:0.7.0 | Up 2 weeks (healthy)
+neuroscifi-voice-asr | neuroscifi-voice-asr:0.7.0 | Up 2 weeks (healthy)
+neuroscifi-searxng | fc1d81d7e9d0 | Up 2 weeks (healthy)
+neuroscifi-memory-ports 12.79MiB / 256MiB 0.00%
+neuroscifi-memory 308.3MiB / 8GiB 0.90%
+neuroscifi-vllm 43.69GiB / 96GiB 39.76%
+neuroscifi-voice-tts 603.3MiB / 8GiB 9.63%
+neuroscifi-voice-asr 4.461GiB / 20GiB 3.34%
+neuroscifi-searxng 135.5MiB / 768MiB 0.59%
+vLLM model:
+{"version":"0.33.0rc1.dev910+g4fab5a074"}UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.

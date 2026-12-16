@@ -1,0 +1,34 @@
+no token GET /api/web                                        403
+token GET /api/web                                           404
+token in query string                                        403
+rebinding Host evil.example                                  403
+Host 127.0.0.1 without port                                  403
+Host [::1]                                                   403
+Origin evil                                                  403
+Origin null                                                  403
+Origin localhost (other spelling)                            403
+CORS preflight OPTIONS                                       501
+simple-form POST no token (CSRF)                             403
+path traversal static /../                                   404
+path traversal %2e%2e                                        404
+artifact content traversal                                   404
+oversize body 50MB claim                                     413
+bad content-length                                           400
+--- headers of / ---
+Server: nsf-console
+Cache-Control: no-store
+Referrer-Policy: no-referrer
+X-Content-Type-Options: nosniff
+Cross-Origin-Resource-Policy: same-origin
+Permissions-Policy: camera=(), microphone=(self), geolocation=()
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+--- headers of api error ---
+Content-Type: application/json
+X-Content-Type-Options: nosniff
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+{"error": "missing or invalid session token; open the URL printed by `nsf console`"}
+--- index.html scripts inline? ---
+0
+<script src="/presence/theme-boot.js">
+<script type="module" src="/console.js">
+<script type="module" src="/presence/console-boot.mjs">

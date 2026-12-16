@@ -1,0 +1,70 @@
+{
+ "st1_mcp_stop_midcall": {
+  "started": true,
+  "stop_said": "Stopped: 1 queued or running action cancelled, 0 delegations revoked, 0 grants revoked.\nStopped: nothing acts until `nsf nervous resume`; your Neuro agent does ",
+  "server_log_after_stop": [],
+  "effects_after_fresh_worker_halted": 0,
+  "effects_after_resume_and_worker": 0,
+  "task_status": "cancelled"
+ },
+ "st2a_http_retry_control_no_stop": {
+  "requests": [
+   [
+    0.0,
+    "GET",
+    "/status"
+   ],
+   [
+    3.05,
+    "GET",
+    "/status"
+   ]
+  ],
+  "steps": [
+   [
+    "allowed",
+    null,
+    "observe",
+    "error"
+   ],
+   [
+    "allowed",
+    null,
+    "observe",
+    "performed"
+   ]
+  ]
+ },
+ "st2b_http_stop_during_failing_try": {
+  "requests": [
+   [
+    -1.02,
+    "GET",
+    "/status"
+   ]
+  ],
+  "effects_after_fresh_worker_halted": 0,
+  "effects_after_resume_and_worker": 0,
+  "task_status": "cancelled",
+  "steps": [
+   [
+    "allowed",
+    null,
+    "observe",
+    "error"
+   ]
+  ]
+ },
+ "st3_http_stop_midaction": {
+  "requests": [
+   [
+    -0.03,
+    "POST",
+    "/a"
+   ]
+  ],
+  "effects_after_fresh_worker_halted": 0,
+  "effects_after_resume_and_worker": 0,
+  "task_status": "cancelled"
+ }
+}

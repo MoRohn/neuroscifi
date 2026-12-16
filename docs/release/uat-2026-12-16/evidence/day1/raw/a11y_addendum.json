@@ -1,0 +1,27 @@
+{
+ "reply_after_reload": null,
+ "foot": {
+  "top": 0,
+  "sh": 86,
+  "ch": 86
+ },
+ "toggle_visible": 0,
+ "panel_tab1": "Theme",
+ "panel_after_escape": {
+  "open": false,
+  "focus": {
+   "el": "button.pc-toggle",
+   "role": null,
+   "name": "Your Neuro agent: Waiting for your answer. Show de",
+   "x": 472,
+   "y": 169,
+   "w": 336,
+   "h": 368,
+   "inView": true,
+   "outline": "solid 3px rgb(238, 233, 234)",
+   "shadow": "none",
+   "focusVisible": true,
+   "inDialog": false
+  }
+ }
+}

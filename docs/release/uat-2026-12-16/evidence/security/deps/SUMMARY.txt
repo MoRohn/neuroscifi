@@ -1,0 +1,44 @@
+G5 dependency audit, UAT 2026-12-16 (S-main ba24db97 worktree; S-pub v1.0.0 7168f538). Commands: deps_audit.sh (+ osv_npm.py).
+Tools: pip-audit 2.10.1 (OSV + PyPI services), pip 26.2.2 --dry-run --report on CPython 3.12 linux/aarch64, uv pip compile
+(x86_64-linux, aarch64-linux, aarch64-darwin), api.osv.dev (name+version / advisory id only), docker image inspect (local, no pull).
+
+PINNING
+- Installer: scripts/install/install.sh:1352  uv pip install --python "$VENV/bin/python" -e "${APP}[web,crypto]"  (no lock, no --require-hashes,
+  no constraints). uv itself pinned (UV_PIN 0.13.14, installer sha256: install.sh:46-48). App source pinned by commit / archive sha256.
+- pyproject.toml:13,20,24 pin the 7 top-level packages exactly (==); the 11 transitive packages are resolved UNPINNED at install time
+  (latest satisfying versions from PyPI, no hashes). No uv.lock / constraints for the core app. requirements.txt = 3 core pins only.
+- S-pub pyproject differs from S-main only in package-data (presence words.bin): same requirement set -> same closure today.
+- Mac service envs (deploy/macos/**/requirements.lock) and the converter env are hash-locked (uv pip sync --require-hashes, only-binary).
+- Linux services run in containers pulled by digest (services.py:57 PINNED regex refuses non-digest pulls); voice images built locally
+  FROM the vLLM digest with ==-pinned pip installs (deploy/voice/Dockerfile.*), transitive deps constrained by constraints.txt, no hashes.
+
+CORE CLOSURE TODAY (18 packages, identical on all 3 platforms): see closure-main-linux-aarch64.txt
+ADVISORIES
+1 orjson 3.13.0 (transitive via scrapling 0.5.1, Requires-Dist orjson>=3.11.8): PYSEC-2026-4403/4404/4405/4406
+  (GHSA-8w9h-qcf8-jg86, -gxwc-9pfr-x84p, -xx49-6mph-j9xm, -x24x-6cph-g679), published 2026-12-08..10, NO CVSS/severity in OSV or GHSA,
+  NO fixed release (3.13.0 = last_affected). Reachability: product imports only scrapling.parser.Selector (webcortex/extract.py:65,
+  crawl.py:22) with adaptive off; never calls .json()/storage; scrapling.parser imports orjson but loads/dumps run only in
+  TextHandler.json(), adaptive storage, spiders, CLI. Product has no own orjson use. => not reachable on the shipped path.
+2 Converter env (deploy/macos/model/convert/requirements*.lock; Mac vision/model conversion, Linux scripts/weights):
+  transformers 4.57.6 (GHSA-29pf-2h5f-8g72 HIGH, -fgcw-684q-jj6r HIGH, -x9r9-c232-4q39 HIGH, -xrqw-3rrv-vx5w HIGH, -69w3 MOD, PYSEC-2025-217),
+  protobuf 4.25.8 (GHSA-7gcm-g887-7qv7 HIGH, JSON recursion DoS), torch 2.11.0 (GHSA-rrmf LOW), setuptools 81.0.0 (MOD/LOW, build-time).
+  All need attacker-controlled model files/checkpoints/JSON. Input = Hcompany/Holo-3.1-9B at fixed revision bcd6a36a with per-file sha256
+  (stack/catalog.json:560-572). => not reachable by a third party; residual = trust in the pinned upstream weights.
+3 vllm-metal env (Mac opt-in, deploy/macos/model/metal/requirements.lock): orjson 3.13.0 (as 1; vLLM server on a Unix socket; not traced
+  into vLLM's code), setuptools 78.1.1 (build-time only, wheels only).
+- Mac memory/tts/asr/model locks, voice-image pins, optional extras (top-level only): no advisories.
+NPM
+- No third-party JS shipped in the Python package or site/ (all web/*.mjs first-party; no CDN/bare imports). vendor_tufazip = Python
+  (Nayuki arithmetic coder + Bellard NNCP notes, MIT); no advisory DB entry. Root package.json: axe-core 4.10.2 dev-only, no advisory.
+- deploy/open-websearch lock (166 pkgs; optional daemon, not set up by nsf setup): cross-spawn 7.0.6 (1 CRITICAL, 2 HIGH, all Windows-only
+  -> not applicable), zod 3.25.76 HIGH (memory exhaustion validating oversized input; loopback daemon fed only by NeuroSciFi),
+  css-what 6.2.2 x3 MODERATE.
+IMAGES (age as of 2026-12-16)
+- vllm/vllm-openai@sha256:48c0a41e...: nightly-4fab5a07 (vLLM 0.33.0rc1.dev910, CUDA 13.0.2, ubuntu), created 2026-11-06 -> 40 d. Nightly,
+  not a release. OSV: no vLLM advisory for 0.32.0/0.33.0rc1. Bound to loopback + API key (deploy/vllm/run.sh:17,33,57). OS packages not scanned.
+- searxng/searxng@sha256:fc1d81d7...: 2026.11.21-c6ee3e9fd, created 2026-11-21 -> 25 d. Not in OSV as a package; not scanned.
+- neuroscifi-voice-asr:0.7.0 / -tts:0.7.0 (local builds FROM the vLLM digest) built 2026-11-21 -> 25 d.
+- cuttlefish-orchestration@sha256:b3ff9477... (mobile, optional) created 2026-11-10 -> 36 d. node@sha256:dba4ec11... (mobile organs
+  base) not present locally -> date unknown. neuroscifi-mobile-organs:0.1.0 not built here.
+NOT CHECKED: OS-package CVEs inside images (no scanner by rule); vLLM's own transitive Python packages inside the image; SearXNG's Python deps;
+hash validity of Mac locks (OSV mode checks presence only); the resolution as uv 0.13.14 sees it (host uv used; pip and uv agree).
