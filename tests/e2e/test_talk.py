@@ -214,6 +214,7 @@ def test_console_a_question_for_research_goes_to_research(tmp_path, model, new_p
         page.goto(u.url)
         ask(page, "Look up the population of Lisbon")
         expect(page.locator(".ask-you")).to_have_text("Look up the population of Lisbon")
+        expect(page.locator("#askForm [data-action='cancel']")).to_be_visible()      # accepted as a task
         expect(page.locator("#askStatus")).not_to_contain_text(LABEL)
         assert tasks(u.path) == ["Look up the population of Lisbon"] and turns(u.path) == []
         assert page.problems == [], page.problems
@@ -232,6 +233,7 @@ def test_console_look_it_up_and_forget_this(tmp_path, model, new_page):
         expect(page.locator(".ask-reply")).not_to_contain_text("[[")
         action(page, "look-up").click()
         expect(page.locator(".ask-you")).to_have_text(OFFERED)
+        expect(page.locator("#askForm [data-action='cancel']")).to_be_visible()
         expect(action(page, "forget-talk")).to_have_count(0)
         assert tasks(u.path) == [OFFERED]
         ask(page, "Thanks, that helps.")
