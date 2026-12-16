@@ -144,7 +144,7 @@ export function heard(state, event) {
   }
   // the same utterance (or a voice turn not yet given words): its words replaced while provisional; once final, a late
   // word of it changes nothing
-  if (t && !t.typed && (t.utterance === utterance || (t.utterance === null && !t.you && !t.own))) {
+  if (t && !t.typed && (t.utterance === utterance || (t.utterance === null && !t.you && !t.own && !t.response && !t.taskId))) {
     if (t.you && t.you.final) return state;
     return freeze({ ...state, turn: { ...t, utterance, you: { text, final } } });
   }
