@@ -55,8 +55,10 @@ def test_pocket_a_draft_is_sent_nowhere_and_unpairing_forgets_the_talk(spark, ne
     replied(page, POCKET)
     until(page, "t.ideas > 0 && t.taken > 1")
     assert calls and all(len(body.encode()) <= 1024 for _, body in calls)
+    assert not page.problems, page.problems
     nav.show(page, "#unpair")
     page.locator("#unpair").click()                 # the page starts again, so nothing said is left in it
     expect(page.locator("#linkstate")).to_have_text("Phone only")
     until(page, "(t.ideas === 0 && t.queued === 0)")
-    assert not page.problems, page.problems
+    # a request already on its way when the pairing ends is refused, as it should be, and the browser logs that
+    assert [p for p in page.problems if "403 (Forbidden)" not in p] == []
