@@ -982,6 +982,33 @@ def wait_for_queue(db, seconds, stop=None, *, check=WAKE_CHECK) -> bool:
     return False
 
 
+def _dialogue_pass(db, db_path, clock, stop=None) -> None:
+    """Conversation's slow pass (dialogue/learn.py consolidate: what was said past keep_days goes, then what shows
+    across conversations, replayed with the answer model when one is set up), when it is due (6 h apart, something
+    new or something old), writes are allowed and the owner is not in the foreground; stopped between people and
+    replays as soon as the owner is active or the worker is told to stop. It runs with learning off and without a model too (expiry only). A failure
+    never stops the worker: one decision event (the error's type only) and its counter set, as the nervous pass."""
+    from ..dialogue import learn as dialogue_learn, turn
+    from ..sleep import foreground
+    now = float(clock())
+    try:
+        if not dialogue_learn.due(db, now) or not state.write_allowed(db, db_path)[0] or \
+                foreground.active(db, now) is not None:
+            return
+        dialogue_learn.consolidate(db, now, gateway=turn._gateway(db), name=turn.NAME,
+                                   stop=lambda: (stop is not None and stop.is_set()) or
+                                   foreground.active(db, float(clock())) is not None)
+    except Exception as exc:  # noqa: BLE001 - recorded once and logged, never silent
+        log.warning("the conversation pass failed (%s); research goes on", type(exc).__name__)
+        if db.in_transaction:
+            db.rollback()
+        with store.write(db):
+            db.execute("INSERT INTO counters(name, value) VALUES(?, ?) ON CONFLICT(name) DO UPDATE "
+                       "SET value=excluded.value", (dialogue_learn.COUNTER, int(now)))
+            state.log_event(db, None, "decision", {"worker": "the conversation pass failed; research goes on",
+                                                   "reason": f"failed: {type(exc).__name__}"}, now)
+
+
 def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.time, fixture=None,
          providers=None, max_tasks=None, idle=True) -> dict:
     """Drain queued tasks with its own connection. once=True returns when nothing is runnable; otherwise polls
@@ -998,7 +1025,8 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
     session capturing or speaking, critical memory pressure) no new autonomous task is claimed or planned; tasks the
     owner asked for still run (one decision event when the deferral starts and one when it ends; RD-46). While web
     access is off the worker claims action tasks alone, and only while orchestrator.actions_open (a live grant, the
-    nervous settings readable and not halted; owner decision D-N7); otherwise it waits, as before."""
+    nervous settings readable and not halted; owner decision D-N7); otherwise it waits, as before. Idle, with web
+    access on or off, it runs conversation's slow pass when that is due (_dialogue_pass)."""
     from .. import background as owner_switch
     from . import orchestrator, services as service_builder
     db = store.open_existing(db_path)
@@ -1032,6 +1060,7 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                 # are readable and not halted; research, idle investigations and the background pass wait
                 acts_only = orchestrator.actions_open(db, float(clock()))
                 if not acts_only:
+                    _dialogue_pass(db, db_path, clock, stop)     # conversation is not research: it does not wait for it
                     if once:
                         break
                     sleep(poll)
@@ -1099,6 +1128,7 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                             state.log_event(db, None, "decision", {"worker": "the nervous background pass failed; "
                                                                    "research goes on",
                                                                    "reason": f"failed: {type(exc).__name__}"}, now)
+                _dialogue_pass(db, db_path, clock, stop)
             if claimed is None:
                 if once:
                     break

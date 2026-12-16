@@ -668,6 +668,27 @@ const tick = () => new Promise((r) => setImmediate(r));
   delete win.getComputedStyle;
   delete doc.documentElement;
 }
+{
+  // a conversation reply (RELATIONAL): the typed turn's reply, with no task; forgotten, it leaves the turn, the earlier
+  // turns and what a withdrawn utterance would bring back
+  const one = B.talked(B.sent(B.start(), 'good evening'), { said: 'Evening.', turn: 'dt_1' });
+  eq([B.view(one).turn.you.text, B.view(one).turn.reply, B.view(one).turn.taskId], ['good evening', { text: 'Evening.', tone: 'normal', voice: false, rule: null }, null], 'talk: the reply');
+  const two = B.talked(B.sent(one, 'thanks'), { said: 'Any time.', turn: 'dt_2' });
+  eq(B.view(two).earlier.map((e) => [e.question, e.reply]), [['good evening', 'Evening.']], 'talk: an earlier turn');
+  eq([B.view(B.forgot(two, 'dt_1')).earlier.length, B.view(B.forgot(two, 'dt_1')).turn.reply.text], [0, 'Any time.'], 'forgotten among the earlier ones');
+  eq([B.view(B.forgot(two, 'dt_2')).turn, B.view(B.forgot(two, 'dt_2')).earlier.length], [null, 1], 'the current one forgotten, the earlier kept');
+  const heard = B.heard(two, { utterance: 'u9', text: 'hm', final: false });
+  const back = B.heard(B.forgot(heard, 'dt_2'), { utterance: 'u9', text: '', final: true });
+  ok(!JSON.stringify(back).includes('Any time.'), 'a withdrawn utterance does not bring a forgotten exchange back');
+  ok(!JSON.stringify(B.forgot(two, 'dt_1')).includes('Evening.'), 'nor is it kept behind the turn');
+  const three = B.sent(two, 'and another');          // a send in flight that comes back unsent: the mount forgets in both
+  eq(JSON.stringify(B.withdraw(B.forgot(three, 'dt_2'), B.forgot(two, 'dt_2'))).includes('Any time.'), false, 'an unsent message does not bring it back');
+  const voice = B.spoken(B.heard(two, { utterance: 'u10', text: 'long day', final: true }), { turn: 'v1', n: 0, text: 'It sounds it.', utterance: 'u10' });
+  const study = B.accepted(B.sent(voice, 'how long is the Varnel'), 'task-9');
+  const left = B.forgotAll(study);
+  eq([B.view(left).turn.you.text, left.earlier.length, /Evening|Any time|sounds it/.test(JSON.stringify(left))], ['how long is the Varnel', 0, false], 'all forgotten: the spoken ones too, the research question kept');
+  eq([B.forgot(two, null) === two, B.talked(B.start(), { said: 'x', turn: 'dt_3' }).turn], [true, null], 'no id, no turn: nothing');
+}
 const src = fs.readFileSync(new URL('../../src/neuroscifi/presence/web/bubble.mjs', import.meta.url), 'utf8');
 for (const [re, what] of [[/innerHTML|outerHTML|insertAdjacentHTML/, 'markup'], [/\bdocument\.|\bwindow\.|globalThis/, 'the page'], [/localStorage|sessionStorage|indexedDB|fetch\(/, 'storage or the network'], [/Date\.now|Math\.random/, 'a clock or chance']]) {
   ok(!re.test(src.replace(/\/\/[^\n]*/g, '')), `bubble.mjs uses no ${what}`);

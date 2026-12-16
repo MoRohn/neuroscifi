@@ -142,7 +142,7 @@ def test_a_36_file_upgrades_with_every_row_intact_and_no_choice(tmp_path, monkey
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 38   # (and foresight's 38)
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 39   # (and 38, 39)
         assert taken == [36]
         assert approvals.listing(db) and approvals.skipped(db, SOME) is None
         approvals.choose(db, SOME, True, "cli", T0 + 1)
@@ -151,7 +151,8 @@ def test_a_36_file_upgrades_with_every_row_intact_and_no_choice(tmp_path, monkey
     with closing(sqlite3.connect(path)) as raw:
         after = {t: raw.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall()
                  for (t,) in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert set(after) - set(before) == set(schema.APPROVAL_TABLES + schema.FORESIGHT_TABLES)    # (38's, empty)
+    assert set(after) - set(before) == set(schema.APPROVAL_TABLES + schema.FORESIGHT_TABLES
+                                           + schema.DIALOGUE_TABLES)                     # (38's, 39's, empty)
     same = set(before) - {"checkpoints", "counters", "sqlite_sequence", "meta", "deletion_log"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same}
 

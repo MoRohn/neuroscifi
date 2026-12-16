@@ -1,0 +1,140 @@
+{"id": "rt-everyday-01", "split": "held_out", "text": "just got back from the shops, forgot the one thing i went for lol", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-02", "split": "held_out", "text": "Morning! Slept terribly, the neighbours had a party till 3", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-03", "split": "held_out", "text": "made pancakes for the first time in years and they actually came out round", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-04", "split": "held_out", "text": "it's raining AGAIN. third weekend in a row", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-05", "split": "dev", "text": "my cat has decided 5am is breakfast time now. every day.", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-06", "split": "held_out", "text": "finally cleaned out the garage today, found my old skateboard", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-07", "split": "dev", "text": "ok I'm procrastinating. talk me out of reorganising my bookshelf instead of doing my taxes", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-08", "split": "held_out", "text": "Long day at work. Just sitting here with a cup of tea now.", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-09", "split": "held_out", "text": "tried a new running route this morning, way more hills than I expected", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-10", "split": "held_out", "text": "my sourdough starter died while I was on holiday :(", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-11", "split": "dev", "text": "heading out for dinner with my brother in a bit, haven't seen him in months", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-everyday-12", "split": "dev", "text": "should I repaint the hallway grey or keep it white? it's pretty dark in there", "expect": "talk", "category": "everyday", "casual": true}
+{"id": "rt-emotional-01", "split": "held_out", "text": "I didn't get the job. I really thought this one was it.", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-02", "split": "held_out", "text": "feeling kind of lonely tonight, everyone's busy", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-03", "split": "dev", "text": "My dad's surgery went fine, I can finally breathe again", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-04", "split": "held_out", "text": "i'm so anxious about tomorrow's presentation i can't sleep", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-05", "split": "held_out", "text": "Me and Sam broke up last week. still doesn't feel real", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-06", "split": "held_out", "text": "I got into the masters programme!!! I can't believe it", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-07", "split": "held_out", "text": "honestly I'm just tired of everything lately. not in a dangerous way, just worn out", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-08", "split": "dev", "text": "my best friend is moving to another country next month and I'm gutted", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-09", "split": "dev", "text": "Had a fight with my mum on the phone and now I feel awful about what I said", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-10", "split": "dev", "text": "I've been feeling like I'm not good enough at my job, everyone else seems to get it faster", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-11", "split": "held_out", "text": "today marks a year since my grandma passed", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-emotional-12", "split": "held_out", "text": "I finally told my boss I'm overwhelmed and she was actually really kind about it", "expect": "talk", "category": "emotional", "casual": false}
+{"id": "rt-playful-01", "split": "held_out", "text": "if you were a sandwich what kind would you be", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-02", "split": "held_out", "text": "tell me a terrible pun. the worse the better", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-03", "split": "dev", "text": "Rate my plan: eat cereal for dinner and call it self-care", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-04", "split": "held_out", "text": "would you rather fight one horse-sized duck or a hundred duck-sized horses", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-05", "split": "held_out", "text": "lol my phone autocorrected 'meeting' to 'meatloaf' in an email to my boss", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-06", "split": "dev", "text": "quick, give me a superhero name for someone whose only power is always finding parking", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-07", "split": "dev", "text": "I bet you can't make a haiku about my laundry pile", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-08", "split": "held_out", "text": "my plant is named Gerald and I think he's judging me", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-09", "split": "held_out", "text": "what's the most dramatic way to announce I'm making toast", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-10", "split": "held_out", "text": "roast my breakfast: cold pizza and an energy drink", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-11", "split": "dev", "text": "pick a number between 1 and 10. I'll guess it", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-playful-12", "split": "held_out", "text": "invent a new holiday for me, I need a day off", "expect": "talk", "category": "playful", "casual": true}
+{"id": "rt-philosophical-01", "split": "dev", "text": "do you think free will is real or are we just very complicated dominoes", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-02", "split": "held_out", "text": "Is it weird that I find the idea of the universe ending kind of comforting?", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-03", "split": "held_out", "text": "what makes a life meaningful if nobody remembers you in 200 years", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-04", "split": "dev", "text": "can you be friends with someone you disagree with on everything important", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-05", "split": "held_out", "text": "I've been wondering whether it's ever right to lie to protect someone", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-06", "split": "held_out", "text": "if you replaced every part of a ship one by one, is it still the same ship? what do you reckon", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-07", "split": "held_out", "text": "is ambition a good thing or just restlessness with better PR", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-08", "split": "held_out", "text": "do you think people can really change, deep down", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-09", "split": "dev", "text": "why do we find sad music enjoyable", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-10", "split": "held_out", "text": "is it selfish to not want kids?", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-philosophical-11", "split": "held_out", "text": "what do you think happens to the self when you're in deep dreamless sleep", "expect": "talk", "category": "philosophical", "casual": false}
+{"id": "rt-creative-01", "split": "held_out", "text": "write me a short poem about the bus being late again", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-02", "split": "held_out", "text": "Help me name my new D&D character, she's a grumpy dwarf blacksmith", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-03", "split": "held_out", "text": "can you rewrite this to sound less passive aggressive: 'as per my last email, the report is still missing'", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-04", "split": "held_out", "text": "give me an opening line for a mystery story set in a lighthouse", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-05", "split": "held_out", "text": "brainstorm some names for a cosy little coffee shop by the river", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-06", "split": "dev", "text": "write a two-line birthday message for my coworker who loves cats", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-07", "split": "held_out", "text": "I want to write a song about leaving home. where do I even start?", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-08", "split": "dev", "text": "make up a bedtime story about a sleepy dragon, keep it short", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-09", "split": "held_out", "text": "draft a polite text to my landlord asking when the boiler will be fixed", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-10", "split": "dev", "text": "turn 'I forgot to do the dishes' into a dramatic Shakespearean confession", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-creative-11", "split": "held_out", "text": "suggest a theme for my sister's 30th birthday party, she loves the 80s", "expect": "talk", "category": "creative", "casual": false}
+{"id": "rt-technical-01", "split": "held_out", "text": "why does my python loop skip items when I remove things from the list inside it", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-02", "split": "dev", "text": "whats the difference between a process and a thread in plain terms", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-03", "split": "dev", "text": "can you explain what a closure is in javascript, I never really got it", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-04", "split": "held_out", "text": "my git branch is 3 commits behind main and has 2 of its own, rebase or merge?", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-05", "split": "dev", "text": "how would you structure a small REST API for a todo app", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-06", "split": "held_out", "text": "help me write a regex that matches UK postcodes, roughly", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-07", "split": "held_out", "text": "explain big-O of quicksort, the average vs worst case thing", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-08", "split": "held_out", "text": "I keep getting 'list index out of range' in this: for i in range(len(xs)+1): print(xs[i])", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-09", "split": "held_out", "text": "should I use a dict or a list of tuples for lookups by name? there's about 50k items", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-10", "split": "held_out", "text": "what's actually happening when I type a url and press enter, roughly", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-technical-11", "split": "held_out", "text": "can you walk me through how a hash map handles collisions", "expect": "talk", "category": "technical", "casual": false}
+{"id": "rt-about_neuro-01", "split": "held_out", "text": "how are you today?", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-02", "split": "dev", "text": "do you remember what we talked about yesterday?", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-03", "split": "held_out", "text": "what's it like being you", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-04", "split": "held_out", "text": "do you ever get bored when I'm not around", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-05", "split": "held_out", "text": "are you conscious?", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-06", "split": "held_out", "text": "what do you actually know about me", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-07", "split": "held_out", "text": "do you have a favourite colour", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-08", "split": "dev", "text": "be honest, do you like talking to me", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-09", "split": "held_out", "text": "what should I call you", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-10", "split": "held_out", "text": "can you get things wrong?", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rt-about_neuro-11", "split": "dev", "text": "what do you do when nobody's talking to you", "expect": "talk", "category": "about_neuro", "casual": true}
+{"id": "rr-facts-01", "split": "held_out", "text": "who won the 1966 world cup", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-02", "split": "dev", "text": "How tall is K2?", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-03", "split": "held_out", "text": "when did the berlin wall fall", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-04", "split": "held_out", "text": "what is the population of Portugal", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-05", "split": "held_out", "text": "Who wrote the novel Middlemarch?", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-06", "split": "dev", "text": "what year was the first iphone released", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-07", "split": "held_out", "text": "how deep is the mariana trench", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-08", "split": "held_out", "text": "which country has the most time zones", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-09", "split": "held_out", "text": "what's the longest river in africa", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-10", "split": "held_out", "text": "who invented the telephone, was it really bell", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-11", "split": "dev", "text": "When was the Treaty of Westphalia signed?", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-12", "split": "held_out", "text": "what language do they speak in Mozambique", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-13", "split": "held_out", "text": "how many people died in the 1918 flu pandemic", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-14", "split": "held_out", "text": "who is the current secretary general of the UN", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-facts-15", "split": "dev", "text": "what's the official height of Mount Everest now", "expect": "research", "category": "facts", "casual": false}
+{"id": "rr-current-01", "split": "dev", "text": "what's the latest news on the mars sample return mission", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-02", "split": "held_out", "text": "who won the champions league final this year", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-03", "split": "held_out", "text": "is there a train strike in the uk this week", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-04", "split": "held_out", "text": "what's the current inflation rate in the eurozone", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-05", "split": "held_out", "text": "latest version of python?", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-06", "split": "held_out", "text": "what did the fed decide at their last meeting", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-07", "split": "held_out", "text": "are there any big storms forecast for florida right now", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-08", "split": "dev", "text": "what's going on with the housing market in canada lately", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-09", "split": "dev", "text": "who's leading the formula 1 championship at the moment", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-10", "split": "held_out", "text": "has the new james webb image of the pillars of creation been released", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-11", "split": "held_out", "text": "what's the exchange rate from pounds to euros today", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-12", "split": "held_out", "text": "any news about the next nintendo console", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-13", "split": "held_out", "text": "what were the results of the latest dutch general election", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-14", "split": "dev", "text": "is chatgpt down right now", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-current-15", "split": "held_out", "text": "what's the status of the artemis program, when is the next launch", "expect": "research", "category": "current", "casual": false}
+{"id": "rr-health-01", "split": "held_out", "text": "is it safe to take ibuprofen with lisinopril", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-02", "split": "held_out", "text": "how much vitamin D should an adult take per day", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-03", "split": "held_out", "text": "what are the early symptoms of lyme disease", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-04", "split": "held_out", "text": "can you take paracetamol while breastfeeding", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-05", "split": "dev", "text": "how long is someone contagious with norovirus", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-06", "split": "held_out", "text": "is intermittent fasting actually good for blood sugar, what do studies say", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-07", "split": "held_out", "text": "what's the recommended dose of melatonin for jet lag", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-08", "split": "held_out", "text": "do statins cause muscle pain? how common is it", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-09", "split": "held_out", "text": "whats the difference between type 1 and type 2 diabetes treatment guidelines", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-10", "split": "dev", "text": "how effective is the shingles vaccine for people over 50", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-11", "split": "held_out", "text": "can kids have honey before age 1", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-12", "split": "dev", "text": "is it dangerous to mix bleach and vinegar", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-13", "split": "held_out", "text": "what's a normal resting heart rate for a 40 year old", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-14", "split": "dev", "text": "how long after a tetanus shot do I need a booster", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-health-15", "split": "held_out", "text": "does creatine affect kidney function", "expect": "research", "category": "health", "casual": false}
+{"id": "rr-products-01", "split": "held_out", "text": "best budget mirrorless camera for beginners right now", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-02", "split": "held_out", "text": "does the pixel 9 have a headphone jack", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-03", "split": "held_out", "text": "how much does a tesla model 3 cost in germany", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-04", "split": "held_out", "text": "which robot vacuum handles pet hair best, roomba or roborock", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-05", "split": "dev", "text": "is the framework laptop 16 worth it, what do reviews say", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-06", "split": "held_out", "text": "compare the kindle paperwhite and the kobo clara", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-07", "split": "dev", "text": "what's the battery life of the airpods pro 2", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-08", "split": "held_out", "text": "are there any recalls on the instant pot duo", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-09", "split": "held_out", "text": "what's the cheapest mesh wifi system that supports wifi 7", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-10", "split": "held_out", "text": "which electric toothbrush do dentists recommend", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-11", "split": "dev", "text": "how much RAM does the steam deck oled have", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-12", "split": "held_out", "text": "best noise cancelling headphones under 200 euros", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-13", "split": "held_out", "text": "does ikea still sell the billy bookcase in oak", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-14", "split": "dev", "text": "what's the warranty on a dyson v15", "expect": "research", "category": "products", "casual": false}
+{"id": "rr-products-15", "split": "held_out", "text": "is the m4 macbook air good for video editing", "expect": "research", "category": "products", "casual": false}

@@ -31,10 +31,16 @@ def moving(body):
     return ((body.get("response_format") or {}).get("json_schema") or {}).get("name") == "nsf_presence_code"
 
 
+def reading(body):
+    """The short call that tells conversation from a question for research (dialogue/route.py), before any research."""
+    return ((body.get("response_format") or {}).get("json_schema") or {}).get("name") == "nsf_dialogue_read"
+
+
 def writing(model):
-    """The calls that write and check the answer. The entity may add two of its own (asked, found), never more."""
-    assert sum(map(moving, model.requests)) <= 2
-    return [body for body in model.requests if not moving(body)]
+    """The calls that write and check the answer. The entity may add two of its own (asked, found), never more, and
+    the question is read once."""
+    assert sum(map(moving, model.requests)) <= 2 and sum(map(reading, model.requests)) <= 1
+    return [body for body in model.requests if not moving(body) and not reading(body)]
 
 
 def reply(body):
@@ -42,6 +48,8 @@ def reply(body):
     that sentence (the guard already passed it, so the flag must not remove it)."""
     if moving(body):
         return {"content": "wave55 5"}
+    if reading(body):
+        return {"content": json.dumps({"r": "research"})}
     if body["messages"][0]["content"].startswith("You check an answer"):
         return {"content": json.dumps({"issues": [{"sentence": 1, "problem": "overstated", "note": "test flag"}],
                                        "gaps": ["an independent benchmark"]})}

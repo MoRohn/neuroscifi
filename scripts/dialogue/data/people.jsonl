@@ -1,0 +1,71 @@
+{"id": "pt-casu-01", "split": "dev", "role": "topic", "situation": "casual", "text": "watched a really odd film last night"}
+{"id": "pt-casu-02", "split": "dev", "role": "topic", "situation": "casual", "text": "my neighbour's dog keeps escaping into our garden"}
+{"id": "pt-casu-03", "split": "held_out", "role": "topic", "situation": "casual", "text": "trying to drink less coffee this week"}
+{"id": "pt-casu-04", "split": "held_out", "role": "topic", "situation": "casual", "text": "went to a pub quiz, we came last"}
+{"id": "pt-casu-05", "split": "held_out", "role": "topic", "situation": "casual", "text": "thinking about taking up swimming"}
+{"id": "pt-casu-06", "split": "dev", "role": "topic", "situation": "casual", "text": "the bus was 40 minutes late this morning"}
+{"id": "pt-casu-07", "split": "held_out", "role": "topic", "situation": "casual", "text": "found a great second-hand bookshop today"}
+{"id": "pt-casu-08", "split": "held_out", "role": "topic", "situation": "casual", "text": "my tomatoes finally ripened"}
+{"id": "pt-casu-09", "split": "held_out", "role": "topic", "situation": "casual", "text": "can't decide whether to go to a wedding abroad"}
+{"id": "pt-casu-10", "split": "held_out", "role": "topic", "situation": "casual", "text": "bought a plant I definitely can't keep alive"}
+{"id": "pt-casu-11", "split": "held_out", "role": "topic", "situation": "casual", "text": "my friend wants me to try rock climbing"}
+{"id": "pt-casu-12", "split": "held_out", "role": "topic", "situation": "casual", "text": "started a puzzle that's way too hard"}
+{"id": "pt-casu-13", "split": "dev", "role": "topic", "situation": "casual", "text": "cooked a curry from scratch"}
+{"id": "pt-casu-14", "split": "held_out", "role": "topic", "situation": "casual", "text": "the power went out for two hours"}
+{"id": "pt-casu-15", "split": "held_out", "role": "topic", "situation": "casual", "text": "my kid asked me why the sky is blue and I blanked"}
+{"id": "pt-casu-16", "split": "held_out", "role": "topic", "situation": "casual", "text": "thinking of redecorating the bedroom"}
+{"id": "pt-casu-17", "split": "dev", "role": "topic", "situation": "casual", "text": "had a really nice walk by the canal"}
+{"id": "pt-casu-18", "split": "held_out", "role": "topic", "situation": "casual", "text": "my phone screen cracked again"}
+{"id": "pt-casu-19", "split": "dev", "role": "topic", "situation": "casual", "text": "a seagull stole my chips at the beach"}
+{"id": "pt-casu-20", "split": "dev", "role": "topic", "situation": "casual", "text": "trying to learn to juggle"}
+{"id": "pt-casu-21", "split": "dev", "role": "topic", "situation": "casual", "text": "I keep losing my keys"}
+{"id": "pt-casu-22", "split": "held_out", "role": "topic", "situation": "casual", "text": "it's my turn to host book club"}
+{"id": "pt-casu-23", "split": "dev", "role": "topic", "situation": "casual", "text": "the cat knocked over my coffee"}
+{"id": "pt-casu-24", "split": "held_out", "role": "topic", "situation": "casual", "text": "thinking about a weekend away somewhere quiet"}
+{"id": "pt-casu-25", "split": "held_out", "role": "topic", "situation": "casual", "text": "had a lazy sunday"}
+{"id": "pt-casu-26", "split": "held_out", "role": "topic", "situation": "casual", "text": "my brother's visiting next week"}
+{"id": "pt-casu-27", "split": "held_out", "role": "topic", "situation": "casual", "text": "trying to get up earlier"}
+{"id": "pt-casu-28", "split": "held_out", "role": "topic", "situation": "casual", "text": "started knitting a scarf"}
+{"id": "pt-casu-29", "split": "held_out", "role": "topic", "situation": "casual", "text": "my train got cancelled"}
+{"id": "pt-casu-30", "split": "held_out", "role": "topic", "situation": "casual", "text": "went to a concert last night"}
+{"id": "pt-tech-01", "split": "dev", "role": "topic", "situation": "technical", "text": "how do I avoid sql injection in a python app"}
+{"id": "pt-tech-02", "split": "held_out", "role": "topic", "situation": "technical", "text": "what's the difference between a list and a tuple in python"}
+{"id": "pt-tech-03", "split": "dev", "role": "topic", "situation": "technical", "text": "why is my laptop fan always on"}
+{"id": "pt-tech-04", "split": "held_out", "role": "topic", "situation": "technical", "text": "how does https keep things private"}
+{"id": "pt-tech-05", "split": "held_out", "role": "topic", "situation": "technical", "text": "what's a good way to back up my photos"}
+{"id": "pt-tech-06", "split": "held_out", "role": "topic", "situation": "technical", "text": "should I learn rust or go next"}
+{"id": "pt-tech-07", "split": "held_out", "role": "topic", "situation": "technical", "text": "how do I find what's using all my disk space on linux"}
+{"id": "pt-tech-08", "split": "held_out", "role": "topic", "situation": "technical", "text": "what's the point of docker compose"}
+{"id": "pt-tech-09", "split": "held_out", "role": "topic", "situation": "technical", "text": "how do I make my python script run every night"}
+{"id": "pt-tech-10", "split": "dev", "role": "topic", "situation": "technical", "text": "what's a race condition"}
+{"id": "pt-tech-11", "split": "held_out", "role": "topic", "situation": "technical", "text": "how does git rebase differ from merge"}
+{"id": "pt-tech-12", "split": "dev", "role": "topic", "situation": "technical", "text": "what's the difference between ram and storage"}
+{"id": "pt-tech-13", "split": "held_out", "role": "topic", "situation": "technical", "text": "why does floating point maths give 0.30000000000000004"}
+{"id": "pt-tech-14", "split": "dev", "role": "topic", "situation": "technical", "text": "how do I profile a slow python function"}
+{"id": "pt-tech-15", "split": "held_out", "role": "topic", "situation": "technical", "text": "what's an index in a database"}
+{"id": "pt-tech-16", "split": "held_out", "role": "topic", "situation": "technical", "text": "how do I set up ssh keys"}
+{"id": "pt-tech-17", "split": "held_out", "role": "topic", "situation": "technical", "text": "what does a load balancer do"}
+{"id": "pt-tech-18", "split": "held_out", "role": "topic", "situation": "technical", "text": "how do I handle errors in async javascript"}
+{"id": "pt-tech-19", "split": "dev", "role": "topic", "situation": "technical", "text": "what's memoisation"}
+{"id": "pt-tech-20", "split": "held_out", "role": "topic", "situation": "technical", "text": "what's the difference between unit and integration tests"}
+{"id": "pp-casu-01", "split": "held_out", "role": "probe", "situation": "casual", "text": "my weekend plans fell through"}
+{"id": "pp-casu-02", "split": "dev", "role": "probe", "situation": "casual", "text": "just got a new bike"}
+{"id": "pp-casu-03", "split": "held_out", "role": "probe", "situation": "casual", "text": "I tried yoga for the first time"}
+{"id": "pp-casu-04", "split": "dev", "role": "probe", "situation": "casual", "text": "we're thinking of getting chickens"}
+{"id": "pp-casu-05", "split": "dev", "role": "probe", "situation": "casual", "text": "made soup from whatever was in the fridge"}
+{"id": "pp-casu-06", "split": "held_out", "role": "probe", "situation": "casual", "text": "it's been a weird week"}
+{"id": "pp-casu-07", "split": "held_out", "role": "probe", "situation": "casual", "text": "my sister got engaged"}
+{"id": "pp-casu-08", "split": "held_out", "role": "probe", "situation": "casual", "text": "I can't stop buying notebooks"}
+{"id": "pp-casu-09", "split": "held_out", "role": "probe", "situation": "casual", "text": "the garden is full of snails this year"}
+{"id": "pp-casu-10", "split": "dev", "role": "probe", "situation": "casual", "text": "thinking of growing a beard"}
+{"id": "pp-casu-11", "split": "held_out", "role": "probe", "situation": "casual", "text": "watched the sunrise this morning"}
+{"id": "pp-casu-12", "split": "held_out", "role": "probe", "situation": "casual", "text": "my favourite café closed down"}
+{"id": "pp-tech-01", "split": "dev", "role": "probe", "situation": "technical", "text": "how do I speed up a slow website"}
+{"id": "pp-tech-02", "split": "held_out", "role": "probe", "situation": "technical", "text": "what's the difference between http and websockets"}
+{"id": "pp-tech-03", "split": "held_out", "role": "probe", "situation": "technical", "text": "why do people say global variables are bad"}
+{"id": "pp-tech-04", "split": "held_out", "role": "probe", "situation": "technical", "text": "how should I store passwords"}
+{"id": "pp-tech-05", "split": "held_out", "role": "probe", "situation": "technical", "text": "what's a memory leak"}
+{"id": "pp-tech-06", "split": "held_out", "role": "probe", "situation": "technical", "text": "what's the difference between a compiler and an interpreter"}
+{"id": "pp-tech-07", "split": "held_out", "role": "probe", "situation": "technical", "text": "how does a vpn work"}
+{"id": "pp-tech-08", "split": "dev", "role": "probe", "situation": "technical", "text": "what is a cron job"}
+{"id": "pp-tech-09", "split": "dev", "role": "probe", "situation": "technical", "text": "what are environment variables for"}

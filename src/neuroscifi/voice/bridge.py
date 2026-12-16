@@ -95,6 +95,10 @@ class Principal:
     device_prefix: str = "console:"   # capture-device ids are namespaced by the server, never chosen by a client
     device_fixed: str | None = None   # Pocket: the device is the paired credential itself (client id ignored)
     node_device: str | None = None    # Pocket: the salted device digest the research routes use (nodes.device_digest)
+    # Conversation (dialogue/turn.py): who it talks with ('owner', or the Pocket family digest; the owner on the owner's
+    # own devices), and Pocket's limit on replies: converse(talk) -> talk() or None past the limit (Store.converse)
+    person: str = "owner"
+    converse: object = None
 
 
 @dataclass
@@ -356,14 +360,16 @@ class Bridge:
         return _say("refused", f"{what} needs the owner console; this device is not allowed to do it.")
 
     # -- entry points --------------------------------------------------------------------------------------------
-    def handle(self, db, principal: Principal, ctx: dict, text: str, pending: dict | None = None) -> Reply:
+    def handle(self, db, principal: Principal, ctx: dict, text: str, pending: dict | None = None,
+               session: str | None = None) -> Reply:
         """_handle's reply, with the owner's standing choices about approvals (instance/approvals.py): a confirmation
         of a type the owner chose to skip is not asked (done at once, and said so); one still asked says the option
-        exists on the console and the command line; asking voice to skip them going forward is refused."""
+        exists on the console and the command line; asking voice to skip them going forward is refused. `session`:
+        the voice session, kept with a conversation's turn (dialogue/store.py) so a forget finds its transcript."""
         from ..instance import approvals
         if SKIP_FORWARD.fullmatch(" ".join(re.sub(r"[^\w' ]", " ", text.lower()).split())):
             return _say("approvals", SKIP_REFUSED)
-        reply = self._handle(db, principal, ctx, text, pending)
+        reply = self._handle(db, principal, ctx, text, pending, session)
         type_id = APPROVAL_TYPES.get((reply.confirm or {}).get("action"))
         if type_id is None or not principal.owner:      # a phone's voice is asked each time: the choice is the owner's
             return reply
@@ -375,7 +381,8 @@ class Bridge:
         reply.speech.append(OPTION_SPEECH)   # said, not written: the prompt's text keeps the fixed wording a forget
         return reply                         # recognises (governance._quoted_question)
 
-    def _handle(self, db, principal: Principal, ctx: dict, text: str, pending: dict | None = None) -> Reply:
+    def _handle(self, db, principal: Principal, ctx: dict, text: str, pending: dict | None = None,
+                session: str | None = None) -> Reply:
         from . import config as vconfig
         try:
             status_questions = vconfig.get(db).get("status_questions") is True
@@ -386,6 +393,14 @@ class Bridge:
             routed = self._project_or_resume(db, principal, ctx, text, status_questions)
             if routed is not None:
                 return routed
+        # RELATIONAL: chatter, an unclear utterance and an open question are conversation's first; a research verb,
+        # every command, approval and stop phrase keep their path. A "yes" with nothing to confirm answers the look-up
+        # the last reply offered, if it offered one.
+        if intent.kind in ("chatter", "unclear") or (intent.kind == "research" and intent.open) or (
+                intent.kind == "confirm" and not pending and self._offered(db, principal)):
+            talked = self._talk(db, principal, ctx, text, session)
+            if talked is not None:
+                return talked
         if intent.kind in ("confirm", "deny"):
             if not pending:
                 return _say(intent.kind, "There is nothing waiting for confirmation.")
@@ -533,6 +548,44 @@ class Bridge:
         return Reply("research", speech=[line], text=text, task_id=task["id"], follow=task["id"],
                      actions=[{"kind": "context", "last_task_id": task["id"], "last_objective": task["objective"][:300],
                                "last_instruction": instruction[:200] if instruction else None}])
+
+    def _offered(self, db, principal) -> bool:
+        """Whether this person's open conversation ended on a reply that offered a look-up, not taken since."""
+        from ..dialogue import store as dstore, turn
+        last = dstore.turns(db, principal.person, limit=1)
+        return bool(last and last[0]["look_up"] and 0 <= self.clock() - last[0]["at"] < dstore.THREAD_GAP
+                    and turn.asked_since(db, principal.person, last[0]["at"]) is None)
+
+    def _talk(self, db, principal, ctx, text, session):
+        """Conversation's reply (dialogue/turn.py answer, spoken=True), or None: today's path. Pocket's replies are
+        limited per family (Principal.converse); past the limit, today's path. A "yes" to an offered look-up is that
+        question's research. The reply is recorded as model-written, labelled as nothing looked up, and linked to its
+        turn (`turn`; `responding_to` is the question's utterance), which a forget of the turn deletes with it."""
+        from ..dialogue import door, turn
+        if door.kept(db, text, ctx.get("last_objective"), self.clock(), person=principal.person):
+            return None
+
+        def talk():
+            return turn.answer(db, text, self.clock(), person=principal.person, surface="voice",
+                               voice_session=session, spoken=True)
+        try:
+            out = principal.converse(talk) if principal.converse else talk()
+            if out is None and principal.converse:
+                out = turn.past_limit(db, text, self.clock(), person=principal.person, surface="voice", voice_session=session)
+        except turn.Unanswered as err:
+            return _say("refused", str(err))
+        if out is None:
+            return None
+        if out["kind"] == "look_up":
+            return self._submit(db, principal, ctx, out["objective"])
+        said = " ".join(out["said"].split())
+        # someone in danger hears all of it: the names of those who can help stand at the end
+        speech = [said] if out.get("risk") or len(said.split()) <= MAX_SPOKEN_WORDS else \
+            spoken(re.split(r"(?<=[.!?])\s+", said)) + ["The rest is on screen."]
+        reply = Reply("talk", speech=speech, text=out["said"], source="model", label=out["label"])
+        reply.record["turn"] = out["turn"]
+        reply.about.append(("talk", out["turn"]))     # a forget of the exchange also leaves the open session (hub._prune)
+        return reply
 
     def _research(self, db, principal, ctx, objective):
         return self._submit(db, principal, ctx, objective)

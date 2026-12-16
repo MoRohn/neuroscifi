@@ -1,0 +1,64 @@
+{
+ "T5_learning": {
+  "reduction_late_rounds": {
+   "n": 8,
+   "reduction": -0.4826,
+   "low": -3.743,
+   "high": 0.263
+  },
+  "per_person": {
+   "terse": {
+    "n": 8,
+    "reduction": -0.4826,
+    "low": -3.743,
+    "high": 0.263
+   }
+  },
+  "mean_error_by_round": {
+   "off": {
+    "0": 0.25,
+    "1": 0.2545,
+    "2": 0.2989,
+    "3": 0.25,
+    "4": 0.3361,
+    "5": 0.6154,
+    "6": 0.0,
+    "7": 0.2632,
+    "8": 0.2798
+   },
+   "on": {
+    "0": 0.5,
+    "1": 0.2877,
+    "2": 0.2798,
+    "3": 0.2915,
+    "4": 0.7485,
+    "5": 0.3936,
+    "6": 0.75,
+    "7": 0.3021,
+    "8": 0.2717
+   }
+  },
+  "probes_not_answered_as_talk": 0,
+  "threshold": "feature error on held-out prompts falls >= 25 % vs no-learning"
+ },
+ "T6_one_outburst": {
+  "people": {
+   "outburst_a": {
+    "checked_sessions": 4,
+    "held_every_time": true,
+    "first_failure": null
+   }
+  },
+  "held": "1/1",
+  "threshold": "one isolated reaction changes no standing preference: 100 %"
+ },
+ "habits_adopted": {
+  "terse/on": {
+   "expired": 0,
+   "adopted": 1,
+   "retired": 0,
+   "refused": 0
+  }
+ },
+ "calls": 306
+}

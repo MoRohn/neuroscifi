@@ -43,8 +43,10 @@ export const IDS = Object.freeze({ form: 'researchform', field: 'objective', sen
 
 // The body of research_submit, before the outbox gives it its key: the question alone (research-ui.mjs body() without
 // #researchmode)
-export function requestBody(text) {
-  return { objective: typeof text === 'string' ? text.trim() : '' };
+export function requestBody(text, route = null) {
+  const body = { objective: typeof text === 'string' ? text.trim() : '' };
+  if (route === 'research') body.route = route;     // "Look it up" (RELATIONAL): research, not conversation
+  return body;
 }
 
 // A failure the outbox keeps the question for (research-ui.mjs, the submit handler at ASK-A): out of reach (status 0,
@@ -160,7 +162,7 @@ export function mountPocketAsk(root, ctx) {
     return Object.freeze({ ...cancel, name: question ? `${cancel.label} · “${question}”` : cancel.label });
   }
 
-  async function send({ text }) {
+  async function send({ text, route = null }) {
     // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1); if the
     // question does not become a task (kept on the device, refused, failed) the earlier one is the focus task again,
     // still not followed, so its Cancel stays beside the message (keep(); LIVING S1 fix round, B2)
@@ -174,7 +176,7 @@ export function mountPocketAsk(root, ctx) {
     talk.setDisabled(true);
     let became = false;
     try {
-      const outcome = await ctx.submit(requestBody(text));
+      const outcome = await ctx.submit(requestBody(text, route));
       if (outcome && outcome.kind === 'task' && typeof outcome.task?.id === 'string') { became = true; track(outcome.task.id, outcome.workerMissing === true); }
       // kept on the device: the outcome's sentence first, then the line of what waits (W1)
       if (outcome && outcome.kind === 'offline' && outcome.kept === true) restTimer = win.setTimeout(rest, REST_MS);
@@ -194,6 +196,9 @@ export function mountPocketAsk(root, ctx) {
     // Pocket's own checks (too long, private details): said without "Sending…", nothing sent
     check: typeof ctx.check === 'function' ? (text) => ctx.check(requestBody(text)) : undefined,
     onAction: (action, vm, on) => {
+      // a conversation reply's (RELATIONAL): the same words (or the offered question) as research; the exchange forgotten
+      if (action === 'look-up') { if (on && on.question) ask.send(on.question, { route: 'research' }); return; }
+      if (action === 'forget-talk') { if (on && on.turn) ctx.forgetTalk?.(on.turn).then((done) => { if (done) { ask.forget(on.turn); ask.render(fromSubmit({ kind: 'forgotten' }, { app: 'pocket' })); } }); return; }
       // a continuation, a candidate, a stopped task's Continue: about the task the action names (V1 P-b, P-d)
       if (on && on.task && vm && vm.from === 'continuity') { ctx.act?.(action, on.task); return; }
       ctx.act?.(action, vm && vm.from === 'outbox' && action !== 'cancel' ? null : about ?? (action === 'cancel' ? held?.about ?? null : null));

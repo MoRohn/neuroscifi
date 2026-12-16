@@ -10,6 +10,7 @@ the README until 2026-12-11, moved here with its words unchanged.
 | [Included services](SERVICES.md) | The search engine, the Brave key, the local model, memory by meaning, voice, research on its own, system services |
 | [A persistent instance](INSTANCE.md) | Running one individual for a long time, and upgrading one you already have |
 | [The interface](INTERFACE.md) | The shell, the ask box, the line that follows a question, answers in the form that fits (revision, dispute, outcome, what if), picking up where you stopped, projects, the microphone, how the kind of research is chosen |
+| [Talking with your Neuro agent](CONVERSATION.md) | Conversation beside research, how it learns the way you like to be talked to, seeing and changing that |
 | [Pocket](POCKET.md) · [Web Cortex](WEB_CORTEX.md) | The phone interface, and your own phones following your work; governed web research |
 | [Sleep](SLEEP.md) | The night window: what it does, its budgets, its report, what is not shown |
 | [Files in, results out](FILES.md) | Project OMNIMIND: reading files, making checked results |

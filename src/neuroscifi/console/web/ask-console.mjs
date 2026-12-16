@@ -9,7 +9,7 @@
 // ApiError) to ask-state.mjs's outcomes, and from the page's real state to whether the research poll runs. Nothing is
 // guessed: no state the server did not report. mountConsoleAsk wires them, given console.js's own helpers (ctx).
 import { mountAsk } from './presence/ask.mjs';
-import { discardConfirm, fromContinuity, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
+import { TEXT, discardConfirm, fromContinuity, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
 import { drawWhatChanged } from './presence/answer-frame.mjs';
 import { factsFromConsole } from './presence/answer-model.mjs';
 import { mountTalk } from './voice/voice-talk.mjs';
@@ -38,6 +38,8 @@ export function outcomeOf(t) {
   if (t.kind === 'refused') return { kind: 'refused', kinds: Array.isArray(t.kinds) ? t.kinds : [] };
   if (t.kind === 'clarify') return { kind: 'clarify', clarify: t.clarify };
   if (t.kind === 'history') return { kind: 'history', topic: t.topic };
+  // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
+  if (t.kind === 'talk') return { kind: 'talk', said: t.said, look_up: t.look_up, turn: t.turn };
   if (CONTINUITY.includes(t.kind)) return { kind: 'continuity', answer: t };
   return { kind: 'task', task: t };
 }
@@ -176,9 +178,10 @@ export function mountConsoleAsk(root, ctx) {
     try {
       let status;
       try { status = await ctx.webStatus(); } catch (error) { ctx.after(error); return outcomeOfError(error); }
-      // web access off: nothing is sent, unless an action may be asked for (status.actions, owner decision D-N7);
-      // the server then takes only an action and answers anything else with web access's own 409
-      if (!status?.config?.enabled && status?.actions !== true) { ctx.webOff(); return { kind: 'web-off' }; }
+      // web access off: nothing is sent, unless an action may be asked for (status.actions, owner decision D-N7) or
+      // conversation can answer (status.talk, RELATIONAL); the server then answers what is not an action or talk with
+      // web access's own 409
+      if (!status?.config?.enabled && status?.actions !== true && status?.talk !== true) { ctx.webOff(); return { kind: 'web-off' }; }
       let t;
       try {
         t = await ctx.api('POST', '/api/web/tasks', requestBody({ text, disclose, previous: ctx.previous(), route }));
@@ -188,6 +191,7 @@ export function mountConsoleAsk(root, ctx) {
       }
       const outcome = outcomeOf(t);
       if (outcome.kind === 'continuity') { context(projectOf(t), true); shown(t); return outcome; }
+      if (outcome.kind === 'talk') { context(undefined); return { ...outcome, asked: text }; }
       context(undefined);
       if (outcome.kind === 'task' && typeof t.id === 'string') {
         became = true;
@@ -301,6 +305,17 @@ export function mountConsoleAsk(root, ctx) {
       }
       if (action === 'web-on') { await ctx.go('research'); ctx.showWebOff(); return; }
       if (action === 'open-report') { if (on.task) { await ctx.go('research'); await ctx.openTask(on.task); } return; }
+      // a conversation reply's (RELATIONAL): the same words (or the offered question) as research, through the ask box;
+      // or the exchange forgotten (POST /api/talk), after the owner's confirmation
+      if (action === 'look-up') { if (on.question) await ask.send(on.question, { route: 'research' }); return; }
+      if (action === 'forget-talk') {
+        const w = TEXT.talk;
+        if (!on.turn || !(await ctx.confirmAction(w.forgetTitle, w.forgetText, w.forgetOk, 'memory.forget'))) return;
+        try { await ctx.api('POST', '/api/talk', { forget: on.turn }); } catch (error) { ctx.after(error); return; }   // not forgotten: it stays, and the page says why
+        ask.forget(on.turn);
+        ask.render(fromSubmit({ kind: 'forgotten' }, { app: 'console' }));
+        return;
+      }
       if (!id) return;
       if (action === 'open') { await ctx.go('research'); await ctx.openTask(id); return; }
       let next = id;

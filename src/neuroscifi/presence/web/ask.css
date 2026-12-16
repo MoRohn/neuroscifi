@@ -252,7 +252,7 @@
 /* a short screen (data-compact): one clipped reply row and the button, in the base padding; the person's words give
    way only on a really short screen (data-short: still past the share in one row) or with the keyboard open */
 .ask-composer[data-compact][data-turn] .ask-foot-in { padding: var(--sp-2) var(--sp-3); }
-.ask-composer[data-compact] .ask-reply { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask-composer[data-compact]:not([data-talk]) .ask-reply { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ask-composer[data-short] .ask-you, :root[data-keyboard="open"] .ask-composer .ask-you { display: none; }
 /* a normal finish whose answer shows: its state line only inside the fold (and for the screen reader) */
 .ask-composer .ask-status[data-held] { display: none; }
@@ -277,6 +277,8 @@
   border: 0; background: transparent; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .ask-composer .ask-earlier-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); align-items: center; }
 .ask-composer .ask-earlier-item > p { grid-column: 1; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* a conversation reply (RELATIONAL) has no report to open: its whole text stays readable */
+.ask-composer .ask-earlier-item[data-talk] > .ask-earlier-a { white-space: normal; overflow-wrap: anywhere; }
 .ask-composer .ask-earlier-q { color: var(--ink-muted); }
 .ask-composer .ask-earlier-open { grid-column: 2; grid-row: 1 / span 2; }
 /* a short unfolding as the fold opens, only when the system allows motion: drawn as a short slide up with a

@@ -5,6 +5,7 @@
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
 import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer, drawCalculation } from './presence/answer-frame.mjs'; import { passageLink } from './presence/answer-model.mjs';
 import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
+import { mountTalkCard } from './presence/talk-card.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
@@ -3693,9 +3694,12 @@ function answerFrame(r, t) {
 // of Mind, Provider health and Language model are on Overview. Each is read when its page opens and on its Refresh,
 // as Research read them before; no timer of their own. Defined here at the end so that no line above it moves.
 async function loadPrivacy() {
+  talkCard.load();     // How we talk (RELATIONAL; GET /api/talk), read with the page and on its Refresh
   const status = await load('privacy', [$('webSummary')], () => api('GET', '/api/web/status'));
   if (status) renderWebStatus(status);
 }
+const talkCard = mountTalkCard($('talkCard'), $('talkStatus'), { read: () => api('GET', '/api/talk'),
+  send: (body) => api('POST', '/api/talk', body), confirm: (title, text, ok) => confirmAction(title, text, ok, 'memory.forget'), onForgotten: () => askBox?.ask.forgetAll() });
 
 // the kinds of research and the web-off rule come with the status; the list after it
 async function loadMonitors() {

@@ -570,6 +570,90 @@ def approvals(browser, tmp, raw):
     return shots
 
 
+# ---- conversation (RELATIONAL) ---------------------------------------------------------------------------------------
+TALK_SAID = "I walked past the old stone bridge in town today."
+
+
+def talk(browser, tmp, raw):
+    """Conversation with the answer model stand-in of tests/e2e/test_talk.py (`TalkModel`: a fixed table of invented,
+    neutral replies; never a real model), on throwaway individuals:
+    - console: the owner said something ordinary (TALK_SAID) and the reply is in the bubble above the ask box, with its
+      label (nothing was looked up), "Look it up" (the question the reply offered) and "Forget this";
+    - card: Privacy and web scrolled to How we talk, after the owner chose shorter answers there;
+    - phone: Pocket on a paired phone, on Presence, the same exchange in its ask box."""
+    import test_talk as tt
+    from test_console_uat import Uat
+    folder = tmp / "talk"
+    folder.mkdir()
+    model = tt.TalkModel(folder)
+    shots = {}
+    u = Uat(folder)
+    try:
+        model.use(u.path)
+        ctx = context(browser, 1440, 900, "light")
+        page = ctx.new_page()
+        page.on("dialog", lambda d: d.accept())
+        page.goto(u.url)
+        page.locator("#askObjective").fill(TALK_SAID)
+        page.locator("#askBtn").click()
+        expect(page.locator("#askStatus")).to_have_text(tt.LABEL)
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            mask(page, [["#instanceId", "demo"]])
+            settle(page, 900)
+            path = raw / f"console-talk-{theme}.png"
+            snap(page, path, path.stem)
+            shots[("console", theme)] = path
+        nav.go(page, "privacy")
+        card = page.locator("#talkCard")
+        card.get_by_text("Choose for yourself").click()
+        card.get_by_label("Length").select_option("less")
+        expect(page.locator("#talkStatus")).to_have_text("Saved.")
+        card.locator("details").evaluate("d => { d.open = false; }")    # folded again: the card whole in the picture
+        expect(card.locator("details[open]")).to_have_count(0)
+        expect(page.locator("html[data-inflight='0']")).to_have_count(1)
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            mask(page, [["#instanceId", "demo"]])
+            page.evaluate("() => { const h = document.querySelector('#h-talk');"
+                          " window.scrollTo(0, h.getBoundingClientRect().top + scrollY - " + BELOW_HEADER + "); }")
+            settle(page, 900)
+            path = raw / f"console-howwetalk-{theme}.png"
+            snap(page, path, path.stem)
+            shots[("howwetalk", theme)] = path
+        ctx.close()
+    finally:
+        u.close()
+    from test_voice_e2e import _ScriptedEngines
+    from neuroscifi.voice.hub import VoiceHub
+    pfolder = folder / "pocket"
+    pfolder.mkdir()
+    s = tpr.Spark(pfolder, delay=0.0)
+    s.bridge.server.voice_hub = VoiceHub(s.instance, engines_factory=_ScriptedEngines)   # closed by Bridge.close
+    try:
+        model.use(s.instance)
+        ctx, page = pocket_page(browser, 390, 844, "light")
+        page.goto(s.url)
+        pair(page)
+        dismiss(page)
+        nav.go(page, "presence")
+        page.locator("#objective").fill(TALK_SAID)
+        page.locator("#researchsubmit").click()
+        expect(page.locator("#researchmsg")).to_have_text(tt.LABEL)
+        for theme in THEMES:
+            page.emulate_media(color_scheme=theme)
+            mask(page, [])                                                # no focus ring left on the field
+            settle(page, 900)
+            path = raw / f"pocket-talk-{theme}.png"
+            snap(page, path, path.stem)
+            shots[("phone", theme)] = path
+        ctx.close()
+    finally:
+        s.close()
+        model.close()
+    return shots
+
+
 # ---- the console's Presence page with an answered question (the hero's console) ------------------------------------
 CALM = ("idle", "resting", "present")
 
@@ -1433,7 +1517,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
-                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity,approvals "
+                    help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity,approvals,"
+                         "talk "
                          "(hero also "
                          "captures the console's answered question and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
@@ -1485,6 +1570,11 @@ def main():
                     for (which, theme), path in approvals(browser, tmp, raw).items():
                         name = "console-approval-question" if which == "question" else "console-approvals"
                         written += encode(path, a.out, f"{name}-{theme}", 1600)
+                if want("talk"):
+                    for (which, theme), path in talk(browser, tmp, raw).items():
+                        written += encode(path, a.out, f"{'pocket' if which == 'phone' else 'console'}-"
+                                                       f"{'talk' if which != 'howwetalk' else which}-{theme}",
+                                          780 if which == "phone" else 1600)
                 if want("setup"):
                     for (which, theme), path in add_a_phone(browser, tmp, raw).items():
                         written += encode(path, a.out, f"setup-{which}-{theme}", 1280 if which == "console" else 640)

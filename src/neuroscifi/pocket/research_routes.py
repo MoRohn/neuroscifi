@@ -30,7 +30,7 @@ import time
 
 ROUTES = {"research_evidence", "research_continue", "research_session", "node_enrol"}
 SESSION_ACTIONS = ("status", "take", "handoff", "accept", "release")
-SIGNED_ROUTES = {"research_submit", "research_continue", "research_cancel", "research_session"}
+SIGNED_ROUTES = {"research_submit", "research_continue", "research_cancel", "research_session", "talk_change"}
 ENROL_ACTIONS = {"status": set(), "challenge": set(), "attest": {"challenge", "alg", "public_key", "signature"}}
 MAX_ITEMS = 40
 

@@ -42,6 +42,10 @@
 //                                           takes it back into its turn); with no turn waiting it is a turn of its own.
 //                                           Its serious cautions are never folded meanwhile: "About an earlier
 //                                           question: …" until its turn shows them, and they are announced once.
+//   ask.forget(talk)                        a conversation exchange the person had forgotten: its words and reply leave
+//                                           the bubble, the current turn and the earlier ones (forgot).
+//   ask.forgetAll()                         every conversation forgotten (How we talk): the same for all of them, spoken
+//                                           ones included (forgotAll), and the line when it was about one.
 //   ask.resetBubble()                       the bubble emptied and drawn again, its timers ended (unpairing).
 //   ask.reading(taskId | null)              the report the page shows now. The turn's OWN task's report open with
 //                                           its answer there: the bubble does not repeat it (no words, reply, cautions or fold: the report
@@ -90,7 +94,7 @@ const freeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === 
 export function start() { return freeze({ seq: 0, turn: null, earlier: [], withdrawn: [] }); }
 
 function turnOf(seq, extra) {
-  return { seq, utterance: null, voice: null, typed: false, you: null, spoken: [], taskId: null, response: null, prev: null, ...extra };
+  return { seq, utterance: null, voice: null, typed: false, you: null, spoken: [], taskId: null, response: null, talk: null, prev: null, ...extra };
 }
 // the utterances withdrawn lately, whose later events are ignored (a bounded list: ids are not reused)
 const WITHDRAWN_MAX = 50;
@@ -99,6 +103,7 @@ export function replyOf(turn) {
   if (!turn) return null;
   const said = turn.spoken.filter(Boolean);
   if (said.length) return { text: said.join(' '), tone: 'normal', voice: true, rule: turn.response ? turn.response.rule : null };
+  if (turn.talk) return { text: turn.talk.text, tone: 'normal', voice: false, rule: null };
   const r = turn.response;
   if (!r) return null;
   if (r.form !== 'document' && r.lead) return { text: r.lead, tone: 'normal', voice: false, rule: r.rule };
@@ -113,7 +118,7 @@ function entryOf(t) {
   const question = t.you && t.you.final ? t.you.text : '';
   if (!question && !reply) return null;
   return { seq: t.seq, question, reply: reply ? reply.text : '', taskId: t.taskId, utterance: t.utterance, voice: t.voice,
-    severe: severeOf(t.response), late: false, response: t.response, spoken: t.spoken };
+    severe: severeOf(t.response), late: false, response: t.response, spoken: t.spoken, talk: t.talk };
 }
 // a turn that holds something goes to the earlier turns, newest first, at most EARLIER_MAX
 function moveOn(state, next) {
@@ -219,6 +224,31 @@ export function accepted(state, taskId) {
   return freeze({ ...state, turn: { ...state.turn, taskId: id, response: state.turn.response || kept }, earlier: rest });
 }
 
+// A conversation reply (RELATIONAL; dialogue/turn.py) to the typed turn: no task, nothing looked up. said: the words as
+// the submit's model has them (its quote); turn: the exchange's id, by which forgot() finds it, or null.
+export function talked(state, event) {
+  const said = event && typeof event.said === 'string' ? event.said : '';
+  const text = str(said, 20000);
+  const t = state.turn;
+  if (!text || !t || !t.typed || t.taskId) return state;
+  return freeze({ ...state, turn: { ...t, talk: { text, said, id: idOf(event.turn) } } });
+}
+function without(state, is) {
+  const keep = (list) => (list.some(is) ? list.filter((e) => !is(e)) : list);
+  const t = state.turn, p = t && t.prev;
+  const prev = p ? { turn: is(p.turn) ? null : p.turn, earlier: keep(p.earlier) } : null;
+  return freeze({ ...state, turn: !t || is(t) ? null : { ...t, prev }, earlier: keep(state.earlier) });
+}
+// that exchange forgotten: nothing of it stays in the bubble
+export function forgot(state, talk) {
+  const id = idOf(talk);
+  return id === null ? state : without(state, (x) => Boolean(x && x.talk && x.talk.id === id));
+}
+// every conversation forgotten (How we talk): the typed ones, and the spoken turns that are about no research task
+export function forgotAll(state) {
+  return without(state, (x) => Boolean(x && (x.talk || (!x.taskId && !x.response && (x.spoken || []).some(Boolean)))));
+}
+
 // an earlier entry given its answer late: its reply if it had none, its serious cautions kept (shown unfolded)
 const lateEntry = (e, response) => ({ ...e, reply: e.reply || replyOf(turnOf(0, { response })).text, severe: severeOf(response),
   late: true, response });
@@ -290,8 +320,8 @@ export function view(state) {
   const r = t ? t.response : null;
   const severe = r ? r.cautions.filter((c) => c.neverFolded).flatMap(cautionWords) : [];
   const turn = t && (t.you || reply || severe.length) ? { seq: t.seq, taskId: t.taskId,
-    you: t.you && t.you.text ? { text: t.you.text, provisional: !t.you.final } : null, reply, severe, response: r } : null;
-  const earlier = state ? state.earlier.map(({ response: _r, utterance: _u, voice: _v, spoken: _s, ...e }) => e) : [];
+    you: t.you && t.you.text ? { text: t.you.text, provisional: !t.you.final } : null, reply, severe, response: r, talk: t.talk ? t.talk.said : null } : null;
+  const earlier = state ? state.earlier.map(({ response: _r, utterance: _u, voice: _v, spoken: _s, talk, ...e }) => (talk ? { ...e, talk: true } : e)) : [];
   // the serious cautions of late answers to earlier questions, never folded
   const late = earlier.filter((e) => e.late && e.severe.length).map((e) => ({ taskId: e.taskId, question: e.question, severe: e.severe }));
   return freeze({ turn, earlier, late, foldable: Boolean(r) || earlier.length > 0, sources: Boolean(r) });

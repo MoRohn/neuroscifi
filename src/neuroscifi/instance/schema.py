@@ -3128,6 +3128,85 @@ _MIGRATION_38 = f"""
       {_lrefuse("a correction's statement is never rewritten and its counts never go down")}
     """
 
+# ---- version 39 (RELATIONAL: what was said in conversation and what was learned about talking with each person) -----
+# dialogue/store.py and dialogue/learn.py write these tables and nothing else does (the triggers are the forget's and
+# the voice transcript's cascade). Instants are seconds since the epoch (REAL).
+# - dialogue_turns: one exchange: what a person said, the reply, the cues read from it and how the reply was formed.
+#   `person` is 'owner' or a Pocket family's digest: nothing is ever read across persons. It expires (dialogue/config.py
+#   keep_days) and goes with its voice session.
+# - dialogue_evidence: one observation about how this person wants to be talked to: a dimension (fixed word) or a note
+#   in the person's own words (`said`). It outlives its turn's expiry (numbers and the person's instruction) and never a
+#   forget of it (store.forget_turns deletes both).
+# - dialogue_habits: what consolidation learned from the evidence, versioned: trial -> adopted -> retired. Fixed words
+#   and numbers only. One adopted row per (person, dimension, situation).
+# - dialogue_forgotten: ids of forgotten turns and evidence, payload-free, so a restore never brings them back.
+DIALOGUE_VERSION = 39
+DIALOGUE_TABLES = ("dialogue_turns", "dialogue_evidence", "dialogue_habits", "dialogue_forgotten")
+DIALOGUE_DIMENSIONS = ("warmth", "directness", "humour", "vocabulary", "formality", "length", "expressiveness",
+                       "depth", "critique", "initiative", "illustration", "formatting", "focus")   # style.DIMENSIONS
+DIALOGUE_SITUATIONS = ("any", "casual", "technical", "heavy", "exploring", "task")                 # cues.SITUATIONS
+_DPERSON = f"{_txt('person')} AND length(person) BETWEEN 1 AND 64"
+_DDIM = f"dimension IN ({', '.join(repr(d) for d in DIALOGUE_DIMENSIONS)}"
+_DSIT = f"situation IN ({', '.join(repr(d) for d in DIALOGUE_SITUATIONS)})"
+_MIGRATION_39 = f"""
+    CREATE TABLE IF NOT EXISTS dialogue_turns(
+      id TEXT PRIMARY KEY CHECK({_id4("id", "dt_")}),
+      person TEXT NOT NULL CHECK({_DPERSON}),
+      thread TEXT NOT NULL CHECK({_id4("thread", "dh_")}),
+      surface TEXT NOT NULL CHECK({_txt("surface")} AND length(surface) BETWEEN 1 AND 32),
+      voice_session TEXT CHECK(voice_session IS NULL OR ({_txt("voice_session")} AND length(voice_session) <= 64)),
+      request TEXT CHECK(request IS NULL OR ({_txt("request")} AND length(request) <= 64)),
+      said TEXT NOT NULL CHECK({_txt("said")} AND length(said) BETWEEN 1 AND 8000),
+      reply TEXT NOT NULL CHECK({_txt("reply")} AND length(reply) <= 20000),
+      situation TEXT NOT NULL CHECK({_DSIT}),
+      look_up TEXT CHECK(look_up IS NULL OR ({_txt("look_up")} AND length(look_up) <= 2000)),
+      detail TEXT NOT NULL DEFAULT '{{}}' CHECK(json_valid(detail) AND json_type(detail) = 'object'),
+      examined INTEGER NOT NULL DEFAULT 0 CHECK(examined IN (0, 1)),
+      at REAL NOT NULL CHECK({_instant("at")}));
+    CREATE INDEX IF NOT EXISTS dialogue_turns_person ON dialogue_turns(person, at);
+    CREATE INDEX IF NOT EXISTS dialogue_turns_thread ON dialogue_turns(thread, at);
+    CREATE UNIQUE INDEX IF NOT EXISTS dialogue_turns_request ON dialogue_turns(person, request)
+      WHERE request IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS dialogue_evidence(
+      id TEXT PRIMARY KEY CHECK({_id4("id", "de_")}),
+      person TEXT NOT NULL CHECK({_DPERSON}),
+      turn_id TEXT REFERENCES dialogue_turns(id) ON DELETE SET NULL,
+      thread TEXT CHECK(thread IS NULL OR ({_id4("thread", "dh_")})),
+      dimension TEXT NOT NULL CHECK({_DDIM}, 'note')),
+      direction INTEGER NOT NULL CHECK(direction IN (-1, 0, 1)),
+      scope TEXT NOT NULL CHECK(scope IN ('thread', 'situation', 'always')),
+      situation TEXT NOT NULL CHECK({_DSIT}),
+      source TEXT NOT NULL CHECK(source IN ('said', 'feedback', 'manner', 'set')),
+      weight REAL NOT NULL CHECK(typeof(weight) = 'real' AND weight > 0 AND weight <= 4),
+      said TEXT CHECK(said IS NULL OR ({_txt("said")} AND length(said) BETWEEN 1 AND 300)),
+      state TEXT NOT NULL DEFAULT 'active' CHECK(state IN ('active', 'withdrawn')),
+      at REAL NOT NULL CHECK({_instant("at")}),
+      CHECK((dimension = 'note') = (direction = 0)),
+      CHECK(dimension != 'note' OR said IS NOT NULL),
+      CHECK(scope != 'thread' OR thread IS NOT NULL));
+    CREATE INDEX IF NOT EXISTS dialogue_evidence_person ON dialogue_evidence(person, dimension, at);
+    CREATE INDEX IF NOT EXISTS dialogue_evidence_turn ON dialogue_evidence(turn_id);
+    CREATE TABLE IF NOT EXISTS dialogue_habits(
+      id TEXT PRIMARY KEY CHECK({_id4("id", "db_")}),
+      person TEXT NOT NULL CHECK({_DPERSON}),
+      dimension TEXT NOT NULL CHECK({_DDIM})),
+      situation TEXT NOT NULL CHECK({_DSIT}),
+      direction INTEGER NOT NULL CHECK(direction IN (-1, 1)),
+      state TEXT NOT NULL CHECK(state IN ('trial', 'adopted', 'retired')),
+      basis TEXT NOT NULL CHECK(json_valid(basis) AND json_type(basis) = 'object'),
+      reason TEXT NOT NULL DEFAULT '' CHECK({_txt("reason")} AND reason NOT GLOB '*[^a-z_]*' AND length(reason) <= 40),
+      created_at REAL NOT NULL CHECK({_instant("created_at")}),
+      changed_at REAL NOT NULL CHECK({_instant("changed_at")}));
+    CREATE UNIQUE INDEX IF NOT EXISTS dialogue_habits_one_adopted ON dialogue_habits(person, dimension, situation)
+      WHERE state = 'adopted';
+    CREATE TABLE IF NOT EXISTS dialogue_forgotten(
+      id TEXT PRIMARY KEY CHECK({_txt("id")} AND length(id) BETWEEN 1 AND 64),
+      at REAL NOT NULL CHECK({_instant("at")}));
+    CREATE TRIGGER IF NOT EXISTS dialogue_turns_voice_gone AFTER DELETE ON voice_sessions
+      BEGIN DELETE FROM dialogue_evidence WHERE turn_id IN (SELECT id FROM dialogue_turns WHERE voice_session = OLD.id);
+            DELETE FROM dialogue_turns WHERE voice_session = OLD.id; END
+    """
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -4206,6 +4285,8 @@ MIGRATIONS = [
     _MIGRATION_37,
     # ---- version 38 (PREDICTIVE core: foresight's decisions, references, associations, versions, corrections) -----
     _MIGRATION_38,
+    # ---- version 39 (RELATIONAL: conversation, and what was learned about talking with each person) ------------------
+    _MIGRATION_39,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

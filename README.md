@@ -37,7 +37,8 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 - **It lives here.** Everything runs on your machine: its services listen on loopback only, and Pocket's bridge on your own network. What goes out is privacy-screened searches, page fetches, empty push notifications, and what you allow it to do in places you grant.
 - **Evidence before eloquence.** Research is read from sources, checked against independent ones and kept as dated, cited claims. A local model may write the answer; a deterministic guard checks every sentence's citations, numbers and claim states before you see it.
 - **It acts only where you allow it.** The artificial nervous system acts in places you grant (a folder, a site, a service, an Android app), up to a level of risk you set, and calls a task *checked* only when the result has been read back through an independent channel.
-- **Nothing is learned without your yes.** Knowledge, skills and changes to itself are proposed; you adopt them. Learning mechanisms that would change how it decides stay off until they show a gain.
+- **You can just talk.** Say something about your day, an idea or a piece of work, and it answers in conversation; ask about the world, and it researches with sources. It learns how you like to be talked to, not to agree with you. [Talking with it](docs/guide/CONVERSATION.md)
+- **No knowledge, skill or change to itself without your yes.** They are proposed; you adopt them. The one thing it picks up by itself is how you like to be talked to: *How we talk* shows what and why, and you can refuse it, switch it off or start over. Learning mechanisms that would change how it decides stay off until they show a gain.
 - **It shows you what it is doing.** The Presence entity, its figure on every screen, moves only for what your Neuro agent is really doing: never an invented mood.
 
 ## See it
@@ -48,6 +49,14 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
   <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
 </picture>
 <br><sub><b>The entity, alive.</b> One body that flows, parts and gathers with what your Neuro agent is doing, drawn by the production renderer; here a test harness sets the state. <a href="docs/presence/MORPHOGENESIS.md">How it works</a>. The figures on the <a href="https://morohn.github.io/neuroscifi/">website</a> are the same body.</sub>
+</p>
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-talk-dark.webp">
+  <img src="docs/assets/screenshots/console-talk-light.webp" width="100%" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+</picture>
+<br><sub><b>Conversation.</b> A remark gets a reply, not a web search, and the reply says that nothing was looked up. Here a stand-in model answers. <a href="docs/guide/CONVERSATION.md">Talking with your Neuro agent</a>.</sub>
 </p>
 
 <table>
@@ -101,7 +110,7 @@ Each row is one dimension of the same individual, checked against the code; the 
 | **The nervous system** | When allowed | Thought reaching the world: it perceives a place you granted, plans, acts, observes and verifies, with a recovery ladder when a step fails, one check on every action and one command that stops them all. [Acting in places you allow](docs/guide/ACTING.md) |
 | **Perception and interaction** | When allowed | Folders and six closed command families in a sandbox, a headless browser of its own, MCP servers and HTTP services, Android apps; a local vision model for web and phone screens (in the standard install, started only when a step needs it); speech in and out (on in the standard install); files read in a guarded process and results made in the form that fits. |
 | **Procedural intelligence** | When allowed | Several verified episodes of a task become a skill, tried in trials and promoted by you; a promoted skill runs without a model call. |
-| **The entity and its devices** | On | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push; your own phones can follow your console's work, read only), and voice; signed research nodes that can hand work off. |
+| **The entity and its devices** | On | One Presence entity and one ask box on the console, Pocket on phones and tablets (families that share questions, an offline outbox, push; your own phones can follow your console's work, read only), and voice; signed research nodes that can hand work off. **Conversation:** with the local answer model, what is not a question about the world is answered in conversation, marked as not looked up; a disputed point is weighed apart from who disputes it; it learns each person's preferred manner from what they say and from what recurs, never from how long they stay. [Guide](docs/guide/CONVERSATION.md) · [Design and what was measured](docs/dialogue/README.md) |
 | **Trust and observability** | On | An evidence guard on every answer, decision and action traces, provenance on what it keeps, a token ledger without prompt text, `nsf doctor`, loopback services and sandboxed units. Any type of question it asks before going ahead can be skipped from then on, by you only, and the record says so. [Privacy and trust](docs/guide/PRIVACY.md) · [Approvals](docs/guide/APPROVALS.md) |
 | **Learning that has to prove itself** | Experimental | [Sleep](docs/guide/SLEEP.md) in a night window you choose, a recursive learning cycle that diagnoses its own failures, and the [Metaplastic Cognitive System](docs/mcs/README.md) that would tune how much each reading moves a belief: built and kept off. Sleep and the learning cycle were measured against criteria set beforehand; MCS's registered look has not been run. None has shown a gain yet. [Foresight](docs/guide/FORESIGHT.md) records what your Neuro agent expected at each decision and can learn from the outcomes which check to make first and when to pause before repeating an update: built and kept off, adopted only by you, measured on a stand-in model only ([status](docs/foresight/STATUS.md)). |
 | **Distributed embodiment** | Groundwork | A signed device mesh that delegates single operations and syncs skills down to devices runs today within one machine; desktop applications (accessibility tree, keyboard) are recorded-tree groundwork. |
@@ -163,7 +172,7 @@ The standard install holds about 54 GiB of memory (the installer looks for 62 Gi
        alt="NeuroSciFi architecture, drawn over a faint NeuroSciFi brain icon. On the left, the clients where you ask: Pocket, every screen with the Presence entity and one ask box, the console, nsf and MCP, voice, and your files. In the middle, one host, your machine: the parts that receive each question, research on its own (on) and Sleep (off), one orchestrator, Web Cortex, the inference gateway and evidence guard, knowledge evolution, the individual with the resource scheduler and MCS beside it, Files in, results out, and the services that listen on loopback only. On the right, the external services, which receive only screened queries, page fetches and empty pushes">
 </picture>
 
-Every question, typed, spoken or from a phone, reaches **one orchestrator** with one privacy screen and one set of budgets. **Web Cortex** finds and reads sources and tests each claim against independent ones; only verified evidence reaches the **inference gateway**, where the local model writes and the **evidence guard** checks every sentence. What becomes knowledge waits for your yes, and everything lives in **the individual**, one file on your machine. Beside it sit the resource scheduler, the nervous system under your grants, and Sleep, MCS and foresight, all off until you turn them on.
+Conversation is answered by the local model and marked as not looked up. Every question about the world, typed, spoken or from a phone, reaches **one orchestrator** with one privacy screen and one set of budgets. **Web Cortex** finds and reads sources and tests each claim against independent ones; only verified evidence reaches the **inference gateway**, where the local model writes and the **evidence guard** checks every sentence. What becomes knowledge waits for your yes, and everything lives in **the individual**, one file on your machine. Beside it sit the resource scheduler, the nervous system under your grants, and Sleep, MCS and foresight, all off until you turn them on.
 
 The numbered walk through the picture: [Architecture, step by step](docs/guide/ARCHITECTURE_TOUR.md). Full design: [System architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and [Architectural decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md).
 
@@ -171,7 +180,7 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,380 tests** collected on 2026-12-15 (with the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
+| Quality gate (`bash scripts/check.sh`) | **20,772 tests** collected on 2026-12-15 (with conversation, the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
 | Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |

@@ -6,6 +6,14 @@ mistake.
 
 ## Unreleased
 
+- **You can talk with your Neuro agent.** Until now every message became a research task. Now what is not a question
+  about the world is answered in conversation, on the console, on Pocket, by voice and with `nsf talk`, and marked
+  "Conversation; nothing was looked up". Facts, and questions where a wrong answer could hurt someone, are still
+  researched. It learns how each person likes to be talked to, never to agree with them: a disputed point is weighed
+  apart, without the person or their manner in sight. *How we talk* shows what was learned and why, and lets you refuse,
+  choose, start over or forget. On where a local answer model is set up; `nsf talk --off` brings the old behaviour back.
+  No person has judged it yet. ([Guide](docs/guide/CONVERSATION.md), [design and results](docs/dialogue/README.md),
+  ADR-150)
 - **One conversation bubble, and answers folded by default** (owner's words of 2026-12-15). On the console and on
   Pocket, one bubble under the entity holds your words and your Neuro agent's short reply. In voice mode your words
   appear while you speak and the reply appears sentence by sentence as it is spoken. Every serious caution stays in

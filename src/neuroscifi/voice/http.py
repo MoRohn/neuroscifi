@@ -275,7 +275,9 @@ def pocket_principal(server, token):
     p = Principal(name=f"pocket:{tag}", owner=False, research=pocket.research_on(server), origin="pocket-voice",
                   family=digest, admit=lambda submit: server.store.admit(family, submit),
                   label=f"Pocket device ({tag})", device_prefix=f"pocket:{tag}:",
-                  device_fixed=f"pocket:{tag}:{device}", node_device=node_device)
+                  device_fixed=f"pocket:{tag}:{device}", node_device=node_device,
+                  person=pocket.talk_person(digest, server.store.is_own(family)),
+                  converse=lambda talk: server.store.converse(family, talk))
     return p
 
 

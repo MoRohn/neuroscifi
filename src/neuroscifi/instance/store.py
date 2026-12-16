@@ -887,8 +887,9 @@ _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
 # approval (NERVOUS S2b), then 34 for what a finished task used and produced and 35 for the rebuilt knowledge and
 # hypothesis tables (V1 K1, K6), then 36 for the project columns and the surfaces table (V1 K3, K4), then 37 for the
 # owner's standing choices about approvals, then 38 for foresight's decision records, associations, versions and
-# corrections (PREDICTIVE). A file going from 33 to 38 gets one copy, an older file one in all.
-SAFETY_COPY_LAST = 38
+# corrections (PREDICTIVE), then 39 for conversation (RELATIONAL). A file going from 33 to 39 gets one copy, an older
+# file one in all.
+SAFETY_COPY_LAST = 39
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -948,10 +949,10 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 38 (MCS's to 26, Sleep's 27, the
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 39 (MCS's to 26, Sleep's 27, the
     learning record's 28, then the nervous grants' 29, episodes' 30, skills' 31, devices' 32 and their names' 33, then
     V1's task premises 34, rebuilt knowledge ids 35, projects 36 and the standing choices about approvals 37, then
-    foresight's 38)
+    foresight's 38 and conversation's 39)
     runs on an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take
     a file at 22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes

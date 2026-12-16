@@ -629,6 +629,12 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             "sleep_reserve": cfg.sleep_reserve} | ({"project": project} if project is not None else {})  # V1 K3     # R1-C: read with the rest, so submit asks nothing more at 0
 
 
+def asks_for_action(db, objective, now, *, origin) -> bool:
+    """Whether the owner's `objective` is an action this origin may ask for, by the rules alone: what conversation leaves
+    to submit (console/server.py _talked), because only this module reaches the nervous package."""
+    return _acts_without_web(db, objective, now, origin, None, mode=None, nervous_offer=True)
+
+
 def _acts_without_web(db, objective, now, origin, family, *, mode, nervous_offer) -> bool:
     """Whether a submission goes on while web access is off (owner decision D-N7, 2026-12-10: actions do not need web
     research on): nervous.intake.offer gives places for this origin and family (a live grant; the nervous settings

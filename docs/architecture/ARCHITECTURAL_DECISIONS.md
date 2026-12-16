@@ -11057,6 +11057,44 @@ What this means:
 
 `presence.mjs`: do not set `player.living`; the drawn scenes show as before. The endpoint and `evidence` can stay unread.
 
+# ADR-150 Conversation is its own path, learned manner never reaches judgement. R (migration 39: H)
+
+## Context
+
+The owner's directive (2026-12-15) asks for an intelligence that learns how to communicate with each person "without
+becoming an imitation of you, a servant to your opinions, or a performance of artificial affection". The code had no
+path for conversation: each message became a research task, and the one answer writer restates evidence.
+
+## Decision
+
+1. **One entry, `dialogue.turn.answer`, in front of research** on every surface. It answers or returns nothing, and then
+   the earlier path runs unchanged. Actions, commands, approvals and explicit research never pass through it.
+2. **Facts stay with research.** Conversation answers from the model and says so on every reply. Questions that could
+   hurt someone are always researched.
+3. **What is true is settled by a separate call** that sees no name, no learned manner and, on a bare doubt, no doubt.
+4. **What is learned is manner only**: thirteen dimensions, per person, with provenance; instructions over habits; a
+   habit needs three conversations and agreement held out; engagement is never a signal.
+5. **No training of weights.** Rows that can be read, refused, reset and forgotten.
+6. **On by default** where a local answer model is set up.
+
+## Consequences
+
+A talked exchange costs a short reading and a reply, sometimes a judgement or three more drafts, so it can be slower than
+one call to the model ([measured](../dialogue/README.md#what-was-measured)). The quality of the talk is bounded by the
+local model. What people say is now stored, so every forget, archive and restore rule had to cover four more tables.
+
+## Alternatives rejected
+
+- **A warmer prompt on the report writer**: it would still research "long day today" and learn nothing.
+- **A rewrite pass over a poor reply**: the local model embroidered what the person had told it. Fresh drafts do not.
+- **Stronger instructions against conceding**: they did not hold against learned warmth and pressure.
+- **Preference optimisation or adapters**: not reversible per person, and nothing measured calls for them.
+- **An engagement or sentiment score as reward**: excluded by the directive.
+
+## Rollback
+
+`nsf talk --off`, or the switch in *How we talk*: every surface answers as before. The tables can stay.
+
 # ADR-149 One conversation bubble under the entity, and every answer folded by default. R
 
 Status: accepted, 2026-12-15 (branch `transcript-bubble`), on the owner's words of that date: "minimal in the

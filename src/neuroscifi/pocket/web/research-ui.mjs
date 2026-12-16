@@ -8,6 +8,7 @@ import {liveRows} from "./field-model.mjs";
 import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
 import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
+import { TEXT } from "./presence/ask-state.mjs"; import { mountTalkCard } from "./presence/talk-card.mjs";
 import { agentText } from "./presence/agent.mjs"; import { drawAnswer, drawCalculation } from "./presence/answer-frame.mjs"; import { passageLink } from "./presence/answer-model.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
@@ -46,6 +47,11 @@ const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:pre
   // the focus task cleared (the pairing ended): no page part in the details
   cleared:()=>{pocketAsk.ask.setDetails(null);},
   openVoice:()=>document.dispatchEvent(new CustomEvent("pocketgo",{detail:"voice"})),
+  // a conversation reply's "Forget this" (RELATIONAL): the exchange forgotten on your machine, after a confirmation
+  forgetTalk:async turn=>{
+    if(!confirm(TEXT.talk.forgetTitle+" "+TEXT.talk.forgetText))return false;
+    try{await call("talk_change",{forget:turn});return true;}catch(e){fail(e);return false;}
+  },
   // the bubble's "Full report", a disclosure's link and an earlier turn's Open: the card, on Research
   openReport:id=>window.pocketOpenReport(id),
   // a spoken reply's research task, read when its reply plays (ask-pocket.mjs spokenAbout)
@@ -54,6 +60,9 @@ const pocketAsk=mountPocketAsk($("researchask"),{submit:submitQuestion,check:pre
     return call("research_get",{id}).then(t=>{if(g!==generation)throw new Error("pairing changed");return t;});},
   // the card open on Research, if any (the bubble leaves the report room while it is read)
   reading:()=>current&&!$("researchview").hidden?current.id:null});
+const talkCard=mountTalkCard($("talkbody"),$("talkmsg"),{read:()=>call("talk_state",{}),send:body=>call("talk_change",body),
+  confirm:(title,text)=>confirm(title+" "+text),onForgotten:()=>pocketAsk.ask.forgetAll()});
+$("talkcard").addEventListener("toggle",()=>{if($("talkcard").open)talkCard.load();});
 window.pocketAsk=pocketAsk;   // presence/pocket-boot.mjs: the dock's place and the room on each change of page
 window.pocketOpenReport=id=>{document.dispatchEvent(new CustomEvent("pocketgo",{detail:"research"}));openTask(id);};   // a voice answer's report (V1 P-d)
 function say(t){
@@ -163,6 +172,7 @@ function layout(){
   $("researchnotify").hidden=$("researchnotifyhelp").hidden=!research||!notifiable();
   if(!research)$("pushbox").hidden=$("pushhint").hidden=true;   // the push box too, also after a refusal (fail())
   $("researchsavedbox").hidden=!saved;$("researchnode").hidden=!(research&&paired);
+  $("talkcard").hidden=!(research&&paired);   // How we talk (RELATIONAL): read when the person opens it
   $("researchhelp").textContent=research?agentText("{Agent} researches the public web and reports with sources. Pocket only sends the question."):
     sharing?"Pair with your machine to summarize the shared link. Nothing is sent before you send it yourself.":
     "Saved findings on this device. Pair with your machine to ask new questions.";
@@ -1054,6 +1064,8 @@ async function submitQuestion(data){
   const g=generation, item=outbox.entry(data,window.pocketSpark?.());
   try{
     const reply=await call("research_submit",outbox.request(item)), id=reply?.id;
+    // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
+    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,read_only:reply.read_only===true,asked:data.objective};
     // a typed "pick up where we stopped": the resolver's answer, nothing queued (V1 P-b)
     if(typeof id!=="string"&&CONTINUITY.includes(reply?.kind)){
       if(reply.kind==="what_changed"||reply.card)setTimeout(()=>pocketAsk.continuity(reply));
