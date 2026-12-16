@@ -112,7 +112,7 @@ def test_model_answer_label_flag_and_verdict_fields(research, model, new_page):
     answer = report.locator("#modelAnswer li")
     expect(answer).to_have_count(1)
     expect(answer.first.locator("p.generated")).to_contain_text("4.2.0")
-    claim = next(c for c in evidence_of(model.requests[0])["claims"] if c["state"] in ("corroborated", "supported"))
+    claim = next(c for c in evidence_of(writing(model)[0])["claims"] if c["state"] in ("corroborated", "supported"))
     # the model writes no source ids: the sentence cites every source carrying its claim (reasoning.compose)
     expect(answer.first.locator(".answermeta a.cite")).to_have_count(len(claim["sources"]))
     expect(answer.first).to_contain_text("self-check flagged: overstated (not confirmed by the checks)")
