@@ -367,9 +367,12 @@ def test_the_confirmation_and_the_thread_keep_their_own_lines(research, new_page
         page.wait_for_timeout(1000)
         expect(line).to_have_text(SENTENCE)
         expect(line).to_be_visible()
-        expect(foot).to_be_visible()
         expect(foot).not_to_contain_text("Web access is on")
-        assert foot.inner_text().strip(), "the thread's line went empty"
+        # in view while the task runs; once it has completed, the bubble holds the outcome and the line is folded away
+        # (ask.mjs finishedHere()): on a slow runner the pages are read before web access is turned off
+        seen = foot.evaluate("f => ({hidden: f.hidden, words: f.innerText.trim(), "
+                             "held: f.closest('form, #askForm').querySelector('.ask-status[data-held]') !== null})")
+        assert seen["words"] and (not seen["hidden"] or seen["held"]), f"the thread's line went: {seen}"
     print("S3a with S1, the thread's line 8 s after:", foot.inner_text())
     assert page.evaluate("window.saidBy") == ["taskStatusMsg"]
     assert page.problems == [], page.problems
