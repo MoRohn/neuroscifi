@@ -48,6 +48,7 @@ const d = (skin) => skin.loops.map(({ pts }) => `M${pts.map((p) => `${p[0].toFix
 const area = (skin) => Math.abs(skin.loops.reduce((s, l) => s + l.area, 0));
 async function play(M, talk, seed, opts) {
   const engine = new M.MotionEngine(), whole = async () => null, L = new M.Living(engine, { name: `neuro${seed}`, ask: whole, meaning: ask, ...opts }), frames = [], areas = []; let now = 0, last = null, jump = 0, asked = 0;
+  if (L.talk) L.talk.clock = () => now * 1000;
   const feel = (activity, o = {}) => L.feel({ activity, concept: activity, priority: 'communication', intensity: 0.4, condition: [], others: [], taskId: null, label: null, ...o });
   const run = async (s) => { for (let i = 0; i < Math.round(s * 60); i++) { L.frame(STEP); now += STEP; if (i % 6 === 0) { await new Promise((r) => setImmediate(r)); while (pipe && asked !== Object.keys(replies).length) { asked = Object.keys(replies).length; await new Promise((r) => setTimeout(r, 350)); } const g = fill(engine.skin); if (last) jump = Math.max(jump, apart(g, last)); last = g; areas.push(area(engine.skin)); } } };
   const mark = (who, text) => frames.push({ who, text, d: d(engine.skin), face: [...engine.skin.face], fill: fill(engine.skin), says: L.talk?.form.says?.() ?? null, ideas: L.talk?.ctx.present.map((i) => i.key) ?? [] });

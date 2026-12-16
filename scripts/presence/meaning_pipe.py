@@ -25,7 +25,7 @@ def composed(text, chat, embed):
 
 def main():
     chat, embed = gateway("chat"), gateway("embed")
-    for line in sys.stdin:
+    for n, line in enumerate(sys.stdin):
         body = json.loads(line)
         if "question" in body:       # the older composition of the whole body, as for a task with these words
             reply = composed(body["question"], chat, embed)
@@ -34,7 +34,7 @@ def main():
             reply = {"status": "refused", "reason": wrong} if wrong else meaning.readings(None, None, body["texts"], gateway=embed)
         else:
             wrong = expression.wrong_exchange(body["text"], body["ideas"])
-            reply = {"status": "refused", "reason": wrong} if wrong else expression.relate(None, None, body["text"], body["ideas"], who=line, gateway=chat, asleep=lambda g: False)
+            reply = {"status": "refused", "reason": wrong} if wrong else expression.relate(None, None, body["text"], body["ideas"], who=str(n), gateway=chat, asleep=lambda g: False)
         print(json.dumps(reply), flush=True)
 
 

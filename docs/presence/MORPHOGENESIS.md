@@ -8,6 +8,8 @@ simulated all the time, and what your Neuro agent is doing changes how that matt
 Nothing here feels or is conscious, and nothing on the screen says so. It shows activity that was measured, or read
 off the kind of work that is running, and the panel says which.
 
+Since 2026-12-16 its form also follows what is being talked about: [SEMANTIC_FORM.md](SEMANTIC_FORM.md).
+
 ## What was rigid before
 
 | Cause (in the code of 7f3d4163) | What one saw |

@@ -11152,3 +11152,43 @@ words in the bubble as they are heard.
 
 `console.js` `section()` and `research-ui.mjs` `fold()`: append the content without the disclosure. `research-ui.mjs`
 submit: call `openTask(id)` again after a Send. The adapters' `answer()` calls can stay unread.
+
+# ADR-151 The form of the entity follows the conversation. R
+
+Date: 2026-12-16. Extends ADR-148 (the living body); its words come from the bubble of ADR-149. The design is
+[SEMANTIC_FORM.md](../presence/SEMANTIC_FORM.md).
+
+## Context
+
+The living body moved well and said little. A whole question became one reading and one to four forces on the whole
+body. It did not know which idea stands how to which, what was said before, that somebody had changed their mind, or
+what your Neuro agent itself was saying; a conversation without a task was not expressed at all.
+
+## Decision
+
+1. **Both sides' words, clause by clause, go into a short-lived context** in the page: at most 12 ideas and 16 relations
+   of eight kinds, which fade, are revised and are released. Nothing of it is stored.
+2. **The context arranges the body; it does not move it.** The form gives ideas parts of the 16 cells and says where
+   they would go. Springs, flow, rhythm and reflexes are unchanged, and with no talk the body is the earlier one, number
+   for number.
+3. **Rules read first, models refine.** Word rules answer at once. The embedding model measures clauses, and the answer
+   model names relations in a closed grammar after the reply. Neither is waited for, and both run on this machine only.
+4. **A draft is read in the page and never sent.** A paired phone is told a result or "unavailable", not why.
+5. **No faces.** In an opened body the eyes are never above the hole.
+
+## Consequences
+
+One more route on each app (`POST /api/presence/meaning`) and five more modules in every page. The word rules are
+English; in other languages the form follows the models alone, or the body stays as it was. Wrong readings show as a
+wrong arrangement, so the panel names relations and never claims understanding.
+
+## Alternatives rejected
+
+- **A larger composition by the answer model for every clause**: it slows the answer it runs beside.
+- **One shape for each relation**: a dictionary of signs; the same meaning would always look the same.
+- **Keeping the context across reloads**: it would store what was said.
+
+## Rollback
+
+`new Living(engine, { without: ['meaning'] })` in `presence.mjs` gives the earlier body; the route can stay unused.
+

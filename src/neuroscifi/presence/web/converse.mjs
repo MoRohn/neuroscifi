@@ -17,14 +17,14 @@ const words = (t) => t.split(/\s+/).length;
 
 export class Converse {
   // ask({ texts } | { text, ideas }) -> promise of the server's reply, or null; may(): whether anybody sees the figure
-  constructor({ name = 'neuro', ask = null, may = () => true } = {}) {
-    Object.assign(this, { name, ask, may });
+  constructor({ name = 'neuro', ask = null, may = () => true, clock = Date.now } = {}) {
+    Object.assign(this, { name, ask, may, clock });
     this.ctx = new Context(); this.form = new Form(name); this.clear();
   }
   // Everything said is forgotten here; the form lets go at its own pace.
   clear() {
     this.ctx.clear(); this.form.clear(); this.queue = []; this.before = null; this.loose = null; this.reply = null; this.said = '';
-    this.found = null; this.sent = null; this.t = 0; this.next = 0; this.aimed = 0; this.ticket = (this.ticket ?? 0) + 1; this.active = -99; this.taken = 0; this.shape = null;
+    this.found = null; this.sent = null; this.lag = 0; this.t = 0; this.next = 0; this.aimed = 0; this.ticket = (this.ticket ?? 0) + 1; this.active = -99; this.taken = 0; this.shape = null;
   }
   get recent() { return this.t - this.active < 7; }      // something was said a moment ago
 
@@ -33,7 +33,7 @@ export class Converse {
       case 'draft': this.tentative('draft', settledPart(e.text), 0.4); break;
       case 'said': if (e.final) this.told(e); else this.tentative(e.turn, settledPart(e.text), 0.5); break;
       case 'reply': this.answered(e); break;
-      case 'unsaid': this.back(); this.queue = this.queue.filter((q) => q.turn !== e.turn); if (this.sent?.turn === e.turn) { this.ctx.restore(this.sent.saved); this.sent = null; } break;
+      case 'unsaid': this.back(); this.queue = this.queue.filter((q) => q.turn !== e.turn); if (this.sent?.turn === e.turn) { this.ctx.restore(this.sent.saved); this.ctx.tick(this.sent.lag); this.sent = null; } break;
       case 'forget': this.clear(); break;
       default:
     }
@@ -42,22 +42,24 @@ export class Converse {
   tentative(id, text, sure) {
     if (this.loose?.id === id && this.loose.text === text) return;
     if (!text && !this.before) return;
-    if (!this.before) this.before = this.ctx.save(); else this.ctx.restore(this.before);
+    if (!this.before) { this.before = this.ctx.save(); this.lag = 0; } else this.base();
     this.loose = { id, text, sure };
     if (!text.trim()) { this.before = this.loose = null; return; }
     for (const c of read(text).slice(-6)) this.ctx.take(c, { who: 'you', sure });
     this.active = this.t;
   }
+  // The context as it is without the words still being written: as old by now as it would be had nobody written.
+  base() { this.ctx.restore(this.before); if (this.lag > 0) { this.ctx.tick(this.lag); this.before = this.ctx.save(); } this.lag = 0; }
   // What is settled while somebody is still writing goes under their words, not over them: taken back, the words leave it.
   commit(fn) {
     const l = this.loose; if (!this.before) { fn(); return; }
-    this.ctx.restore(this.before); fn(); this.before = this.ctx.save(); this.loose = null; const at = this.active; this.tentative(l.id, l.text, l.sure); this.active = at;
+    this.base(); fn(); this.before = this.ctx.save(); this.loose = null; const at = this.active; this.tentative(l.id, l.text, l.sure); this.active = at;
   }
-  back() { if (this.before) this.ctx.restore(this.before); this.before = this.loose = null; }
+  back() { if (this.before) this.base(); this.before = this.loose = null; }
   // The person's words, sent or final: an unfinished reply stops being told here, as it stopped being heard.
   told({ turn, text }) {
     this.back();
-    this.ticket++; this.found = null; this.sent = { turn, saved: this.ctx.save() };      // what the model still says of the turn before is too late
+    this.ticket++; this.found = null; this.sent = { turn, saved: this.ctx.save(), lag: 0 };      // what the model still says of the turn before is too late
     this.queue = []; this.next = this.t; this.reply = null; this.said = text;
     this.enqueue(read(text), 'you', turn, (c) => clamp(words(c.text) / 9, 0.45, PACE.you));
   }
@@ -103,7 +105,10 @@ export class Converse {
   tick(dt, nerve = null, { mute = false } = {}) {
     this.t += dt;
     // a page nobody saw drew nothing, and its talk is older by that time all the same
-    const now = Date.now(), away = (now - (this.wall ?? now)) / 1000; this.wall = now; if (away > 2) { this.ctx.tick(away); if (away > PACE.whole) this.queue = []; }
+    const now = this.clock(), away = (now - (this.wall ?? now)) / 1000, gone = away > 2 ? away : 0; this.wall = now;
+    if (this.before) this.lag += dt + gone; if (this.sent) this.sent.lag += dt + gone;
+    // what was still to be told has been said meanwhile
+    if (gone) { for (const q of this.queue.splice(0)) this.commit(() => this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null })); this.next = this.t; this.ctx.tick(gone); }
     while (this.queue.length && this.queue[0].at <= this.t && (this.queue[0].reading !== undefined || this.t > this.queue[0].at + PACE.late)) {
       const q = this.queue.shift(); this.commit(() => { this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null });
         if (q.end && q.who === 'neuro' && !this.queue.length) this.ctx.settle(0.45); });      // it has been said

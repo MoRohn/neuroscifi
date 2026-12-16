@@ -6,6 +6,12 @@ mistake.
 
 ## Unreleased
 
+- **The entity's shape follows what you talk about.** How it moves is unchanged. What you say and what your Neuro agent
+  answers now arrange the body: ideas become parts of it, and how they stand to each other (one inside another, opposed,
+  joined, one leading to another) decides how those parts lie. A correction regroups them, a new subject lets the old one
+  go, and after a silence nothing of the talk is left. Words are read in the page and by models on your machine; nothing
+  is stored, and a draft is never sent. The panel has a new line, *Shape*. No person has judged it yet.
+  ([Design and results](docs/presence/SEMANTIC_FORM.md), ADR-151)
 - **You can talk with your Neuro agent.** Until now every message became a research task. Now what is not a question
   about the world is answered in conversation, on the console, on Pocket, by voice and with `nsf talk`, and marked
   "Conversation; nothing was looked up". Facts, and questions where a wrong answer could hurt someone, are still

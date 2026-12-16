@@ -81,7 +81,7 @@ def main():
     for i in items:
         i["reading"] = meaning.readings(None, None, [i["text"][:meaning.MAX_CHARS]], gateway=embed)
         start = time.monotonic()
-        i["relate"] = expression.relate(None, None, i["text"], [w for w in (i["a"], i["b"]) if w in i["text"].lower()], gateway=chat, asleep=lambda g: False) if i["a"] in i["text"].lower() and i["b"] in i["text"].lower() else {"status": "skipped"}
+        i["relate"] = expression.relate(None, None, i["text"], [w for w in (i["a"], i["b"]) if w in i["text"].lower()], who=i["id"], gateway=chat, asleep=lambda g: False) if i["a"] in i["text"].lower() and i["b"] in i["text"].lower() else {"status": "skipped"}
         took.append(time.monotonic() - start)
     right = sum(i["relate"].get("links", [{}])[0].get("kind") == i["kind"] for i in items)
     Path(args.out).write_text(json.dumps({"split": args.split, "model": chat.cfg.model, "embedding": embed.cfg.model, "relate_median_s": round(sorted(took)[len(took) // 2], 3),

@@ -133,7 +133,7 @@ export class Organism {
     // the arrangement of what is being talked about: it says where each cell's seat is; everything else goes on as it
     // does (the pulse, the feelers, the flow, the material), and without one nothing below differs by a number
     const F = this.form; let H = 0;
-    if (F) { F.px ??= new Float64Array(CELLS); F.py ??= new Float64Array(CELLS); for (let i = 0; i < CELLS; i++) { F.px[i] = p[2 * i] - c.x; F.py[i] = p[2 * i + 1] - c.y; } F.tick(dt); if (F.live) H = F.hold * (1 - rest) * (1 - 0.7 * clamp(nerve.hush, 0, 1)); }
+    if (F) { F.px ??= new Float64Array(CELLS); F.py ??= new Float64Array(CELLS); for (let i = 0; i < CELLS; i++) { F.px[i] = p[2 * i] - c.x; F.py[i] = p[2 * i + 1] - c.y; } try { F.tick(dt); } catch { this.form = null; } if (this.form && F.live) H = F.hold * (1 - rest) * (1 - 0.7 * clamp(nerve.hush, 0, 1)); }
     let top = 0;
     for (let i = 0; i < CELLS; i++) {
       const k = 2 * i, sAng = seat[i].a + (i === 0 ? 0.35 * drift(t * 0.03, 10, S) : this.spin), free = i > 5 ? 1 : 0.4;
