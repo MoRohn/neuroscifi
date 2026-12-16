@@ -25,6 +25,8 @@ SAYS = {"in": "{a} is inside {b}, or a part of it, or sheltered by it", "needs":
         "apart": "{a} and {b} have no bearing on each other"}
 PAIRS = {"held": [("music", "silence"), ("teacher", "classroom"), ("engine", "software"), ("hope", "fear"), ("village", "forest"),
                   ("law", "custom"), ("theory", "experiment"), ("heart", "brain"), ("market", "government"), ("dream", "memory")],
+         "third": [("painting", "frame"), ("storm", "sailor"), ("recipe", "kitchen"), ("rumour", "village"), ("pilot", "engine"),
+                   ("desert", "rain"), ("mother", "daughter"), ("rhythm", "melody"), ("prison", "school"), ("patience", "anger")],
          "fresh": [("poetry", "grammar"), ("mountain", "weather"), ("doctor", "patient"), ("rumour", "truth"), ("harbour", "ship"),
                    ("habit", "courage"), ("editor", "writer"), ("glacier", "lake"), ("library", "archive"), ("justice", "mercy")],
          "dev": [("river", "city"), ("trust", "money"), ("leader", "team"), ("winter", "garden")]}

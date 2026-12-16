@@ -3,7 +3,7 @@
 //   node scripts/ui/semantic_demo.mjs --before WEB_DIR --replies FILE --out DIR [--python PYTHON]
 // FILE holds the models' replies: with --python, missing ones are asked of scripts/presence/meaning_pipe.py and added;
 // without, the run replays. Same clock, same activity, same seeds in every arm. Writes DIR/demo.html (silent pictures
-// beside the words), DIR/demo.json (measurements) and DIR/blind.json (pictures for matching, without their words).
+// beside the words) and DIR/demo.json (measurements).
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -73,7 +73,6 @@ const table = {}; for (const [name, R] of Object.entries(runs)) table[name] = {
   'largest change in a tenth of a second': r3(Math.max(...Object.values(R).flat().map((r) => r.jump))), 'area, least and most': [Math.min(...Object.values(R).flat().map((r) => r.area[0])), Math.max(...Object.values(R).flat().map((r) => r.area[1]))].map(Math.round) };
 const ends = Object.fromEntries(Object.entries(runs.after).map(([id, l]) => [id, l.map((r) => ({ relations: r.frames.at(-1).says?.relations, ideas: r.frames.at(-1).ideas }))[0]]));
 fs.writeFileSync(path.join(OUT, 'demo.json'), JSON.stringify({ seeds: SEEDS.length, arms: table, ends }, null, 1));
-fs.writeFileSync(path.join(OUT, 'blind.json'), JSON.stringify(Object.fromEntries(Object.entries(runs).map(([a, R]) => [a, Object.fromEntries(Object.entries(R).map(([id, l]) => [id, l.map((r) => r.frames.map((f) => ({ d: f.d, face: f.face })))]))]))));
 const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), fig = (f) => `<svg viewBox="0 0 100 100" width="132" height="132"><path d="${f.d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M${f.face[0] - 3} ${f.face[1] - 3}v6M${f.face[0] + 3} ${f.face[1] - 3}v6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 fs.writeFileSync(path.join(OUT, 'demo.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><title>The same conversations, before and after</title><style>:root{color-scheme:light dark}body{font:15px/1.45 system-ui;margin:2rem auto;max-width:72rem;padding:0 1rem}table{border-collapse:collapse;margin:0 0 2.5rem}td,th{vertical-align:top;text-align:left;padding:.4rem .6rem;border-top:1px solid #8884;max-width:13rem;font-weight:400}th:first-child{width:5rem}</style><h1>The same conversations, before and after</h1><p>Every row gets the same words, activity, clock and seed. The picture shows the entity when each turn has been told.</p>${Object.keys(TALKS).map((id) => `<h2>${esc(id)}</h2><table><tr><th></th>${runs.after[id][0].frames.map((f) => `<th>${f.who ? `<b>${f.who === 'you' ? 'You' : 'Neuro'}:</b> ` : ''}${esc(f.text)}</th>`).join('')}</tr>${[['before', 'Before'], ['after', 'After'], ['off', 'After, meaning off']].map(([a, n]) => `<tr><th>${n}</th>${runs[a][id][0].frames.map((f) => `<td>${fig(f)}</td>`).join('')}</tr>`).join('')}</table>`).join('')}</html>`);
 console.log(JSON.stringify({ arms: table, ends }, null, 1));

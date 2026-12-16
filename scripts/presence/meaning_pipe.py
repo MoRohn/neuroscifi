@@ -5,22 +5,36 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 
 from semantic_fixtures import gateway
 
 from neuroscifi.presence import expression, meaning
 
 
+def composed(text, chat, embed):
+    """expression.propose for a question that is no task: the same reading, offer, prompt, grammar and parse."""
+    from neuroscifi.presence import expression as x
+    why, found, anchors = x.vectors(None, None, [text], embed)
+    reading = {"source": "meaning", **x.reading_from(found[0], anchors)} if why is None else None
+    x._cache.clear()
+    x._cache[("reading", "t", x._digest(text))] = {"status": "ok", "reading": reading}
+    made = x._compose(None, None, "t", "found", text, chat, lambda g: False, time.monotonic() + x.DEADLINE)
+    return {"reading": {"status": "ok", "reading": reading}, "expression": made}
+
+
 def main():
     chat, embed = gateway("chat"), gateway("embed")
     for line in sys.stdin:
         body = json.loads(line)
-        if "texts" in body:
+        if "question" in body:       # the older composition of the whole body, as for a task with these words
+            reply = composed(body["question"], chat, embed)
+        elif "texts" in body:
             wrong = meaning.wrong(body["texts"])
             reply = {"status": "refused", "reason": wrong} if wrong else meaning.readings(None, None, body["texts"], gateway=embed)
         else:
             wrong = expression.wrong_exchange(body["text"], body["ideas"])
-            reply = {"status": "refused", "reason": wrong} if wrong else expression.relate(None, None, body["text"], body["ideas"], gateway=chat, asleep=lambda g: False)
+            reply = {"status": "refused", "reason": wrong} if wrong else expression.relate(None, None, body["text"], body["ideas"], who=line, gateway=chat, asleep=lambda g: False)
         print(json.dumps(reply), flush=True)
 
 

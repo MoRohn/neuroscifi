@@ -166,7 +166,7 @@ export class Context {
     for (const l of this.links) l.s *= k;
     for (const [n, tau] of [['shift', 3], ['revise', 4], ['discover', 4], ['return', 5], ['settle', 14]]) c[n] = c[n] < 0.01 ? 0 : c[n] * Math.exp(-dt / tau);
     this.open *= Math.exp(-dt / 60);
-    if ((this.age = (this.age ?? 0) + dt) > 2) { this.age = 0; this.trim(); this.empty = this.ideas.size ? 0 : (this.empty ?? 0) + 2; if (this.empty > 10 && this.axes) { this.axes = this.latent = this.topic = null; this.version++; } }
+    if ((this.age = (this.age ?? 0) + dt) > 2) { this.age = 0; this.trim(); this.empty = this.ideas.size ? 0 : (this.empty ?? 0) + Math.max(2, dt); if (this.empty > 10 && this.axes) { this.axes = this.latent = this.topic = null; this.version++; } }
   }
   // The reading the rest of the expression composes from (expression.mjs compose), or null.
   reading() { return this.axes ? { source: this.source, axes: { ...this.axes }, latent: this.latent.map((v) => clamp(v, -1, 1)) } : null; }

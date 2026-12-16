@@ -456,7 +456,7 @@ def wrong_exchange(text, ideas) -> str | None:
 
 def _relation_pattern(ideas) -> str:
     """One or two of `idea relation idea`, never an idea with itself."""
-    named = [re.escape(i) for i in ideas]
+    named = list(ideas)          # letters, digits, ' ’ and -: nothing a pattern would read (IDEA)
     kinds = "|".join(w for w, _ in RELATIONS.values())
     one = "(" + "|".join(f"{a} ({kinds}) ({'|'.join(b for b in named if b != a)})" for a in named) + ")"
     return f"^{one}(, {one})?$"

@@ -8,6 +8,7 @@ import { clamp, smooth } from './morphology.mjs';
 import { read, settledPart } from './discourse.mjs';
 import { Context } from './context.mjs';
 import { Form } from './form.mjs';
+import { AXES } from './expression.mjs';
 
 export const PACE = Object.freeze({ late: 1, you: 0.8, spoken: 2.7, shown: 4.4, least: 0.9, most: 4.2, whole: 40, quiet: 1.4, aim: 0.25 });   // s; words a second for a spoken and a shown reply
 export const LIMIT = Object.freeze({ clauses: 24, queue: 48, batch: 12, bytes: 900, chars: 240, text: 600, ideas: 8 });
@@ -101,6 +102,8 @@ export class Converse {
   // dt: seconds since the last frame. `nerve`: what the server measured about the work (disagreement between sources).
   tick(dt, nerve = null, { mute = false } = {}) {
     this.t += dt;
+    // a page nobody saw drew nothing, and its talk is older by that time all the same
+    const now = Date.now(), away = (now - (this.wall ?? now)) / 1000; this.wall = now; if (away > 2) { this.ctx.tick(away); if (away > PACE.whole) this.queue = []; }
     while (this.queue.length && this.queue[0].at <= this.t && (this.queue[0].reading !== undefined || this.t > this.queue[0].at + PACE.late)) {
       const q = this.queue.shift(); this.commit(() => { this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null });
         if (q.end && q.who === 'neuro' && !this.queue.length) this.ctx.settle(0.45); });      // it has been said
@@ -118,6 +121,6 @@ export class Converse {
 // A reading as the context takes it, or null when anything in it is not what it should be.
 function sound(r, source) {
   const list = (a, n, m) => Array.isArray(a) && (n === null ? a.length > 7 && a.length <= 64 : a.length === n) && a.every((v) => Number.isFinite(v) && Math.abs(v) <= m);
-  if (!r || typeof r !== 'object' || !['meaning', 'words'].includes(source) || !r.axes || !Object.values(r.axes).every((v) => Number.isFinite(v) && v >= 0 && v <= 1) || Object.keys(r.axes).length !== 12 || !list(r.latent, 8, 1) || !list(r.sketch, null, 99)) return null;
+  if (!r || typeof r !== 'object' || !['meaning', 'words'].includes(source) || !r.axes || !AXES.every((a) => Number.isFinite(r.axes[a]) && r.axes[a] >= 0 && r.axes[a] <= 1) || !list(r.latent, 8, 1) || !list(r.sketch, null, 99)) return null;
   return { source, axes: r.axes, latent: r.latent, sketch: r.sketch };
 }

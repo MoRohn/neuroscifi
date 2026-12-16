@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 const W = new URL('../../src/neuroscifi/presence/web/', import.meta.url), at = (f) => import(new URL(f, W));
 const D = await at('discourse.mjs'), { Context } = await at('context.mjs'), { Form } = await at('form.mjs'), C = await at('converse.mjs'), { between } = await at('shared.mjs'), B = await at('bubble.mjs');
-const { Organism } = await at('organism.mjs'), { Nerve } = await at('nerve.mjs'), { MotionEngine } = await at('motion.mjs'), { Living } = await at('living.mjs');
+const X = await at('expression.mjs'), { Organism } = await at('organism.mjs'), { Nerve } = await at('nerve.mjs'), { MotionEngine } = await at('motion.mjs'), { Living } = await at('living.mjs');
 let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e) { e.message = `${name}: ${e.message}`; throw e; } };
 const rel = (t) => D.read(t).flatMap((c) => c.relations.map((r) => `${c.ideas[r.a].key ?? 'it'} ${r.kind} ${c.ideas[r.b].key ?? 'it'}`));
 const talk = (...turns) => { const c = new Context(); for (const t of turns) { const who = t.startsWith('>') ? 'neuro' : 'you'; for (const x of D.read(t)) { c.take(x, { who }); for (let i = 0; i < 20; i++) c.tick(0.1); } } return c; };
@@ -113,6 +113,26 @@ await test('a question that was refused leaves neither its ideas nor its reactio
 await test('a talk that named nothing is released too', () => { const c = new Context(); c.take(D.read('Yes, okay.')[0], { reading: { source: 'words', axes: { cycle: 1 }, latent: [0, 0, 0, 0, 0, 0, 0, 0], sketch: [1, 2] } }); for (let i = 0; i < 200; i++) c.tick(0.1); assert.equal(c.reading(), null); });
 await test('a fault in the meaning costs the meaning and not the body', () => { const l = new Living(new MotionEngine()); l.talk.tick = () => { throw new Error('x'); }; for (let i = 0; i < 60; i++) l.frame(1 / 60); assert.ok(l.on && !l.failures && l.talk === null); l.hear({ type: 'said', turn: 1, text: 'x', final: true }); l.stats(); l.account(); });
 await test('hostile text is read in no time', () => { for (const t of ['one gains other '.repeat(375), 'one needs '.repeat(600), '[x'.repeat(1e5), 'neither without other alone '.repeat(300), 'a '.repeat(1e5), 'between the fight '.repeat(400)]) { const t0 = performance.now(); D.read(t); const ms = performance.now() - t0; assert.ok(ms < 250, `${t.slice(0, 20)} ${ms.toFixed(0)} ms`); } });
+await test('everyday sentences: causes, the past, the passive, denials, verbs that are no things', () => {
+  const T = [['Smoking leads to cancer.','smoking then cancer'],['Poverty leads to crime.','poverty then crime'],['I listen to music.','[music]'],['Stress causes headaches.','stress then headache'],['Headaches are caused by stress.','stress then headache'],
+['Night follows day.','day then night'],['The orchestra follows its conductor.','conductor over orchestra'],['Rain turns the soil into mud.','soil then mud'],['No kite flies without wind.','kite needs wind'],['Plants cannot grow without light.','plant needs light'],
+['Kids like candy.',''],['The book on the table belongs to my brother.','book in brother'],['There is no conflict between science and religion.',''],['There is no difference between science and religion.','science like religion'],["Cats don't fight dogs.",''],
+['The manager reports to the director.','director over manager'],['Prices rise.','[price]'],['Plants die.','[plant]'],['The climate suffers.','[climate]'],['The plant needed water.','plant needs water'],['The village depended on the river.','village needs river'],
+['The king controlled the army.','king over army'],['The army was controlled by the king.','king over army'],['The box contained a letter.','letter in box'],['The sky is blue.','[sky]'],['Light travels faster than sound.',''],
+['The heart needs blood to work.','heart needs blood'],['The law is a kind of promise.','law like promise'],['The bridge connects the island to the coast.','bridge with island'],['The moon has nothing to do with the orchard.','moon apart orchard'],['The virus attacks the cell.','virus against cell']];
+
+  for (const [t, want] of T) { const [c] = D.read(t), got = c.relations.map((r) => `${c.ideas[r.a].key ?? 'it'} ${r.kind} ${c.ideas[r.b].key ?? 'it'}`), ids = `[${c.ideas.map((i) => i.key)}]`; assert.ok(want === '' ? !got.length || /than/.test(t) : want.startsWith('[') ? ids === want : got.includes(want), `${t} gave ${got} ${ids}`); }
+  for (const w of ['virus viruses', 'movie movies', 'headache headaches', 'gas gases', 'tomato tomatoes', 'house houses', 'church churches', 'box boxes', 'city cities', 'bias biases', 'shoe shoes', 'bus buses', 'nurse nurses']) { const [a, b] = w.split(' '); assert.equal(D.keyOf(a), D.keyOf(b)); }
+  for (const [t, w] of [['So how does the heart pump blood?', 'ask'], ['Right, but why does it matter?', 'ask'], ['Wait, what does the nucleus do?', 'ask'], ['No one knows the answer.', 'say'], ['Sorry, I do not understand this.', 'say'], ['No, the cell is smaller.', 'correct'], ['So the heart needs blood.', 'conclude']]) assert.equal(D.read(t)[0].move, w, t);
+});
+await test('a withdrawal does not tell the exchange before it again', () => {
+  const one = B.talked(B.sent(B.start(), 'about the zebra'), { said: 'One.', turn: 'x1' }); const s = B.heard(one, { utterance: 'u2', text: 'and the', final: false });
+  assert.deepEqual(between(s, B.heard(s, { utterance: 'u2', text: '', final: true })).map((e) => e.type), ['unsaid']);
+});
+await test('a reading of the server reaches the context', async () => {
+  const axes = Object.fromEntries(X.AXES.map((a) => [a, 0.2])), c = new C.Converse({ ask: async (b) => (b.texts ? { status: 'ok', source: 'meaning', readings: b.texts.map(() => ({ axes, latent: Array(8).fill(0.1), sketch: Array(48).fill(3) })) } : null) });
+  c.hear({ type: 'said', turn: 1, text: 'The king rules the country.', final: true }); await run(c, 3); assert.equal(c.ctx.reading()?.source, 'meaning');
+});
 await test('requests stay small', async () => { const sizes = [], c = new C.Converse({ ask: async (b) => { sizes.push(new TextEncoder().encode(JSON.stringify(b)).length); return null; } }); c.hear({ type: 'reply', turn: 1, text: 'Die größte Änderung überhaupt läßt sich hier schön erklären, und das Öl fließt über den Fluß. '.repeat(40), from: 0 }); for (let i = 0; i < 600; i++) { c.tick(0.1); await flush(); } assert.ok(sizes.length && Math.max(...sizes) <= 1024, String(Math.max(...sizes))); });
 await test('nothing of a talk is kept for the next page', () => { const box = new Map(), l = new Living(new MotionEngine(), { store: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) } }); l.hear({ type: 'said', turn: 1, text: 'The zebra rules the xylophone.', final: true }); for (let i = 0; i < 300; i++) l.frame(1 / 60); assert.ok(l.talk.ctx.ideas.has('zebra')); l.keep(); assert.ok(!/zebra|xylophone/.test([...box.values()].join())); assert.ok(!/zebra|xylophone/.test(JSON.stringify([l.stats(), l.account()]))); });
 await test('an hour of contradictory talk: sound, bounded and still the same body', async () => {

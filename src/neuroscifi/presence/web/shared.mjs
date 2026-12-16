@@ -24,7 +24,7 @@ export function between(before, after) {
     if (old && (old.typed || !old.you?.final) && !replyOf(old)) out.push({ type: 'unsaid', turn: old.seq });      // withdrawn, or not sent
     else if (old || (after.earlier?.length ?? 0) < (before.earlier?.length ?? 0)) out.push({ type: 'forget' });          // not the oldest making room
   }
-  if (!b) return out;
+  if (!b || (a && a.seq !== null && b.seq < a.seq)) return out;       // back at the exchange before: it has been told
   const same = a && a.seq === b.seq ? a : null;
   if (b.you?.text && (b.you.text !== same?.you?.text || b.you.final !== same?.you?.final)) out.push({ type: 'said', turn: b.seq, text: b.you.text, final: b.you.final });
   const was = replyOf(same)?.text ?? '', is = replyOf(b);

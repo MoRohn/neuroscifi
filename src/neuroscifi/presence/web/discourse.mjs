@@ -14,7 +14,7 @@ const FUNC = set(`and or but so yet nor if then because while when where why how
   has have had having can cannot could will would shall should may might must not never no yes ok okay just only also too very really quite rather even still already again once ever maybe perhaps please well
   oh hm hmm uh um let lets get gets got getting go goes going gone went come comes coming came say says said saying tell tells told think thinks thought know knows knew known mean means meant want wants wanted
   see sees saw seen look looks looking seem seems make makes made making take takes took taken give gives gave given put puts keep keeps kept use uses used using work works working happen happens happened
-  same other others neither either alone different more less least much little lot bit kind sort thing things way ways part parts side sides actually basically simply exactly always often sometimes usually now today first second next last finally later
+  same other others neither either alone different bigger smaller larger faster slower higher lower older newer younger stronger weaker longer shorter greater fewer harder easier deeper more less least much little lot bit kind sort thing things way ways part parts side sides actually basically simply exactly always often sometimes usually now today first second next last finally later
   out up down off back away together apart really own new old good bad big small long short high low great right wrong true false better worse best worst able sure possible likely own whole single main certain
   explain describe show help question answer example point idea reason fact case matter end start begin begins began beginning wait sorry thanks thank hello hi hey im ive youre dont doesnt didnt isnt arent wasnt cant wont thats whats theres heres lets id ill
   belong belongs round reverse opposite fit fits rest rests rely relies depend depends need needs require requires lead leads cause causes become becomes became turn turns grow grows follow follows hold holds contain contains include includes join joins link links linked connect connects connected fight fights oppose opposes`);
@@ -25,12 +25,18 @@ const ADVERB = /^(?!(?:fami|assemb|anoma|monopo|supp|rep|butterf|al|jel|bel|bul|
 // Verbs that are as often the name of a thing: after a determiner they are that thing ("my work", "the end" is not).
 const ALSO_NOUN = set('work works look looks use uses needs rest turn turns lead hold fight fights link links cause causes rests');
 const LEAVES = { leaves: 'leaf', lives: 'life', wolves: 'wolf', selves: 'self', halves: 'half', shelves: 'shelf', knives: 'knife', wives: 'wife', loaves: 'loaf', people: 'person', children: 'child', men: 'man', women: 'woman' };
+const SINGULAR = new Set(['news', 'gas', 'bias', 'atlas', 'canvas', 'lens', 'christmas', 'series', 'species', 'always', 'perhaps', 'towards', 'texas']);
+// After these, "to" is not the sign of a verb: "leads to cancer", "belongs to", "listen to".
+const TAKES_TO = /^(?:leads?|led|leading|belong(?:s|ed)?|due|thanks|next|close|compared|related|linked|connected|tied|bound|similar|opposed|equal|according|reports?|reported|listen(?:s|ed|ing)?|go|goes|going|went|come|comes|came|adds?|added|turn(?:s|ed)?|answers?|returns?|returned|move[sd]?|led|contributes?|contributed)$/;
+const AUX = /^(?:is|are|was|were|be|been|am)$/;
 const word = (w) => w.toLowerCase().replace(/[’']s$/, '').replace(/[’']/g, '');
 // One name for the forms of a word: enough to see that "banks" and "bank" are one idea.
 export function keyOf(w) {
   let k = word(w); if (Object.hasOwn(LEAVES, k)) return LEAVES[k];
-  if (k.length > 4 && /ies$/.test(k)) k = `${k.slice(0, -3)}y`; else if (k.length > 4 && /(ss|sh|ch|x)es$/.test(k)) k = k.slice(0, -2); else if (k.length > 3 && /[^su]s$/.test(k)) k = k.slice(0, -1);
-  return k;
+  if (k.length < 4 || SINGULAR.has(k) || !/[^sui]s$/.test(k)) return k;
+  if (/ies$/.test(k)) return k.length < 5 || /^(?:mov|cook|zomb|calor|prair|cooker|rook|part?|series|spec)ies$/.test(k) ? k.slice(0, -1) : `${k.slice(0, -3)}y`;
+  if (/(?:ss|sh|x|zz|[^a]ch|[^ao]us|gas|bias|[^eio]is|[^h]oe)s?es$/.test(k) && !/(?:house|cause|clause|pause|noise|raise|rise|praise|promise|toe|foe|canoe)s$/.test(k) || /oes$/.test(k) && !/^(?:shoes|toes|foes|canoes)$/.test(k) || /(?:teach|beach|peach|coach|approach|reach|speech|breach|search|touch|church|stitch)es$/.test(k)) return k.slice(0, -2);
+  return k.slice(0, -1);
 }
 
 // ---- clauses --------------------------------------------------------------------------------------------------------
@@ -78,14 +84,17 @@ export function ideas(text) {
     let run = tokens.slice(i, j + 1);
     const before = tokens[i - 1], after = tokens[j + 1], named = [before, tokens[i - 2]].some((x) => x && (DET.has(x.w) || PREP.has(x.w)) && x.w !== 'to');
     // a word right after a person, "to", "never" or "can" is a verb; so is the last of a run before a determiner
-    if (before && ((PRON.has(before.w) && !BACK.has(before.w)) || (BEFORE_VERB.has(before.w) && (i > 1 || before.w === 'to')))) run = run.slice(1);
+    if (before && ((PRON.has(before.w) && !BACK.has(before.w)) || (['it', 'they'].includes(before.w) && !PREP.has(tokens[i - 2]?.w) && tokens[i - 2]?.w !== 'to') || (BEFORE_VERB.has(before.w) && (i > 1 || before.w === 'to') && !(before.w === 'to' && (TAKES_TO.test(tokens[i - 2]?.w ?? '') || /\bprefer/i.test(text)))))) run = run.slice(1);
+    // "the sky is blue": one word after "is" with nothing after it is what the thing is like, not a second thing
+    else if (run.length === 1 && before && AUX.test(before.w) && i > 1 && (!after || gap(t, after) || ['than', 'but', 'and', 'or', 'because', 'when', 'if'].includes(after.w))) continue;
     else if (run.length > 1) {
       // "seed germinates", "bridge carries load", "security pull against": a clause without a verb has it in here
-      const at = verb ? -1 : run.findIndex((x, k) => k > 0 && /[^s]s$/.test(x.w)), end = after && (DET.has(after.w) || PRON.has(after.w)) && !gap(run.at(-1), after);
+      const said = run.findIndex((x, k) => k > 0 && RELATING.test(x.w) && !GERUND.test(x.w.replace(/ed$/, ''))), aux = tokens.slice(0, i).some((x) => VERB.has(x.w));
+      const at = said > 0 && !aux && !(after && VERB.has(after.w)) ? said : verb ? -1 : run.findIndex((x, k) => k > 0 && /[^s]s$/.test(x.w)), end = after ? (DET.has(after.w) || PRON.has(after.w)) && !gap(run.at(-1), after) : !verb && /(?:[^s]s|[^s])$/.test(run.at(-1).w) && /s$/.test(run.at(-2).w) && !/s$/.test(run.at(-1).w);
       if (at < 0 && before && /^(?:make|let|help|see|watch)s?$/.test(before.w)) run = run.slice(0, -1);
       else if (at > 0) { add(run.slice(0, at), true); run = run.slice(at + 1); verb = true; } else if (end || (!verb && after && PREP.has(after.w) && after.w !== 'of')) { run = run.slice(0, -1); verb = true; }
     }
-    add(run, named);
+    add(run, named || (i === 0 && run.length === 1 && !!after && (RELATING.test(after.w) || AUX.test(after.w))));      // "Smoking leads to"
     i = j;
   }
   // "a fight between my work and my family": the word before "between" says how the two stand, it is not a third
@@ -103,9 +112,9 @@ const CUE = [   // [what stands between the two, the relation, how clearly it sa
   [/\b(?:nothing to do with|unrelated|separate from|separated? from|independent of|regardless of|without|disconnected from|apart from|split from|cut off from|isolated from)\b/, 'apart', 0.8],
   [/\b(?:inside|within|part of|belongs? to|enclosed (?:by|in)|surrounded by|protected by|contained in|embedded in|nested in|hidden in|wrapped in)\b/, 'in', 0.8],
   [/\b(?:contains?|includes?|holds?|surrounds?|encloses?|wraps?|embeds?|consists? of|made (?:up )?of|full of|protects?|shelters?|harbou?rs?)\b/, 'in', 0.75, true],
-  [/\b(?:depends? (?:up)?on|depending on|relies on|rely on|rests? (?:up)?on|built (?:up)?on|based on|because of|caused by|thanks to|due to|needs?|requires?|driven by|fed by|supported by|obeys?|answers? to|follows? from)\b/, 'needs', 0.8],
+  [/\b(?:depends? (?:up)?on|depending on|relies on|rely on|rests? (?:up)?on|built (?:up)?on|based on|needs?|requires?|driven by|fed by|supported by|obeys?|answers? to|follows? from)\b/, 'needs', 0.8],
   [/\b(?:supports?|underlies|underpins?|feeds?|carries|sustains?|enables?)\b/, 'needs', 0.7, true],
-  [/\b(?:comes? from|came from|grew (?:out of|from)|began as|started as|made from|after|followed? (?:by )?from|born (?:of|from))\b/, 'then', 0.7, true],
+  [/\b(?:caused by|because of|due to|thanks to|results? from|resulted from|stems? from|comes? from|came from|grew (?:out of|from)|began as|started as|made from|after|followed? (?:by )?from|born (?:of|from))\b/, 'then', 0.7, true],
   [/\b(?:leads? to|led to|turns? into|turned into|becom(?:es?|ing)|became|results? in|grows? into|grew into|causes?|caused|produces?|creates?|triggers?|brings? about|before|and then|then|followed by|flows? into)\b/, 'then', 0.75],
   [/\b(?:above|rules?|governs?|controls?|directs?|commands?|manages?|oversees?|dominates?|heads?|leads)\b/, 'over', 0.75],
   [/\b(?:below|beneath|under|underneath|governed by|controlled by|ruled by|led by|managed by|directed by|follows?|serves?|reports? to)\b/, 'over', 0.7, true],
@@ -121,7 +130,10 @@ const BOTH = [
   [/\b(?:the same|alike|similar|identical|equal|equivalent|two sides of|mirror)\b/, 'like', 0.8],
   [/\b(?:one another|each other|together|connected|linked|joined|related|intertwined|cooperate|merge|fuse|meet|feed)\b/, 'with', 0.75],
 ];
-const TURNED = { in: 'apart', with: 'apart', like: 'against', against: 'with', needs: 'apart', then: 'apart', over: 'with', apart: 'with' };
+const CHANGES = /\b(?:turn(?:s|ed|ing)?|melt(?:s|ed)?|chang(?:es?|ed)|transform(?:s|ed)?|grow(?:s)?|grew|make[s]?|made|develop(?:s|ed)?|evolv(?:es?|ed)|convert(?:s|ed)?|break(?:s)?|broke)\b/;
+// The past as the present, so one cue serves both; "controlled by" keeps its form, it is said the other way round.
+const present = (s) => s.replace(/\b(contain|surround|protect|shelter|depend|rest|need|requir|obey|support|sustain|enabl|creat|produc|trigger|rul|govern|control|direct|command|manag|dominat|follow|serv|attack|resist|contradict|resembl|mirror|touch|includ|enclos|rel)(?:l?i?ed)\b(?!\s+(?:by|in|with|from)\b)/g, (m, v) => ({ requir: 'requires', enabl: 'enables', creat: 'creates', produc: 'produces', rul: 'rules', manag: 'manages', dominat: 'dominates', serv: 'serves', resembl: 'resembles', includ: 'includes', enclos: 'encloses', rel: 'relies' }[v] ?? `${v}s`)).replace(/\bfed\b(?! by)/g, 'feeds');
+const TURNED = { in: 'apart', with: 'apart', like: 'against', against: null, needs: 'apart', then: 'apart', over: 'with', apart: 'with' };
 const NOT = /\b(?:not|never|no longer|n['’]?t|nor|neither|hardly|cannot|stop(?:s|ped)?|isn|aren|doesn|don|didn|wasn)\b|n['’]t\b/;
 const first = (list, s) => { let best = null; for (const [re, kind, s0, back] of list) { const m = re.exec(s); if (m && (!best || s0 > best.s + 0.2)) best = { kind, s: s0, back: !!back, at: m.index }; } return best; };
 // [{ a, b, kind, s, cue }] between the clause's neighbouring ideas, a and b as indexes into `named`.
@@ -131,13 +143,19 @@ export function relations(text, named) {
   const t = String(text ?? '').toLowerCase().replace(/’/g, "'"), out = [];
   for (let i = 0; i + 1 < named.length; i++) {
     const a = named[i], b = named[i + 1], mid = t.slice(a.to, b.at), tail = t.slice(b.to, named[i + 2] ? named[i + 2].at : undefined), open = i === 0 ? t.slice(0, a.at) : '';
-    let hit = first(CUE, mid), weak = !hit || hit.s < 0.5;
+    let hit = first(CUE, present(mid)), weak = !hit || hit.s < 0.5;
     if (weak) { const late = first(BOTH, tail) ?? (/\bbetween\b/.test(open) ? first(BOTH, open) : null); if (late) { hit = { ...late, back: false }; if (NOT.test(tail) && !/\b(?:nothing|fit|meet|touch|mix)\b/.test(tail)) hit = { ...hit, kind: TURNED[hit.kind] }; } }
-    if (i === 0 && /\bbetween\b/.test(open)) { const what = BETWEEN.find(([re]) => re.test(open.slice(0, open.lastIndexOf('between')))); if (what) hit = { kind: NOT.test(open) || /\bno\b/.test(open) ? TURNED[what[1]] : what[1], s: what[2], back: false }; }
-    if (!hit) continue;
+    if (i === 0 && /\bbetween\b/.test(open)) { const what = BETWEEN.find(([re]) => re.test(open.slice(0, open.lastIndexOf('between')))); if (what) hit = { kind: NOT.test(open) || /\bno\b/.test(open) ? (/differences?/.test(open) ? 'like' : TURNED[what[1]]) : what[1], s: what[2], back: false }; }
+    if (/^\s*(?:also |really |do |don't |do not )?like\s/.test(mid) && /s$/.test(a.label)) continue;                                  // "kids like candy"
+    if (/\bwithout\b/.test(mid) && (NOT.test(t.slice(0, b.at)) || /^\W*no\b|\bnothing\b/.test(t))) { out.push({ a: i, b: i + 1, kind: 'needs', s: 0.75, cue: true }); continue; }   // "no kite flies without wind"
+    if (hit?.kind === 'in' && /\binto\b/.test(mid) && CHANGES.test(t.slice(0, b.at))) hit = { kind: 'then', s: 0.75, back: false };              // "turns the soil into mud"
+    if (hit?.kind === 'over' && /\bfollows?\b/.test(present(mid)) && !/\bfollow(?:s|ed)? (?:its|their|his|her|my|our|your)\b/.test(mid)) hit = { kind: 'then', s: 0.7, back: true };   // "night follows day"
+    if (!hit || !hit.kind) continue;
     let { kind, s, back } = hit;
-    if (NOT.test(mid) && s > 0.4 && !/\bnothing to do\b/.test(mid)) { kind = TURNED[kind]; s *= 0.85; back = false; }
-    out.push(back ? { a: i + 1, b: i, kind, s, cue: true } : { a: i, b: i + 1, kind, s, cue: true });
+    if (NOT.test(mid) && s > 0.4 && !/\bnothing to do\b/.test(mid)) { kind = TURNED[kind]; s *= 0.85; back = false; if (!kind) continue; }
+    // "the book on the table belongs to my brother": what is said is said of the book
+    const of = i && s >= 0.5 && /^\s+(?:of|in|on|at|from|for|near|by|with)\s+(?:the |a |an |my |your |our |their |his |her |its )?$/.test(t.slice(named[i - 1].to, a.at)) ? i - 1 : i;
+    out.push(back ? { a: i + 1, b: of, kind, s, cue: true } : { a: of, b: i + 1, kind, s, cue: true });
   }
   return out;
 }
@@ -154,21 +172,23 @@ export function ofBoth(text) {
   const m = /\b(?:they|both|the two|these two|those two|the pair)\b/.exec(t);
   if (!m) return null;
   const tail = t.slice(m.index + m[0].length), hit = first(BOTH, tail);
-  return hit && { kind: NOT.test(tail) && !/\b(?:nothing|fit|meet|touch|mix)\b/.test(tail) ? TURNED[hit.kind] : hit.kind, s: hit.s };
+  const kind = hit && (NOT.test(tail) && !/\b(?:nothing|fit|meet|touch|mix)\b/.test(tail) ? TURNED[hit.kind] : hit.kind);
+  return kind ? { kind, s: hit.s } : null;
 }
 
 // ---- what it does to what was said ------------------------------------------------------------------------------------
 const MOVES = [
   ['turn', /\b(?:never ?mind|forget (?:it|that|about)|something else|different (?:topic|subject|question)|chang(?:e|ing) (?:of |the )?(?:subject|topic)|on another note|by the way|unrelated|let'?s talk about|moving on)\b/],
   ['flip', /\b(?:other way (?:a)?round|the reverse|the opposite|vice versa|backwards|reversed)\b/],
-  ['correct', /^(?:no\b|nope|actually|wait|hold on|sorry|not quite|correction|rather|i meant|i mean\b|on second thought)|\b(?:that'?s|that is|you'?re|you are|i was|you were|it'?s) (?:not (?:right|true|it|what i)|wrong|mistaken|incorrect)\b|\bi (?:was wrong|meant|misspoke|take (?:it|that) back)\b/],
+  ['correct', /^(?:no(?=[,.!;]|$)|no (?=it|that|you|the other)|nope|actually|wait|hold on|not quite|correction|i meant|i mean\b|on second thought)|\b(?:that'?s|that is|you'?re|you are|i was|you were|it'?s) (?:not (?:right|true|it|what i)|wrong|mistaken|incorrect)\b|\bi (?:was wrong|meant|misspoke|take (?:it|that) back)\b/],
   ['conclude', /^(?:so\b|therefore|thus|hence|overall|in (?:short|sum|the end|conclusion|other words)|to sum up|that'?s why|all in all|ultimately|altogether|taken together|which means|the point is)/],
   ['contrast', /^(?:but|however|yet|although|though|on the other hand|still|whereas|while)\b/],
   ['agree', /^(?:yes|yeah|yep|right|exactly|ok(?:ay)?|i see|got it|makes sense|true|of course|that makes sense|ah|aha|oh i see)\b/],
 ];
 export function moveOf(text, ask = false) {
   const t = String(text ?? '').toLowerCase().replace(/’/g, "'").replace(/^[\s,"“]+/, '');
-  for (const [name, re] of MOVES) if (re.test(t)) return name;
+  // a question opens with "so", "right" or "wait" without concluding, agreeing or correcting
+  for (const [name, re] of MOVES) if (ask ? ['turn', 'flip', 'correct'].includes(name) && re.test(t.replace(/^(?:wait|actually|hold on)\b[\s,.]*/, '')) : re.test(t)) return name;
   return ask ? 'ask' : 'say';
 }
 
