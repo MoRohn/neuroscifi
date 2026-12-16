@@ -20,7 +20,8 @@ whatever the presence endpoint reports for the seeded work (a slow FixtureWeb pa
 "Reading"). Contexts keep motion on (no reduced motion), so the entity is the living body, caught in motion; the
 entity clip (`--only entity`) is recorded from the presence gallery's live harness, which sets one synthetic state per
 composition a state can draw, in a shuffled order, through the production interpreter, planner, motion engine and
-renderer; ffmpeg encodes it as a looping animated WebP. The conversation bubble under the entity (ADR-149) is shown as
+renderer, and the second clip from the same harness while a short conversation of the script's own is told to the body
+(entity-talk); ffmpeg encodes both as looping animated WebPs. The conversation bubble under the entity (ADR-149) is shown as
 the product leaves it: each answer folded, unfolded only by a click on its icon (.ask-toggle), and a report's sections
 (native <details>) opened only by a click on their heading. One thing is fed by script: the voice picture's words
 while the person speaks are a "heard" event dispatched on the Voice panel's real client (the scripted speech engines
@@ -108,7 +109,7 @@ PYTHON = {
         "Python 3.13, released in October 2024, improves error messages with colour tracebacks.",
         "Python 3.13 adds an experimental free-threaded build of the interpreter."]),
 }
-NUMPY_Q = "Which Python versions does NumPy 2.1 support?"     # dated a few days ago: recent enough to answer
+NUMPY_Q = "Which Python versions does the latest NumPy support?"     # "latest": looked up, not answered in conversation; pages dated a few days ago
 NUMPY = {
     ("sci-news.example", "/numpy-2-1"): ("NumPy 2.1 released", tcr.day(6), [
         "NumPy 2.1.0 supports Python versions 3.10 to 3.13.",
@@ -147,6 +148,8 @@ def model_reply(body):
     the self-check finds no issue and names one gap."""
     if body["messages"][0]["content"].startswith("You check an answer"):
         return {"content": json.dumps({"issues": [], "gaps": ["an official release note from the project itself"]})}
+    if body["messages"][0]["content"].startswith("You read one message in a conversation"):
+        return {"content": json.dumps({"r": "research"})}      # conversation or research? Every question asked here is for research
     if "<evidence>" not in body["messages"][-1]["content"]:
         return {"content": "ok"}    # another request (the choice of the kind of research): the wording rules choose
     claims = _evidence(body)["claims"]
@@ -368,6 +371,7 @@ def console_research(browser, tmp, raw):
         # outranks reading), then asks the next question, whose page reads are slow.
         accept_questions(page)
         tcr.go(page, "research", "Research")
+        expect(page.locator("#announce")).to_be_empty(timeout=15_000)   # the notice of the accepted item, over the ask box
         slow_down(r.web, PYTHON, SLOW_READ)
         tcr.ask(page, PYTHON_Q)
         expect(page.locator("#askForm .ask-details-item[data-mark='current']")).to_contain_text("Reading", timeout=60_000)
@@ -790,23 +794,58 @@ def reel_order(names):
     return order
 
 
+def gallery_stage(browser, r, theme, css=""):
+    """The presence gallery's live harness of console `r`, only its figure and a line under it -> (context, page)."""
+    w, h = CLIP_VIEW
+    ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, color_scheme=theme,
+                              timezone_id="UTC", locale="en-US")
+    page = ctx.new_page()
+    page.goto(r.url.split("#", 1)[0] + "presence/gallery#token=" + tcr.TOKEN)
+    expect(page.locator("#gcontent")).to_be_visible()
+    # a constructed style sheet: the page keeps its Content Security Policy (no inline style)
+    page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); "
+                  "document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",
+                  REEL_CSS % {"bg": PAGE_BG[theme], "size": REEL_SIZE} + css)
+    return ctx, page
+
+
+def film(ctx, page, raw, stem, play):
+    """What `play()` shows on the stage -> (frames with their real timestamps, the stage region). Frames come from
+    Chromium's screencast as they are painted; the region is cropped out at encoding."""
+    import base64
+    leak_check(page, stem)
+    frames, (w, h) = [], CLIP_VIEW
+    fig, cap = page.locator("#live .pc-svg").bounding_box(), page.locator("#reelName").bounding_box()
+    side, top = fig["width"] * 1.3, fig["y"] - fig["height"] * 0.1
+    region = (fig["x"] + fig["width"] / 2 - side / 2, top, side, cap["y"] + cap["height"] + 22 - top)
+    cdp = ctx.new_cdp_session(page)
+
+    def on_frame(ev):
+        path = raw / f"{stem}-{len(frames):04d}.jpg"
+        path.write_bytes(base64.b64decode(ev["data"]))
+        frames.append((path, ev["metadata"]["timestamp"]))
+        cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
+    cdp.on("Page.screencastFrame", on_frame)
+    cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92, "everyNthFrame": 1,   # device pixels
+                                      "maxWidth": w * 2, "maxHeight": h * 2})
+    play()
+    cdp.send("Page.stopScreencast")
+    page.wait_for_timeout(300)
+    if len(frames) < 50:
+        raise RuntimeError(f"the screencast delivered only {len(frames)} frames")
+    return frames, region
+
+
 def entity_clip(browser, tmp, raw, theme):
     """The presence gallery's live harness with motion ON: the living body (docs/presence/MORPHOGENESIS.md) through the
-    ten states of REEL, each named under it. The states are synthetic, set through the harness; the interpreter, planner, motion engine and renderer are the production
-    ones. The clip starts and ends on the same state; the body never takes the same form twice, so the loop has a small jump. Frames come from Chromium's
-    screencast as they are painted, each with its real timestamp; the stage region is cropped out at encoding."""
-    import base64
+    ten states of REEL, each named under it. The states are synthetic, set through the harness; the interpreter, planner,
+    motion engine and renderer are the production ones. The clip starts and ends on the same state; the body never takes
+    the same form twice, so the loop has a small jump."""
     folder = tmp / f"clip-{theme}"
     folder.mkdir()
     r = research_console(folder)
-    frames = []
     try:
-        w, h = CLIP_VIEW
-        ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, color_scheme=theme,
-                                  timezone_id="UTC", locale="en-US")
-        page = ctx.new_page()
-        page.goto(r.url.split("#", 1)[0] + "presence/gallery#token=" + tcr.TOKEN)
-        expect(page.locator("#gcontent")).to_be_visible()
+        ctx, page = gallery_stage(browser, r, theme)
         names = page.locator("#aLight figure").evaluate_all("fs => fs.map(f => f.dataset.concept)")
         if len(names) < 20 or len(set(names)) != len(names):
             raise RuntimeError(f"the gallery lists {len(names)} compositions; expected every canonical and system one")
@@ -820,35 +859,16 @@ def entity_clip(browser, tmp, raw, theme):
         order = list(REEL)
         for name, question in REEL_ASKED.items():            # work has a question, so the body has something to express
             states[name] = {**states[name], "opts": {**states[name].get("opts", {}), "task_id": f"reel-{name}", "label": question}}
-        # a constructed style sheet: the page keeps its Content Security Policy (no inline style)
-        page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); "
-                      "document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",
-                      REEL_CSS % {"bg": PAGE_BG[theme], "size": REEL_SIZE})
         page.evaluate(REEL_SHOW_JS, [order[0], states[order[0]]])
         page.wait_for_timeout(2500)                          # the first composition, settled, before recording
-        leak_check(page, f"entity-{theme}")
-        fig = page.locator("#live .pc-svg").bounding_box()
-        cap = page.locator("#reelName").bounding_box()
-        side = fig["width"] * 1.3
-        top = fig["y"] - fig["height"] * 0.1
-        region = (fig["x"] + fig["width"] / 2 - side / 2, top, side, cap["y"] + cap["height"] + 22 - top)
-        cdp = ctx.new_cdp_session(page)
-
-        def on_frame(ev):
-            path = raw / f"clip-{theme}-{len(frames):04d}.jpg"
-            path.write_bytes(base64.b64decode(ev["data"]))
-            frames.append((path, ev["metadata"]["timestamp"]))
-            cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
-        cdp.on("Page.screencastFrame", on_frame)
-        cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92, "everyNthFrame": 1,   # device pixels
-                                          "maxWidth": w * 2, "maxHeight": h * 2})
         shown = []
-        for name in order[1:] + order[:1]:                   # back to the first one: the loop closes where it began
-            page.evaluate(REEL_SHOW_JS, [name, states[name]])
-            page.wait_for_timeout(int(REEL_DWELL * 1000))
-            shown.append(page.evaluate("window.__nsfPresence.scene()"))
-        cdp.send("Page.stopScreencast")
-        page.wait_for_timeout(300)
+
+        def play():
+            for name in order[1:] + order[:1]:               # back to the first one: the loop closes where it began
+                page.evaluate(REEL_SHOW_JS, [name, states[name]])
+                page.wait_for_timeout(int(REEL_DWELL * 1000))
+                shown.append(page.evaluate("window.__nsfPresence.scene()"))
+        frames, region = film(ctx, page, raw, f"clip-{theme}", play)
         ctx.close()
     finally:
         r.close()
@@ -856,10 +876,57 @@ def entity_clip(browser, tmp, raw, theme):
              if s["concept"] != name or s["tier"] not in ("A", "A-system")]
     if wrong:
         raise RuntimeError(f"the harness drew something else than asked: {wrong[:3]}")
-    if len(frames) < 50:
-        raise RuntimeError(f"the screencast delivered only {len(frames)} frames")
     print(f"  recorded {len(frames)} frames of the entity ({theme}, {len(order)} compositions, "
           f"{frames[-1][1] - frames[0][1]:.1f} s): {', '.join(order)}")
+    return frames, region
+
+
+# The entity in a conversation (docs/presence/SEMANTIC_FORM.md): who says what, and a relation the body must then hold.
+# The same lines as the website's (site/index.html #talk-lines; tests/test_readme_screenshots_guard.py compares them).
+TALK_LINES = (("you", "Theory and experiment pull against each other.", "against"),
+              ("neuro", "They are opposed, and yet theory needs experiment.", "needs"),
+              ("you", "So theory and experiment belong together.", "with"),
+              ("you", "Something else: the seed sits inside the fruit.", "in"),
+              ("neuro", "And the fruit becomes a tree.", "in"))
+TALK_DWELL = 5.5
+TALK_CSS = "#reelName { white-space: pre-line; text-align: center; max-width: 340px; min-height: 3.9em; }"   # who, then the line
+TALK_SAY_JS = """([who, text, turn]) => {
+  let cap = document.getElementById('reelName');
+  if (!cap) { cap = document.createElement('p'); cap.id = 'reelName'; document.getElementById('live').append(cap); }
+  cap.textContent = text ? `${who === 'you' ? 'You' : 'Your Neuro agent'}\\n${text}` : '\u00a0';
+  const g = window.__presenceGallery;
+  if (!text) { g.set('idle'); return; }
+  g.set(who === 'you' ? 'listening' : 'responding');
+  g.presence.living.hear(who === 'you' ? { type: 'said', turn, text, final: true } : { type: 'reply', turn, text, from: 0, voice: false, task: null });
+}"""
+
+
+def entity_talk_clip(browser, tmp, raw, theme):
+    """The same harness while a short conversation is told to the body, each line under it: how the ideas stand to each
+    other arranges it. The lines are the script's; the rules that read them and everything drawn are the production's."""
+    folder = tmp / f"clip-talk-{theme}"
+    folder.mkdir()
+    r = research_console(folder)
+    try:
+        ctx, page = gallery_stage(browser, r, theme, TALK_CSS)
+        page.evaluate(TALK_SAY_JS, ["", "", 0])
+        page.wait_for_timeout(2500)
+        held = []
+
+        def play():
+            page.wait_for_timeout(800)
+            for turn, (who, text, _) in enumerate(TALK_LINES):
+                page.evaluate(TALK_SAY_JS, [who, text, turn])
+                page.wait_for_timeout(int(TALK_DWELL * 1000))
+                held.append(page.evaluate("window.__presenceGallery.presence.living.talk?.form.says?.()?.relations ?? []"))
+        frames, region = film(ctx, page, raw, f"clip-talk-{theme}", play)
+        ctx.close()
+    finally:
+        r.close()
+    wrong = [(text, got) for (_, text, want), got in zip(TALK_LINES, held) if want not in got]
+    if wrong:
+        raise RuntimeError(f"the body holds another relation than the line says: {wrong}")
+    print(f"  recorded {len(frames)} frames of the entity in a conversation ({theme}): {held}")
     return frames, region
 
 
@@ -1004,7 +1071,7 @@ def pocket_ask(page, text):
 def pocket(browser, tmp, raw):
     """Two devices of one family, each on Pocket's Presence page with a question it asked there answered:
     1. the phone pairs and links the tablet with its hand-off code;
-    2. the phone asks which Python versions NumPy 2.1 supports; once answered, the bubble under the entity holds the
+    2. the phone asks which Python versions the latest NumPy supports; once answered, the bubble under the entity holds the
        question, your Neuro agent's short reply and the icon, folded (pocket-phone, the hero's phone);
     3. the tablet asks when the Northgate library opens on Sundays; once answered, a tap on the bubble's icon unfolds it in place:
        how far to trust the answer, the sources, the checks and Full report (pocket-tablet, the hero's tablet).
@@ -1081,7 +1148,7 @@ def pocket(browser, tmp, raw):
 
 
 # ---- console: voice ------------------------------------------------------------------------------------------------
-HEARD = {"utterance": "readme-voice-1", "text": "Which Python versions does NumPy 2.1", "settled": "Which Python versions",
+HEARD = {"utterance": "readme-voice-1", "text": "Which Python versions does the latest NumPy", "settled": "Which Python versions",
          "final": False}     # the person's words while they speak: provisional, not yet final
 
 
@@ -1518,7 +1585,7 @@ def main():
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--only", default="",
                     help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity,approvals,"
-                         "talk "
+                         "talk,entity-talk (entity records both clips) "
                          "(hero also "
                          "captures the console's answered question and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
@@ -1581,6 +1648,9 @@ def main():
                 if want("entity"):
                     for theme in THEMES:
                         written += encode_clip(entity_clip(browser, tmp, raw, theme), a.out, f"entity-alive-{theme}", 480)
+                if want("entity") or want("entity-talk"):
+                    for theme in THEMES:
+                        written += encode_clip(entity_talk_clip(browser, tmp, raw, theme), a.out, f"entity-talk-{theme}", 480)
             finally:
                 browser.close()
     finally:

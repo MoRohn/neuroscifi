@@ -76,3 +76,12 @@ def test_the_add_a_phone_codes_may_encode_only_the_example_name_or_loopback(monk
     with pytest.raises(RuntimeError, match="a code encodes"):          # the example name is this computer's
         hosts_check(monkeypatch, "mymachine")(Page("http://mymachine.local:1/", "https://mymachine.local:2/"),
                                                "setup", "mymachine.local")
+
+
+def test_the_clips_conversation_is_the_websites():
+    """The README's clip and the website's figure tell the body the same lines."""
+    tree = ast.parse(SCRIPT.read_text())
+    said = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "TALK_LINES")
+    page = (SCRIPT.parents[2] / "site" / "index.html").read_text()
+    shown = re.findall(r'<li data-who="(\w+)"><b>[^<]+</b> ([^<]+)</li>', page)
+    assert [(who, text) for who, text, _ in said] == shown and len(shown) == 5

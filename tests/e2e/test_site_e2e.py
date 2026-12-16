@@ -159,6 +159,28 @@ def test_site_hero_state_button_shows_that_state_and_pauses(new_page, site):
     assert "asking you" in page.locator("#hero-entity").get_attribute("aria-label")
 
 
+TALK = "window.__site.figures.find(f => f.host.id === 'talk-entity')"
+
+
+def test_site_talk_figure_takes_shape_from_the_lines_beside_it(new_page, site):
+    """The product's own rules read the page's lines, and its own words name the shape (docs/presence/SEMANTIC_FORM.md)."""
+    page = opened(new_page, site)
+    page.locator("#talk-entity").scroll_into_view_if_needed()
+    page.wait_for_function(f"() => {TALK} !== undefined")
+    lines = page.locator("#talk-lines li")
+    expect(lines.nth(0)).to_have_attribute("aria-current", "step")
+    expect(page.locator("#talk-shape")).to_contain_text("two against each other")
+    expect(lines.nth(1)).to_have_attribute("aria-current", "step", timeout=12_000)
+    expect(page.locator("#talk-shape")).to_contain_text("one resting on another")
+    expect(page.locator("#talk-lines li[aria-current]")).to_have_count(1)
+    pause = page.locator("#talk-pause")
+    pause.click()
+    expect(pause).to_have_text("Play")
+    page.wait_for_timeout(7_000)                     # longer than one line (6 s)
+    expect(lines.nth(1)).to_have_attribute("aria-current", "step")
+    assert page.evaluate(f"{TALK}.living.failures") == 0 and page.problems == []
+
+
 def test_site_reduced_motion_stills_every_animation_but_the_figure(new_page, site):
     """Reduced motion stills the page (the hero picture, the tour, the walkthrough), never the entity: it always moves,
     as in the product (owner decision 2026-12-15, ADR-148)."""
@@ -172,7 +194,7 @@ def test_site_reduced_motion_stills_every_animation_but_the_figure(new_page, sit
         hero: document.getElementById('hero').className,
         gl: window.__site.heroGl,
         paused: document.getElementById('hero-pause').getAttribute('aria-pressed')})""")
-    assert state["built"] == 5 and not any(state["reduced"]), state
+    assert state["built"] == 6 and not any(state["reduced"]), state
     assert state["frames"] > 0, state
     assert page.evaluate("window.__site.figures.every(f => !!f.engine.skin)")       # the living body, not a drawn scene
     assert "gl-still" in state["hero"].split() and state["gl"] is None, state

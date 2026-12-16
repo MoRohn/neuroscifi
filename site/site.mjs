@@ -45,6 +45,14 @@ function figure(host, { size = 'expanded', halo = false } = {}) {
       if (!first) engine.pulse();   // the life layer's one ripple for a change of stage
       player.start();
     },
+    // One line of a conversation, as the product's bubble hands it to the body: what is said arranges it.
+    say(who, text, turn) {
+      const activity = who === 'you' ? 'listening' : 'responding';
+      living.feel({ ...INTENT, concept: activity, activity, priority: 'communication', intensity: 0.4, taskId: null, label: null });
+      living.hear(who === 'you' ? { type: 'said', turn, text, final: true } : { type: 'reply', turn, text, from: 0, voice: false, task: null });
+      player.start();
+    },
+    forget() { living.hear({ type: 'forget' }); },
   };
   // the frame loop runs only while the figure is on screen and the page is visible (the renderer's own rule)
   new IntersectionObserver((es) => { for (const e of es) player.setVisible(!document.hidden, e.isIntersecting); }, { rootMargin: '80px' }).observe(host);
@@ -195,6 +203,34 @@ if (heroHost) whenNear(heroHost, () => {
   }, { passive: true });
   show(0);
   schedule();
+});
+
+// ---- 1b. its shape follows what is talked about: the lines on the page, told one after the other ----
+const talkHost = document.getElementById('talk-entity');
+if (talkHost) whenNear(talkHost, () => {
+  const body = figure(talkHost, { size: 'expanded', halo: true });
+  const lines = [...document.querySelectorAll('#talk-lines li')], shape = document.getElementById('talk-shape'), pauseBtn = document.getElementById('talk-pause');
+  const words = lines.map((li) => [li.dataset.who, li.lastChild.textContent.trim()]);
+  let index = -1, timer = 0, paused = reduceQuery.matches, inView = false;
+  function tell(i) {
+    if (i === 0) body.forget();
+    index = i;
+    lines.forEach((li, k) => { if (k === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    body.say(...words[i], i);
+  }
+  function schedule(wait = 6000) {
+    clearTimeout(timer);
+    if (paused || !inView || document.hidden) return;
+    timer = setTimeout(() => { tell((index + 1) % lines.length); schedule(); }, wait);
+  }
+  function pause(on) { paused = on; pauseBtn.setAttribute('aria-pressed', String(on)); pauseBtn.textContent = on ? 'Play' : 'Pause'; schedule(on ? 0 : 400); }
+  pauseBtn.addEventListener('click', () => pause(!paused));
+  if (paused) pause(true);
+  // the product's own words for the shape (the panel's line Shape)
+  setInterval(() => { const now = inView && body.living.on ? body.living.account().shape : null; if (now && index >= 0 && shape.textContent !== now) shape.textContent = now; }, 500);
+  new IntersectionObserver((es) => { inView = es[0].isIntersecting; schedule(index < 0 ? 400 : 6000); }, { threshold: 0.4 }).observe(talkHost);
+  document.addEventListener('visibilitychange', () => schedule());
+  if (paused) tell(0);      // the first line has its shape without motion's choice
 });
 
 // ---- 3 and 4: steps that change a figure as they come into view ----

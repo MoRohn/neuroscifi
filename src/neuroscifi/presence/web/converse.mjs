@@ -108,7 +108,7 @@ export class Converse {
     const now = this.clock(), away = (now - (this.wall ?? now)) / 1000, gone = away > 2 ? away : 0; this.wall = now;
     if (this.before) this.lag += dt + gone; if (this.sent) this.sent.lag += dt + gone;
     // what was still to be told has been said meanwhile
-    if (gone) { for (const q of this.queue.splice(0)) this.commit(() => this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null })); this.next = this.t; this.ctx.tick(gone); }
+    if (gone) { const due = this.queue.splice(0); if (due.length) this.commit(() => { for (const q of due) this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null }); }); this.next = this.t; this.ctx.tick(gone); }
     while (this.queue.length && this.queue[0].at <= this.t && (this.queue[0].reading !== undefined || this.t > this.queue[0].at + PACE.late)) {
       const q = this.queue.shift(); this.commit(() => { this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null });
         if (q.end && q.who === 'neuro' && !this.queue.length) this.ctx.settle(0.45); });      // it has been said

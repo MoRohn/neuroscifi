@@ -23,7 +23,7 @@ acts only where you allow it, and shows you what it is really doing.
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On each, the Presence entity is large in the middle, its body in motion, with the words Present and ready, and between it and the ask box one conversation bubble. On the console and on the phone the bubble holds the question Which Python versions does NumPy 2.1 support?, your Neuro agent's short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13, and a small icon that unfolds the rest. On the tablet the bubble is unfolded under the answer to When does the Northgate library open on Sundays?: the word Completed, one line on how far to trust the answer (3 sources read, 3 cited, no disagreement found), a milder caution, and the links Sources (3), Evidence, Limits and uncertainties (2) and How this was made.">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On each, the Presence entity is large in the middle, its body in motion, with the words Present and ready, and between it and the ask box one conversation bubble. On the console and on the phone the bubble holds the question Which Python versions does the latest NumPy support?, your Neuro agent's short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13, and a small icon that unfolds the rest. On the tablet the bubble is unfolded under the answer to When does the Northgate library open on Sundays?: the word Completed, one line on how far to trust the answer (3 sources read, 3 cited, no disagreement found), a milder caution, and the links Sources (3), Evidence, Limits and uncertainties (2) and How this was made.">
 </picture>
 <br><sub>Your Neuro agent on a console, a tablet and a phone: the entity, and under it one bubble with your question and the short answer. A small icon unfolds the rest, as on the tablet. Taken from scratch instances.</sub>
 </div>
@@ -39,17 +39,30 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 - **It acts only where you allow it.** The artificial nervous system acts in places you grant (a folder, a site, a service, an Android app), up to a level of risk you set, and calls a task *checked* only when the result has been read back through an independent channel.
 - **You can just talk.** Say something about your day, an idea or a piece of work, and it answers in conversation; ask about the world, and it researches with sources. It learns how you like to be talked to, not to agree with you. [Talking with it](docs/guide/CONVERSATION.md)
 - **No knowledge, skill or change to itself without your yes.** They are proposed; you adopt them. The one thing it picks up by itself is how you like to be talked to: *How we talk* shows what and why, and you can refuse it, switch it off or start over. Learning mechanisms that would change how it decides stay off until they show a gain.
-- **It shows you what it is doing.** The Presence entity, its figure on every screen, moves only for what your Neuro agent is really doing: never an invented mood.
+- **It shows you what it is doing.** The Presence entity, its figure on every screen, moves only for what your Neuro agent is really doing, never an invented mood, and takes its shape from what the two of you are talking about.
 
 ## See it
 
-<p align="center">
+<table>
+<tr>
+<td width="50%" valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
   <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through ten states, each named under it: present, reading, thinking, asking, ideation, exploring, responding, achievement, listening and resting">
 </picture>
-<br><sub><b>The entity, alive.</b> One body that flows, parts and gathers with what your Neuro agent is doing, drawn by the production renderer; here a test harness sets the state. <a href="docs/presence/MORPHOGENESIS.md">How it works</a>. The figures on the <a href="https://morohn.github.io/neuroscifi/">website</a> are the same body.</sub>
-</p>
+<br><b>It moves with what it does.</b> One body that flows, parts and gathers with your Neuro agent's work, here through ten states. <a href="docs/presence/MORPHOGENESIS.md">The living body</a>
+</td>
+<td width="50%" valign="top" align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-talk-dark.webp">
+  <img src="docs/assets/screenshots/entity-talk-light.webp" width="360" alt="The Presence entity while a short conversation is told to it, each line under the figure: two separate parts at Theory and experiment pull against each other, one part resting on the other at They are opposed, and yet theory needs experiment, one body at So theory and experiment belong together, and a body opened around a part inside it at the seed sits inside the fruit">
+</picture>
+<br><b>Its shape follows what you talk about.</b> Ideas become parts of the body; opposed, joined, resting on or inside each other, they lie differently. No person has judged yet whether it can be read. <a href="docs/presence/SEMANTIC_FORM.md">Design and results</a>
+</td>
+</tr>
+</table>
+
+<p align="center"><sub>Both are drawn by the production renderer; a test harness sets the states and says the lines. The <a href="https://morohn.github.io/neuroscifi/">website</a> draws the same body live.</sub></p>
 
 <p align="center">
 <picture>
@@ -71,7 +84,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, its body in motion, with the word Listening; under it the bubble with the words being spoken, Which Python versions does NumPy 2.1, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
+  <img src="docs/assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, its body in motion, with the word Listening; under it the bubble with the words being spoken, Which Python versions does the latest NumPy, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
 </picture>
 <br><b>Voice.</b> Your words appear in the bubble as you speak, grey until they are final. The same research path answers, and every reply says how it was made.
 </td>
@@ -80,7 +93,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Present and ready, and under it the bubble with the question Which Python versions does NumPy 2.1 support?, the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13 and a small icon to unfold it; at the bottom the ask box (the field Ask anything…, a microphone icon and Send)">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Present and ready, and under it the bubble with the question Which Python versions does the latest NumPy support?, the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13 and a small icon to unfold it; at the bottom the ask box (the field Ask anything…, a microphone icon and Send)">
 </picture>
 <br><b>Pocket on a phone.</b> The answer in the bubble under the entity, the same ask box in thumb reach.
 </td>
