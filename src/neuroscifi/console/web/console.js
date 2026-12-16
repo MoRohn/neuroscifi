@@ -1593,7 +1593,21 @@ function safeLink(url, text) {
 
 function citeLinks(numbers) {
   return (numbers ?? []).map((n) => h('a', { href: `#src-${n}`, class: 'cite', 'aria-label': `source ${n}`, text: `[${n}]`,
-    onclick: (ev) => { ev.preventDefault(); const el = $(`src-${n}`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } }));
+    onclick: (ev) => { ev.preventDefault(); const el = reveal($(`src-${n}`)); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } }));
+}
+
+// Print shows every folded section of the report, and folds again what was folded once printed.
+let printed = [];
+addEventListener('beforeprint', () => {
+  printed = [...document.querySelectorAll('#report details.section:not([open])')];
+  for (const d of printed) d.open = true;
+});
+addEventListener('afterprint', () => { for (const d of printed) d.open = false; printed = []; });
+
+// A link to a part of the report that is folded (a source in Sources) opens every fold around it first.
+function reveal(el) {
+  for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+  return el;
 }
 
 function fillOptions(select, values, labels) {
@@ -1889,7 +1903,11 @@ async function loadTask(id, chosen = false) {
   if (sig === web.taskSig) return;
   web.taskSig = sig;
   rerender($('report'), renderReport(task));
+  reading();
 }
+
+// the report the person reads (Research, with a report shown), else none: the bubble gives it room (ask.reading)
+function reading() { askBox?.ask.reading(state.view === 'research' && web.task ? web.task.id : null); }
 
 // A queued task nobody picks up: the task's own worker field when the backend reports one, else the worker state
 // in /api/web/status, else time (QUEUED_HINT_S after the page or the server first saw it queued).
@@ -1980,7 +1998,7 @@ function seeAlso(numbers) {
   if (!numbers?.length) return null;
   return h('span', { class: 'seealso' }, 'See also ', numbers.map((n, i) => [i ? ', ' : '',
     h('a', { href: `#src-${n}`, class: 'related', 'aria-label': `related source ${n}, not cited as support`, text: `source ${n}`,
-      onclick: (ev) => { ev.preventDefault(); const el = $(`src-${n}`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } })]));
+      onclick: (ev) => { ev.preventDefault(); const el = reveal($(`src-${n}`)); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } })]));
 }
 
 // ADR-065 (Wave 4 lane D): where a statement rests on sources the system cannot show to be independent, say so in
@@ -2047,12 +2065,25 @@ function verdictBlock(r) {
       plain = `${plain} The sources also disagree with each other: see the ${conflicts.length} contradiction${conflicts.length === 1 ? '' : 's'} below.`;
     }
   }
-  return [h('h4', { text: 'Verdict' }),
+  // a serious verdict (disputed, conflicting, not enough evidence, not established, not evaluated: anything but
+  // supported) is never folded away (ADR-149 2: uncertain, refused or unanswered is always visible): its section opens
+  const sec = section('verdict', 'Verdict',
     h('p', { class: 'verdictline', id: 'verdictText' }, badge(word, tone), ` ${plain}`),
     facts.length ? h('p', { class: 'sub', id: 'verdictBasis', 'data-state': v.state ?? '', text: `${facts.join(' · ')}.` }) : null,
     v.statement ? h('p', { class: 'sub', id: 'claimChecked' }, h('strong', { text: 'Claim checked: ' }), v.statement) : null,
     technical(h('p', { text: `Support estimate ${pct(v.confidence)}${v.citations?.length ? ` from sources ${v.citations.map((n) => `[${n}]`).join(' ')}` : ''}.` }),
-      reasons.length ? h('ul', { class: 'reasons' }, reasons.map((x) => h('li', { text: x }))) : null)];
+      reasons.length ? h('ul', { class: 'reasons' }, reasons.map((x) => h('li', { text: x }))) : null));
+  if (tone !== 'ok') sec.open = true;
+  return [sec];
+}
+
+// Collapsed by default (owner, 2026-12-15; ADR-149): a report keeps its answer, its trust line
+// and every serious caution in words open; each remaining section is a native disclosure whose summary is the
+// section's own heading. Nothing is removed: a citation opens the fold around its source (reveal), print opens them
+// all (printOpen), and an opened one stays open across a redraw (rerender keeps details[open][id]).
+function section(name, title, ...kids) {
+  return h('details', { class: 'section', id: `report-${name}`, 'data-section': name },
+    h('summary', {}, h('h4', { text: title })), ...kids);
 }
 
 // T1-11: health from the most recent outcome and the time since the last success (the backend's `health`), not
@@ -2096,31 +2127,31 @@ function reportBody(r, t) {
   if (r.comparison?.rows?.length) {
     const [a, b] = r.comparison.items;
     const cell = (x) => (x ? h('span', {}, x.text, ' ', citeLinks(x.citations)) : '—');
-    out.push(h('h4', { text: 'Comparison' }), table(`Comparison of ${a} and ${b}`, ['Aspect', a, b], r.comparison.rows.map((row) => [row.aspect, cell(row.A), cell(row.B)])));
+    out.push(section('comparison', 'Comparison', table(`Comparison of ${a} and ${b}`, ['Aspect', a, b], r.comparison.rows.map((row) => [row.aspect, cell(row.A), cell(row.B)]))));
   }
   if (r.methodology?.length) {
-    out.push(h('h4', { text: 'Methodology' }), table('Methodology of the scientific sources', ['Source', 'Kind', 'Design', 'Sample', { label: 'Year', num: true }],
-      r.methodology.map((m) => [h('span', {}, citeLinks([m.source])), m.kind, m.design ?? 'not stated', m.sample ?? 'not stated', m.year ?? '—'])));
+    out.push(section('methodology', 'Methodology', table('Methodology of the scientific sources', ['Source', 'Kind', 'Design', 'Sample', { label: 'Year', num: true }],
+      r.methodology.map((m) => [h('span', {}, citeLinks([m.source])), m.kind, m.design ?? 'not stated', m.sample ?? 'not stated', m.year ?? '—']))));
   }
   if (r.contradictions?.length) {
-    out.push(h('h4', { text: 'Contradictions' }), ...r.contradictions.map((c) => h('div', { class: 'contradiction' },
+    out.push(section('contradictions', 'Contradictions', ...r.contradictions.map((c) => h('div', { class: 'contradiction' },
       h('p', { class: 'reason', text: c.description ?? `Disagreement: ${c.reason}` }), h('div', { class: 'sides' }, side('A', c.a), side('B', c.b)),
       c.description ? technical(h('p', {}, h('code', { text: c.reason }))) : null,
-      h('p', { class: 'sub', text: c.assessment }))));
+      h('p', { class: 'sub', text: c.assessment })))));
   }
-  if (r.uncertainties?.length) out.push(h('h4', { text: 'Uncertainties' }), h('ul', { class: 'reasons' }, r.uncertainties.map((x) => h('li', { text: x }))));
+  if (r.uncertainties?.length) out.push(section('uncertainties', 'Uncertainties', h('ul', { class: 'reasons' }, r.uncertainties.map((x) => h('li', { text: x })))));
   if (r.limitations?.length) {
     const plain = r.limitations.map((x) => plainLimitation(x, r));
-    out.push(h('h4', { text: 'Limitations' }), h('ul', { class: 'reasons', id: 'limitations' }, plain.map((x) => h('li', { text: x }))));
-    if (plain.some((x, i) => x !== r.limitations[i])) out.push(technical(h('ul', { class: 'reasons' }, r.limitations.map((x) => h('li', {}, h('code', { text: x }))))));
+    out.push(section('limitations', 'Limitations', h('ul', { class: 'reasons', id: 'limitations' }, plain.map((x) => h('li', { text: x }))),
+      plain.some((x, i) => x !== r.limitations[i]) ? technical(h('ul', { class: 'reasons' }, r.limitations.map((x) => h('li', {}, h('code', { text: x }))))) : null));
   }
   const f = r.freshness;
   if (f) {
-    out.push(h('h4', { text: 'Freshness' }), kv([['Required', `${f.class}${f.window_seconds ? ` (within ${(f.window_seconds / 86400).toFixed(f.window_seconds < 86400 ? 2 : 0)} days)` : ''}`],
+    out.push(section('freshness', 'Freshness', kv([['Required', `${f.class}${f.window_seconds ? ` (within ${(f.window_seconds / 86400).toFixed(f.window_seconds < 86400 ? 2 : 0)} days)` : ''}`],
       ['Satisfied', badge(f.satisfied ? 'Yes' : 'No', f.satisfied ? 'ok' : 'warn')],
-      ['Newest source', f.newest_source_at === null || f.newest_source_at === undefined ? 'undated' : `${fmtDay(f.newest_source_at)} (${ago(f.newest_source_at)})`]]));
+      ['Newest source', f.newest_source_at === null || f.newest_source_at === undefined ? 'undated' : `${fmtDay(f.newest_source_at)} (${ago(f.newest_source_at)})`]])));
   }
-  out.push(h('h4', { text: 'Sources' }), (r.sources ?? []).length ? h('ol', { class: 'sources' }, r.sources.map((s) => sourceItem(s, r))) : empty('No sources were read.'));
+  out.push(section('sources', 'Sources', (r.sources ?? []).length ? h('ol', { class: 'sources' }, r.sources.map((s) => sourceItem(s, r))) : empty('No sources were read.')));
   const k = r.consolidation;
   if (k?.provisional?.length) {
     const n = k.provisional.length;
@@ -3576,6 +3607,7 @@ function onRoute({ dest, anchor, from, focus }) {
   placeDock();
   for (const e of document.querySelectorAll('[data-stage] .pc-word, [data-stage] .pc-toggle')) askWords?.observe(e);
   askBox?.ask.fit();   // the entity's place differs per page (R3, R4)
+  reading();
   schedulePoll();
   scheduleAutoPoll();
   refreshView();

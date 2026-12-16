@@ -83,6 +83,8 @@ def walk_homes(page, name, surface):
             if state == "closed":
                 expect(target).to_be_attached()
                 assert target.evaluate("e => !e.open"), (name, selector)
+            elif state == "folded":
+                unfolds(page, target, (name, selector))
             else:
                 expect(target).to_be_visible()
             if state == "above":
@@ -90,6 +92,19 @@ def walk_homes(page, name, surface):
                                        "& Node.DOCUMENT_POSITION_FOLLOWING)"), (name, selector)
             checked += 1
     return checked
+
+
+def unfolds(page, target, why):
+    """Collapsed by default (ADR-149): the piece is in the page, hidden inside its closed section; a click on the
+    section's heading shows it, and a second click folds it again."""
+    expect(target).to_be_attached()
+    expect(target).to_be_hidden()
+    fold = target.locator("xpath=ancestor::details[1]")
+    assert fold.evaluate("d => !d.open && /^(section|rsection)$/.test(d.className)"), why
+    fold.locator("xpath=./summary").click()
+    expect(target).to_be_visible()
+    fold.locator("xpath=./summary").click()
+    expect(target).to_be_hidden()
 
 
 def severe_words(page, name, surface):
@@ -109,11 +124,12 @@ def folds_only_what_is_said_below(page, surface):
     fixtures, not read from the module)."""
     folded = page.locator("#answerCautionsMore li").evaluate_all("l => l.map(e => e.dataset.answerCaution)")
     assert set(folded) <= F.FOLDABLE[surface], folded
+    # those sections are folded by default (ADR-149): each is in the page and shows its words once opened
     if "limitations" in folded:
-        expect(page.locator("#limitations" if surface == "console" else "#researchview h4:text-is('Limitations')")).to_be_visible()
+        unfolds(page, page.locator("#limitations" if surface == "console" else "#rsec-limitations ul"), "limitations")
     if "undated" in folded:
-        expect(page.locator("#report ol.sources" if surface == "console" else "#researchview .rsources").get_by_text(
-            "Undated" if surface == "pocket" else "undated").first).to_be_visible()
+        unfolds(page, page.locator("#report ol.sources" if surface == "console" else "#researchview .rsources").get_by_text(
+            "Undated" if surface == "pocket" else "undated").first, "undated")
     return folded
 
 
@@ -155,7 +171,7 @@ def test_the_console_draws_each_form_with_every_piece_in_its_home(console, new_p
         expect(page.locator("#answerCautions li")).to_have_text(["Missing from the evidence: An independent survey of the river's length."])
     if form == "verdict":
         expect(page.locator("#answerLead strong")).to_have_text("Supported")
-        expect(page.locator("#verdictText")).to_be_visible()                 # today's verdict section stays below
+        unfolds(page, page.locator("#verdictText"), "verdict")   # today's verdict section stays below, folded (ADR-149)
     if form == "compare":
         table = page.locator("#answerCompare")
         expect(table.locator("caption")).to_have_text("Varnel River and Orrin River, compared on 2 aspects.")
@@ -179,8 +195,10 @@ def test_a_citation_in_the_frame_moves_focus_to_its_source(console, new_page):
     page.goto(console.url)
     go(page, "research")
     open_report(page, objective("verdict"))
+    expect(page.locator("#report-sources")).not_to_have_attribute("open", "")      # Sources folded by default (ADR-149)
     page.locator("#answerLead a.cite").first.click()
-    expect(page.locator("#src-1")).to_be_focused()
+    expect(page.locator("#src-1")).to_be_focused()                              # the citation opened the fold
+    expect(page.locator("#src-1")).to_be_visible()
     page.locator("#answerLead a.cite").last.click()
     expect(page.locator("#src-2")).to_be_focused()
     assert not page.problems, page.problems
@@ -202,9 +220,11 @@ def test_n_more_opens_and_closes_by_keyboard_and_stays_open_on_a_redraw(console,
     expect(page.locator("#answerCautionsMore li")).to_have_text(["A page needed JavaScript and may have been read in part.",
                                                                  "Hidden text was removed from a page before it was read.",
                                                                  "Some sources were read but not cited."])
-    # each folded fact is said below as well, in today's source flags
+    # each folded fact is said below as well, in today's source flags, in Sources once opened (folded: ADR-149)
+    page.locator("#report-sources > summary").click()
     for flag in ("needs JavaScript", "2 hidden elements removed", "read, not cited"):
         expect(page.locator("#report ol.sources .badge", has_text=flag)).to_be_visible()
+    more.focus()
     page.keyboard.press(" ")
     expect(more).to_have_attribute("aria-expanded", "false")
     expect(page.locator("#answerCautionsMore")).to_be_hidden()

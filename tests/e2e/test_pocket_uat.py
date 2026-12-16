@@ -520,6 +520,13 @@ def research_spark(tmp_path):
     s.close()
 
 
+def full_report(page):
+    """The report no longer opens by itself after a Send (ADR-149): the bubble's fold ends with "Full report"."""
+    page.locator("#researchform .ask-toggle:visible").first.click()
+    page.locator("#researchform [data-disclosure='full']").click()
+    expect(page.locator("#researchview")).to_be_visible()
+
+
 def test_research_stage_is_one_persistent_live_region(research_spark, new_page):
     page = new_page()
     page.goto(research_spark.url)
@@ -535,6 +542,7 @@ def test_research_stage_is_one_persistent_live_region(research_spark, new_page):
     assert page.evaluate("document.getElementById('researchsay').dataset.mark") == "same node"
     assert page.locator("#researchview [role=status]").count() == 0
     assert page.locator("#researchform [role=status]").count() == 1
+    full_report(page)
     expect(page.locator("#researchbody .rsources li")).to_have_count(3)
 
 
@@ -668,6 +676,7 @@ def test_pocket_shows_copies_and_independent_sources(research_spark, new_page):
     expect(page.locator("#researchmsg")).to_contain_text("Queued")
     research_spark.work()
     expect(page.locator("#researchmsg")).to_contain_text("Completed", timeout=15_000)
+    full_report(page)
     expect(page.locator("#researchbody .rcopies").first).to_have_text("3 copies, 1 independent source")
 
 

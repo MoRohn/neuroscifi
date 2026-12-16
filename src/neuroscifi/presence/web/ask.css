@@ -196,12 +196,17 @@
 .ask-composer .ask-marks { display: inline-flex; align-items: center; gap: 3px; min-inline-size: calc(8 * 9px + 4ch); }
 .ask-composer .ask-mark { flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ink-muted); }
 .ask-composer .ask-marks-more { margin-inline-start: var(--sp-1); }
+/* the bubble's one fold button (transcript plan, package A): an icon small to the eye (16 px) on a 44 px target, no
+   word (its name is its aria-label); the chevron turns while the fold is open */
 .ask-composer .ask-toggle {
-  display: inline-flex; align-items: center; min-block-size: var(--control-h); margin: 0; padding-inline: var(--sp-2);
-  border-color: transparent; background: transparent; color: var(--ink); font-weight: 500;
-  text-decoration: underline; text-underline-offset: 3px;
+  display: inline-grid; place-items: center; inline-size: var(--control-h); block-size: var(--control-h);
+  min-block-size: var(--control-h); margin: 0 0 0 auto; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ink-muted);
 }
-.ask-composer .ask-toggle[aria-expanded="true"] { text-decoration-thickness: 2px; }
+.ask-composer .ask-toggle .ask-glyph { inline-size: 16px; block-size: 16px; transition: rotate var(--dur-1) var(--ease-out); }
+.ask-composer .ask-toggle[aria-expanded="true"] { color: var(--ink); }
+.ask-composer .ask-toggle[aria-expanded="true"] .ask-glyph { rotate: 180deg; }
+@media (hover: hover) { .ask-composer .ask-toggle:hover { background: var(--surface-sunken); color: var(--ink); } }
 .ask-composer .ask-details {
   display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5);
   padding-block: var(--sp-2); border-block: 1px solid var(--line);
@@ -222,19 +227,81 @@
 .ask-composer .ask-details-item[data-mark="todo"] { color: var(--ink-muted); }
 .ask-composer .ask-details > :not(.ask-details-part) { flex: 1 1 100%; }
 
+/* ---- the conversation bubble (bubble.mjs; transcript plan, package A, with the lead's decisions of 2026-12-15) -------
+   The state above the pill is one quiet bubble under the entity: the person's words (muted while provisional, the
+   last three lines; the ink once final or sent), the reply in reading size, the serious cautions in words (never
+   folded, the warning ink), then the fold button. No card inside the card: the fold is the bubble's own space, its
+   parts separated by space and one hairline. Grayscale; the warning ink only for what warns. */
+.ask-composer[data-turn] .ask-foot-in { padding: var(--sp-3) var(--sp-4); row-gap: var(--sp-2); }
+.ask-composer .ask-turn { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--sp-2); min-inline-size: 0; }
+/* the person's words are quieter than the reply (muted, smaller), so the reply leads; provisional ones in italics */
+.ask-composer .ask-you { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-muted); overflow-wrap: anywhere; }
+.ask-composer .ask-you[data-provisional] {
+  display: flex; flex-direction: column; justify-content: flex-end; max-block-size: 4.35em; overflow: hidden; font-style: italic; }
+/* the reply and the fold button at the right end of its first line, in the same row (the button's 44 px target lies
+   over the line's height, so the row is as tall as the text) */
+.ask-composer .ask-reply-row { display: flex; align-items: flex-start; gap: var(--sp-1); font-size: var(--fs-md); line-height: 1.55; }
+.ask-composer .ask-reply { flex: 1 1 auto; min-inline-size: 0; margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.ask-composer .ask-reply-row > .ask-toggle { flex: none; margin-block: calc((1lh - var(--control-h)) / 2); margin-inline-end: calc(-1 * var(--sp-3)); }
+.ask-composer .ask-reply[data-tone="warn"] { color: var(--warn); }
+.ask-composer .ask-kept { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none;
+  font-size: var(--fs-sm); line-height: 1.5; color: var(--warn); }
+.ask-composer .ask-kept-item { overflow-wrap: anywhere; }
+/* a short screen (data-compact): one clipped reply row and the button, in the base padding; the person's words give
+   way only on a really short screen (data-short: still past the share in one row) or with the keyboard open */
+.ask-composer[data-compact][data-turn] .ask-foot-in { padding: var(--sp-2) var(--sp-3); }
+.ask-composer[data-compact]:not([data-talk]) .ask-reply { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask-composer[data-short] .ask-you, :root[data-keyboard="open"] .ask-composer .ask-you { display: none; }
+/* a normal finish whose answer shows: its state line only inside the fold (and for the screen reader) */
+.ask-composer .ask-status[data-held] { display: none; }
+.ask-composer .ask-details-said[data-held]:not(:empty) { display: block; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+/* while the fold is open the actions take the whole row, so what scrolls behind them never shows beside them; the
+   fold scrolls to its end with a little room below, and a soft edge says there is more (data-more, ask.mjs) */
+.ask-composer .ask-details:not([hidden]) ~ .ask-actions { flex: 1 1 100%; justify-content: flex-end; }
+.ask-composer .ask-details:not([hidden]) { padding-block-end: var(--sp-3); }
+.ask-composer .ask-foot[data-more] > .ask-foot-in { mask-image: linear-gradient(to top, transparent, currentColor 2.5rem); }
+.ask-composer .ask-fold-full { flex: 1 1 100%; margin: 0; }
+/* the fold: the answer's trust line, mild cautions and disclosures first, then the task's details, then the earlier
+   turns of this session */
+.ask-composer .ask-fold-answer, .ask-composer .ask-fold-earlier {
+  display: flex; flex: 1 1 100%; flex-direction: column; gap: var(--sp-2); min-inline-size: 0; font-size: var(--fs-sm); }
+.ask-composer .ask-fold-answer:empty { display: none; }
+.ask-composer .ask-fold-answer .answertrust { margin: 0; color: var(--ink-muted); }
+.ask-composer .ask-fold-answer .answercautions { margin: 0; padding-inline-start: var(--sp-4); color: var(--ink); }
+.ask-composer .answerdisclosures, .ask-composer .ask-earlier { display: flex; flex-wrap: wrap; gap: 0 var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.ask-composer .ask-earlier { flex-direction: column; gap: var(--sp-1); }
+.ask-composer :is(.answerdisclosure, .ask-earlier-open) {
+  display: inline-flex; align-items: center; min-block-size: var(--control-h); margin: 0; padding-inline: var(--sp-2);
+  border: 0; background: transparent; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.ask-composer .ask-earlier-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); align-items: center; }
+.ask-composer .ask-earlier-item > p { grid-column: 1; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* a conversation reply (RELATIONAL) has no report to open: its whole text stays readable */
+.ask-composer .ask-earlier-item[data-talk] > .ask-earlier-a { white-space: normal; overflow-wrap: anywhere; }
+.ask-composer .ask-earlier-q { color: var(--ink-muted); }
+.ask-composer .ask-earlier-open { grid-column: 2; grid-row: 1 / span 2; }
+/* a short unfolding as the fold opens, only when the system allows motion: drawn as a vertical scale from the
+   bubble's lower edge with a fade (no size is animated in this file, the rule above: the layout takes its height at
+   once, and nothing else on the page moves during it) */
+@media (prefers-reduced-motion: no-preference) {
+  .ask-composer .ask-details { transform-origin: 50% 100%; transition: scale var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
+  @starting-style { .ask-composer .ask-details:not([hidden]) { scale: 1 .7; opacity: 0; } }
+}
+
 /* the ask box hides its own parts (More's panel, the state above the pill, the override) without relying on a page
    rule */
 .ask-composer [hidden] { display: none !important; }
 
 /* ---- reduced motion, more contrast, forced colours (§6.7-§6.9) ------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
-  .ask-composer .ask-btn { transition: none; }
+  .ask-composer .ask-btn, .ask-composer .ask-toggle .ask-glyph { transition: none; }
   .ask-composer .ask-btn:active:not(:disabled, [aria-disabled="true"]) { scale: none; }
 }
 @media (prefers-contrast: more) {
   .ask-composer .ask-status:not([data-tone="warn"]):not([data-tone="danger"]), .ask-composer .ask-count:not([data-over="true"]) { color: var(--ink); }
   .ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count { color: var(--ink); }
   .ask-composer .ask-progress, .ask-composer .ask-details-title, .ask-composer .ask-details-item { color: var(--ink); }
+  .ask-composer .ask-you[data-provisional], .ask-composer .ask-fold-answer .answertrust, .ask-composer .ask-earlier-q,
+  .ask-composer .ask-toggle { color: var(--ink); }
 }
 @media (forced-colors: active) {
   .ask-composer .ask-bar { border: 1px solid CanvasText; }

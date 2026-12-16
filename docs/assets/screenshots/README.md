@@ -6,11 +6,11 @@ colour scheme the app was given.
 
 | File (`.webp` / `.png`) | Viewport → image (px) | Caption |
 |---|---|---|
-| `hero-light`, `hero-dark` | composite → 1600 × 867 | The image under the README's header: the Presence entity on three devices, each with the same ask box (one field, a microphone icon, Send), in three different moments. The console as it first opens (nothing asked: the entity at rest and the empty box, "Ask anything…"); Pocket's Research page on a tablet while sources are read for a question (the entity in its band, in motion; the line above the box: Reading, 2 of 4, Details, Open, Cancel research); Pocket's Presence page on a phone just after an answer arrived (the entity large above the box, at the foot of the finished scene's mountain; the line says the question is completed, with Details and Open). The console comes from its own new individual, the tablet and the phone from one family's instance at two moments. |
-| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console Research page with a finished report opened from the history: the page's heading whole under the header, then the report, whose top line names the kind of research that was picked, then a model-written answer with citations and claim states (the knowledge gaps and the quoted evidence are further down the page, outside the picture). The entity beside it reads sources for the next question; the line above the ask box follows the opened report (Completed, Details, Open). The page is scrolled to the heading and then, if needed, so that the top edge of the fixed ask box falls between two blocks, not through a line. |
-| `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page: the entity large above the ask box while your Neuro agent reads sources for the phone's question; the line above the box says Reading, 2 of 4, with Details, Open and Cancel research. |
-| `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Research page on a second device linked with the phone's hand-off code: the entity in a band under the header, the phone's first question opened here with its finished, cited report (the answer's trust line and cautions first), and the ask box over the lower part of the page with the line Completed, Details, Open; the page is scrolled so that the box's top edge falls between two blocks of the report. |
-| `voice-light`, `voice-dark` | 1280 × 1167 → 1600 × 1459 | The top of the console's Voice page during a text-only voice session (one research question answered, a second being read): the entity large in the middle, reading sources; under it the session's controls (Microphone off, End voice session, Turn microphone on, Mute speech), the speech services' state, "Research: reading sources" and the mode choice with Text only chosen; "Type instead" fixed at the bottom returns to the ask box. The window's height is chosen so that it ends just under the mode choice. |
+| `hero-light`, `hero-dark` | composite → 1600 × 867 | The image under the README's header: three devices, each on its Presence page with the entity large and, under it and above the same ask box (one field, a microphone icon, Send), one conversation bubble holding a question asked there and its answer. The console (its own individual) and the phone show the bubble folded, as each new answer starts: the question, your Neuro agent's short answer and the small icon. The tablet shows it unfolded by a tap on that icon: how far to trust the answer, a milder caution and the links to its sources, evidence, limits and how it was made. The entity is calm in all three. |
+| `console-research-light`, `console-research-dark` | 1440 × 900 → 1600 × 1000 | Console Research page with a finished report opened from the history: the page's heading whole under the header, then the report, whose top line names the kind of research that was picked, then a model-written answer with citations and claim states (the report's sections, folded, and the quoted evidence are further down the page, outside the picture). The entity beside it reads sources for the next question; the bubble above the ask box is folded to one row while the report it answered is open (Completed, the small icon, Open). The page is scrolled to the heading and then, if needed, so that the top edge of the fixed ask box falls between two blocks, not through a line. |
+| `pocket-phone-light`, `pocket-phone-dark` | 390 × 844, touch → 780 × 1688 | Pocket on a paired phone, on its Presence page, after a question asked there was answered: the entity large, calm again, and under it the bubble with the question, the short answer and the small icon, folded; the ask box at the bottom. |
+| `pocket-tablet-light`, `pocket-tablet-dark` | 820 × 1180, touch → 1100 × 1583 | Pocket's Presence page on a second device linked with the phone's hand-off code, after a question asked there was answered and the bubble's icon tapped: the bubble unfolded in place, shown at its top (the question, the reply, how far to trust it, the stated limits and the links to sources, evidence, limits and how it was made); the unfolded part is taller than the room under the entity, so it fades out where it scrolls further. |
+| `voice-light`, `voice-dark` | 960 × 600 → 1440 × 900 | The console's Presence page in voice mode: a voice session started on the Voice page with the microphone on (Chromium's fake capture device), then back on Presence. The chip Microphone on in the header, the entity listening, and in the bubble the words being spoken, grey and in italics while they are provisional; the ask box's microphone icon is drawn live. |
 | `setup-console-light`, `setup-console-dark` | 1280 × 880 → 1280 × 880 | The console's Add a phone (ADR-043), with the small entity in the header: code 1 (trust your machine) and code 2 (pair this phone), waiting for the phone. |
 | `setup-phone-light`, `setup-phone-dark` | 390 × 844, touch, iPhone user agent, full page → 640 px wide | The phone setup page that code 1 opens, with the iPhone steps, before the phone trusts your machine. |
 | `entity-alive-light`, `entity-alive-dark` (`.webp`, animated) | 640 × 560, stage region → 480 px wide, 20 fps, about 35 s | The living body through ten states, each named under it, the working ones with a question to express. It ends on the state it began with; the body never takes the same form twice, so the loop has a small jump. |
@@ -28,19 +28,21 @@ colour scheme the app was given.
 | `console-approval-question-light`, `console-approval-question-dark` | 1440 × 900 → 1600 × 1000 | The console's Questions page with one open question, whether a statement of yours replaces an earlier one: "Yes, it replaces it", "No, both stay" and "Skip the approval on these going forward (what it allows cannot be undone)" (added 2026-12-14, lane a1; retaken the same day, lane f4: a monitor a phone proposes no longer offers the option). |
 | `console-approvals-light`, `console-approvals-dark` | 1440 × 900 → 1600 × 1000 | Autonomy → Approvals after you chose at the command line to skip "Forget something", scrolled to the type that is always asked: "Continue an action that was cut off · always asked" and why it is not offered, "Forget something · skipped since DATE on the command line" with its switch Ask each time off, and the next types, asked each time, each with what skipping it means and where it is asked. |
 | `console-sleep-report-light`, `console-sleep-report-dark` | 1280 × 1299 (the header and the card whole) → 1280 × 1299 | The same card at 08:30 on an individual whose sleep is on and ran last night's default window: the next window, the switch, Sleep now, the last report folded to its three plain lines (looked over the records; 2 research tasks queued, 1 kept provisional, 1 unresolved; nothing needs you), the agenda's counts, the four candidate policies, each "Not run yet", and the history. Every disclosure is closed. |
-| `console-talk-light`, `console-talk-dark` | 1440 × 900 → 1600 × 1000 | Conversation on the console (RELATIONAL, added 2026-12-15): the owner said something ordinary ("I walked past the old stone bridge in town today.") and your Neuro agent's reply is on the line above the ask box, labelled "Conversation; nothing was looked up", with **Look it up** (the question the reply offered) and **Forget this**. The reply comes from an answer model stand-in. |
+| `console-talk-light`, `console-talk-dark` | 1440 × 900 → 1600 × 1000 | Conversation on the console (RELATIONAL, added 2026-12-15): the owner said something ordinary ("I walked past the old stone bridge in town today.") and your Neuro agent's reply is under their words in the bubble above the ask box, labelled "Conversation; nothing was looked up", with **Look it up** (the question the reply offered) and **Forget this**. The reply comes from an answer model stand-in. |
 | `console-howwetalk-light`, `console-howwetalk-dark` | 1440 × 900 → 1600 × 1000 | Privacy and web scrolled to **How we talk**, after the owner chose shorter answers there: the two switches, what was learned in plain words (why, how sure, **Not right**), the last 14 days, Choose for yourself (folded), **Start over** and **Forget our conversations**. |
-| `pocket-talk-light`, `pocket-talk-dark` | 390 × 844, touch → 780 × 1688 | The same exchange on a paired phone, on Pocket's Presence page: the reply on the line above the ask box with its label, Look it up and Forget this. |
+| `pocket-talk-light`, `pocket-talk-dark` | 390 × 844, touch → 780 × 1688 | The same exchange on a paired phone, on Pocket's Presence page: the reply in the bubble above the ask box with its label, Look it up and Forget this. |
 
 ## How they are made
 
 `scripts/ui/readme_screenshots.py` builds everything in one process, on 127.0.0.1 with free ports and a temporary
 directory, from the end-to-end test helpers in `tests/e2e`:
 
-- **First open** (the hero's console, no picture of its own): the console helper below on an individual created a
-  moment before, with no question asked. The script sets nothing: it checks that the individual holds no research
-  task and that the entity reports that there is nothing to do (a waiting question or a fault would show as another
-  state, and the capture would fail).
+- **Answered on the console** (the hero's console, no picture of its own): the console helper below, its pages one
+  topic only (the three NumPy pages, their first sentence; the search finds every page that shares a word with the
+  question, so one topic gives a clean answer). Web access is turned on, the question is asked in the ask box on
+  Presence and answered; the owner accepts the knowledge item the run proposed (else the entity waits for that
+  answer) and returns to Presence, where the bubble still holds the answer, folded. The script waits until the
+  notice of the accepted item has gone and the entity is calm.
 - **Console**: `test_console_research.Research` (console, embedded research worker, offline `FixtureWeb` pages on
   `.example` hosts and a `CorpusProvider`). Its model endpoint is the local stand-in `tests/inference/fake_openai.py`,
   whose replies the script computes deterministically from the evidence each request carries; its model id is `demo-model`, so the answer says
@@ -49,21 +51,22 @@ directory, from the end-to-end test helpers in `tests/e2e`:
 - **Pocket**: `test_pocket_research_e2e.Spark` (the test helper's name; bridge and instance with Pocket research on) with a running research
   worker, the same model stand-in and the voice scene's in-process scripted speech engines (they report ready, as
   the speech services of a standard install do; without them the ask box's microphone is drawn crossed out, as
-  unavailable), at three moments. First the phone pairs, asks a question and links the tablet
-  with its hand-off code; the question finishes. Then the phone asks a second question, which is read slowly: the
-  phone is captured on its Presence page (`pocket-phone`) and the tablet on Research with that question open (the
-  hero's tablet). Then the second question finishes: the phone is captured on Presence while the entity shows the
-  delivered answer (the hero's phone). The product shows that state for 8 seconds after a question finishes
-  (`FINISHED_WINDOW` in `src/neuroscifi/presence/aggregator.py`), so both themes are taken at once, and the script
-  checks before and after each capture that the entity still shows it. Last, with the entity calm again, the tablet
-  opens the first question's finished report (`pocket-tablet`).
-- **Voice**: the same console setup with `test_voice_e2e._ScriptedEngines` (in-process engines that report ready; no
-  speech service is used) and a **text-only** session: the questions are typed, so the transcript is genuine. The
-  engines' "ready" health line comes from the scripted engines. The picture is the top of the page, with the entity.
+  unavailable). Its pages are two topics with no word in common (NumPy, and a made-up library's opening hours),
+  dated a few days back. The phone pairs and links the tablet with its hand-off code. The phone asks its question
+  on Presence; once answered, and the entity calm again, it is captured (`pocket-phone`, the hero's phone). Then the
+  tablet asks its own question on Presence; once answered, a tap on the bubble's icon unfolds it (`pocket-tablet`,
+  the hero's tablet). For these two the model stand-in restates only the best supported claim, so the short answer
+  is one plain sentence. The report card does not open by itself after a Send; nothing here opens it.
+- **Voice**: the same console setup with `test_voice_e2e._ScriptedEngines` (in-process engines that report ready and
+  recognise nothing; no speech service is used), in a browser whose microphone is Chromium's fake capture device. A
+  voice session is started on the Voice page with the microphone on, and the page goes back to Presence. The person's
+  words are **fed by the script**: one provisional "heard" event (`{utterance, text, settled, final: false}`)
+  dispatched on the Voice panel's real client (`window.__nsfVoice.client`), the event its recogniser emits; the page's
+  own wiring takes them to the bubble.
 - **Hero**: a small local HTML page lays three captures out in plain rounded frames on the theme's page colour
-  (`#F6F4F3` light, `#121011` dark) and is captured at 2400 × 1300 pixels: the console as it first opens, the
-  tablet while sources are read and the phone with a delivered answer. They are three moments: the console comes
-  from its own new individual, the tablet and the phone from the Pocket scene's instance.
+  (`#F6F4F3` light, `#121011` dark) and is captured at 2400 × 1300 pixels: the console with its answered question,
+  the tablet with its bubble unfolded and the phone with its answered question. The console comes from its own
+  individual, the tablet and the phone from the Pocket scene's instance.
 - **Add a phone**: the helper of `tests/e2e/test_phone_setup_e2e.py`: a bridge with a scratch CA, its setup page and
   control socket, and a console pointed at it. The codes encode that scratch instance's addresses and a one-use code
   that expires with it. The helper gives the instance an example host name, `mymachine.local` (`EXAMPLE_HOST`), so

@@ -281,9 +281,7 @@ function cautionList(r, h, source, id) {
     else shown.push(c);
     if (!c.neverFolded) mild += 1;
   }
-  const item = (c) => (c.id === 'gaps'
-    ? [...c.detail.map(WORDS.gap), c.count > c.detail.length ? WORDS.moreGaps(c.count - c.detail.length) : null].filter(Boolean)
-    : [c.words]).map((text) => h('li', { class: c.neverFolded ? 'severe' : null, 'data-answer-caution': c.id, text }));
+  const item = (c) => cautionWords(c).map((text) => h('li', { class: c.neverFolded ? 'severe' : null, 'data-answer-caution': c.id, text }));
   const out = [h('ul', { class: 'answercautions', id: 'answerCautions' }, shown.map(item))];
   if (!folded.length) return out;
   const open = opened.has(id);
@@ -297,6 +295,45 @@ function cautionList(r, h, source, id) {
       if (now) opened.add(id); else opened.delete(id);
     } });
   return [...out, rest, h('p', { class: 'buttons' }, more)];
+}
+
+// A caution in words: the gaps caution as the gaps themselves (none where no gap can be said), any other in its row's
+// words. The conversation bubble (bubble.mjs) says the severe ones with these words too.
+export function cautionWords(c) {
+  if (c.id !== 'gaps') return [c.words];
+  return [...c.detail.map(WORDS.gap), c.count > c.detail.length ? WORDS.moreGaps(c.count - c.detail.length) : null].filter(Boolean);
+}
+
+// ---- the folded part of the conversation bubble (bubble.mjs; ask.mjs draws it in its fold) -----------------------
+// drawDisclosures(response, container, {h, open}) -> nodes: what the bubble keeps behind its icon button for an answer:
+// the trust line, the mild cautions (the severe ones are the bubble's, never folded), and the response's disclosures
+// (Sources, Evidence, Limits and uncertainties, How this was made, Full report), each a button that asks the page to
+// open that part of the report: open(id). Without `open` the disclosures are not drawn (nothing to open them with).
+// A response that fails validateResponse draws nothing. The container's children are replaced by the nodes. omit: the
+// ids of disclosures the page draws elsewhere (the bubble draws "Full report" last in its fold).
+export const FOLD_WORDS = Object.freeze({ count: (words, n) => `${words} (${n})` });
+export function drawDisclosures(r, container, { h = builtIn, open = null, omit = [] } = {}) {
+  let nodes = [];
+  try {
+    if (validateResponse(r).ok) {
+      const skip = new Set(SAID_BY_TRUST[r.form] ?? []);
+      if (r.form !== 'outcome') {
+        nodes.push(h('p', { class: 'answertrust', text: r.form === 'memory' ? WORDS.saved(null) : r.trust.words }));
+        const mild = r.cautions.filter((c) => !c.neverFolded && !skip.has(c.id)).flatMap((c) => cautionWords(c)
+          .map((text) => h('li', { 'data-answer-caution': c.id, text })));
+        if (mild.length) nodes.push(h('ul', { class: 'answercautions' }, mild));
+      }
+      if (typeof open === 'function') {
+        nodes.push(h('ul', { class: 'answerdisclosures' }, r.disclosures.filter((d) => !omit.includes(d.id)).map((d) => h('li', {},
+          h('button', { type: 'button', class: 'answerdisclosure', 'data-disclosure': d.id,
+            text: d.count >= 0 && d.id !== 'full' ? FOLD_WORDS.count(d.words, d.count) : d.words, onclick: () => open(d.id) })))));
+      }
+    }
+  } catch {
+    nodes = [];
+  }
+  if (container && typeof container.replaceChildren === 'function') container.replaceChildren(...nodes);
+  return nodes;
 }
 
 // ---- small readings ---------------------------------------------------------------------------------------------

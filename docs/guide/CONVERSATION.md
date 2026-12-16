@@ -17,7 +17,7 @@ works as it did before.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-talk-dark.webp">
-  <img src="../assets/screenshots/console-talk-light.webp" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+  <img src="../assets/screenshots/console-talk-light.webp" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
 </picture>
 
 <picture>
@@ -25,7 +25,7 @@ works as it did before.
   <img src="../assets/screenshots/pocket-talk-light.webp" width="300" alt="The same exchange on a phone: the Presence entity, and above the Ask anything field the reply with Look it up and Forget this under it">
 </picture>
 
-Two buttons stand under each reply. **Look it up** sends the same words to research. **Forget this** removes the exchange.
+Two buttons stand under each reply. **Look it up** sends the same words to research. **Forget this** removes the exchange, from the screen too.
 
 It can be wrong in conversation, like anyone speaking from memory. When you dispute a point, it checks the point
 on its own before it answers, without being shown who said what or how you like to be talked to. Then it stands by what

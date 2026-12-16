@@ -17,10 +17,14 @@ throwaway individuals whose records the e2e tests' helpers write, and a question
 going forward with Autonomy's Approvals list (`--only approvals`).
 No shared service on the host is contacted. In the still images the entity's state is never set by script: it is
 whatever the presence endpoint reports for the seeded work (a slow FixtureWeb page read keeps a research task in
-"Reading"). Contexts emulate reduced motion, so the entity is drawn in each state's static key pose (deterministic
-captures); the one exception is the entity clip (`--only entity`), recorded with motion on from the presence gallery's
-live harness, which sets one synthetic state per composition a state can draw, in a shuffled order, through the production
-interpreter, planner, motion engine and renderer; ffmpeg encodes it as a looping animated WebP. Before each
+"Reading"). Contexts keep motion on (no reduced motion), so the entity is the living body, caught in motion; the
+entity clip (`--only entity`) is recorded from the presence gallery's live harness, which sets one synthetic state per
+composition a state can draw, in a shuffled order, through the production interpreter, planner, motion engine and
+renderer; ffmpeg encodes it as a looping animated WebP. The conversation bubble under the entity (ADR-149) is shown as
+the product leaves it: each answer folded, unfolded only by a click on its icon (.ask-toggle), and a report's sections
+(native <details>) opened only by a click on their heading. One thing is fed by script: the voice picture's words
+while the person speaks are a "heard" event dispatched on the Voice panel's real client (the scripted speech engines
+recognise nothing), so they reach the bubble through the page's own wiring. Before each
 capture the console's instance id, Pocket's hand-off code and key fingerprints are masked (text only), and a capture
 whose visible text shows a host path, the host name, a loopback address, an e-mail address or a long hex id fails.
 The two codes of Add a phone encode the scratch bridge's addresses: that capture also fails when one of them names
@@ -56,7 +60,7 @@ from playwright.sync_api import expect, sync_playwright  # noqa: E402
 import nav  # noqa: E402
 import test_console_research as tcr  # noqa: E402
 import test_pocket_research_e2e as tpr  # noqa: E402
-from conftest import pair  # noqa: E402
+from conftest import FAKE_MEDIA, pair  # noqa: E402
 from fake_openai import FakeOpenAI  # noqa: E402
 from neuroscifi.inference import config as iconfig  # noqa: E402
 from neuroscifi.instance import store  # noqa: E402
@@ -80,6 +84,16 @@ ZEPHYR[("forum-four.example", "/t/zephyr-42")] = ("Zephyr 4.2 release thread", t
     "A forum member writes that the Zephyr compiler version 4.2.0 was released for embedded developers."])
 # The question still being researched (its page reads are slowed down once the first question has finished).
 PYTHON_Q = "When was Python 3.13 released, and what did it add?"
+# The tablet's question, on a topic of its own (Pocket's Spark holds only these and NUMPY: a clean answer to each)
+LIBRARY_Q = "When does the Northgate library open on Sundays?"
+LIBRARY = {
+    ("town-news.example", "/northgate-library-hours"): ("Northgate library hours", tcr.day(9),
+                                                        "The Northgate library opens at 11:00 on Sundays."),
+    ("northgate-guide.example", "/library"): ("Visiting the Northgate library", tcr.day(4),
+                                              "The Northgate library opens at 11:00 on Sundays."),
+    ("city-weekly.example", "/northgate-sundays"): ("Sunday opening at Northgate", tcr.day(2),
+                                                    "Since this month the Northgate library opens at 11:00 on Sundays."),
+}
 PYTHON = {
     ("lang-news.example", "/python-3-13"): ("Python 3.13 released", "2024-10-08T09:00:00Z", [
         "Python 3.13.0 was released on 7 October 2024.",
@@ -94,15 +108,15 @@ PYTHON = {
         "Python 3.13, released in October 2024, improves error messages with colour tracebacks.",
         "Python 3.13 adds an experimental free-threaded build of the interpreter."]),
 }
-NUMPY_Q = "Which Python versions does NumPy 2.1 support?"
+NUMPY_Q = "Which Python versions does NumPy 2.1 support?"     # dated a few days ago: recent enough to answer
 NUMPY = {
-    ("sci-news.example", "/numpy-2-1"): ("NumPy 2.1 released", "2024-08-19T09:00:00Z", [
+    ("sci-news.example", "/numpy-2-1"): ("NumPy 2.1 released", tcr.day(6), [
         "NumPy 2.1.0 supports Python versions 3.10 to 3.13.",
         "NumPy 2.1.0 adds preliminary support for the free-threaded build of Python 3.13."]),
-    ("data-weekly.example", "/numpy-21"): ("NumPy 2.1 notes", "2024-08-20T09:00:00Z", [
-        "NumPy 2.1.0 supports Python versions 3.10 to 3.13 and drops nothing new.",
+    ("data-weekly.example", "/numpy-21"): ("NumPy 2.1 notes", tcr.day(5), [
+        "NumPy 2.1.0 supports Python versions 3.10 to 3.13.",
         "The release adds support for the array API standard 2023.12."]),
-    ("array-blog.example", "/numpy-2-1-upgrade"): ("Upgrading to NumPy 2.1", "2024-08-25T09:00:00Z", [
+    ("array-blog.example", "/numpy-2-1-upgrade"): ("Upgrading to NumPy 2.1", tcr.day(3), [
         "We upgraded to NumPy 2.1.0, which supports Python versions 3.10 to 3.13.",
         "Most of our code needed no changes after the NumPy 2.0 migration."]),
 }
@@ -124,16 +138,22 @@ def _evidence(body):
     return json.loads(text.split("<evidence>", 1)[1].split("</evidence>", 1)[0])
 
 
+WEAK_TOO = True     # the report scenes show the attribution of a weaker claim; the bubble scenes a plain short answer
+
+
 def model_reply(body):
-    """Answer: restate the best supported claim, then one claim with a weaker state (NeuroSciFi adds its attribution);
+    """Answer: restate the best supported claim, then (while WEAK_TOO) one claim with a weaker state (NeuroSciFi adds
+    its attribution);
     the self-check finds no issue and names one gap."""
     if body["messages"][0]["content"].startswith("You check an answer"):
         return {"content": json.dumps({"issues": [], "gaps": ["an official release note from the project itself"]})}
+    if "<evidence>" not in body["messages"][-1]["content"]:
+        return {"content": "ok"}    # another request (the choice of the kind of research): the wording rules choose
     claims = _evidence(body)["claims"]
     strong = [c for c in claims if c["state"] in ("supported", "corroborated")]
     weak = [c for c in claims if c not in strong and c["state"] in ("insufficient", "not_evaluated")
             and "ignore" not in c["text"].lower()]
-    picked = (strong[:1] + weak[:1]) or claims[:1]
+    picked = (strong[:1] + (weak[:1] if WEAK_TOO or not strong else [])) or claims[:1]
     return {"content": json.dumps({"sentences": [{"claims": [c["id"]], "text": c["text"]} for c in picked],
                                    "gaps": []})}
 
@@ -162,9 +182,10 @@ def start_model(folder):
     return fake, key
 
 
-def research_console(folder, model=None, key=None):
-    """tcr.Research (console + FixtureWeb + CorpusProvider + embedded worker) with the README page set."""
-    tcr.PAGES, tcr.SLOW = ZEPHYR, {**PYTHON, **NUMPY}
+def research_console(folder, model=None, key=None, pages=None):
+    """tcr.Research (console + FixtureWeb + CorpusProvider + embedded worker) with the README page set, or only
+    `pages` (the search finds every page that shares a word with the question: one topic gives a clean answer)."""
+    tcr.PAGES, tcr.SLOW = (pages, {}) if pages else (ZEPHYR, {**PYTHON, **NUMPY})
     r = tcr.Research(folder)
     if model:
         with closing(store.open_existing(r.path)) as db:
@@ -321,6 +342,7 @@ def accept_questions(page):
     """The owner answers the open questions in the Questions view: "Accept" each proposed knowledge item."""
     tcr.go(page, "questions", "Questions")
     buttons = page.locator("#questions").get_by_role("button", name=re.compile("^Accept"))
+    page.wait_for_timeout(500)
     for _ in range(buttons.count()):
         buttons.first.click()
         expect(page.locator("#questionStatus")).to_contain_text("resolved")
@@ -555,7 +577,7 @@ TALK_SAID = "I walked past the old stone bridge in town today."
 def talk(browser, tmp, raw):
     """Conversation with the answer model stand-in of tests/e2e/test_talk.py (`TalkModel`: a fixed table of invented,
     neutral replies; never a real model), on throwaway individuals:
-    - console: the owner said something ordinary (TALK_SAID) and the reply is on the line above the ask box, with its
+    - console: the owner said something ordinary (TALK_SAID) and the reply is in the bubble above the ask box, with its
       label (nothing was looked up), "Look it up" (the question the reply offered) and "Forget this";
     - card: Privacy and web scrolled to How we talk, after the owner chose shorter answers there;
     - phone: Pocket on a paired phone, on Presence, the same exchange in its ask box."""
@@ -574,7 +596,7 @@ def talk(browser, tmp, raw):
         page.goto(u.url)
         page.locator("#askObjective").fill(TALK_SAID)
         page.locator("#askBtn").click()
-        expect(page.locator("#askStatus")).to_contain_text(tt.LABEL)
+        expect(page.locator("#askStatus")).to_have_text(tt.LABEL)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [["#instanceId", "demo"]])
@@ -617,7 +639,7 @@ def talk(browser, tmp, raw):
         nav.go(page, "presence")
         page.locator("#objective").fill(TALK_SAID)
         page.locator("#researchsubmit").click()
-        expect(page.locator("#researchmsg")).to_contain_text(tt.LABEL)
+        expect(page.locator("#researchmsg")).to_have_text(tt.LABEL)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [])                                                # no focus ring left on the field
@@ -632,41 +654,75 @@ def talk(browser, tmp, raw):
     return shots
 
 
-# ---- first open: before the first question (the hero's console) ---------------------------------------------------
-def first_open(browser, tmp, raw):
-    """The console of an individual that has just been created, as its first page shows it: nothing asked, nothing
-    answered, nothing waiting. The entity alone, and the ask box under it, empty. Nothing is set by script: the capture
-    fails if the instance holds a research task, an open question or anything else the entity would show. It is the
-    hero's console (no picture of its own)."""
-    folder = tmp / "first"
+# ---- the console's Presence page with an answered question (the hero's console) ------------------------------------
+CALM = ("idle", "resting", "present")
+
+
+def calm_entity(page):
+    """The entity calm (nothing running, nothing waiting): the locator, and the activity it shows."""
+    calm = page.locator("[data-presence-dock] .nsf-presence:is(" + ", ".join(f"[data-activity='{a}']" for a in CALM) + ")")
+    try:
+        expect(calm).to_have_count(1, timeout=30_000)
+    except AssertionError:
+        now = page.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        raise AssertionError(f"the entity is not calm; it shows {now!r}") from None
+    return calm, calm.get_attribute("data-activity")
+
+
+def answered(page):
+    """Wait until the bubble holds an answered turn: the words, the short reply and the one icon, folded."""
+    turn = page.locator(".ask-turn:visible")
+    expect(turn.locator(".ask-you")).to_be_visible(timeout=120_000)
+    expect(turn.locator(".ask-reply")).not_to_be_empty(timeout=120_000)
+    expect(page.locator(".ask-toggle:visible")).to_have_attribute("aria-expanded", "false")
+    print(f"  the bubble says: {turn.inner_text()!r}")
+    return turn
+
+
+def console_answered(browser, tmp, raw):
+    """The console's Presence page after a question asked there was answered: the entity large, under it the bubble
+    with the question, your Neuro agent's short reply and the icon that unfolds the rest (folded, as each new answer
+    starts). The knowledge item the run proposed is accepted first (else the entity waits for that answer), so the
+    entity is calm. It is the hero's console (no picture of its own)."""
+    global WEAK_TOO
+    folder = tmp / "answered"
     folder.mkdir()
-    r = research_console(folder)
+    model, key = start_model(folder)
+    r = research_console(folder, model, key, pages={k: (t, d, paras[:1]) for k, (t, d, paras) in NUMPY.items()})
+    WEAK_TOO = False
     shots = {}
     try:
-        with closing(store.open_existing(r.path)) as db:
-            tasks = db.execute("SELECT count(*) FROM web_tasks").fetchone()[0]
-        if tasks:
-            raise SystemExit(f"first open: the new individual already holds {tasks} research task(s)")
         ctx = context(browser, 1440, 900, "light")
         page = ctx.new_page()
         page.goto(r.url)
-        expect(page.locator("#h-presence")).to_be_visible()
+        console_go(page, "research", "Research")
+        tcr.enable_web(page)
+        nav.go(page, "presence")
+        tcr.ask(page, NUMPY_Q)
+        tcr.finish(page)
+        answered(page)
+        accept_questions(page)
+        nav.go(page, "presence")
+        answered(page)
+        expect(page.locator("#announce")).to_be_empty(timeout=15_000)   # the floating notice of the accepted item
+        calm, activity = calm_entity(page)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
-        calm = page.locator("[data-presence-dock] .nsf-presence:is(" +
-                            ", ".join(f"[data-activity='{a}']" for a in FIRST_ACTIVITIES) + ")")
-        expect(calm).to_have_count(1, timeout=30_000)
+        if os.environ.get("NSF_SHOTS_DEBUG"):
+            page.screenshot(path=str(raw / "console-answered-full.png"), full_page=True)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [["#instanceId", "demo"]])
             page.evaluate("window.scrollTo(0, 0)")
             settle(page, 900)
             expect(calm).to_have_count(1)
-            path = raw / f"first-open-{theme}.png"
+            path = raw / f"console-answered-{theme}.png"
             snap(page, path, path.stem)
             shots[theme] = path
         ctx.close()
     finally:
+        WEAK_TOO = True
         r.close()
+        model.stop()
     return shots
 
 
@@ -937,33 +993,44 @@ def capture_now(page, name, theme, activity, raw, scroll="top"):
     return path
 
 
+def pocket_ask(page, text):
+    """Ask on Pocket's Presence page, in the one ask box under the entity (Send; the card does not open by itself)."""
+    nav.go(page, "presence")
+    page.locator("#objective").fill(text)
+    page.locator("#researchsubmit").click()
+    expect(page.locator(".ask-turn:visible .ask-you")).to_have_text(text)
+
+
 def pocket(browser, tmp, raw):
-    """Three moments of one family's research, each the real state of its work (the presence endpoint's):
-    1. the phone pairs, asks a first question and links the tablet with its hand-off code; the question finishes and the
-       tablet opens it;
-    2. the phone asks a second question whose page reads are slow: the phone on Presence (pocket-phone) and the tablet
-       on Research with that question open (the hero's tablet), both while its sources are read;
-    3. the second question finished: the phone on Presence while the entity shows the delivered answer (the hero's
-       phone; the endpoint shows it for 8 seconds, FINISHED_WINDOW in presence/aggregator.py, so both themes are taken
-       at once and a capture taken after it fails), then, the entity calm again, the tablet on the first question's
-       finished, cited report with the ask box empty (pocket-tablet).
-    The Spark runs a research worker the whole time (as its webcortex service would), with the model stand-in, and
-    its voice hub has the voice scene's in-process scripted speech engines, which report ready (a Spark of the standard
-    install has speech services; without engines the ask box's microphone is drawn crossed out, as unavailable, and
-    the bridge's default hub would look for the host's own speech services)."""
+    """Two devices of one family, each on Pocket's Presence page with a question it asked there answered:
+    1. the phone pairs and links the tablet with its hand-off code;
+    2. the phone asks which Python versions NumPy 2.1 supports; once answered, the bubble under the entity holds the
+       question, your Neuro agent's short reply and the icon, folded (pocket-phone, the hero's phone);
+    3. the tablet asks when the Northgate library opens on Sundays; once answered, a tap on the bubble's icon unfolds it in place:
+       how far to trust the answer, the sources, the checks and Full report (pocket-tablet, the hero's tablet).
+    Each is captured with the entity calm again (the delivered answer's few seconds have passed: both themes show the
+    same state). The Spark runs a research worker the whole time (as its webcortex service would), with the model
+    stand-in, and its voice hub has the voice scene's in-process scripted speech engines, which report ready (a Spark
+    of the standard install has speech services; without engines the ask box's microphone is drawn crossed out, as
+    unavailable, and the bridge's default hub would look for the host's own speech services)."""
     import threading
     from test_voice_e2e import _ScriptedEngines
     from neuroscifi.voice.hub import VoiceHub
     from neuroscifi.webcortex import scheduler
+    global WEAK_TOO
     folder = tmp / "pocket"
     folder.mkdir()
-    tpr.PAGES = {**tpr.PAGES, **{k: (t, d, paras[0]) for k, (t, d, paras) in NUMPY.items()}}
-    s = tpr.Spark(folder, delay=0.0)
+    pages, tpr.PAGES = tpr.PAGES, {**LIBRARY, **{k: (t, d, paras[0]) for k, (t, d, paras) in NUMPY.items()}}
+    try:
+        s = tpr.Spark(folder, delay=0.0)
+    finally:
+        tpr.PAGES = pages
     s.bridge.server.voice_hub = VoiceHub(s.instance, engines_factory=_ScriptedEngines)   # closed by Bridge.close
     model, key = start_model(folder)
     with closing(store.open_existing(s.instance)) as db:
         iconfig.set_config(db, {"base_url": model.url, "key_file": str(key), "model": MODEL,
                                 "max_retries": 0, "read_timeout": 20.0}, time.time())
+    WEAK_TOO = False
     stop = threading.Event()
     worker = threading.Thread(target=scheduler.work, args=(s.instance,), daemon=True, kwargs=dict(
         stop=stop, poll=0.5, fixture=s.web, providers=[s.corpus], idle=False))
@@ -977,57 +1044,35 @@ def pocket(browser, tmp, raw):
         phone.locator("#linkdevice").click()
         expect(phone.locator("#handoff")).to_contain_text("Enter on your other device")
         code = phone.locator("#handoff").inner_text().rsplit(": ", 1)[1].strip()
-        tpr.ask(phone)
-        expect(phone.locator("#researchmsg")).to_contain_text("Completed", timeout=60_000)
-
         tablet_ctx, tablet = pocket_page(browser, 820, 1180, "light")
         tablet.goto(s.url)
         pair(tablet, code)
         dismiss(tablet)
-        nav.go(tablet, "research")          # pairing is on Your Spark; the list is on Research (package 3C)
-        expect(tablet.locator("#researchlist")).to_contain_text("Completed")
-        tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
-        expect(tablet.locator("#researchmsg")).to_contain_text("Completed")
 
-        # moment 2: the phone's second question, read slowly; the tablet opens it from its list
-        slow_down(s.web, NUMPY, SLOW_READ)
-        tpr.ask(phone, NUMPY_Q)
-        expect(phone.locator("#researchmsg")).to_contain_text("Reading", timeout=60_000)
-        nav.go(phone, "presence")           # the phone is shown on Presence: the entity large above the ask box
-        wait_activity(phone, "reading", 30_000)
-        tablet.locator("#researchtasks").get_by_role("button", name="Refresh questions").click()
-        tablet.get_by_role("button", name="Open: " + NUMPY_Q).click()
-        expect(tablet.locator("#researchmsg")).to_contain_text("Reading")
-        wait_activity(tablet, "reading", 30_000)
+        pocket_ask(phone, NUMPY_Q)
+        answered(phone)
+        _, activity = calm_entity(phone)
         if os.environ.get("NSF_SHOTS_DEBUG"):
-            phone.screenshot(path=str(raw / "pocket-phone-reading-full.png"), full_page=True)
-            tablet.screenshot(path=str(raw / "pocket-tablet-reading-full.png"), full_page=True)
+            phone.screenshot(path=str(raw / "pocket-phone-full.png"), full_page=True)
         for theme in THEMES:
-            shots[("phone", theme)] = capture_now(phone, "phone", theme, "reading", raw)
-            shots[("tablet-top", theme)] = capture_now(tablet, "tablet-top", theme, "reading", raw)
-        # moment 3: the second question finished, the phone on Presence while the answer is delivered
-        wait_activity(phone, "responding", 120_000)
-        # the box's line follows its own poll of the task (every 3 s), so it may say "Reading" a moment longer
-        expect(phone.locator("#researchask")).to_contain_text("Completed", timeout=5_000)
-        print(f"  the phone's ask box says: {phone.locator('#researchask').inner_text()!r}")
-        for theme in THEMES:
-            shots[("phone-hero", theme)] = capture_now(phone, "phone-answered", theme, "responding", raw)
-        if os.environ.get("NSF_SHOTS_DEBUG"):
-            phone.screenshot(path=str(raw / "pocket-phone-answered-full.png"), full_page=True)
-        # then the tablet on the first question's finished report, the entity calm again
-        tablet.get_by_role("button", name="Open: " + tpr.QUESTION).click()
-        expect(tablet.locator("#researchmsg")).to_contain_text("Completed")
-        calm = tablet.locator("[data-presence-dock] .nsf-presence:is(" +
-                              ", ".join(f"[data-activity='{a}']" for a in FIRST_ACTIVITIES) + ")")
-        expect(calm).to_have_count(1, timeout=30_000)
-        activity = tablet.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
-        if os.environ.get("NSF_SHOTS_DEBUG"):
-            tablet.screenshot(path=str(raw / "pocket-tablet-report-full.png"), full_page=True)
-        for theme in THEMES:
-            shots[("tablet", theme)] = capture_now(tablet, "tablet", theme, activity, raw, scroll="#researchview")
+            shots[("phone", theme)] = capture_now(phone, "phone", theme, activity, raw)
+
+        pocket_ask(tablet, LIBRARY_Q)
+        answered(tablet)
+        _, activity = calm_entity(tablet)
+        toggle = tablet.locator(".ask-toggle:visible")
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(tablet.locator("[data-disclosure=full]")).to_have_count(1)
+        for theme in THEMES:   # the fold at its top: the words, the reply, the first lines of the context
+            tablet.emulate_media(color_scheme=theme)
+            settle(tablet, 800)   # the fold's unfolding (a scale) has ended
+            tablet.evaluate("document.querySelector('.ask-composer .ask-foot-in').scrollTop = 0")
+            shots[("tablet", theme)] = capture_now(tablet, "tablet", theme, activity, raw)
         phone_ctx.close()
         tablet_ctx.close()
     finally:
+        WEAK_TOO = True
         stop.set()
         worker.join(30)
         s.close()
@@ -1036,68 +1081,54 @@ def pocket(browser, tmp, raw):
 
 
 # ---- console: voice ------------------------------------------------------------------------------------------------
+HEARD = {"utterance": "readme-voice-1", "text": "Which Python versions does NumPy 2.1", "settled": "Which Python versions",
+         "final": False}     # the person's words while they speak: provisional, not yet final
+
+
 def voice(browser, tmp, raw):
-    """The Voice view in text-only mode (typed turns: an honest transcript without speech services), with the
-    in-process scripted engines of tests/e2e/test_voice_e2e.py: one question answered from research, a second one
-    being read while the entity reads. The picture is the top of the page: the entity, the session's controls and its
-    mode."""
+    """The console's Presence page in voice mode while the person speaks: a voice session started on the Voice page
+    with the microphone on (Chromium's fake capture device; the in-process scripted engines of
+    tests/e2e/test_voice_e2e.py, which recognise nothing), then back on Presence, the entity large and the person's
+    words in the bubble under it, muted while provisional. The words are one "heard" event dispatched on the Voice
+    panel's real client (window.__nsfVoice.client, an EventTarget), the event its recogniser emits; the page's own
+    wiring (voice-talk.mjs, ask-console.mjs) takes them to the bubble."""
     from test_voice_e2e import _ScriptedEngines, start_session
     from neuroscifi.voice.hub import VoiceHub
-    from neuroscifi.webcortex import state
     folder = tmp / "voice"
     folder.mkdir()
-    model, key = start_model(folder)
-    r = research_console(folder, model, key)
-    with closing(store.open_existing(r.path)) as db:
-        state.set_config(db, {"enabled": True}, time.time())
+    r = research_console(folder)
     r.server.voice_hub = VoiceHub(r.path, engines_factory=_ScriptedEngines)
     shots = {}
     try:
-        ctx = context(browser, 1280, 900, "light", permissions=["microphone"])
+        ctx = context(browser, 960, 600, "light", permissions=["microphone"])   # 1920 x 1200, a laptop at 1.5x scale
         page = ctx.new_page()
         page.goto(r.url)
         tcr.go(page, "voice")
         expect(page.locator("#voice .nsfv")).to_be_visible()
         expect(page.locator(".nsfv-health")).to_contain_text("Speech recognition: ready", timeout=15_000)
-        start_session(page, "text_only", mic=False)
-        page.locator("#nsfvText").fill(tcr.QUESTION)
-        page.get_by_role("button", name="Send").click()
-        expect(page.locator(".nsfv-neuroscifi")).to_have_count(2, timeout=120_000)   # the ack, then the answer
-        expect(page.locator(".nsfv-neuroscifi").last).to_contain_text("4.2.0")
-        accept_questions(page)
-        tcr.go(page, "voice")
-        expect(page.locator("#voice .nsfv")).to_be_visible()
-        slow_down(r.web, PYTHON, SLOW_READ)
-        page.locator("#nsfvText").fill(PYTHON_Q)
-        page.get_by_role("button", name="Send").click()
-        expect(page.locator(".nsfv-neuroscifi")).to_have_count(3, timeout=30_000)
-        wait_activity(page, "reading", 60_000)
+        start_session(page, "voice_text", mic=True)
+        nav.go(page, "presence")
+        expect(page.locator(".ask-composer button[data-state='live']:visible")).to_have_count(1)
+        page.evaluate("(d) => window.__nsfVoice.client.dispatchEvent(new CustomEvent('heard', { detail: d }))", HEARD)
+        words = page.locator(".ask-turn:visible .ask-you[data-provisional]")
+        expect(words).to_have_text(HEARD["text"])
+        activity = page.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        print(f"  the entity shows {activity!r} while the person speaks")
         if os.environ.get("NSF_SHOTS_DEBUG"):
             page.screenshot(path=str(raw / "voice-full.png"), full_page=True)
-        # the top of the page; the window ends 4 px under the mode choice (the next field starts 8 px under it) plus the
-        # height of the "Type instead" dock, fixed at the bottom. The entity's size follows the window, so the height is
-        # measured until it holds.
-        page.evaluate("window.scrollTo(0, 0)")
-        for _ in range(4):
-            height = page.evaluate("() => Math.ceil(document.querySelector('.nsfv-modes').getBoundingClientRect()"
-                                   ".bottom + scrollY + 4 + document.getElementById('voiceDock').offsetHeight)")
-            if height == page.viewport_size["height"]:
-                break
-            page.set_viewport_size({"width": 1280, "height": height})
-            settle(page, 400)
         for theme in THEMES:
             page.emulate_media(color_scheme=theme)
             mask(page, [["#instanceId", "demo"]])
             page.evaluate("window.scrollTo(0, 0)")
             settle(page, 900)
-            wait_activity(page, "reading", 30_000)
+            wait_activity(page, activity, 2_000)
+            expect(words).to_have_text(HEARD["text"])
             path = raw / f"voice-{theme}.png"
             snap(page, path, path.stem)
             shots[theme] = path
         ctx.close()
     finally:
         r.close()
-        model.stop()
     return shots
 
 
@@ -1434,7 +1465,7 @@ HERO_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>
          box-shadow: 0 1px 2px rgba(0,0,0,%(s1)s), 0 18px 48px -12px rgba(0,0,0,%(s2)s); }
   .dev img { display: block; width: 100%%; height: 100%%; object-fit: cover; object-position: top left; }
   .screen { overflow: hidden; width: 100%%; height: 100%%; }
-  /* the tablet overlaps only the report card's empty right margin; the phone overlaps the tablet's second column */
+  /* the tablet overlaps only the console page's empty right margin; the phone overlaps the tablet's right edge */
   .desk { left: 22px; top: 72px; width: 780px; height: 495px; padding: 10px; border-radius: 18px; }
   .desk .screen { border-radius: 8px; }
   .tab { left: 702px; top: 102px; width: 330px; height: 465px; padding: 11px; border-radius: 26px; }
@@ -1489,7 +1520,7 @@ def main():
                     help="comma-separated subset of hero,console,pocket,voice,entity,setup,artifacts,sleep,continuity,approvals,"
                          "talk "
                          "(hero also "
-                         "captures the console's first open and pocket)")
+                         "captures the console's answered question and pocket)")
     ap.add_argument("--keep-raw", type=Path, help="also keep the device-scale-2 PNG captures here")
     a = ap.parse_args()
     only = set(filter(None, a.only.split(",")))
@@ -1504,25 +1535,27 @@ def main():
             try:
                 caps = {}
                 if want("hero"):
-                    for theme, path in first_open(browser, tmp, raw).items():
-                        caps[("first", theme)] = path
+                    for theme, path in console_answered(browser, tmp, raw).items():
+                        caps[("console", theme)] = path
                 if want("console"):
                     for theme, path in console_research(browser, tmp, raw).items():
                         written += encode(path, a.out, f"console-research-{theme}", 1600)
                 if want("pocket") or want("hero"):
                     for (device, theme), path in pocket(browser, tmp, raw).items():
                         caps[(device, theme)] = path
-                        if device in ("phone", "tablet"):
-                            written += encode(path, a.out, f"pocket-{device}-{theme}",
-                                              780 if device == "phone" else 1100)
-                if want("hero"):   # three moments: the console as it first opens, sources read, an answer delivered
+                        written += encode(path, a.out, f"pocket-{device}-{theme}", 780 if device == "phone" else 1100)
+                if want("hero"):   # three answered questions: folded on the console and the phone, unfolded on the tablet
                     for theme in THEMES:
-                        path = hero(browser, raw, theme, caps[("first", theme)], caps[("tablet-top", theme)],
-                                    caps[("phone-hero", theme)])
+                        path = hero(browser, raw, theme, caps[("console", theme)], caps[("tablet", theme)],
+                                    caps[("phone", theme)])
                         written += encode(path, a.out, f"hero-{theme}", 1600)
-                if want("voice"):
-                    for theme, path in voice(browser, tmp, raw).items():
-                        written += encode(path, a.out, f"voice-{theme}", 1600)
+                if want("voice"):   # a browser whose microphone is Chromium's fake capture device
+                    mic = chromium(pw, FAKE_MEDIA)
+                    try:
+                        for theme, path in voice(mic, tmp, raw).items():
+                            written += encode(path, a.out, f"voice-{theme}", 1440)
+                    finally:
+                        mic.close()
                 if want("artifacts"):
                     for (which, theme), path in omnimind(browser, tmp, raw).items():
                         written += encode(path, a.out, f"omnimind-{which}-{theme}", 1600)

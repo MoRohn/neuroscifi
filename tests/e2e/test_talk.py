@@ -153,6 +153,25 @@ def action(page, name):
 SIZES = [(1280, 900), (390, 844)]
 
 
+def said(page, words, reply, line="#askStatus"):
+    """The bubble holds the person's words and the reply; the line under them says only that nothing was looked up."""
+    expect(page.locator(".ask-you")).to_have_text(words)
+    expect(page.locator(".ask-reply")).to_have_text(reply)
+    expect(page.locator(line)).to_have_text(LABEL)
+
+
+def whole(page):
+    """The reply is not cut to one line: there is no report that holds the rest of it."""
+    reply = page.locator(".ask-reply")
+    assert reply.evaluate("(e) => getComputedStyle(e).whiteSpace !== 'nowrap' && e.scrollWidth <= e.clientWidth + 1")
+
+
+def gone(page, words):
+    """A forgotten exchange leaves the bubble too, its fold included."""
+    expect(page.locator(".ask-reply")).to_be_hidden()
+    assert words not in page.evaluate("() => [...document.querySelectorAll('.ask-turn, .ask-earlier-item')].map((n) => n.textContent).join(' ')")
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("size", SIZES, ids=["wide", "narrow"])
 def test_console_talk_is_answered_in_the_ask_box(tmp_path, model, new_page, theme, size):
@@ -161,8 +180,7 @@ def test_console_talk_is_answered_in_the_ask_box(tmp_path, model, new_page, them
         page = new_page(*size, color_scheme=theme)
         page.goto(u.url)
         ask(page, "Good evening!")
-        line = page.locator("#askStatus")
-        expect(line).to_have_text(f"{REPLIES[GREETING]} · {LABEL}")
+        said(page, "Good evening!", REPLIES[GREETING])
         expect(action(page, "look-up")).to_have_text("Look it up")
         expect(action(page, "forget-talk")).to_have_text("Forget this")
         expect(page.locator("#askObjective")).to_have_value("")
@@ -178,7 +196,7 @@ def test_console_talks_with_web_access_off_and_research_still_needs_it(tmp_path,
         page = new_page(1280, 900)
         page.goto(u.url)
         ask(page, "Good evening")
-        expect(page.locator("#askStatus")).to_have_text(f"{REPLIES[GREETING]} · {LABEL}")
+        said(page, "Good evening", REPLIES[GREETING])
         ask(page, "Look up the population of Lisbon")
         expect(page.locator("#askStatus")).to_contain_text("Web access is off")
         assert tasks(u.path) == []
@@ -195,7 +213,8 @@ def test_console_a_question_for_research_goes_to_research(tmp_path, model, new_p
         page = new_page(1280, 900)
         page.goto(u.url)
         ask(page, "Look up the population of Lisbon")
-        expect(page.locator("#askStatus")).to_contain_text("“Look up the population of Lisbon”")
+        expect(page.locator(".ask-you")).to_have_text("Look up the population of Lisbon")
+        expect(page.locator("#askStatus")).not_to_contain_text(LABEL)
         assert tasks(u.path) == ["Look up the population of Lisbon"] and turns(u.path) == []
         assert page.problems == [], page.problems
     finally:
@@ -208,13 +227,15 @@ def test_console_look_it_up_and_forget_this(tmp_path, model, new_page):
         page = new_page(1280, 900)
         page.goto(u.url)
         ask(page, "I walked past the old stone bridge in town today.")
-        expect(page.locator("#askStatus")).to_contain_text("I can look it up if you like. · " + LABEL)
-        expect(page.locator("#askStatus")).not_to_contain_text("[[")
+        expect(page.locator("#askStatus")).to_have_text(LABEL)
+        expect(page.locator(".ask-reply")).to_contain_text("I can look it up if you like.")
+        expect(page.locator(".ask-reply")).not_to_contain_text("[[")
         action(page, "look-up").click()
-        expect(page.locator("#askStatus")).to_contain_text(f"“{OFFERED}”")
+        expect(page.locator(".ask-you")).to_have_text(OFFERED)
+        expect(action(page, "forget-talk")).to_have_count(0)
         assert tasks(u.path) == [OFFERED]
         ask(page, "Thanks, that helps.")
-        expect(page.locator("#askStatus")).to_have_text(f"{REPLIES['thanks, that helps']} · {LABEL}")
+        said(page, "Thanks, that helps.", REPLIES["thanks, that helps"])
         action(page, "forget-talk").focus()
         page.keyboard.press("Enter")                                 # by keyboard
         dialog = page.locator("#confirmDialog")
@@ -222,6 +243,7 @@ def test_console_look_it_up_and_forget_this(tmp_path, model, new_page):
         expect(dialog).to_contain_text("Forget this exchange?")
         page.locator("#confirmOk").click()
         expect(page.locator("#askStatus")).to_have_text("Forgotten: that exchange and what was learned from it.")
+        gone(page, "Thanks, that helps.")
         assert [t["said"] for t in turns(u.path)] == ["I walked past the old stone bridge in town today."]
         assert page.problems == [], page.problems
     finally:
@@ -301,7 +323,7 @@ def test_pocket_talk_and_how_we_talk(spark, new_page, theme):
     nav.go(page, "presence")
     pocket_ask(page, "Good evening")
     line = page.locator("#researchmsg")
-    expect(line).to_have_text(f"{REPLIES[GREETING]} · {LABEL}")
+    said(page, "Good evening", REPLIES[GREETING], "#researchmsg")
     expect(page.locator("#researchform [data-action='look-up']")).to_have_text("Look it up")
     expect(page.locator("#researchform [data-action='forget-talk']")).to_have_text("Forget this")
     with closing(store.connect(spark.instance)) as db:
@@ -346,6 +368,27 @@ def test_pocket_the_owner_s_off_holds_for_a_family(spark, new_page):
     looks_right(page, "#talkcard")
 
 
+@pytest.mark.parametrize("size", [(390, 844), (320, 568), (844, 390)], ids=["phone", "small", "sideways"])
+def test_pocket_a_longer_reply_is_whole(spark, new_page, size):
+    page = new_page(*size)
+    page.goto(spark.url)
+    pair(page)
+    nav.go(page, "presence")
+    pocket_ask(page, "I walked past the old stone bridge in town today.")
+    expect(page.locator("#researchmsg")).to_have_text(LABEL)
+    whole(page)
+    # its end and both actions can be reached: shown, or scrolled to inside the bubble
+    for end in (page.locator(".ask-reply"), page.locator("#researchform [data-action='forget-talk']")):
+        end.scroll_into_view_if_needed()
+        expect(end).to_be_in_viewport()
+    pocket_ask(page, "Good evening")
+    expect(page.locator(".ask-reply")).to_have_text(REPLIES[GREETING])
+    page.locator("#researchform .ask-toggle").click()
+    old = page.locator(".ask-earlier-item .ask-earlier-a")
+    expect(old).to_contain_text("I can look it up if you like.")
+    assert old.evaluate("(e) => getComputedStyle(e).whiteSpace !== 'nowrap' && e.scrollWidth <= e.clientWidth + 1")
+
+
 def test_pocket_forget_this(spark, new_page):
     page = new_page(390, 844)
     page.goto(spark.url)
@@ -355,6 +398,7 @@ def test_pocket_forget_this(spark, new_page):
     expect(page.locator("#researchmsg")).to_contain_text(LABEL)
     page.locator("#researchform [data-action='forget-talk']").click()      # the page's confirm() is accepted
     expect(page.locator("#researchmsg")).to_have_text("Forgotten: that exchange and what was learned from it.")
+    gone(page, "Good evening")
     with closing(store.connect(spark.instance)) as db:
         assert db.execute("SELECT count(*) FROM dialogue_turns").fetchone() == (0,)
     assert page.problems == [], page.problems
@@ -370,7 +414,7 @@ def test_pocket_on_the_owner_s_own_device_changes_nothing(spark, new_page):
     spark.bridge.server.store.own(spark.bridge.server.store.pairings()[0][0])
     nav.go(page, "presence")
     pocket_ask(page, "Good evening")
-    expect(page.locator("#researchmsg")).to_have_text(f"{REPLIES[GREETING]} · {LABEL}")
+    said(page, "Good evening", REPLIES[GREETING], "#researchmsg")
     expect(page.locator("#researchform [data-action='look-up']")).to_have_text("Look it up")
     expect(page.locator("#researchform [data-action='forget-talk']")).to_have_count(0)
     nav.go(page, "spark")

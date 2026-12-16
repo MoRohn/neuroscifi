@@ -122,7 +122,7 @@ function console_(o = {}) {
   const ctx = {
     api: async (method, path, body) => {
       calls.api.push([method, path, body]);
-      const a = method === 'POST' && path === '/api/web/tasks' ? answers.post : method === 'GET' ? answers.get : path.endsWith('/resume') ? row({ id: 'n2' }) : {};
+      const a = method === 'POST' && path === '/api/web/tasks' ? answers.post : method === 'GET' ? (typeof answers.get === 'function' ? answers.get(path) : answers.get) : path.endsWith('/resume') ? row({ id: 'n2' }) : {};
       if (a instanceof Error) throw a;
       return a;
     },
@@ -181,10 +181,77 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq(c.$('askStatus').textContent, A.fromSubmit({ kind: 'task', task: row() }).line, 'another task\'s row does not change the line');
   c.box.follow(row({ status: 'reading' }));
   // LIVING S1: the line is drawn as the thread's sentence (no entity in this page: the stage with its question)
-  eq([c.$('askStatus').textContent, c.box.following()], [A.fromTask(row({ status: 'reading' })).thread.named, 'a1b2c3'], 'the poll\'s row: the line follows');
+  // the bubble shows the question (its turn is about this task): the line says the stage's word, not the question again
+  eq([c.$('askStatus').textContent, c.box.following()], ['Reading', 'a1b2c3'], 'the poll\'s row: the line follows');
+  ok(!all(c.doc.body).some((n) => n.getAttribute('data-action') === 'open'), 'no Open while the bubble holds this task\'s turn');
   c.box.follow(row({ status: 'completed' }));
-  eq([c.$('askStatus').textContent, c.box.following(), c.box.focused()], [A.fromTask(row({ status: 'completed' })).thread.named, null, 'a1b2c3'],
-    'finished: the line says so, and the poll stops for it; it stays the focus task');
+  // the conversation bubble (transcript plan, package C): the finished answer is the bubble's reply; the line says the
+  // task's ending; the poll stops for it; it stays the focus task
+  const reply = () => all(c.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  // a normal finish whose answer the bubble shows: "Completed" is held (hidden, data-held; said in the fold), not shown
+  eq([c.$('askStatus').textContent, c.$('askStatus').hidden, c.$('askStatus').getAttribute('data-held') !== null, c.box.following(), c.box.focused()],
+    ['Completed', true, true, null, 'a1b2c3'], 'finished: the line is held while the bubble shows the answer; the poll stops; still the focus');
+  ok(reply() && !reply().hidden && reply().textContent.length > 0, 'the bubble shows the reply');
+  const said = reply().textContent;
+  c.box.follow(row({ status: 'completed' }));
+  eq(reply().textContent, said, 'a second row of the same finished task changes nothing (answered once)');
+}
+{
+  // a failed task gives the bubble no answer: the line says it failed
+  const c = console_();
+  await c.send('Is numpy 2.5.5 secure?');
+  c.box.follow(row({ status: 'failed', error: 'boom' }));
+  const reply = all(c.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  ok(!reply || reply.hidden || reply.textContent === '', 'failed: no reply in the bubble');
+  ok(c.$('askStatus').textContent.length > 0, 'failed: the line says what happened');
+  // a task the person only opened (not asked from the box) never answers in the bubble
+  const d = console_();
+  d.box.open(row({ id: 'opened', status: 'completed' }), true);
+  const r2 = all(d.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  ok(!r2 || r2.hidden || r2.textContent === '', 'an opened report is not an answer of the box');
+}
+{
+  // which finished tasks answer in the bubble, and which running task a reloaded page follows again
+  eq([K.answerable(row({ status: 'completed' })), K.answerable(row({ status: 'partial' })),
+    K.answerable(row({ status: 'partial', cancel_requested: true })), K.answerable(row({ status: 'failed' })),
+    K.answerable(row({ status: 'cancelled' })), K.answerable(row({ status: 'reading' })), K.answerable(null)],
+  [true, true, false, false, false, false, false], 'answerable: completed, or partial without a Cancel');
+  eq(K.runningAsked([row({ id: 'old', status: 'reading', origin: 'console', created_at: '2026-12-15T10:00:00Z' }),
+    row({ id: 'new', status: 'queued', origin: 'console', created_at: '2026-12-15T11:00:00Z' }),
+    row({ id: 'voice', status: 'reading', origin: 'voice', created_at: '2026-12-15T12:00:00Z' }),
+    row({ id: 'done', status: 'completed', origin: 'console', created_at: '2026-12-15T13:00:00Z' })])?.id, 'new',
+  'runningAsked: the newest unfinished task of the console');
+  eq(K.runningAsked('x'), null, 'runningAsked: nothing from nonsense');
+  // a page opened while one runs: the continuation comes first, as before; the running task is only registered (the
+  // poll reads it, its line is not drawn), and its answer reaches the bubble as a late answer, the line left as it is
+  const rows = [row({ status: 'reading', origin: 'console' })];
+  const WHICH = { kind: 'which_task', question: 'Which one do you mean?',
+    candidates: [{ id: 'a1b2c3', objective: 'Is numpy 2.5.5 secure?' }, { id: 'other', objective: 'Is pandas 3 out?' }] };
+  const c = console_({ get: (path) => (path.startsWith('/api/web/resume') ? WHICH : rows) });
+  await c.box.offer();
+  const said = c.$('askStatus').textContent;
+  ok(said.includes('Which one do you mean?'), 'reloaded: the continuation is said first');
+  eq([c.box.focused(), c.box.following(), c.calls.refresh], [null, 'a1b2c3', 1], 'reloaded: the running task is registered, read by the poll');
+  c.box.follow(row({ status: 'completed' }));
+  const reply = all(c.doc.body).find((x) => x.getAttribute('class') === 'ask-reply');
+  ok(reply && !reply.hidden && reply.textContent.length > 0, 'reloaded: its answer reaches the bubble');
+  const chosen = () => all(c.doc.body).filter((x) => x.getAttribute('data-action') === 'choose' && x.getAttribute('data-task') === 'other').length;
+  eq([c.$('askStatus').textContent, chosen(), c.box.focused(), c.box.following()], [said, 1, null, null],
+    'a late answer: the continuation and its candidates stay');
+  // no continuation to say: the line follows the running task again
+  const n = console_({ get: (path) => (path.startsWith('/api/web/resume') ? { kind: 'resume', card: null, offer: null } : rows) });
+  await n.box.offer();
+  eq([n.box.focused(), n.box.following(), n.calls.refresh], ['a1b2c3', 'a1b2c3', 1], 'no continuation: the running task is followed again');
+}
+{
+  // voice: the microphone's heard and spoken events reach the bubble; openReport opens the Research page's report
+  const c = console_();
+  ok(typeof c.talk.o.onHeard === 'function' && typeof c.talk.o.onSpoken === 'function', 'the voice events are wired');
+  c.talk.o.onHeard({ utterance: 'u1', text: 'how long is', final: false });
+  const you = () => all(c.doc.body).find((x) => String(x.getAttribute('class') ?? '').split(' ').includes('ask-you'));
+  ok(you() && you().textContent.includes('how long is'), 'provisional words in the bubble');
+  c.talk.o.onHeard({ utterance: 'u1', text: '', final: true });
+  ok(!you() || you().hidden || !you().textContent.includes('how long is'), 'an empty final withdraws them');
 }
 {
   // LIVING S1, the focus task (V2-3): a report the person opens (chosen) becomes the focus, followed by the poll while
@@ -261,12 +328,10 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq([h.calls.accepted.length, h.box.following(), h.$('askObjective').value], [1, null, ''], 'history: accepted (the page opens Research), nothing to follow');
 }
 {
-  // the line's actions: Open, Cancel, Resume
+  // the line's actions: Cancel, Resume; no Open while the bubble holds the turn of the question sent (ADR-149)
   const c = console_();
   await c.send('q');
-  all(c.bar).find((n) => n.getAttribute('data-action') === 'open').dispatch('click');
-  await tick(); await tick();
-  eq([c.calls.go, c.calls.open], [['research'], ['a1b2c3']], 'Open: Research with the task open');
+  ok(!all(c.bar).some((n) => n.getAttribute('data-action') === 'open'), 'no Open beside the bubble\'s own question');
   all(c.bar).find((n) => n.getAttribute('data-action') === 'cancel').dispatch('click');
   await tick(); await tick(); await tick();
   eq(c.calls.api.filter(([m, p]) => m === 'POST' && p.endsWith('/cancel')).map(([, p]) => p), ['/api/web/tasks/a1b2c3/cancel'], 'Cancel: the task list\'s request');
@@ -473,8 +538,10 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   await c.send('good evening');
   eq([posts(c), c.calls.webOff, c.box.following(), c.calls.accepted.length], [[{ objective: 'good evening', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?' }], 0, null, 0],
     'sent with web access off; nothing to follow');
-  eq(c.$('askStatus').textContent, 'Evening. <b>Long</b> `day`? · Conversation; nothing was looked up', 'the reply as text, with its label');
-  ok(!all(c.$('askStatus')).some((n) => n.tagName === 'B' || n.tagName === 'CODE'), 'no markup and no code span made of the reply');
+  const bubble = (x, cls) => all(x.bar).find((n) => n.getAttribute('class') === cls);
+  eq([bubble(c, 'ask-you').textContent, bubble(c, 'ask-reply').textContent], ['good evening', 'Evening. <b>Long</b> `day`?'], 'the words and the reply in the bubble, as text');
+  eq(c.$('askStatus').textContent, 'Conversation; nothing was looked up', 'its label on the line, the reply not said twice');
+  ok(!all(c.bar).some((n) => n.tagName === 'B' || n.tagName === 'CODE'), 'no markup and no code span made of the reply');
   const action = (name) => all(c.bar).find((n) => n.getAttribute('data-action') === name);
   eq([action('look-up').textContent, action('forget-talk').textContent, action('forget-talk').getAttribute('data-turn')], ['Look it up', 'Forget this', 'dt_1'],
     'Look it up and Forget this, quiet beside it');
@@ -496,5 +563,46 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq(f.calls.confirm, [[A.TEXT.talk.forgetTitle, A.TEXT.talk.forgetText, A.TEXT.talk.forgetOk]], 'Forget this asks first');
   eq(f.calls.api.at(-1), ['POST', '/api/talk', { forget: 'dt_1' }], 'then forgets that exchange');
   eq(f.$('askStatus').textContent, A.TEXT.talk.forgotten, 'and says so');
+  ok(bubble(f, 'ask-you').hidden && bubble(f, 'ask-reply').hidden && !bubble(f, 'ask-reply').textContent, 'nothing of it stays in the bubble');
+}
+{
+  // Open on a report the person opened (not the bubble's turn): Research with that task; the bubble's "Full report"
+  // of a finished answer: Research with its report (openReport)
+  const c = console_();
+  c.box.open(row({ id: 'x9', status: 'reading' }), true);
+  all(c.bar).find((n) => n.getAttribute('data-action') === 'open').dispatch('click');
+  await tick(); await tick();
+  eq([c.calls.go, c.calls.open], [['research'], ['x9']], 'Open: Research with the task open');
+  const d = console_();
+  await d.send('q');
+  d.box.follow(row({ status: 'completed', result: { question: 'q', answer: [], sources: [] } }));
+  const full = all(d.bar).find((n) => n.getAttribute('data-disclosure') === 'full');
+  ok(full && full.textContent === 'Full report', 'the fold ends with "Full report"');
+  full.dispatch('click');
+  await tick(); await tick();
+  eq([d.calls.go, d.calls.open], [['research'], ['a1b2c3']], '"Full report": Research with that report');
+}
+{
+  // a voice turn about a research task (voice-client.mjs "spoken" task): its finished report reaches the bubble as a
+  // typed question's does, read once; the typed question the line follows stays the line's (ADR-149)
+  const REPORT = { question: 'How long is the Varnel River?', answer: [], sources: [] };
+  const c = console_({ get: row({ id: 'v1', status: 'completed', objective: 'How long is the Varnel River?', result: REPORT }) });
+  await c.send('Is numpy 2.5.5 secure?');
+  c.talk.o.onHeard({ utterance: 'u1', text: 'How long is the Varnel River', final: true });
+  c.talk.o.onSpoken({ turn: 't1', n: 0, text: 'It is 412 km long.', task: 'v1' });
+  await tick(); await tick();
+  const gets = c.calls.api.filter(([m, p]) => m === 'GET' && p === '/api/web/tasks/v1');
+  eq(gets.length, 1, 'the voice turn\'s task is read at its first sentence');
+  c.talk.o.onSpoken({ turn: 't1', n: 1, text: 'More is on screen.', task: 'v1' });
+  c.talk.o.onSpoken({ turn: 't2', n: 0, text: 'Again.', task: 'v1' });
+  await tick(); await tick();
+  eq(c.calls.api.filter(([m, p]) => m === 'GET' && p === '/api/web/tasks/v1').length, 1, 'answered once: not read again');
+  eq(c.box.focused(), 'a1b2c3', 'the typed question stays the line\'s focus task');
+  const full = all(c.bar).find((n) => n.getAttribute('data-disclosure') === 'full');
+  ok(Boolean(full), 'the voice answer has its fold, ending with "Full report"');
+  const d = console_();
+  d.talk.o.onSpoken({ turn: 't3', n: 0, text: 'Hello.', task: null });
+  await tick();
+  eq(d.calls.api.filter(([m]) => m === 'GET').length, 0, 'a reply about no task reads nothing');
 }
 console.log(`ask console check ok (${checks} checks)`);

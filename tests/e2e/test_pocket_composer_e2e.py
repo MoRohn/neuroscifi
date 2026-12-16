@@ -71,7 +71,8 @@ def test_no_page_offers_a_kind_of_research_and_no_request_carries_one(spark, new
         assert "Kind of research" not in page.locator("body").inner_text(), dest
     nav.go(page, "presence")
     send(page, QUESTION)
-    landed(page, "research")
+    page.wait_for_timeout(1000)
+    landed(page, "presence")          # the report no longer opens by itself (ADR-149): Presence, its entity, stays
     expect(line(page)).to_contain_text("Queued on your machine")       # this Spark runs no research worker of its own
     bodies = [json.loads(raw) for route, raw in sent if route == "research_submit"]
     assert len(bodies) == 1 and set(bodies[0]) == {"objective", "request"}, bodies
@@ -196,7 +197,9 @@ def test_queued_working_completed_then_offline_waits_and_is_sent_once(spark, new
     spark.work()
     # LIVING S1: once the entity no longer shows this task, the thread names it ("Completed · “question”")
     expect(line(page)).to_have_text(re.compile(r"^Completed( · “.+”)?$"), timeout=45_000)
-    expect(page.locator("#researchform").get_by_role("button", name="Open")).to_be_visible()
+    # no Open on the line while the bubble holds this question's turn (ADR-149): its report is the fold's "Full report"
+    expect(page.locator("#researchform").get_by_role("button", name="Open", exact=True)).to_have_count(0)
+    expect(page.locator("#researchform [data-disclosure='full']")).to_have_text("Full report")
     offline(page, spark, True)
     page.locator("#objective").fill("Compare the Zephyr and Aurora compilers")
     expect(line(page)).to_have_text(
@@ -740,7 +743,9 @@ def test_a_low_control_stays_clear_when_the_dock_grows(spark, new_page):
     nav.go(page, "research")
     send(page, QUESTION)
     expect(page.get_by_role("button", name="Cancel research")).to_be_visible()
-    # LIVING S1: the thread's Cancel shows from the Send, before the task opens (and takes the focus) on Research
+    # LIVING S1: the thread's Cancel shows from the Send; the card no longer opens by itself (ADR-149): the list opens it
+    expect(page.locator("#researchview")).to_be_hidden()
+    page.get_by_role("button", name="Open: " + QUESTION).click()
     expect(page.locator("#researchview h3")).to_have_text(QUESTION)
     page.locator("#objective").fill("")
     page.evaluate(SETTLE)

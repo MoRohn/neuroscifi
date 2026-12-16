@@ -177,11 +177,15 @@ def test_utterance_streaming_provisional_final_and_reply(hub):
     s = start(hub)
     hub.fake.asr.script = ["show me the evidence"]
     assert hub.audio(s, OWNER, "u0001", 0, False, pcm(0.3))["status"] == "buffered"
-    prov = hub.audio(s, OWNER, "u0001", 1, False, pcm(0.5))
-    assert prov["status"] == "provisional"
+    assert hub.audio(s, OWNER, "u0001", 1, False, pcm(0.5))["status"] == "buffered"   # reading 1 starts, in a thread
+    first = wait_for(lambda: events(hub, s, kind="transcript", wait=0))[0]
+    assert first["reading"] == 1 and (first["segment"]["status"], first["segment"]["text"]) == \
+        ("provisional", "show me the evidence")
+    prov = hub.audio(s, OWNER, "u0001", 2, False, pcm(0.1))            # the next chunk's answer carries it too
+    assert prov == {"status": "provisional", "seconds": 0.9, "text": "show me the evidence", "reading": 1}
     with pytest.raises(Conflict, match="expected chunk"):
         hub.audio(s, OWNER, "u0001", 5, False, pcm(0.1))
-    final = hub.audio(s, OWNER, "u0001", 2, True, pcm(0.2))
+    final = hub.audio(s, OWNER, "u0001", 3, True, pcm(0.2))
     assert final == {"status": "final", "text": "show me the evidence", "asr_ms": 10.0}
     hub.drain()
     transcript = [e["segment"] for e in events(hub, s, kind="transcript")]
@@ -191,6 +195,7 @@ def test_utterance_streaming_provisional_final_and_reply(hub):
     assert reply["segment"]["authority"] == "authoritative" and reply["segment"]["detail"]["responding_to"] == "u0001"
     wav = hub.speech(s, OWNER, reply["turn"]["id"], 0)
     assert wav.startswith(b"RIFF") and vstate.snapshot()["speaking"] is True
+    assert reply["turn"]["sentence_text"] == hub.fake.tts.spoken == [reply["reply"]["speech"][0]]   # what is said
     with closing(store.connect(hub.db_path)) as db:
         assert tx.audio_count(db) == 0                     # raw audio not stored by default
         segs = tx.listing(db, session_id=s)
@@ -552,7 +557,7 @@ def test_audio_chunks_never_wait_for_a_write_transaction(hub, instance):
     try:
         started = time.monotonic()
         assert hub.audio(s, OWNER, "u0001", 0, False, pcm(0.3))["status"] == "buffered"
-        assert hub.audio(s, OWNER, "u0001", 1, False, pcm(0.5))["status"] == "provisional"
+        assert hub.audio(s, OWNER, "u0001", 1, False, pcm(0.5))["status"] == "buffered"   # reading in a thread
         assert hub.audio(s, OWNER, "u0001", 2, True, pcm(0.2))["status"] == "final"
         assert time.monotonic() - started < 1.0
     finally:

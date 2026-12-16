@@ -57,7 +57,7 @@ export const TEXT = Object.freeze({
     join: '{a} · {b}', cut: '{a}…', listMore: '{a}, {b}', listTwo: '{a} and {b}',
   }),
   console: Object.freeze({
-    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel',
+    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', review: 'Open the proposal', cancel: 'Cancel',
       resume: 'Resume from checkpoint', 'run-again': 'Run again as a new task', 'web-on': 'Turn on web access',
       disclose: 'Send these details to search providers anyway', 'look-up': 'Look it up', 'forget-talk': 'Forget this' }),
     // console.js TASK_LABELS and taskLabel
@@ -111,7 +111,7 @@ export const TEXT = Object.freeze({
     why: Object.freeze({ 'web-off': 'Turn on web access first.' }),
   }),
   pocket: Object.freeze({
-    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', cancel: 'Cancel research',
+    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', review: 'Open the proposal', cancel: 'Cancel research',
       continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now', accept: 'Accept hand-off',
       'look-up': 'Look it up', 'forget-talk': 'Forget this' }),
     // research-ui.mjs LABEL
@@ -465,7 +465,9 @@ function taskBase(t, app, workerMissing, workerDown) {
   const active = !finished && !proposed;
   const stopping = cancelRequested && active;
   const labels = TEXT[app].task;
-  const open = act(app, 'open');
+  // a proposal waiting for the person is decided on its report page: the one button says where it leads (the
+  // conversation bubble, transcript plan package A)
+  const open = proposed && !finished ? act(app, 'open', { label: TEXT[app].label.review }) : act(app, 'open');
   const cancel = active && !cancelRequested ? act(app, 'cancel') : null;
   const again = !finished ? null : app === 'pocket' ? (status === 'completed' ? null : act(app, 'continue'))
     : status === 'failed' ? act(app, 'resume') : status === 'completed' ? null : act(app, 'run-again');

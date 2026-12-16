@@ -621,7 +621,10 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   ...LEAF_PATHS(A.TEXT.continuity, 'continuity'),
   // RELATIONAL: a conversation reply's label, its two actions and the forget's words, with no counterpart before
   ...LEAF_PATHS(A.TEXT.talk, 'talk'), 'console.label.look-up', 'console.label.forget-talk', 'pocket.label.look-up',
-  'pocket.label.forget-talk'];
+  'pocket.label.forget-talk',
+  // the conversation bubble (transcript plan, package A; the coordinator's rule 3): a proposal's one button says where it
+  // leads instead of "Open"
+  'console.label.review', 'pocket.label.review'];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
@@ -1837,7 +1840,13 @@ for (const [name, outcome, line, app = 'console'] of [
   const kids = one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class'));
   eq(['ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions'].map((k) => kids.indexOf(k)).every((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1])), true,
     'the sentence, the step, Details, the details, then the actions');
-  eq(toggle.getAttribute('aria-label'), 'Details of this research', 'Details: a name of its own, its visible word first');
+  // the conversation bubble (transcript plan, package A): the one fold button is a small icon, no visible word, named
+  // in plain words for what a press does, the name following its state
+  eq([toggle.getAttribute('aria-label'), toggle.textContent, toggle.childNodes.map((c) => [c.tagName, c.getAttribute('aria-hidden')])],
+    ['Hide details', '', [['SVG', 'true']]], 'the fold button: an icon, named "Hide details" while open');
+  toggle.dispatch('click');
+  eq(toggle.getAttribute('aria-label'), 'Show details', 'and "Show details" while folded');
+  toggle.dispatch('click');
   eq(byClass(one(m.root, 'ask-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open', 'cancel'], 'Cancel the last action');
   // G1/G4: Details holds the whole sentence and the actions but the last, shown on a short screen only (ask.css)
   eq(byClass(one(m.root, 'ask-details-actions'), 'ask-action').map((b) => b.getAttribute('data-action')), ['open'],
@@ -2082,7 +2091,8 @@ function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
   // Cancel and the field), the actions (Cancel last, one Shift+Tab from the field), the count
   eq(one(m.root, 'ask-foot-in').childNodes.filter((c) => c.tagName).map((c) => c.getAttribute('class')),
     // V1 K3 (spec 5.3): the active project, plain text beside the line, before the sentence
-    ['ask-context', 'ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
+    // the conversation bubble's turn (the person's words, the reply, the serious cautions) after the project, before the line
+    ['ask-context', 'ask-turn', 'ask-status', 'ask-progress', 'ask-toggle', 'ask-details', 'ask-actions', 'ask-count'],
     'W3: the count comes after the sentence and its actions, in reading order too');
 }
 // The Cancel the person pressed, its outcome and the line about what was kept, in one order whichever poll comes first

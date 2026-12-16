@@ -126,7 +126,14 @@ def test_model_answer_label_flag_and_verdict_fields(research, model, new_page):
     expect(answer.first).to_contain_text("self-check flagged: overstated (not confirmed by the checks)")
     expect(report.locator("#modelGaps")).to_contain_text("an independent benchmark")
     expect(report.locator("h4", has_text="Extractive summary (quoted evidence)")).to_be_visible()
-    # ADR-035 fields of the verdict, from the report itself
+    # ADR-035 fields of the verdict, from the report itself. Only a supported verdict is folded (opened as a person
+    # does); any other is open without a click
+    verdict = report.locator("#report-verdict")
+    folded = not verdict.evaluate("d => d.open")
+    assert folded == (report.locator("#verdictBasis").get_attribute("data-state") == "supported")
+    if folded:
+        verdict.locator(":scope > summary").click()
+    expect(verdict).to_have_attribute("open", "")
     basis = report.locator("#verdictBasis")
     expect(basis).to_contain_text(re.compile(r"State: \w"))
     expect(basis).to_contain_text("basis:")

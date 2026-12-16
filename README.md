@@ -23,9 +23,9 @@ acts only where you allow it, and shows you what it is really doing.
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On the console nothing has been asked yet: the Presence entity rests in the middle of an otherwise empty page, with the word Resting. On the tablet, Pocket's Research page: the entity in a band under the header, its body in motion, with the words Reading sources; the questions from the linked devices, one being read at step 2 of 4 and one completed; the report card of the question being read, which says the report appears when your Neuro agent finishes; and above the ask box the line Reading, 2 of 4, with Details, Open and Cancel research. On the phone, Pocket's Presence page: the entity large beside a mountain with a raised flag and the word Finished, and above the ask box the line Completed with Details and Open.">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. On each, the Presence entity is large in the middle, its body in motion, with the words Present and ready, and between it and the ask box one conversation bubble. On the console and on the phone the bubble holds the question Which Python versions does NumPy 2.1 support?, your Neuro agent's short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13, and a small icon that unfolds the rest. On the tablet the bubble is unfolded under the answer to When does the Northgate library open on Sundays?: the word Completed, one line on how far to trust the answer (3 sources read, 3 cited, no disagreement found), a milder caution, and the links Sources (3), Evidence, Limits and uncertainties (2) and How this was made.">
 </picture>
-<br><sub>Your Neuro agent on a console, a tablet and a phone at three moments: resting before anything is asked, reading sources, finished. Taken from scratch instances.</sub>
+<br><sub>Your Neuro agent on a console, a tablet and a phone: the entity, and under it one bubble with your question and the short answer. A small icon unfolds the rest, as on the tablet. Taken from scratch instances.</sub>
 </div>
 
 ## What it is
@@ -54,7 +54,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-talk-dark.webp">
-  <img src="docs/assets/screenshots/console-talk-light.webp" width="100%" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+  <img src="docs/assets/screenshots/console-talk-light.webp" width="100%" alt="The console after a remark about a walk over an old bridge: the Presence entity large in the middle, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
 </picture>
 <br><sub><b>Conversation.</b> A remark gets a reply, not a web search, and the reply says that nothing was looked up. Here a stand-in model answers. <a href="docs/guide/CONVERSATION.md">Talking with your Neuro agent</a>.</sub>
 </p>
@@ -64,32 +64,32 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, its body in motion, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the line Completed with that question, Details and Open">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, its body in motion, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the bubble, folded to one row: Completed with that question, a small icon and Open">
 </picture>
 <br><b>Research.</b> The answer with its citations and each claim's verification state, how far to trust it, and the entity beside the work.
 </td>
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="Console Voice page, top part, during a text-only voice session: the heading Voice, the Presence entity large in the middle, its body in motion, with the words Reading sources, and under it the session controls Microphone off, End voice session, Turn microphone on and Mute speech, the line saying speech recognition and speech output are ready, Research: reading sources, and the mode choice with Text only chosen; at the bottom the button Type instead">
+  <img src="docs/assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, its body in motion, with the word Listening; under it the bubble with the words being spoken, Which Python versions does NumPy 2.1, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
 </picture>
-<br><b>Voice.</b> Speak or type; the same research path answers, and every reply says how it was made.
+<br><b>Voice.</b> Your words appear in the bubble as you speak, grey until they are final. The same research path answers, and every reply says how it was made.
 </td>
 </tr>
 <tr>
 <td valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Reading sources, and at the bottom the ask box (the field Ask anything…, a microphone icon and Send) with the line Reading, 2 of 4, Details, and the buttons Open and Cancel research">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Present and ready, and under it the bubble with the question Which Python versions does NumPy 2.1 support?, the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13 and a small icon to unfold it; at the bottom the ask box (the field Ask anything…, a microphone icon and Send)">
 </picture>
-<br><b>Pocket on a phone.</b> The same ask box, in thumb reach, while your machine reads.
+<br><b>Pocket on a phone.</b> The answer in the bubble under the entity, the same ask box in thumb reach.
 </td>
 <td valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-tablet-dark.png">
-  <img src="docs/assets/screenshots/pocket-tablet-light.png" width="440" alt="Pocket on a tablet, Research: the Presence entity in a band under the header with the words Present and ready; Refresh questions, and What your Neuro agent is doing: no research is running; the finished report of What is the latest version of the Zephyr compiler?, its answer opening with one line on how far to trust it (the evidence was not enough; 4 sources read, 3 cited) and its cautions in words, then the model-written answer with citations, Supported; at the bottom the ask box (Ask anything…, a microphone icon and Send) with the line Completed with that question, Details and Open">
+  <img src="docs/assets/screenshots/pocket-tablet-light.png" width="440" alt="Pocket on a tablet, the Presence page: the Presence entity large, with the words Present and ready, and under it the bubble unfolded at its top: the question When does the Northgate library open on Sundays?, the reply The Northgate library opens at 11:00 on Sundays., how far to trust it (3 sources read, 3 cited, no disagreement found), Limits of this research are stated, and the links Sources, Evidence, Limits and uncertainties and How this was made; below them the bubble fades out where it scrolls further; at the bottom the ask box (Ask anything…, a microphone icon and Send)">
 </picture>
-<br><b>Pocket on a tablet.</b> A linked tablet follows the phone's questions and opens their reports.
+<br><b>Pocket on a tablet.</b> One tap on the bubble's icon unfolds how far to trust the answer, its sources and how it was made.
 </td>
 </tr>
 </table>
@@ -180,7 +180,7 @@ The numbered walk through the picture: [Architecture, step by step](docs/guide/A
 
 | Gate | Result |
 |---|---|
-| Quality gate (`bash scripts/check.sh`) | **20,754 tests** collected on 2026-12-15 (with conversation, the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
+| Quality gate (`bash scripts/check.sh`) | **20,772 tests** collected on 2026-12-15 (with conversation, the living body, foresight, its repairs, D-P5 and its review fixes); CI runs them as jobs side by side on every push |
 | Browser end-to-end (`tests/e2e`, Chromium, with an accessibility check) | **903 tests** collected on 2026-12-13; not run in WebKit |
 | Reproduction of the research analyses | 8 of 8 within tolerance |
 | Answer guard differential | 1,937 inputs, 0 unexplained differences |
