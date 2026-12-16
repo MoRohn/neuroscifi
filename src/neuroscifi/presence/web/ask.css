@@ -281,12 +281,12 @@
 .ask-composer .ask-earlier-item[data-talk] > .ask-earlier-a { white-space: normal; overflow-wrap: anywhere; }
 .ask-composer .ask-earlier-q { color: var(--ink-muted); }
 .ask-composer .ask-earlier-open { grid-column: 2; grid-row: 1 / span 2; }
-/* a short unfolding as the fold opens, only when the system allows motion: drawn as a vertical scale from the
-   bubble's lower edge with a fade (no size is animated in this file, the rule above: the layout takes its height at
+/* a short unfolding as the fold opens, only when the system allows motion: drawn as a short slide up with a
+   fade, never a scale: its buttons are full-size targets from the first frame (no size is animated in this file, the rule above: the layout takes its height at
    once, and nothing else on the page moves during it) */
 @media (prefers-reduced-motion: no-preference) {
-  .ask-composer .ask-details { transform-origin: 50% 100%; transition: scale var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
-  @starting-style { .ask-composer .ask-details:not([hidden]) { scale: 1 .7; opacity: 0; } }
+  .ask-composer .ask-details { transition: translate var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
+  @starting-style { .ask-composer .ask-details:not([hidden]) { translate: 0 var(--sp-2); opacity: 0; } }
 }
 
 /* the ask box hides its own parts (More's panel, the state above the pill, the override) without relying on a page

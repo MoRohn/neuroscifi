@@ -40,7 +40,8 @@ SHELL = [
     ("neuroscifi-pocket-shell-60", "6620cb9375229b30e31b10a4c3ab959a0cf067b08070eec906d9ed2b87bab32e"),   # the living body (morphology, nerve, expression, organism, living; docs/presence/MORPHOGENESIS.md)
     ("neuroscifi-pocket-shell-61", "b7768765a7fc0324d10327708cc94d19cbe899c5f962578f0229c3b6ac8a7960"),   # the conversation bubble (bubble.mjs; ADR-149)
     ("neuroscifi-pocket-shell-62", "4ce5dcb6a9554bc502e90d9b8b753743c1cf3aeaa3d283b5d877392c8f0b3593"),   # who drives this research stays reachable beside its open report
-    ("neuroscifi-pocket-shell-63", "43212d404875fa426347c9086f056eb391be8cca271c33e1141f91d92da4894c"),   # RELATIONAL (talk-card.mjs, a conversation reply in the bubble; ADR-150)
+    ("neuroscifi-pocket-shell-63", "98d577c5cdb966cac432dbc50928435b2ddc0fd01b9ccdd8d9b4accfe4d82125"),   # the bubble's fold slides in, its buttons full size from the first frame
+    ("neuroscifi-pocket-shell-64", "0448a62ea0353949f7cf9d1540cb9003a57928aebc6465099030c12262e011a7"),   # RELATIONAL (talk-card.mjs, a conversation reply in the bubble; ADR-150)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
