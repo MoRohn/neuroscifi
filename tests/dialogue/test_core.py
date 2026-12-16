@@ -446,3 +446,17 @@ def test_doubt_that_leans_on_others_is_still_a_doubt():
         assert "pushback" in cues.read(text, after_reply=True).cues
     for text in ("Like I said, the weather was awful", "As I said to my boss, I'm leaving", "I said no, not today", "I meant what I said to him"):
         assert not cues.read(text, after_reply=True).cues & {"pushback", "correction"}
+
+
+@pytest.mark.parametrize("said, to", [
+    ("Is it true that the Zephyr compiler version 4.2.0 was released?", "research"),
+    ("When was Python 3.13 released?", "research"),
+    ("Could you tell me when Linux 7 was released?", "research"),
+    ("What's the latest version of CUDA?", "research"),
+    ("How does a mutex work?", "talk"),
+    ("When is the lock released in Python?", "talk"),
+    ("How do I revert a released migration in git?", "talk"),
+    ("I released my first python package today!", "talk"),
+])
+def test_a_technical_word_does_not_keep_a_checkable_fact_from_research(said, to):
+    assert route.reflex(cues.read(said), in_talk=False).to == to

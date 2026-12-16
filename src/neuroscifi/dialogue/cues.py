@@ -93,6 +93,12 @@ _BUYING = _rx(r"^\W*(?:(?:what|which)(?:'?s| is| are)? (?:the )?|the )?(?:best|c
               r"(?:[$£€] ?\d|\d+ ?(?:euros?|pounds?|dollars?|bucks|quid|usd|eur|gbp|[$£€]))|\b(?:laptops?|phones?|cameras?|headphones|earbuds|tvs?|monitors?|"
               r"tablets?|printers?|routers?|vacuums?|mattress(?:es)?|bikes?|cars?|shoes|subscriptions?|insurance|plans?)\b[^.!\n]{0,40}"
               r"\b(?:right now|at the moment|this year|20\d\d|to buy|for)\b)|\bwhich \w+(?: \w+)? (?:should|do) (?:i|we) (?:buy|get)\b")
+# What a source settles, however technical the words: whether something is true, what was released and when. Not "when is
+# the lock released": that is how a thing works.
+_CHECKABLE = _rx(r"^\W*(?:(?:hey|hi|ok|okay|so|and|but|neuro)\W+)*is it (?:really |actually |still )?true\b|"
+                 r"\b(?:(?:was|were|been|got|get) (?:(?:[^.?!\n]|\.(?=\d)){1,40} )?released|release date|came out|come out|"
+                 r"end of life|(?:latest|newest|current|most recent) (?:stable |lts )?(?:version|release))\b")
+_POLITE = _rx(r"\b(?:can|could|would) you (?:please )?(?:tell me|say)\b|\bdo you know\b|\btell me\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
                  r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) |what(?:'s| is| was| are| were) the (?:\w+ )?(?:capital|population|"
                  r"height|length|size|age|date|name|speed|distance|temperature|currency|address|author|price|cost|half.?life) of)\b")
@@ -330,6 +336,9 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
             not found & {"opinion", "make", "about_neuro"} and (
                 _BUYING.search(text)                                    # often asked without a question mark
                 or _SOURCED.search(text) and _FACTUAL.match(text) and not _FEELING.search(text))):
+        found.add("look_up")
+    if {"question", "technical"} <= found and _CHECKABLE.search(text) and not _SELF.search(_POLITE.sub("", text)) \
+            and not found & {"opinion", "make", "about_neuro", "heavy", "risk"}:
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")
