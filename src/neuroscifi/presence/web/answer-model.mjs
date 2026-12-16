@@ -1020,6 +1020,32 @@ export const CAUTIONS = Object.freeze([
 ].map((row, i) => Object.freeze({ ...row, severity: i + 1, fields: Object.freeze(row.fields) })));
 const CAUTION_BY_ID = new Map(CAUTIONS.map((row) => [row.id, row]));
 
+// ---- the conflict cautions in one sentence (ADR-151) ----------------------------------------------------------------
+// Five rows say that sources conflict, each a different fact. Where several apply, the pages say them as one sentence
+// that keeps every fact: what the sources contradict (the checked claim, a statement in the answer), that they are
+// divided among themselves, and that credible ones conflict with neither side ahead. A row is left unsaid only where
+// the sentence already says it: "some contradict each other" beside "they disagree about part of this answer" or
+// "credible sources conflict". Contradicting the claim or a statement alone never says the sources are divided.
+// Only the words are joined: the response keeps every row (validateResponse), and so does the trust line's count.
+// These are also the rows beside which the trust line may not say anything but that the sources disagree (M2).
+export const DISAGREEMENT = Object.freeze(['contested', 'claim-disputed', 'contradictions', 'conflicting', 'verdict-disputed']);
+export function conflictWords(ids) {
+  const has = (id) => ids.includes(id);
+  const held = DISAGREEMENT.filter(has);
+  if (held.length < 2) return held.length ? CAUTION_BY_ID.get(held[0]).words : null;
+  const weighed = 'credible sources conflict, and neither side clearly outweighs the other';
+  const part = 'disagree about part of this answer';
+  let head = null;
+  if (has('verdict-disputed') || has('claim-disputed')) {
+    head = has('verdict-disputed') ? 'The sources contradict the claim that was checked' : 'Sources contradict a statement in this answer';
+    if (has('verdict-disputed') && has('claim-disputed')) head += ' and a statement in this answer';
+    if (has('contested') && !has('claim-disputed')) head += `, and they ${part}`;
+    else if ((has('contested') || has('contradictions')) && !has('conflicting')) head += ', and some contradict each other';
+  } else if (has('contested')) head = `Sources ${part}`;
+  if (!has('conflicting')) return `${head}.`;
+  return head ? `${head}; ${weighed}.` : CAUTION_BY_ID.get('conflicting').words;
+}
+
 // The report fields that are not cautions, each with why (V3-3's allow-list, M1 of REVIEW_S2A): every key path the
 // report builders emit, at every depth, is a field a CAUTIONS row reads or is named here. A path names itself and its
 // list elements (x[]) only, never what lies under it (tests/presence/test_answer_model.py walks every key).
@@ -1270,8 +1296,6 @@ function documentSections(f) {
   ].filter(([, on]) => on).map(([name]) => name);
 }
 
-// the rows that say the sources disagree: the trust line may not say otherwise while one applies (M2)
-const DISAGREEMENT = ['contested', 'claim-disputed', 'contradictions', 'conflicting', 'verdict-disputed'];
 export const TRUST_VALUES = Object.freeze({ agree: ['disagree', 'no-disagreement-found', 'one-source', 'none-read', U],
   retrieval: ['live', 'cache', 'none-read', U], written: ['model', 'quoted', U], finished: ['yes', 'no', U],
   evidence: ['weak', 'not-judged-weak', U] });

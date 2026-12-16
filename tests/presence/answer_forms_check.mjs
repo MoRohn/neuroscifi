@@ -108,7 +108,9 @@ for (const [name, fx] of Object.entries(fixtures)) {
       ok(text(sides[1]).includes('site2.example [2][3], published 2026-11-08; published 2026-11-07'), `${where}: the copies grouped as one site, with their dates`);
       ok(text(sides[0]).includes('site1.example [1], published 2026-11-09'), `${where}: the side for, its source and date`);
       ok(byId(root, 'answerTrust').length === 1, `${where}: the trust line`);
-      ok(all(root).some((e) => e.attrs['data-answer-caution'] === 'contradictions'), `${where}: the contradiction is a caution in words`);
+      eq(all(root).filter((e) => (e.attrs['data-answer-caution'] ?? '').split(' ').includes('contradictions')).map((e) => [e.attrs['data-answer-caution'], text(e)]),
+        [['contested claim-disputed contradictions verdict-disputed',
+          'The sources contradict the claim that was checked and a statement in this answer, and some contradict each other.']], `${where}: the contradiction is a caution in words, the conflict said in one sentence`);
     }
     if (r.form === 'outcome') {
       const b = fx.expect.blocks[0];

@@ -31,7 +31,7 @@
 // links to the source's entry in the page's list: the report keeps a source's address, not the passage's place in it.
 
 import { factsFromConsole, factsFromPocket, compose, validateResponse, FORMS, CAUTIONS, STRUCTURED_WORDS, whatChanged,
-  calculation, preview } from './answer-model.mjs';
+  calculation, preview, DISAGREEMENT, conflictWords } from './answer-model.mjs';
 
 // Stage "open" (owner question 7.1 not answered): today's sections follow the frame, all visible, in today's order;
 // none is closed by the frame. The stage that closes them is not built.
@@ -257,11 +257,10 @@ function action(b, h, run) {
 }
 
 function itemList(items, r, h, marks) {
-  const words = new Map(r.cautions.map((c) => [c.id, c.words]));
   // a list of its own, unnumbered: the items are not further sentences of the answer above (whose numbers they would restart)
   return h('ul', { class: 'answeritems', id: 'answerItems' }, items.map((b) => h('li', {},
     h('p', {}, b.text, b.citations.length ? ' ' : null, marks(b.citations)),
-    [...b.cautions.map((id) => words.get(id)), ...b.notKnownHere.map((k) => (Object.hasOwn(WORDS, k) && typeof WORDS[k] === 'string' ? WORDS[k] : null))].filter(Boolean)
+    [...cautionLines(r.cautions.filter((c) => b.cautions.includes(c.id))).map((l) => l.text), ...b.notKnownHere.map((k) => (Object.hasOwn(WORDS, k) && typeof WORDS[k] === 'string' ? WORDS[k] : null))].filter(Boolean)
       .map((text) => h('p', { class: 'answeritemcaution', text })))));
 }
 
@@ -281,11 +280,11 @@ function cautionList(r, h, source, id) {
     else shown.push(c);
     if (!c.neverFolded) mild += 1;
   }
-  const item = (c) => cautionWords(c).map((text) => h('li', { class: c.neverFolded ? 'severe' : null, 'data-answer-caution': c.id, text }));
-  const out = [h('ul', { class: 'answercautions', id: 'answerCautions' }, shown.map(item))];
+  const item = ({ ids, severe, text }) => h('li', { class: severe ? 'severe' : null, 'data-answer-caution': ids.join(' '), text });
+  const out = [h('ul', { class: 'answercautions', id: 'answerCautions' }, cautionLines(shown).map(item))];
   if (!folded.length) return out;
   const open = opened.has(id);
-  const rest = h('ul', { class: 'answercautions', id: 'answerCautionsMore', hidden: !open }, folded.map(item));
+  const rest = h('ul', { class: 'answercautions', id: 'answerCautionsMore', hidden: !open }, cautionLines(folded).map(item));
   const more = h('button', { type: 'button', class: 'answermore', id: 'answerMore', 'aria-expanded': open ? 'true' : 'false',
     'aria-controls': 'answerCautionsMore', text: WORDS.more(folded.length),
     onclick: (ev) => {
@@ -298,10 +297,20 @@ function cautionList(r, h, source, id) {
 }
 
 // A caution in words: the gaps caution as the gaps themselves (none where no gap can be said), any other in its row's
-// words. The conversation bubble (bubble.mjs) says the severe ones with these words too.
-export function cautionWords(c) {
+// words.
+function cautionWords(c) {
   if (c.id !== 'gaps') return [c.words];
   return [...c.detail.map(WORDS.gap), c.count > c.detail.length ? WORDS.moreGaps(c.count - c.detail.length) : null].filter(Boolean);
+}
+
+// The lines a list of cautions is said in, in its order: [{ids, severe, text}]. The conflict rows are one line
+// (conflictWords), where the first of them stands, its ids all named. The conversation bubble says the severe ones so too.
+export function cautionLines(list) {
+  const conflict = list.filter((c) => DISAGREEMENT.includes(c.id)).map((c) => c.id);
+  return list.flatMap((c) => {
+    if (!conflict.includes(c.id)) return cautionWords(c).map((text) => ({ ids: [c.id], severe: c.neverFolded, text }));
+    return c.id === conflict[0] ? [{ ids: conflict, severe: true, text: conflictWords(conflict) }] : [];
+  });
 }
 
 // ---- the folded part of the conversation bubble (bubble.mjs; ask.mjs draws it in its fold) -----------------------
@@ -319,8 +328,7 @@ export function drawDisclosures(r, container, { h = builtIn, open = null, omit =
       const skip = new Set(SAID_BY_TRUST[r.form] ?? []);
       if (r.form !== 'outcome') {
         nodes.push(h('p', { class: 'answertrust', text: r.form === 'memory' ? WORDS.saved(null) : r.trust.words }));
-        const mild = r.cautions.filter((c) => !c.neverFolded && !skip.has(c.id)).flatMap((c) => cautionWords(c)
-          .map((text) => h('li', { 'data-answer-caution': c.id, text })));
+        const mild = cautionLines(r.cautions.filter((c) => !c.neverFolded && !skip.has(c.id))).map((l) => h('li', { 'data-answer-caution': l.ids.join(' '), text: l.text }));
         if (mild.length) nodes.push(h('ul', { class: 'answercautions' }, mild));
       }
       if (typeof open === 'function') {

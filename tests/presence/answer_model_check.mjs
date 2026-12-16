@@ -9,7 +9,7 @@ import fs from 'node:fs';
 
 const M = await import('../../src/neuroscifi/presence/web/answer-model.mjs');
 const { factsFromConsole, factsFromPocket, chooseForm, cautions, unknownCautions, compose, validateResponse, evidenceEdges,
-  CAUTIONS, FORMS, UNKNOWN } = M;
+  CAUTIONS, conflictWords, FORMS, UNKNOWN } = M;
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
@@ -249,6 +249,45 @@ const firstMild = CAUTIONS.findIndex((c) => c.fold === 'may');
 ok(CAUTIONS.slice(firstMild).every((c) => c.fold === 'may'), 'every row that may fold comes after every row that may not');
 eq(new Set(ids(CAUTIONS)).size, CAUTIONS.length, 'caution ids are unique');
 ok(CAUTIONS.every((c, i) => c.severity === i + 1 && typeof c.words === 'string' && c.words.endsWith('.') && c.fields.length), 'every row has its rank, words and fields');
+// the conflict rows joined (ADR-151): every combination's sentence, written out here and not read from the module
+{
+  const E = 'credible sources conflict, and neither side clearly outweighs the other.';
+  const A = 'The sources contradict the claim that was checked';
+  const S = 'Sources contradict a statement in this answer';
+  const P = 'Sources disagree about part of this answer';
+  const D = 'and some contradict each other';
+  // c contested, s claim-disputed, o contradictions, n conflicting, v verdict-disputed
+  const NAMES = { c: 'contested', s: 'claim-disputed', o: 'contradictions', n: 'conflicting', v: 'verdict-disputed' };
+  const SAID = {
+    c: `${P}.`, s: `${S}.`, o: 'Some sources contradict others.', n: `C${E.slice(1)}`, v: `${A}.`,
+    cs: `${S}, ${D}.`, co: `${P}.`, so: `${S}, ${D}.`, cso: `${S}, ${D}.`, on: `C${E.slice(1)}`,
+    cn: `${P}; ${E}`, sn: `${S}; ${E}`, csn: `${S}; ${E}`, con: `${P}; ${E}`, son: `${S}; ${E}`, cson: `${S}; ${E}`,
+    cv: `${A}, and they disagree about part of this answer.`, cov: `${A}, and they disagree about part of this answer.`,
+    sv: `${A} and a statement in this answer.`, csv: `${A} and a statement in this answer, ${D}.`,
+    sov: `${A} and a statement in this answer, ${D}.`,
+    csov: `${A} and a statement in this answer, ${D}.`, ov: `${A}, ${D}.`,
+    nv: `${A}; ${E}`, onv: `${A}; ${E}`,
+    cnv: `${A}, and they disagree about part of this answer; ${E}`, conv: `${A}, and they disagree about part of this answer; ${E}`,
+    snv: `${A} and a statement in this answer; ${E}`, csnv: `${A} and a statement in this answer; ${E}`,
+    sonv: `${A} and a statement in this answer; ${E}`, csonv: `${A} and a statement in this answer; ${E}`,
+  };
+  eq(Object.keys(SAID).length, 31, 'every combination of the five conflict rows is written out');
+  for (const [key, words] of Object.entries(SAID)) {
+    const rows = [...key].map((k) => NAMES[k]);
+    eq(conflictWords(rows), words, `conflict rows ${rows}`);
+    eq(conflictWords(rows.slice().reverse()), words, `conflict rows ${rows}, given in another order`);
+    if (rows.length === 1) eq(words, CAUTIONS.find((c) => c.id === rows[0]).words, `${rows[0]} alone keeps its row's words`);
+  }
+  // no sentence reads as if the sources agreed with each other where a row says they are divided
+  for (const [key, words] of Object.entries(SAID)) {
+    if (/[con]/.test(key)) ok(/disagree|contradict others|contradict each other|sources conflict/i.test(words), `${key}: the sources are said to be divided`);
+    if (key.includes('n')) ok(/neither side clearly outweighs the other/.test(words), `${key}: neither side outweighs`);
+    if (key.includes('v')) ok(/the claim that was checked/.test(words), `${key}: the checked claim`);
+    if (key.includes('s')) ok(/a statement in this answer/.test(words), `${key}: the statement`);
+  }
+  eq([conflictWords([]), conflictWords(['single-source', 'insufficient'])], [null, null], 'no conflict row: no sentence');
+  eq(conflictWords(['insufficient', 'contested']), `${P}.`, 'another row never enters the sentence');
+}
 {
   // each row applies from its own field: one report per row
   const cases = {

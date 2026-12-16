@@ -45,8 +45,16 @@ const idOf = (name) => rows[name].console.id;
   s = B.answer(s, { taskId: idOf('severe'), facts: facts('severe') });
   const r = M.compose(facts('severe'));
   eq(B.view(s).turn.reply.text, 'The Varnel River is 412 km long. It flows west.', 'a voice turn keeps the spoken words when the answer comes');
-  const severe = r.cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
-  ok(severe.length >= 2, 'the fixture has serious cautions');
+  const severe = F.cautionLines(r.cautions.filter((c) => c.neverFolded)).map((l) => l.text);
+  eq(severe, ['Sources disagree about part of this answer; credible sources conflict, and neither side clearly outweighs the other.'],
+    'the fixture\'s three serious cautions are about one conflict: one sentence that keeps each fact (ADR-151)');
+  {
+    // a serious caution about something else keeps its own line, after the conflict's
+    const task = structuredClone(rows.severe.console);
+    task.result.freshness.satisfied = false;
+    const other = B.answer(B.accepted(B.sent(B.start(), 'How long is it?'), 'task-9'), { taskId: 'task-9', facts: M.factsFromConsole(task) });
+    eq(B.view(other).turn.severe, [...severe, 'The sources may be out of date for this question.'], 'only the conflict is joined');
+  }
   eq(B.view(s).turn.severe, severe, 'every serious caution, in its words, never cut');
   ok(B.view(s).foldable && B.view(s).sources, 'an answer has a fold');
   s = B.heard(s, { utterance: 'u2', text: 'and its source', final: false });
@@ -149,7 +157,7 @@ const idOf = (name) => rows[name].console.id;
 // ---- 1c. an answer reaches only the turn of its task (pre-merge review, item 1): two tasks interleaved, in every order
 // of typed and spoken questions, of their answers, and of a voice turn learning its task (bind) before or after them --
 {
-  const sev = (name) => M.compose(facts(name)).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const sev = (name) => F.cautionLines(M.compose(facts(name)).cautions.filter((c) => c.neverFolded)).map((l) => l.text);
   const replyText = (name) => B.replyOf({ spoken: [], response: M.compose(facts(name)) }).text;
   let cases = 0;
   for (const [a, b] of [['severe', 'brief'], ['brief', 'severe']]) {
@@ -363,11 +371,11 @@ const tick = () => new Promise((r) => setImmediate(r));
   eq(say.textContent, '', 'neither the person\'s words nor a spoken reply are announced');
   ask.answer({ taskId: idOf('severe'), facts: facts('severe') });
   eq([reply.textContent, kept.childNodes.map((li) => li.textContent)],
-    ['The Varnel River is 412 km long.', M.compose(facts('severe')).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords).map((w) => B.WORDS.late('', w))],
+    ['The Varnel River is 412 km long.', F.cautionLines(M.compose(facts('severe')).cautions.filter((c) => c.neverFolded)).map((l) => l.text).map((w) => B.WORDS.late('', w))],
     'an answer never reaches a voice turn that has not learnt its task: its serious cautions wait unfolded, about an earlier question');
   ask.bind({ utterance: 'u1', taskId: idOf('severe') });
   const r = M.compose(facts('severe'));
-  eq(kept.childNodes.map((li) => li.textContent), r.cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords), 'the serious cautions in words, outside the fold');
+  eq(kept.childNodes.map((li) => li.textContent), F.cautionLines(r.cautions.filter((c) => c.neverFolded)).map((l) => l.text), 'the serious cautions in words, outside the fold');
   eq([shown(toggle), toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-controls'), toggle.getAttribute('aria-label'), shown(details)],
     [true, 'false', details.getAttribute('id'), 'Show sources and details', false], 'one icon button, folded, controlling the fold');
   ok(!nodes(details).includes(kept) && !details.contains(kept), 'never-folded words are not in the fold');
@@ -488,7 +496,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   const [toggle] = cls(root, 'ask-toggle'), [row] = cls(root, 'ask-reply-row'), [say] = cls(root, 'ask-say'), [kept] = cls(root, 'ask-kept');
   const [turnBox] = cls(root, 'ask-turn'), [details] = cls(root, 'ask-details');
   const S = await import('../../src/neuroscifi/presence/web/ask-state.mjs');
-  const sev = (name) => M.compose(facts(name)).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const sev = (name) => F.cautionLines(M.compose(facts(name)).cautions.filter((c) => c.neverFolded)).map((l) => l.text);
   const replyText = (name) => B.replyOf({ spoken: [], response: M.compose(facts(name)) }).text;
   const sendTyped = async (text, tid) => { id = tid; ask.field.value = text; ask.sendForm.dispatch('submit', { preventDefault() {} }); await tick(); await tick(); };
   await sendTyped('First question?', 'task-1');
@@ -547,7 +555,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   doc.body.append(root);
   const ask = C.mountAsk(root, { app: 'console', onSubmit: () => null, confirm: async () => false, openReport: () => {} });
   const [kept] = cls(root, 'ask-kept'), [say] = cls(root, 'ask-say');
-  const sev = M.compose(facts('severe')).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const sev = F.cautionLines(M.compose(facts('severe')).cautions.filter((c) => c.neverFolded)).map((l) => l.text);
   const waiting = sev.map((w) => B.WORDS.late('', w));
   ok(waiting.every((x) => x.startsWith('About an earlier question: ')), 'no question known: the neutral words');
   const lines = () => kept.childNodes.map((li) => li.textContent);
@@ -596,7 +604,7 @@ const tick = () => new Promise((r) => setImmediate(r));
     confirm: () => Promise.resolve(false), openReport: (tid, part) => reports.push([tid, part]) });
   const [turnBox] = cls(root, 'ask-turn'), [you] = cls(root, 'ask-you'), [reply] = cls(root, 'ask-reply'), [kept] = cls(root, 'ask-kept');
   const [toggle] = cls(root, 'ask-toggle'), [details] = cls(root, 'ask-details'), [status] = cls(root, 'ask-status');
-  const sev = M.compose(facts('severe')).cautions.filter((c) => c.neverFolded).flatMap(F.cautionWords);
+  const sev = F.cautionLines(M.compose(facts('severe')).cautions.filter((c) => c.neverFolded)).map((l) => l.text);
   const actionsOf = () => cls(root, 'ask-action').filter(shown).map((b) => b.getAttribute('data-action'));
   ask.field.value = 'Severe question?';
   ask.sendForm.dispatch('submit', { preventDefault() {} });

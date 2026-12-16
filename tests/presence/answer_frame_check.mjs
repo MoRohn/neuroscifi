@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { drawAnswer, drawResponse, STAGE, SHOWN_BELOW, MILD_SHOWN, WORDS } from '../../src/neuroscifi/presence/web/answer-frame.mjs';
-import { compose, factsFromConsole, factsFromPocket, FORMS, CAUTIONS } from '../../src/neuroscifi/presence/web/answer-model.mjs';
+import { compose, factsFromConsole, factsFromPocket, FORMS, CAUTIONS, conflictWords } from '../../src/neuroscifi/presence/web/answer-model.mjs';
 
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
@@ -66,9 +66,13 @@ const FOLDABLE = { console: new Set(['undated', 'limitations', 'tertiary', 'need
 const SAVED = /^From a saved copy( last checked (on \d{4}-\d{2}-\d{2}|between \d{4}-\d{2}-\d{2} and \d{4}-\d{2}-\d{2}))?, not checked now\.$/;
 const plainWords = (x) => String(x).trim().replace(/\s+/g, ' ').replace(/[.]+$/, '').toLowerCase();
 // what the frame says for each caution: its row's words, the gaps as themselves (none said: no line), and nothing for
-// the cache caution of a memory answer, whose trust line says it
+// the cache caution of a memory answer, whose trust line says it. The conflict rows are one line that names them all
+// (ADR-151; its words for every combination are pinned in answer_model_check.mjs)
+const CONFLICT = ['contested', 'claim-disputed', 'contradictions', 'conflicting', 'verdict-disputed'];
 function cautionLines(r) {
+  const conflict = r.cautions.map((c) => c.id).filter((id) => CONFLICT.includes(id));
   return r.cautions.flatMap((c) => {
+    if (conflict.includes(c.id)) return c.id === conflict[0] ? [[conflict.join(' '), conflictWords(conflict)]] : [];
     if (r.form === 'memory' && c.id === 'not-live') return [];
     if (c.id === 'gaps') return [...c.detail.map(WORDS.gap), ...(c.count > c.detail.length ? [WORDS.moreGaps(c.count - c.detail.length)] : [])].map((w) => [c.id, w]);
     return [[c.id, c.words]];
@@ -96,7 +100,9 @@ function invariants(drawn, r, source, where) {
   else eq(text(one(root, 'answerTrust')), r.trust.words, `${where}: the trust line is the response's`);
   const lis = all(root).filter((e) => e.tag === 'li' && e.attrs['data-answer-caution']);
   eq(lis.map((e) => [e.attrs['data-answer-caution'], text(e)]).sort(), cautionLines(r).sort(), `${where}: every caution once, in its words`);
-  for (const li of lis) if (li.attrs['data-answer-caution'] !== 'gaps') eq(text(li), ROW_WORDS.get(li.attrs['data-answer-caution']), `${where}: a caution in the table's words`);
+  eq(lis.flatMap((li) => [...new Set(li.attrs['data-answer-caution'].split(' '))]).filter((id, i, l) => l.indexOf(id) === i).sort(),
+    r.cautions.filter((c) => !(r.form === 'memory' && c.id === 'not-live') && (c.id !== 'gaps' || c.detail.length)).map((c) => c.id).sort(), `${where}: no caution is lost, joined or not`);
+  for (const li of lis) if (ROW_WORDS.has(li.attrs['data-answer-caution']) && li.attrs['data-answer-caution'] !== 'gaps') eq(text(li), ROW_WORDS.get(li.attrs['data-answer-caution']), `${where}: a caution in the table's words`);
   // severe ones are never behind "n more"; only mild rows also shown below may be, after the first three mild
   const more = byId(root, 'answerCautionsMore')[0];
   const folded = more ? more.kids.map((k) => k.attrs['data-answer-caution']) : [];
@@ -106,7 +112,7 @@ function invariants(drawn, r, source, where) {
   }
   eq([...SHOWN_BELOW[source]].sort(), [...FOLDABLE[source]].sort(), `${source}: the rows that may fold are the ones its sections say`);
   if (folded.length) {
-    const shownMild = [...new Set(byId(root, 'answerCautions')[0].kids.map((k) => k.attrs['data-answer-caution']))].filter((id) => !r.cautions.find((c) => c.id === id).neverFolded);
+    const shownMild = [...new Set(byId(root, 'answerCautions')[0].kids.flatMap((k) => k.attrs['data-answer-caution'].split(' ')))].filter((id) => !r.cautions.find((c) => c.id === id).neverFolded);
     ok(shownMild.length >= MILD_SHOWN, `${where}: three mild cautions show before "n more"`);
     const button = one(root, 'answerMore');
     eq([text(button), button.attrs['aria-expanded'], button.attrs['aria-controls'], more.hidden], [WORDS.more(folded.length), 'false', 'answerCautionsMore', true], `${where}: "n more" closed`);
@@ -212,7 +218,9 @@ eq([...seen.pocket].sort(), FORMS.filter((f) => f !== 'compare' && !STRUCTURE.in
   const p = draw(fixtures.mild.pocket, 'pocket').nodes[0];
   eq([one(p, 'answerCautions').kids.length, byId(p, 'answerMore').length], [6, 0], 'Pocket shows what its sections do not');
   const s = draw(fixtures.severe.console, 'console').nodes[0];
-  eq(byId(s, 'answerCautions')[0].kids.filter((k) => k.attrs.class === 'severe').length, 3, 'severe cautions are marked and shown');
+  eq(byId(s, 'answerCautions')[0].kids.filter((k) => k.attrs.class === 'severe').map((k) => [k.attrs['data-answer-caution'], text(k)]),
+    [['contested contradictions conflicting', 'Sources disagree about part of this answer; credible sources conflict, and neither side clearly outweighs the other.']],
+    'severe cautions are marked and shown, the three about the conflict in one sentence (ADR-151)');
 }
 ok(STAGE === 'open', 'stage open: no section is closed by the frame');
 

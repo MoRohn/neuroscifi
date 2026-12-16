@@ -6,6 +6,10 @@ mistake.
 
 ## Unreleased
 
+- **When sources conflict, one sentence says so.** Up to five serious cautions about the same conflict stood under each
+  other and sounded alike. They are now one sentence that keeps each fact, for example "Sources disagree about part of
+  this answer; credible sources conflict, and neither side clearly outweighs the other." Every other serious caution
+  keeps its own line. The same in the bubble and in the report, on the console and on Pocket. (ADR-151)
 - **You can talk with your Neuro agent.** Until now every message became a research task. Now what is not a question
   about the world is answered in conversation, on the console, on Pocket, by voice and with `nsf talk`, and marked
   "Conversation; nothing was looked up". Facts, and questions where a wrong answer could hurt someone, are still

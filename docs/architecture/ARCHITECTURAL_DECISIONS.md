@@ -9600,7 +9600,7 @@ reportBody) and Pocket (`research-ui.mjs` show) each drew every report in one fi
    with its own cautions in words. A sentence that cites one source is marked "Cites one source." (the mark the
    model label promises), and the gaps caution says the gaps themselves ("Missing from the evidence: ...") or is
    left out (reader fixes 1-5).
-5. **The cautions**: every severe one in words, always; mild ones three at a time, the rest behind one "n more"
+5. **The cautions**: every severe one in words, always (since ADR-151 those about one conflict in one sentence); mild ones three at a time, the rest behind one "n more"
    button (`aria-expanded`), and only those whose facts the page's own sections below always say (`SHOWN_BELOW`:
    on the console the source flags, Limitations and Uncertainties; on Pocket "Undated" and Limitations, so Pocket
    folds too, only those two). Any other mild caution is shown on top. Severe rows come first in the table and
@@ -11115,8 +11115,8 @@ on the Voice page. Every section of a report stood open.
    caution in words stay open; Verdict, Comparison, Methodology, Contradictions, Uncertainties, Limitations,
    Freshness and Sources are native disclosures whose summary is the section's own heading. Nothing is removed: a
    citation opens the fold around its source, print opens every fold, a saved copy is drawn the same way.
-2. **Every serious caution stays in words** (the honesty rule of ADR-116), in the bubble and in the report; a long one
-   wraps and is never cut. Uncertain, refused or unanswered is always visible; approvals, questions to you and Cancel
+2. **Every serious caution stays in words** (the honesty rule of ADR-116), in the bubble and in the report; those
+   about one conflict are one sentence (ADR-151); a long one wraps and is never cut. Uncertain, refused or unanswered is always visible; approvals, questions to you and Cancel
    are never folded.
 3. **In a voice turn the bubble shows exactly what is spoken**, sentence by sentence as each starts playing.
 4. **What you say is shown while you speak**: provisional text about every 0.5 s while the sentence is under 8 s
@@ -11152,3 +11152,43 @@ words in the bubble as they are heard.
 
 `console.js` `section()` and `research-ui.mjs` `fold()`: append the content without the disclosure. `research-ui.mjs`
 submit: call `openTask(id)` again after a Send. The adapters' `answer()` calls can stay unread.
+
+# ADR-151 The cautions about one conflict are said in one sentence that keeps every fact. R (amends ADR-116 decision 5 and ADR-149 decision 2)
+
+Status: accepted, 2026-12-16, by the owner, who was asked whether nearly identical warnings should be joined when
+sources conflict.
+
+## Context
+
+Five serious cautions say that sources conflict: they disagree about part of the answer (`contested`), they contradict
+a statement in it (`claim-disputed`), some contradict others (`contradictions`), credible ones conflict and neither
+side outweighs the other (`conflicting`), they contradict the checked claim (`verdict-disputed`). One conflict usually
+sets several, so a reply stood above three or four lines that sounded alike.
+
+## Decision
+
+1. **One sentence** (`answer-model.mjs` `conflictWords`), in the place of the first of them, wherever cautions are
+   drawn: the report's frame, a finding's own cautions, the bubble and its announcement, on the console and Pocket.
+   A single conflict caution keeps its own words.
+2. **Every fact stays**: what is contradicted, that the sources are divided among themselves, and that neither side
+   outweighs the other. A caution goes unsaid only where the sentence already says it. The sentence for each of the 31
+   combinations is written out in `tests/presence/answer_model_check.mjs`.
+3. **Only the words are joined.** The response (`nsf.response/1`) holds every caution as before, the trust line counts
+   them as before, and the drawn line names them all in `data-answer-caution`.
+4. **No other caution is joined.** A single source, missing evidence, a stopped search or an old date keeps its line.
+
+## Consequences
+
+A disputed answer has one line about the conflict instead of up to five. That line can be longer than any of the
+lines it replaces; it wraps and is never cut. How many cautions it stands for is not said in words.
+
+## Alternatives rejected
+
+- **Only the most serious one shown**: "The sources contradict the claim that was checked" reads as if they all agreed,
+  where another caution said they are divided.
+- **"Sources conflict" with the rest behind the icon**: folds a serious caution.
+- **Joining in the response**: the validator could no longer check each caution against its row of the table.
+
+## Rollback
+
+Revert the commit: each caution has its own line again. Nothing is stored.
