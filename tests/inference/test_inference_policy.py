@@ -51,7 +51,8 @@ def test_the_owners_reasoning_never_carries_the_background_priority(fake, key_fi
     gw = make_gateway(fake, key_file, tmp_path, background_priority=10)
     fake.replies += [answer(TWO), fine()]
     reasoning.apply(None, report(), None, question=Q, now=T0, gateway=gw)
-    assert all("priority" not in r for r in fake.requests) and len(fake.requests) == 2
+    # Interactive research has half the configured background priority.
+    assert [r.get("priority") for r in fake.requests] == [5, 5]
 
 
 def test_background_reasoning_sends_nothing_when_no_priority_is_configured(gateway, fake):

@@ -71,7 +71,7 @@ def _clear(ws: Path):
 def _act(db, root, ws, text, files, seed):
     """One request on the console as an action (mode act), carried by the loop with the stand-in model."""
     from ...console import server as console
-    from ...nervous import record, runner
+    from ...nervous import policy, record, runner
     from ...webcortex import state
     from ..nervous import standin
     from ..nervous.bench import common
@@ -82,7 +82,9 @@ def _act(db, root, ws, text, files, seed):
     if "id" not in asked:
         return {"asked": asked}
     gateway = standin.StandinGateway(seed)
-    row = runner.run(db, asked["id"], common.Services(str(harness.individual_path(root))), gateway=gateway)
+    # The scripted gateway speaks plan/act, including for examples after promotion.
+    row = runner.run(db, asked["id"], common.Services(str(harness.individual_path(root))),
+                     gateway=gateway, policy=policy.ORIGINAL)
     action = (row.get("result") or {}).get("action") or {}
     ep = record.episode(db, action["episode"]) if action.get("episode") else None
     steps = [(s["op"], s["level"], s["decision"], s["verdict"]) for s in record.steps(db, ep["id"])] if ep else []

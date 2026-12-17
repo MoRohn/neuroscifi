@@ -67,7 +67,7 @@ def _needs(row, endpoint) -> list:
 def load_rows() -> dict:
     """rows.json, checked against its rules (ValueError with a plain sentence when one is broken)."""
     try:
-        data = json.loads(resources.files(__package__).joinpath("rows.json").read_text(encoding="utf-8"))
+        data = json.loads(resources.files("neuroscifi.stack.contract").joinpath("rows.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         _refuse("rows.json cannot be read")
     if not isinstance(data, dict) or data.get("format") != ROWS_FORMAT or not isinstance(data.get("version"), int):

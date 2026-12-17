@@ -62,7 +62,7 @@ class WeightsError(Exception):
 
 def catalog() -> dict:
     """{folder: {"service", "repo", "revision", "licence", "files": [{"path", "size", "sha256"}]}}."""
-    text = resources.files(__package__).joinpath("catalog.json").read_text(encoding="utf-8")
+    text = resources.files("neuroscifi.stack").joinpath("catalog.json").read_text(encoding="utf-8")
     return json.loads(text)["models"]
 
 

@@ -1858,7 +1858,7 @@ rm_plan() {
             \( -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.sqlite-wal' -o -name '*.sqlite-shm' -o -name '*.db' \) \
             -print 2>/dev/null | while IFS= read -r RP_FOUND; do
                 if [ "$1" = everything ]; then
-                    case $RP_FOUND in "$DATA_HOME/neuroscifi"/*|"$CONFIG_HOME/neuroscifi"/*|"$STATE_DIR"/*) continue ;; esac
+                    case $RP_FOUND in ("$DATA_HOME/neuroscifi"/*|"$CONFIG_HOME/neuroscifi"/*|"$STATE_DIR"/*) continue ;; esac
                 fi
                 printf '%s' "$RP_FOUND"
                 break
@@ -1868,7 +1868,7 @@ rm_plan() {
         else
             RM_KEEP=$APP
             if [ -n "$RP_HOLD" ]; then
-                RM_KEEP_WHY="it holds what stays ($(case $RP_HOLD in /*) short "$RP_HOLD" ;; *) printf '%s' "$RP_HOLD" ;; esac)); only its Python environment is removed"
+                RM_KEEP_WHY="it holds what stays ($(case $RP_HOLD in (/*) short "$RP_HOLD" ;; (*) printf '%s' "$RP_HOLD" ;; esac)); only its Python environment is removed"
             else
                 RM_KEEP_WHY="the installer did not make it"
             fi
@@ -2220,7 +2220,7 @@ rm_admin_steps() {    # the hardened system install (deploy/install.sh): the adm
     out ""
     out "The hardened system install (deploy/install.sh) needs an administrator (nothing here uses sudo). To remove it, run:"
     if [ -n "$RA_UNITS" ]; then
-        out "  sudo systemctl disable --now$(for RA_PATH in $RA_UNITS; do case $RA_PATH in *.d) ;; *) printf ' %s' "${RA_PATH##*/}" ;; esac; done)"
+        out "  sudo systemctl disable --now$(for RA_PATH in $RA_UNITS; do case $RA_PATH in (*.d) ;; (*) printf ' %s' "${RA_PATH##*/}" ;; esac; done)"
         out "  sudo rm -rf$RA_UNITS"
         out "  sudo systemctl daemon-reload"
     fi

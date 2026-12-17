@@ -1093,7 +1093,12 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
         sentence = T.strip_heading(sentence)            # "Abstract A key challenge ..." (RT-W-06)
         n = len(sentence.split())
         # Day 1 package 6: a short sentence that gives a figure ("The council has 54 seats.") is a statement too
-        if (n < MIN_WORDS and not (n >= MIN_WORDS - 2 and T.values(sentence))) or n > MAX_WORDS:
+        if n < MIN_WORDS:
+            values = T.values(sentence)
+            # A four-word release teaser ("Name 1.2.3 is out.") lacks context.
+            if n < MIN_WORDS - 2 or not values or (n == MIN_WORDS - 2 and all(v.startswith("v") for v in values)):
+                continue
+        if n > MAX_WORDS:
             continue
         if _BOILERPLATE.search(sentence) or _NAV.search(sentence) or T.heading_like(sentence, doc.title or ""):
             continue
@@ -1112,7 +1117,10 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
                        extra if k == "metadata" else dict(extra, notable=True), floor)
                       for t, k, extra, floor in candidates]
     q_stems = list(dict.fromkeys(_stems(question or "")))
-    q_tokens = set(T.tokens(question or ""))
+    # A number following a product name can identify the subject (iPhone 15).
+    # A number in the predicate ("has 14 arches") is evidence to compare.
+    q_tokens = {value for word, value in re.findall(r"\b([A-Za-z]*[A-Z][A-Za-z]+)[ \t]+(\d+)\b", question or "")
+                if word.lower() not in {"has", "have", "had", "is", "was", "were", "are", "do", "does", "did"}}
     title_stems = list(dict.fromkeys(_stems(doc.title or "")))
     # Day 1 package 6: a sentence that names its subject only by a pronoun ("It was written by ...") is about the page's
     # subject, its title: scored with the title's words

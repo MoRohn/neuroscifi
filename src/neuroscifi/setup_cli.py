@@ -237,8 +237,8 @@ def _disk_note(path) -> str | None:
     """One plain line on whether the individual's folder is on an encrypted disk, when `nsf doctor`'s kernel check
     can tell (dm-crypt or not); None when it cannot (no mount information, a memory-backed folder)."""
     try:
-        from .acceptance import doctor
-        check = doctor._encryption(path)[1]
+        from .disk import encryption
+        check = encryption(path)[1]
     except Exception:              # a check that cannot run must never stop setup
         return None
     if check["status"] == "ok":

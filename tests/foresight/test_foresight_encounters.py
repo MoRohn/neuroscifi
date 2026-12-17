@@ -4,6 +4,8 @@ shared between blocks, a stable digest), and one encounter task run end to end t
 with the stand-in's repeat knob, its guard holding."""
 import json
 
+from dataclasses import replace
+
 import pytest
 
 from neuroscifi.acceptance.foresight import encounters
@@ -85,12 +87,14 @@ def test_the_write_outcomes_are_pure_and_count_only_mcp_writes():
 
 @pytest.mark.parametrize("repeat", [None, 1.0])
 def test_one_stale_mirror_task_through_the_harness(tmp_path, repeat):
-    """Today's product on a stale mirror: the loop's own final check reads the lagging list (never the fresh view),
+    """The scripted plan interface on a stale mirror: the loop's own final check reads the lagging list (never the fresh view),
     the checker passes on the truth; with the repeat knob at 1 the stand-in's check read shows the old value and it
     repeats the change, which the write log counts as a repeat of a landed write with no authoritative read between."""
     e = next(x for x in encounters.encounters(0, "evaluation")
              if x.task.variant == "stale_mirror" and x.task.template == "toggle")
     arm = arms.get("learning_off")
+    # The repeat-on-stale-view script consumes plan percepts, like tests/nervous.
+    arm = replace(arm, policy=replace(arm.policy, interface="plan"))
     path = run._individual(tmp_path, arm, 0)
     (tmp_path / "w").mkdir()
     from neuroscifi.instance import store as istore

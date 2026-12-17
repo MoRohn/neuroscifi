@@ -171,11 +171,15 @@ def permission(folder: Path) -> dict:
     import pytest
     from nervous_loopkit import Scripted, act, call, handle
     import test_end_to_end as e2e
+    from neuroscifi.nervous import loop, policy
     states = []
     for key, withdraw in (("permitted", False), ("withdrawn", True)):
         place = folder / key
         place.mkdir()
         with pytest.MonkeyPatch.context() as mp, contextlib.redirect_stdout(io.StringIO()):
+            # This recording uses the same plan/act Scripted model as tests/nervous.
+            # Direct script execution does not load those tests' conftest fixture.
+            mp.setattr(loop, "DEFAULT_POLICY", policy.ORIGINAL)
             p = e2e.Product(place, mp)
             try:
                 for name, body in OWNER_FILES.items():      # the owner's other work in the same folder

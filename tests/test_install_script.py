@@ -140,7 +140,9 @@ case $1 in
        while [ $# -gt 0 ]; do [ "$1" = --python ] && py=$2; shift; done
        [ "$FAKE_PIP" = fail ] && { echo 'network error' >&2; exit 2; }
        echo pip-started >> "$FAKE_LOG"
-       sleep "${FAKE_PIP_SLEEP:-0}"
+       # The interruption fixture waits in this process. An orphaned sleep
+       # would keep the test pipe open after the installer had already exited.
+       if [ -n "$FAKE_PIP_SLEEP" ]; then exec sleep "$FAKE_PIP_SLEEP"; fi
        cp "$FAKE_NSF" "$(dirname "$py")/nsf" && chmod +x "$(dirname "$py")/nsf" ;;
 esac
 """

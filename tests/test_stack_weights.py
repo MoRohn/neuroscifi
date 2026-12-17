@@ -9,6 +9,7 @@ from urllib.request import Request, build_opener
 
 import pytest
 
+from neuroscifi import __version__
 from neuroscifi.stack import weights
 
 # What the docs quote: files and bytes per model folder (catalog.json, built from the reference host's folders).
@@ -145,7 +146,7 @@ def test_download_fetches_verifies_and_renames_with_an_honest_request(tmp_path, 
     assert not list(tmp_path.glob("tiny/**/*.part"))
     first = hub.seen[0]
     assert first["path"] == f"/org/tiny/resolve/{'b' * 40}/sub/model.bin"
-    assert first["headers"]["User-Agent"] == "neuroscifi/1.0.0"
+    assert first["headers"]["User-Agent"] == f"neuroscifi/{__version__}"
     assert "Authorization" not in first["headers"] and "Cookie" not in first["headers"]
     assert events[-1]["done_bytes"] == events[-1]["total_bytes"] == len(BODY) + 2
     assert weights.missing("tiny", tmp_path) == []

@@ -65,7 +65,7 @@ def reference(tokenize, model, source) -> dict:
 
 def conversations() -> list[dict]:
     """The shipped conversations, in order (ValueError when the file breaks its format)."""
-    data = json.loads(resources.files(__package__).joinpath("conversations.json").read_text(encoding="utf-8"))
+    data = json.loads(resources.files("neuroscifi.stack.contract").joinpath("conversations.json").read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("format") != FORMAT or not isinstance(data.get("conversations"), list):
         raise ValueError("conversations.json is not in the nsf-contract-conversations/1 format")
     return data["conversations"]
@@ -75,7 +75,7 @@ def packaged_reference(served: str) -> dict | None:
     """The reference recorded for a served model id, or None when none ships."""
     if not _SERVED.fullmatch(served or ""):
         return None
-    item = resources.files(__package__).joinpath("reference", f"{served}.json")
+    item = resources.files("neuroscifi.stack.contract").joinpath("reference", f"{served}.json")
     try:
         if not item.is_file():
             return None
