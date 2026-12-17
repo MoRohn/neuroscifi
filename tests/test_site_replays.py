@@ -84,20 +84,20 @@ def test_site_replays_record_what_the_page_says_happened():
     assert a["left"]["what_changed"] is None and a["left"]["changed"] == []
     arrives = a["arrives"]["what_changed"]
     assert arrives["updates"]["sources"] == 10 and arrives["updates"]["by_class"]["changes"] == 1
-    assert arrives["decisive_fact"]["value"]["statement"] == "The Atlas report deadline is 21 March 2027."
+    assert arrives["decisive_fact"]["value"]["statement"] == "The Willow Park picnic is on 21 March 2027."
     accepted = a["accepted"]["what_changed"]
-    assert accepted["prior_conclusion"]["value"]["statement"] == "The Atlas report deadline is 14 March 2027."
-    assert accepted["current_recommendation"]["value"]["statement"] == "The Atlas report deadline is 21 March 2027."
+    assert accepted["prior_conclusion"]["value"]["statement"] == "The Willow Park picnic is on 14 March 2027."
+    assert accepted["current_recommendation"]["value"]["statement"] == "The Willow Park picnic is on 21 March 2027."
     held = {i["id"]: i for i in a["accepted"]["held"]}
     assert {held[k]["statement"] for k in a["accepted"]["remained"]} == {
-        "The Atlas review budget is 40000 euros.", "The Atlas2 report deadline is 2 May 2027."}
+        "The Willow Park picnic starts at 11 am.", "The Lakeside picnic is on 2 May 2027."}
     b = {s["id"]: s for s in _recording("permission")["states"]}
     done, stopped = b["permitted"]["task"]["result"]["action"], b["withdrawn"]["task"]["result"]["action"]
     assert b["permitted"]["task"]["status"] == "completed" and done["outcome"] == "verified" and done["independent"]
     assert stopped["outcome"] == "failed" and stopped["reason"] == "grant_revoked" and stopped["checked"] == []
-    assert b["permitted"]["files_after"] == ["budget.csv", "draft.md", "ideas.txt"]
+    assert b["permitted"]["files_after"] == ["guests.txt", "picnic.txt", "recipes.txt"]
     assert b["withdrawn"]["task"]["status"] == "failed"
-    assert b["withdrawn"]["files_after"] == b["withdrawn"]["files_before"] == ["budget.csv", "draft.md", "notes.txt"]
+    assert b["withdrawn"]["files_after"] == b["withdrawn"]["files_before"] == ["guests.txt", "recipes.txt", "shopping.txt"]
 
 
 def test_site_build_serves_the_replays_versioned_by_their_digest(built, build_module):
@@ -160,18 +160,18 @@ def test_site_walkthrough_text_is_written_out_from_the_recordings(built):
     for section in ("work", "change", "seq-memory", "seq-action"):
         part = html[html.index(f'id="{section}"'):]
         assert PAGE_LABEL in part[:part.find("</section>" if section in ("work", "change") else '<li class="seq"')], section
-    assert "<del>The Atlas report deadline is 14 March 2027.</del>" in html
-    assert "<ins>The Atlas report deadline is 21 March 2027.</ins>" in html
+    assert "<del>The Willow Park picnic is on 14 March 2027.</del>" in html
+    assert "<ins>The Willow Park picnic is on 21 March 2027.</ins>" in html
     a = {s["id"]: s for s in _recording("journey-a")["states"]}
     held = {i["id"]: i for i in a["accepted"]["held"]}
     for k in a["accepted"]["remained"]:
-        assert f"{held[k]['statement']} (project {held[k]['project']})" in text
+        assert held[k]["statement"] in text
     by = a["arrives"]["what_changed"]["updates"]["by_class"]
     assert f"{by['changes']} changed what was held and {by['confirms']} confirmed it" in text
     b = {s["id"]: s for s in _recording("permission")["states"]}
     for state in b.values():
         assert state["task"]["result"]["answer"][0]["text"] in text
-    assert "The folder still holds budget.csv, draft.md, notes.txt: nothing was changed." in text
+    assert "The folder still holds guests.txt, recipes.txt, shopping.txt. Nothing changed." in text
     readings = json.loads((built / next(m.group(0) for m in REPLAY_ADDRESS.finditer(html)
                                         if m.group(1) == "first-work")).read_text(encoding="utf-8"))["readings"]
     steps = re.findall(r'<li data-reading="(\d+)">', html)
@@ -217,7 +217,7 @@ def test_site_walkthrough_claims_stay_inside_what_the_release_shows(built):
     status = _visible_text(html[html.index('id="action-status"'):html.index('id="evolves"')])
     assert "Early" in status and "expect it to miss often" in status
     hero = _visible_text(html[html.index('id="hero"'):start])
-    assert "Neuro runs on your computer, remembers the details you save and shows its sources. You choose where it can act." in hero
+    assert "It runs on your computer, shows its sources and remembers what you choose to save." in hero
     assert "See Neuro at work" in hero and "Get NeuroSF" in hero and "View on GitHub" in hero
 
 
@@ -291,25 +291,25 @@ def test_site_change_stage_is_built_from_the_recordings(built):
     for state in (*a.values(), b["permitted"], b["withdrawn"]):
         assert html_escape(state["what"]) in stage, state["id"]
     # what changed: the old value struck and the new one beside it, nothing else struck in the correction
-    assert ("The Atlas report deadline is <del>14 March 2027.</del> <ins>21 March 2027.</ins>"
+    assert ("The Willow Park picnic is on <del>14 March 2027.</del> <ins>21 March 2027.</ins>"
             '</span><span class="fact-tag">Changed</span>') in stage
     held = {i["id"]: i for i in a["accepted"]["held"]}
     for k in a["accepted"]["remained"]:
-        assert (f'<li class="fact" data-mark="remained"><span class="fact-p">project {held[k]["project"]}</span>'
+        assert (f'<li class="fact" data-mark="remained"><span class="fact-p">{held[k]["project"].title()}</span>'
                 f'<span class="fact-s">{held[k]["statement"]}</span><span class="fact-tag">Remained</span></li>') in stage
     by = a["arrives"]["what_changed"]["updates"]
-    assert f"{by['by_class']['changes']} of {by['sources']} dated updates changes what is held." in stage
+    assert f"{by['by_class']['changes']} of {by['sources']} updates changes the picnic date." in stage
     assert "A dated update from post6.example (a test address)" in stage and "https://post" not in stage
     # the permission: the rename struck and beside it when allowed; withdrawn, every file remained
-    assert "<del>notes.txt</del> <ins>ideas.txt</ins>" in stage and "<del><code>~/workspace</code></del>" in stage
+    assert "<del>shopping.txt</del> <ins>picnic.txt</ins>" in stage and "<del><code>~/Lists</code></del>" in stage
     after = stage[stage.index('data-state="withdrawn-after"'):]
     assert all(f'<li class="file" data-mark="remained">{f}<span' in after for f in b["withdrawn"]["files_after"])
-    assert "<del>" not in after.replace("<del><code>~/workspace</code></del>", "")
+    assert "<del>" not in after.replace("<del><code>~/Lists</code></del>", "")
 
 
 def test_site_changed_words_strike_whole_words_only(build_module):
-    assert build_module._changed_words("The Atlas report deadline is 14 March 2027.", "The Atlas report deadline is 21 March 2027.") \
-        == ("The Atlas report deadline is ", "14 March 2027.", "21 March 2027.")
+    assert build_module._changed_words("The Willow Park picnic is on 14 March 2027.", "The Willow Park picnic is on 21 March 2027.") \
+        == ("The Willow Park picnic is on ", "14 March 2027.", "21 March 2027.")
     # control: statements that share nothing at the start are struck and replaced whole
     assert build_module._changed_words("Budget is 4.", "Deadline is 4.") == ("", "Budget is 4.", "Deadline is 4.")
 

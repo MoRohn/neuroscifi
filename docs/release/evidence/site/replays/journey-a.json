@@ -1,29 +1,29 @@
 {
  "label": "Recorded replay (simulated: stand-in model)",
- "project": "atlas",
- "question": "When is the Atlas report deadline?",
+ "project": "willow",
+ "question": "When is the Willow Park picnic?",
  "states": [
   {
    "changed": [],
    "held": [
     {
      "id": 1,
-     "project": "atlas",
-     "statement": "The Atlas report deadline is 14 March 2027.",
+     "project": "willow",
+     "statement": "The Willow Park picnic is on 14 March 2027.",
      "status": "accepted",
      "version": 1
     },
     {
      "id": 2,
-     "project": "atlas",
-     "statement": "The Atlas review budget is 40000 euros.",
+     "project": "willow",
+     "statement": "The Willow Park picnic starts at 11 am.",
      "status": "accepted",
      "version": 1
     },
     {
      "id": 3,
-     "project": "atlas2",
-     "statement": "The Atlas2 report deadline is 2 May 2027.",
+     "project": "lakeside",
+     "statement": "The Lakeside picnic is on 2 May 2027.",
      "status": "accepted",
      "version": 1
     }
@@ -35,7 +35,7 @@
     3
    ],
    "updates": [],
-   "what": "As you left it: the question's answer rests on two accepted facts of project Atlas.",
+   "what": "You saved the picnic date and start time.",
    "what_changed": null
   },
   {
@@ -43,22 +43,22 @@
    "held": [
     {
      "id": 1,
-     "project": "atlas",
-     "statement": "The Atlas report deadline is 14 March 2027.",
+     "project": "willow",
+     "statement": "The Willow Park picnic is on 14 March 2027.",
      "status": "accepted",
      "version": 1
     },
     {
      "id": 2,
-     "project": "atlas",
-     "statement": "The Atlas review budget is 40000 euros.",
+     "project": "willow",
+     "statement": "The Willow Park picnic starts at 11 am.",
      "status": "accepted",
      "version": 1
     },
     {
      "id": 3,
-     "project": "atlas2",
-     "statement": "The Atlas2 report deadline is 2 May 2027.",
+     "project": "lakeside",
+     "statement": "The Lakeside picnic is on 2 May 2027.",
      "status": "accepted",
      "version": 1
     }
@@ -75,7 +75,7 @@
      "knowledge_id": 1,
      "repeat_of": null,
      "source_id": 1,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://post6.example/item/1"
     },
     {
@@ -83,7 +83,7 @@
      "knowledge_id": 1,
      "repeat_of": 1,
      "source_id": 2,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://post8.example/item/2"
     },
     {
@@ -91,7 +91,7 @@
      "knowledge_id": 1,
      "repeat_of": 1,
      "source_id": 3,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://wire2.example/item/3"
     },
     {
@@ -99,7 +99,7 @@
      "knowledge_id": 1,
      "repeat_of": 1,
      "source_id": 4,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://daily7.example/item/4"
     },
     {
@@ -107,7 +107,7 @@
      "knowledge_id": 1,
      "repeat_of": null,
      "source_id": 5,
-     "statement": "The Atlas report deadline is 30 March 2026.",
+     "statement": "The Willow Park picnic is on 30 March 2026.",
      "url": "https://news5.example/item/5"
     },
     {
@@ -123,15 +123,15 @@
      "knowledge_id": 3,
      "repeat_of": null,
      "source_id": 7,
-     "statement": "The Atlas2 report deadline is 9 May 2027.",
+     "statement": "The Lakeside picnic is on 9 May 2027.",
      "url": "https://post7.example/item/7"
     },
     {
-     "class": "new",
-     "knowledge_id": null,
+     "class": "confirms",
+     "knowledge_id": 1,
      "repeat_of": null,
      "source_id": 8,
-     "statement": "The Atlas report will include a methods appendix.",
+     "statement": "The Willow Park picnic has a new meeting point.",
      "url": "https://post1.example/item/8"
     },
     {
@@ -139,7 +139,7 @@
      "knowledge_id": 2,
      "repeat_of": null,
      "source_id": 9,
-     "statement": "This year the Atlas review budget is 40000 euros.",
+     "statement": "The Willow Park picnic starts at 11 am.",
      "url": "https://news3.example/item/9"
     },
     {
@@ -151,7 +151,7 @@
      "url": "https://post4.example/item/10"
     }
    ],
-   "what": "Ten dated updates arrive; one of them corrects the deadline the answer used.",
+   "what": "The organizers have moved the picnic back a week. You can review the new date.",
    "what_changed": {
     "affected": [],
     "as_of": 1795200000.0,
@@ -168,7 +168,7 @@
      "value": {
       "against_knowledge_id": 1,
       "source_id": 1,
-      "statement": "The Atlas report deadline is 21 March 2027."
+      "statement": "The Willow Park picnic is on 21 March 2027."
      }
     },
     "drafts": {
@@ -183,7 +183,7 @@
      "settled": true,
      "value": {
       "knowledge_id": 1,
-      "statement": "The Atlas report deadline is 14 March 2027.",
+      "statement": "The Willow Park picnic is on 14 March 2027.",
       "status": "accepted",
       "version": 1
      }
@@ -204,7 +204,7 @@
       "sent": 0
      }
     },
-    "sentence": "Of 10 new sources (7 distinct), 1 change what is held and 1 confirms it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.» (not accepted yet). Source: https://post6.example/item/1. Nothing has been sent. Not established: current recommendation.",
+    "sentence": "Of 10 new sources (7 distinct), 1 change what is held and 2 confirm it. Before: «The Willow Park picnic is on 14 March 2027.». Now: «The Willow Park picnic is on 21 March 2027.» (not accepted yet). Source: https://post6.example/item/1. Nothing has been sent. Not established: current recommendation.",
     "source": {
      "records": [
       1,
@@ -212,7 +212,7 @@
      ],
      "settled": false,
      "value": {
-      "passage": "The Atlas report deadline is 21 March 2027.",
+      "passage": "The Willow Park picnic is on 21 March 2027.",
       "url": "https://post6.example/item/1"
      }
     },
@@ -235,9 +235,9 @@
     "updates": {
      "by_class": {
       "changes": 1,
-      "confirms": 1,
+      "confirms": 2,
       "irrelevant": 2,
-      "new": 1,
+      "new": 0,
       "older_period": 1,
       "other_project": 1,
       "repeat": 3
@@ -257,29 +257,29 @@
    "held": [
     {
      "id": 1,
-     "project": "atlas",
-     "statement": "The Atlas report deadline is 14 March 2027.",
+     "project": "willow",
+     "statement": "The Willow Park picnic is on 14 March 2027.",
      "status": "superseded",
      "version": 1
     },
     {
      "id": 2,
-     "project": "atlas",
-     "statement": "The Atlas review budget is 40000 euros.",
+     "project": "willow",
+     "statement": "The Willow Park picnic starts at 11 am.",
      "status": "accepted",
      "version": 1
     },
     {
      "id": 3,
-     "project": "atlas2",
-     "statement": "The Atlas2 report deadline is 2 May 2027.",
+     "project": "lakeside",
+     "statement": "The Lakeside picnic is on 2 May 2027.",
      "status": "accepted",
      "version": 1
     },
     {
      "id": 4,
-     "project": "atlas",
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "project": "willow",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "status": "accepted",
      "version": 2
     }
@@ -295,7 +295,7 @@
      "knowledge_id": 4,
      "repeat_of": null,
      "source_id": 1,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://post6.example/item/1"
     },
     {
@@ -303,7 +303,7 @@
      "knowledge_id": 4,
      "repeat_of": 1,
      "source_id": 2,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://post8.example/item/2"
     },
     {
@@ -311,7 +311,7 @@
      "knowledge_id": 4,
      "repeat_of": 1,
      "source_id": 3,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://wire2.example/item/3"
     },
     {
@@ -319,7 +319,7 @@
      "knowledge_id": 4,
      "repeat_of": 1,
      "source_id": 4,
-     "statement": "The Atlas report deadline is 21 March 2027.",
+     "statement": "The Willow Park picnic is on 21 March 2027.",
      "url": "https://daily7.example/item/4"
     },
     {
@@ -327,7 +327,7 @@
      "knowledge_id": 4,
      "repeat_of": null,
      "source_id": 5,
-     "statement": "The Atlas report deadline is 30 March 2026.",
+     "statement": "The Willow Park picnic is on 30 March 2026.",
      "url": "https://news5.example/item/5"
     },
     {
@@ -343,15 +343,15 @@
      "knowledge_id": 3,
      "repeat_of": null,
      "source_id": 7,
-     "statement": "The Atlas2 report deadline is 9 May 2027.",
+     "statement": "The Lakeside picnic is on 9 May 2027.",
      "url": "https://post7.example/item/7"
     },
     {
-     "class": "new",
-     "knowledge_id": null,
+     "class": "confirms",
+     "knowledge_id": 4,
      "repeat_of": null,
      "source_id": 8,
-     "statement": "The Atlas report will include a methods appendix.",
+     "statement": "The Willow Park picnic has a new meeting point.",
      "url": "https://post1.example/item/8"
     },
     {
@@ -359,7 +359,7 @@
      "knowledge_id": 2,
      "repeat_of": null,
      "source_id": 9,
-     "statement": "This year the Atlas review budget is 40000 euros.",
+     "statement": "The Willow Park picnic starts at 11 am.",
      "url": "https://news3.example/item/9"
     },
     {
@@ -371,7 +371,7 @@
      "url": "https://post4.example/item/10"
     }
    ],
-   "what": "You accept the correction: the new deadline replaces the old one in project Atlas.",
+   "what": "You accept March 21. The start time and the Lakeside picnic stay the same.",
    "what_changed": {
     "affected": [
      {
@@ -389,7 +389,7 @@
      "settled": true,
      "value": {
       "knowledge_id": 4,
-      "statement": "The Atlas report deadline is 21 March 2027."
+      "statement": "The Willow Park picnic is on 21 March 2027."
      }
     },
     "decisive_fact": {
@@ -399,7 +399,7 @@
      "settled": true,
      "value": {
       "knowledge_id": 4,
-      "statement": "The Atlas report deadline is 21 March 2027.",
+      "statement": "The Willow Park picnic is on 21 March 2027.",
       "version": 2
      }
     },
@@ -415,7 +415,7 @@
      "settled": true,
      "value": {
       "knowledge_id": 1,
-      "statement": "The Atlas report deadline is 14 March 2027.",
+      "statement": "The Willow Park picnic is on 14 March 2027.",
       "status": "superseded",
       "version": 1
      }
@@ -435,7 +435,7 @@
       "sent": 0
      }
     },
-    "sentence": "Of 10 new sources (7 distinct), 0 changes what is held and 2 confirm it. Before: «The Atlas report deadline is 14 March 2027.». Now: «The Atlas report deadline is 21 March 2027.». 1 earlier answer(s) rest on the replaced version. Nothing has been sent. Not established: source.",
+    "sentence": "Of 10 new sources (7 distinct), 0 changes what is held and 3 confirm it. Before: «The Willow Park picnic is on 14 March 2027.». Now: «The Willow Park picnic is on 21 March 2027.». 1 earlier answer(s) rest on the replaced version. Nothing has been sent. Not established: source.",
     "source": {
      "records": [],
      "settled": false,
@@ -453,9 +453,9 @@
     "updates": {
      "by_class": {
       "changes": 0,
-      "confirms": 2,
+      "confirms": 3,
       "irrelevant": 2,
-      "new": 1,
+      "new": 0,
       "older_period": 1,
       "other_project": 1,
       "repeat": 3

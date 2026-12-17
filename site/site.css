@@ -248,6 +248,7 @@ html:not(.js) .change-stage { display: none; }
 .seq-frames { display: grid; gap: 28px; }
 .seq-frame { margin: 0; min-width: 0; }
 .frame { aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+a.frame { display: block; cursor: zoom-in; }
 .frame picture { display: block; height: 100%; }
 .frame .shot { width: 100%; height: 100%; object-fit: cover; object-position: top left; border: 0; border-radius: 0; }
 .frame-end .shot { object-position: bottom left; }      /* a tall screen whose point is at its foot */
@@ -429,7 +430,7 @@ html:not(.js) .change-stage { display: none; }
 .panel figcaption { margin-top: 14px; color: var(--ink-muted); font-size: var(--fs-sm); text-align: center; }
 
 /* ---- 6. begin ---- */
-.begin { padding: var(--section-y) 0; border-top: 1px solid var(--line); }
+.begin { min-height: calc(100svh - 240px); padding: var(--section-y) 0; border-top: 1px solid var(--line); }
 .begin .cta { margin-top: 28px; }
 .begin-where { margin: 20px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 .beta-mark { display: inline-block; padding: 0 8px; border: 1px solid var(--line-strong, currentColor); border-radius: 999px; font-size: .75rem; font-weight: 600; color: var(--ink); white-space: nowrap; }

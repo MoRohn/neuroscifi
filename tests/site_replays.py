@@ -17,7 +17,7 @@ Everything else is the product: consolidation, triage, the What changed? builder
 console's submit and task routes, the scheduler's claim, the action loop, its file level and its independent
 read-back.
 
-Sanitized: the scratch folder is written as "~/workspace", random ids are numbered in order of appearance, and the
+Sanitized: the scratch folder is written as "~/Lists", random ids are numbered in order of appearance, and the
 host the worker ran on (`executed_on`) is left out. Nothing else is changed.
 
 Run as a script: `--write` records them again into docs/release/evidence/site/replays/, `--check` fails when the
@@ -41,13 +41,17 @@ for sub in ("webcortex", "nervous"):
 REPLAYS = HERE.parent / "docs" / "release" / "evidence" / "site" / "replays"
 LABEL = "Recorded replay (simulated: stand-in model)"
 DAY = 86400.0
-PROJECT = "atlas"
-DEADLINE = "The Atlas report deadline is 14 March 2027."
-BUDGET = "The Atlas review budget is 40000 euros."
-OTHER = "The Atlas2 report deadline is 2 May 2027."
-CORRECTION = "The Atlas report deadline is 21 March 2027."
-QUESTION = "When is the Atlas report deadline?"
-OWNER_FILES = {"draft.md": "My own draft; nobody else edits it.\n", "budget.csv": "item,euros\nreview,40000\n"}
+PROJECT = "willow"
+PICNIC_DATE = "The Willow Park picnic is on 14 March 2027."
+START_TIME = "The Willow Park picnic starts at 11 am."
+OTHER = "The Lakeside picnic is on 2 May 2027."
+CORRECTION = "The Willow Park picnic is on 21 March 2027."
+QUESTION = "When is the Willow Park picnic?"
+OWNER_FILES = {"guests.txt": "Sam and Jesse\n", "recipes.txt": "Lemonade and pasta salad\n"}
+REQUEST = "Rename shopping.txt to picnic.txt in my Lists folder"
+PLAN = {"intentions": [{"verb": "organize", "object": "shopping.txt", "expect": [],
+                        "parameters": {"path": "shopping.txt", "to": "picnic.txt"}}],
+        "goal": [{"p": "file_exists", "path": "picnic.txt"}, {"p": "file_absent", "path": "shopping.txt"}]}
 
 
 def _source(db, task_id, host, sentence, at, n, event_at=None):
@@ -66,18 +70,18 @@ def _source(db, task_id, host, sentence, at, n, event_at=None):
 
 def _updates(db, t0, seed=0):
     """The planted update set of tests/webcortex/test_update_triage.py (seed 0): the correction first, its syndicated
-    copies, then a confirmation of the budget, a near-match for project atlas2, a source about an older period, a new
+    copies, then a confirmation of the start time, a near-match for the Lakeside picnic, a source about an older period, a new
     item and unrelated news, in a seeded order."""
     from neuroscifi.instance import store
     from neuroscifi.webcortex import orchestrator
     rnd = random.Random(seed)
-    task = orchestrator.submit(db, "Atlas news", t0 - 1500, origin="monitor:1")["id"]
+    task = orchestrator.submit(db, "Willow Park picnic news", t0 - 1500, origin="monitor:1")["id"]
     hosts = iter(rnd.sample([f"{w}{i}.example" for w in ("wire", "daily", "post", "news", "blog") for i in range(9)], 40))
-    plan = [CORRECTION, rnd.choice([BUDGET, "This year the Atlas review budget is 40000 euros."]),
+    plan = [CORRECTION, rnd.choice(["The Willow Park picnic begins at 11 am.", START_TIME]),
             (OTHER.replace("2 May", rnd.choice(["9 May", "16 May"])), None),
-            ("The Atlas report deadline is 30 March 2026.", t0 - 400 * DAY),
-            rnd.choice(["The Atlas report will include a methods appendix.",
-                        "Each Atlas report section gets a named reviewer this time."])]
+            ("The Willow Park picnic is on 30 March 2026.", t0 - 400 * DAY),
+            rnd.choice(["The Willow Park picnic has a new meeting point.",
+                        "The Willow Park picnic now has a welcome table."])]
     plan = [p if isinstance(p, tuple) else (p, None) for p in plan]
     plan += [(s, None) for s in rnd.sample(
         ["The city marathon starts at 9 am on Sunday.", "A new bakery opened near the central station.",
@@ -135,27 +139,27 @@ def journey_a(folder: Path) -> dict:
     opened = open_individual(folder)
     db, _path = next(opened)
     try:
-        deadline, subject = produced(db, DEADLINE, PROJECT, T0 - 3000, 1)
-        budget, _ = produced(db, BUDGET, PROJECT, T0 - 2900, 2)
-        produced(db, OTHER, "atlas2", T0 - 2800, 3)
+        picnic_date, subject = produced(db, PICNIC_DATE, PROJECT, T0 - 3000, 1)
+        start_time, _ = produced(db, START_TIME, PROJECT, T0 - 2900, 2)
+        produced(db, OTHER, "lakeside", T0 - 2800, 3)
         with store.write(db):
-            db.execute("UPDATE web_knowledge SET event_at=? WHERE id=?", (T0 - 12 * DAY, deadline))
+            db.execute("UPDATE web_knowledge SET event_at=? WHERE id=?", (T0 - 12 * DAY, picnic_date))
             db.execute("UPDATE web_tasks SET objective=?, finished_at=? WHERE id=?", (QUESTION, T0 - 2000, subject))
-            premises.record_task(db, subject, {"memory": {"knowledge_ids": [deadline, budget]}})
+            premises.record_task(db, subject, {"memory": {"knowledge_ids": [picnic_date, start_time]}})
         states = []
 
         def keep(key, what, wc, updates):
             held = _held(db)
             states.append({"id": key, "what": what, "what_changed": wc, "held": held, "updates": updates,
                            **_diff(states[-1]["held"] if states else held, held)})
-        keep("left", "As you left it: the question's answer rests on two accepted facts of project Atlas.",
+        keep("left", "You saved the picnic date and start time.",
              None, [])
         _updates(db, T0)
-        keep("arrives", "Ten dated updates arrive; one of them corrects the deadline the answer used.",
+        keep("arrives", "The organizers have moved the picnic back a week. You can review the new date.",
              whatchanged.build(db, subject, T0), [])
         states[-1]["updates"] = _classed(db, subject)
         knowledge.assert_fact(db, CORRECTION, T0 + 5, project=PROJECT)
-        keep("accepted", "You accept the correction: the new deadline replaces the old one in project Atlas.",
+        keep("accepted", "You accept March 21. The start time and the Lakeside picnic stay the same.",
              whatchanged.build(db, subject, T0 + 6), _classed(db, subject))
         return {"label": LABEL, "question": state.task(db, subject)["objective"], "project": PROJECT,
                 "task_id": subject, "states": states}
@@ -182,27 +186,28 @@ def permission(folder: Path) -> dict:
             mp.setattr(loop, "DEFAULT_POLICY", policy.ORIGINAL)
             p = e2e.Product(place, mp)
             try:
+                (p.ws / "notes.txt").rename(p.ws / "shopping.txt")
                 for name, body in OWNER_FILES.items():      # the owner's other work in the same folder
                     (p.ws / name).write_text(body)
                 gid = p.grant_workspace()
                 before = _files(p.ws)
-                task = p.submit()
+                task = p.submit(REQUEST)
 
                 def step(messages):
                     if withdraw:
                         assert p.nsf("revoke", gid) == 0          # the owner withdraws the permission mid-task
-                    return [act(0, "move", handle(messages, "notes.txt"))]
-                p.work(Scripted(e2e.PLAN, [step, [call("finish", summary="renamed")]]))
+                    return [act(0, "move", handle(messages, "shopping.txt"))]
+                p.work(Scripted(PLAN, [step, [call("finish", summary="renamed")]]))
                 shown = p.console_task(task["id"])
                 after = _files(p.ws)
             finally:
                 p.db.close()
         shown.pop("executed_on", None)
         states.append({"id": key, "place": str(p.ws), "files_before": before, "files_after": after, "task": shown,
-                       "what": ("With the permission: the folder is granted and the rename is asked in the console."
+                       "what": ("You let Neuro rename your shopping list so it’s easier to find."
                                 if not withdraw else
-                                "The permission is withdrawn while the action runs: the same rename, asked again.")})
-    return {"label": LABEL, "objective": e2e.RENAME, "states": states}
+                                "This time you change your mind and turn off access to Lists.")})
+    return {"label": LABEL, "objective": REQUEST, "states": states}
 
 
 UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
@@ -210,10 +215,10 @@ TOKEN = re.compile(r"\b(n[eg])_([0-9a-f]{32})\b")
 
 
 def sanitized(record: dict, scratch: Path) -> dict:
-    """The record with the scratch folder written as ~/workspace, random ids numbered in order of appearance."""
+    """The record with the scratch folder written as ~/Lists, random ids numbered in order of appearance."""
     text = json.dumps(record, sort_keys=True, ensure_ascii=False)
     for place in sorted({s.get("place", "") for s in record.get("states", [])} - {""}, key=len, reverse=True):
-        text = text.replace(place, "~/workspace")
+        text = text.replace(place, "~/Lists")
     text = text.replace(str(scratch), "~")
     seen: dict[str, str] = {}
     counts: dict[str, int] = {}

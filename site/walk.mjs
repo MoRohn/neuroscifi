@@ -134,12 +134,12 @@ export async function startWork({ autoplay = false } = {}) {
     const gap = Math.min(2200, Math.max(380, (readings[k + 1].now - readings[k].now) / 4));
     return steps.some((li) => Number(li.dataset.reading) === k + 1) ? Math.max(1500, gap) : gap;
   }
-  const result = $('example-result'), prompt = result.textContent;
+  const result = $('example-result'), prompt = result.textContent, heading = $('choice-h').textContent;
   const keep = $('example-keep'), pass = $('example-pass'), again = $('example-again');
   function choice(message) {
     result.textContent = message || prompt;
     $('work-stage').classList.toggle('answered', Boolean(message));
-    $('choice-h').textContent = message ? 'Decision recorded in this example' : 'Keep it as knowledge?';
+    $('choice-h').textContent = message ? 'Your choice in this example' : heading;
     keep.hidden = pass.hidden = Boolean(message);
     again.hidden = !message;
   }
@@ -156,8 +156,8 @@ export async function startWork({ autoplay = false } = {}) {
     choice(message);
     (message ? again : keep).focus({ preventScroll: true });
   }
-  keep.onclick = () => decide('Accepted. Neuro can use this finding in later answers.');
-  pass.onclick = () => decide('Rejected. Nothing was added to saved knowledge.');
+  keep.onclick = () => decide('Accepted. Neuro can use the park rule in later answers.');
+  pass.onclick = () => decide('Nothing was added. You can look up the park rule again anytime.');
   again.onclick = () => decide();
   $('example-actions').hidden = false;
   work = { presence, readings, show, story, play: () => story.play(), get at() { return at; }, get playing() { return story.playing; } };
@@ -167,7 +167,7 @@ export async function startWork({ autoplay = false } = {}) {
 
 // ---- part 3: change one fact; the rest stays in place ----
 const CLASS_WORDS = { changes: 'Changes what is held', confirms: 'Confirms what is held', repeat: 'A copy',
-  other_project: 'For another project', older_period: 'About an older period', new: 'New', irrelevant: 'Unrelated' };
+  other_project: 'For another picnic', older_period: 'About an older period', new: 'New', irrelevant: 'Unrelated' };
 const STAY = [3600, 4200, 5600];          // before, the change arriving, after (milliseconds)
 
 // The console normally displays a single report. Scope IDs when several share this page.

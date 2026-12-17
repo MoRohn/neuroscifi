@@ -1,6 +1,6 @@
 # Evaluating long context in 1.1.0
 
-The [execution plan](LONG_CONTEXT_PLAN.md) separates retrieving the right passage from deciding whether a statement answers a question. The first improved on synthetic data. The second still needs production hardware and model evidence. **Keep the trial off by default.** The [aggregate results](../quality/evidence/long_context_mac_smoke.json) include the unsuccessful tests.
+The [execution plan](LONG_CONTEXT_PLAN.md) separates retrieving the right passage from deciding whether a statement answers a question. The first improved on synthetic data. The second failed the answer quality gate on the Spark. **Keep the trial off by default.** The [Mac results](../quality/evidence/long_context_mac_smoke.json) and [Spark results](../quality/evidence/long_context_spark.json) include the unsuccessful tests.
 
 ## Running the candidate
 
@@ -54,6 +54,32 @@ Each Metal setting ran 400 public calls across one and four users, direct and ga
 
 A single prompt state exceeded 128 MiB. The 768 MiB setting held states but failed the warm latency target. Exact repeats already benefited from slot reuse with zero extra RAM. Keep `-cram 0`.
 
+## DGX Spark and Pocket
+
+An isolated trial on Linux aarch64 used the existing GB10 vLLM server with Qwen3-30B-A3B-Instruct-2507 FP8 and local embedding and reranking services. The 100 English holdout subjects each had a paraphrase and an unanswered question. Both paths retrieved all 100 target facts. The comparison below uses the locked exact source and value scorer.
+
+| Measure | Baseline | Trial |
+| --- | ---: | ---: |
+| Positive facts admitted | 0 | 79 |
+| Intact history spans | 34 | 100 |
+| Negative questions with a fact admitted | 40 | 40 |
+| Strictly supported final answers | 0 | 59 |
+| Non-abstentions failing the support check across 200 questions | 20 | 40 |
+| Correct final abstentions on negatives | 80 | 80 |
+
+Admission improved by 79 percentage points (paired 95% interval 71 to 87), and intact spans by 66 points (57 to 74). The trial failed the final answer gate. A diagnostic with a single supplied fact for each of the first five subjects showed both number normalization (digits for number words) and substantive errors (using a bed count to answer a question about chairs). It cannot attribute all failed checks to formatting. Scores were left unchanged. Use new subjects and new templates for the next comparison.
+
+The following synthetic public prompts tested existing prefix reuse. Run the inference command above with a 24,000 token limit and the indicated records and runs. Each row includes fresh and repeated requests, direct and through the gateway. A pilot used the same short workload seed, so some fresh prompts could have been seen before. The larger workload has only three runs per user. Treat these as observations on a running server.
+
+| Records × runs | Exact answers | Median prompt tokens | Gateway p95 first token, fresh → repeat (1 user) | Same (4 users) | Median repeated tokens read from cache |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 42 × 20 | 400/400 | 1,194 | 292 → 190 ms | 802 → 372 ms | 1,152 |
+| 300 × 3 | 60/60 | 8,160 | 1,383 → 214 ms | 5,367 → 430 ms | 8,128 |
+
+No reported prompt exceeded its estimate. These are exact repeats of public prompts, so they do not measure real-world reuse or gains over the existing warm baseline. Server RSS and GPU energy estimates include other activity. Resident KV bytes and cache writes were unavailable.
+
+Safari on disposable iPhone 16 and iPad Pro 11-inch M4 simulators on iOS 18.6 paired with an isolated Pocket bridge to the Spark over SSH. Both displayed the correct material from one five-day-old synthetic passage, with no horizontal overflow at 393 and 834 CSS pixels. Submission to observed text took 2,038 and 1,628 ms. The research requests took 2,000 and 1,546 ms including inference. DOM polling every 100 ms and the tunnel prevent separate physical render and Wi-Fi estimates.
+
 ## Open gates
 
-The trial has no production qualification on DGX Spark vLLM, the 30B Mac server, vLLM-Metal or paired physical iOS devices. Measure foreground latency under voice and Sleep contention, resident KV, energy, actual reuse, and final-answer quality on each target. The [full gate list](LONG_CONTEXT_PLAN.md#evaluation-and-release-gates) remains in force. No new private cache can be enabled without isolation, eviction and revocation evidence. Optional KVPress, KVPacket and learned compression work stops before training until a viable NVIDIA backend and positive payback are demonstrated. Do not use generated answers as evidence.
+The trial still needs production qualification under mixed traffic on Spark, the 30B Mac server, vLLM-Metal and paired physical iOS devices. Measure foreground latency under voice and Sleep contention, resident KV, energy, actual reuse, and final-answer quality on each target. The [full gate list](LONG_CONTEXT_PLAN.md#evaluation-and-release-gates) remains in force. No new private cache can be enabled without isolation, eviction and revocation evidence. Optional KVPress, KVPacket and learned compression work stops before training until a viable NVIDIA backend and positive payback are demonstrated. Do not use generated answers as evidence.

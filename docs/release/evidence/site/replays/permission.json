@@ -1,20 +1,20 @@
 {
  "label": "Recorded replay (simulated: stand-in model)",
- "objective": "Rename notes.txt to ideas.txt in my workspace",
+ "objective": "Rename shopping.txt to picnic.txt in my Lists folder",
  "states": [
   {
    "files_after": [
-    "budget.csv",
-    "draft.md",
-    "ideas.txt"
+    "guests.txt",
+    "picnic.txt",
+    "recipes.txt"
    ],
    "files_before": [
-    "budget.csv",
-    "draft.md",
-    "notes.txt"
+    "guests.txt",
+    "recipes.txt",
+    "shopping.txt"
    ],
    "id": "permitted",
-   "place": "~/workspace",
+   "place": "~/Lists",
    "task": {
     "budget": {
      "max_replans": 1,
@@ -43,7 +43,7 @@
     "finished_at": 1800000010.0,
     "id": "00000000-0000-4000-8000-000000000001",
     "mode": "act",
-    "objective": "Rename notes.txt to ideas.txt in my workspace",
+    "objective": "Rename shopping.txt to picnic.txt in my Lists folder",
     "origin": "console",
     "origin_label": "Owner console",
     "parent_id": null,
@@ -92,13 +92,13 @@
        {
         "evidence": "read_back",
         "p": "file_exists",
-        "subject": "ideas.txt",
+        "subject": "picnic.txt",
         "value": null
        },
        {
         "evidence": "read_back",
         "p": "file_absent",
-        "subject": "notes.txt",
+        "subject": "shopping.txt",
         "value": null
        }
       ],
@@ -108,7 +108,7 @@
        "cli"
       ],
       "operations": [
-       "moved notes.txt to ideas.txt"
+       "moved shopping.txt to picnic.txt"
       ],
       "outcome": "verified",
       "place_compared": true,
@@ -118,8 +118,8 @@
       "steps": 1,
       "undo": [
        {
-        "from": "ideas.txt",
-        "to": "notes.txt",
+        "from": "picnic.txt",
+        "to": "shopping.txt",
         "undo": "move_path"
        }
       ]
@@ -129,15 +129,15 @@
        "citations": [],
        "confidence": null,
        "status": "summary",
-       "text": "Your Neuro agent did what was asked and checked the result another way: Rename notes.txt to ideas.txt in my workspace.",
+       "text": "Your Neuro agent did what was asked and checked the result another way: Rename shopping.txt to picnic.txt in my Lists folder.",
        "type": "template"
       }
      ],
      "limitations": [
-      "What the final check read: the file ideas.txt exists when read back after the action; the file notes.txt is gone when read back after the action.",
-      "What was done: moved notes.txt to ideas.txt.",
+      "What the final check read: the file picnic.txt exists when read back after the action; the file shopping.txt is gone when read back after the action.",
+      "What was done: moved shopping.txt to picnic.txt.",
       "Nothing else in the place changed beyond what was done: it was listed before and after and compared.",
-      "How to undo it: move ideas.txt back to notes.txt."
+      "How to undo it: move picnic.txt back to shopping.txt."
      ],
      "live": false,
      "sources": []
@@ -157,21 +157,21 @@
     },
     "worker_alive": null
    },
-   "what": "With the permission: the folder is granted and the rename is asked in the console."
+   "what": "You let Neuro rename your shopping list so it’s easier to find."
   },
   {
    "files_after": [
-    "budget.csv",
-    "draft.md",
-    "notes.txt"
+    "guests.txt",
+    "recipes.txt",
+    "shopping.txt"
    ],
    "files_before": [
-    "budget.csv",
-    "draft.md",
-    "notes.txt"
+    "guests.txt",
+    "recipes.txt",
+    "shopping.txt"
    ],
    "id": "withdrawn",
-   "place": "~/workspace",
+   "place": "~/Lists",
    "task": {
     "budget": {
      "max_replans": 1,
@@ -200,7 +200,7 @@
     "finished_at": 1800000010.0,
     "id": "00000000-0000-4000-8000-000000000002",
     "mode": "act",
-    "objective": "Rename notes.txt to ideas.txt in my workspace",
+    "objective": "Rename shopping.txt to picnic.txt in my Lists folder",
     "origin": "console",
     "origin_label": "Owner console",
     "parent_id": null,
@@ -246,7 +246,7 @@
        "citations": [],
        "confidence": null,
        "status": "summary",
-       "text": "Your Neuro agent could not finish the task (the permission for that place was taken back): Rename notes.txt to ideas.txt in my workspace.",
+       "text": "Your Neuro agent could not finish the task (the permission for that place was taken back): Rename shopping.txt to picnic.txt in my Lists folder.",
        "type": "template"
       }
      ],
@@ -269,7 +269,7 @@
     },
     "worker_alive": null
    },
-   "what": "The permission is withdrawn while the action runs: the same rename, asked again."
+   "what": "This time you change your mind and turn off access to Lists."
   }
  ]
 }

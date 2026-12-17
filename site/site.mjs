@@ -144,17 +144,17 @@ for (const id of ['work', 'change', 'rest']) { const s = document.getElementById
 
 // ---- 1. meet: a short tour of real compositions, with a pause and a choice ----
 const MOMENTS = [
-  ['present', 'Present', 'Aware of you, and quiet until there is something to do.'],
-  ['listening', 'Listening', 'You speak; it listens through your machine, not a cloud.'],
+  ['present', 'Present', 'Ready when you have a question.'],
+  ['listening', 'Listening', 'Neuro listens through the microphone on your computer.'],
   ['thinking', 'Thinking', 'It weighs what it knows before it answers.'],
-  ['researching', 'Searching', 'It looks for sources, with only a screened question leaving your machine.'],
+  ['researching', 'Searching', 'Neuro checks your search for private details before sending it.'],
   ['reading', 'Reading sources', 'It reads the pages it found and checks them against each other.'],
-  ['discovery', 'Found something', 'A claim held up across independent sources.'],
-  ['ideation', 'Ideas', 'It turns a question over before it settles on a form.'],
-  ['execution', 'Acting', 'It works in a place you allowed, one checked step at a time.'],
-  ['experiment', 'Checking', 'It reads the result back another way before it calls it done.'],
+  ['discovery', 'Found something', 'Different sources agree on an answer.'],
+  ['ideation', 'Ideas', 'Neuro considers a few ways to help.'],
+  ['execution', 'Acting', 'Neuro checks each step against your permissions.'],
+  ['experiment', 'Checking', 'Neuro checks whether the change worked.'],
   ['asking', 'Asking you', 'When something is yours to decide, it waits for you.'],
-  ['resting', 'Resting', 'Nothing to do. It rests, and says so.'],
+  ['resting', 'Resting', 'Ready to pick up again when you are.'],
   ['achievement', 'Finished', 'Done, and checked.'],
 ];
 const heroHost = document.getElementById('hero-entity');
@@ -320,6 +320,8 @@ function themedShots() {
   if (report) report.href = `img/console-research-${dark ? 'dark' : 'light'}.webp`;
   for (const img of document.querySelectorAll('img[data-themed]')) {
     const src = img.getAttribute('src').replace(/-(light|dark)\.webp$/, `-${dark ? 'dark' : 'light'}.webp`);
+    const fullSize = img.closest('a.frame');
+    if (fullSize) fullSize.setAttribute('href', src);
     const source = img.parentElement.querySelector('source');
     if (source) source.remove();
     if (img.getAttribute('src') !== src) img.setAttribute('src', src);

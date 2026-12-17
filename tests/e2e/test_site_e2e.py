@@ -388,10 +388,10 @@ def test_site_walkthrough_reads_whole_without_script(new_page, site):
     expect(page.locator("#work .replay-label")).to_be_visible()
     expect(page.locator("#work .signal-note")).to_be_attached()       # in the details: the picture stays still here
     expect(page.locator("#change-stage")).to_be_hidden()              # the written-out text stands in for the stage
-    expect(page.locator("#change-text del")).to_have_text("The Atlas report deadline is 14 March 2027.")
-    expect(page.locator("#change-text ins")).to_have_text("The Atlas report deadline is 21 March 2027.")
+    expect(page.locator("#change-text del")).to_have_text("The Willow Park picnic is on 14 March 2027.")
+    expect(page.locator("#change-text ins")).to_have_text("The Willow Park picnic is on 21 March 2027.")
     expect(page.locator("#change-text .replay-label")).to_have_count(2)
-    expect(page.locator("#change-text")).to_contain_text("nothing was changed")
+    expect(page.locator("#change-text")).to_contain_text("Nothing changed.")
     expect(page.locator("#change-text")).to_contain_text("(post6.example, a test address)")
     for selector in STEP_BUTTONS:
         expect(page.locator(selector)).to_have_count(0)
@@ -492,7 +492,7 @@ def test_site_change_one_fact_tells_both_journeys_by_itself(new_page, site):
     view = page.locator("#change-view .jphase.on").filter(visible=True)
     expect(view).to_contain_text("could not finish the task")
     expect(view.locator(".file[data-mark='remained']")).to_have_count(3)   # what remained, left in place and quiet
-    expect(view.locator("del code")).to_have_text("~/workspace")            # what changed: the permission
+    expect(view.locator("del code")).to_have_text("~/Lists")            # what changed: the permission
     expect(page.locator("#change-status")).to_have_text(re.compile("Both journeys shown"))
     # the details hold the written-out text, the classed updates and the product's own answer forms
     expect(page.locator("#change-text")).to_be_hidden()
@@ -570,7 +570,7 @@ def test_site_rest_screens_step_by_themselves_and_pause(new_page, site):
     expect(page.locator("#seq-outputs .seq-frame.on")).to_be_visible()
     expect(page.locator("#seq-outputs .seq-frame").filter(visible=True)).to_have_count(1)   # one screen in one frame
     page.wait_for_function(f"() => {item}.at === 1", timeout=8_000)
-    expect(page.locator("#seq-outputs .seq-frame.on figcaption")).to_contain_text("A chart it made")
+    expect(page.locator("#seq-outputs .seq-frame.on figcaption")).to_contain_text("July has the tallest bar")
     expect(page.locator("#seq-outputs .seq-dots i.on")).to_have_count(1)
     pause = page.locator("#rest-pause")
     expect(pause).to_have_accessible_name("Pause the screens")
@@ -700,3 +700,18 @@ def test_console_examples_expose_the_report_and_reset_the_choice(new_page, site,
       const ids = [...document.querySelectorAll('#change [id]')].map(el => el.id);
       return new Set(ids).size === ids.length;
     }""")
+
+
+def test_discover_full_size_links_follow_the_selected_theme(new_page, site):
+    page = opened(new_page, site, 390, 844, reduced_motion="reduce")
+    links = page.locator("#rest a.frame")
+    expect(links).to_have_count(7)
+    for theme in ("dark", "light"):
+        page.locator("#theme-pref").select_option(theme)
+        for link in links.all():
+            expect(link).to_be_visible()
+            expect(link).to_have_attribute("href", re.compile(f"-{theme}\\.webp$"))
+            assert link.get_attribute("href") == link.locator("img").get_attribute("src")
+    page.get_by_role("link", name="Open full-size grocery comparison request").click()
+    expect(page).to_have_url(re.compile(r"/img/omnimind-kept-light\.webp$"))
+    assert page.locator("img").evaluate("img => img.naturalWidth") > 390

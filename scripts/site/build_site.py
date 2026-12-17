@@ -227,7 +227,7 @@ def _e(text: str) -> str:
 
 
 def _changed_words(before: str, after: str) -> tuple[str, str, str]:
-    """(the words both share at the start, the old rest, the new rest): "The Atlas report deadline is ", "14 March
+    """(the words both share at the start, the old rest, the new rest): "The Willow Park picnic is on ", "14 March
     2027.", "21 March 2027.". Whole words only, so a struck value is never half a word."""
     a, b = before.split(" "), after.split(" ")
     n = 0
@@ -242,7 +242,7 @@ def _fact(item: dict, mark: str = "", tag: str = "", body: str | None = None) ->
     it (`mark`: "changed", "remained" or "touched")."""
     attrs = f' data-mark="{mark}"' if mark else ""
     tag_html = f'<span class="fact-tag">{_e(tag)}</span>' if tag else ""
-    return (f'<li class="fact"{attrs}><span class="fact-p">project {_e(item["project"])}</span>'
+    return (f'<li class="fact"{attrs}><span class="fact-p">{_e(item["project"].title())}</span>'
             f'<span class="fact-s">{body if body is not None else _e(item["statement"])}</span>{tag_html}</li>')
 
 
@@ -295,8 +295,8 @@ def journeys_html(files: dict[str, bytes]) -> str:
     by = wc_in["updates"]
     incoming = (f'<div class="incoming"><p class="incoming-k">A dated update from {_e(host)} (a test address)</p>'
                 f'<p class="incoming-s">{_e(source["passage"])}</p>'
-                f'<p class="incoming-n">{by["by_class"]["changes"]} of {by["sources"]} dated updates changes what is '
-                "held.</p></div>")
+                f'<p class="incoming-n">{by["by_class"]["changes"]} of {by["sources"]} updates changes the picnic '
+                "date.</p></div>")
     rests = len(wc_done["affected"])
 
     def dates(label: str) -> str:
@@ -333,7 +333,7 @@ def journeys_html(files: dict[str, bytes]) -> str:
                request(done, False) + '<p><strong>Checked.</strong> Neuro renamed the file and verified the result.</p>',
                _files(done["files_before"], replaced=replaced)),
         _phase("permission", 1, "withdrawn", stopped["what"],
-               request(stopped, True) + '<p>You repeat the request and revoke access before the file moves.</p>',
+               request(stopped, True) + '<p>This time, you withdraw access before Neuro can rename the file.</p>',
                _files(stopped["files_before"])),
         _phase("permission", 2, "withdrawn-after", stopped["task"]["result"]["answer"][0]["text"],
                request(stopped, True) + '<p><strong>Not done.</strong> The file kept its name. No files changed.</p>',
@@ -346,7 +346,7 @@ def journeys_html(files: dict[str, bytes]) -> str:
 
 
 # triage's classes (webcortex/triage.py CLASSES) in words, for the counts a visitor without script reads
-CLASS_WORDS = {"repeat": "copies", "other_project": "for another project", "older_period": "about an older period",
+CLASS_WORDS = {"repeat": "copies", "other_project": "for another picnic", "older_period": "about an older period",
                "new": "new", "irrelevant": "unrelated"}
 
 
@@ -369,15 +369,15 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
     held = {i["id"]: i for i in a["accepted"]["held"]}
     accepted, arrives = a["accepted"]["what_changed"], a["arrives"]["what_changed"]
     source = arrives["source"]["value"]
-    remained = [f"{held[k]['statement']} (project {held[k]['project']})" for k in a["accepted"]["remained"]]
+    remained = [held[k]["statement"] for k in a["accepted"]["remained"]]
     text_a = (f'<p class="replay-label">{PAGE_LABEL}</p><dl class="change-dl">'
               f"<dt>Before</dt><dd><del>{html.escape(accepted['prior_conclusion']['value']['statement'])}</del></dd>"
               f"<dt>Now</dt><dd><ins>{html.escape(accepted['current_recommendation']['value']['statement'])}</ins></dd>"
               f"<dt>What remained</dt><dd><ul>{_items(remained)}</ul></dd>"
-              f"<dt>Why</dt><dd>{html.escape(_counted(arrives['updates']))} The decisive passage: "
+              f"<dt>Why</dt><dd>{html.escape(_counted(arrives['updates']))} The organizers wrote "
               f"<q>{html.escape(source['passage'])}</q> ({html.escape(urlsplit(source['url']).hostname)}, a test address). "
-              "You accepted the correction, and the earlier answer that used the old deadline is named as resting on "
-              "the replaced version.</dd></dl>")
+              "You accepted the new date. Neuro flagged the earlier answer that used "
+              "the old date.</dd></dl>")
     b = {s["id"]: s for s in json.loads(files["permission"])["states"]}
 
     def said(state: dict) -> str:
@@ -388,7 +388,7 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
               f"{html.escape(', '.join(b['permitted']['files_after']))}.<ul>"
               f"{_items(b['permitted']['task']['result']['limitations'])}</ul></dd>"
               f"<dt>Permission withdrawn</dt><dd>{html.escape(said(b['withdrawn']))} The folder still holds "
-              f"{html.escape(', '.join(b['withdrawn']['files_after']))}: nothing was changed.</dd></dl>")
+              f"{html.escape(', '.join(b['withdrawn']['files_after']))}. Nothing changed.</dd></dl>")
     memory = "".join(_fact(i, tag=i["status"].capitalize()) for i in a["left"]["held"])
     done = b["permitted"]
     gone = [f for f in done["files_before"] if f not in done["files_after"]]
@@ -399,12 +399,12 @@ def replay_text(files: dict[str, bytes]) -> dict[str, str]:
              f'{html.escape(done["task"]["objective"])}</p>')
     action = ('<figure class="seq-frame"><div class="frame frame-rec">'
               f'{label}{asked}<p class="grant"><span class="board-k">Allowed place</span> <code>{html.escape(done["place"])}</code></p>'
-              f'{_files(done["files_before"])}</div><figcaption>The request, and the folder before it.</figcaption></figure>'
+              f'{_files(done["files_before"])}</div><figcaption>Start with shopping.txt in your Lists folder.</figcaption></figure>'
               '<figure class="seq-frame"><div class="frame frame-rec">'
               f'{label}{_files(done["files_before"], replaced=replaced)}'
               f'<p class="outcome" data-outcome="done">{html.escape(said(done))}</p>'
               f'<p class="board-note">{html.escape(done["task"]["result"]["limitations"][0])}</p></div>'
-              '<figcaption>The folder after, read back another way.</figcaption></figure>')
+              '<figcaption>Neuro checks that the list now appears as picnic.txt.</figcaption></figure>')
     question = next(r["state"]["primary"]["label"] for r in readings if r["state"]["primary"].get("label"))
     return {"{{REPLAY_TEXT_WORK}}": work, "{{REPLAY_TEXT_CORRECTION}}": text_a, "{{REPLAY_TEXT_PERMISSION}}": text_b,
             "{{REPLAY_TEXT_MEMORY}}": memory, "{{REPLAY_TEXT_ACTION}}": action, "{{REPLAY_WORK_QUESTION}}": html.escape(question),

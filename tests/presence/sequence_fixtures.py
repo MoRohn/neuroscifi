@@ -51,9 +51,9 @@ def q_run_to_finish(r, m):
     leads at once (a question waiting for the person before a finish notice, as on main); the finish stays among the
     activities until its window ends."""
     t0 = NOW - 60
-    task = r.submit(at=t0)
+    task = r.submit("Can we bring our own lunch to Willow Park?", at=t0)
     r.derive_at(t0 + 0.5, "queued")
-    r.stage(task, "discovering", t0 + 2, [("query", {"text": "zephyr 4.2.0"})])
+    r.stage(task, "discovering", t0 + 2, [("query", {"text": "Willow Park picnic rules"})])
     r.derive_at(t0 + 2.5, "searching, stage 1")
     r.stage(task, "reading", t0 + 10, [("fetch", {"url": "http://a.example/"})])
     r.derive_at(t0 + 10.5, "reading, stage 2")

@@ -8,12 +8,12 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F6F4F3">
 <title>NeuroSciFi · Meet your Neuro agent</title>
-<meta name="description" content="NeuroSciFi is a local-first AI agent built around one developing artificial connectome. It lives on your own machine, researches with cited evidence, acts only where you allow it, checks its own work and shows you what it is really doing.">
+<meta name="description" content="Plan a picnic, pick up a question you left unfinished or make sense of your grocery spending. Neuro runs on your computer and remembers what you choose to save.">
 <link rel="canonical" href="{{BASE_URL}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="NeuroSciFi">
 <meta property="og:title" content="NeuroSciFi · Meet your Neuro agent">
-<meta property="og:description" content="One developing artificial connectome that lives on your machine: it researches with cited evidence, acts where you allow it, checks its own work and learns from how you use it, within fixed limits.">
+<meta property="og:description" content="Plan a picnic, pick up a question you left unfinished or make sense of your grocery spending. Neuro runs on your computer and remembers what you choose to save.">
 <meta property="og:url" content="{{BASE_URL}}">
 <meta property="og:image" content="{{BASE_URL}}brand/social-preview.png">
 <meta property="og:image:width" content="1280">
@@ -44,8 +44,8 @@
   <a class="top-mark" href="#hero" aria-label="NeuroSciFi, back to the top"><img src="brand/emblem-light.svg" class="mark-light" width="32" height="32" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="32" height="32" alt=""></a>
   <nav class="top-nav" aria-label="Site">
     <a href="#work">At work</a>
-    <a href="#beyond">Connectome</a>
-    <a href="#action">Nervous system</a>
+    <a href="#beyond">Memory</a>
+    <a href="#action">Tasks</a>
     <a href="#evolves">Learning</a>
     <a href="#experience">See it</a>
     <a class="top-gh" href="https://github.com/MoRohn/neuroscifi">GitHub</a>
@@ -64,7 +64,7 @@
   <div class="hero-text">
     <p class="eyebrow">NeuroSciFi</p>
     <h1 id="hero-h">An agent that learns and adapts to you</h1>
-    <p class="hero-lead">Neuro runs on your computer, remembers the details you save and shows its sources. You choose where it can act.</p>
+    <p class="hero-lead">Ask Neuro about your plans, your notes or the little things you keep looking up. It runs on your computer, shows its sources and remembers what you choose to save.</p>
     <p class="cta">
       <a class="btn btn-primary" href="get/">Get NeuroSF</a>
       <a class="btn" href="#work" id="hero-work">See Neuro at work</a>
@@ -78,8 +78,8 @@
 <section class="work" id="work" aria-labelledby="work-h">
   <div class="wrap narrow">
     <p class="eyebrow">Follow one decision</p>
-    <h2 id="work-h">Keep this finding?</h2>
-    <p class="body-l">Read the answer, check the sources and decide what Neuro should remember. Try either choice here. It only affects this example.</p>
+    <h2 id="work-h">Let’s plan a picnic.</h2>
+    <p class="body-l">Before you pack lunch, check the park rules. Read what Neuro found, then try saving the answer or leaving it out. Your choice only affects this example.</p>
   </div>
   <div class="replay wrap" id="work-replay" data-src="{{REPLAY_FIRST_WORK}}">
     <div class="stage-card work-stage" id="work-stage">
@@ -90,29 +90,29 @@
       <figure class="replay-figure">
         <div class="presence-stage replay-presence" id="work-presence">
           <!-- without script, a screenshot stands in for the figure; with script it is never requested (first paint unchanged) -->
-          <noscript><picture><source media="(prefers-color-scheme: dark)" srcset="img/pocket-phone-dark.webp"><img src="img/pocket-phone-light.webp" width="390" height="844" loading="lazy" decoding="async" class="shot shot-still" data-themed alt="A screenshot of Pocket on a phone: the entity large, and under it the bubble with a question and its short answer, above the ask box."></picture></noscript>
+          <noscript><picture><source media="(prefers-color-scheme: dark)" srcset="img/pocket-phone-dark.webp"><img src="img/pocket-phone-light.webp" width="390" height="844" loading="lazy" decoding="async" class="shot shot-still" data-themed alt="Pocket shows that Riverside market opens at 8 am on Saturdays."></picture></noscript>
         </div>
         <figcaption><a href="#example-choice" id="skip-work">Skip to the decision</a></figcaption>
       </figure>
       <div class="rail-wrap">
         <div class="console-preview" id="example-choice" aria-labelledby="choice-h" role="group">
-          <p class="report-context">Research · Check a claim</p>
+          <p class="report-context">Research · Quick lookup</p>
           <h3 id="work-question">{{REPLAY_WORK_QUESTION}}</h3>
-          <p class="report-answer"><strong>Supported.</strong> The Zephyr project released version 4.2.0 on 14 December 2026.</p>
+          <p class="report-answer"><strong>Yes.</strong> You can bring your own lunch to the picnic area at Willow Park.</p>
           <details class="inspect">
             <summary>Sources (3)</summary>
-            <p>The release notice and two articles agree on the version. Neuro flagged instructions in a forum post and excluded them from the answer.</p>
-            <a id="work-report" href="img/console-research-light.webp">Open the console report</a>
+            <p>The park rules and two local guides say you can bring lunch. Neuro also flags details it couldn’t confirm with a second source.</p>
+            <a id="work-report" href="img/console-research-light.webp">Read the full report</a>
           </details>
           <div id="work-yours">
-            <h4 id="choice-h">Keep it as knowledge?</h4>
-            <p id="example-result" role="status">Accept to use this finding in future answers.</p>
+            <h4 id="choice-h">Remember this for next time?</h4>
+            <p id="example-result" role="status">Choose Accept to save the park rule or Reject to leave it out.</p>
             <div id="example-actions" hidden>
               <button class="primary" type="button" id="example-keep">Accept</button>
               <button type="button" id="example-pass">Reject</button>
               <button type="button" id="example-again" hidden>Try again</button>
             </div>
-            <noscript>Reject leaves the finding out of saved knowledge.</noscript>
+            <noscript>These choices are part of the example. Nothing is saved here.</noscript>
           </div>
         </div>
         <details class="inspect work-history">
@@ -125,10 +125,10 @@
     <details class="tech">
       <summary>How it works</summary>
       <ul>
-        <li>The console figure plays a recorded search at higher speed. The recording uses example sources and a scripted model.</li>
-        <li class="signal-note">With motion and a graphics processor, See Neuro at work sends a signal along one strand of the picture toward its edge. Here the picture stays still; the recording is the same.</li>
-        <li>The readings come from the Presence state aggregator (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/COGNITIVE_STATE_MAPPING.md">state mapping</a>); the page hands each one to the product's own Presence controller, as the console's channel does.</li>
-        <li>Progress is a stage, never a percentage: the run's task records say which stage it is in.</li>
+        <li>This sped-up recording uses example sources and a scripted model.</li>
+        <li class="signal-note">When motion and graphics support are available, See Neuro at work lights up a path in the illustration above. The recording works either way.</li>
+        <li>The figure uses the same <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/COGNITIVE_STATE_MAPPING.md">signals</a> as the app to show what Neuro is doing.</li>
+        <li>You can follow each step of the search, from reading pages to checking the answer.</li>
         <li>The recording: <a href="{{REPLAY_FIRST_WORK}}">the readings as JSON</a>, from <a href="https://github.com/MoRohn/neuroscifi/blob/main/tests/presence/sequence_fixtures.py">the recorder</a>.</li>
       </ul>
     </details>
@@ -141,8 +141,8 @@
 <section class="change" id="change" aria-labelledby="change-h">
   <div class="wrap narrow">
     <p class="eyebrow">Correction and control</p>
-    <h2 id="change-h">What changes when you step in?</h2>
-    <p class="body-l">See how an accepted correction affects a saved answer, or what happens when you withdraw access during a file rename.</p>
+    <h2 id="change-h">What if your plans change?</h2>
+    <p class="body-l">The picnic moved back a week. See what stays the same when you accept the new date. Then see how to stop Neuro from renaming your shopping list.</p>
   </div>
   <div class="change-wrap wrap" id="change-replay" data-a="{{REPLAY_JOURNEY_A}}" data-b="{{REPLAY_PERMISSION}}">
     <div class="stage-card change-stage" id="change-stage">
@@ -151,23 +151,23 @@
         <button type="button" class="stage-pause" id="change-pause" data-state="pause" data-pending><span class="stage-pause-w">Pause</span></button>
       </div>
       <div class="stage-controls">
-      <div class="jtabs" role="tablist" aria-label="The two journeys" data-pending>
-        <button type="button" role="tab" id="jtab-correction" aria-controls="journey-correction" aria-selected="true">Deadline<span class="jdots" aria-hidden="true"><i></i><i></i><i></i></span></button>
-        <button type="button" role="tab" id="jtab-permission" aria-controls="journey-permission" aria-selected="false" tabindex="-1">Folder access<span class="jdots" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <div class="jtabs" role="tablist" aria-label="Choose a picnic example" data-pending>
+        <button type="button" role="tab" id="jtab-correction" aria-controls="journey-correction" aria-selected="true">Picnic date<span class="jdots" aria-hidden="true"><i></i><i></i><i></i></span></button>
+        <button type="button" role="tab" id="jtab-permission" aria-controls="journey-permission" aria-selected="false" tabindex="-1">Shopping list<span class="jdots" aria-hidden="true"><i></i><i></i><i></i></span></button>
       </div>
       </div>
       <div class="journeys" id="change-view">{{REPLAY_JOURNEYS}}</div>
       <p class="vh" id="change-status" aria-live="polite"></p>
     </div>
     <details class="change-text" id="change-text"><summary>Read both examples</summary>
-      <section class="change-case" aria-labelledby="case-a-h"><h3 id="case-a-h">Introduce the correction</h3>{{REPLAY_TEXT_CORRECTION}}</section>
-      <section class="change-case" aria-labelledby="case-b-h"><h3 id="case-b-h">Withdraw the permission</h3>{{REPLAY_TEXT_PERMISSION}}</section>
+      <section class="change-case" aria-labelledby="case-a-h"><h3 id="case-a-h">Change the picnic date</h3>{{REPLAY_TEXT_CORRECTION}}</section>
+      <section class="change-case" aria-labelledby="case-b-h"><h3 id="case-b-h">Stop the shopping list rename</h3>{{REPLAY_TEXT_PERMISSION}}</section>
     </details>
     <details class="tech" id="change-tech">
       <summary>How it works</summary>
       <ul>
-        <li>Neuro checked ten dated updates against the saved deadline. Only one changed the answer. The budget and the other project’s deadline stayed the same.</li>
-        <li>The folder example repeats a rename with access withdrawn during the second run. The recording uses a temporary folder shown as <code>~/workspace</code>, a fixed clock and a scripted model.</li>
+        <li>Of ten updates, only one changes the picnic date. The start time and the date of the Lakeside picnic stay the same.</li>
+        <li>The shopping list example shows the same request twice. The second time, you take away access before Neuro renames the file. We used a temporary folder shown as <code>~/Lists</code>, a fixed clock and a scripted model.</li>
         <li>The recordings: <a href="{{REPLAY_JOURNEY_A}}">the correction</a> and <a href="{{REPLAY_PERMISSION}}">the permission</a> as JSON, from <a href="https://github.com/MoRohn/neuroscifi/blob/main/tests/site_replays.py">the recorder</a>; the forms: <a href="https://github.com/MoRohn/neuroscifi/blob/main/src/neuroscifi/presence/web/answer-frame.mjs">answer-frame.mjs</a>.</li>
       </ul>
       <div class="tech-more" id="change-more"></div>
@@ -178,29 +178,29 @@
 <!-- 3. Meet your Neuro agent -->
 <section class="meet" id="meet" aria-labelledby="meet-h">
   <p class="eyebrow">Meet your Neuro agent</p>
-  <h2 id="meet-h" class="display">Recognize what Neuro is doing.</h2>
+  <h2 id="meet-h" class="display">See what Neuro is doing.</h2>
   <figure class="hero-figure" aria-labelledby="hero-state-word">
     <div class="entity entity-hero" id="hero-entity" data-concept="present" role="img" aria-label="The Presence entity, your Neuro agent's figure, shown present"></div>
     <figcaption>
       <span class="state-word" id="hero-state-word" aria-live="polite">Present</span>
-      <span class="state-line" id="hero-state-line">Aware of you, and quiet until there is something to do.</span>
+      <span class="state-line" id="hero-state-line">Ready when you have a question.</span>
     </figcaption>
   </figure>
-  <p class="lead">The Presence entity is your Neuro agent's figure on every screen. It is one soft body that flows, parts and gathers with what it is really doing. It holds up a lens while it searches, a page while it reads, a tick when the work is done. Never an invented mood, never a face pretending to&nbsp;feel.</p>
+  <p class="lead">Watch for a magnifying glass when Neuro searches, a page when it reads and a check mark when it finishes. You’ll see the same familiar figure on your computer, tablet and phone.</p>
   <div class="states" role="group" aria-label="Show the entity in one of its states">
     <div class="state-buttons" id="hero-states"></div>
     <button type="button" class="state-pause" id="hero-pause" aria-pressed="false">Pause</button>
   </div>
-  <p class="honest">An illustration: this is the app's own living body, driven by this page. It moves even when your system asks for less motion. In NeuroSciFi the figure moves only for what your Neuro agent is really doing.</p>
+  <p class="honest">This illustration plays even if you prefer less motion. Select Pause to stop it. In the app, the figure follows Neuro’s actual activity.</p>
 
   <div class="talked wrap" id="talked">
     <figure class="talked-figure">
       <div class="entity entity-talk" id="talk-entity" role="img" aria-label="The Presence entity, making and holding small things for the ideas of the conversation beside it (an illustration)"></div>
-      <figcaption class="state-line" id="talk-shape">The shape follows the words.</figcaption>
+      <figcaption class="state-line" id="talk-shape">Watch the conversation take shape.</figcaption>
     </figure>
     <div class="talked-words">
-      <h3>It shows you what you are talking&nbsp;about.</h3>
-      <p>The ideas you both name become small things made of its own body: a seed, a tree, the moon. It holds them up and shows how they stand to each other: opposed, joined, one resting on the other, one inside the other. Change your mind and they regroup; change the subject and the old ones go.</p>
+      <h3>Try talking about a seed.</h3>
+      <p>Say the seed is inside a fruit and watch Neuro put one shape inside another. When you move on to a new subject, the shapes change with you.</p>
       <ol class="talk-lines" id="talk-lines">
         <li data-who="you"><b>You</b> Theory and experiment pull against each other.</li>
         <li data-who="neuro"><b>Your Neuro agent</b> They are opposed, and yet theory needs experiment.</li>
@@ -215,7 +215,7 @@
       <details class="tech">
         <summary>How it works</summary>
         <ul>
-          <li>An illustration: the sentences are this page's, the body and the rules that read them are the product's own code, and nothing leaves your browser. In NeuroSciFi the words are those of your conversation, read in the page and by models on your machine, and nothing said is stored for it.</li>
+          <li>This illustration uses sample sentences and runs in your browser. In the app, Neuro reads your conversation on your device to draw the shapes. It doesn’t save a separate copy for the illustration.</li>
           <li>The rules on this page know English; on your machine the local models help them (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/SEMANTIC_FORM.md">how it reads a conversation</a>).</li>
           <li>The local model draws each thing from a few soft shapes; there is no picture library. The ones on this page it drew beforehand (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/presence/EXPRESSIVE_FORM.md">what it can make and hold</a>).</li>
         </ul>
@@ -227,9 +227,9 @@
 <!-- 2. Beyond the assistant -->
 <section class="beyond" id="beyond" aria-labelledby="beyond-h">
   <div class="wrap narrow">
-    <p class="eyebrow">Beyond the assistant</p>
-    <h2 id="beyond-h">One developing artificial connectome.</h2>
-    <p class="body-l">One file on your machine holds your agent’s evidence, knowledge, skills and history. You can inspect what led to a decision and revisit it when the facts change.</p>
+    <p class="eyebrow">Your history with Neuro</p>
+    <h2 id="beyond-h">Pick up where you left off.</h2>
+    <p class="body-l">The next time you plan a picnic, you can check the park rules you saved and see where they came from. Neuro keeps your history, sources and skills together in one file on your computer.</p>
   </div>
   <div class="cycle-wrap wrap">
     <div class="cycle" id="cycle">
@@ -239,29 +239,29 @@
       </svg>
       <p class="cycle-core">One developing<br>artificial connectome</p>
       <ol class="cycle-stages">
-        <li data-i="0"><b>Cognition</b><span>It decides, predicts and plans from evidence it has checked.</span></li>
-        <li data-i="1"><b>Action</b><span>It acts in the places you grant, and nowhere else.</span></li>
-        <li data-i="2"><b>Experience</b><span>It reads back what really happened, not what it expected.</span></li>
-        <li data-i="3"><b>Learning</b><span>It learns from how you use it, by itself and within fixed limits.</span></li>
-        <li data-i="4"><b>Consolidation</b><span>Sleep reviews the day and prepares a morning report during your chosen window.</span></li>
-        <li data-i="5"><b>Evolution</b><span>New capabilities arrive as proposals you accept.</span></li>
+        <li data-i="0"><b>Cognition</b><span>Neuro checks what it knows before suggesting a plan.</span></li>
+        <li data-i="1"><b>Action</b><span>It works only where you give it permission.</span></li>
+        <li data-i="2"><b>Experience</b><span>It checks what happened after each task.</span></li>
+        <li data-i="3"><b>Learning</b><span>It adapts to how you use it, within limits you can review.</span></li>
+        <li data-i="4"><b>Consolidation</b><span>Sleep reviews the day and prepares a morning report.</span></li>
+        <li data-i="5"><b>Evolution</b><span>You decide whether to accept proposed new capabilities.</span></li>
       </ol>
     </div>
   </div>
   <ul class="tenets wrap" aria-label="What holds it together">
-    <li><b>Local-first.</b> It runs on your machine. What goes out: screened searches, page fetches, empty pushes, and what you let it do in places you grant.</li>
-    <li><b>Evidence before eloquence.</b> A guard checks every sentence's citations and numbers before you see it.</li>
-    <li><b>It learns, within limits.</b> Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has learned, and undo it.</li>
-    <li><b>Honest about itself.</b> What is unproven is labelled unproven, here and in the product.</li>
+    <li><b>On your computer.</b> Neuro can send screened search requests, fetch web pages, send empty notifications and contact services you allow.</li>
+    <li><b>Check the answer.</b> Neuro checks citations and numbers in its research. You can read the sources yourself.</li>
+    <li><b>Change your mind.</b> You can review what Neuro has learned and undo a change.</li>
+    <li><b>Spot a gap.</b> Neuro tells you when it can’t confirm a detail.</li>
   </ul>
 </section>
 
 <!-- 3. Intelligence in action -->
 <section class="action" id="action" aria-labelledby="action-h">
   <div class="wrap narrow">
-    <p class="eyebrow">Intelligence in action</p>
+    <p class="eyebrow">Help with everyday tasks</p>
     <h2 id="action-h">Give Neuro access to one place at a time.</h2>
-    <p class="body-l">The artificial nervous system extends the same individual beyond reasoning: it perceives a place you allowed, acts in it, and checks the result before it believes it.</p>
+    <p class="body-l">Want to rename a shopping list? Give Neuro access to the folder where you keep it. You choose what it can do there and can take that access away.</p>
   </div>
   <div class="scrolly wrap">
     <div class="scrolly-stage" aria-hidden="true">
@@ -270,38 +270,38 @@
     </div>
     <ol class="steps" id="action-steps">
       <li class="step" data-concept="listening" data-word="Sensing">
-        <h3>It senses</h3>
-        <p>It reads a place through the most structured channel it has: a folder, a service's interface, a web page's structure, an Android phone's layout. Where structure is not enough, the local vision model looks at the screen: setup installs it, and it starts only when a step needs it.</p>
+        <h3>Start with one folder</h3>
+        <p>Neuro looks in the folder you shared to find your list. It can also work with supported services, websites and Android apps that you allow.</p>
       </li>
       <li class="step" data-concept="asking" data-word="Asking">
-        <h3>It asks before it acts</h3>
-        <p>Every action needs a grant you gave: this folder, this site, this phone app, up to this level of risk, within a daily budget. Without one it does nothing; one command stops everything.</p>
+        <h3>Set your limits</h3>
+        <p>You decide which actions are allowed and set a daily limit. You can stop all actions with one command.</p>
       </li>
       <li class="step" data-concept="execution" data-word="Acting">
-        <h3>It acts, one checked step at a time</h3>
-        <p>Files, commands, services, pages and taps are one vocabulary of actions. Each plan is checked by code before it runs, and when a step fails it retries, switches channel, looks again or gives up.</p>
+        <h3>Follow the steps</h3>
+        <p>Neuro checks each step against your permissions. If a step fails, it can try another way or stop.</p>
       </li>
       <li class="step" data-concept="experiment" data-word="Verifying">
-        <h3>It checks its own work</h3>
-        <p>"Done" means the result was read back through an independent channel. The model's own word never counts, and what it cannot confirm is reported as not checked.</p>
+        <h3>Check the result</h3>
+        <p>After renaming your list, Neuro looks in the folder again to confirm the new name. If it can’t verify the result, it tells you.</p>
       </li>
       <li class="step" data-concept="construction" data-word="Learning how">
-        <h3>It remembers how</h3>
-        <p>Several verified episodes of the same task can become a skill. It is tried again in trials, and runs without a model call only after you promote it.</p>
+        <h3>Save a routine</h3>
+        <p>After several successful tries, Neuro can suggest a shortcut for a repeated task. It tests the steps before you decide whether to keep it as a skill.</p>
       </li>
       <li class="step" data-concept="exploration" data-word="Reaching out">
-        <h3>It reaches across your devices</h3>
-        <p>Your phone and tablet ask, follow and cancel the same questions, and a question written offline is sent once your machine is back. A signed device mesh for acting through other devices is groundwork: today it runs within one machine.</p>
+        <h3>Take your questions with you</h3>
+        <p>In Pocket, you can ask a question, follow its progress or cancel it from your phone or tablet. If your computer is offline, Pocket can send your question when it reconnects. Start actions on your computer.</p>
       </li>
     </ol>
   </div>
-  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> Acting is a preview you can try: expect it to miss often. It calls a result checked only when it was read back another way. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/ACTING.md">How acting works</a>.</p>
+  <p class="status-note wrap narrow" id="action-status"><span class="tag tag-exp">Early</span> Actions are still in preview, so expect it to miss often. Neuro checks the result a second way before marking it as verified. <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/ACTING.md">How acting works</a>.</p>
 </section>
 
 <!-- 4. Intelligence that evolves -->
 <section class="evolves" id="evolves" aria-labelledby="evolves-h">
   <div class="wrap narrow">
-    <p class="eyebrow">Intelligence that evolves</p>
+    <p class="eyebrow">A day with Neuro</p>
     <h2 id="evolves-h">Choose what Neuro keeps.</h2>
   </div>
   <div class="day wrap" id="day">
@@ -313,14 +313,14 @@
     <ol class="day-phases">
       <li>
         <p class="phase">By day</p>
-        <h3>Research that leaves evidence</h3>
-        <p>Questions are answered from sources it found, read and checked against each other. What survives becomes dated, cited memory, and knowledge only once you accept it.</p>
+        <h3>Answers you can check</h3>
+        <p>Ask which bus goes to the park on Sunday. Neuro compares sources and shows you what it found. You choose which findings to keep for future answers.</p>
         <p class="tag tag-on">On in the standard install</p>
       </li>
       <li>
         <p class="phase">By night</p>
         <h3>Sleep</h3>
-        <p>In a window you choose, Sleep looks back over the day, tidies its records, follows up within a fixed budget and leaves you a morning report. Research findings stay provisional until you accept them.</p>
+        <p>In a window you choose, Sleep looks back over the day, tidies its records and follows up within a fixed budget. Your morning report shows what it found. You decide whether to accept each finding.</p>
         <p class="tag tag-on">On in the standard install</p>
       </li>
       <li>
@@ -331,7 +331,7 @@
       </li>
     </ol>
   </div>
-  <p class="aside wrap narrow">And it forgets on request: forgetting cascades through every derived record, so a forgotten thing does not come back.</p>
+  <p class="aside wrap narrow">You can ask Neuro to forget a detail. It removes records based on that detail and marks any reports that still quote it. You can delete those reports too.</p>
 </section>
 
 <!-- 7. Discover the rest: five things it does, each a short claim beside its real screens or recorded states. With
@@ -340,7 +340,8 @@
 <section class="rest" id="rest" aria-labelledby="rest-h">
   <div class="wrap narrow rest-head">
     <p class="eyebrow">Discover the rest</p>
-    <h2 id="rest-h">From the first source to the finished work.</h2>
+    <h2 id="rest-h">What else can I ask Neuro?</h2>
+    <p class="body-l">Select any screenshot to see it full size.</p>
     <p class="rest-ctl"><button type="button" class="stage-pause" id="rest-pause" data-state="pause" data-pending><span class="stage-pause-w">Pause the screens</span></button></p>
   </div>
   <ol class="seqs wrap" id="rest-list">
@@ -348,33 +349,33 @@
       <div class="seq-text">
         <h3>Research</h3>
         <p class="tag tag-on">On in the standard install</p>
-        <p>It searches, reads the pages it found and checks each claim against independent sources. A guard checks every sentence's citations and numbers before you see&nbsp;it.</p>
+        <p>“Are there shaded picnic tables near the playground?” If you get interrupted, pick up the search where you left off. Open the report to see which details Neuro could confirm.</p>
         <details class="tech"><summary>How it works</summary><ul>
           <li>Claims are verified across independent sources: 8 categories, 6 states, and syndicated copies count once (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/CLAIM_VERIFICATION.md">claim verification</a>).</li>
-          <li>The local model chooses the kind of research your question needs, from a quick lookup to a thorough look.</li>
+          <li>Neuro chooses between a quick lookup and a closer look based on your question.</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: a finished report whose answer carries citations and each claim's verification state, the entity beside it."></picture></div><figcaption>A finished report with its citations.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-continuation-dark.webp"><img src="img/console-continuation-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console offering a research that stopped part way: after Pick up, the line says where it stopped and what it kept, and its card stands open with Continue."></picture></div><figcaption>A research that stopped part way, picked up where it stopped.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><a class="frame" href="img/console-research-light.webp" aria-label="Open full-size Willow Park lunch report"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="Willow Park allows packed lunches in the picnic area. The report cites three sources and flags its limits."></picture></a><figcaption>Can we bring lunch? Check the answer and its three sources.</figcaption></figure><figure class="seq-frame"><a class="frame" href="img/console-continuation-light.webp" aria-label="Open full-size unfinished picnic table search"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-continuation-dark.webp"><img src="img/console-continuation-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="An unfinished search for shaded tables near the Willow Park playground has a Continue button."></picture></a><figcaption>Continue looking for a shady spot near the playground.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
     </li>
     <li class="seq" id="seq-memory">
       <div class="seq-text">
         <h3>Memory</h3>
         <p class="tag tag-on">On</p>
-        <p>What it found becomes dated, cited memory, and knowledge only once you accept it. A contradiction is put to you, never decided for you. Forgetting goes through every record made from the forgotten&nbsp;thing.</p>
+        <p>“We’re meeting at the south gate now.” Neuro remembers you said north before and asks whether to replace it. You can keep both if they’re for different plans.</p>
         <details class="tech"><summary>How it works</summary><ul>
-          <li>Memory by meaning (standard install) finds a fact even when you ask for it in other words.</li>
+          <li>The standard install can find a saved detail even when you ask about it in different words.</li>
           <li>One boundary of forgetting: the text of a research report that quoted a forgotten item stays, marked, until you remove that report too (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/CAPABILITIES.md">capabilities</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/knowledge/KNOWLEDGE_EVOLUTION.md">knowledge evolution</a>).</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-rec"><p class="replay-label">Recorded example</p><p class="board-ask"><span class="board-k">What your Neuro agent held</span></p><ul class="facts">{{REPLAY_TEXT_MEMORY}}</ul></div><figcaption>What your Neuro agent held in the correction above, before the update arrived.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-approval-question-dark.webp"><img src="img/console-approval-question-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Questions page with one open question: does a statement of yours replace an earlier one? With Yes, it replaces it, and No, both stay."></picture></div><figcaption>A statement that would replace an earlier one is put to you as a question.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-rec"><p class="replay-label">Recorded example</p><p class="board-ask"><span class="board-k">What your Neuro agent held</span></p><ul class="facts">{{REPLAY_TEXT_MEMORY}}</ul></div><figcaption>Check the picnic plans Neuro had saved before the date changed.</figcaption></figure><figure class="seq-frame"><a class="frame" href="img/console-approval-question-light.webp" aria-label="Open full-size picnic meeting place"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-approval-question-dark.webp"><img src="img/console-approval-question-light.webp" width="1600" height="1000" loading="lazy" decoding="async" class="shot" data-themed alt="Neuro asks if the south gate replaces the north gate for the picnic. You can replace the old detail or keep both."></picture></a><figcaption>Decide whether the south gate replaces the north gate.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i></p></div>
     </li>
     <li class="seq" id="seq-action">
       <div class="seq-text">
-        <h3>Permitted action</h3>
+        <h3>Help with files</h3>
         <p class="tag tag-on">On, once you allow a place</p>
-        <p>It acts only in a place you granted, up to the risk you allowed, and one command stops everything. It calls a result checked only when it was read back another&nbsp;way.</p>
+        <p>“Rename my shopping list for the picnic.” You choose the folder and what Neuro can change. Neuro checks the new name and shows you what happened.</p>
         <details class="tech"><summary>How it works</summary><ul>
-          <li>Code checks every step before it runs, against the place and the risk you allowed.</li>
+          <li>Neuro checks each step against your permissions before it runs.</li>
           <li>A phone cannot start an action. A request spoken to the console's own microphone can, within the places you allowed, unless you take voice out of their permissions (<code>nsf nervous config set origins console,cli</code>).</li>
         </ul></details>
       </div>
@@ -382,29 +383,29 @@
     </li>
     <li class="seq" id="seq-outputs">
       <div class="seq-text">
-        <h3>Checked outputs</h3>
+        <h3>Tables and charts</h3>
         <p class="tag tag-on">On</p>
-        <p>Hand it files and it says what each one is and what can be read. What it makes is marked as made, not evidence, and checked by an independent reader of the&nbsp;file.</p>
+        <p>“Which month did we spend the most on groceries?” Give Neuro your monthly totals and ask for a chart. In this example, July stands out. You can open the original numbers to check.</p>
         <details class="tech"><summary>How it works</summary><ul>
-          <li>Hand over only files you trust. What it can read: <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/FILES.md">files</a>.</li>
+          <li>Only share files you trust. See <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/FILES.md">supported file types</a>.</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-table-dark.webp"><img src="img/omnimind-table-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A table handed over, shown as it was read: 12 months in 2 columns, what was made from it and how it relates to a report."></picture></div><figcaption>A table you handed over, as it was read.</figcaption></figure><figure class="seq-frame"><div class="frame"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-chart-dark.webp"><img src="img/omnimind-chart-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A bar chart your Neuro agent made from a table, labelled Made by NeuroSciFi, not evidence, and checked by an independent reader of the file."></picture></div><figcaption>A chart it made, marked as made and checked.</figcaption></figure><figure class="seq-frame"><div class="frame frame-end"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-kept-dark.webp"><img src="img/omnimind-kept-light.webp" width="1600" height="1556" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Made and kept view: five files handed over, each with what it is, and two things your Neuro agent made from them, each marked Made by NeuroSciFi, not evidence."></picture></div><figcaption>What you handed over and what it made, each made thing marked as made.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i><i></i></p></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><a class="frame" href="img/omnimind-table-light.webp" aria-label="Open full-size monthly grocery totals"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-table-dark.webp"><img src="img/omnimind-table-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A table shows grocery spending for each month of 2025."></picture></a><figcaption>Start with a year of grocery totals.</figcaption></figure><figure class="seq-frame"><a class="frame" href="img/omnimind-chart-light.webp" aria-label="Open full-size grocery spending chart"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-chart-dark.webp"><img src="img/omnimind-chart-light.webp" width="1600" height="1222" loading="lazy" decoding="async" class="shot" data-themed alt="A checked bar chart of monthly grocery spending peaks in July. Neuro labels the chart as its own work."></picture></a><figcaption>Compare the months. July has the tallest bar.</figcaption></figure><figure class="seq-frame"><a class="frame frame-end" href="img/omnimind-kept-light.webp" aria-label="Open full-size grocery comparison request"><picture><source media="(prefers-color-scheme: dark)" srcset="img/omnimind-kept-dark.webp"><img src="img/omnimind-kept-light.webp" width="1600" height="1556" loading="lazy" decoding="async" class="shot" data-themed alt="In the Kept list, the monthly grocery totals are selected and the request reads “Compare groceries by month”."></picture></a><figcaption>Select your grocery totals and ask Neuro to compare them by month.</figcaption></figure></div><p class="seq-dots" aria-hidden="true"><i></i><i></i><i></i></p></div>
     </li>
     <li class="seq" id="seq-learning">
       <div class="seq-text">
         <h3>Learning</h3>
         <p class="tag tag-on">On</p>
-        <p>Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has learned, and undo it.</p>
+        <p>Prefer shorter replies? You can review how Neuro has adapted to your conversations and undo a change.</p>
         <h3>Sleep</h3>
         <p class="tag tag-on">On in the standard install</p>
-        <p>Leave Neuro running and your computer awake. Sleep runs between 23:00 and 06:00 local time. Change the window or switch it off under Mind → Growth → Sleep.</p>
+        <p>Leave Neuro running and your computer awake. Sleep is on by default from 11 pm to 6 am local time. Change the hours or turn it off in Mind → Growth → Sleep.</p>
         <details class="tech"><summary>How it works</summary><ul>
           <li>Safety rules, privacy and permissions do not change. The separate <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">learning cycle</a> is marked “Experimental, off by default”.</li>
           <li>Sleep budgets 90 minutes of work and up to eight research tasks per cycle. Follow-ups share the daily research allowance and findings stay provisional (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md">Sleep</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md">the metaplastic system</a>).</li>
         </ul></details>
       </div>
-      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><div class="frame frame-fit"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-on-dark.webp"><img src="img/console-sleep-on-light.webp" width="1280" height="1047" loading="lazy" decoding="async" class="shot" data-themed alt="The console shows Sleep on, the next window from 23:00 to 06:00 and no report yet."></picture></div><figcaption>Sleep is on after setup. The first report appears after a cycle finishes.</figcaption></figure></div></div>
+      <div class="seq-media"><div class="seq-frames"><figure class="seq-frame"><a class="frame frame-fit" href="img/console-sleep-on-light.webp" aria-label="Open full-size Sleep schedule"><picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-on-dark.webp"><img src="img/console-sleep-on-light.webp" width="1280" height="1047" loading="lazy" decoding="async" class="shot" data-themed alt="Sleep is on from 23:00 to 06:00. The first report is still to come."></picture></a><figcaption>Sleep is on after setup. Look here for your first morning report after it runs.</figcaption></figure></div></div>
     </li>
   </ol>
 </section>
@@ -414,7 +415,7 @@
   <div class="wrap narrow">
     <p class="eyebrow">Experience NeuroSciFi</p>
     <h2 id="experience-h">Ask on your phone. Read on your computer.</h2>
-    <p class="body-l">The console on your machine, Pocket on your phone and tablet, and voice all reach the same individual. These are screenshots of the real interface.</p>
+    <p class="body-l">At home or on the go, you’re talking to the same Neuro. See how everyday questions look in the console on your computer and in Pocket on your phone or tablet.</p>
   </div>
   <div class="viewer wrap" id="viewer">
     <div class="tabs" role="tablist" aria-label="Screens of NeuroSciFi">
@@ -426,28 +427,28 @@
       <button type="button" role="tab" id="tab-sleep" aria-controls="panel-sleep" aria-selected="false" tabindex="-1">Morning report</button>
     </div>
     <figure class="panel" role="tabpanel" id="panel-devices" aria-labelledby="tab-devices" tabindex="0">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.webp"><img src="img/hero-light.webp" width="1600" height="867" loading="lazy" decoding="async" class="shot" data-themed alt="NeuroSciFi on a desktop console, a tablet and a phone, the entity large on each and one conversation bubble above the same ask box: on the console it holds up two small things made for the ideas of a conversation, on the tablet it reads sources from a page, on the phone a question with your Neuro agent's short answer."></picture>
-      <figcaption>Three devices, three states: in conversation on the console, reading sources on a tablet, done on a phone.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.webp"><img src="img/hero-light.webp" width="1600" height="867" loading="lazy" decoding="async" class="shot" data-themed alt="A garden conversation on the computer, a library search on the tablet and Saturday market hours on the phone."></picture>
+      <figcaption>Talk about your garden, check library hours or find out when the market opens.</figcaption>
     </figure>
     <figure class="panel" role="tabpanel" id="panel-talk" aria-labelledby="tab-talk" tabindex="0" hidden>
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-talk-dark.webp"><img src="img/console-talk-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console after a remark about a garden and work pulling against each other: the entity large, holding up two small things it made for the ideas in the remark, and under it the bubble with the remark, the reply, the words Conversation; nothing was looked up, and the buttons Look it up and Forget this."></picture>
-      <figcaption>Conversation: a remark gets a reply, not a web search, and the entity shows what the two of you talk about.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-talk-dark.webp"><img src="img/console-talk-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="Neuro responds to a comment about balancing work and gardening, with options to look it up or forget it."></picture>
+      <figcaption>Talk through how to make time for the garden when work gets busy.</figcaption>
     </figure>
     <figure class="panel" role="tabpanel" id="panel-research" aria-labelledby="tab-research" tabindex="0" hidden>
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Research page: the entity reading from a page beside a finished report whose model-written answer carries citations and each claim's verification state."></picture>
-      <figcaption>A finished report: the answer with its citations and how far to trust it, the entity beside the work.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-research-dark.webp"><img src="img/console-research-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The Willow Park lunch report shows its sources while Neuro checks the Sunday bus route."></picture>
+      <figcaption>Check the picnic rules and see the sources behind the answer.</figcaption>
     </figure>
     <figure class="panel" role="tabpanel" id="panel-voice" aria-labelledby="tab-voice" tabindex="0" hidden>
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/voice-dark.webp"><img src="img/voice-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="The console in voice mode, the microphone on: the entity listening, large in the middle, and under it the bubble showing the words being spoken, still grey because they are not final."></picture>
-      <figcaption>Voice: your words appear in the bubble as you speak; the same research path answers, and every reply says how it was made.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/voice-dark.webp"><img src="img/voice-light.webp" width="1440" height="900" loading="lazy" decoding="async" class="shot" data-themed alt="A live transcript shows a question about planting a seed in a teacup."></picture>
+      <figcaption>Ask out loud about starting a seed in a teacup. Your words appear as you speak.</figcaption>
     </figure>
     <figure class="panel" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" tabindex="0" hidden>
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/pocket-phone-dark.webp"><img src="img/pocket-phone-light.webp" width="390" height="844" loading="lazy" decoding="async" class="shot shot-phone" data-themed alt="Pocket on a phone: the entity large in the middle, calm again, and under it the bubble with the question and your Neuro agent's short answer, above the ask box."></picture>
-      <figcaption>Pocket on a phone: the entity, and under it the answer in the bubble, above the ask box in thumb reach.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/pocket-phone-dark.webp"><img src="img/pocket-phone-light.webp" width="390" height="844" loading="lazy" decoding="async" class="shot shot-phone" data-themed alt="Pocket answers the Saturday market question with an opening time of 8 am."></picture>
+      <figcaption>Check when Riverside market opens before you head out on Saturday.</figcaption>
     </figure>
     <figure class="panel" role="tabpanel" id="panel-sleep" aria-labelledby="tab-sleep" tabindex="0" hidden>
-      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-report-dark.webp"><img src="img/console-sleep-report-light.webp" width="1280" height="1299" loading="lazy" decoding="async" class="shot" data-themed alt="The console's Sleep page with a morning report of what was looked at, tidied and followed up during the night."></picture>
-      <figcaption>The morning report: what sleep looked at, tidied and left for you to decide.</figcaption>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="img/console-sleep-report-dark.webp"><img src="img/console-sleep-report-light.webp" width="1280" height="1299" loading="lazy" decoding="async" class="shot" data-themed alt="The morning report lists what Neuro reviewed, tidied and followed up overnight."></picture>
+      <figcaption>Read what Neuro reviewed overnight and decide what to keep.</figcaption>
     </figure>
   </div>
 </section>
@@ -456,8 +457,8 @@
 <section class="begin" id="begin" aria-labelledby="begin-h">
   <div class="wrap narrow">
     <p class="eyebrow">Begin</p>
-    <h2 id="begin-h">Meet Neuro on your machine.</h2>
-    <p class="body-m">The installer checks your machine, picks the right install and asks before it changes anything. Its window shows your Neuro agent's first answer, then the console opens in your browser; your phone joins later, from the console's menu.</p>
+    <h2 id="begin-h">Set up Neuro on your computer.</h2>
+    <p class="body-m">The installer checks your computer and asks before making changes. Once you see Neuro’s first answer, the console opens in your browser. You can pair your phone from there.</p>
     <p class="cta"><a class="btn btn-primary" href="get/">Get NeuroSF</a></p>
     <p class="begin-where">For the NVIDIA DGX&nbsp;Spark or another 64-bit Linux computer (x86_64 or aarch64). On a Mac with Apple silicon, a beta: <span class="beta-mark">Beta only on Mac Studio</span></p>
     <ul class="links" aria-label="Go further">
@@ -474,7 +475,7 @@
 <footer class="foot">
   <div class="wrap foot-in">
     <p class="foot-mark"><img src="brand/emblem-light.svg" class="mark-light" width="28" height="28" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="28" height="28" alt=""><span>NeuroSciFi · free software under the <a href="https://github.com/MoRohn/neuroscifi/blob/main/LICENSE"><span class="nowrap">AGPL-3.0-or-later</span></a></span></p>
-    <p class="foot-note">Every figure of the entity on this page is drawn live by the product's own code; the states it shows here are illustrations. The brain picture at the top is an illustration too. Screenshots are of the real console and Pocket, with example content.</p>
+    <p class="foot-note">The figures use the app’s own drawing code to illustrate what Neuro does. The screenshots show the real console and Pocket with example conversations and files.</p>
     <p class="foot-theme"><label for="theme-pref">Theme</label> <select id="theme-pref"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></p>
   </div>
 </footer>
