@@ -204,8 +204,8 @@ def test_site_index_carries_description_canonical_and_social_card(built):
 
 def test_site_hero_says_what_the_deployment_smoke_check_looks_for(built):
     # .github/workflows/pages.yml's smoke job greps the deployed page for this phrase
-    assert "One developing artificial" in (built / "index.html").read_text(encoding="utf-8")
-    assert "One developing artificial" in (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert '<h1 id="hero-h">An agent that learns and adapts to you</h1>' in (built / "index.html").read_text(encoding="utf-8")
+    assert '<h1 id="hero-h">An agent that learns and adapts to you</h1>' in (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
 
 
 def test_site_docs_link_checker_finds_no_broken_link():
@@ -295,6 +295,9 @@ def test_site_deployment_smoke_checks_the_guided_page_the_installer_and_both_dow
     # every file is fetched inside the retry loop (the CDN may serve a new page before the new files), and the sha256
     # the guided page shows must be the served file's
     loop = workflow[workflow.index("for i in $(seq"):workflow.index("done", workflow.index("for i in $(seq"))]
+    assert "release/QUALIFIED.json" in workflow[workflow.index("  smoke:"):]
+    for pin in ("APP_COMMIT=$commit", "RELEASE_VERSION=$version", "APP_ARCHIVE_SHA256=$archive"):
+        assert f'grep -Fxq "{pin}" install.sh' in loop
     for fetched in ('"$url" page.html', '"${url}get/" get.html', '"${url}install.sh" install.sh'):
         assert fetched in loop, fetched
     for zip_name, key in (("NeuroSF-Installer-Linux.zip", "linux"), ("NeuroSF-Installer-Mac.zip", "mac")):

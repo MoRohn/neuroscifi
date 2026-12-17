@@ -26,11 +26,11 @@ The contact sheet pairs matching fixtures by viewport and theme. The browser dra
 
 The trace used Escape at 80, 35 and 220 ms. These are individual browser runs, insufficient for a performance claim. The scripted width sweep covered 320, 390, 479–481, 599–601, 819–821, 959–961, 1199–1201, 1280, 1365–1367 and 1440 CSS px. The accessibility tree contained the input and Send. Axe found no serious or critical violations at light rest or on the expanded dark conflict in either capture run.
 
-The checklist's inventory column records the static parity suite against [the register](../FEATURE_PARITY.md). The register includes the controls, API boundaries and named checks. A row without a separate interaction result has no individual usability claim. No independent participants were available. Human task times, mistakes, backtracking, prediction of consequences and recovery times remain unknown. Physical touch devices, real speech, screen-reader use, browser zoom at 200% and live model quality remain unverified. Browser tests exercise scripted speech, enlarged text, touch emulation and visual viewport changes.
+The checklist's inventory column records the static parity suite against [the register](../FEATURE_PARITY.md). The register includes the controls, API boundaries and named checks. A row without a separate interaction result has no individual usability claim. No independent participants were available. Human task times, mistakes, backtracking, prediction of consequences and recovery times remain unknown. Physical touch devices, real speech, screen-reader use and live model quality remain unverified. Browser tests exercise scripted speech, enlarged text, touch emulation and visual viewport changes.
 
 ## Public page
 
-The rebuilt [desktop](hero1440.png), [phone](hero390.png) and [compact phone](hero320.png) frames use reduced motion. The practice decision changes only the page. The README uses a single responsive picture. Local Markdown previews checked 320, 390 and 1080 px in both themes.
+The rebuilt [desktop](hero1440.png), [phone](hero390.png) and [compact phone](hero320.png) frames use reduced motion. At [200% browser zoom](hero200.png), a 1440 × 900 Chromium window used a 720 × 450 layout. Setup, resting Presence, a short answer, expanded sources and the report also fit without horizontal page scrolling. The practice decision changes only the page. The README uses a single responsive picture. Local Markdown previews checked 320, 390 and 1080 px in both themes.
 
 ## Repeat the checks
 

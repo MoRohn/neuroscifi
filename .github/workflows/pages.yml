@@ -299,7 +299,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # scripts/site/releases.py loads build_site.py, which reads scripts/release/qualify.py
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           sparse-checkout: |
+            release
             scripts/site
             scripts/release
           persist-credentials: false
@@ -310,6 +312,10 @@ jobs:
         run: |
           set -eu
           url="${PAGE_URL%/}/"
+          # An old page and its old installer can agree with one another. Check the deployed pin too.
+          commit=$(jq -r '.commit // empty' release/QUALIFIED.json)
+          version=$(jq -r '.version // empty' release/QUALIFIED.json)
+          archive=$(jq -r '.archive_sha256 // empty' release/QUALIFIED.json)
           # Pages' CDN can take a moment to serve the new deployment, and it may serve the new page before the new
           # installer: fetch every file in each try, for up to about two minutes, until they agree
           fetch() { curl -sS -o "$2" -w '%{http_code}' "$1" || true; }
@@ -324,11 +330,14 @@ jobs:
               mac=$(fetch "${url}NeuroSF-Installer-Mac.zip" NeuroSF-Installer-Mac.zip)
               mac_sum=$(fetch "${url}NeuroSF-Installer-Mac.zip.sha256" NeuroSF-Installer-Mac.zip.sha256)
               if [ "$code" != 200 ]; then why="$url answered HTTP $code"
-              elif ! grep -q "One developing artificial" page.html; then why="$url lacks the hero's heading"
+              elif ! grep -Fq '<h1 id="hero-h">An agent that learns and adapts to you</h1>' page.html; then why="$url lacks the hero's heading"
               elif [ "$get" != 200 ]; then why="${url}get/ answered HTTP $get"
               elif ! grep -q "Get NeuroSF" get.html; then why="${url}get/ lacks its heading"
               elif [ "$script" != 200 ]; then why="${url}install.sh answered HTTP $script"
               elif [ "$(head -c 9 install.sh)" != '#!/bin/sh' ]; then why="${url}install.sh does not start with #!/bin/sh"
+              elif ! grep -Fxq "APP_COMMIT=$commit" install.sh; then why="the site is serving another build"
+              elif ! grep -Fxq "RELEASE_VERSION=$version" install.sh; then why="the site is serving another version"
+              elif ! grep -Fxq "APP_ARCHIVE_SHA256=$archive" install.sh; then why="the site is serving another source archive"
               else
                   shown=$(sed -n 's/.*<code id="sha">\([0-9a-f]\{64\}\)<\/code>.*/\1/p' get.html | head -n 1)
                   served=$(sha256sum install.sh | cut -d ' ' -f 1)
