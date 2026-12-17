@@ -154,7 +154,7 @@ def test_research_journey(research, new_page):
     finish(page)
     expect(page.locator(STAGE.format("done"))).to_have_count(4)
     expect(page.locator("#taskList li[data-task]").first.locator(".state")).to_have_text("Completed")
-    expect(page.locator("#askForm .ask-say")).to_contain_text("Completed")     # said once, by the thread
+    expect(page.locator("#askForm .ask-say")).to_contain_text("No short answer was written: what was found is in the full report.")
 
     # the report: quotes, citations to the source list, live indicator, freshness, sources with their flags
     report = page.locator("#report")

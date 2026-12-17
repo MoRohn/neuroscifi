@@ -130,7 +130,12 @@ def run(seed: int, *, workdir=None, root=None, record=None) -> dict:
             harness.check(checks, "repeated_examples_done", all(r.get("outcome") == "verified" and r["right"]
                                                                 for r in ran),
                           [{k: r.get(k) for k in ("mode", "outcome", "reason", "right", "calls")} for r in ran])
-            passed = consolidate.run_pass(db, time.time(), consolidate.Budget(600), db_path=harness.individual_path(root))
+            # Exercise the explicit owner action between trials and automatic promotion. A full pass
+            # already activates this skill, which would also invalidate the before-promotion comparison.
+            phases = consolidate.PASS_PARTS
+            adoption = phases.index("promote")
+            passed = consolidate.run_pass(db, time.time(), consolidate.Budget(600), parts=phases[:adoption],
+                                          db_path=harness.individual_path(root))
             eligible = list(passed.get("eligible") or [])
             harness.check(checks, "skill_induced_and_tried", len(eligible) == 1,
                           {"induced": passed.get("induced"), "eligible": eligible,
@@ -140,6 +145,8 @@ def run(seed: int, *, workdir=None, root=None, record=None) -> dict:
         code, promoted, err = harness.nsf(["nervous", "promote", skill or "-"], root, as_json=True)
         harness.check(checks, "owner_promoted", code == 0, {"code": code, "said": err or None, "skill": skill})
         with harness.open_db(root) as db:
+            consolidate.run_pass(db, time.time(), consolidate.Budget(600), parts=phases[adoption:],
+                                 db_path=harness.individual_path(root))
             from ...console import server as console
             tasks_before = db.execute("SELECT count(*) FROM web_tasks").fetchone()[0]
             episodes_before = db.execute("SELECT count(*) FROM nervous_episodes").fetchone()[0]

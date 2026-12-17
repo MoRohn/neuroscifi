@@ -3,13 +3,13 @@
  "package": "MS-14",
  "about": "sound in the terminal, a display, doctor storage evidence, thermal zones, the browser's path, the desktop levels' OS check",
  "sites": {
-  "neuroscifi.acceptance.doctor:_crypt_uuid": {
+  "neuroscifi.disk:_crypt_uuid": {
    "path:/sys/": 1
   },
-  "neuroscifi.acceptance.doctor:_lsblk_chain": {
+  "neuroscifi.disk:_lsblk_chain": {
    "which:lsblk": 1
   },
-  "neuroscifi.acceptance.doctor:_mount": {
+  "neuroscifi.disk:_mount": {
    "path:/proc": 1
   },
   "neuroscifi.acceptance.doctor:swap_check": {

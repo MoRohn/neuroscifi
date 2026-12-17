@@ -14,7 +14,7 @@ import pytest
 from nervous_loopkit import Clock, Scripted, act, act_task, call, grant, handle, individual, run
 from neuroscifi.instance import executive, store
 from neuroscifi.instance.errors import Conflict, ValidationError
-from neuroscifi.nervous import authority, grants, record, runner
+from neuroscifi.nervous import authority, grants, policy, record, runner
 from neuroscifi.nervous.levels import cli
 from neuroscifi.webcortex import orchestrator, state
 
@@ -58,8 +58,8 @@ def cut_off_task(db, path, *, lands: bool, objective=OBJECTIVE):
     task_id = act_task(db, objective)
     with pytest.raises(Crash):
         run(db, path, task_id, Scripted(PLAN, [lambda m: [act(0, "move", handle(m, "notes.txt"))]]),
-            factories=[crashing_cli(lands=lands)])
-    out = run(db, path, task_id, Scripted(PLAN), clock=Clock(LATER), resume=True)
+            factories=[crashing_cli(lands=lands)], policy=policy.ORIGINAL)
+    out = run(db, path, task_id, Scripted(PLAN), clock=Clock(LATER), resume=True, policy=policy.ORIGINAL)
     assert out["status"] == "failed" and out["result"]["action"]["reason"] == "interrupted_action"
     (qid, text), = db.execute("SELECT id, question FROM pending WHERE scope=?", (f"web:action:{task_id}",)).fetchall()
     return task_id, qid, text

@@ -139,6 +139,8 @@ jobs:
       - run: uv pip install -p .venv/bin/python -e '.[dev,web,web-extract,crypto]'
       - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # Chromium's sandbox needs user namespaces (Ubuntu 24.04 runners restrict them); NeuroSciFi never disables the sandbox
+      # The interrupted-action browser fixture reaches the real sandbox before simulating a crash.
+      - run: sudo apt-get install -y --no-install-recommends bubblewrap || (sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap)
       - run: PATH="$PWD/.venv/bin:$PATH" bash scripts/e2e.sh
         env:
           NSF_TEST_SLICE: ${{ matrix.slice }}

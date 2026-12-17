@@ -47,7 +47,7 @@ def test_continue_review_evidence_and_budget_refusal(spark, new_page):
         tasks = orchestrator.listing(db)
         assert [t["status"] for t in tasks] == ["completed", "cancelled"] and tasks[0]["parent_id"] == tasks[1]["id"]
         autonomy.set_policy(db, {"user_daily": {"searches": 0}}, time.time())
-    page.locator("#objective").fill("Zephyr compiler supported boards")
+    page.locator("#objective").fill("Which boards does the Zephyr compiler support?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("daily research budget is used up")
     with closing(store.connect(spark.instance)) as db:

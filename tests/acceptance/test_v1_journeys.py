@@ -136,4 +136,9 @@ def test_journey_runs_every_check_with_evidence(journey, tmp_path):
                                             for s in out["recording"]["steps"])
     if journey is journey_b:
         assert str(tmp_path) not in json.dumps(out["recording"])
+    elif journey is journey_c:
+        from neuroscifi.nervous.levels import sandbox
+        if sandbox.available() is None:
+            for key in ("skill_induced_and_tried", "owner_promoted", "behaviour_equals_before_promotion"):
+                assert out["checks"][key]["met"], out["checks"][key]["evidence"]
     assert SimpleNamespace(**out).plan["seed"] == updates.BRIEF_SEED

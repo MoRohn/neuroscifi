@@ -574,6 +574,12 @@ def test_research_counter_counts_bytes(research_spark, new_page):
     assert size <= 1024, size                      # within its bytes: the count is the console's (ASK-B fix round 1, B4)
     expect(page.locator("#objectivecount")).to_have_text("300 of 300 characters")
     expect(page.locator("#researchsubmit")).to_be_enabled()
+    # Day 1: an unclassified non-English message fits and is accepted locally, never sent to search.
+    page.locator("#researchsubmit").click()
+    expect(page.locator("#researchmsg")).to_contain_text("nothing was looked up")
+    expect(page.locator("#objective")).to_have_value("")
+    # An explicit research request at the same character limit still queues.
+    page.locator("#objective").fill(("Look up the length of " + "Valner " * 50)[:299] + "?")
     page.locator("#researchsubmit").click()
     expect(page.locator("#researchmsg")).to_contain_text("Queued on your machine")
     page.evaluate("document.getElementById('objective').value = 'a' + '\\u0001'.repeat(299)")  # 6 bytes each in JSON

@@ -680,6 +680,12 @@ def test_wording_and_dialog_focus(uat, new_page):
     cjk = ("ヴァルネル川の長さは何キロメートルですか" * 100)[:2000]
     page.locator("#askObjective").fill(cjk)
     expect(page.locator("#askCount")).to_have_text("2000 of 2000 characters")
+    # Day 1: an unclassified non-English message fits and is accepted locally, never sent to search.
+    page.locator("#askBtn").click()
+    expect(page.locator("#askStatus")).to_contain_text("nothing was looked up")
+    expect(page.locator("#askObjective")).to_have_value("")
+    # An explicit research request at the same character limit still queues.
+    page.locator("#askObjective").fill(("Look up the length of " + "Valner " * 333)[:1999] + "?")
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
     go(page, "memory")   # U5: every memory kind, and the command-line-only operations

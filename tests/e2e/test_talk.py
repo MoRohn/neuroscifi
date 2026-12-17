@@ -181,7 +181,7 @@ def test_console_talk_is_answered_in_the_ask_box(tmp_path, model, new_page, them
         page.goto(u.url)
         ask(page, "Good evening!")
         said(page, "Good evening!", REPLIES[GREETING])
-        expect(action(page, "look-up")).to_have_text("Look up “Good evening!”")      # the question it sends (SEC-01)
+        expect(action(page, "look-up")).to_have_count(0)  # N1: no offered search, no action on private words
         expect(action(page, "forget-talk")).to_have_text("Forget this")
         expect(page.locator("#askObjective")).to_have_value("")
         assert tasks(u.path) == [] and [t["said"] for t in turns(u.path)] == ["Good evening!"]
@@ -276,7 +276,7 @@ def test_console_how_we_talk(tmp_path, model, new_page, theme, size):
         go(page, "privacy")
         card = page.locator("#talkCard")
         expect(card.get_by_role("switch", name="Talk with your Neuro agent")).to_be_checked()
-        learn = card.get_by_role("switch", name="Let your Neuro agent learn how you like to be talked to")
+        learn = card.get_by_role("switch", name="Keep signs of how you like to be talked to")
         learn.focus()
         page.keyboard.press("Space")                                 # by keyboard
         expect(card_status(page)).to_have_text("Saved.")
@@ -335,7 +335,7 @@ def test_pocket_talk_and_how_we_talk(spark, new_page, theme):
     pocket_ask(page, "Good evening")
     line = page.locator("#researchmsg")
     said(page, "Good evening", REPLIES[GREETING], "#researchmsg")
-    expect(page.locator("#researchform [data-action='look-up']")).to_have_text("Look up “Good evening”")
+    expect(page.locator("#researchform [data-action='look-up']")).to_have_count(0)
     expect(page.locator("#researchform [data-action='forget-talk']")).to_have_text("Forget this")
     with closing(store.connect(spark.instance)) as db:
         assert orchestrator.listing(db) == [] and dstore.turns(db, dstore.OWNER) == []
@@ -359,7 +359,12 @@ def test_pocket_talk_and_how_we_talk(spark, new_page, theme):
     with closing(store.connect(spark.instance)) as db:
         assert dconfig.get(db, family[0])["talk"] is False and dconfig.get(db)["talk"] is True
     nav.go(page, "presence")
-    pocket_ask(page, "Good evening again")                           # its own switch off: research as before
+    pocket_ask(page, "Good evening again")  # N5: turning off conversation never sends a greeting to research
+    expect(page.locator(".ask-reply")).to_contain_text("Conversation is switched off in How we talk.")
+    expect(line).to_contain_text("nothing was looked up")
+    with closing(store.connect(spark.instance)) as db:
+        assert orchestrator.listing(db) == []
+    pocket_ask(page, "Look up the population of Lisbon")
     expect(line).to_contain_text("Queued")
     assert page.problems == [], page.problems
 
@@ -444,7 +449,7 @@ def test_pocket_on_the_owner_s_own_device_changes_nothing(spark, new_page):
     nav.go(page, "presence")
     pocket_ask(page, "Good evening")
     said(page, "Good evening", REPLIES[GREETING], "#researchmsg")
-    expect(page.locator("#researchform [data-action='look-up']")).to_have_text("Look up “Good evening”")
+    expect(page.locator("#researchform [data-action='look-up']")).to_have_count(0)
     expect(page.locator("#researchform [data-action='forget-talk']")).to_have_count(0)
     nav.go(page, "spark")
     page.locator("#talkcard summary").click()

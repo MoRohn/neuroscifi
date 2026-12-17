@@ -14,7 +14,7 @@ from neuroscifi.sleep import config as sleep_config, cycle, refs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nervous"))
 from nervous_skillkit import NAMES, Clock, rename, world  # noqa: E402
-from neuroscifi.nervous import config, consolidate, record  # noqa: E402
+from neuroscifi.nervous import config, consolidate, policy, record  # noqa: E402
 
 DAY = 86400.0
 NIGHT = sk.T0 + DAY + 60                   # the next day's window, 08:01 UTC
@@ -30,7 +30,7 @@ def renamed(tmp_path, monkeypatch, *, promotion="owner"):
     db, path, ws = world(tmp_path)
     clock = Clock()
     for src, dst in NAMES[:3]:
-        rename(db, path, ws, src, dst, clock=clock)
+        rename(db, path, ws, src, dst, clock=clock, policy=policy.ORIGINAL)
     if promotion != "owner":
         with store.write(db):
             config.write_row(db, config.NervousConfig(promotion=promotion), clock(), by="owner_cli")

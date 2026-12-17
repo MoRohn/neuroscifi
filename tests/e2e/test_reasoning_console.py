@@ -36,11 +36,17 @@ def reading(body):
     return ((body.get("response_format") or {}).get("json_schema") or {}).get("name") == "nsf_dialogue_read"
 
 
+def danger_check(body):
+    """The separate, bounded safety read before answering (dialogue/route.py)."""
+    return ((body.get("response_format") or {}).get("json_schema") or {}).get("name") == "nsf_dialogue_danger"
+
+
 def writing(model):
     """The calls that write and check the answer. The entity may add two of its own (asked, found), never more, and
     the question is read once."""
     assert sum(map(moving, model.requests)) <= 2 and sum(map(reading, model.requests)) <= 1
-    return [body for body in model.requests if not moving(body) and not reading(body)]
+    assert sum(map(danger_check, model.requests)) <= 1
+    return [body for body in model.requests if not moving(body) and not reading(body) and not danger_check(body)]
 
 
 def reply(body):
@@ -48,6 +54,8 @@ def reply(body):
     that sentence (the guard already passed it, so the flag must not remove it)."""
     if moving(body):
         return {"content": "wave55 5"}
+    if danger_check(body):
+        return {"content": json.dumps({"d": "no"})}
     if reading(body):
         return {"content": json.dumps({"r": "research"})}
     if body["messages"][0]["content"].startswith("You check an answer"):

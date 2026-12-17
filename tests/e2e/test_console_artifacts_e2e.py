@@ -350,7 +350,7 @@ def test_a_busy_chunk_is_sent_again_and_a_failed_or_abandoned_upload_is_cancelle
         status=500, content_type="application/json", body=json.dumps({"error": "the chunk was lost"})))
     for n in (1, 2):
         page.locator("#uploadFile").set_input_files(str(sample))
-        expect(page.locator("#uploadStatus.error")).to_contain_text("the chunk was lost (HTTP 500)")
+        expect(page.locator("#uploadStatus.error")).to_have_text("the chunk was lost")  # Day 1: show the reason without a protocol code
         expect(page.locator("#uploadPick")).to_be_enabled()
         assert held_uploads(console) == {} and len(cancels) == n
     page.unroute("**/api/artifacts/uploads/*/chunk?offset=0")

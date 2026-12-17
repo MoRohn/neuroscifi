@@ -12,7 +12,7 @@ from test_pocket_research_e2e import Spark
 
 # The console (src/neuroscifi/console/web/index.html): a section for each of these and an entry in the menu, no #nav.
 CONSOLE_TODAY = ["presence", "voice", "research", "questions", "artifacts", "knowledge", "monitors", "teach", "evidence",
-                 "graphs", "memory", "growth", "overview", "autonomy", "checkpoints", "places", "trash", "phones", "privacy", "appearance",
+                 "graphs", "memory", "learned", "growth", "overview", "autonomy", "checkpoints", "places", "trash", "phones", "privacy", "appearance",
                  "install"]
 # Pocket (pocket/web/index.html, since package 3C): a section for each of these and an entry in its menu; research and
 # voice show only when the paired Spark offers them (research-ui.mjs, pocket-voice.mjs), so the test pairs with a

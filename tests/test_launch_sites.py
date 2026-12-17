@@ -347,7 +347,7 @@ SITES = {
     ("neuroscifi.voice.selftest:HostAudio.open", "process"): (1, "owner", "`nsf voice selftest`: records the mic"),
     ("neuroscifi.voice.selftest:HostAudio.play", "process"): (1, "owner", "`nsf voice selftest`: plays a sample"),
     ("neuroscifi.voice.selftest:HostAudio.play", "thread"): (1, "owner", "`nsf voice selftest`: feeds the player"),
-    ("neuroscifi.acceptance.doctor:_lsblk_chain", "process"): (1, "owner", "`nsf doctor`: lsblk once, read only"),
+    ("neuroscifi.disk:_lsblk_chain", "process"): (1, "owner", "`nsf doctor` or setup: lsblk once, read only"),
     ("neuroscifi.acceptance.nervous.worlds.common:LoopbackServer.start", "thread"):
         (1, "owner", "NERVOUS evaluator: one world's loopback server, joined at stop"),
     ("neuroscifi.acceptance.nervous.worlds.service:McpSession.__init__", "process"):
