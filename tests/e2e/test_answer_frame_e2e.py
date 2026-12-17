@@ -408,9 +408,14 @@ def test_a_pocket_citation_moves_focus_to_its_source_and_back_returns(spark, new
     page.go_back()             # back to the citation, on the same page (one history entry per citation followed)
     page.wait_for_function(f"Math.abs(scrollY - {before}) < 4")
     assert page.url == address
+    expect(citation).to_be_focused()
+    expect(page.locator(".citation-return")).to_have_count(0)
     expect(page.locator("#answerFrame")).to_be_visible()
     page.locator("#answerLead .cites a").last.click()
     expect(page.locator("#rsrc-2")).to_be_focused()
+    page.get_by_role("button", name="Back to sentence").click()
+    expect(page.locator("#answerLead .cites a").last).to_be_focused()
+    page.wait_for_function(f"Math.abs(scrollY - {before}) < 4")
     assert not page.problems, page.problems
 
 

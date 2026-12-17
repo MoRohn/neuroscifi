@@ -236,7 +236,7 @@ def test_theme_toggle_mid_animation_keeps_state_and_motion(spark, new_page):
     page.get_by_label("Theme").select_option("dark")
     after_d = slot_box(page, "body")
     assert stroke(page) == "rgb(247, 247, 247)"
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(18, 16, 17)"   # ui.css --bg, dark
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(16, 16, 16)"   # ui.css --bg, dark
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.wait_for_timeout(500)
     after = stats(page)
@@ -449,11 +449,15 @@ def test_small_screens_console_and_pocket(idle_spark, bridge, new_page, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (url, width)
         box = page.locator(".nsf-presence .pc-svg").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
-        if url == idle_spark.url:
-            assert box["width"] > 140 and box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
-        else:
-            assert 140 < box["width"] <= 0.5 * width + 30, (width, box)
-            assert box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
+        # The visible body is about 59% of its SVG motion envelope. Both resting stages
+        # reserve the same centered square, above the composer, including at 320 px.
+        assert abs(box["width"] - min(0.8 * width, 312)) < 1, (width, box)
+        assert abs(box["x"] + box["width"] / 2 - width / 2) < 1, (width, box)
+        composer = page.locator("#askForm" if url == idle_spark.url else "#researchform").bounding_box()
+        # An unpaired Pocket has no composer yet.
+        assert box["y"] >= 0 and box["y"] + box["height"] <= 740, (width, box)
+        if composer is not None:
+            assert box["y"] + box["height"] <= composer["y"], (box, composer)
         page.locator(".pc-toggle").click()
         panel = page.locator(".pc-panel").bounding_box()
         assert panel["x"] >= 0 and panel["x"] + panel["width"] <= width + 0.5, (url, width, panel)

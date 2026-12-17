@@ -353,9 +353,13 @@ async function drain(asked){
 }
 // Questions kept in this tab only are lost with it: the browser asks before the page is left or reloaded.
 window.addEventListener("beforeunload",e=>{if(tabOutbox.length){e.preventDefault();e.returnValue="";}});
+window.addEventListener("popstate",e=>{
+  if(!e.state?.nsfCitation && !e.state?.nsfSheet)
+    document.querySelector("#researchview .citation-return")?.dispatchEvent(new Event("citationback"));
+});
 function cites(numbers){
   const span=node("span",null,"cites");
-  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=reveal($("rsrc-"+n));if(to){e.preventDefault();inspectCitation(a,to);}};span.append(" ",a);}
+  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=reveal($("rsrc-"+n));if(to){e.preventDefault();inspectCitation(a,to,{useHistory:true});}};span.append(" ",a);}
   return span;
 }
 function list(title,items,view){

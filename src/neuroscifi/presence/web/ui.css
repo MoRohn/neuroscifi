@@ -362,7 +362,8 @@ button.primary:active:not(:disabled) { background-color: var(--primary-hover); }
 :where(.card, section) :is(dt, time, .sub) { font-variant-numeric: tabular-nums; }
 :where(.card, section) [role="alert"]:not(:empty) { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
-  :where(button, input, select, textarea, summary)::before, button, input, select, textarea { transition: none; }
+  :root:not([data-motion="full"]) :is(button, input, select, textarea, summary)::before,
+  :root:not([data-motion="full"]) :is(button, input, select, textarea) { transition: none; }
 }
 
 .citation-return { display: flex; margin-block: 8px; }

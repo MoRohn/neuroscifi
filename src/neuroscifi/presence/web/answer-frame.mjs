@@ -431,7 +431,7 @@ export function drawPreview(p, { h = builtIn } = {}) {
 
 // A citation may be one of several links to the same source. Retain the actual
 // referring element and its position, scoped to this report's DOM lifetime.
-export function inspectCitation(link, source) {
+export function inspectCitation(link, source, { useHistory = false } = {}) {
   if (!source) return;
   const doc = link.ownerDocument;
   const offset = link.getBoundingClientRect().top;
@@ -440,13 +440,22 @@ export function inspectCitation(link, source) {
   back.type = 'button';
   back.className = 'citation-return';
   back.textContent = 'Back to sentence';
-  back.addEventListener('click', () => {
+  const restore = () => {
+    if (!back.isConnected) return;
     back.remove();
     if (!link.isConnected) return;
     for (let d = link.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
     link.focus({ preventScroll: true });
     doc.defaultView.scrollBy(0, link.getBoundingClientRect().top - offset);
-  });
+  };
+  if (useHistory) {
+    // Pocket's system Back and the explicit button consume the same entry.
+    // Only the current DOM owns the reference, never the history record.
+    const win = doc.defaultView;
+    win.history.pushState({ ...win.history.state, nsfCitation: true }, '', win.location.href);
+    back.addEventListener('click', () => win.history.state?.nsfCitation ? win.history.back() : restore());
+    back.addEventListener('citationback', restore);
+  } else back.addEventListener('click', restore);
   source.append(back);
   source.scrollIntoView({ block: 'center' });
   source.focus({ preventScroll: true });
