@@ -1,5 +1,5 @@
 """Answers the requests of scripts/ui/semantic_demo.mjs as POST /api/presence/meaning would, one JSON line for each on
-standard input: made-up conversations, through the models of the individual's own settings (loopback only, its database
+standard input (and for expressive_capture.py): made-up conversations, through the models of the individual's own settings (loopback only, its database
 opened read-only for those settings alone; see semantic_fixtures.py)."""
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import time
 
 from semantic_fixtures import gateway
 
-from neuroscifi.presence import expression, meaning
+from neuroscifi.presence import drawing, expression, meaning
 
 
 def composed(text, chat, embed):
@@ -23,19 +23,25 @@ def composed(text, chat, embed):
     return {"reading": {"status": "ok", "reading": reading}, "expression": made}
 
 
+def answer(body, n, chat, embed):
+    if "question" in body:       # the older composition of the whole body, as for a task with these words
+        reply = composed(body["question"], chat, embed)
+    elif "texts" in body:
+        wrong = meaning.wrong(body["texts"])
+        reply = {"status": "refused", "reason": wrong} if wrong else meaning.readings(None, None, body["texts"], gateway=embed)
+    elif "idea" in body:
+        wrong = drawing.wrong(body["text"], body["idea"])
+        reply = {"status": "refused", "reason": wrong} if wrong else drawing.draw(None, None, body["text"], body["idea"], who=str(n), gateway=chat, asleep=lambda g: False)
+    else:
+        wrong = expression.wrong_exchange(body["text"], body["ideas"])
+        reply = {"status": "refused", "reason": wrong} if wrong else expression.relate(None, None, body["text"], body["ideas"], who=str(n), gateway=chat, asleep=lambda g: False)
+    return reply
+
+
 def main():
     chat, embed = gateway("chat"), gateway("embed")
     for n, line in enumerate(sys.stdin):
-        body = json.loads(line)
-        if "question" in body:       # the older composition of the whole body, as for a task with these words
-            reply = composed(body["question"], chat, embed)
-        elif "texts" in body:
-            wrong = meaning.wrong(body["texts"])
-            reply = {"status": "refused", "reason": wrong} if wrong else meaning.readings(None, None, body["texts"], gateway=embed)
-        else:
-            wrong = expression.wrong_exchange(body["text"], body["ideas"])
-            reply = {"status": "refused", "reason": wrong} if wrong else expression.relate(None, None, body["text"], body["ideas"], who=str(n), gateway=chat, asleep=lambda g: False)
-        print(json.dumps(reply), flush=True)
+        print(json.dumps(answer(json.loads(line), n, chat, embed)), flush=True)
 
 
 if __name__ == "__main__":

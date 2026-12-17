@@ -4,6 +4,7 @@
 import { SLOTS } from './contracts.mjs';
 import { toPath } from './geometry.mjs';
 import { LIFE } from './motion.mjs';
+import { MOST_PATHS } from './stage.mjs';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -84,6 +85,25 @@ export class Renderer {
       this.cls.set(name, 'pc-off');
     }
     svg.append(this.figure);
+    // the things it makes: a fixed pool too, in front of the body; a view that keeps only some slots has none
+    this.things = [];
+    if (!keep) {
+      const group = svg.ownerDocument.createElementNS(NS, 'g');
+      group.setAttribute('class', 'pc-things');
+      for (let i = 0; i < MOST_PATHS; i++) { const path = svg.ownerDocument.createElementNS(NS, 'path'); path.setAttribute('class', 'pc-off'); group.append(path); this.things.push({ path, cls: 'pc-off', d: '', o: '' }); }
+      svg.append(group);
+    }
+  }
+
+  // What stage.mjs says is there this moment, back to front: form, colour by class, and how far it has come in.
+  show(list) {
+    this.things.forEach((q, i) => {
+      const t = list?.[i], cls = t && t.alpha > 0.02 ? `pc-thing${t.line ? ' pc-line' : ''}${t.hollow ? ' pc-hollow' : ''}${t.full ? ' pc-full' : ''}${t.quiet ? ' pc-quiet' : ''}${t.role ? ` pc-lit pc-e-${t.role}` : ''}` : 'pc-off';
+      if (q.cls !== cls) { q.cls = cls; q.path.setAttribute('class', cls); }
+      if (cls === 'pc-off') return;
+      if (q.d !== t.d) { q.d = t.d; q.path.setAttribute('d', t.d); }
+      const o = t.alpha < 0.995 ? t.alpha.toFixed(2) : ''; if (q.o !== o) { q.o = o; if (o) q.path.setAttribute('opacity', o); else q.path.removeAttribute('opacity'); }
+    });
   }
 
   // The slots a view limited by `keep` draws: the scene's indicator marks when it names them (an activity scene: its
@@ -138,6 +158,7 @@ export class Renderer {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const keep = this.keeping(engine.scene), f = this.zoom(engine.scene), skin = this.keep ? null : engine.skin;
     if (skin) this.wear(skin); else if (this.worn) this.bare();
+    if (this.things.length) this.show(skin?.things ?? null);
     for (const [name, s] of engine.slots) {
       const path = this.paths.get(name);
       if (skin && !skin.signs.includes(name)) { if (!SKIN.has(name)) this.mark(name, 'pc-off'); continue; }

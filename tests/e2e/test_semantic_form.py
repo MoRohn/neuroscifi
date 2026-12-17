@@ -12,6 +12,11 @@ HEARD = "([type, detail]) => window.__nsfVoice.client.dispatchEvent(new CustomEv
 TALK = "() => window.__nsfPresence.living().talk"
 
 
+# a relation is said by the body's own parts (SEMANTIC_FORM.md) or by two things it made (EXPRESSIVE_FORM.md), never by both
+SHOWN = ("((r, s) => (t.relations.includes(r) && t.hold > 0.3) || (s?.relation === r && s.things >= 2))"
+         "('%s', window.__nsfPresence.living().stage)")
+
+
 def meaning_calls(page):
     calls = []
     page.on("request", lambda r: calls.append((r.url, r.post_data)) if r.url.endswith("/api/presence/meaning") else None)
@@ -31,9 +36,9 @@ def test_console_both_sides_of_a_talk_give_the_body_its_form(console, new_page):
     nav.go(page, "presence")
     assert page.evaluate(TALK)["ideas"] == 0
     page.evaluate(HEARD, ["heard", {"utterance": "u1", "text": "The king rules the country.", "settled": "", "final": True}])
-    until(page, "t.relations.includes('over') && t.hold > 0.3")
+    until(page, SHOWN % "over")
     page.evaluate(HEARD, ["spoken", {"turn": "t1", "n": 0, "text": "The country needs the river.", "at": 0, "duration": 1}])
-    until(page, "t.relations.includes('needs') && t.parts >= 3")
+    until(page, "t.ideas >= 3 && " + SHOWN % "needs")
     assert calls and all(url.startswith(console.url.split("/?")[0].split("/#")[0].rstrip("/")) for url, _ in calls)
     assert page.evaluate("() => window.__nsfPresence.living().failures") == 0
     assert "king" not in json.dumps(page.evaluate("() => window.__nsfPresence.living()"))

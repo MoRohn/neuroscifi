@@ -23,7 +23,8 @@ SHARED = ("ui.css", "theme-boot.js", "theme.css", "theme.mjs", "contracts.mjs", 
           "presence.mjs", "destinations.mjs", "shell.mjs", "shell.css", "ask.mjs", "ask-state.mjs", "ask.css", "line.mjs",
           "agent.mjs", "answer-model.mjs", "answer-frame.mjs", "bubble.mjs", "events.mjs", "director.mjs", "behavior.mjs",
           "morphology.mjs", "nerve.mjs", "expression.mjs", "organism.mjs", "living.mjs", "talk-card.mjs",
-          "discourse.mjs", "context.mjs", "form.mjs", "converse.mjs", "shared.mjs")
+          "discourse.mjs", "context.mjs", "form.mjs", "converse.mjs", "shared.mjs",
+          "objects.mjs", "pose.mjs", "stage.mjs", "imagine.mjs")
 POCKET = SHARED + ("pocket-boot.mjs",)
 CONSOLE = SHARED + ("console-boot.mjs", "gallery.html", "gallery.mjs", "gallery.css")
 

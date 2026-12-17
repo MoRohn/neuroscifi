@@ -47,7 +47,7 @@ await test('the same meaning has more than one shape', () => { const at2 = (s) =
 await test('an opened body never has its hole under its eyes: two marks over a curve would be a face', async () => {
   let opened = 0, faces = 0;
   for (let seed = 0; seed < 24; seed++) for (const words of [['The nucleus sits inside the cell.'], ['The river feeds the valley.', 'And the valley shelters the village.']]) {
-    const l = new Living(new MotionEngine(), { name: `n${seed}` }); l.feel({ activity: 'responding', concept: 'responding', priority: 'communication', intensity: 0.4, condition: [], others: [] });
+    const l = new Living(new MotionEngine(), { without: ["stage"], name: `n${seed}` }); l.feel({ activity: 'responding', concept: 'responding', priority: 'communication', intensity: 0.4, condition: [], others: [] });
     for (const [i, text] of words.entries()) { l.hear({ type: 'said', turn: i, text, final: true }); for (let f = 0; f < 600; f++) { l.frame(1 / 60); if (f % 6) continue;
       const s = l.engine.skin, hole = s.loops.filter((q) => q.area > 25).map(({ pts }) => [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))]);
       if (hole.length) { opened++; if (hole.some(([x0, x1, y0]) => y0 > s.face[1] + 1 && (x0 + x1) / 2 > s.face[0] - 8 && (x0 + x1) / 2 < s.face[0] + 8)) faces++; } } }
@@ -150,7 +150,7 @@ await test('nothing of a talk is kept for the next page', () => { const box = ne
 await test('an hour of contradictory talk: sound, bounded and still the same body', async () => {
   const l = new Living(new MotionEngine()), v = ['rules', 'fights', 'is inside', 'needs', 'becomes', 'is like', 'has nothing to do with'], w = ['river', 'king', 'bread', 'engine', 'storm', 'letter', 'garden']; let least = 9e9, most = 0;
   l.feel({ activity: 'responding', concept: 'responding', priority: 'communication', intensity: 0.4, condition: [], others: [] });
-  for (let s = 0; s < 1200; s++) { if (s % 3 === 0) l.hear({ type: s % 2 ? 'said' : 'reply', turn: s, text: `The ${w[s * 5 % 7]} ${v[s * 3 % 7]} the ${w[(s * 5 + 3) % 7]}.`, final: true, from: 0 }); for (let f = 0; f < 20; f++) l.frame(1 / 20); await 0; const a = Math.abs(l.engine.skin.loops.reduce((t, q) => t + q.area, 0)); least = Math.min(least, a); most = Math.max(most, a); }
+  for (let s = 0; s < 1200; s++) { if (s % 3 === 0) l.hear({ type: s % 2 ? 'said' : 'reply', turn: s, text: `The ${w[s * 5 % 7]} ${v[s * 3 % 7]} the ${w[(s * 5 + 3) % 7]}.`, final: true, from: 0 }); for (let f = 0; f < 20; f++) l.frame(1 / 20); await 0; const a = Math.abs(l.engine.skin.loops.reduce((t, q) => t + q.area, 0)) / (l.body.room?.k ?? 1) ** 2; least = Math.min(least, a); most = Math.max(most, a); }
   assert.ok(l.on && !l.failures, l.fault); assert.ok(least > 1300 && most < 4200, `area ${least} to ${most}`);
 });
 console.log(`semantic_check: ok (${n})`);

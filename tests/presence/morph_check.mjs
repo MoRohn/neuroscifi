@@ -242,8 +242,10 @@ test('the drop of background work wanders, makes no laps and keeps clear of the 
   assert.ok(Math.max(...at) < 4.6 && Math.min(...at) > 0.2); assert.ok(Math.max(...at) - Math.min(...at) > 0.6, `it wanders ${Math.max(...at) - Math.min(...at)}`);
 });
 test('new work starts through the body within a tenth of a second, and not more than once in a moment', () => {
-  const tall = (l) => { const p = l.engine.skin.loops.reduce((m, q) => (q.area < m.area ? q : m)).pts.map((v) => v[1]); return Math.max(...p) - Math.min(...p); };
-  const { l } = page(); fact(l, intent('searching')); for (let i = 0; i < 300; i++) l.frame(1 / 60); const h = tall(l), kicks = []; fact(l, intent('executing', { intensity: 0.9 })); let t = 0; while (t < 30 && Math.abs(tall(l) - h) < 1) { t++; l.frame(1 / 60); }
+  // against a twin that gets no new work, as the body is never still by itself
+  const edges = (l) => { const p = l.engine.skin.loops.reduce((m, q) => (q.area < m.area ? q : m)).pts, x = p.map((v) => v[0]), y = p.map((v) => v[1]); return [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]; };
+  const [l, twin] = [page().l, page().l]; for (const q of [l, twin]) { fact(q, intent('searching')); for (let i = 0; i < 300; i++) q.frame(1 / 60); } const apart = () => { const h = edges(twin); return Math.max(...edges(l).map((v, i) => Math.abs(v - h[i]))); }, kicks = []; for (let i = 0; i < 30; i++) { l.frame(1 / 60); twin.frame(1 / 60); assert.ok(apart() < 1e-9, 'the twins differ by themselves'); }
+  fact(l, intent('executing', { intensity: 0.9 })); let t = 0; while (t < 30 && apart() < 0.5) { t++; l.frame(1 / 60); twin.frame(1 / 60); }
   results.workMs = Math.round(t * 1000 / 60); assert.ok(t <= 6, `${t} frames`); for (let i = 0; i < 40; i++) { fact(l, intent(i % 2 ? 'searching' : 'executing')); l.frame(1 / 60); kicks.push(Math.abs(l.body.kick.x)); } assert.ok(Math.max(...kicks) < 0.16, `${Math.max(...kicks)}`);
 });
 await testing('a fault long after a failed try does not silence it', async () => {

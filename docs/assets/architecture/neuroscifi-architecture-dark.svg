@@ -109,8 +109,9 @@ text{font-family:system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,"Libe
 <g id="client-screen" class="bx">
 <rect x="32" y="290" width="138" height="102" rx="8" class="card"/>
 <text x="42" y="312" class="ct">Every screen</text>
-<circle cx="154" cy="307" r="7" class="ent-o"/>
-<circle cx="154" cy="307" r="2.6" class="ent-i"/>
+<path d="M146.6 316.4C142.4 315.2 141.6 310.6 143.8 307.2C145.6 304.4 146 301.4 149 300.6C152 299.8 153.6 302.2 156 302.6C158 302.9 159.2 301.8 160.6 300.8L161.6 302.2C160 303.8 158.6 305 157.8 306.6C156.8 308.8 158.4 311.4 156.8 314C154.8 317.2 150.2 317.4 146.6 316.4Z" class="ent-o"/>
+<circle cx="163" cy="298.4" r="3.1" class="ent-o"/>
+<path d="M148.6 305.4h1.5v4h-1.5zM152.4 305.4h1.5v4h-1.5z" class="ent-i"/>
 <rect x="40" y="322" width="122" height="22" rx="11" class="ask"/>
 <text x="51" y="337" class="askt">Ask anything…</text>
 <rect x="145.5" y="326" width="5" height="8.5" rx="2.5" class="mic"/>

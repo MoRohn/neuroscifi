@@ -123,6 +123,17 @@ NUMPY = {
 }
 
 
+def drawings():
+    """idea -> its drawing by the local model of the reference machine (site/drawings.mjs, scripts/presence/draw_ideas.py)."""
+    text = (ROOT / "site" / "drawings.mjs").read_text()
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+DRAWN = drawings()
+DRAW_JS = """(drawn) => { const t = window.__presenceGallery.presence.living.talk; t.every = 0.2;
+  t.ask = async ({ idea }) => (idea && drawn[idea.toLowerCase()] ? { status: 'ok', line: drawn[idea.toLowerCase()] } : null); }"""
+
+
 def page_html(title, date, paragraphs):
     return tcr.html(title, date, paragraphs)
 
@@ -148,6 +159,9 @@ def model_reply(body):
     the self-check finds no issue and names one gap."""
     if body["messages"][0]["content"].startswith("You check an answer"):
         return {"content": json.dumps({"issues": [], "gaps": ["an official release note from the project itself"]})}
+    if body["messages"][0]["content"].startswith("You build one thing out of a few soft shapes"):
+        line = DRAWN.get(body["messages"][-1]["content"].split(" (as in:", 1)[0])       # what the real local model drew for it
+        return {"content": json.dumps(line or "")}
     if body["messages"][0]["content"].startswith("You read one message in a conversation"):
         return {"content": json.dumps({"r": "research"})}      # conversation or research? Every question asked here is for research
     if "<evidence>" not in body["messages"][-1]["content"]:
@@ -700,13 +714,14 @@ def answered(page):
 CLIP_FPS = 20
 CLIP_VIEW = (640, 560)
 REEL_SEED = 20261129        # the shuffle: the same order in both themes, and on every regeneration
-REEL_DWELL = 3.6            # seconds a state is held: the living body needs a few to follow it
+REEL_DWELL = 4.6            # seconds a state is held: the living body needs a few to follow it
 REEL = {"present": "Present", "listening": "Listening", "thinking": "Thinking", "researching": "Searching", "reading": "Reading sources",
         "discovery": "Found something", "ideation": "Ideas", "asking": "Asking you", "execution": "Acting", "experiment": "Checking",
         "exploring": "Exploring", "responding": "Answering", "achievement": "Finished", "resting": "Resting"}    # state: the word under it
 REEL_ASKED = {"researching": "How do bees find their way home?", "discovery": "What ties the moon to the sea?",
               "execution": "Sort the letters in the inbox folder", "experiment": "Does the claim hold against its sources?",
               "reading": "How are the parts of the immune system connected?", "thinking": "Why do the tides turn twice a day?",
+              "listening": "How do lighthouses help ships?", "achievement": "Compare two bridges",
               "ideation": "What would a map of silence show?", "responding": "How did cities grow in the 19th century?"}
 REEL_SIZE = 300             # the figure, CSS pixels
 REEL_CSS = """
@@ -725,6 +740,8 @@ REEL_SHOW_JS = """([name, how, word]) => {
   cap.textContent = word;
   const g = window.__presenceGallery;
   g.presence.local.connection = how.connection ?? 'ok';
+  const l = g.presence.living, q = how.opts?.label; l.hear({ type: 'forget' });
+  if (q) l.hear({ type: 'said', turn: name, text: q, final: true });      // the question its work is about, as the bubble hands it on
   if (how.connection) g.presence.request(); else g.set(how.activity, how.opts ?? {});
 }"""
 
@@ -776,6 +793,7 @@ def gallery_stage(browser, r, theme, css=""):
     page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); "
                   "document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }",
                   REEL_CSS % {"bg": PAGE_BG[theme], "size": REEL_SIZE} + css)
+    page.evaluate(DRAW_JS, DRAWN)
     return ctx, page
 
 
@@ -895,7 +913,7 @@ def entity_talk_clip(browser, tmp, raw, theme):
             for turn, (who, text, _) in enumerate(TALK_LINES):
                 page.evaluate(TALK_SAY_JS, [who, text, turn])
                 page.wait_for_timeout(int(TALK_DWELL * 1000))
-                held.append(page.evaluate("window.__presenceGallery.presence.living.talk?.form.says?.()?.relations ?? []"))
+                held.append(page.evaluate("() => { const l = window.__presenceGallery.presence.living, s = l.stage?.says(); return [...(l.talk?.form.says?.()?.relations ?? []), ...(s?.relation ? [s.relation] : [])]; }"))
         frames, region = film(ctx, page, raw, f"clip-talk-{theme}", play)
         ctx.close()
     finally:

@@ -6,6 +6,12 @@ mistake.
 
 ## Unreleased
 
+- **The entity makes things, holds them and works with them.** Its whole body now takes figures: an arch, a bowl, a tower,
+  a wave. What you talk about becomes a small thing of the same matter, drawn by the local model on your machine, which it
+  holds up, turns over, looks into or sets beside another. While it searches it uses a lens, while it reads it holds a
+  page, and a plan is a way with its real stages. One part may carry a colour that says where to look; the tick comes only
+  when a task has ended. Movement is what it was, nothing said is stored, and small figures stay plain. The panel has a
+  new line, *Shows*. No person has judged it yet. ([Design and results](docs/presence/EXPRESSIVE_FORM.md), ADR-153)
 - **Fixed:** a kept calculation's What if form on the console ended in the words "nullnullnull".
 - **The entity's shape follows what you talk about.** How it moves is unchanged. What you say and what your Neuro agent
   answers now arrange the body: ideas become parts of it, and how they stand to each other (one inside another, opposed,

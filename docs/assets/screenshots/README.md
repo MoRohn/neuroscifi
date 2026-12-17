@@ -73,13 +73,15 @@ directory, from the end-to-end test helpers in `tests/e2e`:
   the production interpreter draws it for (an activity, one of the four concepts the server may set, background
   work nobody waits on, or a lost connection). A name no state draws is left out and printed by the script (today
   "working"). The order is shuffled once with a fixed seed (`REEL_SEED`; the same order in both themes and on every
-  regeneration, as a README cannot shuffle when it is viewed). Each is held 1.6 seconds, the morph into it included. The interpreter,
+  regeneration, as a README cannot shuffle when it is viewed). Each is held 4.6 seconds, the morph into it included. Work has a question (`REEL_ASKED`), so the entity has a thing to show; the things
+  were drawn beforehand by the real local model (`site/drawings.mjs`, `scripts/presence/draw_ideas.py`), and the stand-in model gives the
+  same drawings in the still pictures. The interpreter,
   planner, motion engine and renderer are the production ones; the script checks after each step that the harness
   drew the composition it was asked for. The page is restyled for the capture with a constructed style sheet (its
   Content Security Policy stays in force): the figure at 300 px with its light, on the README page colour, and the
   composition's name under it. Frames come from Chromium's screencast (`Page.startScreencast`, device pixels) as
   they are painted, each with its real timestamp; ffmpeg's concat demuxer keeps those durations, crops the stage
-  region, resamples to 20 fps and writes a looping animated WebP (`libwebp_anim`, quality 78, about 2.7 MB).
+  region, resamples to 20 fps and writes a looping animated WebP (`libwebp_anim`, quality 78, about 4 to 5 MB).
 - **Made and kept (OMNIMIND)**: a scratch individual whose artifact store is seeded before the console starts,
   with the store functions that `nsf artifact add`, `nsf artifact relate` and `nsf artifact make` call: a CSV of
   monthly visitor counts, a short Markdown report that names it and says "The table has 12 rows.", a grayscale PNG
@@ -155,3 +157,17 @@ Requirements:
 - ffmpeg with `libwebp_anim`, for the entity clip only.
 
 Nothing outside the process is contacted: no search engine, model server or speech service.
+
+## What was replaced on 2026-12-16 (the entity makes things and holds them)
+
+| Pictures | Where they are used | What happened |
+|---|---|---|
+| `hero`, `console-talk`, `console-research`, `voice`, `pocket-phone`, `pocket-tablet`, `pocket-talk`, `pocket-own`, `console-continuation`, `console-calculation`, `console-whatchanged`, `console-howwetalk` | README, guide, website | taken again |
+| `entity-alive`, `entity-talk` | README, guide | recorded again; work has a question and things, the talk shows its ideas as things |
+| `setup-*`, `console-approval*`, `console-sleep-*`, `omnimind-*` | guide, website | taken again in the same run (the entity is small in them or not there) |
+| The website's live figures (`#hero-entity`, `#talk-entity`, the steps, the small ones, the download page) | website | drawn by the new code itself; the things of the talk were drawn beforehand by the local model (`site/drawings.mjs`) |
+| `docs/assets/architecture/*.svg` | README, guide | kept; the entity in them is drawn anew |
+| `docs/presence/snapshots/gallery-*.png` | presence documents | taken again by their test, unchanged: they show the still drawings used where the living body cannot run |
+| The brain picture, the emblem, the icons, the social preview | everywhere | kept: the entity is not in them |
+| `docs/assets/presence/reference-*.png` | [VISUAL_DESIGN_SYSTEM.md](../../presence/VISUAL_DESIGN_SYSTEM.md) | kept: the first design drawings, not pictures of the product |
+| `docs/ui/gallery`, `docs/release/evidence`, `docs/living/baseline`, `docs/presence-project/baseline` | records of earlier work | kept: they say what was true then |

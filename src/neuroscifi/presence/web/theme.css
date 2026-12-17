@@ -8,13 +8,16 @@
 :root, [data-theme="light"] {
   --pc-bg:#FFFFFF; --pc-ink:#101010; --pc-secondary:#666666;
   --pc-purple:#B45CFF; --pc-blue:#4A9CFF; --pc-mint:#3DDDB2; --pc-yellow:#FFC928; --pc-pink:#F45CA7;
-  --pc-halo:#E2DDDC;
+  --pc-halo:#E2DDDC; --pc-paper:#FFFFFF;
+  /* emphasis (EXPRESSIVE_FORM.md, Colour): one lightness and nearly one chroma in OKLCH, the hue says what for; on one part of one thing */
+  --pc-e-attend:#0098B7; --pc-e-inform:#4487DA; --pc-e-explore:#8C6FDE; --pc-e-insight:#C48D25; --pc-e-verified:#009E7E; --pc-e-unsure:#A27F56; --pc-e-trouble:#D15D4D;
   --pc-panel:var(--surface,#FFFFFF); --pc-panel-line:var(--line,#E0DAD9); --pc-panel-text:var(--ink,#101010); --pc-panel-muted:var(--ink-muted,#595155);
 }
 [data-theme="dark"] {
   --pc-bg:#050505; --pc-ink:#F7F7F7; --pc-secondary:#A8A8A8;
   --pc-purple:#C27DFF; --pc-blue:#6BAFFF; --pc-mint:#52E3BE; --pc-yellow:#FFD24A; --pc-pink:#F77DB9;
-  --pc-halo:#2C282A;
+  --pc-halo:#2C282A; --pc-paper:#1D1A1C;
+  --pc-e-attend:#2CCCEB; --pc-e-inform:#76BAFF; --pc-e-explore:#BCA1FF; --pc-e-insight:#F9BF60; --pc-e-verified:#51D1AE; --pc-e-unsure:#D5B085; --pc-e-trouble:#FF907D;
   --pc-panel:var(--surface,#1A1719); --pc-panel-line:var(--line,#302A2D); --pc-panel-text:var(--ink,#F7F7F7); --pc-panel-muted:var(--ink-muted,#B5ABAF);
 }
 
@@ -41,6 +44,17 @@
    colour in the mix that renderer.mjs sets */
 .pc-svg path.pc-matter{fill:color-mix(in srgb,currentColor 4%,transparent);fill-rule:evenodd}
 :where(.pc-svg path:not([stroke])).pc-t-mix{stroke:var(--pc-purple)}
+/* the things it makes (objects.mjs, stage.mjs): the same line, finer, on paper; the one part that matters has the colour */
+.pc-svg path.pc-thing{stroke:var(--pc-ink);stroke-width:2.8;fill:var(--pc-paper)}
+.pc-svg path.pc-thing.pc-line,.pc-svg path.pc-thing.pc-hollow{fill:none}
+.pc-svg path.pc-thing.pc-full{fill:var(--pc-ink)}
+.pc-svg path.pc-thing.pc-quiet{stroke:var(--pc-secondary)}
+.pc-e-attend{--pc-e:var(--pc-e-attend)} .pc-e-inform{--pc-e:var(--pc-e-inform)} .pc-e-explore{--pc-e:var(--pc-e-explore)} .pc-e-insight{--pc-e:var(--pc-e-insight)}
+.pc-e-verified{--pc-e:var(--pc-e-verified)} .pc-e-unsure{--pc-e:var(--pc-e-unsure)} .pc-e-trouble{--pc-e:var(--pc-e-trouble)}
+.pc-svg path.pc-thing.pc-lit{stroke:var(--pc-e);stroke-width:3.2}
+.pc-svg path.pc-thing.pc-lit:not(.pc-line,.pc-hollow,.pc-full){fill:color-mix(in srgb,var(--pc-e) 15%,var(--pc-paper))}
+.pc-svg path.pc-thing.pc-lit.pc-full{fill:var(--pc-e)}
+@media (forced-colors: active){.pc-svg path.pc-thing{fill:Canvas;stroke:CanvasText}.pc-svg path.pc-thing.pc-line,.pc-svg path.pc-thing.pc-hollow{fill:none}.pc-svg path.pc-thing.pc-lit{stroke:Highlight}}
 .pc-svg path.pc-off{display:none}
 .pc-svg path.pc-dash{stroke-dasharray:4 5}
 /* breathing, flow and attention are drawn by the life layer (motion.mjs LIFE), never by CSS animation */

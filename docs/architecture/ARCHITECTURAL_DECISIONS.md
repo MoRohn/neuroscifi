@@ -11234,3 +11234,42 @@ wrong arrangement, so the panel names relations and never claims understanding.
 ## Rollback
 
 `new Living(engine, { without: ['meaning'] })` in `presence.mjs` gives the earlier body; the route can stay unused.
+
+# ADR-153 The entity makes things and holds them. R
+
+Date: 2026-12-16. Extends ADR-148 (the living body) and ADR-152 (its form follows the conversation). The design is
+[EXPRESSIVE_FORM.md](../presence/EXPRESSIVE_FORM.md).
+
+## Context
+
+The body arranged itself by the relations between ideas, but every outline stayed a rounded lump. Seen as a black
+silhouette, searching, reading, planning and checking were named right in 0 to 33 % of cases. Nothing on the screen said which idea was
+meant, or what was being done.
+
+## Decision
+
+1. **The whole body takes figures from a continuous grammar** (one line of matter, 16 measures), not from a list.
+2. **Ideas become things.** The local model writes two to five soft shapes in a closed grammar, once for an idea of a talk.
+   Server and page check it, and only numbers computed from it are drawn.
+3. **One small stage.** At most two ideas, one tool and three pieces, with weight, contact, identity and limbs drawn out of
+   the same matter. It runs in the body's own steps; there is no second animation engine.
+4. **A readable chooser.** At most seven candidates, a plain sum of weights, the simplest that says the most. Stillness is a
+   candidate. Real work goes before what is being talked about.
+5. **One colour on one part.** Seven roles; "verified" only after a finished task.
+6. **No faces**, in things either.
+
+## Consequences
+
+Four more modules in every page and one more question to the local model for an idea (0.9 s, behind every answer). Computing a
+frame takes about twice the time (1.8 ms instead of 0.9 ms for half the frames in a browser). The picture has 20 more paths, created once. A drawing can be poor or stand for the wrong sense.
+
+## Alternatives rejected
+
+- **A table from words to pictures, or an icon set**: it ends where the table ends and looks like something else.
+- **Free SVG from the model**: it cannot be bounded or checked, and does not share the body's matter.
+- **The drawing inside the reply about relations**: measured; the two ideas ran into one drawing.
+- **The model choosing the whole scene**: slow, and what is shown about work must follow from the work.
+
+## Rollback
+
+`new Living(engine, { without: ['stage'] })` in `presence.mjs` gives the body of ADR-152; the request can stay unused.

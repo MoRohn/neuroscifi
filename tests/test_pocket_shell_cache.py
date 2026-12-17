@@ -44,6 +44,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-64", "0448a62ea0353949f7cf9d1540cb9003a57928aebc6465099030c12262e011a7"),   # RELATIONAL (talk-card.mjs, a conversation reply in the bubble; ADR-150)
     ("neuroscifi-pocket-shell-65", "742e46170b45fccb5bbd705d6586963810c7c49ebb26bd544005fa1c574ea924"),   # the conflict cautions in one sentence (ADR-151)
     ("neuroscifi-pocket-shell-66", "7ca07c1dec6edec8496ec842e4063746d7150313a6fad2f9c4c49e17bdfe6a65"),   # the form follows the conversation: five modules more (ADR-152)
+    ("neuroscifi-pocket-shell-67", "65833d089a4256ac5a5bce1aabb3997e3e004b8d79e62c8eeb3933d9a26a2dc8"),   # the entity makes things and holds them: four modules more (ADR-153)
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
@@ -83,7 +84,7 @@ def test_the_history_is_ordered_and_its_digests_distinct():
 
 def test_every_shell_path_is_a_file_of_the_product():
     _, paths = cache_and_shell(SW.read_text())
-    assert len(paths) == len(set(paths)) == 66, paths
+    assert len(paths) == len(set(paths)) == 70, paths
     assert [p for p in paths if not source(p).is_file()] == []
     assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
 

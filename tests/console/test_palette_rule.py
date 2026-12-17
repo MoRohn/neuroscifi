@@ -1,7 +1,8 @@
 """The owner's colour rule, enforced (OMNIMIND lane U, ADR-079; the outputs audit found no test for it): the console and
 what NeuroSciFi makes are grayscale; a hue appears only on warning and danger, on the Presence entity's own flairs and
 in the header emblem's own colours (the --em-* tokens, defined only in the marked emblem block of presence/web/theme.css:
-ADR-099), and green nowhere but the entity's mint flair. Every colour literal in every stylesheet, script and page of
+ADR-099), and green nowhere but the entity's mint flair and its "verified" emphasis (ADR-153: the --pc-e-* tokens, defined
+only in presence/web/theme.css and painted only on the things the entity makes). Every colour literal in every stylesheet, script and page of
 the console, presence, voice, Pocket and artifacts web folders (a glob, so a new file is scanned without editing this
 test; package 3A) and in the made pictures' palette is checked against that, declaration by declaration."""
 import colorsys
@@ -38,6 +39,10 @@ GRAY = 16                        # the largest spread of R, G and B a gray may h
 # where a hue is allowed: the warning and danger tokens (and their fallbacks), the entity's five flair tones, and the
 # header emblem's own tokens, but only inside its marked block of theme.css (ADR-099: a name rule alone cannot say where)
 HUE_NAMES = re.compile(r"^--(warn|danger|rust)(-[a-z]+)?$|^--pc-(purple|blue|mint|yellow|pink)$")
+# one part of one thing the entity holds may carry one of seven emphasis colours (docs/presence/EXPRESSIVE_FORM.md)
+EMPHASIS = re.compile(r"^--pc-e-(attend|inform|explore|insight|verified|unsure|trouble)$")
+EMPHASIS_USE = re.compile(r"var\(\s*--pc-e\b")
+EMPHASIS_HOME = re.compile(r"^(\.pc-e-[a-z]+|\.pc-svg path\.pc-thing\.pc-lit\S*)$")
 EMBLEM_NAMES = re.compile(r"^--em-")
 EMBLEM_HOME = "presence/web/theme.css"
 EMBLEM_BLOCK = re.compile(r"/\* nsf-emblem:begin.*?/\* nsf-emblem:end \*/", re.S)
@@ -91,8 +96,11 @@ def problems_css(css: str, where: str) -> list[str]:
 def _problems(css: str, where: str, emblem: bool) -> list[str]:
     out = []
     for selector, name, value in declarations(css):
+        ours = where == EMBLEM_HOME and EMPHASIS.match(name)
+        if EMPHASIS_USE.search(value) and not (where == EMBLEM_HOME and EMPHASIS_HOME.match(selector)):
+            out.append(f"{where}: an emphasis colour of the entity on something else: {selector} {{{name}}}")
         for start, rgb in colours(value):
-            if max(rgb) - min(rgb) <= GRAY:
+            if max(rgb) - min(rgb) <= GRAY or ours:
                 continue
             if is_green(rgb) and not FLAIRS.match(name):
                 out.append(f"{where}: green {rgb} in {selector} {{{name}}}")
@@ -189,3 +197,13 @@ def test_the_emblem_hue_is_allowed_only_in_its_marked_block_of_theme_css():
     assert problems_css(block.replace("#0B7A8B", "#2e8b57"), EMBLEM_HOME)            # green, even in the block
     real = (SRC / EMBLEM_HOME).read_text(encoding="utf-8")
     assert len(EMBLEM_BLOCK.findall(real)) == 1 and "--em-stop-0" in EMBLEM_BLOCK.search(real).group(0)
+
+
+def test_the_emphasis_colours_belong_to_the_entitys_things_only():
+    """ADR-153: the seven tokens have one home, and nothing but what the entity holds is painted with them."""
+    token, lit = ":root{--pc-e-verified:#009E7E}", ".pc-svg path.pc-thing.pc-lit{stroke:var(--pc-e)}"
+    assert not problems_css(token + lit + ".pc-e-verified{--pc-e:var(--pc-e-verified)}", EMBLEM_HOME)
+    assert problems_css(token, "console/web/console.css") and problems_css(lit, "console/web/console.css")
+    for bad in (".btn{color:var(--pc-e-verified)}", ".pc-svg path{stroke:var(--pc-e)}", ".pc-word,.x{color:var(--pc-e)}"):
+        assert problems_css(bad, EMBLEM_HOME), bad
+    assert problems_css(":root{--pc-e-party:#009E7E}", EMBLEM_HOME)

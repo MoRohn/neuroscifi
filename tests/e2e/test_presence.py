@@ -407,7 +407,7 @@ def test_rapid_transitions_do_not_accumulate(idle_spark, new_page):
     assert s1["transitions"] - s0["transitions"] <= 300 * 8 / 220 + 4, "coalesced, not one scene per event"
     assert m1["JSEventListeners"] <= m0["JSEventListeners"], (m0["JSEventListeners"], m1["JSEventListeners"])
     assert m1["Nodes"] <= m0["Nodes"] + 5, (m0["Nodes"], m1["Nodes"])
-    assert page.locator(".nsf-presence path").count() == 14
+    assert page.locator(".nsf-presence .pc-figure path").count() == 14 and page.locator(".nsf-presence .pc-things path").count() == 20
     assert page.problems == []
 
 
@@ -428,7 +428,7 @@ def test_rapid_transitions_do_not_accumulate_in_any_engine(idle_spark, new_page)
     scenes = s1["transitions"] - s0["transitions"]
     assert scenes <= took / 220 + 4, ("coalesced, not one scene per event", scenes, took)
     assert e1 <= e0 + 5, (e0, e1)
-    assert page.locator(".nsf-presence path").count() == 14
+    assert page.locator(".nsf-presence .pc-figure path").count() == 14 and page.locator(".nsf-presence .pc-things path").count() == 20
     assert page.problems == []
 
 

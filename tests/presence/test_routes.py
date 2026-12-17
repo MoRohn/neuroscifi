@@ -451,6 +451,6 @@ def test_whatever_a_served_module_imports_is_served_too(console, tmp_path):
                 assert c.getresponse().status == 200, name
                 c.close()
                 todo += re.findall(r"(?:from|import)\s*\(?'\./([\w-]+\.mjs)'", (web / name).read_text())
-            assert {"living.mjs", "converse.mjs", "discourse.mjs", "shared.mjs"} <= seen
+            assert {"living.mjs", "converse.mjs", "discourse.mjs", "shared.mjs", "objects.mjs", "pose.mjs", "stage.mjs", "imagine.mjs"} <= seen
     finally:
         pocket.close()

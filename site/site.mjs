@@ -5,6 +5,7 @@ import { plan } from './app/planner.mjs';
 import { MotionEngine } from './app/motion.mjs';
 import { Renderer, Player, createSvg } from './app/renderer.mjs';
 import { Living } from './app/living.mjs';
+import { DRAWN } from './drawings.mjs';
 import { initTheme, setThemePref, themePref, THEME_PREFS } from './app/theme.mjs';
 import { startHero } from './hero-gl.mjs';
 
@@ -19,6 +20,9 @@ const DOING = { present: 'idle', resting: 'resting', listening: 'listening', thi
   exploration: 'searching', discovery: 'analyzing', execution: 'executing', experiment: 'verifying', construction: 'consolidating',
   growth: 'learning', asking: 'waiting', achievement: 'responding' };
 
+// In the product the local model draws an idea as a thing the entity can make; here those it drew for this page's sentences.
+const drawn = async ({ idea }) => (idea && Object.hasOwn(DRAWN, idea.toLowerCase()) ? { status: 'ok', line: DRAWN[idea.toLowerCase()] } : null);
+
 // One figure of the entity in `host`: the same pipeline as the console's (planner -> engine -> living
 // body -> renderer -> player). The figure always moves, as in the product (owner decision 2026-12-15): reduced motion
 // stills the page's other animations, not the figure.
@@ -26,10 +30,11 @@ function figure(host, { size = 'expanded', halo = false } = {}) {
   const svg = createSvg();
   const renderer = new Renderer(svg, { halo });
   const engine = new MotionEngine();
-  const player = new Player(engine, renderer), living = new Living(engine);
+  const player = new Player(engine, renderer), living = new Living(engine, { meaning: drawn, calm: () => reduceQuery.matches });
+  if (living.talk) living.talk.every = 0.2;
   player.living = living;
   host.replaceChildren(svg);
-  let concept = null;
+  let concept = null, turns = 0;
   const f = {
     host, engine, player, svg, living,
     get concept() { return concept; },
@@ -40,6 +45,7 @@ function figure(host, { size = 'expanded', halo = false } = {}) {
       const scene = plan({ ...INTENT, concept: next }, { size }), activity = DOING[next] ?? 'idle', work = !['idle', 'resting', 'waiting', 'listening'].includes(activity);
       engine.setScene(scene, { t: performance.now() / 1000, instant: first || instant });
       // work gets words to express (the line under the figure), as a question does in the product
+      if (work && label) { turns += 1; living.hear({ type: 'forget' }); living.hear({ type: 'said', turn: `s${turns}`, text: label, final: true }); }
       living.feel({ ...INTENT, concept: next, activity, intensity: work ? 0.5 : 0, taskId: work ? next : null, label: label ?? next }, { scene });
       living.events([]);
       if (!first) engine.pulse();   // the life layer's one ripple for a change of stage
@@ -229,8 +235,8 @@ if (talkHost) whenNear(talkHost, () => {
   function pause(on) { paused = on; pauseBtn.setAttribute('aria-pressed', String(on)); pauseBtn.textContent = on ? 'Play' : 'Pause'; schedule(on ? 0 : 400); }
   pauseBtn.addEventListener('click', () => pause(!paused));
   if (paused) pause(true);
-  // the product's own words for the shape (the panel's line Shape)
-  setInterval(() => { const now = inView && body.living.on ? body.living.account().shape : null; if (now && index >= 0 && shape.textContent !== now) shape.textContent = now; }, 500);
+  // the product's own words for what is shown (the panel's lines Shows and Shape)
+  setInterval(() => { const l = body.living, now = inView && l.on ? (l.stage?.busy && l.stage.d.verb !== 'rest' ? l.showing() : l.account().shape) : null; if (now && index >= 0 && shape.textContent !== now) shape.textContent = now; }, 500);
   new IntersectionObserver((es) => { inView = es[0].isIntersecting; schedule(index < 0 ? 400 : 6000); }, { threshold: 0.4 }).observe(talkHost);
   document.addEventListener('visibilitychange', () => schedule());
   if (paused) tell(0);      // the first line has its shape without motion's choice

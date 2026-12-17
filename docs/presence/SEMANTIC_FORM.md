@@ -7,6 +7,9 @@ and reflexes carry the matter. What is new only says where the matter would go.
 Nothing here feels or understands in a human sense, and nothing on the screen says so. The shape shows relations between
 the ideas in the words, read by rules and measured by models on your machine, and it can be wrong.
 
+Since the same day the entity also takes whole figures and makes things for the ideas; what it shows at a moment is
+chosen in [EXPRESSIVE_FORM.md](EXPRESSIVE_FORM.md). The arrangement on this page is one of its choices.
+
 ## What decided the form before
 
 | | Decided by | What was missing |

@@ -60,6 +60,17 @@ export function fieldAt(cells, n, x, y) {
   }
   return f;
 }
+// A limb (stage.mjs): matter drawn out along a line, [x, y, r] for each of its points. Its field is that of the nearest
+// place on the line, so it keeps its own thickness however its points lie, and runs into the body without a seam.
+export function limbAt(l, x, y) {
+  let best = 0;
+  for (let i = 0; i + 5 < l.length; i += 3) {
+    const ax = l[i], ay = l[i + 1], bx = l[i + 3] - ax, by = l[i + 4] - ay, m = bx * bx + by * by, t = m > 1e-9 ? clamp(((x - ax) * bx + (y - ay) * by) / m, 0, 1) : 0;
+    const r = lerp(l[i + 2], l[i + 5], t), R2 = r * r * REACH * REACH, dx = x - ax - t * bx, dy = y - ay - t * by, q = 1 - (dx * dx + dy * dy) / (R2 || 1e-9);
+    if (q > best) best = q;
+  }
+  return best * best * best;
+}
 // Field and gradient: out = [f, gx, gy].
 export function gradAt(cells, n, x, y, out) {
   let f = 0, gx = 0, gy = 0;
@@ -97,15 +108,17 @@ export class Contour {
     this.seen = new Int32Array(2 * NODES); this.next = new Int32Array(2 * NODES).fill(-1); this.order = new Int32Array(2 * NODES); this.turn = 0;
   }
 
-  loops(cells, n, { step = 2.4, level = ISO, mask = null, least = 10 } = {}) {
+  loops(cells, n, { step = 2.4, level = ISO, mask = null, least = 10, limbs = null } = {}) {
     if (!n) return [];
     const b = bounds(cells, n);
+    if (limbs) for (const l of limbs) for (let i = 0; i < l.length; i += 3) { const r = l[i + 2] * 1.7; b[0] = Math.min(b[0], l[i] - r); b[1] = Math.min(b[1], l[i + 1] - r); b[2] = Math.max(b[2], l[i] + r); b[3] = Math.max(b[3], l[i + 1] + r); }
     if (!b.every(Number.isFinite)) return [];
     const h = Math.max(step, (b[2] - b[0]) / (MAX_SIDE - 3), (b[3] - b[1]) / (MAX_SIDE - 3));
     // the grid stays put in space, so a moving body is sampled by a still ruler and its edge does not shimmer
     const ox = Math.floor(b[0] / h) * h - h, oy = Math.floor(b[1] / h) * h - h;
     const w = Math.min(MAX_SIDE, Math.ceil((b[2] - ox) / h) + 1), H = Math.min(MAX_SIDE, Math.ceil((b[3] - oy) / h) + 1), W = w + 1, g = this.grid;
-    const at = mask ? (x, y) => fieldAt(cells, n, x, y) * mask(x, y) : (x, y) => fieldAt(cells, n, x, y);
+    const whole = limbs?.length ? (x, y) => limbs.reduce((f, l) => f + limbAt(l, x, y), fieldAt(cells, n, x, y)) : (x, y) => fieldAt(cells, n, x, y);
+    const at = mask ? (x, y) => whole(x, y) * mask(x, y) : whole;
     // every cell adds itself to the nodes it reaches, and only to those
     g.fill(0, 0, W * (H + 1));
     for (let c = 0; c < n; c++) {
@@ -115,6 +128,11 @@ export class Contour {
         const dy = oy + j * h - cy, dy2 = dy * dy;
         for (let i = i0; i <= i1; i++) { const dx = ox + i * h - cx, d2 = dx * dx + dy2; if (d2 < R2) { const q = 1 - d2 / R2; g[j * W + i] += q * q * q; } }
       }
+    }
+    if (limbs) for (const l of limbs) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < l.length; i += 3) { const r = l[i + 2] * REACH; x0 = Math.min(x0, l[i] - r); y0 = Math.min(y0, l[i + 1] - r); x1 = Math.max(x1, l[i] + r); y1 = Math.max(y1, l[i + 1] + r); }
+      for (let j = Math.max(1, Math.floor((y0 - oy) / h)); j <= Math.min(H - 1, Math.ceil((y1 - oy) / h)); j++) for (let i = Math.max(1, Math.floor((x0 - ox) / h)); i <= Math.min(w - 1, Math.ceil((x1 - ox) / h)); i++) g[j * W + i] += limbAt(l, ox + i * h, oy + j * h);
     }
     for (let j = 0; j <= H; j++) for (let i = 0; i <= w; i++) {
       const k = j * W + i;

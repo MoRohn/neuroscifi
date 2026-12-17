@@ -61,7 +61,8 @@ finished geometry (`validator.faceErrors`). The orbiting background dot rests at
 
 The interface around the entity is grayscale (owner direction, 2026-11-23); the entity keeps its minor
 multicoloured flairs (sparks, rays, small props) in the five accents above, so it is the one touch of colour on the
-surface. In dark mode the accents are slightly lighter (contrast-adjusted), with no neon. The halo, the entity's
+surface. Since 2026-12-16 one part of one thing it holds may also carry one of seven emphasis colours (`--pc-e-*`,
+[EXPRESSIVE_FORM.md](EXPRESSIVE_FORM.md)); nothing else in the interface may use them. In dark mode the accents are slightly lighter (contrast-adjusted), with no neon. The halo, the entity's
 light on an interaction stage (MOTION_ENGINE.md, Life layer), stays neutral. Ink and secondary carry meaning and pass
 contrast (ink ≥ 4.5:1, secondary ≥ 3:1 in both themes; `validator.paletteContrastErrors()` is checked in
 `client_check.mjs`). Accents are decorative and sparse: at most three accent colours per scene, and never the only

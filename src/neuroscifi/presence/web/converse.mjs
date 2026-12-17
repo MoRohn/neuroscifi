@@ -5,26 +5,33 @@
 // about (once per text, in small batches) and, when a reply is there, how its ideas stand to each other; nothing waits
 // for either for longer than PACE.late, and without them the words alone decide.
 import { clamp, smooth } from './morphology.mjs';
-import { read, settledPart } from './discourse.mjs';
+import { keyOf, read, settledPart } from './discourse.mjs';
 import { Context } from './context.mjs';
 import { Form } from './form.mjs';
 import { AXES } from './expression.mjs';
 
-export const PACE = Object.freeze({ late: 1, you: 0.8, spoken: 2.7, shown: 4.4, least: 0.9, most: 4.2, whole: 40, quiet: 1.4, aim: 0.25 });   // s; words a second for a spoken and a shown reply
+// The verb a request opens with ("Find the latest …", "Write a letter") is what is to be done, not a thing that is talked about.
+const ORDER = /(?:^|[.!?…]\s+)(?:please\s+)?([\p{L}]{3,})\s+(?:the|a|an|my|our|your|his|her|their|this|that|these|those|me|us|it|them|all|some|what|how|why|whether|more)\b/giu;
+const NAMED = /(?<=(?<![\p{L}\p{N}])(?:the|an?|my|our|your|his|her|their|its|this|that|these|those|every|each|no|is|are|of|in|on|for|with|about|from|by|and|between)\s)([\p{L}\p{N}’'-]{2,})/giu;
+const ASKS = new Set(['what', 'where', 'when', 'does', 'have', 'will', 'would', 'could', 'should', 'there', 'and', 'but', 'for', 'with', 'was', 'were', 'are', 'can', 'did', 'how', 'why', 'who']);
+// One space where there were many: the rules above look back over it.
+const flat = (t) => t.slice(0, 4000).replace(/[^\S\n]+/g, ' ').replace(/\s*\n\s*/g, '\n');
+const keysOf = (re, text) => new Set([...text.matchAll(re)].map((m) => m[1].toLowerCase()).filter((w) => !ASKS.has(w)).map(keyOf));
+export const PACE = Object.freeze({ late: 1, you: 0.8, spoken: 2.7, shown: 4.4, least: 0.9, most: 4.2, whole: 40, quiet: 1.4, aim: 0.25, settle: 1.2, draw: 2.3 });   // s; settle: a question is drawn after its answer has begun; draw: between two drawings; words a second for a spoken and a shown reply
 export const LIMIT = Object.freeze({ clauses: 24, queue: 48, batch: 12, bytes: 900, chars: 240, text: 600, ideas: 8 });
 const bytes = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
 const words = (t) => t.split(/\s+/).length;
 
 export class Converse {
   // ask({ texts } | { text, ideas }) -> promise of the server's reply, or null; may(): whether anybody sees the figure
-  constructor({ name = 'neuro', ask = null, may = () => true, clock = Date.now } = {}) {
-    Object.assign(this, { name, ask, may, clock });
+  constructor({ name = 'neuro', ask = null, may = () => true, clock = Date.now, learn = null } = {}) {
+    Object.assign(this, { name, ask, may, clock, learn, every: PACE.draw });      // every: s from one drawing asked for to the next (the server's own pace; a page with drawings at hand needs none)
     this.ctx = new Context(); this.form = new Form(name); this.clear();
   }
   // Everything said is forgotten here; the form lets go at its own pace.
   clear() {
     this.ctx.clear(); this.form.clear(); this.queue = []; this.before = null; this.loose = null; this.reply = null; this.said = '';
-    this.found = null; this.sent = null; this.lag = 0; this.t = 0; this.next = 0; this.aimed = 0; this.ticket = (this.ticket ?? 0) + 1; this.active = -99; this.taken = 0; this.shape = null;
+    this.found = null; this.sent = null; this.lag = 0; this.t = 0; this.next = 0; this.aimed = 0; this.ticket = (this.ticket ?? 0) + 1; this.active = -99; this.taken = 0; this.shape = null; this.by = null; this.hold = null; this.wish = null; this.deeds = new Set(); this.tried = new Set(); this.epoch = (this.epoch ?? 0) + 1;
   }
   get recent() { return this.t - this.active < 7; }      // something was said a moment ago
 
@@ -46,7 +53,7 @@ export class Converse {
     this.loose = { id, text, sure };
     if (!text.trim()) { this.before = this.loose = null; return; }
     for (const c of read(text).slice(-6)) this.ctx.take(c, { who: 'you', sure });
-    this.active = this.t;
+    this.active = this.t; this.by = 'you';
   }
   // The context as it is without the words still being written: as old by now as it would be had nobody written.
   base() { this.ctx.restore(this.before); if (this.lag > 0) { this.ctx.tick(this.lag); this.before = this.ctx.save(); } this.lag = 0; }
@@ -62,6 +69,8 @@ export class Converse {
     this.ticket++; this.found = null; this.sent = { turn, saved: this.ctx.save(), lag: 0 };      // what the model still says of the turn before is too late
     this.queue = []; this.next = this.t; this.reply = null; this.said = text;
     this.enqueue(read(text), 'you', turn, (c) => clamp(words(c.text) / 9, 0.45, PACE.you));
+    const said = flat(text); this.deeds = keysOf(ORDER, said);
+    this.wish = { text: said, at: this.t + PACE.settle, left: 1, until: this.t + 20 };
   }
   answered({ turn, text, from, voice }) {
     this.sent = null;
@@ -69,6 +78,7 @@ export class Converse {
     const rate = voice ? PACE.spoken : PACE.shown;
     this.enqueue(list, 'neuro', turn, (c) => clamp(words(c.text) / rate, PACE.least, PACE.most));
     this.reply = { turn, text, at: this.t + PACE.quiet };
+    this.wish = { text: `${flat(text)}\n${flat(this.said)}`, at: this.t + PACE.quiet, left: 2, until: this.t + 40 };
   }
   enqueue(list, who, turn, lasts) {
     // a long text: its opening, its end and the clauses that put ideas to each other say what it is about
@@ -101,6 +111,22 @@ export class Converse {
     if (reply?.status === 'ok' && this.ticket === ticket) this.found = { links: reply.links, turn: r.turn };
   }
 
+  // The ideas it talks about as things (drawing.py): the ends of the strongest link first, then what is most present. One at a time, each
+  // once in a talk, in the sense of the sentence it was said in. Until one is drawn the stage shows what was measured.
+  async draw() {
+    const w = this.wish, epoch = this.epoch; for (const k of this.tried) if (!this.ctx.ideas.has(k)) this.tried.delete(k);      // talked about again later, perhaps in another sense, it is drawn again
+    if (!this.ask || !this.learn || !this.may()) return;
+    const named = (w.named ??= keysOf(NAMED, w.text)), keys = [...new Set([...[...this.ctx.links].sort((a, b) => b.s - a.s).slice(0, 2).flatMap((l) => [l.a, l.b]), ...[...this.ctx.present].filter((i) => named.has(i.key)).sort((a, b) => b.w - a.w).map((i) => i.key)])].filter((k) => !this.tried.has(k) && !this.deeds.has(k));
+    let idea = null, key = null, text = null;
+    for (const k of keys) { for (const s of w.text.split(/(?<=[.!?…])\s+|\n/)) { const word = (s.match(/[\p{L}\p{N}][\p{L}\p{N}’'-]{1,39}/gu) ?? []).find((x) => keyOf(x.toLowerCase()) === k); if (word) { idea = word; key = k; const i = s.indexOf(word); text = s.slice(Math.max(0, i - 120), i + 180).trim(); break; } } if (idea) break; }
+    if (!idea) { w.at = this.t + 0.6; return; }
+    this.tried.add(key); if (this.tried.size > 64) this.tried.delete(this.tried.values().next().value);
+    const asked = this.t; w.at = Infinity; const reply = await Promise.resolve().then(() => this.ask({ text, idea })).catch(() => null);
+    if (this.epoch !== epoch) return;
+    if (reply?.status === 'ok') { this.learn([{ idea: key, line: reply.line }], this.wish === w); w.left--; } else { w.left -= 0.5; if (['busy', 'unavailable'].includes(reply?.status) && w.left >= 0.5) this.tried.delete(key); }       // (a phone is not told that the model was busy)
+    w.at = Math.max(this.t, asked + this.every);
+  }
+
   // dt: seconds since the last frame. `nerve`: what the server measured about the work (disagreement between sources).
   tick(dt, nerve = null, { mute = false } = {}) {
     this.t += dt;
@@ -112,9 +138,10 @@ export class Converse {
     while (this.queue.length && this.queue[0].at <= this.t && (this.queue[0].reading !== undefined || this.t > this.queue[0].at + PACE.late)) {
       const q = this.queue.shift(); this.commit(() => { this.ctx.take(q.c, { who: q.who, reading: q.reading ?? null });
         if (q.end && q.who === 'neuro' && !this.queue.length) this.ctx.settle(0.45); });      // it has been said
-      this.active = this.t; this.taken++;
+      this.active = this.t; this.taken++; this.by = q.who;
     }
     if (this.reply && this.t > this.reply.at) this.relate();
+    if (this.wish && (this.wish.left <= 0 || this.t > this.wish.until)) this.wish = null; else if (this.wish && this.t > this.wish.at) this.draw();
     if (this.found && !this.queue.length) { const { links } = this.found; this.commit(() => this.ctx.learn(links)); this.found = null; this.active = this.t; }
     this.ctx.tick(dt);
     this.form.mute = mute;

@@ -68,9 +68,11 @@ export class Presence {
     this.player = new Player(this.engine, this.renderer);
     // the living body (living.mjs, MORPHOGENESIS.md): what the main figure always shows
     let store = null;
+    this.quietly = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;   // the body goes on (ADR-148); things fade in where they stand and limbs stay in
     try { store = sessionStorage; } catch { /* storage is off: the body starts fresh on every page */ }
     this.living = new Living(this.engine, { name: current() ?? 'neuro', store, ask: channel?.requestExpression ? (...a) => channel.requestExpression(...a) : null,
       meaning: channel?.requestMeaning ? (body) => channel.requestMeaning(body) : null,
+      calm: () => this.quietly?.matches === true,
       may: () => this.player.active });   // nothing is asked for a figure nobody sees moving
     this.living.deliberate = true;   // the local model always composes how it moves for a question (no setting)
     this.player.living = this.living;
@@ -451,7 +453,7 @@ export class Presence {
       ['Progress', i.step ? `stage ${i.step.index} of ${i.step.of} (no percentage is known)` : 'not measured'],
       ['Intensity', i.intensity >= 0.6 ? 'high' : i.intensity >= 0.25 ? 'moderate' : 'low'],
       ['Conditions', i.condition.length ? i.condition.join(', ').replaceAll('_', ' ') : 'healthy'],
-      ...(!this.living.on ? [['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]] : (({ shape, expression, moves }) => [['Shape', shape], ['Expression', expression], ['Moved by', moves]])(this.living.account())),
+      ...(!this.living.on ? [['Composition', `${this.scene?.concept ?? '—'} (tier ${this.scene?.tier ?? '—'})`]] : (({ shape, expression, moves }) => [['Shape', shape], ['Expression', expression], ['Moved by', moves], ['Shows', this.living.showing()]])(this.living.account())),
       // the motion list: the last gesture by what it does, and the event that caused it (behavior.mjs, events.mjs)
       ['Last gesture', this.played.length
         ? PLAIN[this.played.at(-1).event] ?? 'none yet' : 'none yet']];
@@ -464,7 +466,7 @@ export class Presence {
     return { transitions: this.transitions, concept: this.scene?.concept, tier: this.scene?.tier, activity: this.intent?.activity,
       level: this.engine.level, reduced: this.engine.reduced, energy: this.engine.energy, maxSpeed: this.engine.maxSpeed,
       requests: this.channel?.requests ?? 0, connection: this.local.connection, ...this.player.stats,
-      intervals: undefined, scriptMs: undefined, paths: this.svg.querySelectorAll('path').length };
+      intervals: undefined, scriptMs: undefined, paths: this.svg.querySelectorAll('.pc-figure path').length, things: this.svg.querySelectorAll('.pc-things path').length };
   }
 
   destroy() {

@@ -23,7 +23,7 @@ acts only where you allow it, and shows you what it is really doing.
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-dark.png">
-  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. The Presence entity is large on each, in three different states. On the console it has taken the form of a conversation, and the bubble under it holds the remark My garden and my work pull against each other this spring., your Neuro agent's reply and the words Conversation; nothing was looked up. On the tablet it is reading sources for the question When does the Northgate library open on Sundays?, with the progress in the bubble. On the phone it is calm again, over the question Which Python versions does the latest NumPy support? and the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13.">
+  <img src="docs/assets/screenshots/hero-light.png" width="100%" alt="NeuroSciFi on a desktop console, a tablet and a phone, each header showing only the brain emblem and the menu button, and each screen ending in the same ask box: the field Ask anything…, a microphone icon and a Send arrow. The Presence entity is large on each, in three different states. On the console it holds up two small things made for the ideas of a conversation, and the bubble under it holds the remark My garden and my work pull against each other this spring., your Neuro agent's reply and the words Conversation; nothing was looked up. On the tablet it holds a page and reads sources for the question When does the Northgate library open on Sundays?, with the progress in the bubble. On the phone it is calm again, over the question Which Python versions does the latest NumPy support? and the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13.">
 </picture>
 <br><sub>Your Neuro agent in three states: in conversation on the console, reading sources on a tablet, done on a phone. Under the entity, one bubble holds what you said and the reply. Example content.</sub>
 </div>
@@ -39,7 +39,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 - **It acts only where you allow it.** The artificial nervous system acts in places you grant (a folder, a site, a service, an Android app), up to a level of risk you set, and calls a task *checked* only when the result has been read back through an independent channel.
 - **You can just talk.** Say something about your day, an idea or a piece of work, and it answers in conversation; ask about the world, and it researches with sources. It learns how you like to be talked to, not to agree with you. [Talking with it](docs/guide/CONVERSATION.md)
 - **No knowledge, skill or change to itself without your yes.** They are proposed; you adopt them. The one thing it picks up by itself is how you like to be talked to: *How we talk* shows what and why, and you can refuse it, switch it off or start over. Experimental learning, which would change how it decides, is off by default.
-- **It shows you what it is doing.** The Presence entity, its figure on every screen, moves only for what your Neuro agent is really doing, never an invented mood, and takes its shape from what the two of you are talking about.
+- **It shows you what it is doing.** The Presence entity, its figure on every screen, moves only for what your Neuro agent is really doing, never an invented mood. What the two of you talk about becomes small things it makes out of itself, holds up and sets beside each other.
 
 ## See it
 
@@ -48,16 +48,16 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td width="50%" valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-alive-dark.webp">
-  <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through fourteen states, each named under it: present, listening, thinking, searching, reading sources, found something, ideas, asking you, acting, checking, exploring, answering, finished and resting">
+  <img src="docs/assets/screenshots/entity-alive-light.webp" width="360" alt="The Presence entity, one soft body that keeps changing its form, through fourteen states, each named under it: present, listening, thinking, searching with a lens among loose pieces, reading sources from a page it holds, found something, ideas, asking you with a question mark, acting on a thing in its grip, checking, exploring, answering, finished with a tick, and resting">
 </picture>
-<br><b>It moves with what it does.</b> One body that flows, parts and gathers with your Neuro agent's work, here through fourteen states. <a href="docs/presence/MORPHOGENESIS.md">The living body</a>
+<br><b>It shows what it is doing.</b> One body, here through fourteen states: a lens while it searches, a page while it reads, a tick when the work is done. <a href="docs/presence/MORPHOGENESIS.md">The living body</a>
 </td>
 <td width="50%" valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entity-talk-dark.webp">
-  <img src="docs/assets/screenshots/entity-talk-light.webp" width="360" alt="The Presence entity while a short conversation is told to it, each line under the figure: two separate parts at Theory and experiment pull against each other, one part resting on the other at They are opposed, and yet theory needs experiment, one body at So theory and experiment belong together, a body opened around a part inside it at the seed sits inside the fruit, one part above another at the conductor leads the orchestra, and two parts far apart at the moon has nothing to do with the price">
+  <img src="docs/assets/screenshots/entity-talk-light.webp" width="360" alt="The Presence entity while a short conversation is told to it, each line under the figure: two small things held apart at Theory and experiment pull against each other, one resting on the other at They are opposed, and yet theory needs experiment, both held together at So theory and experiment belong together, a seed inside a fruit at the seed sits inside the fruit, one above the other at the conductor leads the orchestra, and at last a new subject, the moon and the price">
 </picture>
-<br><b>Its shape follows what you talk about.</b> Ideas become parts of the body; opposed, joined, resting on or inside each other, they lie differently. <a href="docs/presence/SEMANTIC_FORM.md">How it works</a>
+<br><b>It shows what you talk about.</b> Ideas become small things made of its own body; opposed, joined, resting on or inside each other, they stand differently. <a href="docs/presence/EXPRESSIVE_FORM.md">How it works</a>
 </td>
 </tr>
 </table>
@@ -67,7 +67,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-talk-dark.webp">
-  <img src="docs/assets/screenshots/console-talk-light.webp" width="100%" alt="The console after the remark My garden and my work pull against each other this spring.: the Presence entity large in the middle, its body shaped by what was said, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+  <img src="docs/assets/screenshots/console-talk-light.webp" width="100%" alt="The console after the remark My garden and my work pull against each other this spring.: the Presence entity large in the middle, holding up two small things it made for the ideas in the remark, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
 </picture>
 <br><sub><b>Conversation.</b> A remark gets a reply, not a web search, and the reply says that nothing was looked up. Example reply. <a href="docs/guide/CONVERSATION.md">Talking with your Neuro agent</a>.</sub>
 </p>
@@ -77,14 +77,14 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/console-research-dark.png">
-  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, its body in motion, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the bubble, folded to one row: Completed with that question, a small icon and Open">
+  <img src="docs/assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, holding a page and reading it, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the bubble, folded to one row: Completed with that question, a small icon and Open">
 </picture>
 <br><b>Research.</b> The answer with its citations and each claim's verification state, how far to trust it, and the entity beside the work.
 </td>
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/voice-dark.png">
-  <img src="docs/assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, its body in motion, with the word Listening; under it the bubble with the words being spoken, Does memory depend on sleep, or does sleep depend on, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
+  <img src="docs/assets/screenshots/voice-light.png" alt="The console's Presence page in voice mode: at the top right the chip Microphone on; the Presence entity large in the middle, holding one round thing on top of another, with the word Listening; under it the bubble with the words being spoken, Does memory depend on sleep, or does sleep depend on, in grey italics because they are not final yet; at the bottom the ask box, its microphone icon drawn as live">
 </picture>
 <br><b>Voice.</b> Your words appear in the bubble as you speak, grey until they are final. The same research path answers, and every reply says how it was made.
 </td>
@@ -93,7 +93,7 @@ It is not a chat window over a model. Thinking, acting, sensing and learning are
 <td valign="top" align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/pocket-phone-dark.png">
-  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, its body in motion, with the words Present and ready, and under it the bubble with the question Which Python versions does the latest NumPy support?, the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13 and a small icon to unfold it; at the bottom the ask box (the field Ask anything…, a microphone icon and Send)">
+  <img src="docs/assets/screenshots/pocket-phone-light.png" width="300" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, a soft body by itself, with the words Present and ready, and under it the bubble with the question Which Python versions does the latest NumPy support?, the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13 and a small icon to unfold it; at the bottom the ask box (the field Ask anything…, a microphone icon and Send)">
 </picture>
 <br><b>Pocket on a phone.</b> The answer in the bubble under the entity, the same ask box in thumb reach.
 </td>

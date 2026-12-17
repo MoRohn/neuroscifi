@@ -10,7 +10,7 @@ for 30 s after it sends a question), and not at all while hidden. Family scope: 
 POST /api/presence/expression (both apps): how the entity may express one task (expression.py). Pocket may ask only
 about its family's own tasks; any other task gets the reply of a task that does not exist.
 POST /api/presence/meaning (both apps): what clauses on the screen are about, and how their ideas stand to each other
-(meaning.py, expression.relate), for the entity's shape. Pocket's body may take 1 KiB, as a question's.
+(meaning.py, expression.relate), for the entity's shape, and one of them as a thing it can make (drawing.py). Pocket's body may take 1 KiB, as a question's.
 Each state carries `seq` (aggregator._seq): the clients drop a reading numbered at or below the last one applied.
 """
 from __future__ import annotations
@@ -106,17 +106,20 @@ def console_expression(c, b):
 
 def _meaning_request(b):
     """(what is wrong, the call to make) for a request about the words on the screen: {"texts": [...]}, what each clause is
-    about, or {"text": "...", "ideas": [...]}, how the ideas of one exchange stand to each other."""
-    from . import expression, meaning
+    about, {"text": "...", "ideas": [...]}, how the ideas of one exchange stand to each other, or {"text": "...", "idea": "..."},
+    one of them as a thing the entity can make."""
+    from . import drawing, expression, meaning
     if set(b) == {"texts"}:
         return meaning.wrong(b["texts"]), lambda db, path, who: meaning.readings(db, path, b["texts"])
     if set(b) == {"text", "ideas"}:
         return expression.wrong_exchange(b["text"], b["ideas"]), lambda db, path, who: expression.relate(db, path, b["text"], b["ideas"], who=who)
-    return 'body must be {"texts": [...]} or {"text": "...", "ideas": [...]}', None
+    if set(b) == {"text", "idea"}:
+        return drawing.wrong(b["text"], b["idea"]), lambda db, path, who: drawing.draw(db, path, b["text"], b["idea"], who=who)
+    return 'body must be {"texts": [...]}, {"text": "...", "ideas": [...]} or {"text": "...", "idea": "..."}', None
 
 
 def console_meaning(c, b):
-    """POST /api/presence/meaning: the meaning of clauses already on the owner's screen (meaning.py, expression.relate),
+    """POST /api/presence/meaning: the meaning of clauses already on the owner's screen (meaning.py, expression.relate, drawing.draw),
     for the entity's shape. Nothing of them is kept."""
     from ..instance.errors import ValidationError
     wrong, call = _meaning_request(b)

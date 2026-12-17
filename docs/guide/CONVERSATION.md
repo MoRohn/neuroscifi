@@ -17,12 +17,12 @@ works as it did before.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-talk-dark.webp">
-  <img src="../assets/screenshots/console-talk-light.webp" alt="The console after the remark My garden and my work pull against each other this spring.: the Presence entity large in the middle, its body shaped by what was said, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
+  <img src="../assets/screenshots/console-talk-light.webp" alt="The console after the remark My garden and my work pull against each other this spring.: the Presence entity large in the middle, holding up two small things it made for the ideas in the remark, and above the Ask anything field one bubble with the remark and the reply in a few sentences, marked Conversation; nothing was looked up, with the buttons Look it up and Forget this">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/pocket-talk-dark.webp">
-  <img src="../assets/screenshots/pocket-talk-light.webp" width="300" alt="A remark on a phone, We put the seed inside an old teacup.: the Presence entity, and above the Ask anything field the reply with Look it up and Forget this under it">
+  <img src="../assets/screenshots/pocket-talk-light.webp" width="300" alt="A remark on a phone, We put the seed inside an old teacup.: the Presence entity beside a cup with a seed in it, which it made from the remark, and above the Ask anything field the reply with Look it up and Forget this under it">
 </picture>
 
 Two buttons stand under each reply. **Look it up** sends the same words to research. **Forget this** removes the exchange, from the screen too.

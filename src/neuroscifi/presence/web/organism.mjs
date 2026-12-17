@@ -50,6 +50,12 @@ export class Organism {
     this.past = [];           // operator weights of the last expressions (signature), for composing the next
     this.inner = 0; this.speed = 0; this.lively = false;
     this.cells = new Float64Array(CELLS * 3 + 3); this.contour = new Contour();
+    this.figure = null;       // the figure the whole body takes (pose.mjs), or null
+    this.stage = null;        // what it does something with (stage.mjs), in the same steps of time, or null
+    this.limbs = null;        // matter drawn out toward what it holds (stage.mjs): lines of [x, y, r], or null
+    this.room = null;         // { x, y, k }: where its own middle goes and how small it keeps itself beside what it holds
+    this.beside = null;       // the things that stand beside it, [x, y, radius] each: it gives them room
+    this.regard = null;       // { x, y, s }: what it looks at, in the figure's units
     this.form = null;         // how the matter is shared among what is being talked about (form.mjs), or null
     this.avoid = null;        // a sign's place: [x, y, how much room it needs]
     this.home = own() * 40; this.orbit = 3;
@@ -83,6 +89,7 @@ export class Organism {
   tick(nerve, reflex) {
     const dt = STEP, n = nerve.now, env = reflex?.env ?? null, calm = clamp((env?.calm ?? 1) * clamp(finite(reflex?.vigor, 1), 0.2, 1.4), 0.15, 1.4) * (1 - 0.9 * clamp(nerve.hush, 0, 1)), level = nerve.level;
     this.t += dt; this.count++;
+    if (this.stage?.busy || (this.stage && this.stage.d.verb !== 'rest')) { try { this.stage.tick(dt, this); } catch { this.stage = this.limbs = this.room = this.regard = this.beside = null; } }
     const t = this.t, S = this.seed, pace = this.habit.pace, { p, v, q, seat } = this;
     q.set(p); this.face.px = this.face.x; this.face.py = this.face.y;
     const vit = n.vitality, rest = smooth((0.42 - vit) / 0.34);    // 1: it lies on the ground; 0: it holds itself up
@@ -116,7 +123,8 @@ export class Organism {
     // where the whole body is: it drifts, leans to the pointer, is carried by scrolling and lies low when it rests
     const c = this.centre, rig = reflex?.rig;
     const cx = 50 + 1.8 * drift(t * 0.05, 1, S) * calm + (env ? env.gx * 2.2 : 0) - (this.avoid && this.avoid[1] < 50 ? 5 : 0), cy = 50 + 1.6 * drift(t * 0.043, 2, S) * calm + (env ? env.gy * 1.4 + env.sway * 0.8 : 0) + 17 * rest - 2.6 * n.receptive * (1 - rest) + (this.avoid && this.avoid[1] < 50 ? 3 : 0);
-    c.vx += (26 * (cx - c.x) - 8.4 * c.vx) * dt; c.vy += (26 * (cy - c.y) - 8.4 * c.vy) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+    const B = this.room, bx = B ? B.x : 0, by = B ? B.y : 0, kept = B ? B.k : 1;       // it makes room for what it holds
+    c.vx += (26 * (cx + bx - c.x) - 8.4 * c.vx) * dt; c.vy += (26 * (cy + by - c.y) - 8.4 * c.vy) * dt; c.x += c.vx * dt; c.y += c.vy * dt;
 
     // rhythm: every cell has its own slow pulse; coherence draws them into one breath, doubt lets them fall apart
     let sx = 0, sy = 0;
@@ -128,12 +136,14 @@ export class Organism {
     // the resting outline: the four soft lobes the individual is known by, always a little elsewhere
     const L4 = (0.21 + 0.05 * drift(t * 0.037, 4, S)) * this.habit.lobe * (1 - 0.45 * n.focus) * (1 + 0.5 * n.breadth) * (1 - 0.8 * rest), L3 = 0.05 + 0.07 * drift(t * 0.045, 5, S) + 0.05 * n.growth + 0.05 * n.output, L2 = 0.07 + 0.07 * drift(t * 0.031, 6, S);
     const a4 = 0.5 + 0.5 * drift(t * 0.028, 7, S) + this.habit.tilt, a3 = 2.2 * drift(t * 0.023, 8, S), a2 = -1.1 + 1.4 * drift(t * 0.019, 9, S);
-    const reach = 21.5 * (1 - 0.1 * n.focus + 0.16 * n.breadth + 0.05 * n.growth + 0.07 * n.output) * (1 - 0.2 * nerve.resolve), out = [0, 0, 1], u = [0, 0];
+    const reach = 21.5 * (1 - 0.1 * n.focus + 0.16 * n.breadth + 0.05 * n.growth + 0.07 * n.output) * (1 - 0.2 * nerve.resolve) * kept, out = [0, 0, 1], u = [0, 0];
     const ax = Math.cos(this.axis), ay = Math.sin(this.axis);
     // the arrangement of what is being talked about: it says where each cell's seat is; everything else goes on as it
     // does (the pulse, the feelers, the flow, the material), and without one nothing below differs by a number
     const F = this.form; let H = 0;
     if (F) { F.px ??= new Float64Array(CELLS); F.py ??= new Float64Array(CELLS); for (let i = 0; i < CELLS; i++) { F.px[i] = p[2 * i] - c.x; F.py[i] = p[2 * i + 1] - c.y; } try { F.tick(dt); } catch { this.form = null; } if (this.form && F.live) H = F.hold * (1 - rest) * (1 - 0.7 * clamp(nerve.hush, 0, 1)); }
+    const G = this.figure; let Q = 0;
+    if (G) { G.px ??= new Float64Array(CELLS); G.py ??= new Float64Array(CELLS); for (let i = 0; i < CELLS; i++) { G.px[i] = p[2 * i] - c.x; G.py[i] = p[2 * i + 1] - c.y; } try { G.tick(dt, G.px, G.py); } catch { this.figure = null; } if (this.figure && G.live) Q = G.hold * (1 - rest) * (1 - 0.7 * clamp(nerve.hush, 0, 1)); H *= 1 - Q; }
     let top = 0;
     for (let i = 0; i < CELLS; i++) {
       const k = 2 * i, sAng = seat[i].a + (i === 0 ? 0.35 * drift(t * 0.03, 10, S) : this.spin), free = i > 5 ? 1 : 0.4;
@@ -154,8 +164,9 @@ export class Organism {
       hx *= 1 + (0.3 + 0.012 * hy) * rest; hy = hy * (1 - 0.36 * rest) - 2.4 * n.growth * (hy < 0 ? 1 : 0);
       let tx = hx, ty = hy, gr = 1;
       if (H > 0) { const wide = reach / 21.5, life = lerp(0.7, 0.3, F.thin[i]) * (rad - still); tx = lerp(hx, F.x[i] * wide + Math.cos(ang) * life, H); ty = lerp(hy, F.y[i] * wide + Math.sin(ang) * life, H); gr = lerp(1, F.g[i], H); }
+      if (Q > 0) { const life = lerp(0.6, 0.3, G.thin[i]) * (rad - still); tx = lerp(tx, G.x[i] * kept + Math.cos(ang) * life, Q); ty = lerp(ty, G.y[i] * kept + Math.sin(ang) * life, Q); gr = lerp(gr, G.g[i], Q); }
       for (const [o, w0, at] of live) {
-        const now = CURRENT.has(o.op), w = H > 0 ? w0 * (1 - (FORM.has(o.op) ? 0.95 : 0.65) * H) : w0;   // the arrangement says what; the forces then only say how
+        const now = CURRENT.has(o.op), K = Math.max(H, Q), w = K > 0 ? w0 * (1 - (FORM.has(o.op) ? 0.95 : 0.65) * K) : w0;   // the arrangement says what; the forces then only say how
         pull(o, { i, n: CELLS, seat: sAng, depth: i === 0 ? 0.5 : seat[i].d, qx: now ? p[k] - c.x : tx, qy: now ? p[k + 1] - c.y : ty }, at, out);
         const m = Math.min(0.92, w); tx += (out[0] - tx) * m; ty += (out[1] - ty) * m; gr *= 1 + (out[2] - 1) * Math.max(0, m);
       }
@@ -163,12 +174,12 @@ export class Organism {
         const a = smooth(nerve.apart); const far = 46 + 3 * noise(this.t * 0.11, 4.2, this.home, 29); tx = lerp(tx, Math.cos(this.orbit) * far, a); ty = lerp(ty, Math.sin(this.orbit) * far, a); gr = lerp(gr, 0.5, a);
       }
       const far = Math.hypot(tx, ty); if (far > 44) { tx *= 44 / far; ty *= 44 / far; }   // the figure's own room
-      this.grow[i] += ((i === 0 && H === 0 ? Math.max(1, gr) : gr) - this.grow[i]) * ease(dt, 2);
+      this.grow[i] += ((i === 0 && H === 0 && Q === 0 ? Math.max(1, gr) : gr) - this.grow[i]) * ease(dt, 2);
       // warmth: matter low in the body takes up heat and rises, matter high up gives it off and sinks
       const rel = (p[k + 1] - c.y) / 24;
       this.warm[i] += dt * ((0.25 + 0.9 * n.activation) * rel - 0.3 * this.warm[i]);
       curl(p[k] - c.x, p[k + 1] - c.y, this.flow, 24, S, u);
-      const wall = H > 0 ? F.thin[i] * H : 0, held = 1 - 0.7 * wall, firm = stiff * (1 + 0.8 * wall);   // a wall is firmer and less stirred, or it would fray
+      const wall = H > 0 || Q > 0 ? Math.max(H > 0 ? F.thin[i] * H : 0, Q > 0 ? G.thin[i] * Q : 0) : 0, held = 1 - 0.7 * wall, firm = stiff * (1 + 0.8 * wall);   // a wall is firmer and less stirred, or it would fray
       const ux = u[0] * stir * held, uy = u[1] * stir * held - clamp(this.warm[i], -1, 1) * (3.2 + 9 * n.energy) * calm * free * held;
       let fx = firm * (c.x + tx - p[k]) + damp * (ux - v[k]), fy = firm * (c.y + ty - p[k + 1]) + damp * (uy - v[k + 1]);
       const R = this.size[i] * this.grow[i] * this.mass;
@@ -182,6 +193,7 @@ export class Organism {
       const ground = lerp(100, LIMIT.floor, rest) - 0.92 * R;
       if (p[k + 1] > ground) fy -= lerp(edge, 320, rest) * (p[k + 1] - ground);
       if (this.avoid) { const dx = p[k] - this.avoid[0], dy = p[k + 1] - this.avoid[1], d = Math.hypot(dx, dy) || 1, room = this.avoid[2] + R; if (d < room) { fx += (dx / d) * 45 * (room - d); fy += (dy / d) * 45 * (room - d); } }
+      if (this.beside) for (const [x, y, r] of this.beside) { const dx = p[k] - x, dy = p[k + 1] - y, d = Math.hypot(dx, dy) || 1, near = r + 0.7 * R; if (d < near) { fx += (dx / d) * 30 * (near - d); fy += (dy / d) * 30 * (near - d); } }
       v[k] += clamp(fx, -900, 900) * dt; v[k + 1] += clamp(fy, -900, 900) * dt;
       const sp = Math.hypot(v[k], v[k + 1]); if (sp > LIMIT.speed) { v[k] *= LIMIT.speed / sp; v[k + 1] *= LIMIT.speed / sp; }
       p[k] = clamp(p[k] + v[k] * dt, pad - 1.5, 101.5 - pad); p[k + 1] = clamp(p[k + 1] + v[k + 1] * dt, pad - 1.5, 101.5 - pad);
@@ -189,12 +201,12 @@ export class Organism {
     }
     this.speed += (top - this.speed) * ease(dt, 4);
     let g2 = 0; for (let i = 0; i < CELLS; i++) g2 += this.grow[i] * this.grow[i];
-    this.thin = clamp(0.35 + 0.65 * g2 / CELLS, lerp(0.95, 0.74, H), 1.1);   // an open or branching form keeps its slender parts
+    this.thin = clamp(0.35 + 0.65 * g2 / CELLS, Math.min(lerp(0.95, 0.74, H), lerp(0.95, 0.4, Q)), 1.1);   // an open or branching form keeps its slender parts
     // the amount of matter stays the same: a body drawn out grows thin, one that gathers grows full
     if (this.count % 6 === 0) {
       this.load(this.p, 1);
-      const area = areaOf(this.cells, CELLS, 5) || 1, goal = AREA * this.thin * (1 + 0.1 * n.growth + 0.18 * level - 0.08 * n.focus);
-      this.mass = clamp(this.mass * (1 + 0.45 * (Math.sqrt(goal / area) - 1)), 0.7, 1.35);
+      const area = areaOf(this.cells, CELLS, 5) || 1, goal = AREA * this.thin * (1 + 0.1 * n.growth + 0.18 * level - 0.08 * n.focus) * kept * kept;
+      this.mass = clamp(this.mass * (1 + 0.45 * (Math.sqrt(goal / area) - 1)), 0.7 * kept, 1.35);
     }
     this.inner += (clamp(0.95 * n.complexity * (0.3 + 0.7 * n.inward) + 0.9 * Math.max(0, cplx - 0.45) - 0.4 * rest, 0, 1) - this.inner) * ease(dt, 1.2);
     // a voice that falls is let go at once: the body settles by as much as the voice fell
@@ -233,7 +245,9 @@ export class Organism {
   // The three strokes of colour ride just off the surface: longer when there is more going on, gone when it rests.
   flare(dt, n, nerve, rest, calm) {
     const s = this.spark;
-    s.a += ((-0.88 + this.habit.spark + 0.55 * drift(this.t * 0.04, 12, this.seed) + 0.5 * n.breadth * drift(this.t * 0.13, 13, this.seed)) - s.a) * ease(dt, 1.5);
+    // they keep to the side where it holds nothing: upward, away from the things
+    let free = -0.88; if (this.beside?.length) { const m = this.beside.reduce((q, [x]) => q + x - this.centre.x - (this.room?.x ?? 0), 0) / this.beside.length; free = m > 6 ? -2.26 : m < -6 ? -0.88 : -0.12; }
+    s.a += ((free + this.habit.spark + 0.55 * drift(this.t * 0.04, 12, this.seed) + 0.5 * n.breadth * drift(this.t * 0.13, 13, this.seed)) - s.a) * ease(dt, 1.5);
     const want = this.avoid && this.avoid[1] < 50 ? 0 : clamp(0.62 + 0.3 * n.activation + 0.5 * nerve.resolve + 0.12 * Math.sin(this.phase[3]) * calm, 0, 1.3) * (1 - rest) * (nerve.dim ? 0 : 1);
     s.len += (want - s.len) * ease(dt, want > s.len ? 4 : this.avoid ? 9 : 2);
     if (this.count % 2) return;
@@ -267,6 +281,7 @@ export class Organism {
     const f = this.face, e = this.eye, open = (r ? clamp(r.eyeOpen.v * (1 + r.eyeWide.v), 0, 1.25) : 1) * (e.blink > 0 ? Math.abs(e.blink / 0.085 - 1) : 1);
     let [fx, fy] = place(lerp(f.px, f.x, blend), lerp(f.py, f.y, blend));
     fx += GAZE * gx + this.turn.x; fy += 0.7 * GAZE * gy + this.turn.y;
+    if (this.regard && !(env && env.hold > 0)) { const dx = this.regard.x - fx, dy = this.regard.y - fy, m = Math.hypot(dx, dy) || 1, k = (this.regard.s * GAZE * Math.min(1, m / 14)) / m; fx += dx * k; fy += 0.8 * dy * k; }   // it looks at what it is busy with; a pointer comes first
     if (r) { fx += r.eyeX.v; fy += r.eyeY.v; }
     const shut = smooth(e.closed * 2 - 1), tall = 3.5 * (1 - smooth(e.closed * 2)) * open, gap = lerp(3.6, 6.4, shut), wide = 3.6 * shut, keen = e.keen * (1 - shut);
     [fx, fy] = this.inside(fx, fy, gap + wide + 1.6 * keen, Math.max(tall, 1.4));
@@ -277,7 +292,13 @@ export class Organism {
     };
     // a little matter always stays about the face: an opening beside the eyes would read as a third one
     C[3 * CELLS] = fx; C[3 * CELLS + 1] = fy; C[3 * CELLS + 2] = FACE;
-    const loops = this.contour.loops(C, CELLS + 1, { step });
+    const limbs = this.limbs?.length ? this.limbs.map((l) => { const o = Float64Array.from(l); for (let i = 0; i < o.length; i += 3) [o[i], o[i + 1]] = place(o[i], o[i + 1]); return o; }) : null;
+    // a figure drawn out thin stays one piece: its neighbouring cells are joined where they are now, wherever that is
+    const G = this.figure, tied = G?.live && G.chains ? smooth((G.hold - 0.25) / 0.5) * (1 - 0.8 * smooth((0.42 - n.vitality) / 0.34)) : 0, sinews = limbs ?? [];
+    if (tied > 0.05) for (const c of G.chains) if (c.length > 1) { const o = new Float64Array(3 * c.length); c.forEach((i, j) => { o[3 * j] = C[3 * i]; o[3 * j + 1] = C[3 * i + 1]; o[3 * j + 2] = Math.max(1, 0.68 * tied * C[3 * i + 2]); }); sinews.push(o); }
+    let loops = this.contour.loops(C, CELLS + 1, { step, limbs: sinews.length ? sinews : null });
+    // where lines of matter meet, a chink can stay open: only a real opening is one, and never close under the eyes or beside them
+    if (sinews.length) { const turn = Math.sign(loops.reduce((a, l) => (Math.abs(l.area) > Math.abs(a) ? l.area : a), 0)); loops = loops.filter((l) => { if (Math.sign(l.area) === turn) return true; if (Math.abs(l.area) < 45) return false; const x = l.pts.map((p) => p[0]), y = l.pts.map((p) => p[1]), mx = (Math.min(...x) + Math.max(...x)) / 2, top = Math.min(...y); return !(Math.abs(mx - fx) < 9 && top > fy); }); }
     let core = [];
     if (inner && this.inner > 0.14) {   // denser matter inside, drawn as a fine line that keeps clear of the eyes
       // and of everything below them: a curve under two marks would be a mouth (no cartoon faces)
