@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from neuroscifi.dialogue import turn
 from neuroscifi.instance import store
 from neuroscifi.pocket import server as bridge
 from neuroscifi.webcortex import orchestrator, scheduler, state
@@ -248,7 +249,13 @@ def test_family_scoping_and_owner_view(spark, devices):
     assert spark.req("research_get", {"id": first}, c)[0] == 404
     assert spark.req("research_cancel", {"id": first}, c)[0] == 404
     assert spark.req("research_get", {"id": "6f1c1f0e-8c9a-4f63-9f0e-3f3f2c1b2a10"}, a)[0] == 404   # unknown id
-    own = submit(spark, c, "Zephyr compiler supported targets")[1]["id"]
+    # Day 1 (package 1): without a model only a question about the world is sent; a bare topic is not one, and the
+    # sentence it gets says how to ask
+    status, said = submit(spark, c, "Zephyr compiler supported targets")
+    from neuroscifi.dialogue import danger_help        # the sentence ends with the line of where to turn (text F)
+    assert status == 200 and said["said"] == danger_help.where_to_turn("Zephyr compiler supported targets", turn.NO_MODEL)
+    assert "Questions about the world" in said["said"]
+    own = submit(spark, c, "Which targets does the Zephyr compiler support?")[1]["id"]
     assert [t["id"] for t in spark.req("research_list", {}, c)[1]["tasks"]] == [own]
     assert spark.req("research_get", {"id": own}, a)[0] == 404
     status, cancelled = spark.req("research_cancel", {"id": first}, b)
@@ -280,7 +287,7 @@ def test_request_rules(spark, devices):
     assert spark.req("research_list", {"family": "x"}, a)[0] == 400
     assert spark.req("research_get", {"id": "not-a-uuid"}, a)[0] == 400
     assert spark.req("research_get", {"id": "6f1c1f0e-8c9a-4f63-9f0e-3f3f2c1b2a10", "x": 1}, a)[0] == 400
-    assert submit(spark, a, "Write to jane.doe@example.com about Zephyr") == (400, {"error": "private_data"})
+    assert submit(spark, a, "What did jane.doe@example.com write about Zephyr?") == (400, {"error": "private_data"})
     assert submit(spark, "not-a-credential")[0] == 403
     assert spark.req("research_list", {})[0] == 403
     assert spark.req("research_list", {}, a, origin="http://evil.example")[0] == 403
@@ -706,3 +713,81 @@ def test_pocket_private_data_rules_are_the_sparks_own():
     assert copied == expected
     for kind in ("credit_card", "iban", "phone", "ipv4", "ipv6", "secret"):     # need a check beyond the pattern
         assert kind not in {k for k, _, _ in copied}
+
+
+def test_day1_p7_each_429_names_its_limit(spark, devices):
+    """Day 1 package 7: every 429 Pocket's server sends says which limit was reached, so the phone can say it in
+    plain words; none is an empty body."""
+    import uuid
+    a, _, c = devices
+    for n in range(bridge.SUBMISSIONS_PER_HOUR):
+        assert submit(spark, a, f"Zephyr compiler question {n}", mode="quick_lookup")[0] == 201
+    assert submit(spark, a, "Zephyr compiler question 11", mode="quick_lookup") == (429, {"error": "hourly_limit"})
+    save = lambda: spark.req("save", {"id": str(uuid.uuid4()), "channel": "light", "value": "dim", "learn": False}, c)
+    assert {save()[0] for _ in range(128)} == {201}
+    assert save() == (429, {"error": "events_full"})
+
+
+def _console_of(spark):
+    import types
+    return types.SimpleNamespace(pocket_db=spark.server.store.path, db_path=spark.instance)
+
+
+def test_day1_p7_unpair_takes_every_device_linked_through_it(spark):
+    """K-1: a stolen phone links another browser, which links a third; Unpair of the stolen phone removes all three
+    and the console's list said so before the press (who linked whom, and what Unpair takes with it)."""
+    from neuroscifi.console import phones
+    first = spark.req("pair", {"code": "invite"})[1]["key"]
+    second = spark.req("pair", {"code": spark.req("link", {}, first)[1]["code"]})[1]["key"]
+    third = spark.req("pair", {"code": spark.req("link", {}, second)[1]["code"]})[1]["key"]
+    label = spark.server.store.label
+    listed = {d["label"]: d for d in phones.devices(_console_of(spark))["devices"]}
+    assert listed[label(second)]["linked_by"] == label(first) and listed[label(third)]["linked_by"] == label(second)
+    assert listed[label(first)]["takes"] == [label(second), label(third)]
+    assert listed[label(third)]["takes"] == []
+    out = phones.unpair(_console_of(spark), label(first))
+    assert out["unpaired"] == 3
+    for key in (first, second, third):
+        assert spark.req("research_list", {}, key)[0] == 403
+
+
+def test_day1_p7_unpair_removes_the_device_before_it_forgets(spark, monkeypatch):
+    """K-3: a request that lands while Unpair forgets is refused, so nothing is left behind with no device."""
+    from neuroscifi.console import phones
+    from neuroscifi.instance import store as istore
+    token = spark.req("pair", {"code": "invite"})[1]["key"]
+    real, codes = bridge.forget_family, []
+
+    def forget_then_request(instance_db, family):
+        codes.append(submit(spark, token, objective="What is the tallest mountain in Wales?")[0])
+        return real(instance_db, family)
+    monkeypatch.setattr(bridge, "forget_family", forget_then_request)
+    phones.unpair(_console_of(spark), spark.server.store.label(token))
+    assert codes == [403]
+    with closing(istore.connect(spark.instance)) as db:
+        assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
+
+
+def test_day1_p7_the_list_says_when_each_pairing_was_last_used(spark):
+    """K-4: each device's last use is recorded (to the minute) and listed."""
+    from neuroscifi.console import phones
+    token = spark.req("pair", {"code": "invite"})[1]["key"]
+    assert phones.devices(_console_of(spark))["devices"][0]["last_used"] is None
+    spark.req("research_list", {}, token)
+    used = phones.devices(_console_of(spark))["devices"][0]["last_used"]
+    assert isinstance(used, int) and abs(used - time.time()) < 120
+
+
+def test_day1_p7_unpairing_the_owners_own_phone_keeps_the_research_asked_from_it(spark):
+    """Review N7: the owner's own phone asks as the owner; unpairing it ends its access and forgets its conversation
+    and switches, never the owner's research."""
+    from neuroscifi.console import phones
+    from neuroscifi.instance import store as istore
+    token = spark.req("pair", {"code": "invite"})[1]["key"]
+    assert submit(spark, token)[0] == 201
+    spark.server.store.own(spark.server.store.label(token), True)
+    out = phones.unpair(_console_of(spark), spark.server.store.label(token))
+    assert out == {"unpaired": 1, "forgotten": False}
+    assert spark.req("research_list", {}, token)[0] == 403
+    with closing(istore.connect(spark.instance)) as db:
+        assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 1

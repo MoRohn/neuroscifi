@@ -206,9 +206,14 @@ class Scope:
             return f"http://{name}" + (f":{self.port}" if self.port else "")
         return f"https://{self.host}"
 
-    def matches(self, host: str, port: int) -> bool:
+    def matches(self, host: str, port: int, scheme: str = "https") -> bool:
+        """Day 1 (SSRF-01, SSRF-02): a grant without a port means the scheme's default port (as
+        authority.domain_matches), so a redirect cannot reach another service on the same host."""
+        want = self.port if self.port is not None else (443 if scheme == "https" else 80)
+        if port != want:
+            return False
         if self.loopback:
-            return host == self.host and (self.port is None or port == self.port)
+            return host == self.host
         if self.host.startswith("*."):
             return host.endswith(self.host[1:])
         return host == self.host
@@ -237,7 +242,7 @@ def check(url: str, scope: Scope) -> tuple[str, str, int, str]:
             raise Refused(f"the address policy refuses this URL ({getattr(error, 'detail', '') or error})") from None
         scheme, host = parts.scheme, (parts.hostname or "").lower()
         port = parts.port if parts.port is not None else (443 if scheme == "https" else 80)
-    if not scope.matches(host, port):
+    if not scope.matches(host, port, scheme):
         raise Refused("the URL's host is not the granted host")
     path = parts.path or "/"
     return scheme, host, port, path + (f"?{parts.query}" if parts.query else "")
@@ -457,7 +462,7 @@ class HttpProvider:
                               "json": parsed, "truncated": got["truncated"],
                               "text": None if parsed is not None else got["body"].decode("utf-8", "replace")}
         facts = {"status": got["status"], "bytes": len(got["body"]), "truncated": got["truncated"],
-                 "redirects": len(got["redirects"])}
+                 "redirects": len(got["redirects"])} | ({"final_url": redact(got["url"])} if got["redirects"] else {})
         if not 200 <= got["status"] < 300:
             return Effect("error", "refused_by_server", self._ms(started), facts)
         return Effect("performed", None, self._ms(started), facts)

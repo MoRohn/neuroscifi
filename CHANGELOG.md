@@ -4,7 +4,25 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
-## Unreleased
+## 1.1.0 (2026-12-17)
+
+- **One version, one build.** This build is 1.1.0 everywhere: `nsf --version`, the installer, the badge and the pages.
+  The pages describe only what the download installs.
+- **Updating is safer.** The installer never moves an install back to an older version, updates an install that was
+  made without git from the checked download, and says in plain words why it stopped when it cannot fetch an update.
+- **Talking needs the local model.** With the local model of the standard install your Neuro agent answers in
+  conversation; without it, a remark about yourself is never sent to a web search, and answers quote your sources.
+- **It remembers what you tell it, and you can make it forget.**
+- **Learning.** Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it
+  has learned, and undo it.
+- **Folders you allow.** You choose them in System, under Allowed places. In a folder you allow, it can also run a
+  script when you ask, in a closed sandbox without network, and make a file executable. It removes a record from a
+  connected service only when you name that record.
+- **A phone stays paired** until you unpair it; Unpair ends its access at once.
+- **Reduce Motion** follows your device: the figure moves less, and never stands still.
+- **Security fixes to actions and to phone pairing.**
+
+### Also in 1.1.0 (from the development notes)
 
 - **The entity makes things, holds them and works with them.** Its whole body now takes figures: an arch, a bowl, a tower,
   a wave. What you talk about becomes a small thing of the same matter, drawn by the local model on your machine, which it

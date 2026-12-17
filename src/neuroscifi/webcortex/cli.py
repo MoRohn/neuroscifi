@@ -1155,6 +1155,9 @@ def _work(a):
     from . import scheduler, state
     path = _db_path(a)
     db = store.open_existing(path)
+    from . import orchestrator
+    for line in orchestrator.settle_sandbox():      # security re-review P4-5: what a cut-off command left, settled
+        print(f"nsf web work: {line}", file=sys.stderr)
     try:
         from . import orchestrator
         if not state.get_config(db).enabled and orchestrator.actions_open(db, time.time()):     # D-N7

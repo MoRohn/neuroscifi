@@ -7,13 +7,17 @@ counts from then on (style.resolve).
 consolidate() is slow (idle time, a sleep cycle, `nsf talk reflect`): it looks for a direction that shows across separate
 conversations. The earlier two thirds of the conversations propose it; the latest third, not used to propose it, must agree
 (HELD_OUT). With a model at hand the person's own earlier messages are answered again with and without the candidate
-(replay): it is kept only if it measurably moves replies its way and brings no new problem (grace.py). An adopted habit moves
-the manner by one step. Later reactions against it, or a forget that takes its support, retire it.
+(replay): it is kept only if it measurably moves replies its way and brings no new problem (grace.py). Then the learning
+gate decides (instance/learning_gate.py, Day 1 package 8), and never asks: a change is tried first, in half of the
+conversations (state 'trial'), and adopted only when the other half, the person's own baseline, shows no less trouble
+(settle_trial); one that touches something sensitive is never learned. A habit moves the manner by one step. Later reactions against it, or a forget that takes its support, retire it. An instruction the person gave
+("keep it short") is not a learning: it holds at once, and a habit never overrides it (style.resolve).
 
 Never a signal of success: how long someone talks, that they come back, that they agree, or how strongly they feel. Nothing is
 learned from a message about something painful or dangerous."""
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import re
 
@@ -23,7 +27,7 @@ from . import store
 
 WEIGHT = {"set": 4.0, "said": 3.0, "feedback": 1.0, "manner": 0.2}
 MIN_THREADS, MIN_WEIGHT, HELD_OUT = 3, 1.0, 2.0
-HALF_LIFE = 90 * 86400.0
+HALF_LIFE = 90 * 86400.0          # instance/learning_gate.py LIMITS["half_life_days"]
 EVERY = 6 * 3600.0
 COUNTER = "dialogue_consolidated_at"
 REPLAYS = 4
@@ -33,8 +37,14 @@ MEASURE = {"length": ("words", 1), "formatting": ("structure", 1), "initiative":
 _CONTRACTED = re.compile(r"\b(?:\w+'(?:s|re|ve|ll|d|t|m)|gonna|wanna|gotta|kinda|yeah|nah|yep|u|ur|btw|tbh|idk)\b", re.IGNORECASE)
 
 
-def observe(db, *, person, thread, turn_id, reading, text, after_reply, now, told_only=False) -> list:
-    """Write what this message showed (`told_only`: learning is off, so only a standing instruction is kept). Caller owns the transaction. Returns the evidence ids."""
+def observe(db, *, person, thread, turn_id, reading, text, after_reply, now, told_only=False, pasted=False) -> list:
+    """Write what this message showed (`told_only`: learning is off, so only a standing instruction is kept). Only the
+    person's own typed words count (cues.own_words): a page, a file or a tool's output pasted into the message, quoted or
+    fenced, never becomes a learning. Caller owns the transaction. Returns the evidence ids."""
+    from . import cues
+    own = cues.own_words(text, pasted=pasted)
+    if own != (text or "").strip():
+        text, reading = own, replace(cues.read(own, after_reply=after_reply), situation=reading.situation)
     if reading.cues & {"heavy", "risk"} and not any(d.source == "said" for d in reading.directives):
         return []
     out = []
@@ -160,12 +170,13 @@ def _retire(db, habit, reason, now):
 
 
 def recheck(db, now) -> int:
-    """Retire every adopted habit its person's evidence no longer carries (a forget, a withdrawal) or now speaks against
-    (two later conversations reacted the other way). Caller owns the transaction. Returns how many."""
+    """Retire every habit on trial or adopted that its person's evidence no longer carries (a forget, a withdrawal) or now
+    speaks against (two later conversations reacted the other way), and settle each trial (settle_trial). Caller owns the
+    transaction. Returns how many."""
     n = 0
-    for (person,) in db.execute("SELECT DISTINCT person FROM dialogue_habits WHERE state='adopted'").fetchall():
+    for (person,) in db.execute("SELECT DISTINCT person FROM dialogue_habits WHERE state IN ('adopted','trial')").fetchall():
         rows = store.evidence(db, person)
-        for h in store.habits(db, person):
+        for h in store.habits(db, person, states=("adopted", "trial")):
             mine = [e for e in rows if e["dimension"] == h["dimension"] and h["situation"] in ("any", e["situation"])]
             contrary = {e["thread"] for e in mine if e["source"] in ("feedback", "said") and e["direction"] == -h["direction"]
                         and e["at"] > h["created_at"]}
@@ -175,7 +186,63 @@ def recheck(db, now) -> int:
             if len(contrary) >= 2 or lost:
                 _retire(db, h, "contradicted" if len(contrary) >= 2 else "support_forgotten", now)
                 n += 1
+            elif h["state"] == "trial":
+                n += settle_trial(db, h, now)
     return n
+
+
+def _arms(db, habit, since) -> dict:
+    """{True: the trial arm, False: the baseline}: per arm its conversations, exchanges and trouble (corrections,
+    frustration, re-drafts, and reactions against the habit's dimension), from the person's turns since the trial began."""
+    out = {arm: {"threads": set(), "exchanges": 0, "trouble": 0} for arm in (True, False)}
+    against = {(e["thread"], e["turn_id"]) for e in store.evidence(db, habit["person"])
+               if e["dimension"] == habit["dimension"] and e["source"] in ("feedback", "said")
+               and e["direction"] == -habit["direction"] and e["at"] >= since}
+    for t in store.turns(db, habit["person"], limit=100_000, since=since):
+        if habit["situation"] not in ("any", t["situation"]):
+            continue
+        arm = out[learning_gate_arm(habit["id"], t["thread"])]
+        cues_seen = set(t["detail"].get("cues", ()))
+        arm["threads"].add(t["thread"])
+        arm["exchanges"] += 1
+        arm["trouble"] += ("correction" in cues_seen) + ("frustration" in cues_seen) + (t["detail"].get("drafts", 1) > 1) \
+            + ((t["thread"], t["id"]) in against)
+    return out
+
+
+def learning_gate_arm(habit_id, thread) -> bool:
+    from ..instance import learning_gate
+    return learning_gate.trial_arm(habit_id, thread)
+
+
+def settle_trial(db, habit, now) -> int:
+    """A habit on trial (instance/learning_gate.py) is settled once each arm has LIMITS["trial_conversations"]
+    conversations, or after LIMITS["trial_days"]: adopted when the trial arm's trouble per exchange is no worse than the
+    baseline's plus LIMITS["trial_margin"], else retired `worsened`; too few to compare by then: retired `unmeasured`.
+    It shows harm when it is clear, never a gain. Caller owns the transaction. Returns 1 when it retired the habit."""
+    from ..instance import learning_gate
+    limits = learning_gate.LIMITS
+    since = float(habit["basis"].get("trial_at", habit["created_at"]))
+    arms = _arms(db, habit, since)
+    enough = all(len(a["threads"]) >= limits["trial_conversations"] for a in arms.values())
+    if not enough and now - since < limits["trial_days"] * 86400.0:
+        return 0
+    if not enough:
+        _retire(db, habit, "unmeasured", now)
+        return 1
+    rate = {arm: a["trouble"] / a["exchanges"] for arm, a in arms.items()}
+    basis = habit["basis"] | {"trial": {arm: {"conversations": len(a["threads"]), "exchanges": a["exchanges"],
+                                              "trouble": a["trouble"]} for arm, a in (("with", arms[True]),
+                                                                                      ("without", arms[False]))}}
+    if rate[True] > rate[False] + limits["trial_margin"]:
+        _retire(db, habit, "worsened", now)
+        return 1
+    for other in store.habits(db, habit["person"]):
+        if (other["dimension"], other["situation"]) == (habit["dimension"], habit["situation"]):
+            _retire(db, other, "replaced", now)
+    db.execute("UPDATE dialogue_habits SET state='adopted', basis=?, changed_at=? WHERE id=?",
+               (json.dumps(basis, sort_keys=True), max(now, habit["changed_at"]), habit["id"]))
+    return 0
 
 
 def due(db, now) -> bool:
@@ -192,8 +259,13 @@ def due(db, now) -> bool:
 
 
 def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
-    """One pass over every person. The model calls run outside any transaction; each person's changes are one write."""
+    """One pass over every person. The model calls run outside any transaction; each person's changes are one write.
+    Each candidate passes the learning gate (instance/learning_gate.py): automatic, it starts on trial; never, it is
+    retired `not_learnable`; wait, nothing is written. Nobody is asked. A person who chose not to keep signs of how they
+    talk (the dialogue setting `learn`) is not looked at."""
+    from ..instance import learning_gate
     from . import config
+    learning_gate.ensure(db, now)
     cfg, cut = config.get(db), False
     out = {"expired": store.expire(db, now, cfg["keep_days"]), "adopted": 0, "retired": 0, "refused": 0}
     if cfg["learn"]:
@@ -203,11 +275,11 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
             if cut or stop is not None and stop():
                 cut = True
                 break
-            held = {(h["dimension"], h["situation"]): h for h in store.habits(db, person)}
-            tried = {(h["dimension"], h["situation"], h["direction"], h["basis"].get("conversations"))
-                     for h in store.habits(db, person, states=("retired",))}
+            held = {(h["dimension"], h["situation"]): h for h in store.habits(db, person, states=("adopted", "trial"))}
+            retired = store.habits(db, person, states=("retired",))
+            tried = {(h["dimension"], h["situation"], h["direction"], h["basis"].get("conversations")) for h in retired}
             refused = {(h["dimension"], h["situation"], h["direction"])
-                       for h in store.habits(db, person, states=("retired",)) if h["reason"] == "withdrawn"}
+                       for h in retired if h["reason"] in ("withdrawn", "not_learnable")}
             kept = []
             for dimension, situation, direction, basis in candidates(store.evidence(db, person), now):
                 current = held.get((dimension, situation))
@@ -215,6 +287,10 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
                         (dimension, situation, direction) in refused or \
                         (dimension, situation, direction, basis["conversations"]) in tried:
                     continue
+                if learning_gate.tier(db, learning_gate.manner_change(
+                        db, person, dimension, situation, direction, basis,
+                        before=current["direction"] if current else 0), now=now).tier == "wait":
+                    continue                     # not yet: nothing is tried or written
                 test = replay(gateway, db, person, dimension, situation, direction, name=name, stop=stop) if gateway else None
                 if gateway and test is None:
                     cut = True
@@ -224,15 +300,8 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
                 kept.append((dimension, situation, direction, basis | ({"replay": test} if test else {}), ok))
             with instance_store.write(db):
                 for dimension, situation, direction, basis, ok in kept:
-                    for h in store.habits(db, person):
-                        if ok and (h["dimension"], h["situation"]) == (dimension, situation):
-                            _retire(db, h, "replaced", now)
-                            out["retired"] += 1
-                    db.execute("INSERT INTO dialogue_habits(id,person,dimension,situation,direction,state,basis,reason,"
-                               "created_at,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                               (store.new_id("db_"), person, dimension, situation, direction, "adopted" if ok else "retired",
-                                json.dumps(basis, sort_keys=True), "" if ok else "replay_refused", now, now))
-                    out["adopted" if ok else "refused"] += 1
+                    said = _learn_one(db, person, dimension, situation, direction, basis, ok, held, now)
+                    out[said] = out.get(said, 0) + 1
                 out["retired"] += recheck(db, now)
                 instance_store.bump_state_version(db)
     with instance_store.write(db):
@@ -242,6 +311,36 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
         db.execute("INSERT INTO counters(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
                    (COUNTER, int(now - (0.75 * EVERY if cut else 0))))
     return out
+
+
+def _learn_one(db, person, dimension, situation, direction, basis, ok, held, now) -> str:
+    """Write one candidate as the gate decides it (consolidate's docstring). Caller owns the transaction. Returns the
+    count it adds to: adopted (on trial), refused, retired or waited."""
+    from ..instance import learning_gate as gate
+
+    def insert(state, reason, extra=None):
+        hid = store.new_id("db_")
+        db.execute("INSERT INTO dialogue_habits(id,person,dimension,situation,direction,state,basis,reason,created_at,"
+                   "changed_at) VALUES(?,?,?,?,?,?,?,?,?,?)", (hid, person, dimension, situation, direction, state,
+                                                               json.dumps(basis | (extra or {}), sort_keys=True), reason,
+                                                               now, now))
+        return hid
+    if not ok:
+        insert("retired", "replay_refused")
+        return "refused"
+    current = held.get((dimension, situation))
+    change = gate.manner_change(db, person, dimension, situation, direction, basis,
+                                before=current["direction"] if current else 0)
+    decision = gate.tier(db, change, now=now)
+    if decision.tier == "never":
+        insert("retired", "not_learnable")
+        return "retired"
+    if decision.tier != "automatic":
+        return "waited"
+    if current is not None:              # the other direction: the habit in use stops while this one is tried
+        _retire(db, current, "replaced", now)
+    insert("trial", "", {"auto_at": now, "trial_at": now})
+    return "adopted"
 
 
 def asleep(db, now, *, stop=None) -> dict:
@@ -268,4 +367,5 @@ def health(db, person, now, *, days=14) -> dict:
     return {"now": span(now - days * 86400, now + 1), "before": span(now - 2 * days * 86400, now - days * 86400)}
 
 
-__all__ = ["COUNTER", "EVERY", "asleep", "candidates", "consolidate", "due", "health", "observe", "recheck", "replay"]
+__all__ = ["COUNTER", "EVERY", "asleep", "candidates", "consolidate", "due", "health", "observe", "recheck", "replay",
+           "settle_trial"]

@@ -3379,7 +3379,8 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
           background: bool = False, spoken: bool = False) -> dict:
     """Write report['reasoning'] and report['generated_by'] (see module doc). Never raises for model failures.
     `background`: the task is autonomous (nobody waits for it): its model calls carry cfg.background_priority,
-    so a server with priority scheduling serves the owner's calls first. `spoken`: the answer will be spoken, not
+    so a server with priority scheduling serves the owner's calls first; research someone asked for carries half
+    of it (at least 1), so their remarks in the meantime are served before it. `spoken`: the answer will be spoken, not
     shown; with cfg.critique_voice off the critique pass, whose marks are never spoken, is skipped.
     `time_left`: seconds of the task's time budget still available; the model calls (answer, repair, critique)
     share it as their deadline, and with less than MIN_MODEL_SECONDS left no call is made (degraded).
@@ -3430,7 +3431,10 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
     def remaining():
         return None if deadline is None else max(0.05, deadline - time.monotonic())
 
-    lower = getattr(gw.cfg, "background_priority", 0) if background else 0
+    # Day 1 package 6: research someone asked for waits behind their remarks (talk carries no priority) and goes before
+    # autonomous work; only on a server with priority scheduling (background_priority set), else nothing is sent
+    lower = getattr(gw.cfg, "background_priority", 0) or 0
+    lower = lower if background else max(1, lower // 2) if lower else 0
     urgency = {"priority": lower} if lower else {}       # only when set: the default request is unchanged
     results = []
     try:

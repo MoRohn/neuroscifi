@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from neuroscifi import cli
-from neuroscifi.dialogue import cli as talk_cli, store as dstore, turn
+from neuroscifi.dialogue import cli as talk_cli, danger_help, store as dstore, turn
 from neuroscifi.instance import store
 from neuroscifi.webcortex import state
 
@@ -49,9 +49,26 @@ def test_one_exchange_says_the_reply_and_its_label(capsys, path, model):
 
 def test_without_an_answer_model_one_plain_sentence(capsys, path):
     code, out, err = nsf(capsys, path, "good evening")
-    assert code == 0 and out == talk_cli.NO_MODEL + "\n"
-    assert out == "No answer model is set up, so your Neuro agent cannot talk yet: run `nsf setup --with model` to " \
-                  "add the local model.\n"
+    assert code == 0 and out == danger_help.where_to_turn("good evening", turn.NO_MODEL_NO_WEB) + "\n"  # web research off here
+    assert turn.NO_MODEL + "\n" == "I can't talk yet: no answer model is set up on your machine. To add one, run nsf setup --with " \
+                  "model in a terminal on your machine. Questions about the world asked in English still work: ask " \
+                  "one and I'll look it up.\n"
+    assert out == "I can't talk yet: no answer model is set up on your machine. To add one, run nsf setup --with " \
+                  "model in a terminal on your machine. Web research is switched off too, so I can't look things " \
+                  "up either. " + danger_help.WHERE_TO_TURN["en"] + "\n"
+    db = store.open_existing(path)
+    try:
+        assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0 and dstore.turns(db, "owner") == []
+    finally:
+        db.close()
+
+
+def test_without_an_answer_model_a_question_about_the_world_is_still_researched(capsys, path):
+    db = store.open_existing(path)
+    state.set_config(db, {"enabled": True}, NOW)
+    db.close()
+    code, out, err = nsf(capsys, path, "When was the Brellow bridge built?")
+    assert code == 0 and out == talk_cli.RESEARCH + "\n"
 
 
 @pytest.fixture
@@ -105,7 +122,7 @@ def test_switches_choices_learned_reset_and_forget(capsys, path, model):
 
 def test_reflect_looks_over_the_conversations(capsys, path, model):
     code, out, _ = nsf(capsys, path, "--reflect")
-    assert code == 0 and out.startswith("Looked over the conversations: 0 habit(s) adopted")
+    assert code == 0 and out.startswith("Looked over the conversations: 0 habit(s) being tried")
 
 
 @pytest.mark.parametrize("args", [("--set", "volume", "less"), ("--set", "length", "loud")])
@@ -116,4 +133,28 @@ def test_refusals_are_one_sentence_on_stderr(capsys, path, args):
 
 def test_a_missing_individual_is_refused(capsys, tmp_path):
     code, out, err = nsf(capsys, tmp_path / "nothing.sqlite", "--learned")
-    assert code == 2 and out == "" and err.startswith("nsf talk: ")
+    assert code == 1 and out == "" and "nothing.sqlite" in err and "nsf init" not in err and "Traceback" not in err
+
+
+def test_a_question_that_tells_something_is_shown_first_and_sent_without_it_when_skipped(capsys, path, researcher):
+    """G3: the command line shows the question without what they told and sends nothing; with the look-up question
+    skipped for good, that question goes at once."""
+    from neuroscifi.instance import approvals
+    db = store.open_existing(path)
+    state.set_config(db, {"enabled": True}, NOW)
+    db.close()
+    code, out, _ = nsf(capsys, path, "I have HIV and live in Leeds, which clinics are open on Sunday?")
+    assert code == 0 and "Nothing was sent" in out and "HIV" in out and 'nsf talk "which clinics are open on Sunday?"' in out
+    db = store.open_existing(path)
+    try:
+        assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
+        approvals.choose(db, "research.look_up", True, "cli", NOW)
+    finally:
+        db.close()
+    code, out, _ = nsf(capsys, path, "I have HIV and live in Leeds, which clinics are open on Sunday?")
+    db = store.open_existing(path)
+    try:
+        assert [r[0] for r in db.execute("SELECT objective FROM web_tasks")] == ["which clinics are open on Sunday?"]
+        assert db.execute("SELECT count(*) FROM web_tasks WHERE mode='act'").fetchone()[0] == 0
+    finally:
+        db.close()

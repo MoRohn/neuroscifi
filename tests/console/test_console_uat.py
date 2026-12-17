@@ -52,7 +52,13 @@ def test_a_2000_character_cjk_question_fits(idle):  # noqa: F811
     c = idle
     enable(c)
     assert len(json.dumps({"objective": CJK}, ensure_ascii=False).encode()) > server.MAX_BODY
+    # Day 1 review: without a model a message the cues cannot read (not English) is never sent: the fixed sentence.
+    # Asked for research by name (route research, the ask box's "Look it up"), it is queued: the body still fits
     status, _, data = c.call("POST", "/api/web/tasks", raw=json.dumps({"objective": CJK}, ensure_ascii=False).encode(),
+                             headers={"Content-Type": "application/json"})
+    assert status == 200 and data["kind"] == "talk" and data["no_model"], data
+    status, _, data = c.call("POST", "/api/web/tasks", raw=json.dumps({"objective": CJK, "route": "research"},
+                                                                      ensure_ascii=False).encode(),
                              headers={"Content-Type": "application/json"})
     assert status == 200 and data["status"] == "queued", data
     status, _, data = c.call("POST", "/api/web/monitors", raw=json.dumps(

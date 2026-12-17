@@ -55,7 +55,7 @@
 //                voice page opens; the reason is the button's description, in today's own words. It wins over asking.
 // No live region: the shell's attention chip announces "Microphone on" / "Microphone off" (#shellLive), and the
 // control's name says its state when it has focus. DOM through createElement/textContent only (strict CSP).
-import { ASR_DOWN } from "./voice-client.mjs";
+import { ASR_DOWN, NOT_SET_UP } from "./voice-client.mjs";
 import { MODE_TEXT, watchPanel } from "./voice-ui.mjs";
 
 export const TALK_TEXT = Object.freeze({
@@ -72,6 +72,7 @@ export const TALK_TEXT = Object.freeze({
     }),
     blocked: "The browser blocked the microphone.",                                                   // voice-ui.mjs
     asrDown: ASR_DOWN,                                                                                // voice-client.mjs
+    notSetUp: NOT_SET_UP,                                                                             // voice-client.mjs (I5)
     textOnly: MODE_TEXT.text_only[1],                                                                 // voice-ui.mjs
   }),
 });
@@ -95,7 +96,7 @@ export function talkState(client, { secure = true } = {}) {
   const reason = !secure ? "insecure"
     : !s ? null
     : s.blocked ? "blocked"
-    : s.voiceIn === false ? "asrDown"
+    : s.voiceIn === false ? (s.notSetUp ? "notSetUp" : "asrDown")
     : s.session && s.mode === "text_only" ? "textOnly"
     : null;
   // O31 (default b): in place only where the reply will be spoken and heard

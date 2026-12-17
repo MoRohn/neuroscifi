@@ -219,7 +219,7 @@ def test_submit_runs_on_the_embedded_worker_and_reports(console, web):
     assert code == 400 and "mode" in data["error"]
     assert c.post("/api/web/tasks", {"objective": QUESTION, "colour": "blue"})[0] == 400
     assert c.post("/api/web/tasks", {"objective": "   "})[0] == 400
-    code, data = c.post("/api/web/tasks", {"objective": "Ask jo@example.org about the Zephyr compiler"})
+    code, data = c.post("/api/web/tasks", {"objective": "What does jo@example.org say about the Zephyr compiler?"})
     # T1-20: a privacy refusal is a normal outcome the page handles, not an HTTP error (no browser console error)
     assert code == 200 and data["kind"] == "refused" and data["kinds"] == ["email"] and "private data" in data["error"]
     assert c.ok("GET", "/api/web/tasks") == []

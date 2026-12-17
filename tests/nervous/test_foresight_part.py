@@ -84,14 +84,14 @@ def _reflex(skill, words, failed, at):
 
 
 def _skill_with_an_exception(tmp_path):
-    """A real skill induced from three verified renames (left eligible), then decisions under it that fail with `stale`
+    """A real skill induced from three verified renames (put in use by the pass itself), then decisions under it that fail with `stale`
     and succeed without: the pass makes the exception; the owner adopts the version."""
     db, path, ws = world(tmp_path)
     clock = Clock()
     tasks = [rename(db, path, ws, src, dst, clock=clock)[0] for src, dst in NAMES[:3]]
     full(db, clock())
     (skill,) = record.skills(db)
-    assert skill["state"] == "eligible"
+    assert skill["state"] == "active"
     start = clock() + 60
     synthetic.write(db, [_reflex(skill["id"], ("stale",), True, start + i) for i in range(3)]
                     + [_reflex(skill["id"], ("acknowledged_only",), False, start + 10 + i) for i in range(3)])

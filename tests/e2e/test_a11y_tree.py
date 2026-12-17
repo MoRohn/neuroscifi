@@ -273,7 +273,7 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
         order.append(ax.node("document.activeElement"))
         page.keyboard.press("Tab")
     names = [(s["role"], s["name"]) for s in order]
-    assert names == [("textbox", "Question or objective"), ("button", "Talk"), ("button", "Start research")], names
+    assert names == [("textbox", "Ask anything"), ("button", "Talk"), ("button", "Send")], names
     assert_live(ax.node("document.getElementById('researchLive')"))
     status = ax.node("document.querySelector('#askForm .ask-say')")   # the ask box's one announcing line
     assert status["role"] == "status"
@@ -283,11 +283,12 @@ def test_console_research_progress_is_announced_and_focus_follows_the_form(resea
     console_ask(page, CONSOLE_QUESTION)
     finish(page)
     # the box says at most one thing each 1.5 s (ANNOUNCE_GAP_MS), the latest winning: the ending is said by then
-    expect(page.locator("#askForm .ask-say")).to_contain_text("Completed")
+    expect(page.locator("#askForm .ask-say")).not_to_have_text(re.compile(r"Research queued|Working"))   # the ending
     # LIVING S1: the task asked here is the page's focus task: its thread says each change, once; the list's region
     # does not say it again
     announced = said(page, "#askForm .ask-say")
-    assert any("Research queued" in s for s in announced) and any(re.search("Completed|completed", s) for s in announced), announced
+    # DAY1-A04: the ending said is the answer, and no "Completed" is said after it
+    assert any("Research queued" in s for s in announced) and announced[-1] != "Completed", announced
     assert not any(re.search("Completed|completed", s) for s in said(page, "#researchLive"))
     assert unnamed_controls(ax) == [] and silent_live_regions(page, ax) == []
 

@@ -39,6 +39,10 @@ SPAN = re.compile(r'<span data-agent="([^"]*)">([^<]*)</span>')   # a page's age
 ALLOWED = [
     ("src/neuroscifi/console/web/console.js", " Content {agent} produced, not taken from a source.", "It / it",
      "the content (the next sentence: 'It is never used as evidence or knowledge, and it expires.')"),
+    ("src/neuroscifi/console/web/index.html", "{Agent} learns from how you use it, by itself and within fixed limits.",
+     "it / itself / it",
+     "the owner's sentence of 2026-12-17, word for word: 'use it' is the product in use, 'by itself' and 'what it has "
+     "learned' (the page's name) the agent's own learning"),
 ]
 
 

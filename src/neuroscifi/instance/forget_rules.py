@@ -245,6 +245,7 @@ _FORESIGHT_STORE = "tests/foresight/test_foresight_store.py::"
 _DIALOGUE = "tests/dialogue/test_storage.py::"
 _DIALOGUE_LEARN = "tests/dialogue/test_dialogue_consolidate.py::"
 _DIALOGUE_SURFACES = "tests/dialogue/test_surfaces.py::"
+_DIALOGUE_FACTS = "tests/dialogue/test_person_memory.py::"
 _DIALOGUE_BY = ("dialogue.store:forget_turns", "dialogue.store:forget_learned", "dialogue.store:forget_naming",
                 "pocket.server:forget_family", *_ROOT_SCRUB, "instance.governance:forget_voice_session")
 _DIALOGUE_REPLAY = ("instance.checkpoints:_replay", "dialogue.store:carry", *_ROOT_REPLAY,
@@ -1365,6 +1366,25 @@ INDIVIDUAL = {
         "back.",
         test=(_DIALOGUE_LEARN + "test_forgetting_the_support_retires_the_habit",
               _DIALOGUE + "test_a_restore_of_an_older_archive_brings_back_nothing_forgotten_withdrawn_or_retired")),
+    "dialogue_facts": Rule(
+        "cascade", "What a person told about themselves or someone they named, in a conversation: whom it is about, a "
+        "key, the value, a doubt bit, their own sentence (at most 300 characters) and the exchange it came from; a "
+        "corrected value is kept as history (state 'replaced'). Only the person's own words are read into it. It goes "
+        "with its exchange whatever removes that (ON DELETE CASCADE: a forget of the exchange, of a later exchange that "
+        "repeats it, of a person's conversations, a partner's name, a voice session, a Pocket family, and the "
+        "conversation's expiry: the holder 'facts told' of instance.forgetting:forget, which says what a forgotten later "
+        "exchange named of them and keeps it), and alone from How we talk (dialogue.facts:forget); each forgotten id "
+        "is recorded in dialogue_forgotten, and a restored or rewritten "
+        "copy loses every fact whose id or exchange was forgotten, and every fact whose exchange the copy no longer "
+        "holds (dialogue.facts:replay, from dialogue.store:carry).",
+        by=("instance.forgetting:forget", "dialogue.facts:forget", *_DIALOGUE_BY),
+        replay=(*_DIALOGUE_REPLAY, "dialogue.facts:replay"),
+        test=(_DIALOGUE_FACTS + "test_a_fact_goes_with_its_exchange_by_every_forget_and_by_its_expiry",
+              _DIALOGUE_FACTS + "test_a_fact_named_by_a_forgotten_later_exchange_stays_and_is_said_to_stay",
+              _DIALOGUE_FACTS + "test_a_restore_of_an_older_archive_brings_no_forgotten_fact_back",
+              _DIALOGUE_FACTS + "test_a_family_forget_takes_its_facts_and_none_of_the_owners",
+              _DIALOGUE_FACTS + "test_forgetting_a_remark_that_names_a_value_keeps_a_fact_it_does_not_restate",
+              _DIALOGUE_FACTS + "test_how_we_talk_lists_each_fact_and_forgets_one_for_good")),
     "dialogue_forgotten": Rule(
         "tombstone", "The ids of forgotten exchanges and learned items, with a time: payload-free, so that a restore "
         "or a rewrite of an older archive removes them from the copy (dialogue.store:carry).",

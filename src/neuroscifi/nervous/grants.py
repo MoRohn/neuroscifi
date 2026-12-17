@@ -41,7 +41,7 @@ SECRETS_MAX = 32
 DETAIL_MAX = 4096                   # bytes, as the schema's CHECK on nervous_grants.detail
 # The detail keys each scope kind may carry (A7: `secrets` on every kind).
 DETAIL_KEYS = {"domain": ("secrets", "loopback"), "http_host": ("secrets", "loopback"),
-               "command_family": ("secrets", "cwd"), "path_prefix": ("secrets", "trash"),
+               "command_family": ("secrets", "cwd"), "path_prefix": ("secrets", "trash", "run"),
                "mcp_server": ("secrets", "tool_risks", "command"),
                "application": ("secrets", "local_only", "cua", "cua_secret"),     # a Cua computer (loopback only)
                "android_package": ("secrets", "local_only")}   # R-11
@@ -49,7 +49,7 @@ APPLICATION = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,79}")             # SPE
 TOOL = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 SPEC_KEYS = ("device", "environment", "scope_kind", "scope_value", "risk_max", "origins", "network", "live_session",
              "budget", "secrets", "loopback", "cwd", "tool_risks", "command", "local_only", "trash", "expires_at",
-             "note", "cua", "cua_secret")
+             "note", "cua", "cua_secret", "run")
 CUA_URL_MAX = 200
 
 
@@ -68,8 +68,8 @@ def _folder(db, value, elsewhere: bool) -> str:
         return real
     for root in home_protected():
         if real == root or real.startswith(root.rstrip("/") + "/") or root.startswith(real.rstrip("/") + "/"):
-            raise ValidationError(f"{real} holds or lies inside {root}: NeuroSciFi's own settings and data, your "
-                                  "session's start-up settings and your keys are never granted")
+            raise ValidationError(f"{real} holds or lies inside {root}: NeuroSciFi's own program, settings and data, "
+                                  "your session's start-up settings and your keys are never granted")
     return authority.normalize_path(real, protected=protected(db))
 
 
@@ -121,6 +121,16 @@ def _scope(db, environment, scope_kind, value, spec, detail):
             raise ValidationError("trash is 1 (removals go to the trash) or 0 (removals are for good)")
         if trash == 0:
             detail["trash"] = 0
+    run = spec.get("run")             # decision O-9: a folder where changes are allowed may also run what is asked
+    if run is not None:
+        if scope_kind != "path_prefix":
+            raise ValidationError("--run is for a folder grant")
+        if run not in (0, 1) or isinstance(run, bool):
+            raise ValidationError("run is 1 (a script or command the request names may run there) or 0")
+        if run == 1 and spec.get("risk_max") not in ("persistent", "irreversible"):
+            raise ValidationError("running a script there needs changes allowed (--up-to persistent)")
+        if run == 1:
+            detail["run"] = 1
     if scope_kind == "path_prefix":
         return _folder(db, value, elsewhere)
     if scope_kind in ("domain", "http_host"):
@@ -274,6 +284,19 @@ def _drop_profiles(db, ids, drop_profile) -> None:
         drop(secrets_file.parent, grant_id)
 
 
+def live_folders(db, now: float) -> list[dict]:
+    """The folder grants of this machine in force at `now` (not revoked, not expired), oldest first: id, folder,
+    risk_max, expires_at, created_by, run (decision O-9) (Day 1 package 5: the console's Allowed places page reads them through
+    setup_cli). Reads only."""
+    if not record.present(db, "nervous_grants"):
+        return []
+    rows = db.execute("SELECT id, scope_value, risk_max, expires_at, created_by, detail FROM nervous_grants WHERE "
+                      "environment='files' AND device='home' AND revoked_at IS NULL AND (expires_at IS NULL OR "
+                      "expires_at > ?) ORDER BY created_at, scope_value, id", (now,)).fetchall()
+    return [{"id": r[0], "folder": r[1], "risk_max": r[2], "expires_at": r[3], "created_by": r[4],
+             "run": (json.loads(r[5]) if r[5] else {}).get("run") == 1} for r in rows]
+
+
 def revoke(db, grant_id: str, now: float, *, by: str, drop_profile=None) -> None:
     """Revoke one grant (written once: NotFound when there is no such grant, Conflict when it is revoked already),
     then remove its browser profile (`drop_profile(root, grant_id)`; default: sidecar.drop_profile)."""
@@ -377,4 +400,5 @@ def set_secret(db, name: str, value: str) -> Path:
     return path
 
 
-__all__ = ["DEFAULT_BUDGET", "DETAIL_KEYS", "SPEC_KEYS", "home_protected", "protected", "grant", "revoke", "revoke_all", "set_secret"]
+__all__ = ["DEFAULT_BUDGET", "DETAIL_KEYS", "SPEC_KEYS", "home_protected", "protected", "grant", "live_folders", "revoke", "revoke_all",
+           "set_secret"]

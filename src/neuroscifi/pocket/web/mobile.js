@@ -20,7 +20,7 @@ function readInvite(hash) {   // undefined: no invitation in this address; null:
   return m ? m[1] : null;
 }
 let invited = readInvite(globalThis.location?.hash ?? "") ?? null;
-// The Spark's signing key as pinned at pairing (ADR-042 draft): kept with the credential, in tab memory or the vault.
+// The Spark's signing key as pinned at pairing (ADR-042 draft): kept with the credential, in tab memory, sealed on the phone (pair-keep.mjs) or in the vault.
 // research-ui.mjs checks every research reply against it before showing anything as from your Spark.
 let spark = null;
 function showPin() {   // a bridge without research pins nothing; research-ui.mjs explains a missing pin where it matters
@@ -59,7 +59,8 @@ function linkText() {
 }
 // Paired but unreachable (a bridge restart, a dropped request): check again with backoff (1 s doubling to 30 s) until
 // the Spark answers, then reload state so the header, Research and Voice come back without a reload (R2-01). A reload
-// still forgets a pairing kept only in tab memory (POC-07); one kept in the vault is restored and re-checked.
+// keeps the pairing: the phone keeps it sealed with a device key (O-3, pair-keep.mjs; it was tab memory only, POC-07),
+// and on load it is restored and checked with your machine before the header says "Paired", as the vault's copy is.
 function reached(ok) {
   if (!ok) lost++;
   if (!key) return;
@@ -84,7 +85,7 @@ function stopProbing() { clearTimeout(probeTimer); probeTimer = 0; probeDelay = 
 // A 403 to a credential this tab holds: the Spark erased the pairing. Say so, forget it here and in the vault.
 function revoked() {
   if (!key) return;
-  key = ""; spark = null; refused = true; shared.clear(); stopProbing(); showPin();
+  key = ""; spark = null; refused = true; shared.clear(); stopProbing(); showPin(); coded = false; askKeep(false);
   el("pairform").hidden = false; el("paired").hidden = true;
   el("pairhelp").textContent = "Your machine no longer accepts this pairing. Enter a new code from your machine or a linked device.";
   el("history").replaceChildren(); el("forecast").textContent = ""; el("handoff").textContent = "";
@@ -109,7 +110,7 @@ async function api(route, data) {
   }
   if (!response.ok) {
     const body = await Promise.resolve(response.json?.()).catch(() => ({}));
-    throw Object.assign(Error("Machine returned " + response.status), {status: response.status, code: body?.error});
+    throw Object.assign(Error("Machine returned " + response.status), {status: response.status, code: body?.error, said: typeof body?.said === "string" ? body.said : undefined});
   }
   if ((route === "save" || route === "episode") && data.id) shared.set(data.id, route === "save" ? "forget" : "forget_episode");
   return response.json();
@@ -396,6 +397,7 @@ el("pairform").onsubmit=async e=>{
     key=reply.key; spark=reply.spark||null; refused=false; reach="ok"; stopProbing(); shared.clear(); el("code").value=""; el("pairform").hidden=true; el("paired").hidden=false; showPin();
     invited=null; el("spark").classList?.remove("invited");
     el("pairhelp").textContent="This tab is paired. Shared observations expire after 24 hours.";
+    coded=false; window.pocketDropKept?.(); askKeep(true);   // nothing is kept until "Keep this phone paired" (O-8)
     linkText(); buttons(); el("refresh").focus();
     try { await historyView(); statusText("Paired.", true, "pair"); }
     catch (err) { failure(err, "Paired, but history is unavailable right now. Use Refresh history.", "pair"); }
@@ -411,6 +413,47 @@ el("save").onclick=async ()=>{
   } catch (e) {failure(e, e.status===423 ? paused(current.channel) : e.status===0 ? "Nothing was shared; the observation is still waiting." : "Could not confirm sharing. Refresh history before retrying.", e.status===423 ? "" : "share");}
   finally {sharing=false; buttons(); rescue(draft ? el("save") : el("draft"));}
 };
+// Keep this phone paired? (O-3, O-8; mobile/PAIRING_KEPT.md) Asked once the pairing works. Until the answer the pairing
+// lives in this tab only; "Only for now" keeps it so. A code, when given, seals the kept copy (pair-keep.mjs); it is
+// never sent or logged, and it is asked again when the page opens and after AWAY hidden, the credential leaving memory.
+let coded = false, hiddenAt = 0;
+const AWAY = 300000, later = ms => ms < 60000 ? Math.ceil(ms / 1000) + " seconds" : Math.ceil(ms / 60000) + " minutes";
+function askKeep(show) { el("keepask").hidden = !show; el("keepcode").value = ""; el("keepmsg").textContent = ""; }
+el("keepyes").onclick = async () => {
+  const code = el("keepcode").value, mine = key;
+  if (code && code.length < 4) { el("keepmsg").textContent = "Use at least 4 characters, or leave the code empty."; return; }
+  el("keepcode").value = ""; el("keepyes").disabled = el("keepno").disabled = true;
+  const kept = await window.pocketKeepPair?.(key, spark, code);
+  el("keepyes").disabled = el("keepno").disabled = false;
+  if (key !== mine) return;
+  askKeep(false); coded = !!(kept && code);
+  el("pairhelp").textContent = kept ? (code ? "This phone stays paired, behind your code." : "This phone stays paired.") + " Shared observations expire after 24 hours. To unpair it: Forget this pairing, here or on your machine's Add a phone page."
+    : "This browser cannot keep the pairing, so it lasts while this tab is open. Shared observations expire after 24 hours.";
+  el("refresh").focus?.();
+};
+el("keepno").onclick = () => { askKeep(false); coded = false; window.pocketDropKept?.(); el("refresh").focus?.(); };
+// A pairing kept behind a code: Pocket asks for it before using the pairing.
+window.pocketCodeAsk = () => {
+  if (key) return;
+  coded = true; el("pairform").hidden = true; el("codeask").hidden = false; el("codemsg").textContent = "";
+  el("pairhelp").textContent = "This phone's pairing waits for your code.";
+};
+el("codeask").onsubmit = async e => {
+  e.preventDefault();
+  const code = el("codeentry").value; el("codeentry").value = "";
+  const out = await window.pocketUnlockPair?.(code);
+  if (out?.credential) { el("codeask").hidden = true; el("codemsg").textContent = ""; window.pocketSetPair(out.credential, out.spark, "device"); return; }
+  if (!out) { coded = false; el("codeask").hidden = true; window.pocketSetPair(""); return; }
+  el("codemsg").textContent = (out.wrong ? "That code does not open this pairing." : "Too many wrong codes.") + (out.wait ? " Try again in " + later(out.wait) + "." : "");
+};
+el("codeforget").onclick = async () => {
+  await window.pocketDropKept?.(); coded = false; el("codeask").hidden = true; window.pocketSetPair("");
+  el("pairhelp").textContent = "Forgotten on this phone. Pair again with a new code. To end the old pairing on your machine too, Unpair it on its Add a phone page.";
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (coded && key && hiddenAt && Date.now() - hiddenAt >= AWAY) { window.pocketSetPair(""); window.pocketCodeAsk(); }
+});
 el("refresh").onclick=()=>historyView().catch(e=>failure(e, "History will load when it answers."));
 async function forgetPairing(family) {
   if (!confirm(family ? "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine."
@@ -500,16 +543,17 @@ window.pocketToken=()=>key;
 window.pocketSpark=()=>key?spark:null;
 window.pocketReach=reached; window.pocketRefused=revoked; window.pocketLost=()=>lost;
 // A credential restored from the vault is checked with the Spark before the header says "Paired" (P-02).
-window.pocketSetPair=(token,pin=null)=>{
+window.pocketSetPair=(token,pin=null,from="vault")=>{
+ const where=from==="device"?"kept on this phone":"kept in your vault";
  key=token; spark=key&&pin?.alg?pin:null; shared.clear(); refused=false; reach=key?"checking":""; stopProbing(); showPin();
  el("pairform").hidden=!!key;el("paired").hidden=!key;
  linkText();
- el("pairhelp").textContent=key?"Checking the pairing kept in your vault with your machine…":invited?INVITED:"Enter the code from your machine or a linked device.";
- if(!key){el("history").replaceChildren();el("forecast").textContent="";el("handoff").textContent="";}
+ el("pairhelp").textContent=key?"Checking the pairing "+where+" with your machine…":invited?INVITED:"Enter the code from your machine or a linked device.";
+ if(!key){el("history").replaceChildren();el("forecast").textContent="";el("handoff").textContent="";askKeep(false);}
  pairing(false);
  buttons();
  if(!key)return Promise.resolve(false);
- return historyView().then(()=>{el("pairhelp").textContent="This tab is paired from your vault. Shared observations expire after 24 hours.";return true;},
+ return historyView().then(()=>{el("pairhelp").textContent=(from==="device"?"This phone stays paired.":"This tab is paired from your vault.")+" Shared observations expire after 24 hours.";return true;},
    e=>{if(e.revoked)return false;el("pairhelp").textContent="Your machine did not answer, so this pairing is not confirmed yet. Use Refresh history when it is reachable.";return null;});
 };
 // The invitation (see INVITED): fill the code, bring the pairing card into view and wait for a tap.

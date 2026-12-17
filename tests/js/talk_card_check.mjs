@@ -156,6 +156,42 @@ const host2 = node('div'), status2 = node('p');
 await mountTalkCard(host2, status2, { read: async () => { throw new Error('offline'); } }).load();
 eq([status2.textContent, status2.attrs['data-tone']], ['How we talk could not be read: offline', 'warn'], 'unread, said');
 
+{
+  // SEC-04: one older exchange forgotten from the page: listed newest first, its words as text, asked first
+  const sent4 = [], host4 = node('div'), status4 = node('p');
+  const view4 = { ...VIEW, exchanges: [{ turn: 'dt_2', said: 'I met <b>Torvik</b>' }, { turn: 'dt_1', said: 'hello' }, { said: 'no id' }] };
+  eq(talkModel(view4).exchanges, [{ turn: 'dt_2', said: 'I met <b>Torvik</b>' }, { turn: 'dt_1', said: 'hello' }], 'malformed rows left out');
+  await mountTalkCard(host4, status4, { read: async () => view4, send: async (body) => { sent4.push(body); return view4; }, confirm: async () => true }).load();
+  const forget = find(host4, (n) => n.tag === 'button' && n.attrs['aria-label'] === `${W.forgetOne}: hello`);
+  ok(forget, 'each exchange has its own Forget');
+  forget.fire('click');
+  await settle(); await settle();
+  eq(sent4, [{ forget: 'dt_1' }], 'it forgets that exchange only');
+  eq(talkModel({ ...VIEW }).exchanges, [], 'none: no list');
+}
+
+{
+  // Day 1 review: what the person told, each fact forgotten on its own, asked first; shown read-only, never changed
+  const sent5 = [], host5 = node('div'), status5 = node('p'), asked5 = [];
+  const view5 = { ...VIEW, told: [{ id: 'df_2', words: 'Allergy: <b>penicillin</b>', said: 'I\'m allergic to penicillin.' },
+    { id: 'df_1', words: 'Your brother\'s home: Dunmore', said: 'My brother lives in Dunmore.' }, { words: 'no id' }] };
+  eq(talkModel(view5).told.map((t) => t.id), ['df_2', 'df_1'], 'malformed facts left out');
+  eq(talkModel(view5).told[0].text, 'Allergy: <b>penicillin</b>. You said: “I\'m allergic to penicillin.”', 'a fact and their words, as text');
+  await mountTalkCard(host5, status5, { read: async () => view5, send: async (body) => { sent5.push(body); return view5; },
+    confirm: async (title, words) => { asked5.push([title, words]); return true; } }).load();
+  const forget5 = find(host5, (n) => n.tag === 'button' && n.attrs['aria-label'] === `${W.forgetFact}: Your brother's home: Dunmore`);
+  ok(forget5, 'each fact has its own Forget');
+  forget5.fire('click');
+  await settle(); await settle();
+  eq(sent5, [{ forget_told: 'df_1' }], 'it forgets that fact only');
+  eq(asked5[0][0], W.forgetFactTitle, 'asked first');
+  eq(status5.textContent, `Forgotten: Your brother's home: Dunmore`, 'and says so');
+  const host6 = node('div');
+  await mountTalkCard(host6, node('p'), { read: async () => ({ ...view5, read_only: true }) }).load();
+  ok(text(host6).includes('Your brother\'s home: Dunmore') && !find(host6, (n) => n.tag === 'button'), 'read only: shown, no Forget');
+  eq(talkModel(VIEW).told, [], 'none: no list');
+}
+
 const source = readFileSync(new URL('../../src/neuroscifi/presence/web/talk-card.mjs', import.meta.url), 'utf8');
 ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(source), 'the card never parses HTML');
 console.log(`talk card check ok (${checks} checks)`);

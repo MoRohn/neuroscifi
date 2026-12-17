@@ -47,7 +47,7 @@ const W_WORDS = [
   ['the fingerprint on the Spark console', "the fingerprint on your machine's console"],
   ["from the Spark's by more than", "from the machine's by more than"],
   ['Spark unreachable. Saved findings', 'Your machine is unreachable. Saved findings'],
-  ['Question for your Spark', 'Question or objective'],
+  ['Question for your Spark', 'Ask anything'],
   ['Research is not available from this Spark.', 'Research is not available from your machine.'],   // review M2
   ['Your Spark', 'Your machine'], ['your Spark', 'your machine'], ['this Spark', 'this machine'],
   ['No Spark key', 'No machine key'], ['Spark returned', 'Machine returned'], ['Spark unreachable', 'Machine unreachable'],
@@ -115,7 +115,12 @@ const C_SENT = {
   stopping: grab(RR, /h\('p', \{ class: 'msg busy', text: '([^']*)' \}\)/),
   workerStopped: grab(RR, /id: 'workerStopped', text: '([^']*)'/),
   memory: grab(RR, /badge\('([^']*)', 'neutral'\)/),
-  error: (status, message) => TODAY_C.errorText(new TODAY_C.ApiError(status, message)),
+  // Day 1 package 7 changed two of db49f67's error words on purpose: no "(HTTP N)" after a message, and a busy
+  // instance (503) in plain words, not the API's (OPS-27); and a machine that stopped answering says to start it again
+  // with `nsf start` (DAY1-L12), the command that now starts it.
+  error: (status, message) => status === 503 ? 'Your machine is busy with another request. Please try again in a moment.'
+    : message === TODAY_C.OFFLINE_TEXT ? 'Your machine stopped answering. Run `nsf start` on it again and open the link it prints.'
+    : TODAY_C.errorText(new TODAY_C.ApiError(status, message)).replace(/ \(HTTP \d+\)$/, ''),
   thrown: () => TODAY_C.errorText(new Error('boom')),
 };
 const CONFIRM = /confirmAction\('([^']*)',\s*(`Your question contains[\s\S]*?'),\s*'([^']*)'\)/.exec(block(CJ, 'function wireResearch('));
@@ -326,6 +331,10 @@ for (const status of TASK_STATES) {
   ok(A.fromTask(consoleTask({ status })).state !== 'unknown', `console row ${status} has a state`);
   ok(A.fromTask(pocketTask({ status }), { app: 'pocket' }).state !== 'unknown', `Pocket row ${status} has a state`);
 }
+// DAY1-L06: a failed action is not "an error inside the research worker"; a failed research still is
+eq(A.fromTask(consoleTask({ status: 'failed', mode: 'act', error: 'act failed' })).line, A.TEXT.console.line.actionError, 'a failed action in its own words');
+ok(!/research worker/.test(A.TEXT.console.line.actionError), 'no research worker for an action');
+eq(A.fromTask(consoleTask({ status: 'failed', error: 'boom' })).line, A.TEXT.console.line.workerError, 'a failed research as before');
 // The console's submit outcomes: console/server.py _web_submit (:501-545), as tests/console/test_console_web.py asserts
 // them (:224 refused, :474 history, :492 clarify, :496 resolved_followup); the clarify text is webcortex/intent.py's;
 // the privacy refusal as an HTTP error is orchestrator.prepare's message; web-off is state.DISABLED_MESSAGE.
@@ -405,11 +414,18 @@ const SUBMITS = [
   T('sending', 'act(): "Working…"', () => A.fromSubmit({ kind: 'sending' }), ['submitted', C_SENT.working, 'normal', null, null, false]),
   // RELATIONAL: a conversation reply (dialogue/turn.py), its look-up and its forget; a reply without words says nothing
   T('talk', 'console/server.py _talked', () => A.fromSubmit({ kind: 'talk', said: 'Evening. <b>Long</b> day?', look_up: null, turn: 'dt_1', asked: 'good evening' }),
-    ['completed', 'Evening. <b>Long</b> day? · Conversation; nothing was looked up', 'normal', 'look-up', 'forget-talk', true]),
+    ['completed', 'Evening. <b>Long</b> day? · Conversation; nothing was looked up', 'normal', null, 'forget-talk', true]),   // N1: no offer, no button
+  T('talk, a self-disclosure with no offer', 'Day 1 re-review N1', () => A.fromSubmit({ kind: 'talk', said: 'I am sorry.', look_up: null, turn: 'dt_6', asked: 'I have HIV and live in Leeds' }),
+    ['completed', 'I am sorry. · Conversation; nothing was looked up', 'normal', null, 'forget-talk', true]),
   T('talk, an offered look-up', 'dialogue/grace.py look_up', () => A.fromSubmit({ kind: 'talk', said: 'Probably June.', look_up: 'When is the solstice?', turn: 'dt_2', asked: 'solstice soon?' }, { app: 'pocket' }),
     ['completed', 'Probably June. · Conversation; nothing was looked up', 'normal', 'look-up', 'forget-talk', true]),
   T('talk, read only', 'a device that follows the owner (P-e)', () => A.fromSubmit({ kind: 'talk', said: 'Fine.', turn: 'dt_4', read_only: true, asked: 'hi' }, { app: 'pocket' }),
-    ['completed', 'Fine. · Conversation; nothing was looked up', 'normal', 'look-up', null, true]),
+    ['completed', 'Fine. · Conversation; nothing was looked up', 'normal', null, null, true]),
+  // Day 1 package 5: a request to act with no folder allowed leads to Allowed places, never to a look-up (the console's)
+  T('talk, allow a folder first', 'dialogue/turn.py _allow_first', () => A.fromSubmit({ kind: 'talk', said: 'Allow a folder first.', look_up: null, turn: 'dt_5', asked: 'rename a.txt', link: { href: '#places', label: 'Allowed places' } }),
+    ['completed', 'Allow a folder first. · Conversation; nothing was looked up', 'normal', 'places', 'forget-talk', true]),
+  T('talk, a link elsewhere', 'only #places leads anywhere', () => A.fromSubmit({ kind: 'talk', said: 'Fine.', turn: 'dt_6', asked: 'hi', link: { href: 'https://example.org/' } }),
+    ['completed', 'Fine. · Conversation; nothing was looked up', 'normal', null, 'forget-talk', true]),
   T('talk, no words', 'a malformed reply', () => A.fromSubmit({ kind: 'talk', said: '  ', turn: 'dt_3' }), ['unknown', A.TEXT.both.unknownSubmit, 'warn', null, null, false]),
   T('talk forgotten', 'POST /api/talk {forget}', () => A.fromSubmit({ kind: 'forgotten' }), ['completed', A.TEXT.talk.forgotten, 'normal', null, null, false]),
   T('queued', 'POST /api/web/tasks -> the task row', () => A.fromSubmit({ kind: 'task', task: consoleTask() }), ['queued', C_SENT.queued(consoleTask()), 'normal', 'open', 'cancel', true]),
@@ -433,7 +449,7 @@ const SUBMITS = [
   T('writes paused', 'state.require_writable: 507', () => A.fromSubmit({ kind: 'error', status: 507, message: 'web memory writes are paused: free disk space below 1 GiB' }),
     ['paused', C_SENT.error(507, 'web memory writes are paused: free disk space below 1 GiB'), 'warn', null, null, false]),
   T('busy', 'console/server.py: 503 instance busy; retry', () => A.fromSubmit({ kind: 'error', status: 503, message: 'instance busy; retry' }),
-    ['failed', C_SENT.error(503, 'instance busy; retry'), 'danger', null, null, false]),
+    ['failed', C_SENT.error(503, 'instance busy; retry'), 'warn', null, null, false]),   // OPS-27: a wait, not a danger
   T('another 409', 'a Conflict about something else', () => A.fromSubmit({ kind: 'error', status: 409, message: 'the owner already has 3 open web questions' }),
     ['failed', C_SENT.error(409, 'the owner already has 3 open web questions'), 'warn', null, null, false]),
   T('the allowance', '409 allowance is spent', () => A.fromSubmit({ kind: 'error', status: 409, message: 'the daily allowance is spent' }),
@@ -624,7 +640,15 @@ const NEW = ['both.placeholder', 'both.more', 'both.talk', 'both.attach', 'both.
   'pocket.label.forget-talk',
   // the conversation bubble (transcript plan, package A; the coordinator's rule 3): a proposal's one button says where it
   // leads instead of "Open"
-  'console.label.review', 'pocket.label.review'];
+  'console.label.review', 'pocket.label.review',
+  // Day 1 package 5: the console's reply to a request to act with no folder allowed leads to its new page by name
+  'console.label.places',
+  // Day 1 package 7: no "(HTTP N)" after a message; a busy machine and a stopped action in plain words (OPS-27,
+  // DAY1-L06), and the offline line names `nsf start` (DAY1-L12)
+  'console.line.http', 'console.line.busy', 'console.line.actionError', 'console.line.offline',
+  // Day 1 package 6 (DAY1-M05): the field is named with the placeholder's words and Send is called Send, for a screen
+  // reader too, on every device
+  'console.label.field', 'console.label.send', 'pocket.label.field', 'pocket.label.send'];
 for (const [was, now] of B4_WORDS) ok(inToday(was) && !inToday(now), `B4: "${was}" was today's, "${now}" is new`);
 for (const [was, now] of SEND_WORDS) ok(inToday(was) && !inToday(now), `part 1: "${was}" was today's, "${now}" is new`);
 for (const path of ['pocket.line.refusedHere', 'pocket.line.refusedBySpark']) {
@@ -649,10 +673,12 @@ ok(!LEAVES.some(([p]) => p === 'both.mode') && !LEAVES.some(([, v]) => /kind of 
   '"Kind of research" was the console\'s label before ASK-A and is no word of the ask box (owner\'s words, 2026-12-04)');
 eq([...read('src/neuroscifi/console/web/index.html').matchAll(/<label for="(\w+)">Kind of research<\/label>/g)].map((x) => x[1]), ['monMode'],
   'the console\'s only kind selector left is the Monitors form\'s (D2: an open point for the owner)');
-ok(CH.includes(`<label for="askObjective">${A.TEXT.console.label.field}</label>`) && PH.includes(`<label for="objective">${A.TEXT.pocket.label.field}</label>`), 'the field labels are today\'s');
-ok(CH.includes(`id="askBtn">${A.TEXT.console.label.send}</button>`), 'Send says what today\'s button says');
-ok(PH.includes('id="researchsubmit" class="primary" disabled aria-describedby="researchsubmithint">Submit</button>') && A.TEXT.pocket.label.send === A.TEXT.console.label.send,
-  'Pocket\'s Send, today\'s Submit, is named as the console\'s: one name on every device (fix round 2, part 1)');
+// DAY1-M05: before, the field was "Question or objective" and Send "Start research" (a kind of research named, and a
+// name differing from the placeholder); now the field's name is the placeholder's words and Send is "Send", the same on
+// every device
+ok(CH.includes('<label for="askObjective">Question or objective</label>') && CH.includes('id="askBtn">Start research</button>'), 'the old names, as they were');
+eq([A.TEXT.console.label.field, A.TEXT.pocket.label.field, A.TEXT.console.label.send, A.TEXT.pocket.label.send],
+  [A.TEXT.both.placeholder.replace(/…$/, ''), A.TEXT.both.placeholder.replace(/…$/, ''), 'Send', 'Send'], 'the field is "Ask anything" and Send is "Send", on both devices');
 ok(CH.includes(`id="askDisclose"> ${A.TEXT.console.label.disclose}</label>`), 'the disclosure box says what today\'s says');
 ok(/id="uploadPick">choose files<\/button>/.test(CH) && A.TEXT.both.attach === 'Choose files', 'attach: today\'s upload words');
 ok(!inToday('Done. Your research will finish soon.') && !inToday('Working, step 2 of 4 · Almost there'), 'an invented sentence is caught');
@@ -682,7 +708,7 @@ const literals = (src) => [...code(src).matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"
   const end = src.indexOf('\n});', start);
   ok(start > 0 && end > start, 'TEXT is one block');
   const outside = literals(src.slice(0, start) + src.slice(end));
-  const MACHINE = /^[a-z][a-zA-Z0-9_]*(-[a-z0-9_]+)*$|^$|^#webEnable$|^[ _,]$/;   // keys, field names, the anchor, separators
+  const MACHINE = /^[a-z][a-zA-Z0-9_]*(-[a-z0-9_]+)*$|^$|^#(webEnable|places)$|^[ _,]$/;   // keys, field names, the anchors, separators
   eq(outside.filter((s) => !MACHINE.test(s) && s !== './agent.mjs'), [], 'ask-state.mjs has no word outside TEXT (the agent\'s words are imported, package W)');
   const bare = (text) => text.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''").replace('/`([^`]+)`/', '');  // strings, and the console's code-span rule
   ok(!/`/.test(bare(src)), 'no template literal builds a sentence');
@@ -734,7 +760,7 @@ const literals = (src) => [...code(src).matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"
   ok(({}).status === undefined && ({}).kind === undefined, 'no prototype was touched');
   // strings from a server: control and direction-changing characters become spaces (workspace.mjs clean())
   const evil = 'busy\u202Eyrter\u2066x\u0007';
-  const shown = A.fromSubmit({ kind: 'error', status: 503, message: evil }).line;
+  const shown = A.fromSubmit({ kind: 'error', status: 500, message: evil }).line;
   ok(!/[\u202a-\u202e\u2066-\u2069\u0000-\u001f]/.test(shown) && shown.startsWith('busy yrter x'), 'bidi and control characters are made spaces');
   ok(!/[\u202a-\u202e]/.test(A.fromTask(consoleTask({ status: 'cancelled', error: 'stop\u202Eped' })).line), 'in a task\'s reason too');
   ok(!/[\u202a-\u202e]/.test(A.fromSubmit({ kind: 'task', task: consoleTask({ objective: 'a\u202Eb', resolved_followup: { anaphor: 'x\u202E', subject: 'y\u2067' } }) }).line), 'and in a queued question');
@@ -846,14 +872,14 @@ const said = (vm) => (vm.thread ? vm.thread.named : vm.line);
   const { root, parts, ask } = mount();
   const fieldLabel = one(root, 'ask-field-wrap');
   ok(fieldLabel.tagName === 'LABEL' && fieldLabel.contains(parts.field), 'the field is inside its label');
-  eq([fieldLabel.childNodes[0].textContent, fieldLabel.childNodes[0].getAttribute('class')], ['Question or objective', 'ask-vh'],
-    'the console\'s label is today\'s, the field\'s accessible name, not shown');
+  eq([fieldLabel.childNodes[0].textContent, fieldLabel.childNodes[0].getAttribute('class')], ['Ask anything', 'ask-vh'],
+    'the field\'s accessible name is the placeholder\'s words (DAY1-M05), not shown');
   eq(parts.field.tagName, 'TEXTAREA', 'a multi-line field');
   eq(parts.field.getAttribute('placeholder'), 'Ask anything…', 'the placeholder is the owner\'s "Ask anything..." (ASK-ANSWERS), with the interface\'s ellipsis');
   eq(parts.field.getAttribute('aria-describedby'), parts.count.getAttribute('id'), 'the field is described by its count only');
   eq(parts.count.getAttribute('aria-live'), 'polite', 'the console\'s count is live, as askCount is today');
   eq(parts.send.getAttribute('aria-describedby'), parts.status.getAttribute('id'), 'Send is described by the one state line');
-  eq(one(parts.send, 'ask-vh').textContent, 'Start research', 'Send says what today\'s button says');
+  eq(one(parts.send, 'ask-vh').textContent, 'Send', 'Send is called Send, for a screen reader too (DAY1-M05)');
   eq([parts.say.getAttribute('role'), parts.say.getAttribute('aria-live'), parts.say.getAttribute('aria-atomic')], ['status', 'polite', 'true'], 'the announcement is a polite live region');
   ok(parts.say.parentNode === parts.form && !parts.foot.contains(parts.say), 'the live region is outside the line, never hidden with it');
   eq([parts.status.getAttribute('role'), parts.status.getAttribute('aria-live')], [null, null], 'the visible line is not a second live region');
@@ -869,9 +895,9 @@ const said = (vm) => (vm.thread ? vm.thread.named : vm.line);
   const bare = mount({ slots: {} });
   ok(bare.parts.voice === null && bare.ask.slots.voice === null, 'no voice slot without a microphone from the page');
   const p = mount({ app: 'pocket' });
-  eq(one(p.root, 'ask-field-wrap').childNodes[0].textContent, 'Question or objective', 'Pocket\'s label is today\'s');
+  eq(one(p.root, 'ask-field-wrap').childNodes[0].textContent, 'Ask anything', 'Pocket\'s label is the console\'s');
   eq([p.parts.field.getAttribute('maxlength'), p.parts.count.getAttribute('aria-live'), p.parts.box], ['300', null, null], 'Pocket: maxlength 300, its counter not live, no override');
-  eq(one(p.parts.send, 'ask-vh').textContent, 'Start research', 'Pocket\'s Send is named as the console\'s (fix round 2, part 1)');
+  eq(one(p.parts.send, 'ask-vh').textContent, 'Send', 'Pocket\'s Send is named as the console\'s');
   eq(under(p), null, 'Pocket at rest: nothing under the field (no count, no "Type a question to enable Submit.")');
 }
 {
@@ -979,7 +1005,7 @@ const said = (vm) => (vm.thread ? vm.thread.named : vm.line);
 for (const [name, outcome, line, app = 'console'] of [
   ['failure', { kind: 'error', status: 503, message: 'instance busy; retry' }, C_SENT.error(503, 'instance busy; retry')],
   ['web off', { kind: 'web-off' }, TODAY_C.WEB_OFF_TEXT],
-  ['server stopped', { kind: 'offline' }, 'Server stopped. Restart nsf console and open the new URL it prints.'],
+  ['server stopped', { kind: 'offline' }, 'Your machine stopped answering. Run nsf start on it again and open the link it prints.'],
   ['clarify', { kind: 'clarify', clarify: CLARIFY }, CLARIFY],
   ['a thrown adapter', () => Promise.reject(new Error('boom')), C_SENT.thrown()],
   ['a malformed outcome', { kind: 'task', task: { status: 'queued' } }, A.TEXT.both.unknownSubmit],
@@ -1003,7 +1029,7 @@ for (const [name, outcome, line, app = 'console'] of [
   // the console's `code` spans, as rich() draws them, in the line and in the announcement
   const m = mount();
   m.ask.render(A.fromSubmit({ kind: 'offline' }));
-  eq(m.parts.status.childNodes.filter((c) => c.tagName === 'CODE').map((c) => c.textContent), ['nsf console'], 'backticks are a code span');
+  eq(m.parts.status.childNodes.filter((c) => c.tagName === 'CODE').map((c) => c.textContent), ['nsf start'], 'backticks are a code span');
   eq(m.parts.say.textContent, m.parts.status.textContent, 'the announcement reads the same words');
 }
 {
@@ -1790,7 +1816,7 @@ for (const [name, outcome, line, app = 'console'] of [
   eq([empty['background-color'], empty.color, empty.opacity], ['transparent', 'var(--ink-muted)', '1'], 'S1: an empty field\'s Send is the arrow alone, in the muted ink');
   ok(fieldRule['max-block-size'].includes('var(--ask-room'), 'R3: the field is further capped by the room the page leaves');
   ok(rule('.ask-composer .ask-bar:focus-within').outline.includes('var(--focus)'), 'the ring goes round the whole pill');
-  eq(rule('.ask-composer .ask-btn', ['@media (prefers-reduced-motion: reduce)']).transition, 'none', 'reduced motion');
+  eq(rule(':root[data-motion="reduce"] .ask-composer .ask-btn').transition, 'none', 'reduced motion (data-motion: the device or the person\'s choice, ADR-154)');
   ok(rule('.ask-composer .ask-bar', ['@media (forced-colors: active)']).border.includes('CanvasText'), 'forced colours: the pill has a real border');
   ok(rule('.ask-composer .ask-send', ['@media (forced-colors: active)']).border.includes('ButtonText'), 'and the send and voice buttons too');
   ok(rules.some((r) => r.context.includes('@media (prefers-contrast: more)')), 'more contrast');
@@ -2057,7 +2083,9 @@ function viewMount({ height = 500, top = null, touch = true, scale = 1 } = {}) {
   v.fire('resize');
   eq([v.props.get('--vvh'), v.props.get('--vv-top'), v.attrs.get('data-keyboard')], ['700px', '30px', undefined],
     '144 px taken is not a keyboard: the box stands at the bottom again');
-  eq(v.foot.style.s.get('max-block-size'), `${440 + 12 - 430}px`, 'and the state has the room above the pill, no floor');
+  // DAY1-A01: the floor of three lines holds over the figure on every short screen; without a keyboard it stops at the
+  // header's limit (top().state, M3: the menu is never covered), here 2 px + the pill's corners above the pill
+  eq(v.foot.style.s.get('max-block-size'), '22px', 'with no keyboard the header\'s limit holds (M3)');
   eq(v.field.style.s.get('--ask-room'), `${730 - 8 - 64 - 8}px`, 'the field\'s room ends at the bottom of what is seen');
   v.vv.height = 500; v.vv.offsetTop = 0;
   v.fire('scroll');

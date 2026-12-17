@@ -137,7 +137,7 @@ def test_a_38_file_upgrades_with_every_row_and_one_safety_copy(tmp_path, monkeyp
     monkeypatch.setattr(checkpoints, "create", watched)
     db = instance_store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 39
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == schema.FACTS_VERSION + 1 == 41
         assert taken == [38] and config.get(db)["talk"] is True       # no row: the defaults
     finally:
         db.close()
@@ -192,18 +192,21 @@ def test_forgetting_since_a_time_a_conversation_and_everything(individual):
     assert store.evidence(db, store.OWNER, active=False) == [] and told in ids(db, "dialogue_forgotten")
 
 
+LEARNED = ("trial", "adopted")     # Day 1 package 8: a new habit is tried first (instance/learning_gate.py)
+
+
 def test_forgetting_what_was_learned_all_or_one_dimension_keeps_what_was_said(individual):
     db, _ = individual
     a = three_conversations(db)
     warm = seen(db, a[0][0], a[0][1], dimension="warmth", at=T0 + 5)
     learn.consolidate(db, T0 + 4 * DAY)
-    assert [h["dimension"] for h in store.habits(db, store.OWNER)] == ["length"]
+    assert [h["dimension"] for h in store.habits(db, store.OWNER, states=LEARNED)] == ["length"]
     out = store.forget_learned(db, store.OWNER, T0 + 5 * DAY, dimension="warmth")
     assert out["evidence"] == 1 and warm in ids(db, "dialogue_forgotten") and out["habits"] == 0
     assert len(store.evidence(db, store.OWNER)) == 3 and count(db, "dialogue_turns") == 3
     out = store.forget_learned(db, store.OWNER, T0 + 5 * DAY)
     assert out["evidence"] == 3 and out["habits"] == 1 and count(db, "dialogue_turns") == 3
-    assert store.habits(db, store.OWNER) == [] and \
+    assert store.habits(db, store.OWNER, states=LEARNED) == [] and \
         [h["reason"] for h in store.habits(db, store.OWNER, states=("retired",))] == ["support_forgotten"]
 
 
@@ -259,15 +262,15 @@ def test_a_restore_of_an_older_archive_brings_back_nothing_forgotten_withdrawn_o
     a = three_conversations(db)
     three_conversations(db, person=FAMILY, dimension="warmth")
     learn.consolidate(db, T0 + 4 * DAY)
-    (habit,) = store.habits(db, store.OWNER)
-    (family_habit,) = store.habits(db, FAMILY)
+    (habit,) = store.habits(db, store.OWNER, states=LEARNED)
+    (family_habit,) = store.habits(db, FAMILY, states=LEARNED)
     told = store.set_preference(db, store.OWNER, "humour", -1, T0 + 4 * DAY)
     archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 5 * DAY)
     store.forget_turns(db, store.OWNER, T0 + 6 * DAY, turn_id=a[0][0])               # one exchange
     store.withdraw(db, store.OWNER, told, T0 + 6 * DAY)                               # one learned item off
     store.retire_habit(db, FAMILY, family_habit["id"], T0 + 6 * DAY)                  # the person rejects a habit
     live_habits = {r[0]: r[1:] for r in db.execute("SELECT id, state, reason FROM dialogue_habits")}
-    assert live_habits[habit["id"]][0] == "adopted"         # two conversations still carry it
+    assert live_habits[habit["id"]][0] == "trial"           # two conversations still carry it
 
     checkpoints.restore(db, archive["id"], tmp_path / "copy.sqlite", T0 + 7 * DAY)
     with closing(sqlite3.connect(tmp_path / "copy.sqlite")) as copy:
@@ -344,18 +347,18 @@ def test_a_habit_the_person_rejected_stays_rejected_in_a_restored_copy(individua
     db, path = individual
     three_conversations(db, person=FAMILY)
     learn.consolidate(db, T0 + 4 * DAY)
-    (habit,) = store.habits(db, FAMILY)
-    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 5 * DAY)       # the habit adopted in the archive
+    (habit,) = store.habits(db, FAMILY, states=LEARNED)
+    archive = checkpoints.create(db, path, tmp_path / "cps", T0 + 5 * DAY)       # the habit (on trial) in the archive
     store.retire_habit(db, FAMILY, habit["id"], T0 + 6 * DAY)
     checkpoints.restore(db, archive["id"], tmp_path / "copy.sqlite", T0 + 7 * DAY)
     copy = instance_store.connect(tmp_path / "copy.sqlite")
     try:
         retired = [(h["id"], h["state"], h["reason"])
-                   for h in store.habits(copy, FAMILY, states=("adopted", "retired"))]
+                   for h in store.habits(copy, FAMILY, states=("trial", "adopted", "retired"))]
         assert retired == [(habit["id"], "retired", "withdrawn")]
         tid, thread = turn(copy, person=FAMILY, at=T0 + 8 * DAY)                       # more support, not a new try
         seen(copy, tid, thread, person=FAMILY, at=T0 + 8 * DAY + 1)
-        assert learn.consolidate(copy, T0 + 9 * DAY)["adopted"] == 0 and store.habits(copy, FAMILY) == []
+        assert learn.consolidate(copy, T0 + 9 * DAY)["adopted"] == 0 and store.habits(copy, FAMILY, states=LEARNED) == []
     finally:
         copy.close()
 
@@ -368,7 +371,9 @@ def test_expiry_removes_what_was_said_and_keeps_the_learned_numbers(individual):
     db, _ = individual
     old = three_conversations(db, at=T0 - 300 * DAY, dimension="formality", direction=-1, source="manner", n=6)
     learn.consolidate(db, T0 - 290 * DAY)
-    (habit,) = store.habits(db, store.OWNER)
+    (habit,) = store.habits(db, store.OWNER, states=("trial",))
+    with instance_store.write(db):      # Day 1 package 8: as a trial its baseline settled (learn.settle_trial)
+        db.execute("UPDATE dialogue_habits SET state='adopted' WHERE id=?", (habit["id"],))
     recent, _ = turn(db, at=T0 - DAY)
     assert learn.due(db, T0) is True                             # nothing new was observed: the old text is due
     out = learn.consolidate(db, T0)

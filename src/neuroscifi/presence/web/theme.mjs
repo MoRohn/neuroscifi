@@ -66,6 +66,43 @@ export function initTheme() {
   addEventListener('storage', (event) => { if (event.key === THEME_KEY) apply(read()); });  // other tabs
 }
 
+// Reduce Motion (ADR-154): the person's choice for this device, persisted in localStorage "nsf.motion": "device"
+// (follow this device's own setting, the default), "reduce" or "full". There is no still choice: the figure always moves.
+// Applied as <html data-motion> (resolved: "reduce" | "full", which the stylesheets and the figure follow) and
+// data-motion-pref. theme-boot.js sets both before the first paint; a change applies at once, in every tab.
+export const MOTION_KEY = 'nsf.motion';
+export const MOTION_PREFS = Object.freeze(['device', 'reduce', 'full']);
+const quiet = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const movers = new Set();
+function readMotion() {
+  try { const value = localStorage.getItem(MOTION_KEY); return MOTION_PREFS.includes(value) ? value : 'device'; } catch { return 'device'; }
+}
+export function motionPref() { const v = document.documentElement.getAttribute('data-motion-pref'); return MOTION_PREFS.includes(v) ? v : readMotion(); }
+// true when the figure and the pages move less: the person chose it, or this device asks for it and they left it to the device
+export function motionReduced(pref = motionPref()) { return pref === 'reduce' || (pref === 'device' && quiet?.matches === true); }
+function applyMotion(pref) {
+  const root = document.documentElement, motion = motionReduced(pref) ? 'reduce' : 'full';
+  const changed = root.getAttribute('data-motion') !== motion || root.getAttribute('data-motion-pref') !== pref;
+  root.setAttribute('data-motion-pref', pref);
+  root.setAttribute('data-motion', motion);
+  if (changed) for (const fn of movers) fn(motion === 'reduce', pref);
+}
+export function setMotionPref(pref) {
+  if (!MOTION_PREFS.includes(pref)) throw new Error('motion must be device, reduce or full');
+  try { localStorage.setItem(MOTION_KEY, pref); } catch { /* private mode: still applied for this page */ }
+  applyMotion(pref);
+}
+// fn(reduced, pref) on every change: the person's choice, this device's setting, another tab
+export function onMotionChange(fn) { movers.add(fn); return () => movers.delete(fn); }
+let wiredMotion = false;
+export function initMotion() {
+  if (wiredMotion) return;
+  wiredMotion = true;
+  applyMotion(readMotion());
+  quiet?.addEventListener?.('change', () => applyMotion(motionPref()));
+  addEventListener('storage', (event) => { if (event.key === MOTION_KEY) applyMotion(readMotion()); });
+}
+
 // WCAG relative luminance and contrast ratio, used by the geometry validator's contrast rule.
 function channel(c) { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }
 export function luminance(hex) {

@@ -202,7 +202,7 @@ function side(b, head, h, marks) {
 
 function outcome(b, h) {
   const out = [];
-  const lines = [...b.checked, ...b.notChecked];
+  const lines = [...b.done, ...b.checked, ...b.notChecked];
   if (lines.length) out.push(h('ul', { class: 'answerchecks' }, lines.map((text) => h('li', { class: 'answerchecked', text }))));
   for (const u of b.undo) out.push(h('p', { class: 'answerundo' }, FORM_WORDS.undo(u.path), h('code', { text: u.command })));
   return out;

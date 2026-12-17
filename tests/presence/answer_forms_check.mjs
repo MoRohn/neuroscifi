@@ -115,7 +115,8 @@ for (const [name, fx] of Object.entries(fixtures)) {
     if (r.form === 'outcome') {
       const b = fx.expect.blocks[0];
       eq(byId(root, 'answerTrust').length, 0, `${where}: no research trust line on an action`);
-      eq(byClass(root, 'answerchecked').map(text), [...b.checked, ...b.notChecked], `${where}: what was checked and what was not, in the report's words`);
+      eq(byClass(root, 'answerchecked').map(text), [...b.done, ...b.checked, ...b.notChecked], `${where}: what was done, how to undo it, what was checked and what was not, in the report's words`);
+      if (name === 'outcome-failed') ok(b.done.some((x) => x.startsWith('What was done: wrote ')) && b.done.some((x) => x.startsWith('How to undo it: ')), `${where}: a failed task still says what it changed and how to undo it`);
       const undo = byClass(root, 'answerundo');
       eq(undo.length, b.undo.length, `${where}: one undo per removal the trash holds`);
       b.undo.forEach((u, i) => {

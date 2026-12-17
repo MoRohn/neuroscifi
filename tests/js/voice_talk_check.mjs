@@ -160,7 +160,7 @@ function server() {
   const s = { calls, voiceIn: true, voiceOut: true, consented: false, lease: { granted: true }, hang: false, late: [], gone: false,
     status() {
       return { available: { voice_in: s.voiceIn, voice_out: s.voiceOut },
-        engines: { asr: { state: s.voiceIn ? "ready" : "down" }, tts: { state: s.voiceOut ? "ready" : "down" }, duplex: { state: "off" } },
+        engines: { asr: { state: s.voiceIn ? "ready" : s.notSetUp ? "not_configured" : "down" }, tts: { state: s.voiceOut ? "ready" : "down" }, duplex: { state: "off" } },
         voices: ["af"], settings: { voice: "af", retain_audio: false, audio_ttl_hours: 24, transcript_visible: true },
         capture: { held: false, this_device: false, label: "" } };
     } };
@@ -688,6 +688,16 @@ P.mic.click(); await settle();
   await settle();
   eq([A.talk.state, A.talk.button.getAttribute("aria-describedby")], ["off", null], "up again: off, no description");
 }
+{ // Day 1 package 6 (I5): speech recognition never set up on this machine says so in plain words
+  S.voiceIn = false; S.notSetUp = true;
+  await P.api.refreshStatus();
+  await settle();
+  eq([A.talk.state, A.said()], ["unavailable", "Voice is not set up on your machine yet. Typing works."], "voice not set up: the plain words");
+  S.voiceIn = true; S.notSetUp = false;
+  await P.api.refreshStatus();
+  await settle();
+  eq(A.talk.state, "off", "set up: off again");
+}
 { // text only; unavailable wins over a start in flight
   await P.client.setMode("text_only");
   await settle();
@@ -877,7 +887,7 @@ const stateWatch = [];
   ok(/inline-size:var\(--control-h,44px\)/.test(btn) && /block-size:var\(--control-h,44px\)/.test(btn), "a 44 px target (§7.3)");
   ok(/inline-size:36px/.test(rule(".nsfv-talk-disc")) && /block-size:36px/.test(rule(".nsfv-talk-disc")), "a 36 px disc (§7.3)");
   ok(/outline:var\(--focus-w,3px\) solid var\(--focus/.test(rule(".nsfv-talk:focus-visible")) && /outline-offset:var\(--focus-gap,2px\)/.test(rule(".nsfv-talk:focus-visible")), "a 3 px focus ring 2 px off (§7.2)");
-  ok(/@media \(prefers-reduced-motion:reduce\)\{\.nsfv-talk\{transition:none\}/.test(css), "reduced motion: no transition (§6.7)");
+  ok(/@media \(prefers-reduced-motion:reduce\)\{:root:not\(\[data-motion=full\]\) \.nsfv-talk\{transition:none\}/.test(css) && /:root\[data-motion=reduce\] \.nsfv-talk\{transition:none\}/.test(css), "reduced motion: no transition (§6.7), the device's or the person's choice (ADR-154)");
   const forced = /@media \(forced-colors:active\)\{([\s\S]*?)\n\}/.exec(css.slice(css.indexOf(".nsfv-talk-wrap")));
   ok(forced && /\[data-state="live"\][^{]*\{[^}]*background:Highlight/.test(forced[1]) && /border:1px solid ButtonText/.test(forced[1]), "forced colours: a border, and the live state filled with Highlight (§6.9)");
   const off = rule('.nsfv-talk[aria-disabled="true"]');

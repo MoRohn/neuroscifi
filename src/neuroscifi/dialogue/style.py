@@ -5,7 +5,8 @@ level and where it came from, the strongest source first:
   now        an instruction in this very message
   thread     an instruction or reaction earlier in this conversation
   said       the person's standing instruction for this kind of situation, then for any
-  habit      what consolidation learned (learn.py), for this situation, then for any; never beyond one step
+  habit      what consolidation learned (learn.py), for this situation, then for any; never beyond one step; a habit on
+             trial only in the conversations of its trial arm
 A later instruction replaces an earlier one; two later reactions against a standing instruction suspend it.
 
 What is NOT here is the point: no dimension says agree, approve, praise or believe. `critique` and `directness` change how
@@ -54,8 +55,10 @@ def _latest(rows):
 
 def resolve(evidence, habits, *, thread, situation, now_directives=()) -> dict:
     """{dimension: Level} for this turn. `evidence`, `habits`: the person's active rows (store.evidence, store.habits);
-    `now_directives`: those read from the message being answered."""
-    out = {}
+    `now_directives`: those read from the message being answered. Of the learned habits that would apply, at most
+    instance/learning_gate.LIMITS["per_reply"] do, the most recent and best supported first (learning_gate.ranked)."""
+    from ..instance import learning_gate
+    out, used = {}, []
     current = {d.dimension: d for d in now_directives if d.direction}
     for dimension in DIMENSIONS:
         mine = [e for e in evidence if e["dimension"] == dimension]
@@ -76,12 +79,20 @@ def resolve(evidence, habits, *, thread, situation, now_directives=()) -> dict:
             if len({e["thread"] for e in against}) < 2:
                 out[dimension] = Level(dimension, 2 * told["direction"], "said", (told["id"],))
             # else suspended: neither the instruction nor a habit applies
-        else:
+        else:       # an adopted habit; one on trial only in the conversations of its trial arm (learn.settle_trial)
             found = next((h for s in (situation, "any") for h in habits
-                          if h["dimension"] == dimension and h["situation"] == s and h["state"] == "adopted"), None)
+                          if h["dimension"] == dimension and h["situation"] == s and (
+                              h["state"] == "adopted" or h["state"] == "trial" and _trial_arm(h["id"], thread))), None)
             if found is not None:
                 out[dimension] = Level(dimension, found["direction"], "habit", (found["id"],))
-    return out
+                used.append(found)
+    kept = {h["id"] for h in learning_gate.ranked(used)}
+    return {d: level for d, level in out.items() if level.source != "habit" or level.evidence[0] in kept}
+
+
+def _trial_arm(habit_id, thread) -> bool:
+    from ..instance import learning_gate
+    return learning_gate.trial_arm(habit_id, thread)
 
 
 def notes(evidence, *, thread) -> list:

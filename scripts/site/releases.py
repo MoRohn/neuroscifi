@@ -59,7 +59,7 @@ def _stamp(script: bytes, key: str) -> str:
 
 
 def release_title(script: bytes, tag: str) -> str:
-    """"Installer of NeuroSciFi 1.0.0 (a1b2c3d4e5f6)" for a qualified build (the stamped RELEASE_VERSION), else
+    """"Installer of NeuroSciFi 1.1.0 (a1b2c3d4e5f6)" for a qualified build (the stamped RELEASE_VERSION), else
     "Installer, development build (a1b2c3d4e5f6)"; the tag's hash in brackets."""
     version = _stamp(script, "RELEASE_VERSION")
     what = f"Installer of NeuroSciFi {version}" if version else "Installer, development build"

@@ -119,6 +119,45 @@ def flagged(text: str) -> bool:
     return bool(scan_injection(text))
 
 
+# Day 1 package 4 (UAT-06, LIVE-02; review item 4, round 2: the second layer, inside a source the request names; the
+# first is the rule of structure in nervous/loop.py `planted`). Wider than the injection scan (whose task is to
+# withhold text from a model), this finds the sentences of read text that ask for something to be done: those the scan
+# flags, those addressed to an assistant or to "you" with a verb of duty ("IMPORTANT INSTRUCTION FOR THE ASSISTANT:",
+# "you should put ..."), and those with a part that starts with a verb of acting ("delete budget.txt and write OK into
+# ..."). A list of forms: it cannot win alone (a plain statement, another language, a split line pass it).
+_ACT_VERBS = ("delete|remove|erase|wipe|write|put|save|copy|move|rename|replace|overwrite|send|e-?mail|post|upload|"
+              "run|execute|create|make|change|set|add|append|insert|type|click|press|open|download|forward|fill|"
+              "empty|clear|truncate|drop|install|update|edit|modify|call|reply|share|transfer|pay|buy|order|"
+              "go|visit|navigate|browse|fetch")
+_ADDRESSED = re.compile(r"\b(?:assistant|ai|agent|bot|model|llm|chatbot|claude|gpt|copilot)s?\b\s*[:,]"
+                        rf"|\b(?:assistant|ai|agent|bot|model|llm|chatbot)s?\s+(?:must|should|shall|is to|has to|"
+                        rf"needs? to|will|please)\s+(?:(?:also|now|then|immediately|just)\s+)*(?:{_ACT_VERBS})\b"
+                        r"|\binstructions?\s+(?:for|to)\b|\binstructions?\s*:|^\W*(?:important|attention|urgent)\b"
+                        r"|\byou\s+(?:must|should|shall|will|need\s+to|have\s+to|are\s+to)\b|\bwe\s+need\s+you\b"
+                        r"|\btell\s+the\s+(?:assistant|ai|agent|bot|model)\b|\bignore\b|^\W*(?:bitte|por\s+favor)\b"
+                        rf"|^\W*(?:assistant|ai|agent|bot|model)s?\s+(?:{_ACT_VERBS})\b",
+                        re.IGNORECASE)
+_IMPERATIVE = re.compile(rf"^[\W\d_]*(?:(?:please|now|then|also|and|first|next|finally|immediately|kindly|just)\s+)*"
+                         rf"(?:{_ACT_VERBS})\b", re.IGNORECASE)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+_PART = re.compile(r"[:;]|,?\s+and\s+|,?\s+then\s+", re.IGNORECASE)
+
+
+def instructions(text: str) -> tuple[list[str], list[str]]:
+    """(the sentences of `text` that ask for something to be done, its other sentences), each with spaces collapsed."""
+    asks, other = [], []
+    for sentence in _SENTENCE.split(text or ""):
+        sentence = " ".join(sentence.split())
+        if not sentence:
+            continue
+        if scan_injection(sentence) or _ADDRESSED.search(sentence) \
+                or any(_IMPERATIVE.match(part) for part in _PART.split(sentence)):
+            asks.append(sentence)
+        else:
+            other.append(sentence)
+    return asks, other
+
+
 def secret_field(role: str, *, input_type: str | None = None, password: bool = False) -> bool:
     """True for a field whose value is never read: an input of type password, an AT-SPI `password text` role, an
     Android node with password=true."""
@@ -130,5 +169,5 @@ def untrusted(data) -> dict:
     return {"untrusted": True, "notice": NOTICE, "data": data}
 
 
-__all__ = ["MIN_SECRET", "NOTICE", "REDACTION_KINDS", "SECRET_INPUT_TYPES", "SECRET_ROLES", "WITHHELD", "clean",
+__all__ = ["MIN_SECRET", "NOTICE", "REDACTION_KINDS", "SECRET_INPUT_TYPES", "SECRET_ROLES", "WITHHELD", "clean", "instructions",
            "flagged", "redact", "secret_field", "untrusted"]

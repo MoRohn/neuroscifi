@@ -24,7 +24,7 @@ export const TONES = Object.freeze(['normal', 'warn', 'danger']);
 // an offered hand-off that surfaces by itself (Pocket).
 export const ACTIONS = Object.freeze(['open', 'cancel', 'resume', 'run-again', 'continue', 'web-on', 'edit', 'remove',
   'send-now', 'accept', 'pick-up', 'choose', 'discard',     // these three: fromContinuity (V1 P-b, P-d)
-  'look-up', 'forget-talk']);                               // a conversation reply's (RELATIONAL)
+  'look-up', 'forget-talk', 'places']);                     // a conversation reply's (RELATIONAL; places: Day 1 package 5)
 // The thread (LIVING S1, owner decision LIVING-ANSWERS 3 and 4): at most this many page marks, then "+n"
 export const MARKS_MAX = 8;
 // The console's 2000 characters (webcortex MAX_OBJECTIVE) inside its 8192-byte body (console/server.py MAX_TEXT_BODY)
@@ -57,9 +57,10 @@ export const TEXT = Object.freeze({
     join: '{a} · {b}', cut: '{a}…', listMore: '{a}, {b}', listTwo: '{a} and {b}',
   }),
   console: Object.freeze({
-    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', review: 'Open the proposal', cancel: 'Cancel',
+    label: Object.freeze({ field: 'Ask anything', send: 'Send', open: 'Open', review: 'Open the proposal', cancel: 'Cancel',
       resume: 'Resume from checkpoint', 'run-again': 'Run again as a new task', 'web-on': 'Turn on web access',
-      disclose: 'Send these details to search providers anyway', 'look-up': 'Look it up', 'forget-talk': 'Forget this' }),
+      disclose: 'Send these details to search providers anyway', 'look-up': 'Look it up', 'forget-talk': 'Forget this',
+      places: 'Allowed places' }),
     // console.js TASK_LABELS and taskLabel
     task: Object.freeze({ queued: 'Queued', discovering: 'Discovering', reading: 'Reading', evaluating: 'Evaluating',
       synthesizing: 'Synthesizing', acting: 'Acting', completed: 'Completed', partial: 'Partial', failed: 'Failed',
@@ -89,8 +90,9 @@ export const TEXT = Object.freeze({
       webOff: 'Web access is off, so nothing was sent. To research, choose “Turn on web access”.',
       allowance: 'Today’s allowance for autonomous research is used up, so this proposal cannot start now. Approve it again tomorrow, or raise the daily allowance with `nsf web config`.',
       writesPaused: 'Writes are paused by regulation ({reason}), so nothing was saved. Free disk space, forget evidence or raise the limit, then try again.',
-      http: '{message} (HTTP {status})',
-      offline: 'Server stopped. Restart `nsf console` and open the new URL it prints.',
+      http: '{message}',
+      busy: 'Your machine is busy with another request. Please try again in a moment.',
+      offline: 'Your machine stopped answering. Run `nsf start` on it again and open the link it prints.',
       unexpected: 'Unexpected error in the console page.',
       tooLongChars: '{chars} characters: the limit is {limit}. Shorten the question; nothing is cut off for you.',
       tooLongBytes: 'Too long by {over} bytes. Shorten the question.',
@@ -100,6 +102,7 @@ export const TEXT = Object.freeze({
       workerDown: 'Your machine has no research worker running, so this task waits. Start `neuroscifi-webcortex` (or run `nsf web work`), or restart the console with `--web-worker`.',
       workerStopped: 'The research worker running this task stopped responding. Cancel it, or resume it once the worker runs again.',
       workerError: 'This research stopped because of an error inside the research worker. Resume it to continue from its last checkpoint; sources already read are reused.',
+      actionError: 'This action stopped before it was done. Its report says what was done and what changed.',
       endedEarly: 'This research ended early ({label}).',
       ended: 'This research ended: {reason}.',
       confirmTitle: 'Send private details to search providers?',
@@ -111,7 +114,7 @@ export const TEXT = Object.freeze({
     why: Object.freeze({ 'web-off': 'Turn on web access first.' }),
   }),
   pocket: Object.freeze({
-    label: Object.freeze({ field: 'Question or objective', send: 'Start research', open: 'Open', review: 'Open the proposal', cancel: 'Cancel research',
+    label: Object.freeze({ field: 'Ask anything', send: 'Send', open: 'Open', review: 'Open the proposal', cancel: 'Cancel research',
       continue: 'Continue research', edit: 'Edit', remove: 'Remove', 'send-now': 'Send now', accept: 'Accept hand-off',
       'look-up': 'Look it up', 'forget-talk': 'Forget this' }),
     // research-ui.mjs LABEL
@@ -198,6 +201,7 @@ export const TEXT = Object.freeze({
     marks: '{n} pages so far', mark: '1 page so far', more: '+{n}',
     details: 'Details', detailsName: 'Details of this research',
     stages: 'Stages', counts: 'So far', asked: 'Asked from', kind: 'Chosen as', budget: 'Budget', question: 'Your question',
+    learned: 'Learned',
     done: '{label} (done)', current: '{label} (in progress)', todo: '{label} (not reached)', finished: '{label} (finished)',
     honest: 'The stage is the one the worker reports; nothing is estimated.',
     spent: '{searches} searches, {pages} pages so far', spentSearches: '{searches} searches so far', spentPages: '{pages} pages so far',
@@ -213,6 +217,14 @@ export const TEXT = Object.freeze({
     forgetTitle: 'Forget this exchange?',
     forgetText: 'What you said, the reply and what was learned from them are forgotten. This cannot be undone.',
     forgetOk: 'Forget',
+    // SEC-02: a look-up a reply offered is shown, editable, before it goes; words only earlier talk holds are left out
+    lookTitle: 'Look this up on the web?',
+    lookText: 'It would send: “{question}”.{left} You can change it in the ask box before you send it.',
+    lookLeft: ' Left out, from what you said before: {words}. Type them in if you want them searched.',
+    lookOk: 'Put it in the ask box',
+    lookDraft: 'Check the question and change it if you want, then press Send.{left}',
+    lookSeparator: ', ',
+    lookButton: 'Look up “{question}”',
   }),
   // continuity (V1 P-b, P-d): fromContinuity and projectLine below
   continuity: Object.freeze({
@@ -244,6 +256,7 @@ const STAGES = ['discovering', 'reading', 'evaluating', 'synthesizing'];
 const RUNNING = [...STAGES, 'acting'];
 const TERMINAL = ['completed', 'partial', 'failed', 'cancelled'];
 const WEB_ON_HREF = '#webEnable';
+const PLACES_HREF = '#places';            // Day 1 package 5: the console's Allowed places page
 // console.js errorBlock: a failure text that reads like code stays under technical detail, never in the line
 const TECHNICAL = /[A-Z][A-Za-z]+(Error|Exception)\b|Traceback|\w+_\w+|\.py\b/;
 const WRITES_PAUSED = /^(web memory )?writes are paused:\s*/i;
@@ -504,7 +517,7 @@ function consoleLine(t, status, at, stopping, proposed, workerMissing, workerDow
     return memory ? fill(TEXT.both.join, { a: label, b: TEXT.console.task.memory }) : label;
   }
   if (!error) return label;
-  if (status === 'failed') return L.workerError;
+  if (status === 'failed') return own(t, 'mode') === 'act' ? L.actionError : L.workerError;   // DAY1-L06
   if (TECHNICAL.test(error)) return fill(L.endedEarly, { label: label.toLowerCase() });
   return fill(L.ended, { reason: error.replace(/\.$/, '') });
 }
@@ -532,6 +545,8 @@ function pocketLine(t, status, at, workerMissing) {
 //                                             label; "Look it up" (the offered question, else `asked`, the words sent)
 //                                             and "Forget this" (the exchange `turn`; not with `read_only`: a
 //                                             device that follows the owner read-only forgets nothing of theirs)
+//   {kind:'look_up', question, left_out}      "yes" to an offered look-up: its question is put in the ask box to be
+//                                             checked first (SEC-02); `left_out`, the words left out of it
 //   {kind:'forgotten', all}                   that exchange was forgotten, or (all: true) every conversation
 //   {kind:'refused', kinds}                   the privacy screen found private data; nothing was sent. The console's
 //                                             ask box adds `question` (the refused text is the page's own, ask.send:
@@ -573,20 +588,32 @@ function submitModel(o, app, workerMissing) {
   }
   if (kind === 'talk') {
     // the whole reply (the server keeps at most 20000 characters), its control characters made spaces as clean()'s
-    const said = str(own(o, 'said')).replace(CONTROL, ' ').trim(), question = clean(own(o, 'look_up')) || clean(own(o, 'asked'));
+    const said = str(own(o, 'said')).replace(CONTROL, ' ').trim(), question = clean(own(o, 'look_up'));   // N1: no offer from the server, no button (never the message itself)
     const turn = own(o, 'read_only') === true ? null : own(o, 'turn');
+    // Day 1 package 5: a request to act with no folder allowed yet leads to the page that allows one (the console's
+    // only), in place of a look-up: a request to act is never sent as research (SEC-01)
+    const link = own(o, 'link'), places = app === 'console' && link !== null && typeof link === 'object' && link.href === PLACES_HREF;
     if (!said) return unknown('submit', TEXT.both.unknownSubmit);
+    const primary = places ? act(app, 'places', { href: PLACES_HREF }) : question ? act(app, 'look-up', { question, leftOut: words_(own(o, 'left_out')),     // SEC-01: the button
+      label: fill(TEXT.talk.lookButton, { question: short(question, 80) }) }) : null;           // says what it sends
+    const secondary = typeof turn === 'string' && turn ? act(app, 'forget-talk', { turn }) : null;
+    // Day 1 package 8: a learning applied to this reply is one plain line in its details only (nothing pushed)
+    const applied = listOf(own(o, 'applied')).map(clean).filter(Boolean).slice(0, 3);
+    const thread = applied.length ? sentences({ id: null, question: '', word: '', note: '', actions: [primary, secondary].filter(Boolean),
+      sections: [{ title: TEXT.thread.learned, items: applied.map((text) => ({ state: 'note', text })) }], pages: null, marks: 0, more: 0 }) : undefined;
     // quote: the reply is the model's own words, drawn as plain text (no `code` spans; ask.mjs write())
     return say('completed', fill(TEXT.both.join, { a: said, b: TEXT.talk.label }), { word: '', accepted: true, quote: said,
-      primary: question ? act(app, 'look-up', { question }) : null,
-      secondary: typeof turn === 'string' && turn ? act(app, 'forget-talk', { turn }) : null });
+      primary, secondary, ...(thread ? { thread } : {}) });
+  }
+  if (kind === 'look_up') {
+    return say('drafted', fill(TEXT.talk.lookDraft, { left: lookLeftLine(own(o, 'left_out')) }), { word: '' });
   }
   if (kind === 'forgotten') return say('completed', own(o, 'all') === true ? TEXT.talk.forgottenAll : TEXT.talk.forgotten, { word: '' });
   if (kind === 'refused') return refusal(own(o, 'kinds'), app, own(o, 'question'), own(o, 'edited') === true);
   if (kind === 'web-off') return webOff(app);
   if (kind === 'continuity') return fromContinuity(own(o, 'answer'), { app });
   if (kind === 'error') {
-    return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'), own(o, 'edited') === true)
+    return app === 'pocket' ? pocketError(own(o, 'status'), own(o, 'code'), own(o, 'edited') === true, own(o, 'said'))
       : consoleError(own(o, 'status'), own(o, 'message'));
   }
   if (kind === 'thrown') return app === 'console' ? say('failed', L.unexpected, { tone: 'danger' }) : unknown('submit', TEXT.both.unknownSubmit);
@@ -601,6 +628,17 @@ function submitModel(o, app, workerMissing) {
   if (kind === 'empty') return say('empty', app === 'pocket' ? L.typeFirst : L.empty, { tone: 'warn' });
   if (kind === 'too-long') return tooLong(own(o, 'chars'), own(o, 'bytes'), own(o, 'limit'), app);
   return unknown('submit', TEXT.both.unknownSubmit);
+}
+
+// the words a look-up left out (SEC-02), listed in plain text: '' when none
+export function leftOut(words) {
+  return words_(words).join(TEXT.talk.lookSeparator);
+}
+const words_ = (words) => (Array.isArray(words) ? words : []).filter((w) => typeof w === 'string').map(clean).filter(Boolean);
+// the look-up's words left out, as the line words them
+export function lookLeftLine(words) {
+  const left = leftOut(words);
+  return left ? fill(TEXT.talk.lookLeft, { words: left }) : '';
 }
 
 function taskOutcome(task, app, workerMissing) {
@@ -685,11 +723,12 @@ function consoleError(status, message) {
     return model('paused', { from: 'submit', line: fill(L.writesPaused, { reason: clean(str(message).replace(WRITES_PAUSED, '')) }), tone: 'warn' });
   }
   if (status === 0) return model('offline', { from: 'submit', word: TEXT.word.stopped, line: said || L.offline, tone: 'warn' });
+  if (status === 503) return failed(L.busy, 'warn');     // the instance is busy (OPS-27): plain words, never the API's
   return failed(fill(L.http, { message: said, status }).trim(), status >= 500 ? 'danger' : 'warn');
 }
 
 // research-ui.mjs fail(): the code first, then the status; the message ("Spark returned N") is never shown
-function pocketError(status, code, edited = false) {
+function pocketError(status, code, edited = false, said = null) {
   if (!statusOk(status)) return unknown('submit', TEXT.both.unknownSubmit);
   const L = TEXT.pocket.line;
   const failed = (line, state = 'failed', extra = {}) => model(state, { from: 'submit', line, tone: status >= 500 ? 'danger' : 'warn', ...extra });
@@ -706,6 +745,8 @@ function pocketError(status, code, edited = false) {
   // a field changed since the question left is not marked: it no longer holds what was refused (C5)
   if (code === 'private_data') return edited ? failed(L.refusedBySparkEdited, 'drafted') : failed(L.refusedBySpark, 'drafted', { invalid: true });
   if (status === 507) return failed(L.paused, 'paused', { tone: 'warn' });
+  // the model could not answer: its plain words and the line of where to turn (dialogue/danger_help.py, text F)
+  if (code === 'no_answer' && clean(said)) return failed(clean(said));
   if (status === 400) return failed(L.rejected);
   if (status === 403) return failed(L.pairing);
   if (status === 0) return failed(L.unreachable, 'offline', { word: TEXT.word.stopped });

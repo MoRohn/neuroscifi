@@ -219,24 +219,30 @@ def test_cli_end_to_end(tmp_path, capsys):
         raw.execute("UPDATE evidence SET expires_at=? WHERE id='e2'", (time.time() - 1,))
     code, out, _ = run_cli(capsys, "sweep", "--db", db_path)
     assert code == 0 and out["expired"] == 1 and out["checkpoints_stale"] == [cid]
+    # A forget leaves no archive holding what it removed (OPS-01): the archive the sweep left stale cannot be rewritten
+    # (expiry and evidence forgets are not replayed in place), so it is replaced by a new checkpoint at once.
     code, out, _ = run_cli(capsys, "forget", "evidence", "e3", "--db", db_path)
     assert code == 0 and out["status"] == "forgotten" and out["effects"]["checkpoints_stale"] == []
+    assert out["checkpoints_replaced"] == [cid] and out["checkpoints_stale"] == [] and "next_steps" not in out
+    fresh = out["checkpoint_created"]
     code, out, _ = run_cli(capsys, "forget", "evidence", "e3", "--db", db_path)
     assert out["status"] == "absent"
     code, _, err = run_cli(capsys, "promote", "e3", "--db", db_path)
     assert code == 2 and "forgotten" in err
 
     dest = str(tmp_path / "restored.sqlite")
-    code, out, _ = run_cli(capsys, "checkpoint", "restore", str(cid), dest, "--db", db_path)
-    assert code == 0 and out["evidence_removed"] == 2
-    code, _, err = run_cli(capsys, "checkpoint", "restore", str(cid), dest, "--db", db_path)
+    code, out, _ = run_cli(capsys, "checkpoint", "restore", str(fresh), dest, "--db", db_path)
+    assert code == 0 and out["evidence_removed"] == 0          # the new archive never held e2 or e3
+    with sqlite3.connect(dest) as copy:
+        assert copy.execute("SELECT count(*) FROM evidence WHERE id IN ('e2','e3')").fetchone()[0] == 0
+    code, _, err = run_cli(capsys, "checkpoint", "restore", str(fresh), dest, "--db", db_path)
     assert code == 2 and "already exists" in err
 
     code, out, _ = run_cli(capsys, "checkpoint", "rebuild", "--db", db_path)
-    assert code == 0 and out["deleted"] == [cid]
+    assert code == 0 and out["deleted"] == []
     rebuilt = out["new_checkpoint"]["id"]
     code, out, _ = run_cli(capsys, "checkpoint", "prune", "--keep", "1", "--db", db_path)
-    assert code == 0 and out["deleted"] == [] and out["kept"] == [rebuilt]
+    assert code == 0 and out["deleted"] == [fresh] and out["kept"] == [rebuilt]
     code, out, _ = run_cli(capsys, "forget", "partner", "r-secret", "--db", db_path)
     assert code == 0 and out["effects"]["deleted"] == 1
     code, out, _ = run_cli(capsys, "forget", "epoch", "e2", "--db", db_path)
@@ -244,7 +250,7 @@ def test_cli_end_to_end(tmp_path, capsys):
     assert code == 0 and out["status"] == "forgotten" and out["effects"]["deleted"] == 0
     assert out["effects"]["derived_deleted"]["belief_revisions"] == 2
     code, out, _ = run_cli(capsys, "memory", "deletion", "--db", db_path)
-    assert code == 0 and len(out["items"]) == 5
+    assert code == 0 and len(out["items"]) == 9      # with the 3 archives the forgets replaced and the row naming the one the sweep left stale
 
 
 def test_deletion_during_pack_registers_the_archive_stale(instance, tmp_path, monkeypatch):

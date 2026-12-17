@@ -13,6 +13,8 @@ export const VERBS = Object.freeze(['rest', 'attend', 'present', 'turn', 'inspec
 export const ROLES = Object.freeze(['attend', 'inform', 'explore', 'insight', 'verified', 'unsure', 'trouble']);
 export const RELATED = Object.freeze(['in', 'needs', 'against', 'then', 'over', 'like', 'with', 'apart']);
 export const MOST_THINGS = 5, MOST_PATHS = 20, LIMBS = 2;
+// asked to be calm without a budget (living.mjs calm): Reduce Motion's caps (motion.mjs MOTION.reduce) at the clock's pace
+const CALM = Object.freeze({ pace: 1, speed: 6, travel: 2.5, turn: 0.4, grow: 0.08, fade: 1.2 });
 const TOOLS = ['lens', 'page', 'way', 'mark'], ID = /^[\p{L}\p{N}’'-]{1,48}$/u, TAU = Math.PI * 2;
 
 // [] when a directive is one this module may carry out; nothing else is ever shown.
@@ -51,7 +53,7 @@ class Thing {
 
 export class Stage {
   constructor(seed = 1) {
-    this.seed = hash(`stage ${seed}`); this.t = 0; this.at = 0; this.things = []; this.d = NOTHING; this.calm = false; this.ids = 0;
+    this.seed = hash(`stage ${seed}`); this.t = 0; this.at = 0; this.things = []; this.d = NOTHING; this.calm = false; this.budget = null; this.ids = 0;
     this.limbs = Array.from({ length: LIMBS }, () => ({ e: 0, to: null, x: 50, y: 50, vx: 0, vy: 0, mx: 50, my: 50, mvx: 0, mvy: 0, line: new Float64Array(30) }));
     this.room = { x: 0, y: 0, k: 1 }; this.regard = { x: 50, y: 50, s: 0 }; this.link = { s: 0, want: 0 };
   }
@@ -130,36 +132,45 @@ export class Stage {
   // ---- time --------------------------------------------------------------------------------------------------------------------
   tick(dt, body) {
     this.t += dt; this.at += dt; const c = body.centre, { hold, room, look } = this.compose(body);
-    const { d } = this;
+    const { d } = this, B = this.calm ? this.budget ?? CALM : null;     // Reduce Motion: every thing within the budget's caps
+    const fade = B ? (B.fade / B.pace) * dt : Infinity, speed = B ? B.speed / B.pace : Infinity, spin = B ? B.turn / B.pace : Infinity, grow = B ? B.grow / B.pace : Infinity;
     for (const q of this.things) {
       q.px = q.x; q.py = q.y; q.pa = q.a; q.pk = q.k; for (const p of q.parts) p.was.set(p.at);
       const age = this.t - q.born;
-      if (q.leaving) { q.next = null; if (q.key !== '') q.shape(drop(), ''); q.goal.x = c.x; q.goal.y = c.y; q.goal.k = Math.hypot(q.x - c.x, q.y - c.y) < 14 || q.formed < 0.2 ? 1.5 : 7; q.goal.a = 0; }
+      if (q.leaving && B) q.next = null;      // calm: it fades where it is, and does not go back into the body
+      else if (q.leaving) { q.next = null; if (q.key !== '') q.shape(drop(), ''); q.goal.x = c.x; q.goal.y = c.y; q.goal.k = Math.hypot(q.x - c.x, q.y - c.y) < 14 || q.formed < 0.2 ? 1.5 : 7; q.goal.a = 0; }
       else if (q.next && (age > 0.75 || this.calm)) { if (q.shape(q.next.form, q.next.key)) q.formed = Math.min(q.formed, 0.25); q.next = null; }
-      if (this.calm && age < 0.1) { q.x = q.px = q.goal.x; q.y = q.py = q.goal.y; }       // asked to be calm: a thing fades in where it stands
+      if (this.calm && age < 0.1) { q.x = q.px = q.goal.x; q.y = q.py = q.goal.y; q.k = q.pk = q.goal.k; q.vk = 0; }       // asked to be calm: a thing fades in where it stands, at its size
       const stiff = q.leaving ? 14 : 24, damp = 1.62 * Math.sqrt(stiff), born = smooth(age / 0.7);
       const gk = q.next && !q.leaving ? 9 : q.goal.k;
       const ax = stiff * (0.35 + 0.65 * born) * (q.goal.x - q.x) - damp * q.vx, ay = stiff * (0.35 + 0.65 * born) * (q.goal.y - q.y) - damp * q.vy;
-      q.vx += ax * dt; q.vy += ay * dt; q.x += q.vx * dt; q.y += q.vy * dt;
-      q.va += (42 * (q.goal.a - q.a) - 7.5 * q.va - clamp(ax * 0.016, -1.6, 1.6)) * dt; q.a += q.va * dt;       // it swings a little when it is moved
-      q.vk += (46 * (gk - q.k) - 9.5 * q.vk) * dt; q.k = Math.max(0.5, q.k + q.vk * dt);
-      q.formed += ((q.key === '' ? 0 : 1) - q.formed) * ease(dt, 1.8); q.alpha += ((q.leaving && (q.k < 3 || Math.hypot(q.x - c.x - this.room.x, q.y - c.y - this.room.y) < 34) ? 0 : 1) - q.alpha) * ease(dt, 7);
+      q.vx += ax * dt; q.vy += ay * dt;
+      q.va += (42 * (q.goal.a - q.a) - 7.5 * q.va - clamp(ax * 0.016, -1.6, 1.6)) * dt;       // it swings a little when it is moved
+      q.vk += (46 * (gk - q.k) - 9.5 * q.vk) * dt;
+      // calm: a thing's speed is shared out, so that going, turning and changing its form together stay within it
+      if (B) { const v = Math.hypot(q.vx, q.vy), go = 0.5 * speed, rim = Math.max(1, (Math.max(q.w, q.h) * q.k) / 2), turn = Math.min(spin, (0.25 * speed) / rim); if (v > go) { q.vx *= go / v; q.vy *= go / v; } q.va = clamp(q.va, -turn, turn); q.vk = clamp(q.vk, -grow * q.k, grow * q.k); }
+      q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.va * dt; q.k = Math.max(0.5, q.k + q.vk * dt);
+      q.formed += ((q.key === '' ? 0 : 1) - q.formed) * ease(dt, 1.8); q.alpha += clamp(((q.leaving && (B || q.k < 3 || Math.hypot(q.x - c.x - this.room.x, q.y - c.y - this.room.y) < 34) ? 0 : 1) - q.alpha) * ease(dt, 7), -fade, fade);
       // its shapes: built one after another while it is assembled, held apart while it is looked into
       const parts = q.parts, sub = d.subject?.id === q.id && !q.leaving, wide = sub && d.verb === 'open' ? 0.24 * (0.5 - 0.5 * Math.cos(this.at * 0.9)) : 0;
       parts.forEach((p, i) => {
         p.since += dt; const wait = p.late + (sub && d.verb === 'assemble' ? i * 0.85 : 0), here = p.since > wait && !p.gone;
-        p.seen += ((here || (!p.gone && p.seen > 0.5) ? 1 : 0) - p.seen) * ease(dt, 6);
+        p.seen += clamp(((here || (!p.gone && p.seen > 0.5) ? 1 : 0) - p.seen) * ease(dt, 6), -fade, fade);
         let mx = 0, my = 0; if (wide) { for (let k = 0; k < N; k++) { mx += p.to[2 * k]; my += p.to[2 * k + 1]; } const m = Math.hypot(mx, my) || 1; mx = (mx / m) * wide * (i ? 1 : 0.3); my = (my / m) * wide * (i ? 1 : 0.3); if (i && Math.hypot(mx, my) < 0.01) mx = wide; }
-        const ks = p.gone ? 0.02 : here || p.seen > 0.5 ? 1 : 0.06;
-        for (let k = 0; k < 2 * N; k++) { const goal = p.to[k] * ks + (k % 2 ? my : mx); p.v[k] += (78 * (goal - p.at[k]) - 12.5 * p.v[k]) * dt; p.at[k] += p.v[k] * dt; }
+        const ks = B ? 1 : p.gone ? 0.02 : here || p.seen > 0.5 ? 1 : 0.06, most = (0.25 * speed) / Math.max(1, q.k);       // calm: a shape fades in and out at its size
+        if (B && p.seen < 0.05 && !p.gone) for (let k = 0; k < 2 * N; k++) { p.at[k] = p.to[k] + (k % 2 ? my : mx); p.v[k] = 0; }
+        for (let k = 0; k < 2 * N; k++) { const goal = p.to[k] * ks + (k % 2 ? my : mx); p.v[k] = clamp(p.v[k] + (78 * (goal - p.at[k]) - 12.5 * p.v[k]) * dt, -most, most); p.at[k] += p.v[k] * dt; }
       });
       while (parts.length && parts.at(-1).gone && parts.at(-1).seen < 0.02) parts.pop();
     }
-    this.things = this.things.filter((q) => !(q.leaving && (q.k < 2.2 || this.t - q.born > 900)));
+    this.things = this.things.filter((q) => !(q.leaving && (q.k < 2.2 || this.t - q.born > 900 || (B && q.alpha < 0.02))));
     // two pieces keep out of each other's way
     const P = this.things.filter((q) => q.id.startsWith('~piece'));
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, m = Math.hypot(dx, dy) || 0.01, need = (P[i].k + P[j].k) * 0.5; if (m < need) { const f = (18 * (need - m) * dt) / m; P[i].vx -= dx * f; P[i].vy -= dy * f; P[j].vx += dx * f; P[j].vy += dy * f; } }
-    for (const k of ['x', 'y', 'k']) this.room[k] += ((room[k] ?? 0) - this.room[k]) * ease(dt, 2.3);
+    // Reduce Motion: the body makes a third of the room, no faster than the budget lets the whole body go and grow
+    const part = this.calm ? 0.35 : 1, go = B ? ((B.travel ?? B.speed / 4) / B.pace) * dt : Infinity, shrink = grow * dt;
+    for (const k of ['x', 'y']) this.room[k] += clamp(((room[k] ?? 0) * part - this.room[k]) * ease(dt, 2.3), -go, go);
+    this.room.k += clamp(((part === 1 ? room.k ?? 0 : 1 - (1 - (room.k ?? 1)) * part) - this.room.k) * ease(dt, 2.3), -shrink, shrink);
     // the limbs: the tip goes where it touches the thing, the bow of the limb comes after it
     this.limbs.forEach((l, i) => {
       const q = hold[i] && !this.calm ? hold[i] : null; let gx = c.x, gy = c.y, want = 0;
@@ -171,7 +182,7 @@ export class Stage {
       const fat = smooth(l.e * 3); for (let k = 0; k < 10; k++) { const u = k / 9, w = 1 - u; l.line[3 * k] = w * w * c.x + 2 * w * u * l.mx + u * u * l.x; l.line[3 * k + 1] = w * w * c.y + 2 * w * u * l.my + u * u * l.y; l.line[3 * k + 2] = fat * (k === 9 ? 4.1 : lerp(8, 3.2, u ** 0.6)); }
     });
     this.link.want = ['with', 'then'].includes(d.relation) && this.at > 1.4 ? 1 : 0; this.link.s += (this.link.want - this.link.s) * ease(dt, 2);
-    const g = this.regard; g.s += ((look ? 1 : 0) - g.s) * ease(dt, 4); if (look) { g.x += (look.x - g.x) * ease(dt, 7); g.y += (look.y - g.y) * ease(dt, 7); }
+    const g = this.regard; g.s += ((look ? 1 : 0) - g.s) * ease(dt, 4); if (look) { g.x += clamp((look.x - g.x) * ease(dt, 7), -speed * dt, speed * dt); g.y += clamp((look.y - g.y) * ease(dt, 7), -speed * dt, speed * dt); }
     body.limbs = this.limbs.some((l) => l.e > 0.04) ? this.limbs.filter((l) => l.e > 0.04).map((l) => l.line) : null; body.room = this.room; body.regard = g.s > 0.02 ? g : null;
     body.beside = this.things.filter((q) => !q.leaving && q.k > 8 && this.t - q.born > 1.2).map((q) => [q.x, q.y, (Math.max(q.w, q.h) * q.k) / 2 - 3]);
   }

@@ -569,12 +569,12 @@ def test_locked_states_and_api_errors(console, new_page):
     page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url else None)
     page.goto(console.base)
     expect(page.locator("#locked")).to_be_visible()
-    expect(page.locator("#lockedText")).to_contain_text("Open the URL printed by nsf console")
+    expect(page.locator("#lockedText")).to_contain_text("Open the link that nsf start printed")
     expect(page.locator("#menuBtn")).to_be_hidden()   # no menu while locked (the shell's locked mode)
     expect(page.locator("html[data-mode='locked']")).to_have_count(1)
     assert requests == []
     page.goto(console.base + "#token=" + "w" * 40)
-    expect(page.locator("#lockedText")).to_contain_text("session token was rejected")
+    expect(page.locator("#lockedText")).to_contain_text("This link is no longer valid")
     assert "token" not in page.url
     page.goto(console.url)
     go(page, "teach")
@@ -591,7 +591,7 @@ def test_locked_states_and_api_errors(console, new_page):
     page.locator('#bitGroup input[value="1"]').check()
     page.locator("#observeBtn").click()
     expect(page.locator("#observeStatus")).to_have_text(
-        "Evidence id 'fixed-id' is already bound to a different observation (HTTP 409)")
+        "Evidence id 'fixed-id' is already bound to a different observation")   # no "(HTTP 409)" (Day 1 package 7)
     expect(page.locator("#observeStatus")).to_have_class(re.compile("error"))
     page.locator("#obsRoot").fill("")
     page.locator("#observeBtn").click()

@@ -34,7 +34,7 @@ CONFIRM_SECONDS = 60.0
 # fuzzy match and a hand-off are not approvals. Voice may answer one confirmation, never skip a type going forward.
 APPROVAL_TYPES = {"disclose": "disclosure.send", "forget_research": "memory.forget",
                   "forget_conversation": "memory.forget", "enable_autonomy": "autonomy.on",
-                  "remember": "knowledge.accept"}
+                  "remember": "knowledge.accept", "look_up": "research.look_up"}
 OPTION_SPEECH = "You can skip approvals like this one going forward on the console or the command line."
 STANDING_SPEECH = "Not asked: you chose to skip this approval going forward."
 SKIP_REFUSED = ("Only you, on the console or the command line, can skip approvals going forward. Here I can answer "
@@ -388,6 +388,11 @@ class Bridge:
             status_questions = vconfig.get(db).get("status_questions") is True
         except ValueError:          # a damaged settings row: the grammar as it was before the setting
             status_questions = False
+        from ..dialogue import cues
+        if "risk" in cues.read(text).cues:     # someone who may be in danger is answered, with help first: no command,
+            talked = self._talk(db, principal, ctx, text, session)      # research or action, whatever the words hold
+            if talked is not None:
+                return talked
         intent = commands.parse(text, status_questions=status_questions)
         if intent.kind == "chatter":     # V1 K3, K4, K13: the ask box's project prefix and resume wordings
             routed = self._project_or_resume(db, principal, ctx, text, status_questions)
@@ -420,8 +425,8 @@ class Bridge:
                     reply.record["quotes"] = quoted
                     reply.about.append(("task", quoted))
                 return reply
-            return self._submit(db, principal, ctx, follow["question"] if follow else intent.arg,
-                                instruction=intent.instruction)
+            return self._submit(db, principal, ctx, follow["question"] if follow else intent.arg,   # asked with a
+                                instruction=intent.instruction, research_only=not intent.open)  # research verb: never an action
         if intent.fuzzy and intent.kind in CONFIRM_IF_FUZZY:
             what = CONFIRM_IF_FUZZY[intent.kind] + (f" ({intent.arg.replace('_', ' ')})" if intent.arg else "")
             return self._confirm(intent.kind, "intent", {"kind": intent.kind, "arg": intent.arg},
@@ -457,10 +462,12 @@ class Bridge:
             out = self._submit(db, principal, ctx, args["objective"], authorization=orchestrator.AUTHORIZED_DISCLOSURE,
                                instruction=args.get("instruction"))
         elif action == "forget_research":
-            from ..instance import governance
-            governance.forget_research(db, args["task_id"], now)
+            from ..instance import forgetting
+            forgetting.forget(db, "research", args["task_id"], now)
             out = _say("forget", "I forgot that research, its sources and the knowledge that rested only on it.",
                        actions=[{"kind": "context", "last_task_id": None}])
+        elif action == "look_up":           # the question a reply offered, said back first (SEC-02); never an action
+            out = self._submit(db, principal, ctx, args["objective"], research_only=True)
         elif action == "forget_conversation":
             out = Reply("forget", speech=["I deleted this conversation's transcript."],
                         text="Transcript of this voice session deleted.",
@@ -490,19 +497,19 @@ class Bridge:
         return out
 
     # -- intents ------------------------------------------------------------------------------------------------
-    def _submit(self, db, principal, ctx, objective, authorization=None, instruction=None):
+    def _submit(self, db, principal, ctx, objective, authorization=None, instruction=None, research_only=False):
         """A research ask. A reply that starts no task (a refusal, a limit, the confirmation private data needs)
         records the question it was asked as a salted digest (_asked), so that forgetting research with that question
         takes the ask too."""
         with self._research_lock:
-            reply = self._submit_locked(db, principal, ctx, objective, authorization, instruction)
+            reply = self._submit_locked(db, principal, ctx, objective, authorization, instruction, research_only)
         if reply.task_id is None and isinstance(objective, str) and objective.strip():
             return _asked(db, reply, objective)
         if isinstance(objective, str) and objective.strip():
             reply.about.append(("asks", " ".join(objective.split())))
         return reply
 
-    def _submit_locked(self, db, principal, ctx, objective, authorization=None, instruction=None):
+    def _submit_locked(self, db, principal, ctx, objective, authorization=None, instruction=None, research_only=False):
         from ..webcortex import orchestrator
         if not principal.research:
             return _say("refused", "Research from this device is switched off. Turn on Pocket research in the "
@@ -523,6 +530,7 @@ class Bridge:
         def submit():       # V1 K3, K4: the same project prefix and resume answers as the console and Pocket
             return orchestrator.submit(db, objective, self.clock(), origin=principal.origin, family=principal.family,
                                        authorization=authorization, context=context, resume=True,
+                                       look_up=research_only,     # SEC-01: a look-up is never an action
                                        surface=projects.surface_of(principal.origin, principal.family))
         try:
             task = principal.admit(submit) if principal.admit else submit()
@@ -565,23 +573,31 @@ class Bridge:
         if door.kept(db, text, ctx.get("last_objective"), self.clock(), person=principal.person):
             return None
 
+        ran = []
+
         def talk():
+            ran.append(1)
             return turn.answer(db, text, self.clock(), person=principal.person, surface="voice",
                                voice_session=session, spoken=True)
         try:
             out = principal.converse(talk) if principal.converse else talk()
             if out is None and principal.converse:
-                out = turn.past_limit(db, text, self.clock(), person=principal.person, surface="voice", voice_session=session)
+                out = (turn.danger_reply if ran else turn.past_limit)(       # past_limit: the hour was spent
+                    db, text, self.clock(), person=principal.person, surface="voice", voice_session=session)
         except turn.Unanswered as err:
             return _say("refused", str(err))
         if out is None:
             return None
-        if out["kind"] == "look_up":
-            return self._submit(db, principal, ctx, out["objective"])
+        if out["kind"] == "look_up":        # its exact question said back first; the owner may skip that for good
+            left = f" Left out, from what was said before: {', '.join(out['left_out'])}." if out.get("left_out") else ""
+            return self._confirm("research", "look_up", {"objective": out["objective"]},
+                                 f"Look up: {out['objective']}?{left}")
         said = " ".join(out["said"].split())
-        # someone in danger hears all of it: the names of those who can help stand at the end
+        # someone in danger hears all of it: the help text (dialogue/danger_help.py) is the whole reply
         speech = [said] if out.get("risk") or len(said.split()) <= MAX_SPOKEN_WORDS else \
             spoken(re.split(r"(?<=[.!?])\s+", said)) + ["The rest is on screen."]
+        if out.get("no_model"):        # the fixed sentence: nothing was kept, so there is no exchange to link
+            return Reply("talk", speech=speech, text=out["said"], label=out["label"])
         reply = Reply("talk", speech=speech, text=out["said"], source="model", label=out["label"])
         reply.record["turn"] = out["turn"]
         reply.about.append(("talk", out["turn"]))     # a forget of the exchange also leaves the open session (hub._prune)

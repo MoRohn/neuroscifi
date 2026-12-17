@@ -274,6 +274,7 @@ def test_config_off_cancels_the_open_cycle(individual, capsys, monkeypatch):
 
 def test_now_states_the_budget_asks_and_starts(individual, capsys, monkeypatch):
     db, path, clock = individual
+    monkeypatch.setattr(sleep_cli, "_terminal", lambda: True)                # somebody can answer (OPS-31)
     sleep_on(db)
     clock[0] = T0 - 4 * 3600
     monkeypatch.setattr("builtins.input", lambda prompt: "n")
@@ -296,6 +297,7 @@ def test_now_offers_skipping_its_approval_and_once_skipped_starts_without_asking
     says it was allowed by the standing choice; a choice about another type changes nothing; asking again works."""
     from neuroscifi.instance import approvals
     db, path, clock = individual
+    monkeypatch.setattr(sleep_cli, "_terminal", lambda: True)                # somebody can answer (OPS-31)
     sleep_on(db)
     clock[0] = T0 - 4 * 3600
     approvals.choose(db, "sleep.on", True, "console", T0)                    # control: another type
@@ -384,3 +386,28 @@ def test_status_json_holds_the_facts(individual, capsys, monkeypatch):
     assert out["enabled"] is True and out["cycle"]["id"] == cid and out["cycle"]["state"] == "running"
     assert out["open_window"] is None and out["next_window"] == [T0 + 86400, W_END + 86400]
     assert out["scheduler"] is True
+
+
+def test_now_without_a_terminal_refuses_at_once_in_one_line(individual, capsys, monkeypatch):
+    """OPS-31: `nsf sleep now > log` waited without limit at a question nobody saw; a command that cannot ask now
+    refuses at once, as it already did for --json, and a stop at the question is one line, not a traceback."""
+    db, path, _ = individual
+    sleep_on(db)
+
+    def asked(prompt):
+        raise AssertionError("asked")
+    monkeypatch.setattr("builtins.input", asked)
+    monkeypatch.setattr(sleep_cli, "_terminal", lambda: False)
+    assert nsf(path, "now") == 2
+    out, err = said(capsys)
+    assert out == "" and err.strip() == ("nsf sleep now: Starting a cycle asks first, and nobody can answer here: "
+                                         "run it at a terminal, or add --yes to start it.")
+    assert cycle.current(db) is None
+
+    def stopped(prompt):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("builtins.input", stopped)
+    monkeypatch.setattr(sleep_cli, "_terminal", lambda: True)
+    assert nsf(path, "now") == 130
+    assert said(capsys)[1].strip() == "nsf sleep now: Stopped. Nothing was started."
+    assert cycle.current(db) is None

@@ -414,7 +414,9 @@ for (const [state, row] of Object.entries(STATE_ROWS)) {
     const resp = compose(factsFromConsole(task(report({ reasoning: { ...report().reasoning, answer: [hedged(state)] } }))));
     if (row) ok(ids(resp.cautions).includes(row), `a sentence on a ${state} claim raises ${row} (got ${ids(resp.cautions)})`);
     else eq(ids(resp.cautions), ['read-not-cited', 'hedges'].sort((a, b) => CAUTIONS.findIndex((c) => c.id === a) - CAUTIONS.findIndex((c) => c.id === b)), 'a sentence on a supported claim raises nothing but its hedge');
-    const doubtful = ['disputed', 'insufficient', 'not_evaluated'].includes(state);
+    // Day 1 package 6 (UAT-09): a hedged, cited sentence on an insufficient or not-evaluated claim is shown with its caution;
+    // a disputed one still makes the document (before: all three made the document)
+    const doubtful = ['disputed'].includes(state);
     eq(resp.form, doubtful ? 'document' : 'brief', `a lead sentence on a ${state} claim: ${doubtful ? 'document (doubtful-lead)' : 'brief'}`);
     if (doubtful) eq(resp.rule, 'doubtful-lead', `the rule says why (${state})`);
     if (row) ok(resp.cautions.find((c) => c.id === row).neverFolded, `${row} is never folded`);
@@ -462,18 +464,22 @@ for (const [label, row] of Object.entries({ supported: null, disputed: 'verdict-
   ok(resp.trust.words.includes('the sources disagree') && !resp.trust.words.includes('no disagreement'), `the trust line: ${resp.trust.words}`);
 }
 
-// (a) weak monitoring makes a document; each of its three signs, and a monitor that is not weak
+// (a) weak monitoring makes a document; each of its three signs, and a monitor that is not weak. Day 1 package 6 (UAT-09):
+// unless the model's sentences are cited and hedged where their claim is not supported, which are shown with the caution
+// (the fixture's sentence is made unhedged on an insufficient claim here, so the rule itself is still exercised)
+const unhedged = (r) => ({ ...r, reasoning: { ...r.reasoning, answer: [sentence('The Varnel River is 412 km long.', [1, 2], 'insufficient')] } });
 for (const [what, monitoring] of [['below its threshold', { below_threshold: true, decision: 'answer', sufficiency: { enough: true } }],
   ['not enough evidence', { below_threshold: false, decision: 'answer', sufficiency: { enough: false, why: ['one group'] } }],
   ['selective answering', { below_threshold: false, decision: 'not_enough_evidence', sufficiency: { enough: true } }]]) {
-  eq(consoleForm(report({ monitoring })), { form: 'document', rule: 'weak-evidence' }, `a monitor that says ${what}: document`);
-  eq(consoleForm(report({ mode: 'fact_verification', verdict: verdict(), monitoring })).form, 'document', `${what}: a verdict too`);
+  eq(consoleForm(unhedged(report({ monitoring }))), { form: 'document', rule: 'weak-evidence' }, `a monitor that says ${what}: document`);
+  eq(consoleForm(unhedged(report({ mode: 'fact_verification', verdict: verdict(), monitoring }))).form, 'document', `${what}: a verdict too`);
+  eq(consoleForm(report({ monitoring })).form, 'brief', `${what}, a cited sentence on a supported claim: shown with the caution`);
 }
 eq(consoleForm(report({ monitoring: { below_threshold: false, decision: 'answer', sufficiency: { enough: true } } })).form, 'brief', 'a monitor that is not weak: brief');
 eq(consoleForm(report({ monitoring: 'garbled' })), { form: 'document', rule: 'weak-evidence-unknown' }, 'an unreadable monitor: document');
 ok(!CAUTIONS.some((c) => c.id === 'monitor-weak'), 'the old monitor-weak row is gone');
 { // N1: the document a weak monitor causes says why, never folded, and the trust line gives no assurance beside it
-  const resp = compose(factsFromConsole(task(report({ monitoring: { below_threshold: true, decision: 'answer', sufficiency: { enough: false, why: ['one group of sources'] } } }))));
+  const resp = compose(factsFromConsole(task(unhedged(report({ monitoring: { below_threshold: true, decision: 'answer', sufficiency: { enough: false, why: ['one group of sources'] } } })))));
   eq([resp.form, resp.rule], ['document', 'weak-evidence'], 'N1: document');
   const c = resp.cautions.find((x) => x.id === 'weak-evidence');
   ok(c && c.neverFolded && c.words === 'The answer check found that the evidence read is not enough for a confident answer.', 'N1: the weakness is said in plain words, never folded');
@@ -885,7 +891,7 @@ const senseOnly = (extra = {}) => {   // orchestrator.py _sense_note alone: a we
     ['unanswered does not make a document', "if (m.unanswered || note === 'not-established') return true;", 'if (false) return true;',
       (m) => m.compose(m.factsFromConsole(task(r15))), (x) => x.form === 'document'],
     ['the weak evidence is not said', 'weak ? WEAK_WORDS : null,', 'null,', (m) => m.compose(m.factsFromConsole(task(weak))),
-      (x) => x.rule === 'weak-evidence' && x.cautions.some((c) => c.id === 'weak-evidence')],
+      (x) => x.rule === 'brief' && x.cautions.some((c) => c.id === 'weak-evidence')],
     ['an unknown status reads as finished', "f.taskStatus === 'completed' && f.limitations !== U ? 'yes' : U", "f.limitations !== U ? 'yes' : U",
       (m) => m.compose(m.factsFromConsole(task(report(), { status: 'weird' }))), (x) => x.rule === 'brief' && x.trust.finished === UNKNOWN],
   ]) {

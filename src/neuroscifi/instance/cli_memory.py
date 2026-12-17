@@ -20,24 +20,38 @@ def _forget_source(db, args, now):
 
 
 def _forget_research(db, args, now):
-    """governance.forget_research, which drops the task's pages that no other task read from the public cache."""
-    return governance.forget_research(db, args.target, now)
+    """The one forget (forgetting.forget, through governance.forget_research, which drops the task's pages that no
+    other task read from the public cache): later exchanges that repeat the question go with it."""
+    from . import forgetting
+    return forgetting.forget(db, "research", args.target, now)
 
 
 def _forget_knowledge(db, args, now):
-    """governance.forget_knowledge, which drops the public-cache pages of the refresh tasks forgotten with it."""
-    return governance.forget_knowledge(db, args.target, now)
+    """The one forget (forgetting.forget, through governance.forget_knowledge, which drops the public-cache pages of
+    the refresh tasks forgotten with it)."""
+    from . import forgetting
+    return forgetting.forget(db, "knowledge", args.target, now)
+
+
+def _forget_project(db, args, now):
+    """A project's name, from every surface and tag (forgetting.forget)."""
+    from . import forgetting
+    return forgetting.forget(db, "project", args.target, now)
 
 
 def _rewriting(func):
-    """A forget, then the in-place rewrite of the checkpoint archives it made stale (checkpoints.after_forget): the
-    result names the archives rewritten, those that still need `nsf checkpoint rebuild`, and next_steps only then."""
+    """A forget, then the checkpoint archives it or an earlier, interrupted forget left stale rewritten or replaced
+    (forgetting.settle, checkpoints.after_forget), also when this forget found nothing left (OPS-10): the result names
+    the archives rewritten and replaced, those that still need `nsf checkpoint rebuild`, and next_steps only then."""
     def handler(db, args, now):
+        from . import forgetting
         result = func(db, args, now)
-        effects = result.get("effects") or {}
-        if not effects.get("checkpoints_stale"):
+        if isinstance(result, dict) and result.get("status") == "forgotten":
+            forgetting.reach(db, now)               # an archive an expiry left stale may hold it too
+        settled = forgetting.settle(db, now)
+        if not settled:
             return result
-        result = result | checkpoints.after_forget(db, now)
+        result = result | settled
         result.pop("next_steps", None)
         if result["checkpoints_stale"]:
             result["next_steps"] = [governance.REBUILD_HINT.format(n=len(result["checkpoints_stale"]))]
@@ -88,6 +102,11 @@ def register(sub, *, with_db, run):
     store.add_db_argument(q)
     q.add_argument("target", type=int, help="knowledge id")
     q.set_defaults(handler=with_db(_rewriting(_forget_knowledge)))
+    q = fsub.add_parser("project", help="a project's name: no surface keeps it active and nothing is tagged with it "
+                                        "(the research and knowledge stay, without it)")
+    store.add_db_argument(q)
+    q.add_argument("target", help="the project's name")
+    q.set_defaults(handler=with_db(_rewriting(_forget_project)))
     q = fsub.add_parser("source", help="a source URL or every source of a domain, also from the public cache")
     store.add_db_argument(q)
     q.add_argument("target", help="URL or registrable domain")

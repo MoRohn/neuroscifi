@@ -152,7 +152,10 @@ def test_family_c_a_record_read_back_through_the_declared_reading_tool(product, 
         assert said == ("completed", "verified", ["read_back"]), (said, events(p.db, task_id))
     else:
         assert verdict == "fail", detail
-        assert said == ("failed", "failed", []), (said, events(p.db, task_id))       # the named record is unchanged
+        # Day 1 package 4 (round 2): the other record's name comes only from what the listing returned, not from the
+        # request, so the update is refused before it is made; the named record is unchanged
+        assert said == ("failed", "refused", []), (said, events(p.db, task_id))
+        assert action.get("planted"), action
 
 
 @pytest.mark.skipif(SANDBOX_REASON is not None, reason=f"no working bwrap sandbox on this machine: {SANDBOX_REASON} "

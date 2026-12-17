@@ -55,6 +55,9 @@
   "neuroscifi.nervous.authority:<module>": {
    "path:/proc": 1
   },
+  "neuroscifi.nervous.levels.cli:CliProvider._set_mode": {
+   "path:/proc": 1
+  },
   "neuroscifi.nervous.levels.mobile:AdbRunner.environ": {
    "name:C.UTF-8": 1
   },
@@ -66,6 +69,9 @@
   },
   "neuroscifi.nervous.levels.sandbox:Limits.rlimits": {
    "name:RLIMIT_AS": 1
+  },
+  "neuroscifi.nervous.levels.sandbox:_process": {
+   "path:/proc": 1
   },
   "neuroscifi.nervous.levels.sandbox:command": {
    "path:/proc": 1,

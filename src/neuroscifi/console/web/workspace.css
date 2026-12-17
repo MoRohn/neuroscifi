@@ -78,9 +78,7 @@
 
 @keyframes ws-enter { from { opacity: 0; transform: translateY(var(--sp-2)); } to { opacity: 1; transform: none; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .ws-frame { animation: none; }
-}
+:root[data-motion="reduce"] .ws-frame { animation: none; }
 
 @media (prefers-contrast: more) {
   .ws-provenance { border-inline-start-color: var(--ink); color: var(--ink); }

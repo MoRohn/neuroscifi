@@ -1046,6 +1046,9 @@ def _event_at(events, published_at):
     return next((e for e in events if datetime.fromtimestamp(e, timezone.utc).date() != day), events[0])
 
 
+_PRONOUN_LEAD = re.compile(r"(?:It|Its|She|He|They|Their|His|Her)\b")
+
+
 def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salience: bool = False) -> list[Claim]:
     """Up to `max_claims` claims from one document, most relevant first. A document whose metadata says
     `snippet_only` (a search-result snippet, not the page) yields none: it is a discovery hint, not evidence.
@@ -1089,12 +1092,13 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
     for sentence in T.sentences(body, hard_newlines=doc.kind in HARD_LINE_KINDS):
         sentence = T.strip_heading(sentence)            # "Abstract A key challenge ..." (RT-W-06)
         n = len(sentence.split())
-        if n < MIN_WORDS or n > MAX_WORDS:
+        # Day 1 package 6: a short sentence that gives a figure ("The council has 54 seats.") is a statement too
+        if (n < MIN_WORDS and not (n >= MIN_WORDS - 2 and T.values(sentence))) or n > MAX_WORDS:
             continue
         if _BOILERPLATE.search(sentence) or _NAV.search(sentence) or T.heading_like(sentence, doc.title or ""):
             continue
-        if fragment(sentence):
-            continue
+        if fragment(sentence) or sentence.rstrip("\"'”’)] ").endswith("?"):
+            continue        # a question on a page ("What is the minimum age ...?") states nothing (UAT-09)
         if safety.scan_injection(sentence):
             continue
         candidates.append((sentence, claim_kind(sentence), {}, False))
@@ -1108,8 +1112,11 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
                        extra if k == "metadata" else dict(extra, notable=True), floor)
                       for t, k, extra, floor in candidates]
     q_stems = list(dict.fromkeys(_stems(question or "")))
+    q_tokens = set(T.tokens(question or ""))
     title_stems = list(dict.fromkeys(_stems(doc.title or "")))
-    corpus = [_stems(c[0]) for c in candidates]
+    # Day 1 package 6: a sentence that names its subject only by a pronoun ("It was written by ...") is about the page's
+    # subject, its title: scored with the title's words
+    corpus = [_stems(c[0]) + (title_stems if _PRONOUN_LEAD.match(c[0]) else []) for c in candidates]
     bm = T.BM25(corpus)
     s_q = bm.scores(q_stems) if q_stems else [0.0] * len(candidates)
     overlap = (len(set(title_stems) & set(q_stems)) / len(set(q_stems))) if q_stems else 0.0
@@ -1147,6 +1154,9 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
             flags["record_id"] = list(record_ids)   # a statement of a registry record is about that record
         key = claim_key(text, q_stems)
         flags["subject"] = sorted(set(key.split()) & set(q_stems))
+        named = [v for v in vals if v.lower() in q_tokens]
+        if named:
+            flags["named_values"] = named     # "15" of "iPhone 15" when the question names it: part of a name
         if kind != "metadata":
             flags["primary_subject"] = primary_subject(text, doc.title or "")
         claim = Claim(id=_claim_id(source_url, text), text=text, source_url=source_url, domain=doc.domain,
@@ -2203,7 +2213,11 @@ def agrees(a: Claim, b: Claim) -> bool:
         return False        # "It was long thought that X": the same words, but reported, not stated (T1-16)
     if _same_statement(a, b):
         return True
-    return T.values_agree(asserted_values(a), asserted_values(b))
+    # a number the question itself names ("iPhone 15") is part of a name, not a value two sentences agree on: live,
+    # every sentence about the iPhone 15 Pro "agreed" with every other one (Day 1 package 6, UAT-09)
+    named = set((a.flags or {}).get("named_values") or ()) | set((b.flags or {}).get("named_values") or ())
+    return T.values_agree([v for v in asserted_values(a) if v not in named],
+                          [v for v in asserted_values(b) if v not in named])
 
 
 def bearing(rep: Claim, x: Claim) -> str | None:

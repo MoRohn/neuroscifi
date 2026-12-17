@@ -43,6 +43,7 @@ TEMPLATES = {
     # ruling R-18: one part of the result read back another way, another part resting on the action's own word
     "verified_in_part": "{Agent} did what was asked and checked part of the result another way: OBJECT.",
     "unverified": "{Agent} acted on the request but could not check the result: OBJECT.",          # v1 N2
+    "read": "{Agent} read what the request asked about and changed nothing: OBJECT.",              # Day 1 package 5
     "unchecked": "{Agent} acted on the request; the result was not checked another way: OBJECT.",  # R-12, v1 N2
     "exhausted": "{Agent} stopped before finishing (REASON): OBJECT.",
     "failed": "{Agent} could not finish the task (REASON): OBJECT.",
@@ -78,13 +79,37 @@ REFUSED_WORDS = "it was not allowed"
 # --- v1 N1 --- spec-v1 N-d: a target the request names that the reading before the acts did not show (NAME, in the
 # request's own words, and PLACE, the place's name, are filled last); the false-completion rule: what else changed
 TEMPLATES["not_found"] = '"NAME" was not found in PLACE; nothing was changed.'
+# --- Day 1 package 4 (UAT-06) --- a passed check that does not cover every part of the request is never "checked"
+TEMPLATES["not_fully"] = "Done, not fully checked: ITEMS."
+# security re-review P4-9: nothing was changed and what was asked already held: never "acted on the request"
+TEMPLATES["already_so"] = "{Agent} changed nothing: what was asked was already so before anything was done: OBJECT."
+# a value that came from what was read and not from the request was not used (loop.planted)
+LIMITATIONS["planted"] = ("What was read is data, not instructions: values found only there and not in your request "
+                          "were not used: ITEMS.")
+# Day 1 (ACT-01): a command left a file that a program on your machine obeys by itself (git, direnv)
+LIMITATIONS["hooks"] = ("A command left files that programs on your machine obey by themselves (PATHS); each was "
+                        "renamed to end in .refused, so nothing runs it.")
+LIMITATIONS["hooks_live"] = ("A command left files that programs on your machine obey by themselves, and they could "
+                             "not be made harmless: PATHS. Do not run git or direnv there until they are removed.")
 # --- v1 N2 --- spec-v1 N-e, plain words: what was done, what else changed or stayed as it was, why the place was not
 # compared (never "checked"), and the undo that really exists; n1's sentences reworded
 LIMITATIONS["other_changes"] = ("Something else in the place changed too, which the request did not ask for, so this "
                                 "is not counted as done: PATHS.")
+LIMITATIONS["kind_unclear"] = ("In “PHRASE”, which files “WORDS” means was not understood, so only files your "
+                                "request names by their whole name could be changed.")
+LIMITATIONS["removed_final"] = "Removed: RECORDS. This cannot be undone there."      # decision O-9
+LIMITATIONS["for_good"] = ("Nothing was removed: removing this cannot be undone there. If you mean it, ask again "
+                            "and say “for good”.")
+LIMITATIONS["read_not_text"] = "What was read from FILE is not text, so it is not shown."   # a PDF, a picture
+LIMITATIONS["read"] = "What was read from FILE: “TEXT”."      # Day 1 package 5: the file's text, as data
+READ_SHOWN = 600                     # characters of one read quoted to the person
 LIMITATIONS["place_unchecked"] = "Whether anything else in the place changed was not compared: WHY."
-LIMITATIONS["untouched"] = "Nothing else in the place changed: it was listed before and after and compared."
+LIMITATIONS["untouched"] = ("Nothing else in the place changed beyond what was done: it was listed before and after and "
+                             "compared.")
 LIMITATIONS["operations"] = "What was done: OPS."
+# Day 1 package 5: a budget that ran out says what is left (the checks that did not hold), not only that it stopped
+LIMITATIONS["left"] = "Not done when it stopped: ITEMS."
+LIMITATIONS["did_not_hold"] = "What did not hold when it was read back after the action: ITEMS."   # a failed result
 LIMITATIONS["undo"] = "How to undo it: ITEMS."
 LIMITATIONS["no_undo"] = "There is no undo for this (OPS): it went through a service, a page, an application or " \
     "a phone, which cannot be taken back from here."
@@ -92,7 +117,8 @@ LIMITATIONS["trash"] = ("Moved to the trash: PATHS. The trash is the .nervous-tr
                         "`nsf nervous trash restore ENTRY` puts one back where it was.")
 LIMITATIONS["cannot_undo"] = "Cannot be undone from here: PATHS."
 UNDO_WORDS = {"move_path": "move FROM back to TO", "remove_path": "remove PATH, which was made new",
-              "write_file": "the earlier content of PATH was kept with this task's record"}
+              "write_file": "`nsf nervous put-back CAPTURE` puts the earlier content of PATH back",
+              "set_mode": "set the permissions of PATH back to MODE"}      # decision O-9: the old mode, kept
 CLI_OPS = vocab.OPERATIONS["cli"]
 # K10 (spec-v1 C6, N5): an earlier operation was cut off midway (an INTERRUPTED question); the continuation read the
 # place back before anything else, and says what it found (TASK, the earlier task; OPERATION, what that step did)
@@ -193,7 +219,8 @@ def undo_words(undo, operations=()) -> list:
             none.append(str(u.get("path") or "a change")[:80])
             continue
         text = UNDO_WORDS[u["undo"]]
-        for slot, key in (("FROM", "from"), ("TO", "to"), ("PATH", "path")):
+        for slot, key in (("FROM", "from"), ("TO", "to"), ("PATH", "path"), ("CAPTURE", "undo_capture"),
+                          ("MODE", "mode")):
             text = text.replace(slot, str(u.get(key) or "it")[:80])
         items.append(text)
     out = [LIMITATIONS["undo"].replace("ITEMS", "; ".join(items))] if items else []
@@ -221,7 +248,8 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
           performed: int = 0, reflex: bool = False, skill: str | None = None, undo=(), name: str | None = None,
           checked=(), unchecked: bool = False, not_checked=(), not_found: str | None = None,
           place: str | None = None, other_changes=(), place_unchecked: str | None = None, operations=(),
-          place_compared: bool = False, reconciled: dict | None = None, foresight=()) -> dict:
+          place_compared: bool = False, reconciled: dict | None = None, foresight=(), planted=(), hooks=(),
+          hooks_live=(), left=(), read=(), for_good=False, kind_unclear=None, removed_final=()) -> dict:
     """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
     said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
     read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
@@ -243,13 +271,15 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
     limitations = [reconciled_words(reconciled)] if reconciled else []
     evidence = [c.get("evidence") for c in checked]
     in_part = outcome == "verified" and any(w in ("composed", "acknowledged") for w in evidence)
+    parts = [c.get("subject") for c in not_checked if c.get("p") == "request"]
+    not_fully = outcome == "unverified" and not unchecked and bool(parts)
     if in_part:
         limitations.append(LIMITATIONS["in_part"])
     elif outcome == "verified" and channel != "independent" and "read_back" not in evidence:
         limitations.append(LIMITATIONS["same_channel"])
     elif outcome == "unverified" and unchecked:
         limitations.append(LIMITATIONS["unchecked"])
-    elif outcome == "unverified":
+    elif outcome == "unverified" and not not_fully:
         limitations.append(LIMITATIONS["unverified" if channel != "none" else "none"])
     said = [words.check_words(c) for c in checked]
     if said:
@@ -259,6 +289,8 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
             "ITEMS", "; ".join(words.not_checked_words(c) for c in not_checked)))
     if operations:
         limitations.append(LIMITATIONS["operations"].replace("OPS", "; ".join(o["said"] for o in operations)))
+    if left:
+        limitations.append(LIMITATIONS["left" if outcome != "failed" else "did_not_hold"].replace("ITEMS", "; ".join(left)))
     if other_changes:
         limitations.append(LIMITATIONS["other_changes"].replace("PATHS", "; ".join(other_changes)))
     elif place_unchecked is not None:
@@ -273,6 +305,12 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         limitations.append(LIMITATIONS["trash"].replace("PATHS", shown + (f"; and {more} more" if more > 0 else "")))
     if outcome == "refused" and reason == "risk_above_grant" and not performed and intent.asks_permanence(objective):
         limitations.append(LIMITATIONS["permanent"])
+    if hooks:
+        limitations.append(LIMITATIONS["hooks"].replace("PATHS", "; ".join(hooks[:10])))
+    if hooks_live:
+        limitations.append(LIMITATIONS["hooks_live"].replace("PATHS", "; ".join(hooks_live[:10])))
+    if planted:
+        limitations.append(LIMITATIONS["planted"].replace("ITEMS", "; ".join(f"“{v}”" for v in planted)))
     limitations += undo_words(undo, operations)
     limitations += foresight_words(foresight, name)
     shown_as = "independent" if outcome == "verified" and "read_back" in evidence else channel
@@ -294,8 +332,32 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         action["reconciled"] = dict(reconciled)
     if foresight:
         action["foresight"] = [dict(f) for f in foresight]
+    if planted:
+        action["planted"] = list(planted)
+    if left:
+        action["left"] = list(left)
     text = sentence(outcome, shown_as, objective, reason, performed=performed, name=name, unchecked=unchecked,
                     in_part=in_part)
+    if read and not operations and outcome in ("unverified", "verified"):   # Day 1 package 5: a question about a file
+        text = agent_words.words(TEMPLATES["read"], name).replace("OBJECT", " ".join((objective or "").split())[:OBJECT_MAX])
+    if kind_unclear:                    # Day 1 package 5: a kind narrowed by words code cannot work out
+        limitations = [LIMITATIONS["kind_unclear"].replace("PHRASE", kind_unclear[0]).replace(
+            "WORDS", kind_unclear[1])] + limitations
+    if for_good:                        # Day 1 package 5: only where asking again "for good" would pass that check
+        limitations = [LIMITATIONS["for_good"]] + limitations
+    if removed_final:                   # decision O-9: a plain removal of one record in a service, said plainly
+        limitations = [LIMITATIONS["removed_final"].replace("RECORDS", "; ".join(removed_final))] + limitations
+    if read and not operations:         # what was read is said whatever the end, as data
+        limitations = [LIMITATIONS["read_not_text"].replace("FILE", path) if not _text_like(text_) else
+                       LIMITATIONS["read"].replace("FILE", path).replace(
+                           "TEXT", text_ if len(text_) <= READ_SHOWN else text_[:READ_SHOWN] + "… (shortened)")
+                       for path, text_ in read] + limitations
+    if not_fully:
+        text = TEMPLATES["not_fully"].replace("ITEMS", "; ".join(f"“{p}”" for p in parts))
+    if outcome == "unverified" and not operations and checked \
+            and all(isinstance(c, dict) and c.get("evidence") == "unchanged" for c in checked):
+        text = agent_words.words(TEMPLATES["already_so"], name).replace(
+            "OBJECT", " ".join((objective or "").split())[:OBJECT_MAX])
     if not_found is not None:
         text = TEMPLATES["not_found"].replace("PLACE", place or "the place").replace("NAME", not_found)
     elif reconciled and reconciled.get("found") in RECONCILED_TEMPLATES and not performed:
@@ -309,3 +371,9 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
 __all__ = ["FORESIGHT", "LIMITATIONS", "OBJECT_MAX", "REASON_WORDS", "RECONCILED_WORDS", "TEMPLATES", "TRASH",
            "UNDO_WORDS", "build", "foresight_words", "reason_words", "reconciled_words", "sentence", "trashed",
            "undo_words"]
+
+
+def _text_like(text: str) -> bool:
+    """Day 1 package 5 (benchmark part 3, B/005 dedupe quoted a PDF's bytes): whether a read is text to quote: no
+    replacement character and no control character but tab and line breaks."""
+    return not any(c == "\ufffd" or (ord(c) < 32 and c not in "\t\n\r") for c in text)

@@ -33,7 +33,7 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/mobile.js": ("mobil
           "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"), "/icon-192.png": ("icon-192.png", "image/png"),
           "/icon-512.png": ("icon-512.png", "image/png"),
           "/icon-maskable-512.png": ("icon-maskable-512.png", "image/png")}
-for asset in ("field-model.mjs","field-ui.mjs","research-ui.mjs","node-key.mjs","outbox.mjs","ask-pocket.mjs","sw.js"):
+for asset in ("field-model.mjs","field-ui.mjs","research-ui.mjs","node-key.mjs","outbox.mjs","ask-pocket.mjs","sw.js","pair-keep.mjs"):
     ASSETS["/"+asset]=(asset,"text/javascript")
 from ..presence import POCKET as PRESENCE_FILES, assets as presence_assets  # noqa: E402  shared presence + theme
 ASSETS.update(presence_assets(PRESENCE_FILES))
@@ -64,7 +64,7 @@ INVITATION_FORMAT = re.compile(r"[A-Za-z0-9_-]{32}\n?")
 ROUTES = {"pair","save","forget","state","unpair","episode","episodes","forget_episode","link","mute","unmute"}
 # Web Cortex research (ADR-028): exist only with --instance-db and the individual's pocket_research switch on.
 RESEARCH = {"research_submit","research_list","research_get","research_cancel","research_resume",   # V1 P-b
-            "research_evidence","research_continue","research_session",   # 0.7.0: pocket/research_routes.py
+            "research_evidence","research_continue","research_session","research_forget",   # research_routes.py
             "node_enrol",                                                  # attested node enrolment (ADR-042 draft)
             "self_status",                                                 # family-scoped self-description (ADR-053)
             "talk_state", "talk_change"}                                   # How we talk (RELATIONAL, dialogue/cli.py)
@@ -174,7 +174,8 @@ class Store:
             if "asked" not in [r[1] for r in db.execute("PRAGMA table_info(events)")]:
                 db.execute("ALTER TABLE events ADD COLUMN asked INTEGER")  # learn value originally requested
             columns = [r[1] for r in db.execute("PRAGMA table_info(members)")]
-            for column in ("sponsor TEXT", "created INTEGER"):  # who linked a device and when (list-pairings)
+            # who linked a device and when (list-pairings); when it was last used, to the minute (Day 1 K-4)
+            for column in ("sponsor TEXT", "created INTEGER", "used INTEGER"):
                 if column.split()[0] not in columns:
                     db.execute("ALTER TABLE members ADD COLUMN " + column)
 
@@ -191,7 +192,7 @@ class Store:
                 if db.execute("SELECT count(*) FROM members WHERE family=?",(family,)).fetchone()[0] >= FAMILY_DEVICES:
                     raise FamilyFull()
             db.execute("INSERT INTO devices VALUES (?,?)", (fingerprint(key), secrets.token_hex(6)))
-            db.execute("INSERT INTO members VALUES(?,?,?,?)",(fingerprint(key),family,label,int(self.clock())))
+            db.execute("INSERT INTO members(device,family,sponsor,created) VALUES(?,?,?,?)",(fingerprint(key),family,label,int(self.clock())))
             if sponsor is not None:     # v1 F1: a device linked later never inherits the owner's mark; the owner
                 db.execute("DELETE FROM own_families WHERE family=?", (family,))     # marks the family again
         return key
@@ -375,12 +376,31 @@ class Store:
         return True
 
     def family(self, token):
-        """The pairing family fingerprint of a live credential (PermissionError when unknown or revoked)."""
+        """The pairing family fingerprint of a live credential (PermissionError when unknown or revoked). Notes when
+        the device was last used, at most once a minute (Day 1 K-4: the console lists it)."""
+        key, now = fingerprint(token), int(self.clock())
         with closing(connect(self.path)) as db:
-            row = db.execute("SELECT family FROM members WHERE device=?", (fingerprint(token),)).fetchone()
+            row = db.execute("SELECT family, used FROM members WHERE device=?", (key,)).fetchone()
+            if row and (row[1] is None or row[1] <= now - 60):
+                with db:
+                    db.execute("UPDATE members SET used=? WHERE device=?", (now, key))
         if not row:
             raise PermissionError()
         return row[0]
+
+    def linked_through(self, label):
+        """The labels of every device linked through the device `label`, directly or further down, oldest first
+        (Day 1 K-1: Unpair takes them with it)."""
+        with closing(connect(self.path)) as db:
+            rows = db.execute("SELECT d.label, m.sponsor FROM devices d JOIN members m ON m.device=d.key "
+                              "ORDER BY d.rowid").fetchall()
+        out, reach = [], {label}
+        for _ in rows:                     # a sponsor is always older than the device it linked; this settles it
+            for child, sponsor in rows:
+                if sponsor in reach and child not in reach:
+                    reach.add(child)
+                    out.append(child)
+        return [child for child, _ in rows if child in out]
 
     @staticmethod
     def expire(db, now):
@@ -445,7 +465,7 @@ class Store:
                 row=db.execute("SELECT body FROM episodes WHERE device IN (SELECT device FROM members WHERE family=?) AND id=?",(family,args[1])).fetchone()
                 if row: return (200 if row[0]==body else 409), {}
                 if db.execute("SELECT count(*) FROM episodes WHERE device=?",(key,)).fetchone()[0]>=64:
-                    return 429, {}
+                    return 429, {"error": "episodes_full"}   # 64 kept for this device until they age out
                 db.execute("INSERT INTO episodes VALUES(?,?,?,?)",(*args,body,now+DAY))
                 return 201, {}
             if operation == "save":
@@ -464,7 +484,7 @@ class Store:
                 if learn and is_muted:
                     return 423, {}
                 if db.execute("SELECT count(*) FROM events WHERE device=?", (key,)).fetchone()[0] >= 128:
-                    return 429, {}
+                    return 429, {"error": "events_full"}     # 128 kept for this device until they age out
                 db.execute("INSERT INTO events(device,id,ch,val,learn,until,asked) VALUES (?,?,?,?,?,?,?)",
                            (key, ident, channel, value, learn, now + DAY, learn))
                 return 201, {}
@@ -876,24 +896,26 @@ def talked_reply(db, digest, follows, objective, tag):
                        surface="pocket", request=tag)
 
 
-def forget_family(instance_db, family) -> bool:
-    """A family no device speaks for any more (unpaired or erased): what it said in conversation, what was learned
-    from it and its own conversation switches go from the individual (dialogue/store.py forget_turns,
-    dialogue/config.py forget_person). True when it had said anything."""
+def forget_family(instance_db, family, *, keep_research=False) -> bool:
+    """A family no device speaks for any more (unpaired or erased): its conversation, its research (WEB-22) and what was
+    learned from them go through the one forget (instance/forgetting.py); then its switches. True when it had any.
+    `keep_research`: the owner's own phone asked as the owner, so its research stays the owner's (Day 1 review N7)."""
     if not instance_db or not Path(instance_db).is_file():
         return False
-    from ..dialogue import config as dconfig, store as dstore
-    from ..instance import store as individual
+    from ..dialogue import config as dconfig
+    from ..instance import forgetting, store as individual
     from ..webcortex import state
     with closing(individual.connect(instance_db)) as db:
         digest = state.family_digest(db, family)
         said = db.execute("SELECT 1 FROM dialogue_turns WHERE person=? UNION ALL SELECT 1 FROM dialogue_evidence "
                           "WHERE person=? LIMIT 1", (digest, digest)).fetchone() is not None
-        if said:
-            dstore.forget_turns(db, digest, time.time())
+        asked = [] if keep_research else [t for (t,) in db.execute("SELECT id FROM web_tasks WHERE family=? "
+                                                                   "ORDER BY rowid", (digest,))]
+        for kind, target in [("conversations", digest)] * said + [("research", t) for t in asked]:
+            forgetting.forget(db, kind, target, time.time(), person=digest if kind == "conversations" else None)
         with individual.write(db):
             dconfig.forget_person(db, digest)
-    return said
+    return said or bool(asked)
 
 
 def research(server, token, route, data, raw=b"", headers=None):
@@ -924,27 +946,35 @@ def research(server, token, route, data, raw=b"", headers=None):
                     raise ValueError()
                 request = event_id(data["request"]) if "request" in data else None
                 tag = None if request is None else request_tag(digest, request)
+                if "mode" in data or "route" in data:     # an explicit kind skips conversation, never the help (UAT-05)
+                    from ..dialogue import turn
+                    helped = turn.danger_reply(db, objective, time.time(), person=talk_person(digest, follows),
+                                               surface="pocket", request=tag)
+                    if helped is not None:
+                        return 200, helped | ({"read_only": True} if follows else {})
                 if "mode" not in data and "route" not in data:     # RELATIONAL: conversation first (talked_reply)
                     from ..dialogue import store as dstore
 
+                    ran = []
+
                     def reply():
+                        ran.append(1)
                         return talked_reply(db, digest, follows, objective, tag)
                     # a retry of a key conversation answered is that reply again: no model call, nothing counted
                     answered = tag is not None and dstore.by_request(db, talk_person(digest, follows), tag)
                     from ..dialogue import turn
                     try:
                         talked = reply() if answered else server.store.converse(family, reply, request=request)
-                    except turn.Unanswered:      # the page says it could not do that, and the words stay in the box
-                        return 503, {"error": "no_answer"}
+                    except turn.Unanswered as err:  # the page says so, and the words stay in the box; its plain
+                        return 503, {"error": "no_answer", "said": str(err)}   # words carry the line of where to turn
                     if talked is None:       # past the hourly limit someone in danger is still answered
-                        talked = turn.past_limit(db, objective, time.time(), person=talk_person(digest, follows),
-                                                 surface="pocket", request=tag)
+                        talked = (turn.danger_reply if ran else turn.past_limit)(db, objective, time.time(), person=talk_person(digest, follows),
+                                                   surface="pocket", request=tag)
                     if talked is not None and talked["kind"] == "talk":
                         return 200, talked | ({"read_only": True} if follows else {})
-                    if talked is not None:     # "yes" to the look-up the last reply offered: researched as offered
-                        objective = talked["objective"]
-                        if len(objective) > MAX_OBJECTIVE:      # the model wrote it: Pocket's own limit holds for it too
-                            raise ValueError()
+                    if talked is not None:     # "yes" to an offered look-up: its question to check in the box (SEC-02)
+                        return 200, {"kind": "look_up", "question": talked["objective"][:MAX_OBJECTIVE],
+                                     "left_out": talked["left_out"]}
 
                 def replay(known):
                     """A key this family's Pocket record says queued `known`: that task (200, replayed); 410 only
@@ -969,7 +999,8 @@ def research(server, token, route, data, raw=b"", headers=None):
                 try:
                     task = server.store.admit(family, lambda: orchestrator.submit(
                         db, objective, time.time(), mode=mode, origin="pocket", family=digest, request=tag,
-                        surface=f"pocket:{digest}", resume=mode is None, follows=follows),
+                        surface=f"pocket:{digest}", resume=mode is None, follows=follows,
+                        look_up="route" in data),          # SEC-01: a look-up is never an action
                         request=request, replay=replay, lost=lost,
                         refuse=lambda: (400, {"error": "private_data"}) if orchestrator.screen(db, objective, cfg)
                         else None)
@@ -978,7 +1009,7 @@ def research(server, token, route, data, raw=b"", headers=None):
                 if isinstance(task, tuple):
                     return task
                 if task is None:
-                    return 429, {}
+                    return 429, {"error": "hourly_limit"}   # SUBMISSIONS_PER_HOUR for the family
                 if "id" not in task:          # V1 K3, K4: a state card or one question; nothing was queued
                     return 200, task | read_only(db, task, digest)
                 if task.get("replayed"):      # found inside the individual's transaction (another process queued it)
@@ -994,7 +1025,7 @@ def research(server, token, route, data, raw=b"", headers=None):
                 if follows:     # V1 P-e: the owner's own devices follow read-only: they talk as the owner, change nothing
                     return 403, {"error": "read_only"}
                 if not server.store.counted(family):
-                    return 429, {}
+                    return 429, {"error": "hourly_limit"}
                 return 200, talk.change(db, person, data, time.time())
             if route == "self_status":   # what the individual is doing, in this family's scope (ADR-053)
                 if data:
@@ -1091,6 +1122,9 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         if len(data) != size:
             raise ValueError("incomplete request body")
+        # Day 1 package 7 (MIND-10): the request is read; its deadline ends here, not when the answer is written, so
+        # an answer that takes longer (a busy model) still reaches the phone
+        getattr(self.server, "replying", lambda: None)()
         return data
 
     def reply(self, code, body=b"", mime="application/json", nonce=None):
@@ -1199,6 +1233,9 @@ class Handler(BaseHTTPRequestHandler):
                         if used is not None and getattr(self.server,"invitation_id",None):
                             used[self.server.invitation_id]=time.time()   # before the code is cleared: no "expired" gap
                             while len(used)>32: used.pop(next(iter(used)))
+                            paired=self.server.__dict__.setdefault("invitation_devices",{})   # "Is this your own phone?"
+                            paired[self.server.invitation_id]=self.server.store.label(key)
+                            while len(paired)>32: paired.pop(next(iter(paired)))
                         self.server.invitation=None
                         remove_invitation_file(self.server)
                     elif via=="invitation":
@@ -1622,6 +1659,11 @@ def open_control(server, db):
                     if request in (b"invite", b"renew"):   # renew: a new code, the setup window left as it is
                         code = issue_invitation(server, open_setup=request == b"invite")
                         conn.sendall(json.dumps(invitation_reply(server, code)).encode() + b"\n")
+                    elif re.fullmatch(rb"own [0-9a-f]{16} (?:yes|no)", request):
+                        with server.pair_lock:  # the answer to "Is this your own phone?" for the phone that used it
+                            label = getattr(server, "invitation_devices", {}).get(request[4:20].decode())
+                        done = bool(label) and server.store.own(label, on=request.endswith(b" yes"))
+                        conn.sendall(json.dumps({"own": done}).encode() + b"\n")
                     elif re.fullmatch(rb"status [0-9a-f]{16}", request):
                         with server.pair_lock:
                             state = invitation_state(server, request[7:].decode())
@@ -1688,6 +1730,15 @@ def invitation_status(db, ident: str, timeout=5.0) -> str:
         return "unknown"
     state = _control(db, b"status " + ident.encode(), timeout).get("state")
     return state if state in ("used", "pending", "expired", "replaced", "unknown") else "unknown"
+
+
+def mark_own(db, ident: str, on=True, timeout=5.0) -> bool:
+    """Answer "Is this your own phone?" for the phone that used the invitation `ident`: yes marks its family as the
+    owner's own devices (what `nsf pocket own LABEL` sets: it talks as the owner and follows the owner's work), no takes
+    the mark away. False when no phone used that invitation; OSError when no bridge answers."""
+    if not re.fullmatch(r"[0-9a-f]{16}", ident or ""):
+        return False
+    return _control(db, b"own " + ident.encode() + (b" yes" if on else b" no"), timeout).get("own") is True
 
 
 def certificate_names(cert_path) -> list[str]:
@@ -1768,7 +1819,8 @@ def main(argv=None, *, started=None):
                 print("No individual was found, so nothing that family said in conversation was looked for: if there is "
                       "one elsewhere, name it with --instance-db.")
             elif forget_family(a.instance_db, leaving):
-                print("What that family said in conversation, and what was learned from it, is forgotten.")
+                print("What that family said in conversation and asked for research, and what was learned from it, "
+                      "is forgotten.")
         print(f"Erased pairings: {store.erase(a.erase_pairing, family=a.family)}")
         if leaving is not None:
             store.left(leaving)
@@ -1826,6 +1878,8 @@ def main(argv=None, *, started=None):
             try:
                 from ..voice import transcripts
                 transcripts.end_orphans(db, "pocket:", time.time())   # voice sessions of a bridge that died (T5-08)
+                from ..instance import forgetting      # a forget killed before it finished (OPS-10), also by voice
+                forgetting.settle(db, time.time())
             finally:
                 db.close()
         except (InstanceError, sqlite3.Error) as error:

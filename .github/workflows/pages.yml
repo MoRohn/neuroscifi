@@ -16,7 +16,8 @@
 #
 # Nothing is released or deployed from a commit the ci workflow has not passed: the run starts when ci completes for a
 # push to main (workflow_run), and the ci job checks, for every event, that ci succeeded for the commit published and
-# for the qualified commit (scripts/release/qualify.py). A scheduled run whose commit has no successful ci run warns
+# for the qualified commit (scripts/release/qualify.py), and that the site's inputs are those of the qualified commit
+# (qualify.py --site-gate): the pages never describe more than the installer gives. A scheduled run whose commit has no successful ci run warns
 # and deploys nothing. Unverified until a push: docs/install/VALIDATION.md.
 name: pages
 
@@ -68,7 +69,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          sparse-checkout: release
+          fetch-depth: 0     # the site gate compares this commit with the qualified one
           persist-credentials: false
       - name: The ci workflow succeeded for this commit (and for the qualified commit)
         id: green
@@ -93,6 +94,9 @@ jobs:
           if [ -n "$qualified" ]; then
               green "$qualified" || stop "the ci workflow has not succeeded for the qualified commit $qualified"
           fi
+          # the site shows only what the qualified build includes (UAT-01): $SHA descends from the qualified commit and
+          # the site's inputs are unchanged since it; otherwise the newer build is qualified first
+          reason=$(python3 scripts/release/qualify.py --site-gate "$SHA" 2>&1) || stop "the site is not published from $SHA: $reason"
           main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) || stop "main's commit could not be read"
           if [ "$main" != "$SHA" ]; then
               echo "::notice::main is now $main, not $SHA: that commit's own run publishes it"

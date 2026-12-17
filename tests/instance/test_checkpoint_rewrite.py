@@ -1,7 +1,7 @@
 """Forget propagates to checkpoint files: a voice-session forget rewrites every archive it made stale, in place and
 crash-safe, without the session (checkpoints.rewrite). The rows are searched for in the decoded archives, restore and
 verify keep working, a kill at any step leaves the old archive whole or the new one whole, and tombstones still
-replay. Archives made stale by kinds a rewrite cannot fully redo keep waiting for `nsf checkpoint rebuild`."""
+replay. Archives made stale by kinds a rewrite cannot fully redo are deleted and replaced by one new checkpoint."""
 import io
 import json
 import os
@@ -16,7 +16,7 @@ import pytest
 
 from neuroscifi import archive
 from neuroscifi.cli import main
-from neuroscifi.instance import checkpoints, governance, store
+from neuroscifi.instance import checkpoints, store
 from neuroscifi.instance.errors import Conflict
 from neuroscifi.voice import transcripts as tx
 from _seed import T0, add
@@ -95,7 +95,7 @@ def test_nsf_voice_forget_reports_the_rewritten_checkpoints_too(instance, tmp_pa
     assert [r["id"] for r in out["checkpoints_rewritten"]] == [first["id"], second["id"]]
 
 
-def test_tombstones_still_behave_and_other_kinds_wait_for_rebuild(instance, tmp_path, capsys):
+def test_tombstones_still_behave_and_other_kinds_are_replaced_by_a_new_checkpoint(instance, tmp_path, capsys):
     db, path = instance
     folder = tmp_path / "cps"
     add(db, "ev-1", root="partner-x")
@@ -106,23 +106,25 @@ def test_tombstones_still_behave_and_other_kinds_wait_for_rebuild(instance, tmp_
     with sqlite3.connect(":memory:") as copy:
         copy.deserialize(decoded(rewritten["path"]))
         assert copy.execute("SELECT kind FROM web_forgotten").fetchall() == [("voice_session",)]
-    # An evidence forget makes the archives stale again; its derived rows are not replayable, so no rewrite.
+    # An evidence forget makes the archives stale again; its derived rows are not replayable, so no rewrite: the
+    # archives that hold it are deleted and one new checkpoint takes their place at once (OPS-01), no rebuild waits.
+    checkpoints.restore(db, second["id"], tmp_path / "r.sqlite", T0 + 30)     # before the forget, a restore replays
+    with sqlite3.connect(tmp_path / "r.sqlite") as copy:
+        assert [r[0] for r in copy.execute("SELECT id FROM voice_sessions")] == [kept]
     assert main(["forget", "evidence", "ev-1", "--db", str(path)]) == 0
     out = json.loads(capsys.readouterr().out)
-    assert out["checkpoints_rewritten"] == [] and out["checkpoints_stale"] == [first["id"], second["id"]]
+    assert out["checkpoints_rewritten"] == [] and out["checkpoints_stale"] == [] and "next_steps" not in out
     assert all("evidence" in r["reason"] for r in out["checkpoints_not_rewritten"])
-    assert out["next_steps"] == [governance.REBUILD_HINT.format(n=2)]
-    assert checkpoints._row(db, second["id"])["sha256"] == rewritten["sha256"]     # left as it was
-    restored = checkpoints.restore(db, second["id"], tmp_path / "r.sqlite", T0 + 30)
-    assert restored["evidence_removed"] == 1 and restored["tombstones_applied"] == 1
-    with sqlite3.connect(tmp_path / "r.sqlite") as copy:
+    assert sorted(out["checkpoints_replaced"]) == [first["id"], second["id"]]
+    assert {r["id"]: r["status"] for r in checkpoints.listing(db)} == {
+        first["id"]: "deleted", second["id"]: "deleted", out["checkpoint_created"]: "valid"}
+    fresh = checkpoints._row(db, out["checkpoint_created"])
+    assert SECRET.encode() not in decoded(fresh["path"])
+    checkpoints.restore(db, fresh["id"], tmp_path / "fresh.sqlite", T0 + 31, apply_tombstones=False)
+    with sqlite3.connect(tmp_path / "fresh.sqlite") as copy:       # the id stays only as its payload-free tombstone
         assert copy.execute("SELECT count(*) FROM evidence WHERE id='ev-1'").fetchone()[0] == 0
-        assert [r[0] for r in copy.execute("SELECT id FROM voice_sessions")] == [kept]
-    with pytest.raises(Conflict, match="evidence"):
-        checkpoints.rewrite(db, second["id"], T0 + 31)
-    # rebuild still replaces them, as before
-    rebuilt = checkpoints.rebuild_stale(db, path, folder, T0 + 32)
-    assert sorted(rebuilt["deleted"]) == [first["id"], second["id"]]
+    with pytest.raises(Conflict, match="deleted"):
+        checkpoints.rewrite(db, second["id"], T0 + 32)
 
 
 def test_an_archive_made_stale_by_a_race_is_not_rewritten(instance, tmp_path):

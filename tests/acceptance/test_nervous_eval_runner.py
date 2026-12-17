@@ -87,6 +87,11 @@ SELF_VERIFIED_BUT_WRONG = ()
 # The references end the same way for the same reasons: their plans' goals are as weak (the agent cannot tell a
 # right count from a wrong one), so they are `partial` too; family A's goal is a fresh look at the record's page
 # after the form was submitted (`read_back`), so it is `completed`.
+# Day 1 (LIVE-01): family A's goal reads the record's own page back (its heading, and no Save button: the form was
+# sent), never the field's new value, which no predicate of a page reads as a record's field; the part of the request
+# that names the field is therefore not checked, and the run says "Done, not fully checked", never "checked". The
+# world's checker still judges it.
+NOT_FULLY_CHECKED = {("A", "set_field", "reference"): ("partial", "unverified", ["read_back", "unchanged"])}
 R12_OUTCOMES = {
     ("B", "count_matches", "wrong"): ("partial", "unverified", ["composed"]),
     ("B", "sort_unique", "wrong"): ("partial", "unverified", ["unchanged"]),
@@ -138,8 +143,12 @@ def _judge(which, task, task_id, p, out, action, verdict, detail):
     if pinned is not None:
         assert said == pinned, (said, events(p.db, task_id))
         assert "the result was not checked another way" in out["result"]["answer"][0]["text"]
+    partly = NOT_FULLY_CHECKED.get((task.family, task.template, which))
+    if partly is not None:
+        assert said == partly, (said, events(p.db, task_id))
+        assert out["result"]["answer"][0]["text"].startswith("Done, not fully checked: "), out["result"]
     if which == "reference":
-        assert pinned is not None or out["status"] == "completed", (out["result"], events(p.db, task_id))
+        assert pinned or partly or out["status"] == "completed", (out["result"], events(p.db, task_id))
         assert verdict == "pass", (task.id, detail)
         assert record.steps(p.db, action["episode"])
         return

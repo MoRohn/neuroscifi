@@ -449,14 +449,15 @@ export function mountAsk(root, options = {}) {
     if (stateTop === null) foot.style.removeProperty('max-block-size');
     else {
       let room = Math.max(0, bar.getBoundingClientRect().top + under - stateTop);
-      // the keyboard open on a phone held sideways leaves little above the pill: the state keeps three lines, or the
-      // actions' rows and one line when they are taller (minor 3)
-      if (keyboardOpen()) {
-        const cs = win.getComputedStyle(status);
-        const line = px(cs.lineHeight) || 1.5 * px(cs.fontSize) || 21;
-        const acts = actions.childNodes.length && typeof actions.getBoundingClientRect === 'function' ? actions.getBoundingClientRect().height : 0;
-        room = Math.max(room, Math.max(3 * line, acts + line) + 16 + under);
-      }
+      // a short screen (a phone held sideways, the keyboard open, a page zoomed to 200 % or 400 %) leaves little above
+      // the pill: the state keeps three lines, or the actions' rows and one line when they are taller, and covers the
+      // entity's figure that far rather than hide the answer (minor 3; DAY1-A01)
+      const cs = win.getComputedStyle(status);
+      const line = px(cs.lineHeight) || 1.5 * px(cs.fontSize) || 21;
+      const acts = actions.childNodes.length && typeof actions.getBoundingClientRect === 'function' ? actions.getBoundingClientRect().height : 0;
+      // Over the figure, never over the header (M3): past the keyboard (minor 3) alone, as before DAY1-A01
+      const floor = Math.max(3 * line, acts + line) + 16 + under, head = limitOf('state');
+      room = Math.max(room, keyboardOpen() || head === null ? floor : Math.min(floor, Math.max(0, bar.getBoundingClientRect().top + under - head)));
       foot.style.setProperty('max-block-size', room + 'px');
     }
     if (fieldTop === null) { field.style.removeProperty('--ask-room'); edge(); return; }
@@ -573,7 +574,9 @@ export function mountAsk(root, options = {}) {
       // keyboard and cuts the announcement short (minor 9); the field only when there is no Details
       else if (!now || now === doc.body || now === had) (toggle.hidden ? field : toggle).focus();
     }
-    if (shownVm.from !== 'draft' && !entitySays(shownVm)) announce(typeof shownVm.say === 'string' ? shownVm.say : shownVm.line);
+    // a normal finish whose answer the bubble said: its "Completed" is not said after it, which would cut the answer
+    // short in a screen reader (DAY1-A04); said before the answer, the answer replaces it
+    if (shownVm.from !== 'draft' && !entitySays(shownVm) && !finishedHere()) announce(typeof shownVm.say === 'string' ? shownVm.say : shownVm.line);
   }
   // When the thread's task ends, the foot keeps the height it had while the task ran, until the line is about something
   // else: the box stands on the bottom of the screen (its top moves when it shrinks), so the answer's arrival moves
@@ -640,9 +643,9 @@ export function mountAsk(root, options = {}) {
   }
   // a normal finish whose answer the bubble shows: the answer says it (and the entity's word); the state's line is
   // kept for the screen reader and the page, drawn only inside the fold
-  function finishedHere() {
-    const t = B.view(bubble).turn, th = shownVm.thread;
-    return Boolean(t && t.reply && th && th.id && t.taskId === th.id && shownVm.state === 'completed' && shownVm.tone === 'normal');
+  function finishedHere(vm = shownVm) {
+    const t = B.view(bubble).turn, th = vm.thread;
+    return Boolean(t && t.reply && th && th.id && t.taskId === th.id && vm.state === 'completed' && vm.tone === 'normal');
   }
   // the bubble holds a turn about the line's task: no Open beside it (the fold's last item is "Full report")
   function turnOfLine() {
@@ -925,7 +928,7 @@ export function mountAsk(root, options = {}) {
     // the turn takes its task id, or is taken back when nothing was sent
     bubble = outKind[0] === 'accepted' ? B.accepted(bubble, outKind[1]) : vm.accepted ? bubble : B.withdraw(bubble, before);
     before = null;
-    if (outcome && outcome.kind === 'talk' && vm.accepted) bubble = B.talked(bubble, { said: vm.quote, turn: outcome.turn });
+    if (outcome && outcome.kind === 'talk' && vm.accepted) bubble = B.talked(bubble, { said: vm.quote, turn: outcome.turn, heavy: outcome.situation === 'heavy' });
     share(bubble);
     if (vm.accepted && field.value === text) field.value = '';
     if (vm.override && row) {
@@ -1173,6 +1176,8 @@ export function mountAsk(root, options = {}) {
     render,
     // the conversation bubble (bubble.mjs): the person's words, a spoken sentence, a finished answer
     heard(event) { bubbleChanged(B.heard(bubble, event)); },
+    // Day 1 package 6 (item 5): the checked part of a conversation reply still being written, in its turn while Send waits
+    saying(text) { if (busy && typeof text === 'string' && text.trim()) bubbleChanged(B.talked(bubble, { said: text, turn: null })); },
     spoken(event) { bubbleChanged(B.spoken(bubble, event)); },
     answer(event) { bubbleChanged(B.answer(bubble, event)); },
     bind(event) { bubbleChanged(B.bind(bubble, event)); },
@@ -1203,7 +1208,7 @@ export function mountAsk(root, options = {}) {
     // what the line shows now (the adapters draw a task's poll only over its own thread or an empty line: M1)
     shown: () => shownVm,
     // a task's change said without drawing it (a message stays on the line: M1), as render() says it (M3)
-    tell(vm) { if (!disposed && vm && typeof vm === 'object' && !entitySays(vm)) announce(typeof vm.say === 'string' ? vm.say : vm.line); },
+    tell(vm) { if (!disposed && vm && typeof vm === 'object' && !entitySays(vm) && !finishedHere(vm)) announce(typeof vm.say === 'string' ? vm.say : vm.line); },
     // the actions drawn again (the focus task's Cancel came or went while a message stays: B2)
     redraw() { if (!disposed) { drawActions(offeredNow); sync(); fitRow(); } },
     dispose() {

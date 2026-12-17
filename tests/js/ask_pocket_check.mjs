@@ -59,6 +59,10 @@ eq(said({ status: 404 }), L.notAvailable, 'research off on the Spark');
 eq(said({ status: 0, code: 'no_pin' }), L.noPin, 'no pinned key');
 eq(said({ status: 0, code: 'not_paired' }), '', 'the pairing dropped here: mobile.js says why');
 eq(said({ status: 503 }), 'Your machine could not do that right now (error 503). Try again in a moment.', 'any other status');
+// Day 1 review (2), N3: the model could not answer; its plain words carry the line of where to turn (text F)
+const silent = 'My model isn\'t answering right now. If you or someone with you is in danger, call your local emergency number.';
+eq(said({ status: 503, code: 'no_answer', said: silent }), silent, 'no answer: the machine\'s own words, the line included');
+eq(said({ status: 503, code: 'no_answer' }), 'Your machine could not do that right now (error 503). Try again in a moment.', 'without words, as before');
 for (const bad of [new Error('boom'), null, { status: '500' }, { status: 4.5 }, { status: 600 }]) eq(P.outcomeOfError(bad), { kind: 'thrown' }, 'the page\'s own error');
 
 // ---- 4. a page's sentence on the one line ---------------------------------------------------------------------------
@@ -554,16 +558,35 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   // RELATIONAL: a conversation reply on Pocket's line, as text with its label; "Look it up" sends the same words for
   // research; "Forget this" forgets the exchange once the person agreed (research-ui.mjs asks), and says so
   const p = pocket();
-  p.answer(() => ({ kind: 'talk', said: 'Evening. <b>Long</b> day?', turn: 'dt_9', look_up: null, asked: 'good evening' }));
+  p.answer(() => ({ kind: 'talk', said: 'Evening. <b>Long</b> day?', turn: 'dt_9', look_up: 'good evening', asked: 'good evening' }));
   await p.send('good evening');
   eq(p.calls.submit, [{ objective: 'good evening' }], 'no kind and no route: conversation may answer');
   const said = (x) => all(x.doc.body).find((n) => n.getAttribute('class') === 'ask-reply');
   eq([said(p).textContent, p.line()], ['Evening. <b>Long</b> day?', 'Conversation; nothing was looked up'], 'the reply in the bubble as text, its label on the line');
   ok(!all(p.$('researchmsg')).some((n) => n.tagName === 'B'), 'no markup made of the reply');
   p.answer(() => ({ kind: 'task', task: { id: 'task-2' } }));
+  const sent = p.calls.submit.length;
   p.press('look-up');
   await tick(); await tick();
-  eq(p.calls.submit.at(-1), { objective: 'good evening', route: 'research' }, 'Look it up: the same words, for research');
+  // SEC-02: the question is put in the ask box to check and change first; nothing is sent until Send
+  eq([p.calls.submit.length, p.box.ask.field.value], [sent, 'good evening'], 'Look it up: the question waits in the ask box');
+  await p.send('good evening');
+  eq(p.calls.submit.at(-1), { objective: 'good evening', route: 'research' }, 'its Send: the drafted question, for research');
+  p.answer(() => ({ kind: 'talk', said: 'Fine.', turn: 'dt_11', look_up: 'good evening', asked: 'good evening' }));
+  await p.send('good evening');
+  p.press('look-up');
+  await tick(); await tick();
+  eq(p.box.ask.field.value, 'good evening', 'drafted again');
+  p.answer(() => ({ kind: 'task', task: { id: 'task-4' } }));
+  await p.send('My name is Ilvane and I live in Quenby');      // Day 1 review, finding 7: typed over the draft
+  eq(p.calls.submit.at(-1), { objective: 'My name is Ilvane and I live in Quenby' }, 'typed over: sent as any message, no route');
+  p.answer(() => ({ kind: 'look_up', question: 'age of the bridge', left_out: ['Ilvane'] }));
+  await p.send('yes');
+  eq(p.box.ask.field.value, 'age of the bridge', '"yes": the offered question is put in the ask box');
+  ok(p.line().includes('Ilvane'), 'and the line names what was left out');
+  p.answer(() => ({ kind: 'task', task: { id: 'task-3' } }));
+  await p.send('age of the bridge');
+  eq(p.calls.submit.at(-1), { objective: 'age of the bridge', route: 'research' }, 'its Send is research');
   p.answer(() => ({ kind: 'talk', said: 'Fine.', turn: 'dt_10', look_up: null, asked: 'hi' }));
   await p.send('hi');
   p.forgets(false);
@@ -575,10 +598,10 @@ const row = (state, note = '', spark = 'k') => ({ id: `r-${state}-${note}`, crea
   await tick(); await tick();
   eq([p.calls.forget, p.line()], [['dt_10', 'dt_10'], A.TEXT.talk.forgotten], 'agreed: forgotten, and said so');
   ok(said(p).hidden && !said(p).textContent, 'nothing of it stays in the bubble');
-  p.answer(() => ({ kind: 'talk', said: 'Fine.', turn: 'dt_11', look_up: null, asked: 'hi', read_only: true }));
+  p.answer(() => ({ kind: 'talk', said: 'Fine.', turn: 'dt_11', look_up: 'hi', asked: 'hi', read_only: true }));
   await p.send('hi');
   ok(!all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'forget-talk'), 'read only: no Forget this');
-  ok(all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'look-up'), 'but Look it up');
+  ok(all(p.$('researchform')).some((n) => n.getAttribute('data-action') === 'look-up'), 'but Look it up (the server offered one)');
 }
 {
   // the conversation bubble (ADR-149): a finished task this phone asked answers in the bubble, once; a failed one,

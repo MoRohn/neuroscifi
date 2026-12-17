@@ -11,7 +11,7 @@ import pytest
 from playwright.sync_api import expect
 
 import nav
-from conftest import AXE, NO_WEBKIT_NOTIFICATIONS, SHOTS, Bridge, paced, pair
+from conftest import AXE, NO_WEBKIT_NOTIFICATIONS, SHOTS, Bridge, clear_kept_pairing, paced, pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import orchestrator, scheduler, state
 from neuroscifi.webcortex.fixtureweb import FixtureWeb
@@ -193,7 +193,9 @@ def test_research_journey_with_offline_copy(slow_spark, new_page):
         "research_list", "research_submit", "research_get", "research_session",
         "research_resume"}          # V1 P-b: the one continuation offered on load (a read; it starts nothing)
     assert all(json.loads(raw)["action"] == "status" for route, raw in sent if route == "research_session")
-    # Offline: cold reopen from the service worker, unlock the vault, read the saved finding.
+    # Offline: cold reopen from the service worker, unlock the vault, read the saved finding. This browser cleared the
+    # pairing it kept (Day 1 O-3), so the reopened Pocket is not paired.
+    clear_kept_pairing(page)
     page.context.set_offline(True)
     page.reload()
     expect(page.locator("#research")).to_be_hidden()

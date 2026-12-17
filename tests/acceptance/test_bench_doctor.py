@@ -130,3 +130,16 @@ def test_extra_paths_are_reported_and_a_missing_one_is_unknown(tmp_path):
     assert f"encryption:{tmp_path}" in names and "swap" in names
     assert names[f"encryption:{tmp_path / 'absent'}"]["detail"].startswith("unknown")
     assert names[f"encryption:{tmp_path}"]["status"] in ("ok", "warn")
+
+
+def test_doctor_names_a_damaged_database_and_its_restore_without_a_traceback(tmp_path):
+    """OPS-05: a flipped page ended in a Python traceback (a decode error) and nobody named the checkpoints."""
+    path = tmp_path / "individual.sqlite"
+    store.create(path, 1_800_000_000.0).close()
+    raw = bytearray(path.read_bytes())
+    raw[100:4096] = b"\xff" * (4096 - 100)                     # the schema page is garbage
+    path.write_bytes(bytes(raw))
+    path.chmod(0o600)
+    (check,) = [c for c in doctor.database_checks(path) if c["name"] == "database"]
+    assert check["status"] == "fail" and "is damaged" in check["detail"] and "nsf init" not in check["detail"]
+    assert "checkpoint" in check["detail"]

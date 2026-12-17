@@ -25,13 +25,14 @@ import time
 from ..agent_words import words
 from ..instance import store as instance_store
 from ..instance.errors import InstanceError, NotFound, ValidationError
-from . import config, learn, store, style
+from . import config, facts, learn, store, style
 
 CHOICES = {"less": -1, "natural": 0, "more": 1}
 CHOICE_WORDS = {-1: "less", 0: "natural", 1: "more"}
 SURE_TOLD = SURE_CHOSEN = "Certain"          # why says who: "you said …" or "you chose it"
 SURE_HABIT = "Fairly sure"
 SURE_GUESS = "Not sure yet"
+SURE_TRIAL = "Trying it in half of our conversations"       # on trial (instance/learning_gate.py)
 SURE_CONVERSATIONS = 6           # a habit carried by this many conversations, none of the latest against, is "fairly sure"
 NO_MODEL = words("No answer model is set up, so {agent} cannot talk yet: run `nsf setup --with model` to add the "
                  "local model.")
@@ -62,11 +63,15 @@ def _habit(h) -> dict:
     """A habit consolidation adopted, in plain words."""
     basis = h["basis"] if isinstance(h["basis"], dict) else {}
     n = int(basis.get("conversations") or 0)
-    sure = SURE_HABIT if n >= SURE_CONVERSATIONS and not basis.get("held_out_against") else SURE_GUESS
+    sure = SURE_TRIAL if h["state"] == "trial" else \
+        SURE_HABIT if n >= SURE_CONVERSATIONS and not basis.get("held_out_against") else SURE_GUESS
     where = "always" if h["situation"] == "any" else "when we talk about " + SITUATION_WORDS.get(h["situation"], "this")
     return {"id": h["id"], "kind": "habit",
             "words": f"{style.DIMENSIONS[h['dimension']][0]}: {style.Level(h['dimension'], h['direction'], 'habit').words}",
             "where": where, "why": f"from {n} conversation{'s' if n != 1 else ''}", "sure": sure, "withdraw": True}
+
+
+EXCHANGES = 20          # how many of the latest exchanges How we talk lists
 
 
 def view(db, person, now) -> dict:
@@ -84,11 +89,17 @@ def view(db, person, now) -> dict:
     return {"talk": cfg["talk"], "learn": cfg["learn"], "damaged": bool(cfg.get("damaged")),
             "owner": person == store.OWNER, "allowed": {"talk": allowed["talk"], "learn": allowed["learn"]},
             "available": turn.available(db, person), "keep_days": cfg["keep_days"],
-            "learned": [_told(e) for e in standing] + [_habit(h) for h in store.habits(db, person)],
+            "learned": [_told(e) for e in standing] + [_habit(h) for h in store.habits(db, person,
+                                                                                         states=("adopted", "trial"))],
+            "told": facts.shown(facts.known(db, person, replaced=False)),      # Day 1: each one forgotten on its own
             "dimensions": [{"dimension": d, "name": name, "less": less, "more": more,
                             "choice": choice.get(d, "natural")} for d, (name, less, more) in style.DIMENSIONS.items()],
             "conversations": db.execute("SELECT count(DISTINCT thread) FROM dialogue_turns WHERE person=?",
                                         (person,)).fetchone()[0],
+            # SEC-04: the latest exchanges, newest first, each one to forget on its own from the page
+            "exchanges": [{"turn": r[0], "said": r[1][:200], "at": r[2]} for r in db.execute(
+                "SELECT id, said, at FROM dialogue_turns WHERE person=? ORDER BY at DESC, id LIMIT ?",
+                (person, EXCHANGES))],
             "health": (seen := learn.health(db, person, now))["now"], "health_before": seen["before"]}
 
 
@@ -98,14 +109,15 @@ def change(db, person, body, now) -> dict:
       set: {dimension, choice}      choice less, natural or more (natural clears the dimension)
       withdraw: an item's id        "Not right": a standing instruction is switched off, a learned habit retired
       reset: true                   start over: what was learned goes, what was said stays
-      forget: true | a turn's id    forget every conversation with what was learned from them, or one exchange"""
+      forget: true | a turn's id    forget every conversation with what was learned from them, or one exchange
+      forget_told: a fact's id      forget one thing they told about themselves (dialogue/facts.py)"""
     if not isinstance(body, dict) or len(body) != 1:
-        raise ValidationError("give exactly one of: talk, learn, set, withdraw, reset, forget")
+        raise ValidationError("give exactly one of: talk, learn, set, withdraw, reset, forget, forget_told")
     (key, value), = body.items()
     if key in ("talk", "learn"):
         if not isinstance(value, bool):
             raise ValidationError(f"{key} must be true or false")
-        config.set_(db, {key: value}, now, person=person)
+        config.set_(db, {key: value}, now, person=person)       # learn: the privacy choice "keep signs of how I talk"
     elif key == "set":
         if not isinstance(value, dict) or set(value) != {"dimension", "choice"} or value["choice"] not in CHOICES:
             raise ValidationError("set needs a dimension and a choice: less, natural or more")
@@ -121,15 +133,21 @@ def change(db, person, body, now) -> dict:
         if value is not True:
             raise ValidationError("reset must be true")
         store.forget_learned(db, person, now)
-    elif key == "forget":
+    elif key == "forget":         # the one forget (instance/forgetting.py): what repeats it and the archives go too
+        from ..instance import forgetting
         if value is True:
-            store.forget_turns(db, person, now)
+            done = forgetting.forget(db, "conversations", person, now, person=person)
         elif isinstance(value, str) and value.startswith("dt_") and len(value) <= 64:
-            store.forget_turns(db, person, now, turn_id=value)
+            done = forgetting.forget(db, "exchange", value, now, person=person)
         else:
             raise ValidationError("forget must be true or an exchange's id")
+        return view(db, person, now) | {"forgotten": {"said": done["said"], "remains": done["remains"]}}
+    elif key == "forget_told":
+        if not isinstance(value, str) or not value.startswith("df_") or len(value) > 64:
+            raise NotFound("no such fact")
+        facts.forget(db, person, value, now)
     else:
-        raise ValidationError("give exactly one of: talk, learn, set, withdraw, reset, forget")
+        raise ValidationError("give exactly one of: talk, learn, set, withdraw, reset, forget, forget_told")
     return view(db, person, now)
 
 
@@ -141,6 +159,9 @@ def _lines(v) -> list:
                                                     if v["damaged"] else "")]
     if not v["available"] and v["talk"]:
         out.append(NO_MODEL)
+    if v.get("told"):
+        out.append("What you told me about yourself:")
+        out += [f"  - {t['words']}. You said: “{t['said']}” [{t['id']}]" for t in v["told"]]
     if v["learned"]:
         out.append("What I have learned:")
         out += [f"  - {i['words']} ({i['where']}). Why: {i['why']}. {i['sure']}. [{i['id']}]" for i in v["learned"]]
@@ -157,11 +178,12 @@ def _lines(v) -> list:
     return out
 
 
-def _queue(db, objective, now) -> str:
-    """A question for research, queued for the worker as `nsf web ask --queue` queues it."""
+def _queue(db, objective, now, *, look_up=False) -> str:
+    """A question for research, queued for the worker as `nsf web ask --queue` queues it. `look_up`: the question a
+    reply offered, which is research and never an action (SEC-01)."""
     from ..webcortex import orchestrator
     try:
-        task = orchestrator.submit(db, objective, now, origin="cli", surface="cli", resume=True)
+        task = orchestrator.submit(db, objective, now, origin="cli", surface="cli", resume=True, look_up=look_up)
     except InstanceError as error:
         return RESEARCH_REFUSED + str(error)
     if "id" not in task:          # a state card or one question back: said as the resolver words it
@@ -170,18 +192,29 @@ def _queue(db, objective, now) -> str:
 
 
 def _exchange(db, text, now) -> dict:
-    from . import turn
-    if not config.get(db, store.OWNER)["talk"]:
+    from . import cues, turn
+    danger = "risk" in cues.read(text).cues        # answered with help in every state (turn.answer)
+    if not danger and not config.get(db, store.OWNER)["talk"]:
         return {"kind": "off", "lines": [OFF]}
-    if not turn.available(db):
-        return {"kind": "no_model", "lines": [NO_MODEL]}
-    out = turn.answer(db, text, now, surface="cli")
+    out = turn.answer(db, text, now, surface="cli")     # no model: a question about the world is still researched
+    if out is not None and out.get("no_model"):
+        return {"kind": "no_model", "lines": [out["said"]]}
     if out is None:
         return {"kind": "research", "lines": [_queue(db, text, now)]}
+    if out["kind"] == "look_up" and out.get("held"):     # G3: a question that told something about them
+        from ..instance import approvals
+        if not approvals.skipped(db, "research.look_up"):     # shown first: they send it themselves
+            return {"kind": "look_up", "objective": out["objective"], "left_out": out["left_out"],
+                    "lines": [HELD.format(left=", ".join(out["left_out"])), f"  nsf talk {json.dumps(out['objective'])}"]}
     if out["kind"] == "look_up":
-        return {"kind": "research", "objective": out["objective"], "lines": [_queue(db, out["objective"], now)]}
+        return {"kind": "research", "objective": out["objective"],
+                "lines": [_queue(db, out["objective"], now, look_up=True)]}
     lines = [out["said"], f"({out['label']}" + (f"; I can look up: {out['look_up']}" if out["look_up"] else "") + ")"]
     return out | {"lines": lines + [f"Noted: {w}." for w in out["learned"]]}
+
+
+HELD = ("Nothing was sent: what you told about yourself stays on your machine ({left}). To look up the rest, send "
+        "this, or change it first:")
 
 
 def _command(db, args, now):
@@ -196,13 +229,14 @@ def _command(db, args, now):
     if args.reset:
         return change(db, store.OWNER, {"reset": True}, now)
     if args.forget:
-        return change(db, store.OWNER, {"forget": True}, now)
+        done = change(db, store.OWNER, {"forget": True}, now)
+        return done | {"lines": [done["forgotten"]["said"]]}
     if args.reflect:
         from . import turn
         done = learn.consolidate(db, now, gateway=turn._gateway(db))
-        return done | {"lines": [f"Looked over the conversations: {done['adopted']} habit(s) adopted, "
-                                 f"{done['retired']} retired, {done['refused']} not kept, {done['expired']} old "
-                                 "exchange(s) removed."]}
+        return done | {"lines": [f"Looked over the conversations: {done['adopted']} habit(s) being tried, "
+                                 f"{done['retired']} retired, {done['refused']} not "
+                                 f"kept, {done['expired']} old exchange(s) removed."]}
     return view(db, store.OWNER, now)
 
 
@@ -215,6 +249,11 @@ def _say(value, as_json) -> int:
 
 
 def _run(args) -> int:
+    from ..start_cli import _file_trouble
+    found = _file_trouble(str(instance_store.resolve_db(args)), deep=True, missing_too=True)   # as `nsf start` says it (Day 1)
+    if found is not None:
+        print(found, file=sys.stderr)
+        return 1
     try:
         db = instance_store.open_existing(instance_store.resolve_db(args))
     except (InstanceError, FileNotFoundError) as error:
@@ -235,7 +274,7 @@ def _run(args) -> int:
                 return 0
             out = _exchange(db, said, time.time())
             print("\n".join(out["lines"]))
-            if out["kind"] in ("off", "no_model"):
+            if out["kind"] == "off":
                 return 0
     except InstanceError as error:
         print(f"nsf talk: {error}", file=sys.stderr)

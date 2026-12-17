@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="NeuroSciFi">
 <meta property="og:title" content="NeuroSciFi · Meet your Neuro agent">
-<meta property="og:description" content="One developing artificial connectome that lives on your machine: it researches with cited evidence, acts where you allow it, checks its own work and learns only what you accept.">
+<meta property="og:description" content="One developing artificial connectome that lives on your machine: it researches with cited evidence, acts where you allow it, checks its own work and learns from how you use it, within fixed limits.">
 <meta property="og:url" content="{{BASE_URL}}">
 <meta property="og:image" content="{{BASE_URL}}brand/social-preview.png">
 <meta property="og:image:width" content="1280">
@@ -226,7 +226,7 @@
         <li data-i="0"><b>Cognition</b><span>It decides, predicts and plans from evidence it has checked.</span></li>
         <li data-i="1"><b>Action</b><span>It acts in the places you grant, and nowhere else.</span></li>
         <li data-i="2"><b>Experience</b><span>It reads back what really happened, not what it expected.</span></li>
-        <li data-i="3"><b>Learning</b><span>Only verified outcomes become skills and knowledge.</span></li>
+        <li data-i="3"><b>Learning</b><span>It learns from how you use it, by itself and within fixed limits.</span></li>
         <li data-i="4"><b>Consolidation</b><span>Sleep, once you turn it on: a night window to look back, tidy and report.</span></li>
         <li data-i="5"><b>Evolution</b><span>New capabilities arrive as proposals you accept.</span></li>
       </ol>
@@ -235,7 +235,7 @@
   <ul class="tenets wrap" aria-label="What holds it together">
     <li><b>Local-first.</b> It runs on your machine. What goes out: screened searches, page fetches, empty pushes, and what you let it do in places you grant.</li>
     <li><b>Evidence before eloquence.</b> A guard checks every sentence's citations and numbers before you see it.</li>
-    <li><b>No knowledge or skill without your yes.</b> They are proposed; you adopt them. Only how you like to be talked to is picked up as you talk, and you can see it, refuse it or switch it off.</li>
+    <li><b>It learns, within limits.</b> Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has learned, and undo it.</li>
     <li><b>Honest about itself.</b> What is unproven is labelled unproven, here and in the product.</li>
   </ul>
 </section>
@@ -309,9 +309,9 @@
       </li>
       <li>
         <p class="phase">Over time</p>
-        <h3>Learning that has to prove itself</h3>
-        <p>A learning cycle that diagnoses its own failures, and a metaplastic system that would tune how much each reading moves a belief. Both are kept off: each has to show that it helps first.</p>
-        <p class="tag tag-exp">Experimental</p>
+        <h3>Learning</h3>
+        <p>Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has learned, and undo it.</p>
+        <p class="tag tag-on">On</p>
       </li>
     </ol>
   </div>
@@ -378,10 +378,12 @@
     <li class="seq" id="seq-learning">
       <div class="seq-text">
         <h3>Learning</h3>
+        <p class="tag tag-on">On</p>
+        <p>Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has learned, and undo it.</p>
         <p class="tag tag-exp">Experimental, off by default</p>
-        <p>A learning cycle that diagnoses its own failures and a metaplastic system are built and kept off. Sleep is off until you turn it on.</p>
+        <p>Sleep, shown here, is off until you turn it on.</p>
         <details class="tech"><summary>How it works</summary><ul>
-          <li>A change has to pass checks set beforehand, and nothing is switched on by itself (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">the learning cycle</a>).</li>
+          <li>Safety rules, help in danger, privacy and permissions are not changed by learning. A larger learning cycle is built and kept off (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">the learning cycle</a>).</li>
           <li>Sleep makes no model call and applies nothing by itself (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md">Sleep</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md">the metaplastic system</a>).</li>
         </ul></details>
       </div>

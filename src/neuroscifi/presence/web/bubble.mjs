@@ -231,7 +231,7 @@ export function talked(state, event) {
   const text = str(said, 20000);
   const t = state.turn;
   if (!text || !t || !t.typed || t.taskId) return state;
-  return freeze({ ...state, turn: { ...t, talk: { text, said, id: idOf(event.turn) } } });
+  return freeze({ ...state, turn: { ...t, talk: { text, said, id: idOf(event.turn), ...(event.heavy ? { heavy: true } : {}) } } });   // heavy: about danger or grief (dialogue/turn.py situation)
 }
 function without(state, is) {
   const keep = (list) => (list.some(is) ? list.filter((e) => !is(e)) : list);
@@ -322,8 +322,11 @@ export function view(state) {
   const turn = t && (t.you || reply || severe.length) ? { seq: t.seq, taskId: t.taskId,
     you: t.you && t.you.text ? { text: t.you.text, provisional: !t.you.final } : null, reply, severe, response: r, talk: t.talk ? t.talk.said : null } : null;
   const earlier = state ? state.earlier.map(({ response: _r, utterance: _u, voice: _v, spoken: _s, talk, ...e }) => (talk ? { ...e, talk: true } : e)) : [];
-  // the serious cautions of late answers to earlier questions, never folded
-  const late = earlier.filter((e) => e.late && e.severe.length).map((e) => ({ taskId: e.taskId, question: e.question, severe: e.severe }));
+  // the serious cautions of late answers to earlier questions, never folded; Day 1 package 6 (DAY1-L08): with the answer
+  // itself first, so a remark sent while research ran never hides that research's answer in the fold
+  const said = (e) => (e.reply && e.question ? [e.reply] : []);
+  const late = earlier.filter((e) => e.late && (e.severe.length || said(e).length))
+    .map((e) => ({ taskId: e.taskId, question: e.question, severe: [...said(e), ...e.severe] }));
   return freeze({ turn, earlier, late, foldable: Boolean(r) || earlier.length > 0, sources: Boolean(r) });
 }
 

@@ -123,3 +123,60 @@ def test_the_committed_qualified_file_is_valid_and_describes_its_commit_when_set
     data = qualify.read_qualified(ROOT / "release" / "QUALIFIED.json")
     if data["commit"] is not None:
         assert qualify.check(ROOT)["commit"] == data["commit"]
+
+
+# DAY 1, UAT-01 / O-5: one version is one build, and the site shows only what the qualified commit includes
+
+
+def _qualified_file(repo, tmp_path):
+    commit = _commit(repo, "1.0.0")
+    out = tmp_path / "QUALIFIED.json"
+    assert qualify.main([commit, "--file", str(out), "--repo", str(repo)]) == 0
+    return commit, out
+
+
+def test_a_changed_build_must_not_keep_the_qualified_version(repo, tmp_path):
+    commit, out = _qualified_file(repo, tmp_path)
+    data = json.loads(out.read_text())
+    head = _commit(repo, "1.0.0", "docs only")                       # notes.txt is not a build input
+    assert qualify.shared_version_reason(repo, head, data) is None
+    (repo / "src" / "neuroscifi" / "feature.py").write_text("x = 1\n")
+    _git("add", "src/neuroscifi/feature.py", cwd=repo)
+    _git("commit", "-qm", "code changed, version not", cwd=repo)
+    reason = qualify.shared_version_reason(repo, _git("rev-parse", "HEAD", cwd=repo), data)
+    assert reason and "1.0.0" in reason and "src/neuroscifi/feature.py" in reason
+    bumped = _commit(repo, "1.1.0", "bumped")
+    assert qualify.shared_version_reason(repo, bumped, data) is None
+    assert qualify.shared_version_reason(repo, bumped, {k: None for k in data}) is None      # nothing qualified
+
+
+def test_the_site_goes_out_only_from_the_qualified_commit_or_a_descendant_with_the_same_site(repo, tmp_path):
+    commit, out = _qualified_file(repo, tmp_path)
+    data = json.loads(out.read_text())
+    later = _commit(repo, "1.1.0", "docs")
+    assert qualify.site_gate_reason(repo, later, data) is None       # the site's inputs are as they were
+    (repo / "site").mkdir()
+    (repo / "site" / "index.html").write_text("new words\n")
+    _git("add", "site/index.html", cwd=repo)
+    _git("commit", "-qm", "the site moved on", cwd=repo)
+    newer = _git("rev-parse", "HEAD", cwd=repo)
+    reason = qualify.site_gate_reason(repo, newer, data)
+    assert reason and "site/index.html" in reason and commit in reason
+    _git("checkout", "-q", "--orphan", "other", cwd=repo)
+    (repo / "x.txt").write_text("x\n")
+    _git("add", "x.txt", cwd=repo)
+    _git("commit", "-qm", "not a descendant", cwd=repo)
+    assert "does not descend" in qualify.site_gate_reason(repo, _git("rev-parse", "HEAD", cwd=repo), data)
+    assert qualify.site_gate_reason(repo, newer, {k: None for k in data}) is None     # a development build
+
+
+def test_the_site_gate_command_exits_1_naming_the_cause(repo, tmp_path, capsys):
+    commit, out = _qualified_file(repo, tmp_path)
+    (repo / "site").mkdir()
+    (repo / "site" / "a.html").write_text("a\n")
+    _git("add", "site/a.html", cwd=repo)
+    _git("commit", "-qm", "site", cwd=repo)
+    head = _git("rev-parse", "HEAD", cwd=repo)
+    assert qualify.main(["--site-gate", head, "--file", str(out), "--repo", str(repo)]) == 1
+    assert "site/a.html" in capsys.readouterr().err
+    assert qualify.main(["--site-gate", commit, "--file", str(out), "--repo", str(repo)]) == 0

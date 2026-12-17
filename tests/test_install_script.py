@@ -1899,7 +1899,10 @@ def test_ref_overrides_the_qualified_build_and_says_it_is_not_the_qualified_buil
 
 def test_a_qualified_installer_moves_an_install_on_main_to_its_commit_and_keeps_one_with_changes(machine):
     qualified = _git("rev-parse", "HEAD", cwd=machine.repo)
-    later = upstream_commit(machine, "2")
+    (machine.repo / "notes.md").write_text("later, same version\n")   # a newer version is never moved back (below)
+    _git("add", "notes.md", cwd=machine.repo)
+    _git("commit", "-qm", "notes", cwd=machine.repo)
+    later = _git("rev-parse", "HEAD", cwd=machine.repo)
     assert machine.install("--core")[0] == 0                                    # a development install: main
     assert _git("rev-parse", "HEAD", cwd=machine.app) == later
     qualify(machine, qualified)
@@ -1961,3 +1964,62 @@ def test_without_git_a_qualified_installer_checks_the_archive_and_a_tampered_one
     assert code == 0, text
     assert (machine.app / ".neuroscifi-archive").read_text() == f"{qualified}\n"
     assert (machine.app / "src" / "neuroscifi" / "cli.py").read_text() == "VERSION = 1\n"
+
+
+# DAY 1, UAT-01 package 9: never back to an older build; an install made without git is updated; a stop names its cause
+
+
+def _requalify(m, commit, version):
+    _script_for(m.script, m.impl / "uv-install.sh")      # the installer as the site serves it for the newer build
+    return qualify(m, commit, version)
+
+
+def test_a_qualified_installer_never_moves_an_install_back_to_an_older_build(machine):
+    qualified = _git("rev-parse", "HEAD", cwd=machine.repo)                    # version 0.7.1
+    later = upstream_commit(machine, "2")                                      # version 0.7.2
+    assert machine.install("--core")[0] == 0                                  # a development install: main
+    qualify(machine, qualified)
+    code, text = machine.install("--core")
+    assert code == 0, text
+    assert "kept as it is: it holds NeuroSciFi 0.7.2, newer than this installer's 0.7.1" in text
+    assert "an install never goes back to an older build" in text
+    assert _git("rev-parse", "HEAD", cwd=machine.app) == later
+    assert (machine.app / "src" / "neuroscifi" / "cli.py").read_text() == "VERSION = 2\n"
+
+
+def test_without_git_an_archive_install_is_updated_to_the_qualified_build_and_never_back(machine):
+    first = _git("rev-parse", "HEAD", cwd=machine.repo)
+    github = "https://github.com/MoRohn/neuroscifi.git"
+    machine.without("git")
+    qualify(machine, first)
+    one = machine.base / "one.tar.gz"
+    one.write_bytes(_archive(machine, first, "tar.gz"))
+    assert machine.install("--core", "--repo", github, FAKE_RELEASE_ASSET=one)[0] == 0
+    (machine.app / ".venv").mkdir(exist_ok=True)
+    (machine.app / ".venv" / "kept").write_text("environment\n")
+    second = upstream_commit(machine, "2")
+    _requalify(machine, second, "1.1.0")
+    two = machine.base / "two.tar.gz"
+    two.write_bytes(_archive(machine, second, "tar.gz"))
+    code, text = machine.install("--core", "--repo", github, FAKE_RELEASE_ASSET=two)
+    assert code == 0, text
+    assert f"updated to NeuroSciFi 1.1.0 (commit {second})" in text
+    assert (machine.app / ".neuroscifi-archive").read_text() == f"{second}\n"
+    assert (machine.app / "src" / "neuroscifi" / "cli.py").read_text() == "VERSION = 2\n"
+    assert (machine.app / ".venv" / "kept").read_text() == "environment\n"              # its environment moves along
+    assert not list(machine.app.parent.glob(".neuroscifi-app.*"))
+    _requalify(machine, first, "1.0.0")                                       # an older installer opened again
+    code, text = machine.install("--core", "--repo", github, FAKE_RELEASE_ASSET=one)
+    assert code == 0, text
+    assert "kept as it is: it holds NeuroSciFi 0.7.2, newer than this installer's 0.7.1" in text
+    assert (machine.app / ".neuroscifi-archive").read_text() == f"{second}\n"
+
+
+def test_when_the_app_folder_cannot_be_fetched_the_installer_names_the_cause(machine):
+    assert machine.install("--core")[0] == 0
+    upstream_commit(machine, "2")
+    shutil.move(str(machine.repo), str(machine.base / "moved"))               # the repository is gone
+    code, text = machine.install("--core")
+    assert code == 0, text
+    assert "it could not be fetched (kept as it is):" in text, text
+    assert "does not appear to be a git repository" in text

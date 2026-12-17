@@ -247,7 +247,10 @@ def test_a_task_at_home_naming_the_laptop_runs_there_through_the_runner_and_is_v
     gateway = Scripted(WRITE, [[act(0, "write", None, {"param": "text"})], [call("finish", summary="written")]])
     out = run(pair.db, pair.home_path, task_id, gateway, clock=time.time)
     action = out["result"]["action"]
-    assert (out["status"], action["outcome"], action["channel"]) == ("completed", "verified", "independent"), out
+    # Day 1 (UAT-06): "exists" is all the laptop's check reads, so the text asked for is named as not checked
+    assert (out["status"], action["outcome"]) == ("partial", "unverified"), out
+    assert out["result"]["answer"][0]["text"].startswith("Done, not fully checked: ")
+    assert [c["p"] for c in action["not_checked"]] == ["request"]
     assert action["checked"] == [{"p": "file_exists", "subject": "out.txt", "value": None, "evidence": "read_back"}]
     assert (pair.workspace / "out.txt").read_text() == "hello from home"
     steps = record.steps(pair.db, action["episode"])

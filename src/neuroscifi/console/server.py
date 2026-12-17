@@ -10,6 +10,7 @@ Security controls (SYSTEM_ARCHITECTURE.md §5):
 Every request opens its own connection, expires due evidence first, and closes it afterwards.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
 import hmac
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from .request_helpers import fields as _fields, integer as _int, number as _number, query as _query
 from ..instance import (approvals, beliefs, checkpoints, datasets, evidence, executive, governance, graphs, memory,
                         recall, store)
-from ..instance.errors import InstanceError, ValidationError
+from ..instance.errors import Conflict, InstanceError, NotFound, ValidationError
 from .. import presence
 from ..webcortex import state as wstate
 from ..webcortex.types import MODES, TASK_STATES, TERMINAL_STATES
@@ -72,6 +73,7 @@ HEADERS = {
     "Content-Security-Policy": ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                                 "img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"),
 }
+LOOK_UP = "research.look_up"     # instance/approvals.py: the look-up a reply offers, shown before it goes
 FORGET = {"evidence": governance.forget_evidence, "epoch": governance.forget_epoch,
           "partner": governance.forget_partner, "camera": governance.forget_camera,
           "consolidated": governance.forget_consolidated, "dataset": governance.forget_dataset}
@@ -245,7 +247,12 @@ def _forget(c, p, q, b):
     target = _int(b["target"], "target") if b["kind"] in FORGET_BY_NUMBER else b["target"]
     if b["kind"] not in FORGET_BY_NUMBER and not isinstance(target, str):
         raise ValidationError("target must be a string")
-    return FORGET[b["kind"]](c.db, target, c.now)
+    from ..instance import forgetting
+    result = FORGET[b["kind"]](c.db, target, c.now)
+    if isinstance(result, dict) and result.get("status") == "forgotten":
+        forgetting.reach(c.db, c.now)              # an archive an expiry left stale may hold it too
+    settled = forgetting.settle(c.db, c.now)       # every archive that holds it, at once (WEB-20)
+    return result if not settled else {k: v for k, v in result.items() if k != "next_steps"} | settled
 
 
 def _promote_evidence(c, p, q, b):
@@ -336,6 +343,66 @@ def _checkpoint_rebuild(c, p, q, b):
 def _checkpoint_verify(c, p, q, b):
     _fields(b)
     return checkpoints.verify(c.db, int(p[0]), c.now)
+
+
+DOWNLOAD_MOST = 1 << 30       # an archive larger than this is copied by hand from its folder (the page says where)
+
+
+def _checkpoint_download(c, p, q, b):
+    """GET /api/checkpoints/<id>/download (Day 1 package 6): the archive's bytes, only for a valid checkpoint whose file
+    still has the hash it was registered with. A stale one (made before something was forgotten, so it may still hold
+    it) is refused: the page offers to make a new one. The page names the file (a number and a date only)."""
+    from .artifacts import Raw
+    _query(q, ())
+    row = next((r for r in checkpoints.listing(c.db) if r["id"] == int(p[0])), None)
+    if row is None:
+        raise NotFound(f"There is no checkpoint {p[0]}.")
+    if row["status"] != "valid":
+        raise Conflict("This checkpoint was made before something was forgotten, or its file is gone, so it is not "
+                       "offered for download. Make a new checkpoint and download that one.")
+    path = Path(row["path"])
+    own = {checkpoints.default_dir(c.path).resolve(), (Path(c.path).parent / "checkpoints").resolve()}
+    if path.resolve().parent not in own:        # only an archive in the individual's own checkpoint folder
+        raise Conflict(f"This archive lies outside this individual's checkpoint folder; copy it from {path.parent}.")
+    if not path.is_file() or path.stat().st_size > DOWNLOAD_MOST:
+        raise Conflict(f"This archive is too large or missing for a download here; copy it from {path.parent}.")
+    body = path.read_bytes()
+    if hashlib.sha256(body).hexdigest() != row["sha256"]:
+        raise Conflict("This archive no longer matches what was written, so it is not offered. Make a new checkpoint.")
+    return Raw(body, "application/octet-stream")
+
+
+def _install(c, p, q, b):
+    """The Update or remove page: the version this console runs (the page says the rest; nothing is removed from it)."""
+    from .. import __version__
+    _query(q, ())
+    return {"version": __version__}
+
+
+def _trash(c, p, q, b):
+    """The Trash page: what is in the trash of the folders allowed now, and the files a task wrote over that can be put
+    back. Through nervous/cli.py's page functions: names only, never paths, come from the page."""
+    from ..nervous import cli as nervous_cli
+    _query(q, ())
+    return nervous_cli.page_trash(c.db)
+
+
+def _trash_restore(c, p, q, b):
+    from ..nervous import cli as nervous_cli
+    _fields(b, ("entry",))
+    try:
+        return nervous_cli.page_restore(c.db, b["entry"], c.now)
+    except nervous_cli.Refused as refused:
+        raise Conflict(f"Not restored: {refused}.") from None
+
+
+def _trash_put_back(c, p, q, b):
+    from ..nervous import cli as nervous_cli
+    _fields(b, ("capture",))
+    try:
+        return nervous_cli.page_put_back(c.db, b["capture"], c.now)
+    except nervous_cli.Refused as refused:
+        raise Conflict(f"Not put back: {refused}.") from None
 
 
 def _memory(c, p, q, b):
@@ -541,8 +608,10 @@ def _web_submit(c, p, q, b):
     - "talk": conversation answered it (_talked, dialogue/turn.py): nothing was looked up and nothing was queued.
     A follow-up resolved from `previous` queues the rewritten question and says so in `resolved_followup`."""
     from ..webcortex import evolution, intent, orchestrator
-    _fields(b, ("objective",), ("mode", "authorization", "previous", "route"))
+    _fields(b, ("objective",), ("mode", "authorization", "previous", "route", "saying"))
     mode, objective, previous = b.get("mode"), b["objective"], b.get("previous")
+    if b.get("saying") is not None and not (isinstance(b["saying"], str) and _SAYING_ID.fullmatch(b["saying"])):
+        raise ValidationError("saying must be 8 to 64 letters, digits, '-' or '_'")
     if previous is not None and (not isinstance(previous, str) or len(previous) > 2000):
         raise ValidationError("previous must be a string of at most 2000 characters")
     if b.get("route") not in (None, "research"):
@@ -553,12 +622,16 @@ def _web_submit(c, p, q, b):
         last = projects.surface(c.db, "console")["task_id"]
         row = c.db.execute("SELECT objective FROM web_tasks WHERE id=?", (last,)).fetchone() if last else None
         previous = row[0] if row else None
+    research_only = b.get("route") == "research"     # SEC-01: a look-up is never an action
+    routed = {}                 # Day 1 package 6: why conversation sent it on, kept with the task
     if isinstance(objective, str) and objective.strip() and not intent.resume_intent(projects.parse(objective)["rest"]):
-        talked = _talked(c, b, objective, previous)
+        talked = _talked(c, b, objective, previous, routed)
         if talked is not None and talked["kind"] == "talk":
             return talked
-        if talked is not None:          # "yes" to the look-up the last reply offered: researched as it was offered
-            objective = talked["objective"]
+        if talked is not None:          # "yes" to the look-up the last reply offered (SEC-02): its exact question first,
+            if not approvals.skipped(c.db, LOOK_UP):    # editable, unless the owner chose to skip that step for good
+                return {"kind": "look_up", "question": talked["objective"], "left_out": talked["left_out"]}
+            objective, research_only = talked["objective"], True
         topic = None if talked else intent.history_topic(objective)
         if topic and mode in (None, "auto") and b.get("route") is None:
             return {"kind": "history", "objective": " ".join(objective.split()), "topic": topic,
@@ -570,10 +643,15 @@ def _web_submit(c, p, q, b):
                     "anaphor": follow["anaphor"]}
         if follow:
             resolved, objective = follow, follow["question"]
+    from ..dialogue import store as dstore, turn
+    helped = turn.danger_reply(c.db, objective, c.now, person=dstore.OWNER, surface="console") \
+        if isinstance(objective, str) else None
+    if helped is not None:      # an explicit kind, a project prefix: words of danger get the help, as a reply (UAT-05)
+        return helped
     try:
         task = orchestrator.submit(c.db, objective, c.now, mode=None if mode in (None, "auto") else mode,
                                    origin="console", authorization=b.get("authorization"), surface="console",
-                                   resume=mode in (None, "auto"))
+                                   resume=mode in (None, "auto"), look_up=research_only, routed=routed or None)
     except ValidationError as error:
         findings = orchestrator.screen(c.db, objective, wstate.get_config(c.db)) \
             if isinstance(objective, str) and b.get("authorization") is None else []
@@ -587,7 +665,7 @@ def _web_submit(c, p, q, b):
     return task | {"active_project": projects.surface(c.db, "console")["project"]}     # V1 K3: shown beside the line
 
 
-def _talked(c, b, objective, previous):
+def _talked(c, b, objective, previous, routed=None):
     """Conversation (dialogue/turn.py answer) for a message sent as the automatic choice: {"kind": "talk", ...}, or
     {"kind": "look_up", "objective"} (the person said yes to the look-up the last reply offered), or None: the research
     path as before. Never for a message with an explicit kind, `route` research or an authorization, one that already has
@@ -602,7 +680,36 @@ def _talked(c, b, objective, previous):
     if orchestrator.asks_for_action(c.db, objective, c.now, origin="console"):
         return None
     from ..dialogue import turn
-    return turn.answer(c.db, objective, c.now, surface="console")
+    key = b.get("saying")
+    if key is None:
+        return turn.answer(c.db, objective, c.now, surface="console", routed=routed)
+    try:            # Day 1 package 6 (item 5): the reply's checked sentences, read by GET /api/talk/saying meanwhile
+        return turn.answer(c.db, objective, c.now, surface="console", routed=routed,
+                           on_said=lambda text: _said_so_far(key, text))
+    finally:
+        with _SAYING_LOCK:
+            _SAYING.pop(key, None)
+
+
+# Day 1 package 6 (item 5): a reply being written, by the id its page gave with the message (POST /api/web/tasks
+# `saying`): only what turn.answer has already checked, and only until the reply is returned. At most MAX_SAYING.
+_SAYING, _SAYING_LOCK, MAX_SAYING = {}, threading.Lock(), 32
+_SAYING_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def _said_so_far(key, text):
+    with _SAYING_LOCK:
+        if key in _SAYING or len(_SAYING) < MAX_SAYING:
+            _SAYING[key] = text
+
+
+def _talk_saying(c, p, q, b):
+    """The checked part of a reply still being written (?id=, as sent with the message): {"said": text, "" if none}."""
+    key = _query(q, ("id",)).get("id")
+    if not isinstance(key, str) or not _SAYING_ID.fullmatch(key):
+        raise ValidationError("id must be 8 to 64 letters, digits, '-' or '_'")
+    with _SAYING_LOCK:
+        return {"said": _SAYING.get(key, "")}
 
 
 def _talk(c, p, q, b):
@@ -660,13 +767,33 @@ def _web_discard(c, p, q, b):
         state = {"partial": "a report finished with gaps", "completed": "finished"}.get(task["status"],
                                                                                         "not stopped")
         raise Conflict(f"only a research that stopped before it finished can be discarded; this one is {state}")
-    result = governance.forget_research(c.db, task["id"], c.now)
-    if (result.get("effects") or {}).get("checkpoints_stale"):
-        result = result | checkpoints.after_forget(c.db, c.now)
-        result.pop("next_steps", None)
-        if result.get("checkpoints_stale"):
-            result["next_steps"] = [governance.REBUILD_HINT.format(n=len(result["checkpoints_stale"]))]
-    return result
+    from ..instance import forgetting
+    return forgetting.forget(c.db, "research", task["id"], c.now)
+
+
+def _web_forget(c, p, q, b):
+    """Forget one research from the page, finished or stopped, with what it kept and every archive that held it
+    (SEC-04; instance/forgetting.py, as `nsf forget research`). A research still running is refused (409): cancel it
+    first."""
+    from ..instance import forgetting
+    from ..instance.errors import Conflict
+    from ..webcortex import orchestrator
+    from ..webcortex.types import TERMINAL_STATES
+    _fields(b)
+    task = orchestrator.get(c.db, _task_id(p[0]))
+    if task["status"] not in TERMINAL_STATES:
+        raise Conflict("this research is still running: cancel it first, then forget it")
+    return forgetting.forget(c.db, "research", task["id"], c.now)
+
+
+def _web_project_forget(c, p, q, b):
+    """Forget a project's name from the page (SEC-04; as `nsf forget project NAME`): no surface has it active any
+    more and nothing is tagged with it; what was tagged stays, without the name."""
+    from ..instance import forgetting
+    _fields(b, ("name",))
+    if not isinstance(b["name"], str):
+        raise ValidationError("name the project to forget")
+    return forgetting.forget(c.db, "project", b["name"], c.now)
 
 
 def _web_whatif(c, p, q, b):
@@ -737,6 +864,9 @@ def _web_knowledge_action(action):
         _fields(b)
         if action == "refresh":   # the owner's refresh, not autonomous research
             return knowledge.refresh(c.db, int(p[0]), c.now, origin="console")
+        if action == "forget":    # the one forget: the archives at once, and the words on what remains (WEB-20)
+            from ..instance import forgetting
+            return forgetting.forget(c.db, "knowledge", int(p[0]), c.now)
         return getattr(knowledge, action)(c.db, int(p[0]), c.now)
     return handler
 
@@ -904,6 +1034,86 @@ def _phones_status(c, p, q, b):
     return phones.status(c.server, (q.get("id") or [""])[0])
 
 
+def _phones_devices(c, p, q, b):
+    """Every paired device (Day 1 package 7, O-3): its name, when it was paired and whether it is your own."""
+    from . import phones
+    return phones.devices(c.server)
+
+
+def _phones_unpair(c, p, q, b):
+    """Unpair the device {"label"} at once; a family's last device takes what that family said with it."""
+    _fields(b, ("label",), ())
+    if not isinstance(b["label"], str) or not b["label"].strip() or len(b["label"]) > 200:
+        raise ValidationError("label must name a paired device")
+    from . import phones
+    return phones.unpair(c.server, b["label"])
+
+
+def _phones_own(c, p, q, b):
+    """"Is this your own phone?" answered for the phone that used invitation {"id"}: {"own": true} or false."""
+    _fields(b, ("id", "own"), ())
+    if not isinstance(b["id"], str) or not isinstance(b["own"], bool):
+        raise ValidationError("id must be an invitation id and own true or false")
+    from . import phones
+    return phones.own(c.server, b["id"], b["own"])
+
+
+def _places(c, p, q, b):
+    """The Allowed places page (Day 1 package 5): the folders allowed now, and the usual folders to start choosing
+    from. Through setup_cli's owner functions: this module names nothing of the action system."""
+    from .. import setup_cli
+    _query(q, ())
+    return {"allowed": setup_cli.places_allowed(c.db, c.now), "usual": setup_cli.place_folders(db=c.db)["folders"],
+            "reach": list(setup_cli.PLACE_REACH), "until": list(setup_cli.PLACE_UNTIL)}
+
+
+def _places_folders(c, p, q, b):
+    """The folders inside one folder of the home folder, `?rel=` as the page was given it (never typed)."""
+    from .. import setup_cli
+    return setup_cli.place_folders(_query(q, ("rel",)).get("rel"), db=c.db)
+
+
+def _places_allow(c, p, q, b):
+    """Allow a folder the person chose and confirmed on the page: {"rel", "reach", "until"}. Every rule is checked
+    again by setup_cli, whatever was sent."""
+    from .. import setup_cli
+    _fields(b, ("rel", "reach", "until"), ())
+    return {"allowed": setup_cli.place_allow(c.db, b["rel"], b["reach"], b["until"], c.now)}
+
+
+def _places_run(c, p, q, b):
+    """Decision O-9: a folder allowed to change files before also runs a script there when asked: {"id"}."""
+    from .. import setup_cli
+    _fields(b, ("id",), ())
+    if not isinstance(b["id"], str) or len(b["id"]) > 64:
+        raise ValidationError("id must be an allowed folder's id")
+    return {"allowed": setup_cli.place_run(c.db, b["id"], c.now)}
+
+
+def _places_remove(c, p, q, b):
+    """Remove an allowed folder at once: {"id"}."""
+    from .. import setup_cli
+    _fields(b, ("id",), ())
+    if not isinstance(b["id"], str) or len(b["id"]) > 64:
+        raise ValidationError("id must be an allowed folder's id")
+    setup_cli.place_remove(c.db, b["id"], c.now)
+    return {"removed": b["id"]}
+
+
+def _learned(c, p, q, b):
+    """What it has learned (Day 1 package 8, instance/learning_gate.py listing): each learning with its id and an undo."""
+    from ..instance import learning_gate
+    _query(q, ())
+    return learning_gate.listing(c.db, now=c.now)
+
+
+def _learned_undo(c, p, q, b):
+    """Undo one learning by its id, for good: {"id"}."""
+    from ..instance import learning_gate
+    _fields(b, ("id",), ())
+    return learning_gate.undo(c.db, b["id"], c.now)
+
+
 SEGMENT = r"([^/]+)"
 ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern, handler in (
     ("GET", "inventory", _inventory),
@@ -921,6 +1131,7 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("GET", "pending", _pending),
     ("POST", r"pending/(\d+)/resolve", _resolve),
     ("GET", "talk", _talk),
+    ("GET", "talk/saying", _talk_saying),
     ("POST", "talk", _talk_set),
     ("GET", "approvals", _approvals),
     ("POST", "approvals", _approvals_set),
@@ -941,11 +1152,26 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "checkpoints/prune", _checkpoint_prune),
     ("POST", "checkpoints/rebuild", _checkpoint_rebuild),
     ("POST", r"checkpoints/(\d+)/verify", _checkpoint_verify),
+    ("GET", r"checkpoints/(\d+)/download", _checkpoint_download),
+    ("GET", "install", _install),
+    ("GET", "trash", _trash),
+    ("POST", "trash/restore", _trash_restore),
+    ("POST", "trash/put-back", _trash_put_back),
     ("GET", "memory", _memory),
     ("GET", "llm/status", _llm_status),
     ("GET", "resources", _resources),
     ("POST", "phones/invite", _phones_invite),
     ("GET", "phones/invite", _phones_status),
+    ("POST", "phones/own", _phones_own),
+    ("GET", "places", _places),                     # Day 1 package 5: the Allowed places page
+    ("GET", "places/folders", _places_folders),
+    ("POST", "places", _places_allow),
+    ("POST", "places/remove", _places_remove),
+    ("GET", "learned", _learned),                   # Day 1 package 8: What it has learned
+    ("POST", "learned/undo", _learned_undo),
+    ("POST", "places/run", _places_run),            # decision O-9
+    ("GET", "phones/devices", _phones_devices),
+    ("POST", "phones/unpair", _phones_unpair),
     ("GET", "presence", _presence),
     ("POST", "presence/scene", _presence_scene),
     ("POST", "presence/expression", _presence_expression),
@@ -969,6 +1195,8 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", f"web/tasks/{SEGMENT}/resume", _web_resume),
     ("POST", f"web/tasks/{SEGMENT}/whatif", _web_whatif),
     ("POST", f"web/tasks/{SEGMENT}/discard", _web_discard),
+    ("POST", f"web/tasks/{SEGMENT}/forget", _web_forget),
+    ("POST", "web/projects/forget", _web_project_forget),
     ("GET", "web/knowledge", _web_knowledge),
     ("POST", r"web/knowledge/(\d+)/review", _web_review),
     *(("POST", rf"web/knowledge/(\d+)/{name}", _web_knowledge_action(name))
@@ -1221,6 +1449,10 @@ class ConsoleServer(NoLookupBind, ThreadingHTTPServer):
         db = store.open_existing(self.db_path)  # refuse to start without an instance
         try:
             checkpoints.sweep(db, self.db_path)   # working copies a killed checkpoint/restore left (T5-03)
+            from ..instance import forgetting
+            forgetting.settle(db, clock())        # the archives of a forget killed before it rewrote them (OPS-10)
+            from ..instance import learning_gate
+            learning_gate.ensure(db, clock())     # Day 1 package 8: the one-time step for an individual made before
             from ..voice import transcripts
             transcripts.end_orphans(db, "console:", clock())   # voice sessions of a console that died (T5-08)
         finally:
@@ -1259,7 +1491,9 @@ class ConsoleServer(NoLookupBind, ThreadingHTTPServer):
                 delay = min(WORKER_RETRY_MAX, delay * 2)
 
     def server_close(self):
-        self.audio_beacon.close()
+        beacon = getattr(self, "audio_beacon", None)   # OPS-11: a bind that failed leaves a server without it
+        if beacon is not None:
+            beacon.close()
         self.worker_stop.set()
         if self.worker is not None and self.worker is not threading.current_thread():
             self.worker.join(timeout=30)

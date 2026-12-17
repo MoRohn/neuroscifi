@@ -117,3 +117,17 @@ def test_no_act_task_derives_as_before(inst):
     db, path = inst
     s = aggregator.derive(db, path, NOW)
     assert not [a for a in s["activities"] if a["subsystem"] == "nervous"]
+
+
+def test_a_model_call_with_no_word_for_15_seconds_is_said_plainly(inst):
+    """Day 1 package 7 item 3: a silent model is named within 15 s, in the one table's words (trouble.py)."""
+    from neuroscifi import trouble
+    db, path = inst
+    with activity.track("generating", subsystem="reasoning", purpose="talk_reply", clock=lambda: NOW) as streamed:
+        (a,) = [x for x in aggregator.derive(db, path, NOW + 14)["activities"] if x["subsystem"] == "reasoning"]
+        assert a["detail"].startswith("Model call in progress")
+        (a,) = [x for x in aggregator.derive(db, path, NOW + 15)["activities"] if x["subsystem"] == "reasoning"]
+        assert a["detail"] == trouble.said("model_silent")
+        streamed()
+        (a,) = [x for x in aggregator.derive(db, path, NOW + 40)["activities"] if x["subsystem"] == "reasoning"]
+        assert a["detail"].startswith("Model call in progress")      # words came: it is answering, slowly

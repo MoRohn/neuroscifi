@@ -1,6 +1,6 @@
 // NeuroSciFi Voice Cortex panel (console and Pocket). DOM only through createElement/textContent (strict CSP, no
 // inline script or style); colours come from the shared theme's CSS variables (voice.css).
-import { VoiceClient, consoleTransport, pocketTransport, MODES } from "./voice-client.mjs";
+import { VoiceClient, consoleTransport, pocketTransport, MODES, NOT_SET_UP } from "./voice-client.mjs";
 import { mountVoiceCheck } from "./voice-check.mjs";
 import { agentText } from "../presence/agent.mjs";
 
@@ -165,11 +165,14 @@ export function mountVoice(root, transport, { owner, storage, pauseInBackground,
     if (st?.error) { ui.health.textContent = `Voice status unavailable: ${st.error}`; return st; } st = statusOf(st);   // B2
     // one copy of what the services offer: the client's, read by this panel and by the compact control
     const voiceIn = Boolean(st.available.voice_in), voiceOut = Boolean(st.available.voice_out);
-    if (client.voiceIn !== voiceIn || client.voiceOut !== voiceOut) { client.voiceIn = voiceIn; client.voiceOut = voiceOut; client.changed(); }
-    if (!client.voiceIn && client.micOn) await client.micOff("Speech recognition is unavailable, so the microphone is off. Type instead.");
+    const notSetUp = !voiceIn && st.engines?.asr?.state === "not_configured";   // never set up, not down (I5)
+    if (client.voiceIn !== voiceIn || client.voiceOut !== voiceOut || client.notSetUp !== notSetUp) {
+      client.voiceIn = voiceIn; client.voiceOut = voiceOut; client.notSetUp = notSetUp; client.changed();
+    }
+    if (!client.voiceIn && client.micOn) await client.micOff(notSetUp ? NOT_SET_UP : "Speech recognition is unavailable, so the microphone is off. Type instead.");
     const e = st.engines;
     const word = (x) => `${x.state}${x.reason && x.state !== "ready" ? ` (${String(x.reason).slice(0, 80)})` : ""}`;
-    ui.health.textContent = `Speech recognition: ${word(e.asr)} · Speech output: ${word(e.tts)} · PersonaPlex ` +
+    ui.health.textContent = (notSetUp ? `${NOT_SET_UP} ` : "") + `Speech recognition: ${word(e.asr)} · Speech output: ${word(e.tts)} · PersonaPlex ` +
       `(experimental, never answers questions): ${e.duplex.state}. Text works in every mode.`;
     if (!ui.voice.options.length) {
       for (const v of st.voices) ui.voice.append(h("option", { value: v, text: v }));

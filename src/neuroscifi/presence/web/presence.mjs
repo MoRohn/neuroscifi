@@ -1,14 +1,16 @@
 // Presence Cortex controller: channel -> interpreter -> planner -> motion engine -> renderer, plus the accessible
 // status, the expand/collapse panel and the settings (theme, motion intensity). Used by the console and Pocket
 // (console-boot.mjs, pocket-boot.mjs); the gallery uses the same planner, engine and renderer. The entity always moves
-// (owner decision 2026-12-15, ADR-148): neither the system's reduced-motion setting nor a stored preference stills it.
+// (owner decision 2026-12-15, ADR-148): nothing stills it. Reduce Motion (ADR-154, replacing ADR-148's part that left
+// the device's setting aside) makes it clearly calmer: the setting follows this device unless the person chooses
+// "Reduce motion" or "Full motion" in the panel, and every moving part passes through the engine's budget (motion.mjs).
 import { DEFAULT_PREFS, PREFS_KEY, INTENSITY_PREFS, SIZES, sizeClass } from './contracts.mjs';
 import { interpret, INTERRUPT_MS } from './interpreter.mjs';
 import { plan, planKey } from './planner.mjs';
 import { MotionEngine } from './motion.mjs';
 import { Renderer, Player, createSvg } from './renderer.mjs';
-import { Announcer } from './a11y.mjs';
-import { initTheme, themePref, setThemePref, THEME_PREFS } from './theme.mjs';
+import { Announcer, urgency } from './a11y.mjs';
+import { initTheme, themePref, setThemePref, THEME_PREFS, initMotion, motionPref, motionReduced, setMotionPref, onMotionChange, MOTION_PREFS } from './theme.mjs';
 import { validateSpec } from './validator.mjs';
 import { agentText, current } from './agent.mjs';
 import { readingOf, eventsBetween, ASK_RECORDS } from './events.mjs';
@@ -45,7 +47,7 @@ const option = (value, text) => el('option', { value }, text);
 
 export class Presence {
   constructor(host, { channel = null, modelDoodles = false } = {}) {
-    initTheme();
+    initTheme(); initMotion();
     const id = `pc${++uid}`;
     this.host = host;
     this.channel = channel;
@@ -63,16 +65,16 @@ export class Presence {
     this.specs = new Map();
     this.battery = false;
     this.engine = new MotionEngine();
+    this.engine.setMotion(motionReduced() ? 'reduce' : 'full');
+    this.unmove = onMotionChange((reduced) => { this.engine.setMotion(reduced ? 'reduce' : 'full'); if (this.controls) this.controls.motion.value = motionPref(); });
     this.svg = createSvg();
     this.renderer = new Renderer(this.svg, { halo: true });
     this.player = new Player(this.engine, this.renderer);
     // the living body (living.mjs, MORPHOGENESIS.md): what the main figure always shows
     let store = null;
-    this.quietly = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;   // the body goes on (ADR-148); things fade in where they stand and limbs stay in
     try { store = sessionStorage; } catch { /* storage is off: the body starts fresh on every page */ }
     this.living = new Living(this.engine, { name: current() ?? 'neuro', store, ask: channel?.requestExpression ? (...a) => channel.requestExpression(...a) : null,
       meaning: channel?.requestMeaning ? (body) => channel.requestMeaning(body) : null,
-      calm: () => this.quietly?.matches === true,
       may: () => this.player.active });   // nothing is asked for a figure nobody sees moving
     this.living.deliberate = true;   // the local model always composes how it moves for a question (no setting)
     this.player.living = this.living;
@@ -101,11 +103,14 @@ export class Presence {
     this.facts = el('dl', { class: 'pc-facts' });
     const theme = el('select', { id: `${id}-theme`, 'data-keep': true }, option('system', 'Follow system'), option('light', 'Light'), option('dark', 'Dark'));
     const intensity = el('select', { id: `${id}-intensity`, 'data-keep': true }, option('low', 'Low'), option('normal', 'Normal'), option('high', 'High'));
-    theme.value = themePref(); intensity.value = this.prefs.intensity;
+    const motion = el('select', { id: `${id}-motion`, 'data-keep': true }, option('device', 'Follow this device'), option('reduce', 'Reduce motion'), option('full', 'Full motion'));
+    theme.value = themePref(); intensity.value = this.prefs.intensity; motion.value = motionPref();
     theme.addEventListener('change', () => { if (THEME_PREFS.includes(theme.value)) setThemePref(theme.value); });
+    motion.addEventListener('change', () => { if (MOTION_PREFS.includes(motion.value)) setMotionPref(motion.value); });
     intensity.addEventListener('change', () => this.setPrefs({ intensity: intensity.value }));
     const settings = el('div', { class: 'pc-settings' },
       el('label', { for: theme.id }, 'Theme'), theme,
+      el('label', { for: motion.id }, 'Motion'), motion,
       el('label', { for: intensity.id }, 'Motion intensity'), intensity);
     if (modelDoodles) {
       const box = el('input', { type: 'checkbox', id: `${id}-model`, 'data-keep': true });
@@ -113,7 +118,7 @@ export class Presence {
       box.addEventListener('change', () => this.setPrefs({ modelDoodles: box.checked }));
       settings.append(el('label', { class: 'pc-check', for: box.id }, box, 'Let the local model propose doodles for new concepts (validated; off by default)'));
     }
-    this.controls = { theme, intensity };
+    this.controls = { theme, intensity, motion };
     const close = el('button', { type: 'button', class: 'pc-close', 'data-keep': true }, 'Close');
     close.addEventListener('click', () => this.collapse(true));
     this.panel = el('div', { id: `${id}-panel`, class: 'pc-panel', role: 'region', 'aria-labelledby': `${id}-head`, hidden: true },
@@ -235,7 +240,7 @@ export class Presence {
     // the same SVG moves into the panel (nothing restarts); on an interaction stage (dock) the figure is already the
     // hero, so it stays there and the panel carries the words, facts and settings
     if (this.root.dataset.place !== 'dock') this.stage.append(this.svg);
-    this.controls.theme.value = themePref();
+    this.controls.theme.value = themePref(); this.controls.motion.value = motionPref();
     this.renderPanel();
     this.fitPanel();
   }
@@ -430,7 +435,9 @@ export class Presence {
     this.root.dataset.activity = intent.activity;
     this.word.textContent = intent.short;
     this.name.textContent = agentText('{Agent}: ') + intent.short + '. Show details';
-    this.announcer.say(intent.text, { assertive: intent.assertive });
+    const said = urgency(intent, this.asked ?? null);
+    this.asked = said.key;
+    this.announcer.say(intent.text, { assertive: said.assertive });
     this.behave(intent);
     if (this.expanded) this.renderPanel();
   }
@@ -464,14 +471,14 @@ export class Presence {
 
   stats() {
     return { transitions: this.transitions, concept: this.scene?.concept, tier: this.scene?.tier, activity: this.intent?.activity,
-      level: this.engine.level, reduced: this.engine.reduced, energy: this.engine.energy, maxSpeed: this.engine.maxSpeed,
+      level: this.engine.level, reduced: this.engine.reduced, motion: this.engine.budget.mode, energy: this.engine.energy, maxSpeed: this.engine.maxSpeed,
       requests: this.channel?.requests ?? 0, connection: this.local.connection, ...this.player.stats,
       intervals: undefined, scriptMs: undefined, paths: this.svg.querySelectorAll('.pc-figure path').length, things: this.svg.querySelectorAll('.pc-things path').length };
   }
 
   destroy() {
     this.channel?.stop();
-    this.unshare();
+    this.unshare(); this.unmove();
     this.player.stop();
     this.announcer.dispose();
     clearTimeout(this.commitTimer);

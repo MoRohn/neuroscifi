@@ -261,7 +261,13 @@
    fold scrolls to its end with a little room below, and a soft edge says there is more (data-more, ask.mjs) */
 .ask-composer .ask-details:not([hidden]) ~ .ask-actions { flex: 1 1 100%; justify-content: flex-end; }
 .ask-composer .ask-details:not([hidden]) { padding-block-end: var(--sp-3); }
-.ask-composer .ask-foot[data-more] > .ask-foot-in { mask-image: linear-gradient(to top, transparent, currentColor 2.5rem); }
+.ask-composer .ask-foot[data-more] > .ask-foot-in { mask-image: linear-gradient(to top, transparent, currentColor 1.5rem); }
+/* and says it in words at the lower end, over the faded part: a fade alone is missed (DAY1-A01). Not read out: the
+   status region holds the whole answer */
+.ask-composer .ask-foot[data-more]::after {
+  content: "More below ↓"; content: "More below ↓" / ""; position: absolute; inset-block-end: calc(var(--composer-radius) + 2px); inset-inline-end: var(--sp-3);
+  padding: 0 var(--sp-2); border-radius: var(--r-pill, 999px); background: var(--surface); color: var(--ink-muted);
+  font-size: var(--fs-sm); line-height: 1.4; pointer-events: none; }
 .ask-composer .ask-fold-full { flex: 1 1 100%; margin: 0; }
 /* the fold: the answer's trust line, mild cautions and disclosures first, then the task's details, then the earlier
    turns of this session */
@@ -281,23 +287,20 @@
 .ask-composer .ask-earlier-item[data-talk] > .ask-earlier-a { white-space: normal; overflow-wrap: anywhere; }
 .ask-composer .ask-earlier-q { color: var(--ink-muted); }
 .ask-composer .ask-earlier-open { grid-column: 2; grid-row: 1 / span 2; }
-/* a short unfolding as the fold opens, only when the system allows motion: drawn as a short slide up with a
+/* a short unfolding as the fold opens, only when motion is not reduced (Reduce Motion, ADR-154: data-motion on the
+   root follows this device's setting or the person's choice): drawn as a short slide up with a
    fade, never a scale: its buttons are full-size targets from the first frame (no size is animated in this file, the rule above: the layout takes its height at
    once, and nothing else on the page moves during it) */
-@media (prefers-reduced-motion: no-preference) {
-  .ask-composer .ask-details { transition: translate var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
-  @starting-style { .ask-composer .ask-details:not([hidden]) { translate: 0 var(--sp-2); opacity: 0; } }
-}
+:root[data-motion="full"] .ask-composer .ask-details { transition: translate var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
+@starting-style { :root[data-motion="full"] .ask-composer .ask-details:not([hidden]) { translate: 0 var(--sp-2); opacity: 0; } }
 
 /* the ask box hides its own parts (More's panel, the state above the pill, the override) without relying on a page
    rule */
 .ask-composer [hidden] { display: none !important; }
 
 /* ---- reduced motion, more contrast, forced colours (§6.7-§6.9) ------------------------------------------------------ */
-@media (prefers-reduced-motion: reduce) {
-  .ask-composer .ask-btn, .ask-composer .ask-toggle .ask-glyph { transition: none; }
-  .ask-composer .ask-btn:active:not(:disabled, [aria-disabled="true"]) { scale: none; }
-}
+:root[data-motion="reduce"] .ask-composer .ask-btn, :root[data-motion="reduce"] .ask-composer .ask-toggle .ask-glyph { transition: none; }
+:root[data-motion="reduce"] .ask-composer .ask-btn:active:not(:disabled, [aria-disabled="true"]) { scale: none; }
 @media (prefers-contrast: more) {
   .ask-composer .ask-status:not([data-tone="warn"]):not([data-tone="danger"]), .ask-composer .ask-count:not([data-over="true"]) { color: var(--ink); }
   .ask-composer .ask-foot-in:has(> .ask-status:not(:empty)) > .ask-count { color: var(--ink); }

@@ -6,6 +6,7 @@ import threading
 import time
 import uuid
 
+from neuroscifi.dialogue import turn
 from neuroscifi.pocket import server as bridge
 from neuroscifi.webcortex import orchestrator, signing, state
 from nodekeys import enrol
@@ -117,7 +118,10 @@ def test_request_key_rules(spark, devices):
     keyed = json.dumps({"objective": widest, "request": str(uuid.uuid4())}, ensure_ascii=False,
                        separators=(",", ":")).encode()
     assert len(plain) == bridge.RESEARCH_BODY_LIMIT and len(keyed) <= bridge.SUBMIT_BODY_LIMIT
-    assert spark.req("research_submit", token=a, raw=keyed)[0] == 201
+    # it fits; without a model a message the cues cannot read (not English) is never sent: the sentence (Day 1 review)
+    status, out = spark.req("research_submit", token=a, raw=keyed)
+    from neuroscifi.dialogue import danger_help        # the sentence ends with the line of where to turn (text F)
+    assert status == 200 and out["said"] == danger_help.where_to_turn(widest, turn.NO_MODEL)
     padded = keyed + b" " * (bridge.SUBMIT_BODY_LIMIT + 1 - len(keyed))    # valid JSON, one byte over the cap
     assert spark.req("research_submit", token=a, raw=padded)[0] == 400
 
@@ -126,7 +130,7 @@ def test_refusals_queue_nothing_and_record_no_key(spark, devices):
     """A refused request (private data, the hourly limit) may be sent again with the same key once it can pass."""
     a, _, _ = devices
     key = str(uuid.uuid4())
-    assert submit(spark, a, "Write to jane.doe@example.com about Zephyr", request=key) == \
+    assert submit(spark, a, "What did jane.doe@example.com write about Zephyr?", request=key) == \
         (400, {"error": "private_data"})
     for n in range(bridge.SUBMISSIONS_PER_HOUR):
         assert submit(spark, a, f"Zephyr compiler question {n}", mode="quick_lookup")[0] == 201
@@ -167,7 +171,7 @@ def test_keys_expire_with_the_outbox_and_with_the_family(spark, devices):
     with closing(bridge.connect(store.path)) as db:
         assert db.execute("SELECT count(*) FROM outbox_requests").fetchone()[0] == 0
     store.clock = time.time
-    submit(spark, a, "Another Zephyr question", request=str(uuid.uuid4()))
+    assert submit(spark, a, "Which boards does the Zephyr compiler run on?", request=str(uuid.uuid4()))[0] == 201
     assert spark.req("unpair", {"family": True}, a)[0] == 200
     store.sweep()
     with closing(bridge.connect(store.path)) as db:
@@ -278,7 +282,7 @@ def test_screen_refusals_are_limited_per_family(spark, devices, monkeypatch):
         runs["screens"] += 1
         return real(db, text, cfg)
     monkeypatch.setattr(orchestrator, "screen", counting)
-    private = "mail alice@example.com about Zephyr"
+    private = "What did alice@example.com say about Zephyr?"     # a question about the world: the screen reads it
     codes = [submit(spark, a, private, request=str(uuid.uuid4()))[0] for _ in range(bridge.REFUSALS_PER_HOUR + 5)]
     assert codes[:bridge.REFUSALS_PER_HOUR] == [400] * bridge.REFUSALS_PER_HOUR
     assert codes[bridge.REFUSALS_PER_HOUR:] == [429] * 5

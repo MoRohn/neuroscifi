@@ -7,9 +7,11 @@ with web access off and with the day's budget spent.
 
 Candidates are the asker's own tasks, never autonomous ones (orchestrator.user_initiated): a Pocket family's own only;
 the owner's console and command line see every owner task (the owner's authority, as their task listing). With a
-project active only that project's tasks are candidates. Unresolved work comes first (not finished; partial or failed;
-an open question or approval of its own), then the task this surface last talked about (web_surfaces, D-V1), then
-recency. Two or more unresolved tasks are one question (kind "which_task"); nothing is guessed.
+project active only that project's tasks are candidates. Work not yet finished comes first (interrupted work among it);
+then other unresolved work (partial or failed within the last LEFT_DAYS; an open question or approval of its own);
+then work that was interrupted and has finished since; then the task this surface last talked about (web_surfaces,
+D-V1), then recency. Two or more tasks of the first group that has any are one question (kind "which_task"); nothing
+is guessed.
 
 The state card (`card`) is structured data, each field from stored rows; a field that cannot be established from them
 is named in `uncertain`, never filled from wording. Its `permissions` (v1 F3: "what it has permission to do next") are
@@ -61,6 +63,12 @@ def unresolved(db, task) -> bool:
         f"SELECT scope, question FROM pending WHERE resolved_at IS NULL AND ({_FOR_TASK})", {"t": task["id"]}))
 
 
+def _asks(db, task_id) -> bool:
+    """An open question of the task's own (not an offer to review what it found)."""
+    return any(not _offer(scope, question) for scope, question in db.execute(
+        f"SELECT scope, question FROM pending WHERE resolved_at IS NULL AND ({_FOR_TASK})", {"t": task_id}))
+
+
 def candidates(db, *, family=None, project=None, own_family=None) -> list[dict]:
     """The asker's own non-autonomous tasks, newest first (module docstring). `own_family` (a device the owner marked
     as their own, V1 P-e, asking with no `family`): the owner's tasks and that family's, never another phone family's
@@ -83,14 +91,29 @@ def candidates(db, *, family=None, project=None, own_family=None) -> list[dict]:
             if user_initiated(r[1])]
 
 
-def choose(db, *, family=None, project=None, surface=None, own_family=None) -> dict:
-    """{"task_id"} or {"ambiguous": [tasks]} or {"task_id": None} (module docstring)."""
+FINISHED = ("completed", "partial", "failed", "cancelled")
+LEFT_DAYS = 3.0           # Day 1 (DAY1-R01): a failure older than this is no longer open work a resume names
+
+
+def choose(db, *, family=None, project=None, surface=None, own_family=None, now=None) -> dict:
+    """{"task_id"} or {"ambiguous": [tasks]} or {"task_id": None} (module docstring). Day 1 package 7 (DAY1-R01,
+    OPS-20): work not yet finished (an interrupted task among it) comes before what failed or asks; a failure ages out
+    after LEFT_DAYS; with nothing open, work that was interrupted and has finished since comes before the surface's
+    last subject."""
+    import time
+    now = time.time() if now is None else now
     found = candidates(db, family=family, project=project, own_family=own_family)
-    open_work = [t for t in found if unresolved(db, t)]
+    working = [t for t in found if t["status"] not in FINISHED or t.get("stage") == "proposed"]
+    open_work = working or [t for t in found if unresolved(db, t) and not (
+        t["status"] in ("failed", "partial") and now - float(t["updated_at"] or 0) > LEFT_DAYS * 86400
+        and not _asks(db, t["id"]))]
     if len(open_work) >= 2:
         return {"ambiguous": open_work[:5]}
     if open_work:
         return {"task_id": open_work[0]["id"]}
+    if found and db.execute("SELECT 1 FROM web_events WHERE task_id=? AND kind='resumed' LIMIT 1",
+                            (found[0]["id"],)).fetchone():
+        return {"task_id": found[0]["id"]}
     if surface is not None:
         from . import projects
         last = projects.surface(db, surface)["task_id"]
@@ -130,7 +153,7 @@ def answer(db, kind, now, *, family=None, project=None, surface=None, task_id=No
             return None
         picked = {"task_id": task_id}
     else:
-        picked = choose(db, family=family, project=project, surface=surface, own_family=own_family)
+        picked = choose(db, family=family, project=project, surface=surface, own_family=own_family, now=now)
     if "ambiguous" in picked:
         listed = "; ".join(f"«{t['objective'][:100]}» ({t['status']})" for t in picked["ambiguous"])
         return {"kind": "which_task", "intent": kind, "project": project,

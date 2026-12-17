@@ -9,6 +9,8 @@ research_session   {id, action[, to]}       session ownership (webcortex/nodes.p
                                             family; take, handoff (to = a node label), accept and release for
                                             enrolled nodes only
 research_cancel    {id}                     as before, refused while another device owns the task's session
+research_forget    {id}                     a research of this family that has ended, forgotten with what it kept and
+                                            every archive that held it (instance/forgetting.py); 409 while it runs
 node_enrol         {action[, ...]}          attested enrolment (ADR-042 draft): status; challenge (a Spark-issued
                                             challenge bound to family, node id and expiry); attest {challenge, alg,
                                             public_key, signature}. The owner then approves the fingerprint on the
@@ -28,9 +30,10 @@ from __future__ import annotations
 
 import time
 
-ROUTES = {"research_evidence", "research_continue", "research_session", "node_enrol"}
+ROUTES = {"research_evidence", "research_continue", "research_session", "node_enrol", "research_forget"}
 SESSION_ACTIONS = ("status", "take", "handoff", "accept", "release")
-SIGNED_ROUTES = {"research_submit", "research_continue", "research_cancel", "research_session", "talk_change"}
+SIGNED_ROUTES = {"research_submit", "research_continue", "research_cancel", "research_session", "talk_change",
+                 "research_forget"}
 ENROL_ACTIONS = {"status": set(), "challenge": set(), "attest": {"challenge", "alg", "public_key", "signature"}}
 MAX_ITEMS = 40
 
@@ -151,6 +154,13 @@ def handle(server, db, family, device, route, data, *, token_family, pocket_labe
             return 409, {"error": "owned", **nodes.view(db, nodes.session_of(db, ident), device, now)}
     if not nodes.may_drive(db, ident, device, now):
         return 409, {"error": "owned", **nodes.view(db, nodes.session_of(db, ident), device, now)}
+    if route == "research_forget":         # SEC-04: the family's own research that has ended, forgotten from the page
+        from ..instance import forgetting
+        from ..webcortex.types import TERMINAL_STATES
+        if task["status"] not in TERMINAL_STATES:
+            return 409, {"error": "running"}
+        done = forgetting.forget(db, "research", ident, now, person=family)
+        return 200, {"status": done["status"], "said": done["said"]}
     if route == "research_cancel":
         orchestrator.cancel(db, ident, now, family=family)
         nodes.renew(db, ident, device, now)
@@ -164,6 +174,6 @@ def handle(server, db, family, device, route, data, *, token_family, pocket_labe
     except Conflict:
         return 409, {"error": "not_continuable"}
     if out is None:
-        return 429, {}
+        return 429, {"error": "hourly_limit"}
     nodes.renew(db, ident, device, now)
     return 201, {"id": out["id"], "requeued": out.get("requeued")}

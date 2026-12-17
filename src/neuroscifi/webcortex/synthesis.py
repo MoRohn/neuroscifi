@@ -320,6 +320,24 @@ def _superseded(ranked: list[tuple[ClaimCluster, float]]) -> set[int]:
     return old
 
 
+# The search engine on the machine failing itself (not reached, no answer in time, an answer that is not one): the
+# engine is down, not a source. Codes as search.py and the providers raise them ("searxng_unreachable",
+# "daemon_unreachable", ...); circuit_open is the same engine after it failed again and again. A remote specialist
+# (arxiv, a registry) failing is not the search engine and keeps its own label.
+LOCAL_SEARCH = ("searxng", "openwebsearch")
+SEARCH_DOWN_CODES = ("connect_failed", "dns_failure", "timeout", "http_error", "bad_response", "circuit_open")
+
+
+def _search_down(f) -> bool:
+    if hasattr(f, "to_json"):
+        f = f.to_json()
+    if not isinstance(f, dict) or f.get("url") or not f.get("provider"):
+        return False
+    code = str(f.get("code") or f.get("error") or "").split(":")[0]
+    local = f["provider"] in LOCAL_SEARCH          # its engines too: "openwebsearch/duckduckgo: daemon_unreachable"
+    return code.endswith("_unreachable") or (local and (code in SEARCH_DOWN_CODES or code.endswith("_error")))
+
+
 def _failure_label(f) -> tuple[str, str]:
     if hasattr(f, "to_json"):
         f = f.to_json()
@@ -1769,6 +1787,25 @@ def claim_state(cluster: ClaimCluster, *, now: float, cls: str, ttl_overrides: d
     return {"state": v["state"], "category": v.get("category"), "basis": v.get("basis"), "reason": v.get("reason")}
 
 
+def statements(c: ClaimCluster, origins: dict | None = None) -> list[ClaimCluster]:
+    """One cluster as the statements it holds (Day 1 package 6, UAT-09). A cluster joins claims about one subject;
+    a member that neither restates nor contradicts the representative ("related") is another statement about that
+    subject. Left inside, it was never a finding, so the writer never saw it: live, "The legal beer purchase age in
+    Germany refers to the minimum age ..." hid the four sentences of the same page that give the age. Each such
+    member set is split off and divided again the same way; restatements and contradictions stay together."""
+    out, rest = [], list(c.claims)
+    while rest:
+        ev = _claims.evaluate(rest, origins=origins)
+        paired = {i for p in ev["pairs"] for i in (p["a"], p["b"])}
+        loose = set(ev["related"]) - paired
+        if ev["representative"] is None or not loose:
+            out.append(replace(c, claims=rest))
+            break
+        out.append(replace(c, claims=[x for x in rest if x.id not in loose]))
+        rest = [x for x in rest if x.id in loose]
+    return out
+
+
 def synthesize(question: str, assessment: dict | None, documents, clusters, *, now: float, usage=None,
                failures=(), ttl_overrides: dict | None = None) -> dict:
     """The research report (ARCHITECTURE §5). Clusters are re-scored with `now` and the question's freshness
@@ -1784,7 +1821,10 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     class_ttl = temporal.ttl(cls, ttl_overrides)
     # D-R5-4: a question about a first release asks for history: no recency requirement at all
     historical = not window and temporal.historical_release(question)
-    required = None if historical else float(window) if window else class_ttl
+    # Day 1 package 6 (UAT-09): a stable fact ("How tall is Ben Nevis?") does not get old; without a period the
+    # question names, no recency is required (the class TTL stays the knowledge store's re-check interval)
+    lasting = not window and not historical and cls == "stable"
+    required = None if historical or lasting else float(window) if window else class_ttl
     sources = _Sources(documents)
 
     aside = package_ecosystems(question, assessment, documents)["aside"]
@@ -1809,8 +1849,8 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
         clusters = [replace(c, claims=kept) for c in clusters
                     for kept in [[x for x in c.claims if x.source_url not in unrelated]] if kept]
     origins = _claims.document_origins(documents)      # copies of one story are one source (ADR-035)
-    scored = [_claims.score(c, now=now, freshness_class=cls, ttl_overrides=ttl_overrides, origins=origins)
-              for c in clusters if c.claims]
+    scored = [_claims.score(x, now=now, freshness_class=cls, ttl_overrides=ttl_overrides, origins=origins)
+              for c in clusters if c.claims for x in statements(c, origins)]
     usable = [c for c in scored if c.status != "insufficient"]
 
     def value(c: ClaimCluster) -> float:
@@ -1907,14 +1947,20 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     stamps = [d.published_at for d in answer_docs if d.published_at is not None]
     newest = max(stamps) if stamps else None
     observed = [d.retrieved_at for d in answer_docs if _observed_live(d) and d.retrieved_at is not None]
-    satisfied = historical or any(temporal.window_ok(_fresh_ts(d), required, now) for d in answer_docs)
+    satisfied = historical or lasting or any(temporal.window_ok(_fresh_ts(d), required, now) for d in answer_docs)
     live = any(d.retrieval_mode in LIVE_MODES for d in cited)
     freshness = {"class": cls, "window_seconds": window, "ttl_seconds": class_ttl, "required_seconds": required,
                  "satisfied": bool(satisfied), "newest_source_at": newest,
                  "observed_at": max(observed) if observed else None}
 
     limitations: list[str] = []
+    down = [f for f in failures if _search_down(f)]
+    if down:          # the search engine itself failed: one plain sentence, not its codes and errno (OPS-13)
+        from .. import trouble
+        limitations.append(trouble.said("search_partly" if documents else "search_down"))
     for f in failures:
+        if _search_down(f):
+            continue
         who, code = _failure_label(f)
         label = f"{who}: {code}"
         if label not in limitations:
@@ -1929,7 +1975,7 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     if cited and not live:
         oldest = min(d.retrieved_at for d in cited)
         limitations.append(f"Served from cache retrieved {temporal.describe_age(oldest, now)}; not re-verified live")
-    if not usable:
+    if not usable and not (down and not documents):      # with the engine down, its sentence already says so
         limitations.append("No claim relevant to the question could be extracted from the sources read" if documents
                            else "No source was read, so no claim could be extracted")
     limitations.append("Extractive synthesis: statements are quoted from sources, not generated; contradiction "
@@ -1971,9 +2017,10 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
             n = sources.number(d)
             ref = f"[{n}] " if n else ""
             uncertainties.append(f"Truncated: {ref}{d.domain} exceeded the size limit; later content was not read.")
-    if failures:
-        labels = ", ".join(dict.fromkeys(f"{w}: {c}" for w, c in map(_failure_label, failures)))
-        uncertainties.append(f"{len(failures)} retrieval failure(s) may have hidden evidence ({labels}).")
+    others = [f for f in failures if not _search_down(f)]   # the engine being down is said once, in limitations
+    if others:
+        labels = ", ".join(dict.fromkeys(f"{w}: {c}" for w, c in map(_failure_label, others)))
+        uncertainties.append(f"{len(others)} retrieval failure(s) may have hidden evidence ({labels}).")
 
     verdict = None
     # a package-registry statement gets a verdict in any mode ("Is corvane 2.5.4 stable?" may be a quick lookup)
@@ -1999,7 +2046,9 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     quoted = [r for r in (_representative(c) for c, _ in ranked) if r is not None and r.kind != "metadata"]
     notable = bool(quoted) and all((r.flags or {}).get("notable") for r in quoted)
     registry_live = any(_observed_live(d) for d in answer_docs)
-    lead = _lead(documents, usable, ranked, satisfied, newest, required, now, live, cited, registry_live)
+    lead = _lead(documents, usable, ranked, satisfied, newest, required, now, live, cited, registry_live, lasting)
+    if down and not documents:
+        lead = limitations[0]
     if notable:            # W-19: a request without a question gets the pages' notable statements, not answers
         for entry in items + findings:
             entry["notable"] = True
@@ -2024,7 +2073,8 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
                                                                      "name") | unrelated).items()))}
 
 
-def _lead(documents, usable, ranked, satisfied, newest, required, now, live, cited, registry_live=False) -> str:
+def _lead(documents, usable, ranked, satisfied, newest, required, now, live, cited, registry_live=False,
+          lasting=False) -> str:
     n_docs = len(documents)
     if not n_docs:
         return "No source was read: the searches returned nothing that could be read."
@@ -2042,6 +2092,8 @@ def _lead(documents, usable, ranked, satisfied, newest, required, now, live, cit
         text += f" Newest cited source: {temporal.describe_age(newest, now)}."
     elif satisfied and registry_live:     # R6 D2: only when a cited source is a registry record read live
         text += " The cited registry records were read live."
+    elif satisfied and lasting:            # a stable fact: no recency is required
+        text += " No cited source is dated; what is asked does not change over time, so no recency is required."
     elif satisfied:                        # a first-release question: history, so no recency is required
         text += " No cited source is dated; the question asks about a past release, so no recency is required."
     else:

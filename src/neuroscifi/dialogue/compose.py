@@ -116,8 +116,24 @@ def _when(at, now) -> str:
     return "earlier today" if days < 1 else "yesterday" if days == 1 else f"{days} days ago"
 
 
-def system(*, name, reading, situation, levels, notes, length="few", spoken=False, verdict=None) -> str:
-    parts = [CHARACTER.format(name=name), MOMENTS[situation]]
+def abilities(*, research: bool, places=()) -> str:
+    """What the agent can and cannot do, from the live state (turn.py reads it): said to the model so that it neither
+    promises what it cannot do nor denies what it can."""
+    out = ["What you can and cannot do, as things stand now. You cannot set reminders, timers or alarms, send messages or "
+           "e-mails, make calls, buy or book anything, or come back to them later by yourself: never say you did or will. "
+           "You have no clock: a time or date you were not told here is a guess, so do not state one."]
+    out.append("You can research questions on the web for them; offer it as described above, and they decide." if research
+               else "Web research is switched off on this machine, so you cannot look anything up now.")
+    out.append("They allowed you to work in these folders, when they ask you to do something there: "
+               + ", ".join(json.dumps(p, ensure_ascii=False) for p in places) + ". A request to do something there is handled as a separate task; in a "
+               "reply you do nothing." if places else
+               "They have not allowed you to work in any folder from here, so you cannot read or change their files; they can "
+               "allow one in Settings.")
+    return " ".join(out)
+
+
+def system(*, name, reading, situation, levels, notes, length="few", spoken=False, verdict=None, can=None) -> str:
+    parts = [CHARACTER.format(name=name), *([can] if can else []), MOMENTS[situation]]
     parts += [MOVES[c] for c in ("risk", "correction", "pushback", "frustration", "critique", "farewell", "thanks",
                                  "greeting") if c in reading.cues][:2]
     told = style.in_words(levels)
@@ -146,8 +162,8 @@ def opening(asked=None) -> str:
 def background(*, recalled=(), known=(), research=(), now=None) -> str | None:
     """Things remembered that may bear on this message: earlier exchanges, accepted knowledge, recent research."""
     now = time.time() if now is None else now
-    lines = [f"- {_when(t['at'], now)} they said: {json.dumps(t['said'][:300], ensure_ascii=False)}; you said: "
-             f"{json.dumps(t['reply'][:300], ensure_ascii=False)}" for t in recalled]
+    lines = [f"- {_when(t['at'], now)} they said: {json.dumps(t['said'][:300], ensure_ascii=False)}" + (
+             f"; you said: {json.dumps(t['reply'][:300], ensure_ascii=False)}" if t.get("reply") else "") for t in recalled]
     lines += [f"- you hold, from research they accepted: {json.dumps(k[:300], ensure_ascii=False)}" for k in known]
     lines += [f"- you researched {json.dumps(r['question'][:200], ensure_ascii=False)} for them; the checked answer was: "
               f"{json.dumps(r['answer'][:700], ensure_ascii=False)}" for r in research]
@@ -173,4 +189,4 @@ def messages(*, system_text, thread, said, remembered=None, examples=True) -> li
     return out + [{"role": "user", "private": True, "content": said}]
 
 
-__all__ = ["CHARACTER", "EXAMPLES", "EXAMPLE_THINGS", "LENGTH", "MOMENTS", "MOVES", "background", "messages", "opening", "settled", "system"]
+__all__ = ["CHARACTER", "EXAMPLES", "EXAMPLE_THINGS", "LENGTH", "MOMENTS", "MOVES", "abilities", "background", "messages", "opening", "settled", "system"]

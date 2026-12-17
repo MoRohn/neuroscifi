@@ -34,10 +34,13 @@ export function signsOf(scene) {
 
 const STAND = { in: 'one inside another', needs: 'one resting on another', against: 'two against each other', then: 'one leading to another', over: 'one above another', like: 'two alike', with: 'two joined', apart: 'two kept apart' };
 export class Living {
-  // engine: the motion engine, whose environment, level and gesture rig are this body's reflexes. name: whose body it
+  // engine: the motion engine, whose environment, level and gesture rig are this body's reflexes, and whose budget
+  // (motion.mjs MOTION: Reduce Motion or not) every part of the body moves within: its time runs at the budget's pace.
+  // calm: an older way to ask for a calmer stage (things fade in where they stand, no limb holds them); the engine's
+  // budget asks for it too. name: whose body it
   // is (the same name, the same habits). ask(taskId, moment, deliberate) -> promise of the server's reply, or null.
   constructor(engine, { name = 'neuro', ask = null, store = null, now = () => Date.now(), may = () => true, without = [], meaning = null, calm = () => false } = {}) {
-    this.talk = without.includes('meaning') ? null : new Converse({ name, ask: meaning, may, learn: without.includes('stage') || without.includes('things') ? null : (list, now) => this.learn(list, now) });   // what is being talked about, as a form of the body
+    this.talk = without.includes('meaning') ? null : new Converse({ name, ask: meaning, may, learn: without.includes('stage') || without.includes('things') ? null : (list, now) => this.learn(list, now), heavy: () => this.quiet() });   // what is being talked about, as a form of the body
     Object.assign(this, { engine, ask, store, now, may, without, name, calm });
     this.sketches = new Map();     // idea -> its shapes (objects.mjs), as the local model drew it; the last 16, in this page only
     this.scene = null; this.scened = 99; this.looked = 0; this.foundAt = -99; this.age = 0; this.blank = 0;
@@ -62,7 +65,7 @@ export class Living {
     this.last = [intent, { evidence, typing, scene, activities }];
     this.nerve.feel(intent, { evidence, typing, activities, without: this.without });
     const what = intent && !intent.unknown ? `${intent.concept ?? intent.activity}` : null, load = this.nerve.goal.energy + this.nerve.goal.activation;
-    if (what && this.what && what !== this.what && !intent.subtle) { const d = load - this.load; this.body.start((d < 0 ? -1 : 1) * (0.6 + 0.4 * Math.min(1, Math.abs(d)))); }
+    if (what && this.what && what !== this.what && !intent.subtle) { const d = load - this.load; this.body.start((d < 0 ? -1 : 1) * (0.6 + 0.4 * Math.min(1, Math.abs(d))), this.engine.budget?.reach ?? 1); }
     this.what = what; this.load = load;
     const s = signsOf(scene);
     this.hush = s.hush; this.signs = s.slots; this.body.avoid = s.avoid; this.tone = intent?.concept === 'disconnected' ? 'secondary' : 'ink';
@@ -75,7 +78,16 @@ export class Living {
     this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.hush;
   }
   // What was just said, by either side (shared.mjs): the words stay in this page.
-  hear(event) { if (event?.type === 'forget') { this.talk?.clear(); this.unshow(); } else if (this.on) { try { this.talk?.hear(event); } catch { this.talk?.clear(); } } }
+  hear(event) {
+    if (event?.type === 'forget') { this.talk?.clear(); this.unshow(); return; }
+    if (event?.turn !== undefined && event?.type !== 'draft') { if (event.turn === this.heavyTurn) return; this.lastTurn = event.turn; }
+    if (event?.calm) { this.quiet(); return; }
+    if (this.on) { try { this.talk?.hear(event); } catch { this.talk?.clear(); } }
+  }
+  // Words about danger or grief, or the fixed words said to someone in danger (the reply says so, or the server answers
+  // "calm"): a calm presence only. Nothing of the exchange is shown, no thing is made of it, no figure taken from it, no
+  // colour lit for it, and nothing more of it is heard or sent to be read or drawn.
+  quiet() { this.heavyTurn = this.lastTurn ?? null; this.talk?.clear(); this.unshow(); }
   // Nothing of what was shown is kept: no idea, no drawing, no scene. The things go back into the body.
   unshow() { this.sketches.clear(); this.asked = null; this.scene = null; this.pastScenes = []; this.scened = 99; this.foundAt = -99; this.wasFound = false; this.stage?.clear(this.body); this.stage?.things.forEach((q) => { q.id = `~gone${q.n}`; q.next = null; }); this.body.figure?.release(); }
   events(list) {
@@ -168,7 +180,7 @@ export class Living {
   // the understanding has just changed; with a sign for the person beside it, nothing is shown.
   direct(dt) {
     this.age += dt; this.scened += dt; if ((this.looked -= dt) > 0) return; this.looked = Math.max(0, this.looked + 0.3);
-    const { stage, body } = this; stage.calm = !!this.calm();
+    const { stage, body } = this; stage.calm = !!this.engine.calmed || !!this.calm(); stage.budget = this.engine.budget ?? null;
     if (this.hush) { if (this.scene) { stage.clear(body); body.figure?.release(); this.scene = null; this.scened = 0; } if (this.talk) this.talk.hold = null; return; }
     const w = this.world(), news = w.found !== this.wasFound || (w.working ? w.activity : null) !== this.wasDoing, urgent = news || w.revise > 0.5; const kind = this.scene?.kind ?? 'still', least = kind === 'still' ? 0.5 : kind === 'one' && w.links.some((l) => l.s > 0.5) ? SCENE.next : SCENE.least; if (!urgent && this.scened < least) { this.reform(w); return; }       // from stillness it may begin at once, and a second idea joins the first soon
     // an answer is there and its first sentence not yet taken in: what stands waits for it. Words that were taken back have nothing to come.
@@ -193,7 +205,7 @@ export class Living {
     try {
       try { this.talk?.tick(dt, this.nerve.now, { mute: !!this.hush || !!this.talk.hold }); } catch { this.talk = null; this.body.form = null; }   // a fault in the meaning costs the meaning, not the body
       if (this.stage) { try { if (!this.body.stage) throw new Error('the stage has failed'); this.direct(dt); } catch { this.drop(); } }   // a fault in what is shown costs that, not the body
-      this.body.advance(dt, this.nerve, this.engine);
+      this.body.advance(dt * (this.engine.budget?.pace ?? 1), this.nerve, this.engine);   // the figure's own time (Reduce Motion: slower)
       this.since += dt;
       // a talk has no task: how the body carries what is said now follows from the same measured meaning
       if (!this.lead && !this.hush && this.talk?.recent && this.since > PACE.between && this.talk.ctx.reading()) { const r = this.talk.ctx.reading(); this.show(compose(r, { dims: this.nerve.goal, seed: hash(`${this.name} ${this.talk.taken} ${++this.turn}`), recent: this.body.past, moment: this.talk.ctx.change.settle > 0.3 ? 'found' : 'asked' }), r.source, 'talk'); }

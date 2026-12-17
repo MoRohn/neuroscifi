@@ -181,9 +181,10 @@ def test_act_cue_needs_opener_and_place():
         ("go to example.org", True),
         ("what is on example.org", False),            # no opener
         ("find the cheapest flight on example.org", False),     # find is not an opener (E6)
-        ("list my notes", False),
+        ("list my notes", True),                       # Day 1 package 5: reading one's own files is an action
         ("open the website", False),                   # no granted place named
-        ("rename a.txt in notesbook", False),          # a place is a whole word
+        ("rename the draft in notesbook", False),      # a place is a whole word
+        ("rename a.txt in notesbook", True),           # Day 1 package 5: a file is named and a files place fits
         ("settle example.org", False),                 # "set" is not the first word
     ]
     for objective, expected in cases:

@@ -177,8 +177,9 @@ def test_the_lead_says_registry_records_were_read_live_only_when_one_is_cited():
 
 
 def test_undated_sources_never_satisfy_freshness_and_are_named():
+    # Day 1 package 6 (UAT-09): a class that requires recency; a stable fact no longer does (before: "stable")
     docs = _docs(AGREE, published=None)
-    r = run(Q, docs, {"freshness_class": "stable"})
+    r = run(Q, docs, {"freshness_class": "scientific"})
     assert r["freshness"]["satisfied"] is False and r["freshness"]["newest_source_at"] is None
     assert any("no cited source is dated" in x for x in r["limitations"])
     assert sum(x.startswith("Undated source:") for x in r["uncertainties"]) == 3

@@ -43,8 +43,119 @@ OLD_RECORD = ("this setup is from an earlier version, without the search engine,
 _CODE_LINE = re.compile(r"^One-use pairing code \(5 minutes\): \S+$")
 
 
+RESTARTS = 3              # Day 1 (OPS-07): a part that stops is started again this many times within RESTART_WINDOW,
+RESTART_WINDOW = 300.0    # then everything stops with plain words (no endless restart loop)
+ACTIVE = ("discovering", "reading", "evaluating", "synthesizing", "acting")     # a task stopped in mid-work
+
+
 class StartError(Exception):
     pass
+
+
+# ---- Day 1 package 7: before anything starts, and what the next start says ------------------------------------------
+def _single(db) -> tuple[object | None, str | None]:
+    """(the held lock, None), or (None, the second_start sentence) while another `nsf start` of this individual runs.
+    An flock (never a PID file): a crash releases it, so a stale lock never blocks the next start (OPS-11)."""
+    import fcntl
+    try:
+        fd = os.open(f"{db}.start.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError:
+        return None, None                   # the folder cannot be written: the file check below says so
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        from . import trouble
+        return None, trouble.said("second_start", file=f"{db}".removesuffix(".sqlite") + ".console.url")
+    return fd, None
+
+
+def _file_trouble(db, *, deep=False, missing_too=False) -> str | None:
+    """The plain words for an individual's file that cannot be used, or None: missing (with checkpoints to restore
+    from), damaged (unreadable, empty, or with `deep` a failing quick check), its folder not writable, its disk full.
+    Read-only and quick: the whole quick check runs only with `deep` (after a part stopped at once)."""
+    import shutil
+    import sqlite3
+    from contextlib import closing
+
+    from . import trouble
+    from .instance.checkpoints import default_dir
+    from .instance.store import InstanceConfig
+    path = Path(db)
+    if not path.exists():
+        if trouble.newest_archive(default_dir(path)) is None and not missing_too:
+            return None                     # nothing was ever kept here: setup's own words stand
+        return trouble.said("missing", file=path, restore=trouble.restore_words(path, missing=True))
+    damaged = trouble.said("damaged", file=path, restore=trouble.restore_words(path, missing=False))
+    try:
+        if path.stat().st_size == 0:
+            return damaged
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as con:
+            con.execute("PRAGMA user_version").fetchone()
+            if con.execute("SELECT count(*) FROM sqlite_master").fetchone()[0] == 0:
+                return damaged
+            if deep and con.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                return damaged
+    except (sqlite3.Error, UnicodeDecodeError):
+        return damaged
+    except OSError:
+        pass
+    if not (os.access(path.parent, os.W_OK) and os.access(path, os.W_OK)):
+        return trouble.said("read_only", folder=path.parent)
+    try:
+        if shutil.disk_usage(path.parent).free < InstanceConfig().min_free_bytes:
+            return trouble.said("disk_full")
+    except OSError:
+        pass
+    return None
+
+
+def _settle_sandbox() -> None:
+    """Security re-review P4-5: what a command cut off earlier left is settled now, and said (sandbox.recover)."""
+    from .webcortex import orchestrator
+    try:
+        for line in orchestrator.settle_sandbox():
+            print(line, flush=True)
+    except OSError as error:
+        print(f"nsf start: the records of earlier commands could not be read ({error})", file=sys.stderr)
+
+
+def _interrupted(db) -> str | None:
+    """One line in the agent's own voice when the last run was stopped in mid-work (OPS-04, DAY1-R08): the tasks left
+    in a working stage and the messages kept without an answer (DAY1-R05). None when nothing was interrupted. Read only;
+    called while this start holds the individual's lock, so no other worker is on them."""
+    import sqlite3
+    from contextlib import closing
+
+    from . import trouble
+    try:
+        with closing(sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)) as con:
+            work = [r[0] for r in con.execute(
+                f"SELECT objective FROM web_tasks WHERE status IN ({','.join('?' * len(ACTIVE))}) "
+                "ORDER BY updated_at DESC LIMIT 3", ACTIVE)]
+            talk = []
+            if con.execute("SELECT 1 FROM sqlite_master WHERE name='dialogue_turns'").fetchone():
+                # the owner's own messages only: a phone family's words are never shown in the owner's terminal
+                talk = [r[0] for r in con.execute(
+                    "SELECT said FROM dialogue_turns WHERE person='owner' AND json_valid(detail) AND "
+                    "json_extract(detail,'$.pending')=1 ORDER BY at DESC LIMIT 2")]
+    except (sqlite3.Error, OSError, UnicodeDecodeError):
+        return None
+    if not work and not talk:
+        return None
+    doing = []
+    if work:
+        doing.append(trouble.said("interrupted_work", what=" and ".join(trouble.quoted(w) for w in work)))
+    if talk:
+        doing.append(trouble.said("interrupted_talk", what=" and ".join(trouble.quoted(t) for t in talk)))
+    following = [trouble.said("interrupted_next")] if work else []
+    if talk:
+        following.append(trouble.said("interrupted_next_talk"))
+    line = trouble.said("interrupted", doing=" and ".join(doing), next="; ".join(following))
+    from .dialogue import cues, danger_help
+    risk = next((t for t in talk if "risk" in cues.read(t).cues), None)
+    # a message about danger gets its help text first, before anything else is said about it
+    return line if risk is None else danger_help.text_for(risk) + "\n" + line
 
 
 def load_record(path=None) -> dict:
@@ -448,6 +559,23 @@ def _start(a):
             line = on_demand_line(name, STACK[name].label)
             say(name, line[:1].upper() + line[1:])
     url_file = Path(record["console_url_file"])
+    db = record.get("db")
+    # K-6: one start at a time, also when the record names no database (the console's link file names the lock)
+    held, second = _single(db if isinstance(db, str) and db else str(url_file).removesuffix(".console.url"))
+    if second is not None:
+        print(second, file=sys.stderr)
+        return 1
+    if isinstance(db, str) and db:
+        found = _file_trouble(db)
+        if found is not None:
+            print(found, file=sys.stderr)
+            if held is not None:
+                os.close(held)
+            return 1
+        line = _interrupted(db)
+        if line:
+            print(line, flush=True)
+    _settle_sandbox()
     procs, opener = [], None
     started = time.time()
     watching = threading.Event()
@@ -460,21 +588,31 @@ def _start(a):
         pass   # not the main thread (tests)
     try:
         guard = _orphan_guard()
-        for s in services:
+
+        def spawn(s):
             # -P: never import from the current folder. Own session: Ctrl-C reaches this supervisor only, which then
             # stops every service in order; _orphan_guard ends a service if the supervisor dies.
-            p = subprocess.Popen([sys.executable, "-P", "-m", "neuroscifi.cli", *s["argv"]], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, encoding="utf-8",
-                                 errors="replace", bufsize=1, preexec_fn=guard)
-            procs.append((s, p))
+            return subprocess.Popen([sys.executable, "-P", "-m", "neuroscifi.cli", *s["argv"]], stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, encoding="utf-8",
+                                    errors="replace", bufsize=1, preexec_fn=guard)
+        for s in services:
+            procs.append((s, spawn(s)))
         for s, p in procs:   # reader threads only after every fork (preexec_fn and threads do not mix)
             threading.Thread(target=_pump, args=(s["name"], p.stdout, lock), daemon=True).start()
         if names:            # the stack services are started beside the three, never delaying them
             threading.Thread(target=_watch, args=(names, record.get("db"), say, watching), kwargs={"seen": seen},
                              daemon=True).start()
         url = _wait_for_url(url_file, procs, started) if any(s["name"] == "console" for s in services) else None
+        if any(p.poll() is not None for _, p in procs):
+            # a part stopped at once: a damaged file is the usual cause, and it is said in plain words (OPS-05); "is
+            # running" only once every part is up
+            found = _file_trouble(db, deep=True) if isinstance(db, str) and db else None
+            if found is not None:
+                print(found, file=sys.stderr)
+                return 1
         with lock:
-            print("\nNeuroSciFi is running.")
+            if all(p.poll() is None for _, p in procs):   # K-6: a part that stopped is started again and said below
+                print("\nNeuroSciFi is running.")
             if url:
                 opened = False
                 if not a.no_browser and _graphical():
@@ -484,12 +622,25 @@ def _start(a):
                       + f"Its link (with the session token) is in {url_file}")
             print('  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone')
             print("  Stop:           press Ctrl-C here\n", flush=True)
+        from . import trouble
+        stops: dict[str, list] = {}
         while True:
-            for s, p in procs:
-                if p.poll() is not None:
-                    print(f"nsf start: the {s['what']} stopped (exit {p.returncode}); stopping the others. Its "
-                          f"messages are above, marked [{s['name']}].", file=sys.stderr)
+            for i, (s, p) in enumerate(procs):
+                if p.poll() is None:
+                    continue
+                # Day 1 (OPS-07): a part that stops is started again, a few times, then named; only these parts of
+                # NeuroSciFi itself (never a service of the owner's)
+                now = time.monotonic()
+                recent = [t for t in stops.get(s["name"], ()) if now - t < RESTART_WINDOW] + [now]
+                stops[s["name"]] = recent
+                if len(recent) > RESTARTS:
+                    found = _file_trouble(db, deep=True) if isinstance(db, str) and db else None
+                    print(found or trouble.said("stopped_again", what=s["what"]), file=sys.stderr)
                     return 1
+                say(s["name"], trouble.said("stopped_part", what=s["what"]))
+                p = spawn(s)            # its preexec only calls setsid and the prctl resolved before any thread
+                procs[i] = (s, p)
+                threading.Thread(target=_pump, args=(s["name"], p.stdout, lock), daemon=True).start()
             ticks.poll()
             time.sleep(0.5)
     except KeyboardInterrupt:
@@ -508,6 +659,8 @@ def _start(a):
                           f"{'keeps' if len(up) == 1 else 'keep'} running (a cold start of the local model takes "
                           "minutes). To stop them too: nsf services stop", flush=True)
         finally:
+            if held is not None:
+                os.close(held)
             if opener is not None:
                 for path in (opener, opener.parent):
                     try:
@@ -535,6 +688,26 @@ def qr_text(rows, color=True, border=2) -> str:
 
 def _color() -> bool:
     return sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
+
+
+def _ask_own(db, ident):
+    """"Is this your own phone?" in a terminal (Day 1 package 2): yes sets what `nsf pocket own` sets. Without a person at
+    the keyboard nothing is asked and the phone keeps its own history."""
+    from .pocket import server as bridge
+    if not sys.stdin.isatty():
+        return
+    try:
+        answer = input("Is this your own phone? Your own phone talks as you: it knows what you told your Neuro agent and "
+                       "follows your work. Someone else's keeps its own history. [y/N] ").strip().lower()
+    except EOFError:
+        return
+    mine = answer in ("y", "yes")
+    try:
+        done = bridge.mark_own(db, ident, mine)
+    except OSError:
+        done = False
+    print(("Set: this phone talks as you." if mine else "Set: this phone keeps its own private history.") if done else
+          "That could not be set now; `nsf pocket own` sets it later.")
 
 
 def _add_phone(a):
@@ -585,7 +758,9 @@ def _add_phone(a):
                 print("nsf add-phone: Pocket stopped.", file=sys.stderr)
                 return 2
             if state == "used":
-                print("Paired. Open Pocket on the phone to ask your first question.")
+                print("Paired.")
+                _ask_own(db, reply.get("id", ""))
+                print("Open Pocket on the phone to ask your first question.")
                 return 0
             if state != "pending":
                 print("These codes expired or were replaced. Run `nsf add-phone` again when the phone is ready.")

@@ -3,10 +3,10 @@ Policy, the stored form is None for the default and canonical JSON otherwise, an
 import pytest
 
 from neuroscifi.nervous import vocab
-from neuroscifi.nervous.policy import DEFAULT, Policy
+from neuroscifi.nervous.policy import DEFAULT, ORIGINAL, Policy
 
 ARMS = {
-    "full": Policy(),
+    "full": Policy(interface="plan"),
     "learning_off": Policy(learning=False),
     "no_skills": Policy(skills=False),
     "no_routing": Policy(routing="fixed"),
@@ -16,8 +16,20 @@ ARMS = {
 
 
 def test_default_is_the_full_arm():
-    assert DEFAULT == Policy(routing="learned", skills=True, verify=True, levels=vocab.LEVELS, learning=True)
-    assert DEFAULT.is_default() and DEFAULT.to_json() is None and Policy.from_json(None) == DEFAULT
+    # Day 1 package 5: the stored None is the policy every earlier episode ran under (interface `plan`), whatever the
+    # default's interface is (owner decision O-2 flips it once its gate passes)
+    assert DEFAULT == Policy(routing="learned", skills=True, verify=True, levels=vocab.LEVELS, learning=True,
+                             interface="typed")      # O-2: its gate passed (evidence/actions)
+    assert DEFAULT.is_default() and Policy.from_json(DEFAULT.to_json()) == DEFAULT
+    assert ORIGINAL == Policy(interface="plan") and ORIGINAL.to_json() is None and Policy.from_json(None) == ORIGINAL
+
+
+def test_the_typed_interface_is_stored_and_read_back():
+    typed = Policy(routing="fixed", skills=False, learning=False, interface="typed")
+    assert '"interface":"typed"' in typed.to_json() and Policy.from_json(typed.to_json()) == typed
+    assert Policy.from_json(Policy(interface="typed").to_json()) == Policy(interface="typed")
+    with pytest.raises(ValueError):
+        Policy(interface="free")
 
 
 def test_every_arm_round_trips():

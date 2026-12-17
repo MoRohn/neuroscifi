@@ -4,6 +4,7 @@
 // console.js: this module reads it through window.nsfConsoleToken and hands the shell console.js's own hooks.
 import { Presence, expose } from './presence.mjs';
 import { ConsoleChannel } from './channel.mjs';
+import { motionReduced } from './theme.mjs';
 import { mountShell } from './shell.mjs';
 import { lineUnder } from './line.mjs';
 import { consoleApp } from '/console.js';
@@ -66,7 +67,7 @@ const shell = mountShell({
   onHelp: () => shell.go('appearance'),   // "?": the page that lists the shortcuts and holds their switch
   locked: consoleApp.locked(),
   stops: { voice: { label: 'Turn the microphone off', run: () => window.__nsfVoice?.client?.micOff() } },
-  reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+  reducedMotion: () => motionReduced(),   // this device's setting or the person's choice (theme.mjs, ADR-154)
 });
 consoleApp.attach(shell);
 
@@ -98,6 +99,6 @@ if ($('askForm')) new ResizeObserver(() => fitLine()).observe($('askForm'));
 // once under reduced motion.
 new MutationObserver(() => {
   if (presence.panel.hidden) return;
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const smooth = !motionReduced();
   requestAnimationFrame(() => presence.panel.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
 }).observe(presence.panel, { attributes: true, attributeFilter: ['hidden'] });

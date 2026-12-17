@@ -31,6 +31,7 @@ answer cannot reach `offer` or `ceiling`.
 
 from __future__ import annotations
 
+import os
 import posixpath
 import re
 import time
@@ -117,6 +118,39 @@ def act_cue(objective: str, places, name: str | None = None) -> bool:
     return bool(places) and intent.act_cue(objective, places, name=name)
 
 
+def inside_place(db, origin, family, path: str, now: float | None = None) -> bool:
+    """Day 1 package 5 (UAT-08): whether `path` (a path a request says; "~/" is the owner's home) lies in a folder the
+    owner allowed this origin to act in: a live files or terminal grant that `offer` would offer. Such a path names a
+    place of theirs, not private data to keep from the model on their own machine."""
+    if offer(db, origin, family, now) is None or not isinstance(path, str):
+        return False
+    from . import environments, places
+    now = time.time() if now is None else now
+    target = os.path.expanduser(path)
+    return any(origin in g.origins and g.environment in environments.ROOTED
+               and (root := places.environment(g).root) and environments.within(root, target) for g in _live(db, now))
+
+
+def asks_to_act(text: str) -> bool:
+    """Whether a message asks to do something, whatever is allowed (intent.asks_to_act; Day 1 package 5)."""
+    return intent.asks_to_act(text)
+
+
+def any_place(db, now: float | None = None) -> bool:
+    """Whether any grant is live now, whatever the settings say (Day 1 package 5)."""
+    return bool(_live(db, time.time() if now is None else now))
+
+
+def names_own_files(text: str) -> bool:
+    """Whether a message names the person's own files (intent.names_own_files; Day 1 package 5)."""
+    return intent.names_own_files(text)
+
+
+def opens_as_action(text: str) -> bool:
+    """Whether a message begins as a request to do something (intent.opens_as_action), whatever is allowed."""
+    return intent.opens_as_action(text)
+
+
 def budget(db) -> dict:
     """An action task's budget: the settings' max_* values now (the defaults when the row cannot be read)."""
     cfg = config.load(db).config
@@ -151,5 +185,5 @@ def open_action_question(db, task_id: str, question: str, now: float) -> int | N
     return knowledge.open_question(db, scope, question, now)
 
 
-__all__ = ["ACTION_SCOPE", "BUDGET_FIELDS", "MAX_PLACES", "act_cue", "actions_open", "budget", "ceiling", "offer",
+__all__ = ["ACTION_SCOPE", "BUDGET_FIELDS", "MAX_PLACES", "act_cue", "actions_open", "budget", "ceiling", "offer", "any_place", "asks_to_act", "inside_place", "names_own_files", "opens_as_action",
            "open_action_question", "place_name", "remote"]

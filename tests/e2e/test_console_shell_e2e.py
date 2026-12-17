@@ -243,7 +243,7 @@ def test_the_composer_sends_the_question_where_you_are_and_privacy_says_why_in_t
     expect(page.locator("#home")).not_to_contain_text(sentence)
     expect(page.locator("#askBar")).not_to_contain_text(sentence)
     expect(page.locator("#askForm").locator("input:visible, button:visible, textarea:visible, select:visible")).to_have_count(3)
-    expect(page.locator("#askObjective")).to_have_accessible_name("Question or objective")
+    expect(page.locator("#askObjective")).to_have_accessible_name("Ask anything")
     nav.go(page, "research")
     expect(page.locator("#research")).not_to_contain_text(sentence)
     enable_web(page)
@@ -382,7 +382,7 @@ def test_send_is_usable_again_after_the_server_stopped_during_a_send(research, n
     page.locator("#askObjective").fill("How long is the Varnel River?")
     page.locator("#askBtn").click()
     expect(page.locator("#offline")).to_be_visible()
-    expect(page.locator("#askStatus")).to_contain_text("Server stopped")
+    expect(page.locator("#askStatus")).to_contain_text("Your machine stopped answering")
     expect(page.locator("#askBtn")).to_be_disabled()                  # offline: nothing that changes anything works
     page.unroute("**/api/**")
     nav.go(page, "research")
@@ -830,7 +830,7 @@ def test_a_token_link_on_the_locked_page_unlocks_and_leaves_no_token_behind(cons
     page.goto(console.base)
     expect(page.locator("#locked")).to_be_visible()
     expect(page.locator("#menuBtn")).to_be_hidden()
-    expect(page.locator("#lockedText")).to_contain_text("Open the URL printed by")   # the shell loaded: not item 7's words
+    expect(page.locator("#lockedText")).to_contain_text("Open the link that")   # the shell loaded: not item 7's words
     expect(page.locator("#locked .hint")).to_be_visible()
     expect(page.locator("#locked .hint")).to_contain_text("The console listens on 127.0.0.1 only.")
     length = page.evaluate("history.length")

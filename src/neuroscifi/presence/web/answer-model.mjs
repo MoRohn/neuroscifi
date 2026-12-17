@@ -347,11 +347,13 @@ function changeOf(c, pocket) {
 // (the channel is independent, or a claim was read back, and none rests on the action's own answer or the written
 // text); acted, not checked for any other verified or unverified outcome; not done for failed, refused, cancelled and
 // exhausted. The undo that exists: a removal moved to the trash (levels/cli.py: from ".nervous-trash/<entry>/<to>"),
-// put back by the owner's command `nsf nervous trash restore <entry>`; no other note has a command.
+// put back by the owner's command `nsf nervous trash restore <entry>`, and a file written over, whose earlier content
+// `nsf nervous put-back <kept>` puts back (Day 1 package 4); no other note has a command.
 const ACT_OUTCOMES = ['verified', 'unverified', 'failed', 'refused', 'cancelled', 'exhausted'];
 const ACT_CHANNELS = ['independent', 'same_channel', 'none'];
 const ACT_EVIDENCE = ['read_back', 'composed', 'acknowledged', 'unchanged'];
 const TRASH_NOTE = /^\.nervous-trash\/(\d{1,16}-[0-9a-f]{6})\/(.+)$/;
+const KEPT_NOTE = /^nc_[0-9a-f]{32}$/;
 export const OUTCOME_STATES = Object.freeze(['checked', 'acted-not-checked', 'not-done']);
 function actionOf(a) {
   if (a === undefined || a === null) return null;
@@ -369,14 +371,24 @@ function actionOf(a) {
     const from = get(u, 'from'), to = get(u, 'to');
     const m = get(u, 'undo') === 'move_path' && typeof from === 'string' && typeof to === 'string' ? TRASH_NOTE.exec(from) : null;
     const clean = m && m[2] === to && text(to, 600) === to && !to.startsWith('/') && !to.split('/').includes('..');
-    return clean ? { path: to, command: `${RESTORE} ${m[1]}` } : null;
+    if (clean) return { path: to, command: `${RESTORE} ${m[1]}` };
+    const path = get(u, 'path'), kept = get(u, 'undo_capture');
+    const over = get(u, 'undo') === 'write_file' && typeof kept === 'string' && KEPT_NOTE.test(kept) && typeof path === 'string'
+      && text(path, 600) === path && !path.startsWith('/') && !path.split('/').includes('..');
+    return over ? { path, command: `${PUT_BACK} ${kept}` } : null;
   }).filter(Boolean).slice(0, 40);
   return { state, undo: commands };
 }
-const RESTORE = 'nsf nervous trash restore';
+const RESTORE = 'nsf nervous trash restore', PUT_BACK = 'nsf nervous put-back';
 // the report's own lines on the final check (nervous/report.py LIMITATIONS "checked" and "not_checked"; pinned by
 // tests/presence/test_answer_forms.py)
 export const CHECK_LINES = Object.freeze({ checked: 'What the final check read: ', notChecked: 'Not checked: ' });
+// Day 1 package 4: the report's own lines on what was changed and how to undo it (nervous/report.py LIMITATIONS
+// "operations", "other_changes", "planted", "trash", "undo", "cannot_undo", "no_undo"), shown whatever the outcome, a
+// failure or a stop included (pinned by tests/presence/test_answer_forms.py)
+export const DONE_LINES = Object.freeze(['What was done: ', 'Something else in the place changed too',
+  'What was read is data', 'Moved to the trash: ', 'How to undo it: ', 'Cannot be undone from here: ',
+  'There is no undo for this', 'A command left files that programs on your machine obey']);
 
 // a contradiction bears on the checked claim when it says so (verdict: true) or when one of its sides is a claim the
 // verdict counts against the claim (verdict.contradicting; S-09 lists such a claim once, possibly in an ordinary
@@ -626,6 +638,18 @@ const NO_ANSWER_LEAD =/^(?:Notable statements: the request asks no question|No u
 const NOTHING_USABLE = /^No claim relevant to the question could be extracted|^No source was read, so no claim|^Cancelled before claims were extracted/;
 // the claim states a lead sentence may not rest on in a light form (lead decision on B1)
 const DOUBTFUL = ['disputed', 'insufficient', 'not_evaluated'];
+// Day 1 package 6 (UAT-09, DAY1-L02): the model's sentences, each citing a source, hedged wherever its claim is not
+// supported, none on a disputed claim and none a caveat, are shown as written, with the weakness said beside them (the
+// weak-evidence caution, never folded, and the trust line). Before, a single-source look-up went to the document form
+// and the page said only "I could not answer this well" although the answer was right.
+const HEDGEABLE = ['supported', 'insufficient', 'not_evaluated'];
+function hedgedAnswer(f) {
+  const m = f.model;
+  if (!isObj(m) || m.status !== 'model' || !Array.isArray(m.sentences) || !m.sentences.length) return false;
+  return m.sentences.every((s) => Array.isArray(s.citations) && s.citations.length > 0 && Array.isArray(s.states) && s.states.length > 0
+    && s.states.every((x) => HEDGEABLE.includes(x)) && (s.hedged === true || s.states.every((x) => x === 'supported'))
+    && s.insufficiency !== true);
+}
 const keptOn = (f) => (f.source === 'pocket' && f.statesCut !== false ? POCKET_KEEPS : null);
 
 // The two sides of a dispute (V1 P-a), from the report's fields only: for the checked claim, the first side of each
@@ -723,10 +747,12 @@ const RULES = Object.freeze([
   ['table-report', 'document', (f) => f.table],
   // the answer monitor (webcortex/monitoring.py assess) judged the evidence weak: below its threshold, its sufficiency
   // check not enough, or selective answering said so (lead decision (a), 2026-12-08); no monitoring record: no signal
-  ['weak-evidence', 'document', (f) => (f.monitor === U || f.monitor === undefined ? U : f.monitor !== null && f.monitor.weak)],
+  ['weak-evidence', 'document', (f) => (f.monitor === U || f.monitor === undefined ? U
+    : f.monitor !== null && f.monitor.weak && !hedgedAnswer(f))],
   // a lead sentence rests on a disputed, insufficient or not-evaluated claim (the guard accepts such a sentence when it
   // is hedged, reasoning.py :2393-2398)
   ['doubtful-lead', 'document', (f) => {
+    if (hedgedAnswer(f)) return false;
     const kept = keptOn(f);
     const hit = f.model.sentences.some((s) => s.states.some((x) => DOUBTFUL.includes(x)));
     if (hit) return true;
@@ -1118,6 +1144,7 @@ export const NOT_CAUTIONS = Object.freeze({
     'reasoning.usage.latency_ms', 'reasoning.usage.model', 'reasoning.usage.prompt_tokens'], 'model calls and tokens'),
   'reasoning.presentation': "the owner's instruction on how to write; never a form choice (R4)",
   ...each(['usage.browser_sessions', 'usage.bytes', 'usage.pages', 'usage.queries', 'usage.render_requests', 'usage.requests', 'usage.seconds', 'usage.tokens'], 'what was spent; running out is a limitation line (the budget row)'),
+  ...each(['usage.prefetch_unused_requests', 'usage.prefetch_unused_bytes'], 'pages read ahead and not used: spent, not evidence'),
   budget: 'what could be spent (null in a research report)',
   ...each(['budget.max_browser_sessions', 'budget.max_bytes', 'budget.max_concurrency', 'budget.max_context_tokens', 'budget.max_depth', 'budget.max_pages',
     'budget.max_queries', 'budget.max_render_requests', 'budget.max_requests', 'budget.max_seconds'], 'a limit of the run'),
@@ -1232,6 +1259,7 @@ function bodyOf(form, f) {
     case 'outcome': {
       const a = f.action, did = f.lead || '';
       return { lead: `${OUTCOME_WORDS[a.state]}.${did ? ` ${did}` : ''}`, blocks: [{ type: 'outcome', state: a.state, did,
+        done: DONE_LINES.flatMap((prefix) => lines(f, prefix)).slice(0, 40),
         checked: lines(f, CHECK_LINES.checked), notChecked: lines(f, CHECK_LINES.notChecked), undo: a.undo }] };
     }
     case 'revision': {
@@ -1394,7 +1422,7 @@ const BLOCK_KEYS = {
   change: { url: 's', source: 'i-', before: 'strs', after: 'strs' },
   dispute: { word: 's', state: 's', statement: 's', supporting: 'i', contradicting: 'i' },
   side: { side: 's', claims: 'cells', sources: 'sites' },
-  outcome: { state: 's', did: 's', checked: 'strs', notChecked: 'strs', undo: 'undos' },
+  outcome: { state: 's', did: 's', done: 'strs', checked: 'strs', notChecked: 'strs', undo: 'undos' },
 };
 const TRUST_KEYS = { sources: 'i-', cited: 'i-', agree: 's', retrieval: 's', written: 's', finished: 's', evidence: 's', limits: 'i', cautions: 'i',
   notKnownHere: 'strs', words: 's' };
@@ -1417,7 +1445,8 @@ function typed(value, type) {
     case 'sites': return Array.isArray(value) && value.length >= 1 && value.length <= 40 && value.every((x) => plain(x) && Object.keys(x).length === 3
       && typed(x.domain, 's') && typed(x.citations, 'ints') && typed(x.dates, 'strs') && x.dates.length === x.citations.length);
     case 'undos': return Array.isArray(value) && value.length <= 40 && value.every((x) => plain(x) && Object.keys(x).length === 2
-      && typed(x.path, 's') && typeof x.command === 'string' && x.command.startsWith(`${RESTORE} `));
+      && typed(x.path, 's') && typeof x.command === 'string'
+      && (x.command.startsWith(`${RESTORE} `) || /^nsf nervous put-back nc_[0-9a-f]{32}$/.test(x.command)));
     default: return false;
   }
 }

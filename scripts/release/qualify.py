@@ -7,6 +7,10 @@ hands out is a development build (it installs main as it is and says so).
         commit, the sha256 of its archive and the date (today, UTC, unless --date)
     python scripts/release/qualify.py --check
         makes the archive again and compares; exit 1, with the reason, when the file does not describe the commit
+    python scripts/release/qualify.py --site-gate COMMIT
+        exit 1, with the reason, unless COMMIT descends from the qualified commit and the site's inputs (SITE_INPUTS)
+        are those of the qualified commit: the site and the installer it hands out are deployed only from what the
+        qualified build includes (.github/workflows/pages.yml runs it)
     python scripts/release/qualify.py --asset DIR
         after the same check, writes the release asset DIR/neuroscifi-<commit>.tar.gz (.github/workflows/pages.yml
         attaches it to the release source-<commit>, where the installer downloads it when git is not there)
@@ -39,6 +43,12 @@ KEYS = ("version", "commit", "archive_sha256", "qualified_on")
 # settings that would change the tar if a person's git had them otherwise
 ARCHIVE_CONFIG = ("-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "tar.umask=0002")
 CHUNK = 1 << 20
+# what makes one build of the app: if any of it changes, the version changes (O-5, tests/test_version.py)
+BUILD_INPUTS = ("src", "scripts/install/install.sh", "pyproject.toml")
+# what scripts/site/build_site.py reads (tests/test_site_gate.py ties this list to its constants)
+SITE_INPUTS = ("site", "src/neuroscifi/presence/web", "docs/assets/brand", "docs/assets/screenshots",
+               "scripts/install/install.sh", "scripts/site", "scripts/release", "tests/presence/fixtures/sequences.json",
+               "docs/release/evidence/site/replays")
 
 
 class NotQualified(Exception):
@@ -139,6 +149,41 @@ def check(repo: Path, path: Path = QUALIFIED) -> dict:
     return data
 
 
+def _changed(repo: Path, old: str, new: str, paths: tuple[str, ...]) -> list[str]:
+    done = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", old, new, "--", *paths],
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        raise NotQualified(f"git diff {old[:12]} {new[:12]} failed: {done.stderr.strip()}")
+    return done.stdout.split()
+
+
+def shared_version_reason(repo: Path, head: str, data: dict) -> str | None:
+    """Why `head` may not carry its version, or None: it has the qualified version but not the qualified build."""
+    if data["commit"] is None or version_at(repo, head) != data["version"]:
+        return None
+    changed = _changed(repo, data["commit"], head, BUILD_INPUTS)
+    if not changed:
+        return None
+    return (f"this build is not the qualified one but still says {data['version']}: it differs from commit "
+            f"{data['commit']} in {', '.join(changed[:5])}{' and more' if len(changed) > 5 else ''}; a changed build "
+            "takes a new version")
+
+
+def site_gate_reason(repo: Path, sha: str, data: dict) -> str | None:
+    """Why the site and installer may not be published from `sha`, or None. Nothing qualified is a development build."""
+    if data["commit"] is None:
+        return None
+    if subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", data["commit"], sha],
+                      capture_output=True).returncode != 0:
+        return f"{sha} does not descend from the qualified commit {data['commit']}"
+    changed = _changed(repo, data["commit"], sha, SITE_INPUTS)
+    if changed:
+        return (f"the site's inputs changed after the qualified commit {data['commit']} "
+                f"({', '.join(changed[:5])}{' and more' if len(changed) > 5 else ''}): "
+                "only the qualified build's site is published, so qualify the newer build first")
+    return None
+
+
 def write_asset(repo: Path, data: dict, out: Path) -> Path:
     """out/neuroscifi-<commit>.tar.gz as git makes it, refused unless it decompresses to the qualified tar."""
     out.mkdir(parents=True, exist_ok=True)
@@ -164,13 +209,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("commit", nargs="?", help="the commit to qualify (writes the file)")
     parser.add_argument("--check", action="store_true", help="make the archive again and compare with the file")
     parser.add_argument("--asset", type=Path, metavar="DIR", help="after the check, write the release asset into DIR")
+    parser.add_argument("--site-gate", metavar="COMMIT", help="fail unless the site may be published from COMMIT")
     parser.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).date().isoformat())
     parser.add_argument("--file", type=Path, default=QUALIFIED)
     parser.add_argument("--repo", type=Path, default=ROOT)
     args = parser.parse_args(argv)
-    if sum(map(bool, (args.commit, args.check, args.asset))) != 1:
-        parser.error("give a commit, --check or --asset DIR")
+    if sum(map(bool, (args.commit, args.check, args.asset, args.site_gate))) != 1:
+        parser.error("give a commit, --check, --asset DIR or --site-gate COMMIT")
     try:
+        if args.site_gate:
+            reason = site_gate_reason(args.repo, resolve(args.repo, args.site_gate), read_qualified(args.file))
+            if reason:
+                print(f"qualify: {reason}", file=sys.stderr)
+                return 1
+            return 0
         if args.commit:
             data = qualify(args.repo, args.commit, args.date)
             args.file.parent.mkdir(parents=True, exist_ok=True)

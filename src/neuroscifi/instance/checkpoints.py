@@ -1564,6 +1564,9 @@ def _journal(path):
     return Path(f"{path}{JOURNAL_SUFFIX}")
 
 
+ROUTINE = frozenset({"sweep", "sweep_streams"})     # what a routine expiry logs: not a forget
+
+
 def _causes(db, checkpoint_id):
     """The deletion_log kinds that made this archive stale (the rows naming it in effects.checkpoints_stale)."""
     kinds = set()
@@ -1734,14 +1737,28 @@ def rewrite_stale(db, now, ids=None) -> dict:
 
 
 def after_forget(db, now) -> dict:
-    """Rewrite the stale archives a forget left (rewrite_stale) and say what happened, for the forget's result:
-    {"checkpoints_rewritten": [{id, path, old_bytes, bytes, seconds}], "checkpoints_not_rewritten": [{id, reason}]
-    (only when some were not), "checkpoints_stale": the ids still stale}."""
+    """Rewrite the stale archives a forget left (rewrite_stale), delete those a rewrite cannot fix and make one new
+    checkpoint in their place (rebuild_stale: a forget leaves no archive holding what it removed, OPS-01), and say what
+    happened, for the forget's result: {"checkpoints_rewritten": [{id, path, old_bytes, bytes, seconds}],
+    "checkpoints_not_rewritten": [{id, reason}] (only when some were not), "checkpoints_replaced": [ids deleted] and
+    "checkpoint_created": the new id (only when some were replaced), "checkpoints_not_replaced": why (only when the
+    replacement failed), "checkpoints_stale": the ids still stale}."""
     done = rewrite_stale(db, now)
     out = {"checkpoints_rewritten": [{k: r[k] for k in ("id", "path", "old_bytes", "bytes", "seconds")}
                                      for r in done["rewritten"]]}
     if done["not_rewritten"]:
         out["checkpoints_not_rewritten"] = done["not_rewritten"]
+    path = store.database_path(db)
+    # only what a forget made stale is replaced: an archive a routine expiry made stale is the person's restore
+    # history and stays as it is (Day 1 review), and nothing older is pruned
+    forgot = [r["id"] for r in done["not_rewritten"] if not _causes(db, r["id"]) <= ROUTINE]
+    if forgot and path is not None:
+        try:
+            rebuilt = rebuild_stale(db, path, default_dir(path), now, ids=forgot, keep=None)
+            out["checkpoints_replaced"] = rebuilt["deleted"] + rebuilt["missing"]
+            out["checkpoint_created"] = rebuilt["new_checkpoint"]["id"]
+        except (Conflict, NotFound, WritesPaused, OSError, sqlite3.DatabaseError) as error:
+            out["checkpoints_not_replaced"] = str(error)
     out["checkpoints_stale"] = [r["id"] for r in listing(db) if r["status"] == "stale"]
     return out
 
@@ -1858,13 +1875,16 @@ def prune(db, now, keep=7, db_path=None):
     return {"kept": [r["id"] for r in valid[:keep]], "deleted": deleted, "missing": missing}
 
 
-def rebuild_stale(db, db_path, out_dir, now, *, policy="cold", keep=7):
-    """Create one fresh checkpoint, delete the stale archive files, then prune valid ones beyond `keep`."""
-    _check_keep(keep)
-    stale = [r for r in listing(db) if r["status"] == "stale"]
+def rebuild_stale(db, db_path, out_dir, now, *, policy="cold", keep=7, ids=None):
+    """Create one fresh checkpoint, delete the stale archive files (those in `ids` only, when given), then prune valid
+    ones beyond `keep` (none when `keep` is None)."""
+    if keep is not None:
+        _check_keep(keep)
+    stale = [r for r in listing(db) if r["status"] == "stale" and (ids is None or r["id"] in ids)]
     fresh = create(db, db_path, out_dir, now, policy=policy)
     deleted, missing, log, error = _unlink(stale, now, {"replaced_by": fresh["id"]})
     _record(db, now, log)
     if error:
         raise error
-    return {"new_checkpoint": fresh, "deleted": deleted, "missing": missing, "pruned": prune(db, now, keep)}
+    return {"new_checkpoint": fresh, "deleted": deleted, "missing": missing,
+            "pruned": prune(db, now, keep) if keep is not None else []}

@@ -55,20 +55,21 @@ def wrong(texts) -> str | None:
     return None
 
 
-def readings(db, db_path, texts, *, gateway=None) -> dict:
+def readings(db, db_path, texts, *, gateway=None, model=True) -> dict:
     """{"status": "ok", "source": "meaning"|"words", "readings": [{"axes", "latent", "sketch"} or None, ...]}, one per
-    clause in order; or a status that says why there is none."""
+    clause in order; or a status that says why there is none. `model` False: read by words only, no model call."""
     if not _reading.acquire(blocking=False):
         return {"status": "busy"}
     try:
-        return _readings(db, db_path, texts, gateway)
+        return _readings(db, db_path, texts, gateway, model)
     finally:
         _reading.release()
 
 
-def _readings(db, db_path, texts, gateway) -> dict:
+def _readings(db, db_path, texts, gateway, model=True) -> dict:
     from . import expression, words
-    why, found, anchors = expression.vectors(db, db_path, texts, gateway)
+    why, found, anchors = expression.vectors(db, db_path, texts, gateway) if model else \
+        ({"status": "unavailable"}, None, None)
     if why is None:
         out = [{**expression.reading_from(v, anchors), "sketch": sketch_from(v, anchors)} for v in found]
         return {"status": "ok", "source": "meaning", "readings": [{k: r[k] for k in ("axes", "latent", "sketch")} for r in out]}

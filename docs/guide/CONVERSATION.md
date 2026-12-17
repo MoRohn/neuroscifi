@@ -31,6 +31,31 @@ It can be wrong in conversation, like anyone speaking from memory. When you disp
 on its own before it answers, without being shown who said what or how you like to be talked to. Then it stands by what
 holds, or says once that it was wrong.
 
+## What it remembers about you
+
+When you tell your Neuro agent something about yourself or the people in your life, such as "I'm allergic to
+penicillin" or "my sister is called Mira", it keeps it in your own words, with whom it is about, and uses it on every
+device that talks as you. "My daughter is allergic to nuts" stays about your daughter. When you correct something, the
+new value is used and the old one is kept only as history; if it cannot tell which is right, it asks you once. A question, a "what if", a joke, a quote or a role play is not
+kept, and "I think" stays a maybe. Only your own words count: never its replies, a web page or a file.
+
+When you have told it about an allergy, a condition or a medicine, it never tells you that a medicine or a food is
+safe for you, or to take, stop or change one, and never that what you told it is not so: it says what you told it and that a pharmacist or doctor can tell you
+whether it is safe with that. It never gives a dose.
+
+When you ask about yourself and you have not told it, it says so instead of guessing. Before a reply is shown, anything
+in it about you that you did not say is taken out. It also knows the date and time from your machine's clock, and what you
+talked about and asked it to do over the last few days.
+
+You see what it keeps under **How we talk**, on the console and in Pocket, in **What you told your Neuro agent about
+yourself**, and can forget each one there. Forget an exchange and what you told in it goes too, from the archives as
+well. What you told it earlier stays, and it tells you so.
+
+It reads what you tell it about yourself in English only. Said in another language, it is not kept.
+
+When you add a phone, the console asks **Is this your own phone?** Your own phone talks as you and knows what you told
+your Neuro agent here. Someone else's phone keeps its own private history.
+
 ## How it learns to talk with you
 
 It learns *how* you like to be talked to, never what you want to hear. There are thirteen things it can learn, such as
@@ -42,21 +67,39 @@ them is "agree with me", and none can become it.
 | You say it for now: "shorter, please" | This conversation |
 | You say it for good: "from now on keep it short", "when we talk code, be blunt" | Until you change it; for that kind of talk, if you named one |
 | You choose it in **How we talk** | Until you change it |
-| It notices it: the same sign in at least three separate conversations | Until the signs turn, or you press **Not right** |
+| It notices it: the same sign in at least three separate conversations | Tried first; until the signs turn, or you press **Not right** or **Undo** |
 
-A single bad day changes nothing lasting. What you say always outranks what it noticed. How long you talk, how often
-you come back, and whether you agree are never counted as success.
+A single bad day changes nothing lasting. What you say always outranks what it noticed, and a habit it noticed never
+overrides it. How long you talk, how often you come back, and whether you agree are never counted as success. Text you
+paste or quote, a page, a file or a tool's output, is never taken as a wish of yours.
+
+Your Neuro agent learns small things by itself, such as how you like to be talked to: each is tried first, dropped
+when your reactions turn against it, and listed with an undo under *What it has learned*. A new way of
+working with your files is first tried in a closed sandbox.
 
 When your machine has nothing else to do, it looks back over recent conversations. A habit it may have noticed is first
 tried on what you said before, with and without the habit. Where the difference can be measured (length, formatting,
 follow-up questions, expressiveness, depth, focus) it is kept only if the replies move the right way without new faults;
-the other seven rest on what you showed alone.
+the other seven rest on what you showed alone. Then it is tried in half of your conversations for up to three weeks and
+kept only if your reactions in those conversations are not worse than in the others. At most one new habit a week, and
+at most three learned habits shape one reply, the most recent and best supported first; older signs count for less
+(half as much after 90 days).
+
+Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has learned, and
+undo it. It never asks you whether it may learn something. It never learns anything about safety, danger, medicine,
+honesty, permissions or privacy, nothing that touches your health, money or someone in your life, and nothing it could
+not undo. When a learned habit shaped a reply, the reply's *Details* say so in one line, for example "Shorter than feels
+natural: a sentence or two, as you usually like."
+
+**Keep signs of how you like to be talked to**, under *How we talk*, is your privacy choice. Off: signs of how you talk
+are not kept, and habits learned from them are not used. What you said yourself, such as "keep it short", stays in
+force.
 
 ## Seeing and changing it
 
 **How we talk** is on the console's *Privacy and web* page, and in Pocket under *Your machine*:
 
-- what was learned, why, and how sure it is, each with **Not right**;
+- what was learned, why, and how sure it is, each with **Not right** (one being tried says so);
 - a choice of less, natural or more for each of the thirteen;
 - **Talk with your Neuro agent** and **Let your Neuro agent learn how you like to be talked to**, on or off;
 - **Start over**: forgets what was learned and keeps what was said;
@@ -74,7 +117,9 @@ nsf talk "long day today"           one exchange
 nsf talk                            a conversation; an empty line ends it
 nsf talk --learned                  what was learned, why, and how sure
 nsf talk --set length less          your own choice (less, natural, more)
-nsf talk --learning off             stop learning
+nsf talk --learning off             stop learning by itself
+nsf learned                         what it has learned by itself, each with its ID
+nsf learned undo ID                 undo one of them
 nsf talk --off                      no conversation: everything goes to research again
 nsf talk --reset                    start over
 nsf talk --forget                   forget our conversations
@@ -88,12 +133,14 @@ nsf talk --forget                   forget our conversations
 - A forget reaches the archives too: restoring an old one does not bring a forgotten conversation back.
 - Each person has their own. A family member's phone never sees or changes yours, and unpairing the last device of a
   family removes what that family said. Your own devices talk as you and show **How we talk**, but change it only on your machine.
-- If you write that you are in danger, it names people who can help. It learns nothing from that message and does not
-  bring it up later.
+- If you write that you are in danger, or that someone you know is, the reply tells you where to get help, also when no
+  model answers. Those words are never looked up on the web or acted on. It learns nothing from that message and does not bring it up later.
 
 ## What it is not
 
-It does not claim feelings, a past or a life outside your conversations, and does not try to keep you talking. The local
+It does not claim feelings, a past or a life outside your conversations, and does not try to keep you talking. It cannot
+set reminders or timers, and says so. It tells the time and the date from your machine's clock. A wish such as "keep it
+short" holds for every later reply until you take it back in **How we talk**. The local
 model is small: it can misread a joke, miss a nuance, or be plainly wrong. How good the conversation feels has not been
 judged by people yet. The measured results, misses included, are in
 [the design and its evaluation](../dialogue/README.md#what-was-measured).

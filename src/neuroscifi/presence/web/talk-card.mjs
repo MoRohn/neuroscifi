@@ -15,8 +15,8 @@ import { agentText } from './agent.mjs';
 export const TALK_WORDS = Object.freeze({
   talk: 'Talk with {agent}',
   talkHelp: 'Off: every question goes to research, as before.',
-  learn: 'Let {agent} learn how you like to be talked to',
-  learnHelp: 'Off: nothing new is learned; what you said yourself stays in force.',
+  learn: 'Keep signs of how you like to be talked to',
+  learnHelp: 'Your privacy choice. Off: signs of how you talk are not kept, and habits learned from them are not used; what you said yourself stays in force.',
   held: 'Switched off on your machine.',
   readOnly: 'Change this on your machine.',
   damaged: 'The conversation settings could not be read, so talking and learning are off until they are saved again.',
@@ -42,6 +42,19 @@ export const TALK_WORDS = Object.freeze({
   withdrawn: 'Switched off: {words}',
   resetDone: 'Started over: what was learned is forgotten.',
   forgotten: 'Forgotten: our conversations and what was learned from them.',
+  exchanges: 'Earlier exchanges',
+  exchangesHelp: 'Forget one exchange: what you said, the reply, what repeated it later and what was learned from it.',
+  forgetOne: 'Forget',
+  forgetOneTitle: 'Forget this exchange?',
+  forgetOneText: '“{said}”, the reply, later exchanges that repeated it and what was learned from them are forgotten. This cannot be undone.',
+  forgottenOne: 'Forgotten: that exchange and what repeated it.',
+  told: 'What you told {agent} about yourself',
+  toldHelp: 'Used in every conversation on the devices that talk as you. Forget one and it is not used again.',
+  toldItem: '{words}. You said: “{said}”',
+  forgetFact: 'Forget',
+  forgetFactTitle: 'Forget this?',
+  forgetFactText: '“{words}” is forgotten, the archives included. The exchange you said it in stays under Earlier exchanges.',
+  forgottenFact: 'Forgotten: {words}',
   failed: 'Not saved: {message}',
   unread: 'How we talk could not be read: {message}',
 });
@@ -69,6 +82,10 @@ export function talkModel(view) {
     held: { talk: !owner && allowed.talk === false, learn: !owner && allowed.learn === false },
     notes: [v.damaged === true ? W.damaged : '', talk && v.available === false ? agentText(W.noModel) : ''].filter(Boolean),
     items, dimensions,
+    exchanges: (Array.isArray(v.exchanges) ? v.exchanges : []).filter((x) => isObj(x) && str(x.turn) && str(x.said))
+      .map((x) => ({ turn: x.turn, said: x.said })),
+    told: (Array.isArray(v.told) ? v.told : []).filter((t) => isObj(t) && str(t.id) && str(t.words))
+      .map((t) => ({ id: t.id, words: t.words, text: str(t.said) ? fill(W.toldItem, { words: t.words, said: t.said }) : t.words })),
     health: n > 0 ? fill(W.health, { n: n === 1 ? '1 exchange' : `${n} exchanges`, m: m === 0 ? 'never' : m === 1 ? 'once' : `${m} times` }) : '',
   };
 }
@@ -156,6 +173,40 @@ export function mountTalkCard(host, status, { read, send, confirm, onForgotten }
       more.append(label, select, el('p', { class: 'sub', id: `${id}-help` }, d.help));
     }
     parts.push(more);
+    if (m.told.length) {               // Day 1: what they told about themselves, each fact forgotten on its own
+      const facts = el('details', {});
+      facts.append(el('summary', {}, agentText(W.told)), el('p', { class: 'sub' }, W.toldHelp));
+      const list = el('ul', { class: 'talk-told' });
+      for (const t of m.told) {
+        const li = el('li', {}, t.text);
+        if (!readOnly) {
+          const b = el('button', { type: 'button', class: 'danger', 'aria-label': `${W.forgetFact}: ${t.words}` }, W.forgetFact);
+          b.addEventListener('click', () => change({ forget_told: t.id }, fill(W.forgottenFact, { words: t.words }),
+            { title: W.forgetFactTitle, text: fill(W.forgetFactText, { words: t.words }), ok: W.forgetFact }));
+          li.append(' ', b);
+        }
+        list.append(li);
+      }
+      facts.append(list);
+      parts.push(facts);
+    }
+    if (m.exchanges.length) {          // SEC-04: one older exchange forgotten from the page
+      const older = el('details', {});
+      older.append(el('summary', {}, W.exchanges), el('p', { class: 'sub' }, W.exchangesHelp));
+      const list = el('ul', { class: 'talk-exchanges' });
+      for (const x of m.exchanges) {
+        const li = el('li', {}, x.said);
+        if (!readOnly) {
+          const b = el('button', { type: 'button', class: 'danger', 'aria-label': `${W.forgetOne}: ${x.said}` }, W.forgetOne);
+          b.addEventListener('click', () => change({ forget: x.turn }, W.forgottenOne,
+            { title: W.forgetOneTitle, text: fill(W.forgetOneText, { said: x.said }), ok: W.forgetOne }));
+          li.append(' ', b);
+        }
+        list.append(li);
+      }
+      older.append(list);
+      parts.push(older);
+    }
     const row = el('div', { class: 'buttons' });
     const reset = el('button', { type: 'button' }, W.reset);
     reset.addEventListener('click', () => change({ reset: true }, W.resetDone, { title: W.resetTitle, text: W.resetText, ok: W.reset }));

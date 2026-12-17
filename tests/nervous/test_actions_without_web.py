@@ -18,6 +18,7 @@ from nervous_loopkit import T0, Clock, Scripted, act, call, handle
 from neuroscifi import cli, self_description
 from neuroscifi.agent_words import words
 from neuroscifi.console import server
+from neuroscifi.dialogue import danger_help, turn
 from neuroscifi.instance import store
 from neuroscifi.instance.errors import Conflict, ValidationError
 from neuroscifi.nervous import authority, cli as nervous_cli, config, intake, loop, status, vocab
@@ -165,9 +166,12 @@ def test_web_off_a_research_ask_is_refused_as_before_with_or_without_a_grant(pro
         p.grant_workspace()
     before = p.db.execute("SELECT count(*) FROM web_tasks").fetchone()[0]
     for objective in (RESEARCH, "Rename the moon to Selene"):        # no granted place named: no action
-        with pytest.raises(Conflict) as refused:
-            p.submit(objective)
-        assert str(refused.value) == _web_off_message(p.db)
+        if objective == RESEARCH:
+            with pytest.raises(Conflict) as refused:
+                p.submit(objective)
+            assert str(refused.value) == _web_off_message(p.db)
+        else:           # Day 1 package 1: a request is never a search; without a model one true sentence, nothing queued
+            assert p.submit(objective)["said"] == danger_help.where_to_turn(objective, turn.NO_MODEL_NO_WEB)
         with pytest.raises(Conflict, match=re.escape(_web_off_message(p.db))):
             orchestrator.submit(p.db, objective, p.clock(), origin="cli")
     assert p.db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == before
@@ -177,16 +181,15 @@ def test_web_off_and_no_grant_an_action_ask_is_refused_as_before_and_the_worker_
     p = product
     _no_model_choice(monkeypatch)
     assert server._web_status(p.console(), (), {}, None)["actions"] is False
-    with pytest.raises(Conflict) as refused:
-        p.submit(RENAME)
-    assert str(refused.value) == _web_off_message(p.db)
+    assert p.submit(RENAME)["said"] == danger_help.where_to_turn(RENAME, turn.NO_MODEL_NO_WEB)
+    with pytest.raises(Conflict, match=re.escape(_web_off_message(p.db))):
+        orchestrator.submit(p.db, RENAME, p.clock(), origin="cli")
     assert intake.actions_open(p.db, p.clock()) is False
     assert p.work() == {"processed": []}
     # a grant revoked: the same as none
     gid = p.grant_workspace()
     assert p.nsf("revoke", gid) == 0
-    with pytest.raises(Conflict):
-        p.submit(RENAME)
+    assert p.submit(RENAME)["said"] == danger_help.where_to_turn(RENAME, turn.NO_MODEL_NO_WEB)
     assert p.db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
 
 
@@ -199,8 +202,10 @@ def test_web_off_and_halted_nothing_is_accepted_and_nothing_runs(product, monkey
     p.halt()
     assert intake.actions_open(p.db, p.clock()) is False
     assert server._web_status(p.console(), (), {}, None)["actions"] is False
-    with pytest.raises(Conflict, match=re.escape(_web_off_message(p.db))):
-        p.submit("Rename ideas.txt to plans.txt in my workspace")
+    before = p.db.execute("SELECT count(*) FROM web_tasks").fetchone()[0]
+    assert p.submit("Rename ideas.txt to plans.txt in my workspace")["said"] == danger_help.where_to_turn(
+        "Rename ideas.txt to plans.txt in my workspace", turn.NO_MODEL_NO_WEB)
+    assert p.db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == before
     assert p.work(_rename_model()) == {"processed": []}
     assert p.task(task["id"])["status"] == "queued" and (p.ws / "notes.txt").exists()
     # damaged settings: inert, the same

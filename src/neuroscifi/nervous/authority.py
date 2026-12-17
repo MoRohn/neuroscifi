@@ -63,6 +63,8 @@ import os
 from pathlib import Path
 import pwd
 import re
+import sys
+import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -86,12 +88,12 @@ SCOPE_OPERATIONS = MappingProxyType({
     "domain": _VIEW,
     "http_host": ("http_get", "http_post", "http_put", "http_patch", "http_delete"),
     "mcp_server": ("mcp_list", "mcp_call"),
-    "path_prefix": ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path"),
+    "path_prefix": ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path", "run"),  # O-9
     "command_family": ("run", "list_dir", "read_file"),     # X2: a terminal's first look, inside its own cwd
     "application": _VIEW,
     "android_package": _VIEW + ("run",),                   # X3: `run` only as a closed phone command (phone_command)
 })
-SCOPE_TARGETS = MappingProxyType({"domain": ("url",), "http_host": ("url",), "path_prefix": ("path",),
+SCOPE_TARGETS = MappingProxyType({"domain": ("url",), "http_host": ("url",), "path_prefix": ("path", "argv"),
                                   "command_family": ("argv", "path"), "mcp_server": ("server",),
                                   "application": ("application",), "android_package": ("package", "argv", "url")})
 MCP_SERVER = re.compile(r"[a-z0-9_-]{1,32}")
@@ -109,6 +111,9 @@ COMMAND_OPTIONS = {"tar": ("--to-command", "--use-compress-program", "-I", "--ch
                            "--new-volume-script", "-F", "--rsh-command"),
                    "zip": ("-TT", "--unzip-command"), "git": ("--upload-pack", "--receive-pack", "--exec",
                                                              "--exec-path")}
+# Day 1 (ACT-03): long options of their own that begin like a refused one (getopt takes any unique abbreviation of a
+# long option, so `--checkpoint-act=exec=...` is `--checkpoint-action`; `--checkpoint` itself is another option)
+OWN_OPTIONS = {"tar": ("--checkpoint",)}
 ENTER_KEYS = ("Enter", "Return", "KP_Enter")       # a key or chord whose LAST key is one of these submits
 LINE_BREAKS = ("\n", "\r", "\x0b", "\x0c")         # typed, any of these presses Enter (or may, in some widget)
 
@@ -190,6 +195,7 @@ class TaskContext:
     usage: Mapping = field(default_factory=dict)
     cancel_requested: bool = False
     reserve: Mapping = field(default_factory=dict)
+    removal: Mapping = field(default_factory=dict)      # decision O-9: the one record a plain request removes
 
 
 @dataclass(frozen=True)
@@ -401,6 +407,68 @@ def _url(url):
     return scheme, host, port
 
 
+# Day 1 package 5 (item 6, the lead's condition 1): the console can allow folders, so no action reaches it. Its port
+# by default (console/server.py DEFAULT_PORT; this module imports no surface) and the port this individual's console
+# runs at (its `<stem>.console.url` beside the database, written by setup). A loopback URL at one of them is refused
+# whatever a grant allows.
+CONSOLE_PORT = 8766
+_CONSOLE_URL = re.compile(r"http://127\.0\.0\.1:(\d{1,5})/")
+
+
+def console_ports(db) -> set:
+    """The ports of this individual's console: CONSOLE_PORT and the one its console URL file names (only the port is
+    read)."""
+    ports = {CONSOLE_PORT}
+    try:
+        name = next((r[2] for r in db.execute("PRAGMA database_list") if r[1] == "main"), "") or ""
+    except sqlite3.Error:
+        name = ""
+    if name:
+        stem, _ = os.path.splitext(name)
+        try:
+            with open(stem + ".console.url", encoding="utf-8") as f:
+                found = _CONSOLE_URL.match(f.read(200))
+        except OSError:
+            found = None
+        if found:
+            ports.add(int(found.group(1)))
+    return ports
+
+
+def console_address(db, url) -> bool:
+    """Whether `url` is this machine's loopback address at a port of the console (console_ports)."""
+    parsed = _url(url)
+    if parsed is None:
+        return False
+    scheme, host, port = parsed
+    ip = _ip(host) or _legacy_ipv4(host)
+    if not (host == "localhost" or host.endswith(".localhost")
+            or (ip is not None and (ip.is_loopback or ip.is_unspecified))):
+        return False
+    return (port if port is not None else DEFAULT_PORTS.get(scheme)) in console_ports(db)
+
+
+_LEGACY_PART = re.compile(r"0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*")
+
+
+def _legacy_ipv4(host):
+    """Day 1 package 5 (security review, low): an IPv4 address in a spelling a browser or curl reads although
+    ipaddress does not (as inet_aton reads it): one to four parts, each decimal, octal (leading 0) or hex (0x); the
+    last part fills the bytes left: short ("127.1"), one number ("2130706433", "0"), hex or octal ("0x7f000001")."""
+    parts = (host or "").split(".")
+    if not 1 <= len(parts) <= 4 or not all(_LEGACY_PART.fullmatch(p) for p in parts):
+        return None
+    values = [int(p, 16) if p.startswith("0x") else int(p, 8) if p.startswith("0") and len(p) > 1 else int(p)
+              for p in parts]
+    room = 8 * (5 - len(values))
+    if any(v > 255 for v in values[:-1]) or values[-1] >= 1 << room:
+        return None
+    number = 0
+    for v in values[:-1]:
+        number = number << 8 | v
+    return ipaddress.IPv4Address(number << room | values[-1])
+
+
 def domain_matches(url, value: str, *, loopback: bool = False) -> bool:
     """Whether the URL `url` lies inside the stored domain scope `value` (module doc)."""
     parsed = _url(url)
@@ -439,7 +507,8 @@ def _candidates(arg: str, operand: bool) -> list:
         return [arg.split("=", 1)[1]]
     if arg.startswith("--"):
         return []
-    return [arg[2:]] if len(arg) > 2 else []
+    # Day 1 (ACT-04): in a cluster (`-zo/abs/x`) the value may follow any run of option letters
+    return [arg[i:] for i in range(2, len(arg)) if arg[1:i].isalpha()]
 
 
 def family_of(exe) -> str | None:
@@ -465,6 +534,20 @@ def _refused_args(exe: str, args: list, cwd: str) -> bool:
         if any(a == option or a.startswith(option + "=") or (option.startswith("--") and a.startswith(option))
                for a in args):
             return True
+        # Day 1 (ACT-03): an abbreviation (`--to-com=`), a value glued to it (`-Ish`, `-TTsh`), a cluster holding it
+        # (`-cvIsh`), and tar's old-style first word of letters (`tar cIf sh ...`)
+        for i, a in enumerate(args):
+            name = a.split("=", 1)[0]
+            if option.startswith("--"):
+                if len(name) > 2 and option.startswith(name) and name not in OWN_OPTIONS.get(exe, ()):
+                    return True
+            elif len(option) > 2:
+                if a.startswith(option):
+                    return True
+            elif a.startswith("-") and not a.startswith("--") and option[1] in a[1:]:
+                return True
+            elif exe == "tar" and i == 0 and a.isalpha() and option[1] in a:
+                return True
     if exe == "find":
         return any(a in FIND_REFUSED or a.startswith("-fprint") for a in args)
     if exe == "python3":
@@ -491,6 +574,36 @@ def _refused_args(exe: str, args: list, cwd: str) -> bool:
         if sub == "config" and any(a in ("--global", "--system") for a in args):
             return True
     return False
+
+
+SCRIPT_SHELLS = ("sh", "bash")      # decision O-9 (levels/cli.SCRIPT_SHELLS: one script file of the folder each)
+
+
+def _folder_run(argv, folder: str) -> bool:
+    """Decision O-9: a run a folder grant that allows runs admits: a command of any family inside the folder, or a
+    script shell with one script file of the folder and arguments inside it, never an option of the shell."""
+    argv = _argv(argv)
+    if argv is None:
+        return False
+    if argv[0] in SCRIPT_SHELLS:
+        return len(argv) > 1 and not argv[1].startswith("-") and \
+            all(path_within(p, folder, base=folder) for a in argv[1:] for p in _candidates(a, False) if p)
+    family = family_of(argv[0])
+    return family is not None and command_matches(argv, family, folder)
+
+
+def removal_fits(record, op) -> bool:
+    """Decision O-9: an MCP call of the service's own removal tool (its name says delete or remove, one record) whose
+    every argument is a value of `record`, the one record the request names whole (intent.one_removal)."""
+    args = getattr(op, "args", None)
+    if getattr(op, "kind", None) != "mcp_call" or not record or not isinstance(args, Mapping):
+        return False
+    tool, given = args.get("tool"), list(_strings(args.get("arguments")))
+    if not isinstance(tool, str) or not set(tool.lower().split("_")) & {"delete", "remove"} or not given:
+        return False
+    values = {" ".join(str(v).split()).casefold() for v in record.values() if isinstance(v, (str, int))
+              and not isinstance(v, bool)}
+    return all(" ".join(g.split()).casefold() in values for g in given)
 
 
 def command_matches(argv, family: str, cwd: str) -> bool:
@@ -589,6 +702,11 @@ def matches(grant: Grant, op, env) -> bool:
             all(path_within(v, cwd, base=cwd) for k, v in pairs if k == "path")
     if grant.scope_kind in ("domain", "http_host"):
         return all(domain_matches(v, value, loopback=_loopback(grant)) for _, v in pairs)
+    if grant.scope_kind == "path_prefix" and kind == "run":
+        return _detail(grant).get("run") == 1 and _folder_run(argv_of(op), value) and \
+            all(path_within(v, value) for k, v in pairs if k == "path")
+    if grant.scope_kind == "path_prefix" and any(k != "path" for k, _ in pairs):
+        return False
     if grant.scope_kind == "path_prefix":
         if kind == "remove_path" and _permanent(op) and _detail(grant).get("trash") != 0:
             return False                              # L7: a removal for good only where the grant says so
@@ -618,10 +736,20 @@ def own_files(db) -> tuple:
 
 
 def home_protected() -> tuple:
-    """vocab.PROTECTED_HOME_DIRS (ruling R-17) under this user's home ($HOME and the account's own home, when they
-    differ), each a real path: symlinks resolved."""
+    """vocab.PROTECTED_HOME_DIRS (ruling R-17) and vocab.MAC_PROTECTED_HOME_DIRS under this user's home ($HOME and the
+    account's own home, when they differ), and the code this machine runs (code_protected), each a real path:
+    symlinks resolved."""
     homes = {os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir}
-    return tuple(sorted({os.path.realpath(os.path.join(h, d)) for h in homes for d in vocab.PROTECTED_HOME_DIRS}))
+    dirs = vocab.PROTECTED_HOME_DIRS + vocab.MAC_PROTECTED_HOME_DIRS
+    return tuple(sorted({os.path.realpath(os.path.join(h, d)) for h in homes for d in dirs} | set(code_protected())))
+
+
+def code_protected() -> tuple:
+    """Day 1 package 5 (security review T-2): the folders that hold the code NeuroSciFi runs: its own package folder
+    and the Python environment it runs in (sys.prefix), each a real path. A grant holding or inside one could change
+    what runs next."""
+    package = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    return tuple(sorted({package, os.path.realpath(sys.prefix)}))
 
 
 def protected(db) -> tuple:
@@ -700,7 +828,7 @@ HOW_KINDS = MappingProxyType({
     "activate": ("click", "do_action", "pointer_click", "touch_tap"),
     "enter_text": ("fill", "set_text", "type_text"),
     "choose": ("select_option", "click", "pointer_click", "touch_tap"),
-    "toggle": ("check", "uncheck", "click", "pointer_click", "touch_tap"),
+    "toggle": ("check", "uncheck", "click", "pointer_click", "touch_tap", "write_file"),     # O-9: a mode (cli)
     "press_key": ("press", "key_press"),
     "go_to": ("navigate",),
     "read": ("read", "read_file", "list_dir", "http_get", "mcp_list", "locate", "focus", "scroll", "pointer_move",
@@ -795,6 +923,9 @@ def _writes(exe: str, args: list) -> str | None:
             return "irreversible"
         return "persistent" if any(a in ("-delete", "-fls") or a.startswith("-fprint") for a in args) else None
     if exe == "sort":
+        # Day 1 (ACT-02): --compress-program (or an abbreviation down to --com) runs any program, as find -exec does
+        if any(len(n := a.split("=", 1)[0]) > 4 and "--compress-program".startswith(n) for a in args):
+            return "irreversible"
         return "persistent" if _short(args, "o") or any(a.startswith("--output") for a in args) else None
     if exe == "sed":
         if _short(args, "if") or any(a.startswith(("--in-place", "--file")) for a in args):
@@ -824,8 +955,8 @@ def _writes(exe: str, args: list) -> str | None:
 def _run_risk(argv) -> str:
     argv = _argv(argv)
     family = family_of(argv[0]) if argv else None
-    if family is None:
-        return "irreversible"
+    if family is None:                                  # O-9: a folder's own script runs as a python3 script does
+        return "persistent" if argv and argv[0] in SCRIPT_SHELLS else "irreversible"
     if family in ("inspect", "text"):
         return _writes(argv[0], argv[1:]) or "observe"
     return "persistent"
@@ -1119,6 +1250,8 @@ def decide(db, task: TaskContext, op, env, now: float, *,
             # its own disk (mesh/embody.py)
             roots = protected(db)
             grants = [g for g in grants if not touches_protected(g, op, roots)]
+        if any(k == "url" and console_address(db, v) for k, v in targets_of(op) or ()):
+            return refuse("out_of_scope")              # Day 1 package 5: the console, whatever a grant allows
         if not grants:
             return refuse("out_of_scope")
         intention, verb = getattr(op, "intention", None), getattr(op, "verb", None)
@@ -1140,10 +1273,13 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         grants = [g for g in grants if RANK[risks[g.id]] <= RANK[vocab.VERB_RISK_CEILING[verb]]]
         if not grants:
             return refuse("risk_above_verb", unstated)
-        grants = [g for g in grants if RANK[risks[g.id]] <= RANK[ceiling]]
+        # decision O-9: the plain removal of the one record the request names whole, where the grant allows changes
+        final = RANK[ceiling] >= RANK["persistent"] and removal_fits(getattr(task, "removal", None), op)
+        grants = [g for g in grants if RANK[risks[g.id]] <= (RANK["irreversible"] if final else RANK[ceiling])]
         if not grants:
             return refuse("risk_above_objective", unstated)
-        grants = [g for g in grants if RANK[risks[g.id]] <= RANK[g.risk_max]]
+        grants = [g for g in grants if RANK[risks[g.id]] <= (RANK["irreversible"] if final and RANK[g.risk_max]
+                                                             >= RANK["persistent"] else RANK[g.risk_max])]
         if not grants:
             return refuse("risk_above_grant", unstated)
         if getattr(op, "needs_network", True) is not False and _needs_sandbox(op, kind):
@@ -1198,7 +1334,7 @@ def decide(db, task: TaskContext, op, env, now: float, *,
         return Decision(True, None, chosen.id, risk)
 
 
-__all__ = ["RANK", "FORBIDDEN_ROOTS", "TARGET_KINDS", "SCOPE_OPERATIONS", "SCOPE_TARGETS", "HOW_KINDS",
+__all__ = ["removal_fits", "RANK", "FORBIDDEN_ROOTS", "TARGET_KINDS", "SCOPE_OPERATIONS", "SCOPE_TARGETS", "HOW_KINDS",
            "OperationLike", "EnvironmentLike", "Grant", "TaskContext", "Decision", "load", "any_grant",
            "normalize_path", "normalize_domain", "path_within", "domain_matches", "command_matches", "family_of",
            "targets_of", "argv_of", "matches", "permanence_allowed", "rank", "classify", "secrets_named", "key_chord",

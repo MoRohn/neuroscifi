@@ -1,7 +1,7 @@
 // Research node identity (ADR-042 draft; webcortex/signing.py is the Spark's side of every form below).
 // This device's own signing key: WebCrypto Ed25519 where the browser has it, else ECDSA P-256 (detected at run time
 // and recorded). The private key is generated NON-EXTRACTABLE and kept in IndexedDB, so it survives a reload without
-// its material ever being readable by script; the pairing credential itself stays in tab memory (POC-07).
+// its material ever being readable by script; the pairing credential is kept sealed by pair-keep.mjs (O-3).
 // The Spark signs every research reply with its Ed25519 key, pinned at pairing; verifySpark checks a reply before
 // Pocket shows anything as "from your Spark" (WebCrypto Ed25519, or the small verifier below where it is missing).
 export const ED25519="Ed25519", P256="ECDSA-P256";

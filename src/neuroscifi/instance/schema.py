@@ -1877,8 +1877,10 @@ NERVOUS_SCOPE_KINDS = {"web": ("domain",), "terminal": ("command_family",), "fil
                        "mobile": ("android_package",)}                                          # vocab.SCOPE_KINDS
 NERVOUS_RISK_CLASSES = ("observe", "reversible", "persistent", "outward", "irreversible")      # vocab.RISK_CLASSES
 NERVOUS_GRANT_ORIGINS = ("console", "cli", "voice", "pocket", "pocket-voice", "owner")         # vocab.GRANT_ORIGINS
-NERVOUS_GRANT_WRITERS = ("owner_cli", "owner_setup")                                          # vocab.GRANT_WRITERS
-NERVOUS_GRANT_REVOKERS = ("owner_cli", "kill_switch")                                         # vocab.GRANT_REVOKERS
+NERVOUS_GRANT_WRITERS = ("owner_cli", "owner_setup", "owner_console")                         # vocab.GRANT_WRITERS
+NERVOUS_GRANT_REVOKERS = ("owner_cli", "kill_switch", "owner_console")                        # vocab.GRANT_REVOKERS
+# The words version 29 created the table with (its migration text stays as it ran); version 41 adds "owner_console"
+_W1_GRANT_WRITERS, _W1_GRANT_REVOKERS = ("owner_cli", "owner_setup"), ("owner_cli", "kill_switch")
 # vocab.GRANT_BUDGET_KEYS, each with its largest value (SPEC 4.2)
 NERVOUS_GRANT_BUDGET = {"tasks_per_day": 1000, "operations_per_day": 100000, "outward_per_day": 1000}
 NERVOUS_REF_OWNERS = ("episode", "skill", "policy", "request")                                # vocab.REF_OWNERS
@@ -1946,10 +1948,10 @@ _MIGRATION_NERVOUS_W1 = """
       budget TEXT NOT NULL CHECK(""" + _njson("budget", 512, "object") + """),
       detail TEXT CHECK(detail IS NULL OR (""" + _njson("detail", _NERVOUS_DETAIL_MAX, "object") + """)),
       created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
-      created_by TEXT NOT NULL CHECK(""" + _lcheck_words("created_by", NERVOUS_GRANT_WRITERS) + """),
+      created_by TEXT NOT NULL CHECK(""" + _lcheck_words("created_by", _W1_GRANT_WRITERS) + """),
       expires_at REAL CHECK(expires_at IS NULL OR (""" + _instant("expires_at") + """ AND expires_at > created_at)),
       revoked_at REAL CHECK(revoked_at IS NULL OR (""" + _instant("revoked_at") + """ AND revoked_at >= created_at)),
-      revoked_by TEXT CHECK(""" + _lcheck_words("revoked_by", NERVOUS_GRANT_REVOKERS, null=True) + """),
+      revoked_by TEXT CHECK(""" + _lcheck_words("revoked_by", _W1_GRANT_REVOKERS, null=True) + """),
       note TEXT CHECK(note IS NULL OR (""" + _txt("note") + """ AND length(note) <= 200)),
       CHECK((revoked_at IS NULL) = (revoked_by IS NULL)),
       CHECK(network = 0 OR environment IN ('terminal','service')),
@@ -3207,6 +3209,59 @@ _MIGRATION_39 = f"""
             DELETE FROM dialogue_turns WHERE voice_session = OLD.id; END
     """
 
+# ---- version 40 (Day 1 package 2: what the person told about themselves and the people in their life) -------------
+# dialogue/facts.py writes this table and nothing else does. One row per thing a person stated in their own words in a
+# conversation (never Neuro's reply, a web page, a file or a tool's output): whom it is about ("me", "my sister"), what
+# about them (a fixed-shape key such as "allergy" or "favourite colour"), the value, whether they said it with a doubt,
+# their own sentence and the exchange it came from. A correction replaces the current value (state 'replaced', kept as
+# history); a forget deletes the row (its id goes to dialogue_forgotten), and the row goes with its exchange whatever
+# removes that (a forget, the expiry, a voice session's or a family's removal: ON DELETE CASCADE, and facts.replay in a
+# restored or rewritten copy, whose connection does not enforce foreign keys).
+FACTS_VERSION = 40
+_MIGRATION_40 = f"""
+    CREATE TABLE IF NOT EXISTS dialogue_facts(
+      id TEXT PRIMARY KEY CHECK({_id4("id", "df_")}),
+      person TEXT NOT NULL CHECK({_DPERSON}),
+      about TEXT NOT NULL CHECK({_txt("about")} AND length(about) BETWEEN 1 AND 80),
+      key TEXT NOT NULL CHECK({_txt("key")} AND length(key) BETWEEN 1 AND 60),
+      value TEXT NOT NULL CHECK({_txt("value")} AND length(value) BETWEEN 1 AND 200),
+      doubt INTEGER NOT NULL DEFAULT 0 CHECK(doubt IN (0, 1)),
+      said TEXT NOT NULL CHECK({_txt("said")} AND length(said) BETWEEN 1 AND 300),
+      turn_id TEXT NOT NULL REFERENCES dialogue_turns(id) ON DELETE CASCADE,
+      state TEXT NOT NULL DEFAULT 'current' CHECK(state IN ('current', 'replaced')),
+      replaced_at REAL CHECK({_instant("replaced_at", null=True)}),
+      at REAL NOT NULL CHECK({_instant("at")}),
+      CHECK((state = 'replaced') = (replaced_at IS NOT NULL)));
+    CREATE INDEX IF NOT EXISTS dialogue_facts_person ON dialogue_facts(person, state, about, key);
+    CREATE INDEX IF NOT EXISTS dialogue_facts_turn ON dialogue_facts(turn_id);
+    """
+DIALOGUE_TABLES += ("dialogue_facts",)
+
+def _migration_41() -> str:
+    """Day 1 package 5 (owner's execution prompt, item 6; the lead's decision): nervous_grants is rebuilt with
+    "owner_console" among the words of `created_by` and `revoked_by`; nothing else of the table changes. Every row is
+    copied as it is, in id order, and the index and the table's triggers are made again from version 29's own text. It
+    runs inside migrate()'s one transaction: a kill at any point leaves version 40 as it was, and a second run starts
+    again from there."""
+    start = _MIGRATION_NERVOUS_W1.index("    CREATE TABLE IF NOT EXISTS nervous_grants(")
+    end = _MIGRATION_NERVOUS_W1.index("    -- Daily accounting per grant")
+    table = _MIGRATION_NERVOUS_W1[start:end]
+    for column, old, new, null in (("created_by", _W1_GRANT_WRITERS, NERVOUS_GRANT_WRITERS, False),
+                                   ("revoked_by", _W1_GRANT_REVOKERS, NERVOUS_GRANT_REVOKERS, True)):
+        was, now = _lcheck_words(column, old, null=null), _lcheck_words(column, new, null=null)
+        if table.count(was) != 1:
+            raise AssertionError(f"version 29's check of {column} is not where version 41 expects it")
+        table = table.replace(was, now)
+    names = ", ".join(_NGRANT_COLUMNS + ("revoked_at", "revoked_by"))
+    return ("DROP TABLE IF EXISTS temp.nervous_grants_41;\n"
+            f"CREATE TEMP TABLE nervous_grants_41 AS SELECT {names} FROM main.nervous_grants;\n"
+            "DROP TABLE main.nervous_grants;\n" + table
+            + f"INSERT INTO main.nervous_grants({names}) SELECT {names} FROM temp.nervous_grants_41 ORDER BY id;\n"
+            "DROP TABLE temp.nervous_grants_41;\n")
+
+
+_MIGRATION_41 = _migration_41()
+
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
     """
@@ -4287,6 +4342,10 @@ MIGRATIONS = [
     _MIGRATION_38,
     # ---- version 39 (RELATIONAL: conversation, and what was learned about talking with each person) ------------------
     _MIGRATION_39,
+    # ---- version 40 (Day 1 package 2: what the person told about themselves) ---------------------------------------
+    _MIGRATION_40,
+    # ---- version 41 (Day 1 package 5: a grant made or removed on the console's Allowed places page) ----------------
+    _MIGRATION_41,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

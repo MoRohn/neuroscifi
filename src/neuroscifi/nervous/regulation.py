@@ -483,6 +483,17 @@ def _consider(db, rule: Rule, cfg, since: float, now: float):
     before = getattr(cfg, rule.field)
     before = dict(before) if rule.field == "replay_weights" else before
     signal = {"count": count} | {k: v for k, v in figures.items() if isinstance(v, (int, float))}
+    # Day 1 package 8: the gate. A move goes at most to LIMITS["drift"] of the range from the anchor (the last value
+    # inside it); at the limit it stops there. It is then made and judged after its window, as always. Never asked.
+    from ..instance import learning_gate as gate
+    gate.ensure(db, now)                   # the anchors are recorded before the first change is weighed
+    after = gate.limit_of(db, rule.field, before, after)
+    if after == before:
+        return "at_limit"
+    decision = gate.tier(db, gate.tuning_change(db, rule.field, before, after, owner_floor=figures.get("owner_value"),
+                                                episodes=count), now=now)
+    if decision.tier != "automatic":
+        return "at_limit" if decision.reason == "at_limit" else "not_learnable"
     with record.transaction(db):
         policy_id = record.add_policy(db, field=rule.field, before=before, after=after, signal=signal,
                                       guard=rule.guard, measured_before=before_guard, window_days=WINDOW_DAYS,
@@ -490,6 +501,30 @@ def _consider(db, rule: Rule, cfg, since: float, now: float):
         config.write_regulated(db, rule.field, after, now, policy_id=policy_id)
     return {"policy": policy_id, "field": rule.field, "before": before, "after": after, "guard": rule.guard,
             "measured_before": before_guard, "signal": signal}
+
+
+# ---- Day 1 package 8: the person's undo --------------------------------------------------------------------------
+
+def revert(db, policy_id: str, now: float) -> str:
+    """The person's undo of one regulation change: in force, it is reverted at once (no measurement after); kept, the
+    field's value before it is put back when the field still holds the change. Returns "reverted", "restored",
+    "superseded" or "unchanged". Inside the caller's transaction, or one of its own."""
+    row = next((r for r in record.policies(db, limit=100_000) if r["id"] == policy_id and r["by"] == "regulation"), None)
+    if row is None:
+        from ..instance.errors import NotFound
+        raise NotFound("no change of its own with that id")
+    with record.transaction(db):
+        if row["state"] == "in_force":
+            return _restore(db, row, now, None)
+        loaded = config.load(db)
+        if loaded.problem is not None or row["field"] in loaded.config.pinned:
+            return "unchanged"
+        current = getattr(loaded.config, row["field"])
+        current = dict(current) if row["field"] == "replay_weights" else current
+        if row["state"] != "kept" or current != row["after"]:
+            return "unchanged"
+        config.write_regulated(db, row["field"], row["before"], now, policy_id=row["id"])
+        return "restored"
 
 
 def last_change(db) -> dict | None:
@@ -508,6 +543,6 @@ def last_change(db) -> dict | None:
             "measured_after": row["measured_after"], "signal": row["signal"]}
 
 
-__all__ = ["COOL_DAYS", "DAMPING", "GUARD_MIN", "GUARDS", "HARD_BOUNDS", "MIN_EPISODES", "RULES", "TOLERANCE",
+__all__ = ["COOL_DAYS", "DAMPING", "revert", "GUARD_MIN", "GUARDS", "HARD_BOUNDS", "MIN_EPISODES", "RULES", "TOLERANCE",
            "WINDOW_DAYS", "WORDS", "bounds", "last_change", "measure", "owner_floor", "revert_all", "sentinel",
            "settle_due", "step", "worsened"]

@@ -93,7 +93,7 @@ def test_the_stylesheet_is_scoped_to_its_own_classes():
     selectors = [s for s in selectors if s and not re.fullmatch(r"(from|to|\d+%)", s)]
     assert selectors
     assert all(".ws-" in s for s in selectors), [s for s in selectors if ".ws-" not in s]
-    assert "prefers-reduced-motion: reduce" in css and "forced-colors: active" in css
+    assert ':root[data-motion="reduce"] .ws-' in css and "forced-colors: active" in css
     for physical in ("margin-left", "margin-right", "padding-left", "padding-right", "border-left", "border-right",
                      "text-align: left", "text-align: right", " left:", " right:"):
         assert physical not in css, physical

@@ -29,6 +29,9 @@
                       delete for good the entries older than DAYS days, after you confirm at the terminal (or --yes):
                       the only place the product deletes the trash for good, an owner command never reachable from a
                       task, the model, a skill or the mesh. All three are levels/cli.py's trash functions (lane N21)
+  put-back KEPT       the earlier content of a file a task wrote over (KEPT: the name its "How to undo it" gives) back
+                      in its folder, which must be a folder you allowed on your machine; what is there now goes to the
+                      trash first, so nothing is lost (Day 1 package 4; levels/cli.py put_back)
 
 The subcommands of later waves live in their own modules, CLI_MODULES (`nervous/cli_skills.py`: `skills`;
 `nervous/mesh/cli.py`: `devices`, `mesh`, `embody`; `nervous/cli_foresight.py`: `foresight`, PREDICTIVE). Each is
@@ -183,6 +186,7 @@ def line(grant, used=None) -> str:
                              ("loopback", (grant.detail or {}).get("loopback") == 1),
                              ("your word that it sends nothing anywhere", authority.local_only(grant)),
                              ("removals for good, not to the trash", (grant.detail or {}).get("trash") == 0),
+                             ("runs a script or command your request names", (grant.detail or {}).get("run") == 1),
                              (f"the Cua computer at {(grant.detail or {}).get('cua')}"
                               + (f" (its key: the secret {grant.detail['cua_secret']})"
                                  if (grant.detail or {}).get("cua_secret") else ""),
@@ -236,6 +240,8 @@ def _cmd_grant(db, args, now):
     for name in ("cua", "cua_secret"):
         if getattr(args, name, None) is not None:
             spec[name] = getattr(args, name)
+    if getattr(args, "run", False):
+        spec["run"] = 1
     if getattr(args, "delete_for_good", False):
         if args.up_to != "irreversible":
             raise Refused("--delete-for-good needs a grant up to irreversible changes")
@@ -593,6 +599,125 @@ def _cmd_trash(db, args, now):
         raise Refused(f"the trash could not be read or changed: {error.strerror or type(error).__name__}") from None
 
 
+PUT_BACK = "Put back: the earlier content of PATH in FOLDER."
+PUT_BACK_TRASH = "What was there is in the trash: TRASHED (`nsf nervous trash restore ENTRY` brings it back)."
+
+
+def _cmd_put_back(db, args, now):
+    """Day 1 package 4 (review item 5): the earlier content a task kept when it wrote over a file (its undo note's
+    capture), put back in its folder, which must be a folder you allowed on your machine; what is there now goes to the
+    trash first (levels/cli.py put_back)."""
+    import base64
+    from . import environments, sidecar
+    from .levels import cli as cli_level
+    path = store.database_path(db)
+    try:
+        held = sidecar.read(environments.nervous_dir(path), args.capture) if path else None
+    except ValueError:
+        raise Refused(f"{args.capture} is not the name of an earlier content (see the task's “How to undo it”)") \
+            from None
+    try:
+        body = json.loads(held["body"]) if held and held.get("kind") == "overwritten" else None
+        folder, rel, data = body["root"], body["path"], base64.b64decode(body["base64"], validate=True)
+    except (TypeError, KeyError, ValueError):
+        body = None
+    if body is None or not isinstance(folder, str) or not isinstance(rel, str):
+        raise Refused(f"the earlier content {args.capture} is not kept (any more), or was kept before it said "
+                      "where to go")
+    folder = _trash_folders(db, folder)[0][0]          # only a folder you allowed on your machine
+    try:
+        moved = cli_level.put_back(folder, rel, data, now)
+    except cli_level.Refused as refused:
+        raise Refused(str(refused)) from None
+    except OSError as error:
+        raise Refused(f"the file could not be put back: {error.strerror or type(error).__name__}") from None
+    lines = [PUT_BACK.replace("PATH", rel).replace("FOLDER", folder)]
+    if moved:
+        lines.append(PUT_BACK_TRASH.replace("TRASHED", moved).replace("ENTRY", moved.split("/")[1]))
+    return {"folder": folder, "path": rel, "trashed": moved}, lines
+
+
+# ---- the Trash page of the console (Day 1 package 6, docs/release/day1-2026-12-16/MANAGE_PAGES.md) -------------------
+# The page names an entry or an earlier content by its name only, never a path. Only folders allowed now are read or
+# changed; at the moment of a restore the folder is checked again (still allowed, the original name free, every step of
+# the way inside it: levels/cli.py). Emptying the trash for good stays `nsf nervous trash empty` (ADR-144).
+
+def _allowed_now(db) -> list:
+    """The folders of the files grants in force on your machine [(folder, grant ids)]."""
+    folders: dict = {}
+    for g in authority.load(db) if record.present(db, "nervous_grants") else []:
+        if g.environment == "files" and g.scope_kind == "path_prefix" and g.device == "home":
+            folders.setdefault(os.path.realpath(g.scope_value), []).append(g.id)
+    return sorted(folders.items())
+
+
+def page_trash(db) -> dict:
+    """{"folders": [{"folder", "entries": [{"entry", "path", "kind", "at", "task", "problem"}]}], "put_back": [{"capture",
+    "path", "folder", "task"}]}: what the page lists."""
+    from .levels import cli as cli_level
+    records, out = _trash_records(db), []
+    for folder, _ in _allowed_now(db):
+        try:
+            items = cli_level.trash_entries(folder, records)
+        except OSError:
+            items = []
+        out.append({"folder": folder, "entries": [{k: i[k] for k in ("entry", "path", "kind", "at", "task", "problem")} for i in items]})
+    backs = []
+    if _acting_tasks_exist(db):
+        for task_id, capture, rel in db.execute(
+                "WITH t AS MATERIALIZED (SELECT id, result FROM web_tasks WHERE mode='act' AND result IS NOT NULL AND json_valid(result) "
+                "AND json_type(result, '$.action.undo') = 'array') SELECT t.id, json_extract(u.value, '$.undo_capture'), "
+                "json_extract(u.value, '$.path') FROM t, json_each(t.result, '$.action.undo') u WHERE u.type = 'object' AND "
+                "json_extract(u.value, '$.undo') = 'write_file' AND json_type(u.value, '$.undo_capture') = 'text' ORDER BY t.id DESC LIMIT 50"):
+            backs.append({"capture": capture, "path": rel, "task": task_id})
+    return {"folders": out, "put_back": backs}
+
+
+def page_restore(db, entry, now) -> dict:
+    """Restore one trash entry, by its name, into the folder allowed now that holds it; Refused in plain words else."""
+    from .levels import cli as cli_level
+    if not isinstance(entry, str) or not cli_level.TRASH_ENTRY.fullmatch(entry):
+        raise Refused("that is not the name of something in the trash")
+    held = []
+    for folder, _ in _allowed_now(db):
+        try:
+            if any(i["entry"] == entry for i in cli_level.trash_entries(folder)):
+                held.append(folder)
+        except OSError:
+            continue
+    if not held:
+        raise Refused("it is not in the trash of a folder you allow now, so nothing was changed. If you took the folder "
+                      "back, allow it again under Allowed places first")
+    if len(held) > 1:
+        raise Refused("it is in the trash of more than one folder; restore it with `nsf nervous trash restore` and --place")
+    out, _ = _cmd_trash(db, argparse_like(trash_action="restore", place=held[0], entry=entry), now)
+    return out
+
+
+def page_put_back(db, capture, now) -> dict:
+    """Put back the earlier content a task kept when it wrote over a file, into its folder, which must be allowed now;
+    what is there now goes to the trash first (`nsf nervous put-back`)."""
+    if not isinstance(capture, str) or not capture or len(capture) > 200 or "/" in capture:
+        raise Refused("that is not the name of an earlier content")
+    from . import environments, sidecar
+    path = store.database_path(db)
+    try:
+        held = sidecar.read(environments.nervous_dir(path), capture) if path else None
+        body = json.loads(held["body"]) if held and held.get("kind") == "overwritten" else None
+    except (ValueError, TypeError, KeyError):
+        body = None
+    allowed = {f for f, _ in _allowed_now(db)}
+    if not isinstance(body, dict) or not isinstance(body.get("root"), str) or os.path.realpath(body["root"]) not in allowed:
+        raise Refused("its folder is not allowed now, or the earlier content is not kept any more, so nothing was changed")
+    out, _ = _cmd_put_back(db, argparse_like(capture=capture), now)
+    return out
+
+
+def argparse_like(**kw):
+    import types
+    return types.SimpleNamespace(**kw)
+
+
 def _later_modules() -> list:
     """The modules of CLI_MODULES, in that order, each imported by a literal statement (module doc)."""
     from . import cli_skills
@@ -671,6 +796,9 @@ def register(sub):
         if kind in ("web", "http"):
             q.add_argument("--loopback", action="store_true", help="a service on this machine (127.0.0.1)")
         if kind == "files":
+            q.add_argument("--run", action="store_true",
+                           help="a script or command your request names may run there, in the sandbox "
+                                "(needs --up-to persistent)")
             q.add_argument("--delete-for-good", action="store_true",
                            help="removals here are for good, not to the trash (needs --up-to irreversible)")
         if kind == "terminal":
@@ -725,6 +853,9 @@ def register(sub):
     q.add_argument("place", nargs="?", default=None, metavar="PLACE", help="a grant id or the folder (default: all)")
     q.add_argument("--older-than", type=int, required=True, metavar="DAYS", help="only entries older than this")
     q.add_argument("--yes", action="store_true", help="do not ask: delete them")
+    q = command(nsub, "put-back", "put back the earlier content of a file a task wrote over (what is there now goes "
+                "to the trash)", _cmd_put_back)
+    q.add_argument("capture", metavar="KEPT", help="the name the task's “How to undo it” gives")
     for module in _later_modules():
         module.register(nsub, command)
 

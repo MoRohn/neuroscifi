@@ -53,7 +53,7 @@ The report (what the console, Pocket and voice read):
     Your Neuro agent did what was asked and checked the result another way: Rename notes.txt to ideas.txt in my workspace.
     What the final check read: the file ideas.txt exists when read back after the action; the file notes.txt is gone when read back after the action.
     What was done: moved notes.txt to ideas.txt.
-    Nothing else in the place changed: it was listed before and after and compared.
+    Nothing else in the place changed beyond what was done: it was listed before and after and compared.
     How to undo it: move ideas.txt back to notes.txt.
 
     action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "file_exists", "subject": "ideas.txt", "value": null}, {"evidence": "read_back", "p": "file_absent", "subject": "notes.txt", "value": null}], "episode": "ne_e9f32682dd8577ff424bda7c0b9c6094", "independent": true, "levels": ["cli"], "operations": ["moved notes.txt to ideas.txt"], "outcome": "verified", "place_compared": true, "reason": null, "reflex": false, "skill": null, "steps": 1, "undo": [{"from": "ideas.txt", "to": "notes.txt", "undo": "move_path"}]}
@@ -396,7 +396,7 @@ The report:
     Your Neuro agent did what was asked and checked the result another way: Write hello from home into out.txt in the work folder on the laptop.
     What the final check read: the file out.txt exists when read back after the action.
     What was done: wrote out.txt.
-    Nothing else in the place changed: it was listed before and after and compared.
+    Nothing else in the place changed beyond what was done: it was listed before and after and compared.
     How to undo it: remove out.txt, which was made new.
 
     action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "file_exists", "subject": "out.txt", "value": null}], "episode": "ne_f72ed701a8bf28eb2bd012bec4de3b4d", "independent": true, "levels": ["cli"], "operations": ["wrote out.txt"], "outcome": "verified", "place_compared": true, "reason": null, "reflex": false, "skill": null, "steps": 1, "undo": [{"path": "out.txt", "undo": "remove_path"}]}
@@ -499,7 +499,7 @@ The report:
     Your Neuro agent did what was asked and checked the result another way: Count the lines that contain fig in words.txt and write the number into n.txt.
     What the final check read: the file n.txt holds the number of lines with “fig” that code counted when read back after the action.
     What was done: wrote n.txt.
-    Nothing else in the place changed: it was listed before and after and compared.
+    Nothing else in the place changed beyond what was done: it was listed before and after and compared.
     How to undo it: remove n.txt, which was made new.
 
     action: {"channel": "independent", "checked": [{"evidence": "read_back", "p": "counted", "subject": "n.txt", "value": "fig"}], "episode": "ne_8518e180fdd2c60f115e820d44f001d5", "independent": true, "levels": ["cli"], "operations": ["wrote n.txt"], "outcome": "verified", "place_compared": true, "reason": null, "reflex": true, "skill": "nk_32706f35ee1f7a010d27e482f1009863", "steps": 2, "undo": [{"path": "n.txt", "undo": "remove_path"}]}

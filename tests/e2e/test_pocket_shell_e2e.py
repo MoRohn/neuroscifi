@@ -12,7 +12,7 @@ import pytest
 from playwright.sync_api import expect
 
 import nav
-from conftest import SHOTS, pair
+from conftest import SHOTS, clear_kept_pairing, pair
 from neuroscifi.instance import store
 from neuroscifi.webcortex import state
 from test_pocket_research_e2e import QUESTION, Spark, ask, unlock
@@ -174,6 +174,7 @@ def test_a_research_request_kept_before_pairing_is_dropped_on_any_other_page(spa
     nav.go(first, "research")
     first.get_by_role("button", name="Save for offline").click()
     expect(first.locator("#researchsaved li")).to_have_count(1)
+    clear_kept_pairing(first)                          # the browser cleared the pairing it kept (Day 1 O-3)
     page = first.context.new_page()                    # another tab of the same browser: the vault, not the pairing
     first.close()
     problems = []
@@ -233,7 +234,8 @@ def test_a_paired_spark_without_research_refuses_its_address_in_its_own_words(br
     expect(page.locator("#researchnote")).to_be_visible()
     expect(page.locator("#researchform")).to_be_hidden()
     nav.go(page, "spark")
-    page.locator("#unpair").click()
+    with page.expect_navigation():                  # Forget reloads the page: pair again only after it has
+        page.locator("#unpair").click()
     expect(page.locator("#linkstate")).to_have_text("Phone only")
     bridge.invite("test-only")
     pair(page)
@@ -994,3 +996,77 @@ def test_the_page_is_centred_on_the_screen(spark, new_page, size, direction):
             assert all(abs(v - parts["content"]) <= 1 for v in parts.values()), (dest, m)
             continue
         assert all(abs(v - m["middle"]) <= 1 for v in parts.values()), (dest, direction, m)
+
+
+def test_keep_this_phone_paired_says_who_can_read_it_and_takes_an_optional_code(bridge, new_page):
+    """Day 1 O-8: after pairing Pocket says what whoever holds the unlocked phone can read and do, then asks Keep this
+    phone paired? Only for now keeps nothing past the tab. A code seals the kept pairing: asked when the page opens,
+    a wrong code is refused, the right one opens it, and Forget this pairing means pairing again."""
+    page = new_page()
+    page.goto(bridge.url)
+    pair(page)
+    expect(page.locator("#keepsays")).to_contain_text("whoever holds it unlocked can read what you told your Neuro agent")
+    expect(page.locator("#keepsays")).to_contain_text("Everyone who uses this browser could then read")
+    page.get_by_role("button", name="Only for now").click()
+    expect(page.locator("#keepask")).to_be_hidden()
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
+    page.reload()
+    expect(page.locator("#linkstate")).to_have_text("Phone only")                     # this tab only
+    bridge.invite("again")
+    pair(page, "again")
+    page.locator("#keepcode").fill("4711")
+    page.get_by_role("button", name="Keep this phone paired", exact=True).click()
+    expect(page.locator("#pairhelp")).to_contain_text("behind your code")
+    token = page.evaluate("window.pocketToken()")
+    page.reload()
+    nav.go(page, "spark")
+    expect(page.locator("#codeask")).to_be_visible()
+    assert page.evaluate("window.pocketToken()") == ""                               # nothing usable before the code
+    page.locator("#codeentry").fill("0000")
+    page.get_by_role("button", name="Open", exact=True).click()
+    expect(page.locator("#codemsg")).to_have_text("That code does not open this pairing.")
+    page.locator("#codeentry").fill("4711")
+    page.get_by_role("button", name="Open", exact=True).click()
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
+    assert page.evaluate("window.pocketToken()") == token
+    page.reload()
+    nav.go(page, "spark")
+    page.get_by_role("button", name="Forget this pairing", exact=True).click()       # a forgotten code
+    expect(page.locator("#pairhelp")).to_contain_text("Pair again with a new code")
+    expect(page.locator("#code")).to_be_visible()
+    page.reload()
+    expect(page.locator("#linkstate")).to_have_text("Phone only")
+    assert page.problems == [], page.problems
+
+def test_a_phone_stays_paired_until_your_machine_unpairs_it(bridge, new_page):
+    """Day 1 O-3 (DAY1-M01): a reload and a closed tab keep the pairing, sealed on the phone; Unpair on the machine
+    takes effect at the phone's next request, and the phone then drops its sealed copy."""
+    page = new_page()
+    page.goto(bridge.url)
+    pair(page)
+    expect(page.locator("#keepq")).to_have_text("Keep this phone paired?")           # O-8: asked, nothing kept yet
+    page.get_by_role("button", name="Keep this phone paired", exact=True).click()
+    expect(page.locator("#pairhelp")).to_contain_text("This phone stays paired.")
+    token = page.evaluate("window.pocketToken()")
+    page.reload()
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
+    again = page.context.new_page()                     # a closed tab, opened again
+    errors = []
+    again.on("pageerror", lambda e: errors.append(str(e)))
+    page.close()
+    again.goto(bridge.url)
+    expect(again.locator("#linkstate")).to_have_text("Paired with your machine")
+    assert again.evaluate("window.pocketToken()") == token
+    sealed = again.evaluate("""() => new Promise(done => { const o = indexedDB.open("nsf-pair", 1);
+        o.onsuccess = () => { const r = o.result.transaction("keep").objectStore("keep").get("pairing");
+                              r.onsuccess = () => { done(JSON.stringify(r.result ? {...r.result, data: [...new Uint8Array(r.result.data)]} : null)); o.result.close(); }; }; })""")
+    assert sealed != "null" and token not in sealed                     # kept, and not as plain text
+    (label,) = [row[0] for row in bridge.server.store.pairings()]
+    assert bridge.server.store.erase(label) == 1                         # Unpair, as the console's does
+    nav.go(again, "spark")
+    again.locator("#refresh").click()
+    expect(again.locator("#linkstate")).to_have_text("Not paired · pair again")
+    again.reload()
+    expect(again.locator("#linkstate")).to_have_text("Phone only")
+    assert again.evaluate("window.pocketToken()") == ""
+    assert errors == [], errors

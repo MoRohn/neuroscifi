@@ -897,6 +897,21 @@ def history_topic(question: str) -> str | None:
     return topic or None
 
 
+# what asks for the search rather than what is asked: "Look up", "Can you tell me", "please" (Day 1 package 6)
+_ASKING = re.compile(r"^(?:(?:please|hey|ok(?:ay)?|so)\b[\s,]*)*(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+                     r"(?:(?:look\s+up|search(?:\s+(?:for|the\s+web\s+for))?|find(?:\s+out)?|tell\s+me|check|google)"
+                     r"\b[\s,:]*)?(?:(?:whether|if)\s+)?", re.I)
+QUESTION_WORDS = 16       # words of the question's own wording sent as a query
+
+
+def own_words(clause: str) -> str:
+    """The question in its own words for a search (UAT-09): the asking phrase ("Look up", "Can you tell me") and the
+    end mark removed, everything else kept, so "how long", "what age" and "how many" stay in the query."""
+    text = _ASKING.sub("", " ".join(str(clause or "").split()), count=1)
+    text = re.sub(r"[\s,]*\bplease\b[\s?.!]*$", "", text, flags=re.I).strip(" ?.!")
+    return " ".join(text.split()[:QUESTION_WORDS])
+
+
 def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> QueryPlan:
     question = " ".join(str(question or "").split())
     mode = assessment.get("mode", "quick_lookup")
@@ -996,6 +1011,11 @@ def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> Quer
                 notes.append(f"sub-question {i + 1} has no searchable topic (instruction only): {_cap(clause, 80)}")
             continue
         topics.append(kw)
+        if since is None and general == "web" and not subquestions and not comparison and not claim:
+            # UAT-09: the question's own words first, the keyword form as its one rephrasing
+            own = own_words(clause)
+            if own.lower() != kw.lower() and len(own.split()) > len(kw.split()):
+                add(1, own, general, f"{label}: its own words")
         add(1, kw, general, label)
         if "academic" in kinds:
             add(1, keywords(kw, limit=5), "academic", f"{label}: scholarly")

@@ -13,7 +13,7 @@ import { MotionEngine, RIG, RIG_TRAVEL, RIG_EYE_TRAVEL } from '../../src/neurosc
 import { readingOf, eventsBetween } from '../../src/neuroscifi/presence/web/events.mjs';
 import { direct, initialDirection } from '../../src/neuroscifi/presence/web/director.mjs';
 import { Performer, eyeLimiter, eyeRoom } from '../../src/neuroscifi/presence/web/behavior.mjs';
-import { Announcer } from '../../src/neuroscifi/presence/web/a11y.mjs';
+import { Announcer, urgency } from '../../src/neuroscifi/presence/web/a11y.mjs';
 
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; if (process.env.NSF_VERBOSE) console.log(msg); };
@@ -262,6 +262,38 @@ for (const [name, steps] of [['run_to_finish', RUN]]) {
     ok(polite.textContent === 'Planning (step 1 of 4).', 'within 1.5 s of "Planning" the live region still says it (the V0 sample)');
     tick(121_500);
     ok(polite.textContent === 'Reading sources (step 2 of 4).', 'and says "Reading" at the end of the gap: a lag by design, not a stale reading');
+  } finally { Date.now = realNow; globalThis.setTimeout = realSet; }
+}
+
+// 10. DAY1-A03: with questions waiting, only a new question interrupts a screen reader; the research steps beside it
+// ("Also: …") are said politely, and a new question waiting for the gap keeps its interruption
+{
+  const realNow = Date.now, realSet = globalThis.setTimeout;
+  let now = 0;
+  const timers = [];
+  Date.now = () => now;
+  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, at: now + ms }); return timers.length; };
+  try {
+    const polite = { textContent: '' }, assertive = { textContent: '' }, an = new Announcer(polite, assertive);
+    const tick = (to) => { now = to; for (const t of timers.splice(0)) if (t.at <= now) t.fn(); else timers.push(t); };
+    const asking = (detail, also) => ({ priority: 'user_critical', concept: 'asking', label: null, detail, text: `Waiting for your answer. ${detail}. Also: ${also}.` });
+    let last = null, interrupted = 0, was = '';
+    const say = (intent, at) => { const u = urgency(intent, last); last = u.key; an.say(intent.text, { assertive: u.assertive }); tick(at); if (assertive.textContent !== was) { interrupted += assertive.textContent ? 1 : 0; was = assertive.textContent; } };
+    now = 200_000;
+    say(asking('2 open questions', 'searching for sources'), 200_000);
+    for (const [i, step] of ['reading sources', 'responding', 'checking'].entries()) say(asking('2 open questions', step), 202_000 + 2000 * i);
+    ok(interrupted === 1, `one research task with questions waiting: the assertive region changes once (${interrupted})`);
+    ok(polite.textContent.includes('Also: checking'), 'the steps are said politely');
+    say(asking('3 open questions', 'checking'), 210_000);
+    ok(interrupted === 2 && assertive.textContent.includes('3 open questions'), 'a new question interrupts');
+    const q = asking('4 open questions', 'checking');
+    last = urgency(asking('3 open questions', 'checking')).key;
+    an.say(q.text, { assertive: urgency(q, last).assertive }); last = urgency(q, last).key;
+    const after = asking('4 open questions', 'reading sources');
+    an.say(after.text, { assertive: urgency(after, last).assertive });
+    tick(212_000);
+    ok(assertive.textContent === after.text, 'a new question still waiting for the gap keeps its interruption when the words change again');
+    ok(!urgency({ priority: 'foreground', condition: ['error'] }).assertive, 'anything that is not a question is said politely');
   } finally { Date.now = realNow; globalThis.setTimeout = realSet; }
 }
 

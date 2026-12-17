@@ -142,7 +142,7 @@ def test_a_36_file_upgrades_with_every_row_intact_and_no_choice(tmp_path, monkey
     monkeypatch.setattr(checkpoints, "create", watched)
     db = store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 39   # (and 38, 39)
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 41   # (and 38 to 41)
         assert taken == [36]
         assert approvals.listing(db) and approvals.skipped(db, SOME) is None
         approvals.choose(db, SOME, True, "cli", T0 + 1)

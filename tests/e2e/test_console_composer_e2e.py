@@ -608,7 +608,8 @@ def test_each_change_is_announced_once(research, new_page):
     page.locator("#askObjective").type("and the")                           # typing says nothing
     page.wait_for_timeout(1600)
     log = said(page)
-    assert log and any("Research queued" in s for s in log) and log[-1] == "Completed", log
+    # DAY1-A04: the last thing said is the answer itself, never a "Completed" after it that would cut it short
+    assert log and any("Research queued" in s for s in log) and log[-1] and log[-1] != "Completed", log
     assert all(a != b for a, b in zip(log, log[1:])), log                    # never the same words twice in a row
     assert len([s for s in log if "Research queued" in s]) == 1, log
     assert len(log) == len(set(log)), log

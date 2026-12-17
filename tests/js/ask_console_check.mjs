@@ -38,6 +38,10 @@ eq(K.requestBody({ text: 'q', disclose: true, previous: 'p', route: 'research' }
   { objective: 'q', mode: 'auto', authorization: 'owner-approved-disclosure', previous: 'p', route: 'research' }, 'with everything');
 eq(K.requestBody({ text: 'q', disclose: 'yes', previous: '', route: 'elsewhere' }), { objective: 'q', mode: 'auto' }, 'only an explicit disclosure, a real previous question, the one route');
 ok(!/mode:\s*(?!AUTO)['"`]/.test(K.requestBody.toString()), 'no other kind is written');
+// Day 1 package 6 (item 5): the id by which the page reads the reply so far; only a well-formed one is sent
+eq(K.requestBody({ text: 'q', saying: 'sabc12345' }), { objective: 'q', mode: 'auto', saying: 'sabc12345' }, 'the reply-so-far id');
+eq(K.requestBody({ text: 'q', saying: 'a b' }), { objective: 'q', mode: 'auto' }, 'a malformed id is not sent');
+ok(/^[A-Za-z0-9_-]{8,64}$/.test(K.sayingId()) && K.sayingId() !== K.sayingId(), 'a fresh well-formed id for each message');
 
 // ---- 2. what the server answered ------------------------------------------------------------------------------------
 const row = (o = {}) => ({ id: 'a1b2c3', objective: 'Is numpy 2.5.5 recommended?', mode: 'technical', status: 'queued', cancel_requested: 0, ...o });
@@ -109,7 +113,11 @@ const all = (n) => [n, ...(n.childNodes ?? []).filter((c) => c.tagName).flatMap(
 const tick = () => new Promise((r) => setImmediate(r));
 
 function console_(o = {}) {
-  const win = { setTimeout: () => 0, clearTimeout() {} };
+  // timers are kept, never run by themselves: a check that needs the announcement's wait runs them (flush)
+  const queued = new Map();
+  let next = 0;
+  const win = { setTimeout: (fn) => { next += 1; queued.set(next, fn); return next; }, clearTimeout: (id) => queued.delete(id) };
+  const flush = () => { for (const [id, fn] of [...queued]) { queued.delete(id); fn(); } };
   const doc = { activeElement: null, defaultView: win };
   doc.createElement = (t) => new Node(t, doc);
   doc.createElementNS = (ns, t) => new Node(t, doc);
@@ -142,9 +150,15 @@ function console_(o = {}) {
   const box = K.mountConsoleAsk(bar, ctx);
   const $ = (id) => doc.getElementById(id);
   const send = async (text) => { box.ask.field.value = text; box.ask.field.dispatch('input'); box.ask.sendForm.dispatch('submit'); await tick(); await tick(); };
-  return { doc, bar, box, ctx, calls, answers, $, send, talk: globalThis.__talk };
+  return { doc, bar, box, ctx, calls, answers, $, send, flush, talk: globalThis.__talk };
 }
-const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/web/tasks').map(([, , b]) => b);
+// Day 1 package 6 (item 5): a message of the automatic choice also carries a fresh reply-so-far id (`saying`), checked
+// here and left out of the bodies compared below (before: the body was compared as it was)
+const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/web/tasks').map(([, , b]) => {
+  const { saying, ...rest } = b;
+  ok(saying === undefined ? b.route === 'research' : /^[A-Za-z0-9_-]{8,64}$/.test(saying) && b.route === undefined, 'a reply-so-far id with each message that conversation may answer');
+  return rest;
+});
 
 {
   // the ids, the microphone in the voice slot, what stays usable while the server is stopped
@@ -196,6 +210,10 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   const said = reply().textContent;
   c.box.follow(row({ status: 'completed' }));
   eq(reply().textContent, said, 'a second row of the same finished task changes nothing (answered once)');
+  // DAY1-A04: the screen reader's region ends with the answer; "Completed" never replaces it
+  c.flush();
+  const say = all(c.doc.body).find((x) => x.getAttribute('class') === 'ask-vh ask-say');
+  ok(say.textContent.startsWith(said) && !say.textContent.includes('Completed'), `the last words said are the answer (${say.textContent.slice(0, 60)})`);
 }
 {
   // a failed task gives the bubble no answer: the line says it failed
@@ -534,7 +552,7 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   // RELATIONAL: a conversation reply is said in the answer place as text, with its label; nothing is followed. "Look it
   // up" asks the same question for research; "Forget this" asks first, then forgets the exchange. With web access off
   // and conversation able to answer (status.talk), the message is sent
-  const TALKED = { kind: 'talk', said: 'Evening. <b>Long</b> `day`?', label: 'Conversation; nothing was looked up', turn: 'dt_1', look_up: null };
+  const TALKED = { kind: 'talk', said: 'Evening. <b>Long</b> `day`?', label: 'Conversation; nothing was looked up', turn: 'dt_1', look_up: 'good evening' };   // N1: the server's offer
   const c = console_({ status: { config: { enabled: false }, talk: true }, post: TALKED });
   await c.send('good evening');
   eq([posts(c), c.calls.webOff, c.box.following(), c.calls.accepted.length], [[{ objective: 'good evening', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?' }], 0, null, 0],
@@ -544,19 +562,50 @@ const posts = (c) => c.calls.api.filter(([m, p]) => m === 'POST' && p === '/api/
   eq(c.$('askStatus').textContent, 'Conversation; nothing was looked up', 'its label on the line, the reply not said twice');
   ok(!all(c.bar).some((n) => n.tagName === 'B' || n.tagName === 'CODE'), 'no markup and no code span made of the reply');
   const action = (name) => all(c.bar).find((n) => n.getAttribute('data-action') === name);
-  eq([action('look-up').textContent, action('forget-talk').textContent, action('forget-talk').getAttribute('data-turn')], ['Look it up', 'Forget this', 'dt_1'],
-    'Look it up and Forget this, quiet beside it');
+  eq([action('look-up').textContent, action('forget-talk').textContent, action('forget-talk').getAttribute('data-turn')], ['Look up “good evening”', 'Forget this', 'dt_1'],
+    'Look it up (its button says the question it sends: SEC-01) and Forget this, quiet beside it');
   c.answers.post = row();
   c.answers.status = { config: { enabled: true }, talk: true };
+  const sent = posts(c).length;
   action('look-up').dispatch('click');
   await tick(); await tick(); await tick();
-  eq(posts(c).at(-1), { objective: 'good evening', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?', route: 'research' }, 'Look it up: the same words, for research');
-  const d = console_({ status: { config: { enabled: true }, talk: true }, post: { ...TALKED, look_up: 'age of the bridge' } });
+  // SEC-02: the exact question is shown first and put in the ask box to change; nothing is sent until Send
+  eq(c.calls.confirm.at(-1), [A.TEXT.talk.lookTitle, A.TEXT.talk.lookText.replace('{question}', 'good evening').replace('{left}', ''), A.TEXT.talk.lookOk],
+    'Look it up shows the question it would send');
+  eq([posts(c).length, c.$('askObjective').value], [sent, 'good evening'], 'not sent: the question waits in the ask box');
+  await c.send('good evening');
+  eq(posts(c).at(-1), { objective: 'good evening', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?', route: 'research' },
+    'Send: the drafted question, for research (never conversation, never an action)');
+  {
+    // Day 1 review, finding 7: words typed over the draft are the person's own message, not the look-up
+    const e = console_({ status: { config: { enabled: true }, talk: true }, post: TALKED });
+    await e.send('good evening');
+    e.answers.post = row();
+    all(e.bar).find((n) => n.getAttribute('data-action') === 'look-up').dispatch('click');
+    await tick(); await tick(); await tick();
+    eq(e.$('askObjective').value, 'good evening', 'drafted');
+    await e.send('My name is Ilvane and I live in Quenby');
+    eq(posts(e).at(-1), { objective: 'My name is Ilvane and I live in Quenby', mode: 'auto', previous: 'Is numpy 2.5.5 recommended?' },
+      'typed over: sent as any message, without route research');
+  }
+  const d = console_({ status: { config: { enabled: true }, talk: true }, post: { ...TALKED, look_up: 'age of the bridge', left_out: ['Ilvane'] } });
   await d.send('wonder how old that bridge is');
   d.answers.post = row();
-  all(d.bar).find((n) => n.getAttribute('data-action') === 'look-up').dispatch('click');
+  const lookUp = all(d.bar).find((n) => n.getAttribute('data-action') === 'look-up');
+  eq([lookUp.getAttribute('data-question'), lookUp.textContent], ['age of the bridge', 'Look up “age of the bridge”'], 'the button carries and says the offered question');
+  d.ctx.confirmAction = async (...a) => { d.calls.confirm.push(a); return 'standing'; };    // the owner skips it for good
+  lookUp.dispatch('click');
   await tick(); await tick(); await tick();
-  eq(posts(d).at(-1).objective, 'age of the bridge', 'an offered question is the one looked up');
+  ok(d.calls.confirm.at(-1)[1].includes('“age of the bridge”') && d.calls.confirm.at(-1)[1].includes('Ilvane'),
+    'the question and the words left out are named');
+  eq([posts(d).at(-1).objective, posts(d).at(-1).route], ['age of the bridge', 'research'], 'skipped for good: the offered question is looked up at once');
+  const y = console_({ status: { config: { enabled: true }, talk: true }, post: { kind: 'look_up', question: 'age of the bridge', left_out: ['Ilvane'] } });
+  await y.send('yes');
+  eq(y.$('askObjective').value, 'age of the bridge', '"yes": the offered question is put in the ask box');
+  ok(y.$('askStatus').textContent.includes('Ilvane'), 'and the line names what was left out');
+  y.answers.post = row();
+  await y.send('age of the bridge');
+  eq(posts(y).at(-1).route, 'research', 'its Send is research');
   const f = console_({ status: { config: { enabled: true }, talk: true }, post: TALKED });
   await f.send('good evening');
   all(f.bar).find((n) => n.getAttribute('data-action') === 'forget-talk').dispatch('click');

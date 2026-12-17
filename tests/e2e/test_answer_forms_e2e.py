@@ -80,7 +80,7 @@ def check_form(page, frame, name, form, surface):
         expect(joined).to_be_visible()
     if form == "outcome":
         block = want["blocks"][0]
-        expect(frame.locator(".answerchecked")).to_have_text(block["checked"] + block["notChecked"])
+        expect(frame.locator(".answerchecked")).to_have_text(block["done"] + block["checked"] + block["notChecked"])
         expect(frame.locator(".answerundo code")).to_have_text([u["command"] for u in block["undo"]])
         expect(frame.locator("button, #answerTrust")).to_have_count(0)          # no page can undo; not research
     # the page's own model-answer list stays in its place below the frame

@@ -265,7 +265,9 @@ def test_plan_technical_with_packages():
 def test_plan_technical_expansions_without_packages():
     q = "What is new in the httpx library?"
     p = intent.plan(q, intent.assess(q, now=NOW), now=NOW)
-    assert texts(p) == ["httpx library", "httpx library release notes", "httpx library changelog"]
+    # Day 1 package 6 (UAT-09): the question's own words first (before: the keywords only)
+    assert texts(p) == ["What is new in the httpx library", "httpx library", "httpx library release notes",
+                        "httpx library changelog"]
 
 
 def test_plan_monitor_drops_instruction_clause():
@@ -641,7 +643,8 @@ def test_simple_factual_questions_ask_the_encyclopedia_not_changelogs(question, 
     a = intent.assess(question, now=NOW)
     assert a["simple_fact"] and "encyclopedia" in a["kinds"]
     queries = intent.plan(question, a, now=NOW).queries
-    assert [(x.kind, x.text) for x in queries] == [("web", topic), ("encyclopedia", thing)]
+    # Day 1 package 6 (UAT-09): the question's own words are searched first (before: the topic words only)
+    assert [(x.kind, x.text) for x in queries] == [("web", question.rstrip("?")), ("web", topic), ("encyclopedia", thing)]
 
 
 def test_versioned_release_questions_keep_their_registry_and_release_note_queries():

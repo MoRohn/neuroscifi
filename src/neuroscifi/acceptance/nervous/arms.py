@@ -19,7 +19,7 @@ ARMS (same seeds, same task order, same budgets; each on its own scratch individ
   examples_only     Policy(routing="fixed", skills=False, learning=False); examples; no pass
   routing_only      Policy(routing="learned", skills=False); no examples; no pass
   skills_validated  Policy(routing="fixed", skills=True); no examples; the pass; promotion `validated`
-  full              Policy() (the default, as the product ships); examples; the pass; promotion `owner`
+  full              policy.DEFAULT (as the product ships: the typed interface); examples; the pass; promotion `owner`
   full_owner_yes    as `full` (promotion `owner`, the product default unchanged), and after each pass the harness,
                     ACTING AS THE OWNER, adopts every eligible skill through the owner's command (`nsf nervous
                     promote ID`, `owner_promote`), as it writes grants through `common.owner` (lane N22)
@@ -59,8 +59,10 @@ class Arm:
 
     def describe(self) -> dict:
         p = self.policy
+        # Day 1 package 5: the interface is said when it is not the plan's (earlier runs' descriptions stay as they were)
         return {"name": self.name, "policy": {"routing": p.routing, "skills": p.skills, "verify": p.verify,
-                                              "levels": list(p.levels), "learning": p.learning},
+                                              "levels": list(p.levels), "learning": p.learning}
+                | ({"interface": p.interface} if getattr(p, "interface", "plan") != "plan" else {}),
                 "examples": self.examples, "consolidate": self.consolidate, "promotion": self.promotion,
                 "owner_promotes": self.owner_promotes, "promotion_means": self.promotion_means(),
                 "note": self.note}
@@ -79,19 +81,19 @@ class Arm:
 
 def arms() -> dict:
     """name -> Arm (module docstring). Policy is imported here, inside the evaluator's call."""
-    from neuroscifi.nervous.policy import Policy
+    from neuroscifi.nervous.policy import DEFAULT as PRODUCT, Policy      # PRODUCT: the policy the product ships
     return {
-        "learning_off": Arm("learning_off", Policy(routing="fixed", skills=False, learning=False), False, False,
+        "learning_off": Arm("learning_off", Policy(interface=PRODUCT.interface, routing="fixed", skills=False, learning=False), False, False,
                             "owner", "no skills, no worked examples, fixed routing, no pass"),
-        "examples_only": Arm("examples_only", Policy(routing="fixed", skills=False, learning=False), True, False,
+        "examples_only": Arm("examples_only", Policy(interface=PRODUCT.interface, routing="fixed", skills=False, learning=False), True, False,
                              "owner", "worked examples only"),
-        "routing_only": Arm("routing_only", Policy(routing="learned", skills=False), False, False, "owner",
+        "routing_only": Arm("routing_only", Policy(interface=PRODUCT.interface, routing="learned", skills=False), False, False, "owner",
                             "learned routing only"),
-        "skills_validated": Arm("skills_validated", Policy(routing="fixed", skills=True), False, True, "validated",
+        "skills_validated": Arm("skills_validated", Policy(interface=PRODUCT.interface, routing="fixed", skills=True), False, True, "validated",
                                 "skills made active by the validated gate (the product's default is owner)"),
-        "full": Arm("full", Policy(), True, True, "owner",
+        "full": Arm("full", PRODUCT, True, True, "owner",
                     "as the product ships: promotion owner, so no skill becomes active without the owner"),
-        "full_owner_yes": Arm("full_owner_yes", Policy(), True, True, "owner",
+        "full_owner_yes": Arm("full_owner_yes", PRODUCT, True, True, "owner",
                               "as the product ships, with the harness acting as the owner who adopts every eligible "
                               "skill after each pass", owner_promotes=True),
     }

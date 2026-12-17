@@ -39,7 +39,10 @@
   "neuroscifi.nervous.grants:set_secret": {
    "call:os.fsync": 1
   },
-  "neuroscifi.nervous.levels.cli:CliProvider._write_file": {
+  "neuroscifi.nervous.levels.cli:_write_at": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.nervous.levels.sandbox:_keep": {
    "call:os.fsync": 1
   },
   "neuroscifi.pocket.push:load_key": {

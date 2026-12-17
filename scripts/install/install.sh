@@ -1201,12 +1201,81 @@ get_app() {
     done_add app
 }
 
+# the app version a folder holds (its __version__, else pyproject.toml's), or nothing
+version_in() {
+    VI=$(sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' "$1/src/neuroscifi/__init__.py" 2>/dev/null | head -n 1)
+    [ -n "$VI" ] || VI=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' "$1/pyproject.toml" 2>/dev/null | head -n 1)
+    printf '%s' "$VI"
+}
+version_at_rev() {    # version_at_rev REV: the same, for a commit of the app folder's repository
+    VR=$(git -C "$APP" show "$1:src/neuroscifi/__init__.py" 2>/dev/null | sed -n 's/^__version__ = "\([^"]*\)".*/\1/p' | head -n 1)
+    [ -n "$VR" ] || VR=$(git -C "$APP" show "$1:pyproject.toml" 2>/dev/null | sed -n 's/^version = "\([^"]*\)".*/\1/p' | head -n 1)
+    printf '%s' "$VR"
+}
+version_older() {    # version_older A B: true when A is an older version than B, numbers compared part by part
+    [ -n "$1" ] && [ -n "$2" ] && awk -v a="$1" -v b="$2" 'BEGIN { n = split(a, x, "."); m = split(b, y, ".")
+        for (i = 1; i <= (n > m ? n : m); i++) { p = x[i] + 0; q = y[i] + 0; if (p < q) exit 0; if (p > q) exit 1 }
+        exit 1 }'
+}
+
+# An install made from an archive (no git) becomes the qualified build: the checked archive is unpacked beside it,
+# never over a newer version; its Python environment moves along, and only then does it take the folder's place.
+update_archive() {
+    fetch_archive
+    UR_PARENT=$(dirname "$APP")
+    PARTIAL=$(mktemp -d "$UR_PARENT/.neuroscifi-app.XXXXXX") \
+        || fail "a folder could not be made in $(short "$UR_PARENT")" "free some disk space, then run the same command again"
+    : >"$PARTIAL/.neuroscifi-staging"
+    UR_NEW=$PARTIAL/app
+    begin "App folder" "updating $(short "$APP") to NeuroSciFi $RELEASE_VERSION ..."
+    { mkdir -p "$UR_NEW" && logged tar -xf "$TMP/app.tar" -C "$UR_NEW" --strip-components=1; } \
+        || { finish "not done"; fail "NeuroSciFi's archive could not be unpacked" "free some disk space, then run the same command again"; }
+    rm -f "$TMP/app.tar"
+    is_app "$UR_NEW" || { finish "not done"; fail "what was downloaded from $REPO_SAFE is not NeuroSciFi" "check the --repo address"; }
+    UR_HAS=$(version_in "$APP")
+    UR_GETS=$(version_in "$UR_NEW")
+    if version_older "$UR_GETS" "$UR_HAS"; then
+        rm -rf "$PARTIAL"
+        PARTIAL=
+        finish "kept as it is: it holds NeuroSciFi $UR_HAS, newer than this installer's $UR_GETS"
+        more "(an install never goes back to an older build)"
+        return 0
+    fi
+    printf '%s\n' "$APP_COMMIT" >"$UR_NEW/.neuroscifi-archive"
+    if [ -d "$APP/.venv" ] && ! mv "$APP/.venv" "$UR_NEW/.venv"; then
+        finish "not done"
+        fail "the Python environment in $(short "$APP") could not be moved, so nothing was changed" "close what uses it, then run the same command again"
+    fi
+    if ! mv "$APP" "$PARTIAL/previous"; then
+        [ -d "$UR_NEW/.venv" ] && mv "$UR_NEW/.venv" "$APP/.venv"
+        finish "not done"
+        fail "$(short "$APP") could not be replaced, so nothing was changed" "close what uses it, then run the same command again"
+    fi
+    if ! mv "$UR_NEW" "$APP"; then
+        mv "$PARTIAL/previous" "$APP"
+        [ -d "$UR_NEW/.venv" ] && mv "$UR_NEW/.venv" "$APP/.venv"
+        finish "not done"
+        fail "the new version could not be put in place, so the one before was kept" "run the same command again"
+    fi
+    rm -rf "$PARTIAL"
+    PARTIAL=
+    finish "updated to NeuroSciFi $RELEASE_VERSION (commit $APP_COMMIT)"
+    done_add app
+}
+
 update_app() {
     if [ ! -e "$APP/.git" ]; then
-        row "App folder" "$(short "$APP"), kept as it is (installed from an archive; to update it, remove the folder and run again)"
         UA_MARK=$(head -n 1 "$APP/.neuroscifi-archive" 2>/dev/null)
-        [ "$PIN" = 1 ] && [ "$UA_MARK" != "$APP_COMMIT" ] \
-            && more "(it holds ${UA_MARK:+commit }${UA_MARK:-an unknown commit}; the qualified build is commit $APP_COMMIT)"
+        if [ "$PIN" != 1 ]; then
+            row "App folder" "$(short "$APP"), kept as it is (installed from an archive; a qualified installer updates it)"
+        elif [ "$UA_MARK" = "$APP_COMMIT" ]; then
+            row "App folder" "$(short "$APP"), already NeuroSciFi $RELEASE_VERSION (commit $APP_COMMIT)"
+        elif [ "$DRY_RUN" = 1 ]; then
+            row "App folder" "would update $(short "$APP") to NeuroSciFi $RELEASE_VERSION (commit $APP_COMMIT) from its checked archive"
+            more "(it holds ${UA_MARK:+commit }${UA_MARK:-an unknown commit}; an older build is never put in place of a newer one)"
+        else
+            update_archive
+        fi
         return 0
     fi
     if [ "$GIT" = 0 ]; then
@@ -1255,7 +1324,10 @@ update_app() {
     if [ "$UA_SHALLOW" = 1 ]; then set -- --depth 1; else set --; fi
     if ! logged git -C "$APP" fetch -q "$@" -- origin "$REF"; then
         finish "not done"
-        warn "" "it could not be fetched (kept as it is; the log says why)"
+        # git's own reason (the first it gave for the fetch), without any password an address may carry
+        UA_WHY=$(awk '/^\$ / { w = "" } /^fatal: / && w == "" { w = substr($0, 8) } END { print w }' "$LOG" 2>/dev/null \
+            | sed 's#://[^/@ ]*@#://#g')
+        warn "" "it could not be fetched (kept as it is): ${UA_WHY:-the log says why}"
         return 0
     fi
     UA_NEW=$(git -C "$APP" rev-parse FETCH_HEAD 2>/dev/null)
@@ -1263,6 +1335,14 @@ update_app() {
         finish "not done"
         fail "what $REPO_SAFE gave is commit ${UA_NEW:-none}, not the qualified commit $APP_COMMIT, so $(short "$APP") was not changed" \
             "run the same command again later; if it says this again, tell the NeuroSciFi project (https://github.com/MoRohn/neuroscifi/issues)"
+    fi
+    UA_HAS=$(version_in "$APP")
+    UA_GETS=$(version_at_rev FETCH_HEAD)
+    if version_older "$UA_GETS" "$UA_HAS"; then
+        if [ "$PIN" = 1 ]; then UA_THEIRS="this installer's"; else UA_THEIRS="$REF's"; fi
+        finish "kept as it is: it holds NeuroSciFi $UA_HAS, newer than $UA_THEIRS $UA_GETS"
+        more "(an install never goes back to an older build)"
+        return 0
     fi
     UA_DONE=
     [ "$PIN" = 1 ] && UA_DONE="moved to the qualified commit $APP_COMMIT (NeuroSciFi $RELEASE_VERSION)"

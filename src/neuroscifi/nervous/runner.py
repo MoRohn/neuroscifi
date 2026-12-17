@@ -168,13 +168,20 @@ def settle(db, task, services, result: loop.Result) -> dict:
                        place_unchecked=result.place_unchecked, operations=result.operations,
                        place_compared=result.place_compared, reconciled=result.reconciled,
                        reflex=result.skill is not None, skill=result.skill,
-                       foresight=(result.foresight or {}).get("facts") or ())
+                       foresight=(result.foresight or {}).get("facts") or (), planted=result.planted,
+                       hooks=result.hooks, hooks_live=result.hooks_live, left=result.left,
+                       read=result.read, for_good=result.for_good, removed_final=result.removed_final,
+                       kind_unclear=result.kind_unclear)
     error = None if status == "completed" or result.reason is None else f"{result.outcome}: {result.reason}"
     usage = {"usage": result.usage} if result.usage is not None else {}
     with store.write(db):
+        # Day 1 package 7: what the checkpoint kept for a resume (the first look, the texts read before the acts) is
+        # for a resume only; an ended task drops it, so the person's file texts neither stay nor travel into archives.
+        held = state.task(db, task_id)["checkpoint"] or {}
+        kept = {"checkpoint": {k: v for k, v in held.items() if k != "kept"}} if "kept" in held else {}
         try:
             state.update_task(db, task_id, now, holder=services.holder, status=status, result=rep, finished_at=now,
-                              lease_holder=None, lease_expires_at=None, error=error, stage=None, **usage)
+                              lease_holder=None, lease_expires_at=None, error=error, stage=None, **usage, **kept)
         except state.LostLease:
             return state.task(db, task_id)
         state.log_event(db, task_id, END_EVENTS[status], {"outcome": result.outcome, "episode": result.episode,
@@ -367,5 +374,12 @@ def resubmitted(db, task: dict, env, now: float, holder: str) -> None:
         return
 
 
+def settle_sandbox() -> list[str]:
+    """Security re-review P4-5: what a command cut off earlier left, settled at a start, in plain words
+    (levels/sandbox.recovered_lines)."""
+    from .levels import sandbox
+    return sandbox.recovered_lines()
+
+
 __all__ = ["END_EVENTS", "LEASE_SECONDS", "RECONCILE", "TERMINAL", "answered", "continuation", "continue_interrupted",
-           "cut_off", "executed_on", "interrupted_question", "resubmitted", "run", "settle"]
+           "cut_off", "executed_on", "interrupted_question", "resubmitted", "run", "settle", "settle_sandbox"]

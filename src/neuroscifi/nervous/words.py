@@ -58,7 +58,9 @@ REASON_WORDS = {
     None: "the result did not pass the final check",
 }
 # --- S2b --- ruling R-14: the runner's word when the request names more than one place it could act in
-REASON_WORDS["place_unclear"] = "the request names more than one place, so which one was meant is not clear"
+REASON_WORDS["cannot_run"] = ("the place where this would act cannot run commands, so nothing was run and nothing "
+                              "was written in place of what a command prints")
+REASON_WORDS["place_unclear"] = "more than one place fits the request, so which one was meant is not clear"
 # --- v1 N1 --- spec-v1 N-d: something the request names is not in the place (nervous/loop.py `absent_target`)
 REASON_WORDS["target_absent"] = "what the request names is not in the place"
 
@@ -81,10 +83,12 @@ CHECK_WORDS = {
     "exit_status": "the command ended with status VALUE",
     # ruling R-18 (lane N20): the relations, checked by code against what it read itself
     "moved": "the file SUBJECT holds what VALUE held at the first look and VALUE is gone",
+    "copied": "the file SUBJECT holds what VALUE held at the first look and VALUE is still there as it was",
     "moved_each": "each file of SUBJECT the request names is where it was to go with its content",
     "same_text": "the file SUBJECT holds exactly “VALUE”",
     "counted": "the file SUBJECT holds the number of lines with “VALUE” that code counted",
     "sorted_unique": "the file SUBJECT holds the sorted lines, each once, that code read",
+    "unique_in_order": "the file SUBJECT holds the lines that code read, each once, in their first order",
     "rows_as_json": "the file SUBJECT holds the table's rows as code read them",
     "column_of": "the file SUBJECT holds the column “VALUE” as code read it",
     "ini_value": "the setting in SUBJECT is “VALUE” and the other settings are as before",
@@ -105,11 +109,17 @@ NOT_CHECKED_WORDS = {
     "withheld": "what it reads carries instructions, so it was not used",
     "input_changed": "a file it compares with changed while acting",
     "nothing": "there was nothing for it to check",
+    "no_check": "no check covers this part of the request",          # Day 1 package 4 (verify.uncovered)
+    # security re-review P4-3: a sort that also drops repeated lines, which the request did not ask
+    "drops_repeats": "the check also drops repeated lines, which the request does not ask for",
 }
 
 
 def not_checked_words(item: dict) -> str:
-    """One goal relation that was not checked, in plain words (its claim's subject and why)."""
+    """One goal relation that was not checked, in plain words (its claim's subject and why); a part of the request no
+    check covers (Day 1, `p` "request") in the request's own words."""
+    if item.get("p") == "request":
+        return f"“{item.get('subject') or ''}” ({NOT_CHECKED_WORDS['no_check']})"
     text = CHECK_WORDS.get(item.get("p"), "a check").replace("SUBJECT", str(item.get("subject") or "it"))
     return "whether " + text.replace("“VALUE”", "the value").replace("VALUE", "the original") + \
         " (" + NOT_CHECKED_WORDS.get(item.get("why"), NOT_CHECKED_WORDS["not_read"]) + ")"
@@ -171,12 +181,22 @@ def operation_words(step: dict) -> str | None:
     if kind not in OP_WORDS or vocab.OP_BASE_RISK.get(kind) == "observe":
         return None
     text = OP_PERMANENT if kind == "remove_path" and step.get("risk") == "irreversible" else OP_WORDS[kind]
+    if kind == "write_file" and isinstance(args.get("change"), str):     # decision O-9: a file's permissions
+        text = "made PATH " + {"executable": "executable", "not_executable": "not executable",
+                               "read_only": "read-only", "writable": "writable"}.get(args["change"], "-")
     argv = args.get("argv")
     command = " ".join(str(a) for a in argv)[:60] if isinstance(argv, list) else "-"
     slots = {"PATH": "path", "TO": "to", "TOOL": "tool", "URL": "url"}
     text = re.sub(r"\b(PATH|TOOL|TO|URL|COMMAND)\b", lambda m: command if m[1] == "COMMAND" else
                   str(args.get(slots[m[1]]) or "-")[:80], text)
     return text + (OP_NOT_COMPLETED if step.get("result") == "error" else "")
+
+
+def check_phrase(claim: dict) -> str:
+    """What one check (verify.claim) asks, in plain words, without what it rests on (Day 1 package 5: a check that did
+    not hold, said to the model after `done` and in the report when a budget ran out)."""
+    text = CHECK_WORDS.get(claim.get("p"), "a check held").replace("SUBJECT", str(claim.get("subject") or "it"))
+    return text.replace("VALUE", str(claim.get("value") or ""))
 
 
 def check_words(claim: dict) -> str:

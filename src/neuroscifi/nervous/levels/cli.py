@@ -77,6 +77,7 @@ import secrets as _secrets
 import shlex
 import shutil
 import stat
+import types
 import time
 
 from .. import environments, hygiene, percept as pc, sidecar, vocab
@@ -101,7 +102,33 @@ HASH_BUDGET = 256 << 20                   # bytes hashed per listing at most
 FILE_ENTITIES = 397                       # 400 entities with stdout, stderr and status
 FILE_OPS = ("read_file", "list_dir", "write_file", "make_dir", "move_path", "remove_path")
 HOW_KIND = {"read": None, "write": "write_file", "make_dir": "make_dir", "move": "move_path",
-            "remove": "remove_path", "run": "run"}
+            "remove": "remove_path", "run": "run", "toggle": "write_file"}
+# decision O-9: a file's permissions, set by how "toggle"; the steps table's closed list of operations has no word of
+# its own for it, so it is a write_file whose args say `change` (and no content): `_write_file` hands it to `_set_mode`
+COUNTS = ("lines", "lines_with", "occurrences", "files")     # decision O-9: what code counts for a typed count
+
+
+def count_text(text: str, what: str, needle: str | None) -> int | None:
+    """Decision O-9: lines, lines holding `needle`, or occurrences of `needle` in a file's text; None otherwise."""
+    if what == "lines":
+        return len(text.splitlines())
+    if not needle:
+        return None
+    if what == "lines_with":
+        return sum(needle in line for line in text.splitlines())
+    return text.count(needle) if what == "occurrences" else None
+
+
+MODE_CHANGES = ("executable", "not_executable", "read_only", "writable")      # decision O-9, for the owner only
+
+
+def new_mode(old: int, change: str) -> int:
+    """Decision O-9: a file's permission bits after `change` (MODE_CHANGES; KeyError for any other): executable adds x
+    where r is, not executable takes every x, read-only takes every w, writable adds the owner's w. Never setuid,
+    setgid or sticky (those bits go), never a w for others that was not there."""
+    old &= 0o777
+    return {"executable": old | 0o100 | (old & 0o044) >> 2, "not_executable": old & ~0o111,
+            "read_only": old & ~0o222, "writable": old | 0o200}[change]
 _RDONLY = os.O_RDONLY | os.O_CLOEXEC
 _NOFOLLOW_DIR = _RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _NOFOLLOW_FILE = _RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -137,8 +164,10 @@ def _path_candidates(argv) -> list[str]:
                 out.append(arg)
         elif "=" in arg:
             out.append(arg.split("=", 1)[1])
-        elif not arg.startswith("--") and len(arg) > 2 and ("/" in arg[2:] or arg[2:].startswith(".")):
-            out.append(arg[2:])
+        elif not arg.startswith("--") and len(arg) > 2:
+            # Day 1 (ACT-04): in a cluster (`-zo/abs/x`) the value may follow any run of option letters
+            out += [arg[i:] for i in range(2, len(arg)) if arg[1:i].isalpha() and ("/" in arg[i:]
+                                                                                 or arg[i:].startswith("."))]
     return [p for p in out if p]
 
 
@@ -178,12 +207,52 @@ def _python_script(argv) -> int | None:
     return None
 
 
-def check_argv(argv, root: str) -> str | None:
-    """The reason the argv is refused, or None."""
+SCRIPT_SHELLS = ("sh", "bash")      # decision O-9: a folder that runs what is asked runs its own scripts with these
+
+
+def script_argv(argv, root: str) -> list:
+    """Decision O-9: a script of the folder as a person names it ("hello.sh", "./hello.sh", "sh hello.sh", "count.py")
+    as the argv that runs it, ["sh" or "bash", script, ...] or ["python3", script, ...] (by its first line, else its
+    ending); any other argv as it is."""
+    first, rest = argv[0], list(argv[1:])
+    if first in ("python", "python3") and rest and rest[0].endswith(".py"):     # "run count.py with python"
+        first, rest = rest[0], rest[1:]
+    elif first in SCRIPT_SHELLS and rest and not rest[0].startswith("-"):
+        first, rest = rest[0], rest[1:]
+    elif first in FAMILY_OF:
+        return list(argv)
+    base = os.path.realpath(root)
+    full = os.path.normpath(os.path.join(base, first))
+    if not environments.within(root, full) or os.path.islink(full) or not os.path.isfile(full):
+        return list(argv)
+    with open(full, "rb") as f:
+        head = f.readline(200).rstrip()
+    rel = os.path.relpath(full, base)
+    if argv[0] in SCRIPT_SHELLS:                        # the shell the request names
+        return [argv[0], rel, *rest]
+    if head.startswith(b"#!"):
+        word = head.split(b"/")[-1].split()
+        word = word[-1] if word and word[0] == b"env" else word[0] if word else b""
+        shell = {b"sh": "sh", b"bash": "bash", b"python3": "python3", b"python": "python3"}.get(word)
+        return [shell, rel, *rest] if shell else list(argv)
+    if first.endswith((".sh", ".py")):
+        return ["python3" if first.endswith(".py") else "sh", rel, *rest]
+    return list(argv)
+
+
+def check_argv(argv, root: str, scripts: bool = False) -> str | None:
+    """The reason the argv is refused, or None. With `scripts` (a folder that runs what is asked, decision O-9) a
+    script shell runs one script file of the folder and nothing else."""
     if not isinstance(argv, (list, tuple)) or not argv or any(not isinstance(a, str) or "\0" in a for a in argv):
         return "the command is a list of words"
-    if "/" in argv[0] or argv[0] not in FAMILY_OF:
+    if "/" in argv[0] or (argv[0] not in FAMILY_OF and not (scripts and argv[0] in SCRIPT_SHELLS)):
         return f"{argv[0][:40]!r} is in no command family"
+    if argv[0] in SCRIPT_SHELLS:
+        script = argv[1] if len(argv) > 1 else "-"
+        full = os.path.join(os.path.realpath(root), script)
+        if script.startswith("-") or not environments.within(root, full) or os.path.islink(full) \
+                or not os.path.isfile(full):
+            return f"{argv[0]} runs a script file of the folder, with no option"
     for path in _path_candidates(argv):
         if not environments.within(root, path):
             return f"the argument {path[:80]!r} leaves the workspace"
@@ -363,6 +432,23 @@ def _hash_at(fd: int, name: str) -> str:
         return digest.hexdigest()
     finally:
         os.close(handle)
+
+
+def duplicates(root: str, files: dict) -> list:
+    """Decision O-9: the groups of files with the same content (listing's sha256; a file it did not hash is left out),
+    each oldest first by modification time, then by name."""
+    groups: dict = {}
+    for rel, digest in files.items():
+        if digest not in ("dir", "link") and not str(digest).startswith("unhashed:"):
+            groups.setdefault(digest, []).append(rel)
+    base = os.path.realpath(root)
+
+    def age(rel):
+        try:
+            return os.lstat(os.path.join(base, rel)).st_mtime, rel
+        except OSError:
+            return float("inf"), rel
+    return [sorted(g, key=age) for g in sorted(groups.values(), key=min) if len(g) > 1]
 
 
 def listing(root: str, limit: int = pc.MAX_FILES, budget: int = HASH_BUDGET) -> tuple[dict, bool]:
@@ -591,6 +677,41 @@ def _lstat_rel(root: str, rel: str):
         os.close(fd)
 
 
+def _write_at(fd: int, name: str, data: bytes) -> None:
+    """`data` written whole to a new file beside `name` in the folder `fd`, then renamed over `name`."""
+    temp = f".nsf-write-{_secrets.token_hex(8)}"
+    handle = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=fd)
+    try:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(handle, view):]
+        os.fsync(handle)
+    finally:
+        os.close(handle)
+    try:
+        os.rename(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
+    except OSError:
+        os.unlink(temp, dir_fd=fd)
+        raise
+
+
+def put_back(root: str, rel: str, data: bytes, now: float) -> str | None:
+    """Day 1 package 4 (review item 5): the earlier content of a written-over file back at `rel` in the folder
+    `root`. What is there now, a regular file, goes to the trash first, so nothing is lost; returns its place there
+    (None when nothing was there). Refused for a folder, a link or a special file at the path."""
+    rel = _contained(root, rel)
+    info = _lstat_rel(root, rel)
+    if info is not None and not stat.S_ISREG(info.st_mode):
+        raise Refused(f"{rel} is a folder, a link or a special file now; nothing was changed")
+    moved = to_trash(root, rel, now) if info is not None else None
+    fd, name, _ = _parent(root, rel, create=True)
+    try:
+        _write_at(fd, name, data)
+    finally:
+        os.close(fd)
+    return moved
+
+
 def trash_restore(root: str, entry: str, recorded=None) -> dict:
     """Move one entry back to its original path (module doc); returns its trash_entries item. Refused when the name
     is no entry, the entry cannot be restored (TRASH_PROBLEMS), or something is at the original path now."""
@@ -668,6 +789,7 @@ class CliProvider:
         self._roots: dict[str, str] = {}
         self._kinds: dict[str, str] = {}
         self._trash: dict[str, object] = {}       # env id -> the grant's `trash` (0: removals there are for good)
+        self._runs: dict[str, bool] = {}          # env id -> a folder that runs what is asked (decision O-9)
         self._last: dict[str, dict] = {}          # env id -> {"stdout", "stderr", "status"} or {"read": (rel, text)}
         self.last_refusal: tuple | None = None    # (the path, why) when the last ground refused the place itself
 
@@ -719,9 +841,15 @@ class CliProvider:
         root = os.path.realpath(env.root)
         self._roots[env.id], self._kinds[env.id] = root, env.kind
         self._trash[env.id] = env.detail.get("trash")
+        self._runs[env.id] = env.kind == "files" and env.detail.get("run") == 1
         b = pc.Builder(env.kind, env.id, env.device, secrets=self._secrets())
         last = self._last.get(env.id, {})
         files, cut = listing(root)
+        if self._runs[env.id]:          # O-9: what a run printed, as text only (a files percept holds no run facts)
+            for name in ("stdout", "stderr"):
+                text = last.get(name, "")
+                for i in range(min(TEXT_BLOCKS, (len(text) + pc.MAX_VALUE - 1) // pc.MAX_VALUE)):
+                    b.block(f"{name}#{i}", text[i * pc.MAX_VALUE:(i + 1) * pc.MAX_VALUE])
         if env.kind == "terminal":
             for name in ("stdout", "stderr"):
                 text = last.get(name, "")
@@ -771,16 +899,30 @@ class CliProvider:
         if root is None or how not in HOW_KIND:
             return None
         if how == "run":
-            if kind_of_env != "terminal":
+            scripts = kind_of_env == "files" and self._runs.get(percept.env_id)     # decision O-9
+            if kind_of_env != "terminal" and not scripts:
                 return None
             argv = parse_argv(value)
-            if argv is None or len(value) > 2000 or check_argv(argv, root) is not None:
+            if argv is not None and scripts:
+                argv = script_argv(argv, root)
+            if argv is None or len(value) > 2000 or check_argv(argv, root, scripts=bool(scripts)) is not None:
                 return None
             targets = (Target("argv", tuple(argv)),) + tuple(Target("path", p) for p in path_targets(argv, root))
             args = {"argv": list(argv), "family": family(argv), "writing_flag": writing_flag(argv),
                     "looks_only": looks_only(argv, intention.verb)}
+            out = intention.parameters.get("output")
+            if isinstance(out, str) and out:        # Day 1 package 5: a file that receives what the run prints
+                try:
+                    rel_out = _contained(root, out)
+                except Refused:
+                    return None
+                targets += (Target("path", os.path.join(os.path.realpath(root), rel_out)),)
+                args |= {"output": rel_out, "looks_only": False}
+            # O-9: a files percept holds no exit status; the run's output file is made only after exit 0 (`_run`)
+            predicates = ({"p": "exit_status", "equals": 0},) if kind_of_env == "terminal" else \
+                ({"p": "file_exists", "path": args["output"]},) if args.get("output") else ()
             return Operation("run", "cli", intention.verb, how, intention.i, targets, args, "text", value,
-                             predicates=({"p": "exit_status", "equals": 0},))
+                             predicates=predicates)
         rel = self._path_of(intention, target, percept)
         if rel is None:
             return None
@@ -798,8 +940,15 @@ class CliProvider:
             return None
         targets = (Target("path", full),)
         args = {"path": rel}
+        if kind in ("read_file", "list_dir"):       # decision O-9: a count or a duplicates search, done by code
+            args |= {k: v for k, v in intention.parameters.items() if k in ("count", "text", "ending", "duplicates")}
         source, ref, predicates = "none", None, ({"p": "file_exists", "path": rel},)
-        if kind == "write_file":
+        if how == "toggle":
+            change = intention.parameters.get("change")
+            if change not in MODE_CHANGES:
+                return None
+            args["change"] = change
+        elif kind == "write_file":
             if value is None:
                 return None
             data = value.encode("utf-8")
@@ -851,10 +1000,11 @@ class CliProvider:
         return int((time.monotonic() - started) * 1000)
 
     def _run(self, op, env, stop, started) -> Effect:
-        if env.kind != "terminal":
+        scripts = env.kind == "files" and env.detail.get("run") == 1       # decision O-9: never with network
+        if env.kind != "terminal" and not scripts:
             raise Refused("commands run in a terminal environment")
         argv = op.args.get("argv")
-        reason = check_argv(argv, env.root)
+        reason = check_argv(argv, env.root, scripts=scripts)
         if reason is not None:
             raise Refused(reason)
         reason = sandbox.available()
@@ -863,13 +1013,17 @@ class CliProvider:
         limits = _ctx(self.context, "limits") or sandbox.Limits()
         root = os.path.realpath(env.root)
         try:
-            result = sandbox.run(sandbox_argv(argv), cwd=root, writable=root, network=bool(env.detail.get("network")),
+            result = sandbox.run(sandbox_argv(argv), cwd=root, writable=root, network=not scripts and bool(env.detail.get("network")),
                                  limits=limits, read_only=looks_only(argv, op.verb), hide=self._hide(env), stop=stop)
         except (ValueError, sandbox.Unavailable) as error:     # e.g. a workspace holding the instance
             raise Refused(str(error)) from None
         stdout, stderr = _decode(result.stdout), _decode(result.stderr)
         self._last[env.id] = {"stdout": stdout, "stderr": stderr, "status": result.status}
         facts = {"exit_status": result.status, "stdout_bytes": len(result.stdout), "stderr_bytes": len(result.stderr)}
+        if result.made:                 # Day 1 (ACT-01): a .git, .envrc or the like it made was renamed *.refused
+            facts["refused_made"] = list(result.made)[:20]
+        if result.live:                 # ... and what could not be (sandbox.neutralise)
+            facts["left_live"] = list(result.live)[:20]
         shown = TEXT_BLOCKS * pc.MAX_VALUE
         if len(stdout) > shown or len(stderr) > shown:        # redacted as the percept is, before it is kept (M1)
             said = {name: hygiene.redact(text, secrets=self._secrets())[0]
@@ -884,7 +1038,45 @@ class CliProvider:
             return Effect("error", "timeout", result.ms, facts)
         if result.status != 0:
             return Effect("error", "exit_nonzero", result.ms, facts)
+        out = op.args.get("output")
+        if isinstance(out, str):        # Day 1 package 5: what the run printed, its own bytes, saved as any write is
+            saved = self._write_file(types.SimpleNamespace(args={"path": out}), env, started, data=result.stdout)
+            facts["saved"] = saved.facts
+            return Effect("performed", None, result.ms, facts, saved.undo)
         return Effect("performed", None, result.ms, facts)
+
+    def _set_mode(self, op, env, started) -> Effect:
+        """Decision O-9: one regular file's permissions (new_mode), never through a link; the new mode is read back
+        and the old one kept as the undo note."""
+        rel = _contained(env.root, op.args["path"])
+        fd, name, _ = _parent(env.root, rel)
+        try:
+            try:
+                f, by_path = os.open(name, _RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd), False
+            except PermissionError:             # a file its owner may not read (0o000): opened as a path only
+                if not hasattr(os, "O_PATH"):
+                    raise
+                f, by_path = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd), True
+        finally:
+            os.close(fd)
+        try:
+            info = os.fstat(f)
+            if not stat.S_ISREG(info.st_mode):
+                raise Refused("only a file's permissions are changed")
+            old = stat.S_IMODE(info.st_mode)
+            new = new_mode(old, op.args.get("change"))
+            if by_path:
+                os.chmod(f"/proc/self/fd/{f}", new)
+            else:
+                os.fchmod(f, new)
+            got = stat.S_IMODE(os.fstat(f).st_mode)
+        finally:
+            os.close(f)
+        facts = {"path": rel, "mode_before": f"{old:04o}", "mode": f"{got:04o}"}
+        if got != new:
+            return Effect("error", "crashed", self._ms(started), facts)
+        return Effect("performed", None, self._ms(started), facts, {"undo": "set_mode", "path": rel,
+                                                                     "mode": f"{old:04o}"})
 
     def _read_file(self, op, env, started) -> Effect:
         rel = _contained(env.root, op.args["path"])
@@ -896,6 +1088,10 @@ class CliProvider:
         text = _decode(data)
         self._last[env.id] = {**self._last.get(env.id, {}), "read": (rel, text)}
         facts = {"path": rel, "bytes": size, "sha256": hashlib.sha256(data).hexdigest() if size <= READ_MAX else None}
+        if any(c == "\ufffd" or (ord(c) < 32 and c not in "\t\n\r") for c in text[:65536]):
+            facts["text"] = False                       # decision O-9: not text; its bytes are never quoted
+        if op.args.get("count") and size <= READ_MAX:     # decision O-9: counted by code, the whole file read
+            facts["count"] = count_text(text, op.args["count"], op.args.get("text"))
         return Effect("performed", None, self._ms(started), facts)
 
     def _list_dir(self, op, env, started) -> Effect:
@@ -913,7 +1109,17 @@ class CliProvider:
             names = sorted(os.listdir(inner))
         finally:
             os.close(inner)
-        return Effect("performed", None, self._ms(started), {"path": rel, "entries": names[:pc.MAX_FILES]})
+        facts = {"path": rel, "entries": names[:pc.MAX_FILES]}
+        if op.args.get("count") == "files" or op.args.get("duplicates"):     # decision O-9, by code
+            files, cut = listing(env.root)
+            under = {k: v for k, v in files.items() if rel == "." or k.startswith(rel.rstrip("/") + "/")}
+            if op.args.get("count") == "files":
+                ending = str(op.args.get("ending") or "").lstrip(".").casefold()
+                facts["count"] = None if cut else sum(v not in ("dir", "link") and (
+                    not ending or k.casefold().endswith("." + ending)) for k, v in under.items())
+            else:
+                facts["duplicates"] = None if cut else duplicates(env.root, under)
+        return Effect("performed", None, self._ms(started), facts)
 
     def _content(self, op) -> bytes:
         if op.value_source == "text" and isinstance(op.value_ref, str):
@@ -923,9 +1129,11 @@ class CliProvider:
             return content.encode("utf-8")
         raise Refused("a write names its content")
 
-    def _write_file(self, op, env, started) -> Effect:
+    def _write_file(self, op, env, started, data: bytes | None = None) -> Effect:
+        if data is None and "change" in op.args:        # decision O-9: a file's permissions (HOW_KIND "toggle")
+            return self._set_mode(op, env, started)
         rel = _contained(env.root, op.args["path"])
-        data = self._content(op)
+        data = self._content(op) if data is None else data
         fd, name, made = _parent(env.root, rel, create=True)
         try:
             info = _lstat(fd, name)
@@ -937,25 +1145,12 @@ class CliProvider:
                 old, size = _read_at(fd, name, sidecar.MAX_BODY)
                 capture = None
                 if size <= sidecar.MAX_BODY:
-                    capture = self._capture("overwritten", json.dumps(
-                        {"path": rel, "base64": base64.b64encode(old).decode("ascii")}))
+                    capture = self._capture("overwritten", json.dumps(     # its folder: `nsf nervous put-back`
+                        {"path": rel, "root": os.path.realpath(env.root),
+                         "base64": base64.b64encode(old).decode("ascii")}))
                 undo = {"undo": "write_file", "path": rel, "undo_capture": capture} if capture else \
                     {"undo": None, "path": rel}
-            temp = f".nsf-write-{_secrets.token_hex(8)}"
-            handle = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644,
-                             dir_fd=fd)
-            try:
-                view = memoryview(data)
-                while view:
-                    view = view[os.write(handle, view):]
-                os.fsync(handle)
-            finally:
-                os.close(handle)
-            try:
-                os.rename(temp, name, src_dir_fd=fd, dst_dir_fd=fd)
-            except OSError:
-                os.unlink(temp, dir_fd=fd)
-                raise
+            _write_at(fd, name, data)
         finally:
             os.close(fd)
         if made:                                   # the first folder made on the way goes, with what is in it

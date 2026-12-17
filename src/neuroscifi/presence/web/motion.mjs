@@ -30,6 +30,20 @@ export const LIFE = Object.freeze({
   ambientFps: 30,                                                 // frame cap while only the life layer moves
   responsiveFps: 60,                                              // frame cap while it answers an input event
 });
+// Reduce Motion (ADR-154): the one budget every moving part of the figure passes through.
+// pace: how fast the figure's own time runs against the clock; the engine's step and the living body (nerve, organism,
+// pose, stage, its things and limbs) all advance by it, so a part added later is slowed without knowing of the setting.
+// reach: how far the reflexes and the life layer go (the pointer, scrolling, typing, the voice, a stage's ripple, the
+// gestures, the drift and stir of the matter). The caps hold whatever else asks for more, per second of the clock:
+// speed and travel in units, turn in radians, grow as a share of a size, fade in opacity, blink the length of a blink in
+// seconds, open how fast the eyes open or close (their height per second), matter how fast a part of the body swells or
+// thins (a share of its size per second). Full motion is today's figure, unchanged. There is no still budget: the figure always moves.
+export const MOTION = Object.freeze({
+  full: Object.freeze({ mode: 'full', pace: 1, reach: 1, speed: Infinity, travel: Infinity, turn: Infinity, grow: Infinity, fade: Infinity, blink: 0.17, open: Infinity, matter: Infinity }),
+  reduce: Object.freeze({ mode: 'reduce', pace: 0.5, reach: 0.45, speed: 6, travel: 2.5, turn: 0.4, grow: 0.08, fade: 1.2, blink: 0.7, open: 1.5, matter: 0.25 }),
+});
+// a cap of the budget per second of the figure's own time (what the integrators step in)
+export const own = (B, cap) => cap / B.pace;
 const ENV0 = () => ({ act: 0, lvl: 0, amp: 0, bAmp: 0, breath: 0, ph: [0, 1.7, 3.1], gx: 0, gy: 0, tx: 0, ty: 0, hold: 0, hush: 0,
   swayT: 0, sway: 0, swayV: 0, squash: 0, squashV: 0, rippleT: 0, rippleA: 0, calm: 1, calmT: 1, glow: 0.5,
   ax: 50, ay: 88, bcx: 50, bcy: 55, rb: 30, want: null });
@@ -90,7 +104,9 @@ export class MotionEngine {
     this.slots = new Map();   // each slot's spring comes from its role (ROLES)
     this.energy = 1;
     this.level = null;
-    this.reduced = false;
+    this.reduced = false;      // the gallery's catalogue of still drawings only (gallery.mjs): never a choice of the person
+    this.budget = MOTION.full; // Reduce Motion or not (setMotion)
+    this.lag = 0; this.tOut = null;   // how far the figure's own time is behind the clock (a slower pace)
     this.sceneAt = 0;
     this.maxSpeed = 0;
     this.scene = null;
@@ -116,6 +132,10 @@ export class MotionEngine {
     });
   }
 
+  // 'reduce' or 'full' (ADR-154): changes at once, nothing restarts; the figure's own time goes on from where it is.
+  setMotion(mode) { this.budget = MOTION[mode] ?? MOTION.full; }
+  get calmed() { return this.budget.pace < 1; }
+
   // True while the life layer runs: the frame loop keeps going (at LIFE.ambientFps when nothing else moves).
   get alive() { return this.life && !this.reduced && !!this.scene; }
 
@@ -124,11 +144,12 @@ export class MotionEngine {
   // arrived while the loop was paused (hidden page, off screen).
   look(x, y, hold = 6) {   // pointer direction, -1..1; back to rest after `hold` seconds without a new look
     if (!this.alive || this.dim) return;
-    this.env.tx = clamp(finite(x), -1, 1); this.env.ty = clamp(finite(y), -1, 1); this.env.hold = finite(hold, 0);
+    const k = this.budget.reach;
+    this.env.tx = k * clamp(finite(x), -1, 1); this.env.ty = k * clamp(finite(y), -1, 1); this.env.hold = finite(hold, 0);
   }
   release() { this.env.tx = 0; this.env.ty = 0; this.env.hold = 0; }
-  kick(v) { if (this.alive) this.env.swayT = clamp(this.env.swayT + 0.02 * finite(v), -5, 5); }   // scroll impulse
-  tap(f = 1) { if (this.alive) this.env.squashV = clamp(this.env.squashV + 5 * finite(f), -12, 12); }   // a keystroke
+  kick(v) { if (this.alive) this.env.swayT = clamp(this.env.swayT + 0.02 * this.budget.reach * finite(v), -5, 5); }   // scroll impulse
+  tap(f = 1) { if (this.alive) this.env.squashV = clamp(this.env.squashV + 5 * this.budget.reach * finite(f), -12, 12); }   // a keystroke
   pulse() { if (this.alive) { this.env.rippleT = 0; this.env.rippleA = 1e-6; } }      // a real stage transition
   focus(on) { this.env.calmT = on ? 1 : 0.55; }                                    // window focus
   rest() {
@@ -151,7 +172,7 @@ export class MotionEngine {
       const want = targets[name];
       if (!Number.isFinite(want)) continue;
       const ch = this.rig[name];
-      ch.target = clamp(want, c.lo, c.hi); ch.hold = h; took = true;
+      ch.target = clamp(c.rest + (want - c.rest) * this.budget.reach, c.lo, c.hi); ch.hold = h; took = true;
     }
     const r = this.rig;
     within(r.shiftX, r.shiftY, 'target', RIG_TRAVEL);
@@ -166,7 +187,7 @@ export class MotionEngine {
     let took = false;
     for (const [name, c] of RIG_ENTRIES) {
       if (!Number.isFinite(values[name])) continue;
-      this.rig[name].v = clamp(values[name], c.lo, c.hi); this.rig[name].vel = 0; took = true;
+      this.rig[name].v = clamp(c.rest + (values[name] - c.rest) * this.budget.reach, c.lo, c.hi); this.rig[name].vel = 0; took = true;
     }
     return took;
   }
@@ -187,6 +208,7 @@ export class MotionEngine {
   // definition after its role's delay (none when instant or reduced); a newer scene inside the delay replaces what
   // is waiting without moving the start later.
   setScene(scene, { t = 0, instant = false } = {}) {
+    t -= this.lag;   // the figure's own time
     this.scene = scene;
     this.sceneAt = t;
     const held = Array.isArray(scene.held) ? scene.held : [];
@@ -235,8 +257,8 @@ export class MotionEngine {
     s.key = key;
     s.bornAt = t;   // the slot's own decay clock
     if (next) {
-      if (!s.pos) {
-        s.pos = collapsed(pointsFor(s.name), next.cx, next.cy);   // appear: grow out of a point
+      if (!s.pos) {   // appear: grow out of a point; with Reduce Motion it fades in where it stands, at its size
+        s.pos = this.calmed && next.pts.length === pointsFor(s.name) * 2 ? Float64Array.from(next.pts) : collapsed(pointsFor(s.name), next.cx, next.cy);
         s.vel.fill(0);
       }
       s.base = align(s.pos, next.pts, next.closed);
@@ -248,9 +270,10 @@ export class MotionEngine {
       s.anims = next.anims ?? [];
       s.animState = s.anims.map(() => ({ phase: 0 }));
       s.cx = next.cx; s.cy = next.cy;
+      const [x0, y0, x1, y1] = bbox(next.pts); s.size = Math.max(1, (x1 - x0) / 2, (y1 - y0) / 2);   // its reach from its middle
     } else if (s.pos) {
       const [cx, cy] = centroid(s.pos);
-      s.base = collapsed(pointsFor(s.name), cx, cy);                // leave: shrink into a point
+      s.base = this.calmed ? Float64Array.from(s.pos) : collapsed(pointsFor(s.name), cx, cy);   // leave: shrink into a point (Reduce Motion: fade where it is)
       s.opTarget = 0;
       s.anims = []; s.animState = [];
       s.fillWanted = false;
@@ -292,7 +315,7 @@ export class MotionEngine {
 
   // One animation on the points `out` of slot s (its clock, origin and state).
   _anim(out, s, a, st, t, dt) {
-    const E = this.energy;
+    const B = this.budget, E = this.energy * B.reach, turn = own(B, B.turn);
     const age = t - s.bornAt;
     const decay = a.decay ? Math.exp(-age / a.decay) : 1;
     const ph = a.phase ?? 0;
@@ -300,9 +323,9 @@ export class MotionEngine {
     const ox = a.ox ?? s.cx, oy = a.oy ?? s.cy;
     switch (a.k) {
       case 'swing': rotate(out, ox, oy, ((a.amp * Math.PI) / 180) * E * decay * wave(a.period)); break;
-      case 'spin': st.phase += Math.min(a.speed, BUDGET.maxRotationSpeed) * E * decay * dt; rotate(out, ox, oy, st.phase); break;
+      case 'spin': st.phase += Math.min(Math.min(a.speed, BUDGET.maxRotationSpeed) * E, turn) * decay * dt; rotate(out, ox, oy, st.phase); break;
       case 'orbit': {
-        st.phase += a.speed * Math.max(0.4, E) * decay * dt;
+        st.phase += Math.min(a.speed * Math.max(0.4, E), turn) * decay * dt;
         const [cx, cy] = [s.cx, s.cy];
         const ang = (a.a0 ?? -Math.PI / 2) + st.phase;
         translate(out, ox + Math.cos(ang) * a.r - cx, oy + Math.sin(ang) * a.r - cy);
@@ -327,7 +350,11 @@ export class MotionEngine {
   // going on its own (alive), so "settled" still means what it says.
   step(dt, t) {
     let moving = false;
-    const vmax = BUDGET.maxVelocity, amax = BUDGET.maxAcceleration;
+    // the figure's own time: with a slower pace it falls behind the clock by as much as it was slowed
+    const B = this.budget;
+    if (B.pace !== 1 && this.tOut !== null && t > this.tOut) this.lag += Math.min(t - this.tOut, 1) * (1 - B.pace);
+    this.tOut = t; t -= this.lag; dt *= B.pace;
+    const vcap = Math.min(BUDGET.maxVelocity, own(B, B.speed)), amax = BUDGET.maxAcceleration, fade = own(B, B.fade) * dt;
     const subs = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = dt / subs;
     const alive = this.alive;
@@ -349,7 +376,9 @@ export class MotionEngine {
         if (s.opTarget === 0) s.pos = null;
         continue;
       }
-      const p = s.pos, v = s.vel, k = s.k, c = s.c;
+      // Reduce Motion: a slot changes its form no faster than the budget lets it turn (a small sign then turns no faster
+      // than a large one)
+      const p = s.pos, v = s.vel, k = s.k, c = s.c, vmax = B.turn === Infinity ? vcap : Math.min(vcap, own(B, B.turn) * (s.size ?? 1));
       let maxD = 0, maxV = 0;
       for (let j = 0; j < subs; j++) {
         for (let i = 0; i < p.length; i++) {
@@ -368,7 +397,7 @@ export class MotionEngine {
       }
       if (maxV > this.maxSpeed) this.maxSpeed = maxV;
       const dop = s.opTarget - s.opacity;
-      s.opacity += dop * Math.min(1, dt * (s.opTarget > s.opacity ? 7 : 5));
+      s.opacity += clamp(dop * Math.min(1, dt * (s.opTarget > s.opacity ? 7 : 5)), -fade, fade);
       if (Math.abs(s.opTarget - s.opacity) < 0.01) s.opacity = s.opTarget;
       if (s.fill !== s.fillWanted && maxD < 2.5) s.fill = !!s.fillWanted;
       if (s.opTarget === 0 && s.opacity === 0 && maxD < 0.3) { s.pos = null; s.vel.fill(0); continue; }
@@ -392,7 +421,7 @@ export class MotionEngine {
     const hushed = e.hush > 0;   // held still (hush): the flow, the breath, their strength and the gaze keep where they are
     if (hushed) e.hush = Math.max(0, e.hush - d);
     else {
-      e.calm += (e.calmT * (this.dim ? L.dim : 1) - e.calm) * ease(2);
+      e.calm += (e.calmT * (this.dim ? L.dim : 1) * this.budget.reach - e.calm) * ease(2);
       e.act += (clamp(finite(this.activity), 0, 1) - e.act) * ease(1.2);
       const lv = clamp(finite(this.level ?? 0), 0, 1);
       e.lvl += (lv - e.lvl) * ease(lv > e.lvl ? 18 : 6);
@@ -406,7 +435,7 @@ export class MotionEngine {
     }
     if (e.hold > 0 && (e.hold -= d) <= 0) this.release();
     if (this.dim) this.release();
-    if (!hushed) { e.gx += (e.tx - e.gx) * ease(7); e.gy += (e.ty - e.gy) * ease(7); }
+    if (!hushed) { const most = (this.budget.speed / 6 / this.budget.pace) * d; e.gx += clamp((e.tx - e.gx) * ease(7), -most, most); e.gy += clamp((e.ty - e.gy) * ease(7), -most, most); }   // the eyes go about 6 units for a whole look
     // scroll: the impulse sets where the figure is pushed (decaying), and an underdamped spring follows it; so the
     // push builds over a few frames instead of landing in one, and overshoots a little (the "jelly")
     e.swayT *= Math.exp(-3 * d);
@@ -414,8 +443,8 @@ export class MotionEngine {
     e.squashV += (-90 * e.squash - 2 * 0.3 * Math.sqrt(90) * e.squashV) * d; e.squash = clamp(e.squash + e.squashV * d, -1, 1);
     if (e.rippleA > 0) {   // a short attack (no step), then the decay
       e.rippleT += d;
-      e.rippleA = Math.max(1e-6, (1 - Math.exp(-e.rippleT / 0.12)) * Math.exp(-e.rippleT / L.rippleS));
-      if (e.rippleT > 0.5 && e.rippleA < 0.01) e.rippleA = 0;
+      e.rippleA = Math.max(1e-6, (1 - Math.exp(-e.rippleT / 0.12)) * Math.exp(-e.rippleT / L.rippleS) * this.budget.reach);
+      if (e.rippleT > 0.5 && e.rippleA < 0.01 * this.budget.reach) e.rippleA = 0;
     }
     e.glow += ((this.dim ? 0.3 : 0.5 + 0.28 * e.act + 0.32 * e.lvl + 0.25 * e.rippleA) - e.glow) * ease(3);
     if (![e.amp, e.bAmp, e.breath, e.gx, e.gy, e.sway, e.swayV, e.squash, e.glow, e.ax, e.ay, e.rb, ...e.ph].every(Number.isFinite)) {
@@ -435,7 +464,9 @@ export class MotionEngine {
   // Returns whether any channel still moves.
   _rigStep(d) {
     if (this.dim) this.relax();
-    const r = this.rig, subs = Math.max(1, Math.ceil(d * 120)), h = d / subs;
+    const r = this.rig, subs = Math.max(1, Math.ceil(d * 120)), h = d / subs, B = this.budget;
+    // the budget's caps on the rig, in each channel's own units (degrees for the lean)
+    const cap = { shiftX: B.travel, shiftY: B.travel, eyeX: B.speed, eyeY: B.speed, lean: (B.turn * 180) / Math.PI, squash: B.grow, eyeOpen: B.open, eyeWide: B.open };
     let moving = false;
     for (const [name, c] of RIG_ENTRIES) {
       const ch = r[name];
@@ -443,7 +474,8 @@ export class MotionEngine {
       if (ch.v === ch.target && ch.vel === 0) continue;
       const k = c.stiffness, damp = 2 * c.damping * Math.sqrt(k);
       for (let j = 0; j < subs; j++) {
-        ch.vel = clamp(ch.vel + (k * (ch.target - ch.v) - damp * ch.vel) * h, -c.vmax, c.vmax);
+        const vm = Math.min(c.vmax, own(B, cap[name]));
+        ch.vel = clamp(ch.vel + (k * (ch.target - ch.v) - damp * ch.vel) * h, -vm, vm);
         const v = ch.v + ch.vel * h;
         ch.v = clamp(v, c.lo, c.hi);
         if (ch.v !== v) ch.vel = 0;
@@ -483,7 +515,7 @@ export class MotionEngine {
         out[i] = cx + x * (1 + dl); out[i + 1] = cy + y * (1 + dl);
       }
     }
-    const lean = e.gx * e.rb * LIFE.gazeLean, swell = LIFE.levelSwell * e.lvl * clamp(this.vigor, 0, 1.6);
+    const lean = e.gx * e.rb * LIFE.gazeLean, swell = LIFE.levelSwell * e.lvl * clamp(this.vigor, 0, 1.6) * this.budget.reach;
     if (body || eye) {
       this._carry(out, swell, lean);
       if (eye) {   // the eyes' whole travel: the pointer's gaze and the rig's eye channels, summed, then limited

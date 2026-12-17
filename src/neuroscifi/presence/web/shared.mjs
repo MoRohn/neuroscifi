@@ -11,7 +11,8 @@ const tell = (event) => { for (const fn of listeners) { try { fn(event); } catch
 
 // The events between two states of the bubble (pure): [{ type, ... }].
 //   said    { turn, text, final }            the person's words, provisional until final
-//   reply   { turn, text, from, voice, task } a reply's text; from: how much of it was already told; task: what it is about
+//   reply   { turn, text, from, voice, task, calm } a reply's text; from: how much of it was already told; task: what it is
+//           about; calm: it is about danger or grief (the reply said so), and nothing of the exchange is shown
 //   unsaid  { turn }                         the words of that turn were taken back
 //   forget  {}                               something was forgotten or the bubble emptied: nothing of it stays
 export function between(before, after) {
@@ -29,7 +30,7 @@ export function between(before, after) {
   if (b.you?.text && (b.you.text !== same?.you?.text || b.you.final !== same?.you?.final)) out.push({ type: 'said', turn: b.seq, text: b.you.text, final: b.you.final });
   const was = replyOf(same)?.text ?? '', is = replyOf(b);
   // a spoken reply grows sentence by sentence; the fixed sentences of an answer that could not be given are no talk
-  if (is && is.text !== was && (is.voice || b.talk || (b.response?.lead && b.response.form !== 'document'))) out.push({ type: 'reply', turn: b.seq, text: is.text, from: is.text.startsWith(was) ? was.length : 0, voice: is.voice, task: b.taskId });
+  if (is && is.text !== was && (is.voice || b.talk || (b.response?.lead && b.response.form !== 'document'))) out.push({ type: 'reply', turn: b.seq, text: is.text, from: is.text.startsWith(was) ? was.length : 0, voice: is.voice, task: b.taskId, ...(b.talk?.heavy ? { calm: true } : {}) });
   return out;
 }
 let last = null;

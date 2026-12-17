@@ -256,6 +256,8 @@ Existing addresses keep their names, their section ids and their heading ids. Ne
 | `#autonomy` | control | System | Autonomy | `console.autonomy.*` |
 | `#checkpoints` | control | System | Checkpoints | `console.checkpoints.*` |
 | `#phones` | control | System | Add a phone | add a phone or tablet |
+| `#places` **new** | control | System | Allowed places | the folders where the agent may act when asked: allow one (look only or change files; an hour, today, a week or until removed) and remove one (Day 1 package 5; `nsf nervous` keeps every other kind of place) |
+| `#learned` **new** | control | System | What it has learned | what the agent learned by itself, within fixed limits, each with Undo; no switch and no question (Day 1 package 8; the same list as `nsf learned`) |
 | `#privacy` **new** | control | System | Privacy and web | the web settings (from Research): web access, autonomous research, research from phones, sandboxed rendering, latest questions on phones; and the privacy sentence `askHelp` (row `console.disclose.ask`, from the research form; section 7.1, owner decision O27) |
 | `#appearance` **new** | control | System | Appearance | theme, motion, motion intensity, model doodles (today in the entity's panel, `presence.mjs:73-89`; the panel keeps a link here) |
 
@@ -1479,7 +1481,7 @@ source is still real appears once more (ADR-102). Dismissing never answers the q
 | Kept where | What | Why it stays there |
 |---|---|---|
 | this browser, `localStorage` (as today) | the theme (`nsf.theme`, `theme.mjs:6`); the entity's motion, intensity and doodle preferences (`nsf.presence.prefs`, `contracts.mjs:46`); the console's voice settings (`voice-ui.mjs:38`) | there is no authorised transport for preferences between the console (loopback only) and a paired phone, and §11 forbids a second store or a new sync path. Pocket keeps nothing of the voice panel in storage (`voice-ui.mjs:42`) |
-| this page, in memory only | drafts in the composer; recent items of the menu; which item a workspace shows | the console keeps your last question in memory only, never stored (`console.js:3128-3132`); Pocket's credentials live in tab memory (POC-07, `pocket/web/sw.js:15`). Writing drafts to `sessionStorage`, as the plan's §6.2 suggested, would store question text that today is never stored; the composer's element persists across modes anyway, so a draft survives every move inside the page |
+| this page, in memory only | drafts in the composer; recent items of the menu; which item a workspace shows | the console keeps your last question in memory only, never stored (`console.js:3128-3132`); Pocket's credential is kept sealed on the device and never read by its service worker (POC-07 as changed by O-3, `pocket/web/pair-keep.mjs`). Writing drafts to `sessionStorage`, as the plan's §6.2 suggested, would store question text that today is never stored; the composer's element persists across modes anyway, so a draft survives every move inside the page |
 | already shared, unchanged | research tasks of one family, handoff of a research session (`research-ui.mjs:702-780`), voice handoff, the outbox per device (in the vault when open, `outbox.mjs:1-6`) | these are the authorised contracts that exist; PRESENCE shows them, it adds nothing to them |
 
 **Recent activity and work history** (directive §8, line 907). Two different things, kept where they already are:

@@ -434,6 +434,13 @@ def new_page(browser, request):
         ctx.close()
 
 
+def clear_kept_pairing(page):
+    """What a browser does to a pairing Pocket keeps sealed on the phone (Day 1 O-3) when it clears the site's storage
+    (a private window closed, Safari after 7 days without a visit): the next load is not paired."""
+    page.evaluate("""() => new Promise(done => { const q = indexedDB.deleteDatabase("nsf-pair");
+                                                  q.onsuccess = q.onerror = q.onblocked = () => done(); })""")
+
+
 def pair(page, code="test-only"):
     if not page.locator("#code").is_visible():     # Pocket shows one page at a time (package 3C): pairing is on Your machine
         nav.go(page, "spark")

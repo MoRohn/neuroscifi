@@ -899,7 +899,11 @@ def settled_predictions(db, *, about_knowledge, since=None, as_of=None) -> list[
 
 
 def calibrated_forecasts_enabled(db) -> bool:
-    return bool(getattr(state.get_config(db), "calibrated_forecasts", True))
+    """The setting, unless the owner has undone the calibration (Day 1 package 8,
+    instance/learning_gate.py)."""
+    from ..instance import learning_gate
+    return bool(getattr(state.get_config(db), "calibrated_forecasts", True)) and \
+        learning_gate.applies(db, "ranking", "calibration")
 
 
 def recalibrations(db) -> dict:

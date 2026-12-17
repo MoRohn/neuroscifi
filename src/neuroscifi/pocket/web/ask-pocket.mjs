@@ -62,7 +62,8 @@ export function keeps(error) {
 export function outcomeOfError(error) {
   const status = error && typeof error === 'object' ? error.status : undefined;
   if (!Number.isInteger(status) || status < 0 || status > 599) return { kind: 'thrown' };
-  return { kind: 'error', status, code: typeof error.code === 'string' ? error.code : null };
+  const said = typeof error.said === 'string' && error.said.trim() ? { said: error.said } : {};    // no_answer's own words
+  return { kind: 'error', status, code: typeof error.code === 'string' ? error.code : null, ...said };
 }
 
 // A sentence of the page (research-ui.mjs say(): "Evidence review loaded.", "Saved in your encrypted vault for 24
@@ -162,7 +163,16 @@ export function mountPocketAsk(root, ctx) {
     return Object.freeze({ ...cancel, name: question ? `${cancel.label} · “${question}”` : cancel.label });
   }
 
+  // the look-up question put in the ask box (SEC-02): the next Send of that question sends it as research (SEC-01)
+  let lookDraft = null;
+  function draftLookUp(question, leftOut) {
+    ask.setDraft(question);
+    lookDraft = question;
+    return fromSubmit({ kind: 'look_up', left_out: leftOut }, { app: 'pocket' });
+  }
   async function send({ text, route = null }) {
+    if (lookDraft !== null && route == null && text === lookDraft) route = 'research';    // only the drafted question
+    lookDraft = null;
     // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1); if the
     // question does not become a task (kept on the device, refused, failed) the earlier one is the focus task again,
     // still not followed, so its Cancel stays beside the message (keep(); LIVING S1 fix round, B2)
@@ -180,6 +190,7 @@ export function mountPocketAsk(root, ctx) {
       if (outcome && outcome.kind === 'task' && typeof outcome.task?.id === 'string') { became = true; track(outcome.task.id, outcome.workerMissing === true); }
       // kept on the device: the outcome's sentence first, then the line of what waits (W1)
       if (outcome && outcome.kind === 'offline' && outcome.kept === true) restTimer = win.setTimeout(rest, REST_MS);
+      if (outcome && outcome.kind === 'look_up' && typeof outcome.question === 'string' && outcome.question) draftLookUp(outcome.question, []);
       return outcome;
     } finally {
       if (!became && about === null) ({ about, lastRow } = before);
@@ -197,7 +208,11 @@ export function mountPocketAsk(root, ctx) {
     check: typeof ctx.check === 'function' ? (text) => ctx.check(requestBody(text)) : undefined,
     onAction: (action, vm, on) => {
       // a conversation reply's (RELATIONAL): the same words (or the offered question) as research; the exchange forgotten
-      if (action === 'look-up') { if (on && on.question) ask.send(on.question, { route: 'research' }); return; }
+      // SEC-02: the offered question is put in the ask box to check and change, with what was left out; Send sends it
+      if (action === 'look-up') {
+        if (on && on.question) ask.render(draftLookUp(on.question, vm?.primary?.action === 'look-up' ? vm.primary.leftOut ?? [] : []));
+        return;
+      }
       if (action === 'forget-talk') { if (on && on.turn) ctx.forgetTalk?.(on.turn).then((done) => { if (done) { ask.forget(on.turn); ask.render(fromSubmit({ kind: 'forgotten' }, { app: 'pocket' })); } }); return; }
       // a continuation, a candidate, a stopped task's Continue: about the task the action names (V1 P-b, P-d)
       if (on && on.task && vm && vm.from === 'continuity') { ctx.act?.(action, on.task); return; }

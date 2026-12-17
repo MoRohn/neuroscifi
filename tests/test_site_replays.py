@@ -180,9 +180,15 @@ def test_site_walkthrough_text_is_written_out_from_the_recordings(built):
     assert "example.com" not in text and "https://post" not in text      # test addresses are not offered as links
 
 
+OWNERS_LEARNING = ("Your Neuro agent learns from how you use it, by itself and within fixed limits. You can open what it has "
+                   "learned, and undo it.",)
+
+
 def _overclaims(text: str) -> list[str]:
     """The sentences that speak of learning or a gain without a negation, or promise reliability."""
     out = []
+    for said in OWNERS_LEARNING:        # the owner's own words of 2026-12-17 (O-1b): they say that it learns, not that it helps
+        text = text.replace(said, " ")
     for sentence in (x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()):
         if re.search(r"\blearn(s|ing|ed)?\b|\bgain\b", sentence, re.I) and not sentence.startswith("Learning "):
             if not re.search(r"\bnot\b|\bno\b|\bnone\b|\bnothing\b|\boff\b|\bneither\b", sentence, re.I):

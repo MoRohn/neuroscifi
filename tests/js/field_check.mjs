@@ -36,4 +36,10 @@ document.hidden=false;await unlock();assert.equal(n("feedback").hidden,false);
 n("locallearn").checked=true;await outcomes[0].onclick();
 const saved=JSON.parse([...storage.values()][0]);const savedRows=await openBox(saved,await vaultKey("correct horse test vault",saved.salt));
 assert.equal(savedRows.length,1);assert.equal(savedRows[0].learn,true);assert.equal(savedRows[0].outcome,"continued");
+// Day 1 K-5: Lock and clear also drops the pairing this phone kept (pair-keep.mjs: the sealed copy, its key and, O-8, the count of wrong codes)
+{const deleted=[];globalThis.indexedDB={open(){const req={result:{close(){},transaction(){const t={objectStore:()=>({delete:k=>{deleted.push(k);return {};}})};queueMicrotask(()=>t.oncomplete?.());return t;}}};queueMicrotask(()=>req.onsuccess());return req;}};
+ document.hidden=true;listeners.visibilitychange();await new Promise(r=>setTimeout(r,10));document.hidden=false;
+ assert.deepEqual(deleted,[],"a hidden page locks but keeps the kept pairing (O-3: it survives a closed tab)");await unlock();
+ await n("lock").onclick();await new Promise(r=>setTimeout(r,10));
+ assert.deepEqual(deleted.sort(),["device-key","pairing","tries"],"Lock and clear drops the kept pairing");delete globalThis.indexedDB;}
 console.log("Passed private vault round trip, wrong key, hidden-page lock, pending forecast restore, feedback, field validation, missing source and abstention.");

@@ -4,6 +4,7 @@
 // here, before any microphone, camera or sensor can start (each needs a tap), so it hears every `nsf:capture` event.
 import { Presence, expose } from './presence.mjs';
 import { PocketChannel } from './channel.mjs';
+import { motionReduced } from './theme.mjs';
 import { mountShell } from './shell.mjs';
 import { forApp } from './destinations.mjs';
 import { lineUnder } from './line.mjs';
@@ -194,7 +195,7 @@ shell = mountShell({
     voice: { label: 'Turn the microphone off', run: stopping(() => window.__nsfVoice?.client?.micOff()) },
     'voice-check': { label: 'Turn the microphone off', run: stopping(() => window.__nsfVoice?.check?.micOff()) },
     dictation: { label: 'Stop', run: stopping(() => document.dispatchEvent(new CustomEvent('pocketstopdictation'))) } },
-  reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+  reducedMotion: () => motionReduced(),   // this device's setting or the person's choice (theme.mjs, ADR-154)
 });
 // A new answer: the menu follows it. Research open when the pairing ends closes to Presence (the shell keeps a page
 // whose answer is not known); one asked for before pairing opens now that it is allowed.
@@ -268,6 +269,6 @@ new ResizeObserver(() => requestAnimationFrame(() => window.pocketAsk?.ask.fit()
 // once under reduced motion.
 new MutationObserver(() => {
   if (presence.panel.hidden) return;
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const smooth = !motionReduced();
   requestAnimationFrame(() => presence.panel.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
 }).observe(presence.panel, { attributes: true, attributeFilter: ['hidden'] });

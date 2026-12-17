@@ -92,6 +92,8 @@ def test_each_item_says_everything_the_row_said(history, new_page):
             names.append(f"Cancel research task: {what}")
         if status in ("failed", "partial", "cancelled"):
             names.append(f"{'Resume' if status == 'failed' else 'Run again'} research task: {what}")
+        if status in ("completed", "failed", "partial", "cancelled"):      # SEC-04: an ended research can be forgotten
+            names.append(f"Forget research task: {what}")
         expect(item.get_by_role("button")).to_have_count(len(names))
         for name in names:
             expect(item.get_by_role("button", name=name, exact=True)).to_be_visible()

@@ -201,6 +201,12 @@ FORWARDERS = {
     "neuroscifi.pocket.research_routes:handle": "a requeue from the owner's paired device, with the task's own origin",
     "neuroscifi.voice.bridge:Bridge._submit_locked": "the speaking principal's origin (the owner's voice)",
     "neuroscifi.voice.bridge:Bridge._continue_research": "a requeue by the owner's voice, with the principal's origin",
+    "neuroscifi.dialogue.turn:_abilities": "the owner surface's origin, only to read which places it may name; starts "
+                                           "nothing",
+    "neuroscifi.dialogue.turn:_allow_first": "the owner surface's origin, only to read whether a place is allowed; starts "
+                                             "nothing",
+    "neuroscifi.dialogue.turn:_without_model": "the owner surface's origin, only to ask whether a message is an action; "
+                                               "starts nothing",
     "neuroscifi.webcortex.bench.live:_task": "a live benchmark's origin on its own temporary individual",
     "neuroscifi.acceptance.cognition.infovalue:_Web._consolidate": "benchmark: a staged task on a temporary individual",
     "neuroscifi.acceptance.cognition.knowledge:_World._consolidate": "benchmark (lane K): a staged task on a "

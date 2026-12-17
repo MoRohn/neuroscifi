@@ -393,7 +393,7 @@ def test_server_stopped_shows_one_banner_and_disables_changes(uat, new_page):
     page.locator("#refreshGraphs").click()
     banner = page.locator("#offline")
     expect(banner).to_be_visible()
-    expect(banner).to_contain_text("Server stopped. Restart nsf console and open the new URL it prints.")
+    expect(banner).to_contain_text("Your machine stopped answering. Run nsf start on it again and open the link it prints.")
     expect(page.locator("#graphs .msg.error")).to_have_count(0)
     expect(page.locator("#datasetTable tbody tr")).to_have_count(rows)
     assert page.locator("#learnContext option").all_inner_texts() == options, "selects are not rewritten"
@@ -641,11 +641,11 @@ def test_wording_and_dialog_focus(uat, new_page):
     page = new_page(1280, 900)
     page.goto(uat.url.split("#")[0])
     locked = page.locator("#lockedText")   # U1/U2: what to do, and that the token lasts for the console run
-    expect(locked).to_contain_text("valid for as long as this console runs")
+    expect(locked).to_contain_text("works until nsf start is stopped")
     assert "one-time" not in locked.inner_text()
     page.goto(uat.url.split("#")[0] + "#token=" + "w" * 40)
-    expect(locked).to_contain_text("session token was rejected")
-    expect(locked.locator("code", has_text="nsf console")).to_be_visible()   # U-28 / U3
+    expect(locked).to_contain_text("This link is no longer valid")
+    expect(locked.locator("code", has_text="nsf start")).to_be_visible()   # U-28 / U3
     assert "`" not in locked.inner_text()
     page.goto(uat.url)
     landed(page)

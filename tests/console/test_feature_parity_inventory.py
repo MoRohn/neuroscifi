@@ -270,6 +270,34 @@ W_NOW = {
 D_N7 = "NERVOUS-D-N7"
 D_N7_NOW = {("console.disclose.web-off", "words", None):
             "b0299a4d7e2ca5237b0b24b2be8aa45832dda887407ff0be45cf5b59746a2617"}
+# The owner's words of 2026-12-16, "Run the execution prompt.", ran package 7 of
+# docs/release/uat-2026-12-16/EXECUTION_PROMPT.md, whose item 3 asks for "one table of plain words"; finding DAY1-L12
+# names the console's stale texts that told a person who ran `nsf start` to restart `nsf console`. The new words are
+# package 7's, not the owner's; the approval counts only while each row holds the value pinned here.
+DAY1_RUN = "DAY1-RUN-2026-12-16"
+DAY1_RUN_NOW = {
+    ("console.recover.offline", "words", None): "351d2334737fe94b31c431a8299260fac96ba0f79de33287f074b5ab5d99d7c0",
+    ("console.disclose.locked", "words", None): "b7c21e50ebafb18f5044ac9c2c69ad3175c218ce48e7b5b7ce7bf66a0dd35912",
+    ("console.disclose.loopback", "words", None): "8d3dd3bb7b512934b345a0c58f02862ff9f29cd7a3dd4ef7292a85aa80a75107",
+    ("console.recover.token-rejected", "words", None):
+        "48f51368f209e85a5cff9bd958d5841d2ca0bb883d5b85c64ef4afad5a5f3eab",
+}
+# The owner's decisions O-3 and O-8 of 2026-12-16 (docs/release/day1-2026-12-16/DECISIONS.md) built on Pocket by Day 1
+# package 7: two new rows, "Keep this phone paired?" and the code asked before a kept pairing is used. New rows are
+# compared with no baseline, so each value is pinned here (the capability by its digest); the words are package 7's,
+# not the owner's, and no approval cites this decision, as no existing row changed.
+DAY1_O8 = "DAY1-O8-2026-12-17"
+POCKET_PAGE = "src/neuroscifi/pocket/web/index.html"
+DAY1_O8_NEW_ROWS = {
+    "pocket.spark.keep": {
+        "capability": "c6d885cbb826c21e81ec44cabcdf2414d482b37a35c0358b919f0499d1620a27",
+        "controls": ["keepask", "keepsays", "keepcode", "keepq", "keepyes", "keepno", "keepmsg"],
+        "scripted": [], "announces": ["keepmsg"]},
+    "pocket.spark.code": {
+        "capability": "4c88424999617a1c4aba4dd2410df5444a3c32aaa2ae7bffd3f17fec7ab275c6",
+        "controls": ["codeask", "codeentry", "codeforget", "codemsg"],
+        "scripted": [{"role": "button", "name": "Open", "in": POCKET_PAGE}], "announces": ["codemsg"]},
+}
 OWNER_WORDS = {ASK_SIMPLE: (ASK_SIMPLE_WORDS,), ASK_ANSWERS: (ASK_ANSWERS_WORDS, ASK_ANSWERS_TEXT_WORDS),
                AGENT_NAME: (AGENT_NAME_WORDS,), MACHINE_WORDS: (MACHINE_WORDS_WORDS,)}
 ASK_FORM = "console.research.ask"
@@ -282,21 +310,21 @@ ASK_SIMPLE_NOW = {
     ("console.disclose.ask-anyway", "words"): "Your question contains {kinds}. If you continue, the question is sent as written to search providers and to the sites they return, which may log it. This is recorded as your authorisation for this question only.",
     ("console.recover.ask-private", "words"): "Nothing was sent. Your question contains {kinds}. Remove personal details such as e-mail addresses, phone numbers or names you marked private, or tick “Send these details to search providers anyway”.",
     ("console.recover.ask-bytes", "words"): "Too long by {over} bytes. Shorten the question.",
-    **{(rid, "focus"): {"role": "textbox", "name": "Question or objective"} for rid in ASK_SIMPLE_ROWS[2:]},
+    **{(rid, "focus"): {"role": "textbox", "name": "Ask anything"} for rid in ASK_SIMPLE_ROWS[2:]},
     (POCKET_FORM, "capability"): "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
     ("pocket.recover.private-device", "words"): "Nothing was sent. The question contains {kinds}. Remove personal details and send again.",
     ("pocket.recover.private-spark", "words"): "Refused by your machine: the question contains personal details such as an e-mail address, a phone number or a name you marked private. Nothing was stored or searched. Remove personal details and send again.",
-    **{(rid, "focus"): {"role": "textbox", "name": "Question or objective"} for rid in ASK_SIMPLE_POCKET_ROWS[2:4]},
+    **{(rid, "focus"): {"role": "textbox", "name": "Ask anything"} for rid in ASK_SIMPLE_POCKET_ROWS[2:4]},
     ("pocket.recover.offline-wait", "capability"): "Told, on the ask box's line while the device is offline, that the question waits on the device and is sent later.",
     ("pocket.share-target", "capability"): "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and send; nothing is sent until you do.",
 }
-ASK_SIMPLE_SCRIPTED = {("textbox", "Question or objective"), ("button", "Start research"),
+ASK_SIMPLE_SCRIPTED = {("textbox", "Ask anything"), ("button", "Send"),
                        ("checkbox", "Send these details to search providers anyway"), ("button", "Talk"),
                        ("button", "Microphone on")}
-# Pocket's box (package ASK-B): the field, Send (named as the console's, Start research: fix round 2 of ASK-B, part 1)
+# Pocket's box (package ASK-B): the field, Send (named as the console's, Send: DAY1-M05)
 # and the microphone icon, which is Dictate where the Spark offers no voice (ASK-ANSWERS: no More), "Starting dictation"
 # while dictation starts (fix round 1 of ASK-B, C2).
-ASK_SIMPLE_POCKET_SCRIPTED = {("textbox", "Question or objective"), ("button", "Start research"), ("button", "Talk"),
+ASK_SIMPLE_POCKET_SCRIPTED = {("textbox", "Ask anything"), ("button", "Send"), ("button", "Talk"),
                               ("button", "Dictate"), ("button", "Microphone on"), ("button", "Starting dictation")}
 # The three rows ASK-A's fix round 2 added (M1), pinned (fix round 3, N7 i): new rows are compared with no baseline, so
 # without this a row could go, or its words change together with the code, and the gate would pass. A pin, not an
@@ -304,7 +332,7 @@ ASK_SIMPLE_POCKET_SCRIPTED = {("textbox", "Question or objective"), ("button", "
 ASK_A_NEW_ROWS = {
     "console.recover.ask-private-edited": {
         "words": "Nothing was sent. The question you sent contains {kinds}, and you have changed it since. Send it again when it is ready.",
-        "focus_after": {"role": "textbox", "name": "Question or objective"}},
+        "focus_after": {"role": "textbox", "name": "Ask anything"}},
     "console.recover.ask-private-named": {
         "words": "Nothing was sent. The question “{question}” contains {kinds}. Tick “Send these details to search providers anyway” to send it as written, or ask it again in your own words without them.",
         "focus_after": {"role": "button", "name": "Research this on the web now"}},
@@ -321,8 +349,8 @@ POCKET_MIC_SCRIPTED = [{"role": "button", "name": n, "in": "src/neuroscifi/voice
 ASK_B_NEW_ROWS = {
     "pocket.research.ask": {
         "capability": "Ask your Spark a question of up to 300 characters, from Presence or Research, in one field with Send, typed or dictated on the device; the kind of research is chosen automatically.",
-        "scripted": [{"role": "textbox", "name": "Question or objective", "in": "src/neuroscifi/presence/web/ask-state.mjs"},
-                     {"role": "button", "name": "Start research", "in": "src/neuroscifi/presence/web/ask-state.mjs"}, *POCKET_MIC_SCRIPTED],
+        "scripted": [{"role": "textbox", "name": "Ask anything", "in": "src/neuroscifi/presence/web/ask-state.mjs"},
+                     {"role": "button", "name": "Send", "in": "src/neuroscifi/presence/web/ask-state.mjs"}, *POCKET_MIC_SCRIPTED],
         "controls": ["researchask"], "words": None},
     "pocket.research.talk": {
         "capability": "Speak from the ask box with its one microphone icon: where your Spark offers voice it switches to voice mode (Voice opens, and Type instead brings you back); where it does not but this phone dictates on the device, it dictates into the field, shows its start while it begins, and a second tap stops it or cancels that start; otherwise it is not shown.",
@@ -398,6 +426,8 @@ OWNER_DECISIONS_PINNED = {
     "MACHINE-WORDS-2026-12-05": "03850a4c6fd994aacc48ad6be275961eb71a614e1bc42065f373ec6cd5606441",    # package W
     "LIVING-ANSWERS": "b59dd65da7e6af6c437eaca921f738c79711ce3b8687dc1281fd8d05c40a805e",              # LIVING S1, S3a
     "NERVOUS-D-N7": "f740fd4427cddbf4eb83ba1e08aa9af22909fc63f358b01d6fbf828b4e421d49",                # NERVOUS N23
+    "DAY1-RUN-2026-12-16": "bba8ba01694e82eefb4f7699c189c378f2fb2744a600ef032751c290e879857f",         # Day 1 package 7
+    "DAY1-O8-2026-12-17": "1840a6445586112403afa5ff7777fdc8f3b1ddd2db0026a9b48ecc59102d0695",          # Day 1 package 7
 }
 # A decision narrower than a row: the only items its approvals may name. PRESENCE-NAV lets the sidebar list itself go,
 # never the counts openCount and activeCount, which are controls of the same row. PRESENCE-NAV-POCKET lets only the two
@@ -807,6 +837,9 @@ def approval_problems(inventory, baseline):
             if decision["id"] == D_N7 and not w_holds(inventory, entry, D_N7_NOW):
                 problems.append(f"{what}: decision {D_N7} lets in only the new value this test pins (D_N7_NOW); the "
                                 "row holds another, so the approval does not count.")
+            if decision["id"] == DAY1_RUN and not w_holds(inventory, entry, DAY1_RUN_NOW):
+                problems.append(f"{what}: decision {DAY1_RUN} lets in only the new value this test pins (DAY1_RUN_NOW); "
+                                "the row holds another, so the approval does not count.")
             if decision["id"] == ASK_ANSWERS and not ask_answers_holds(inventory, entry):
                 problems.append(f"{what}: decision {ASK_ANSWERS} lets dictate go only while the row records the "
                                 "microphone icon's Dictate (voice-talk.mjs), so the approval does not count.")
@@ -1380,6 +1413,48 @@ def test_the_d_n7_decision_lets_in_only_the_web_off_sentence_it_pins():
         "words", row_of(i, rid)["words"].replace("a place you allowed", "any place")))
     assert any("(D_N7_NOW)" in p for p in approval_problems(inventory, BASELINE))
     gate_says(inventory, rid, "words a person is told changed")
+
+
+def test_the_day1_run_decision_lets_in_only_the_four_stale_texts_it_pins():
+    """DAY1-RUN-2026-12-16 may excuse the words of the four console texts DAY1-L12 names, and only the values
+    DAY1_RUN_NOW pins; its summary quotes the owner's words and the prompt, and says the wording is not the owner's. A
+    later change of the same words is not excused by it."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == DAY1_RUN)
+    assert (x["date"], x["fields"], sorted(x["rows"])) == ("2026-12-16", ["words"], sorted(r for r, _, _ in DAY1_RUN_NOW))
+    assert '"Run the execution prompt."' in x["summary"] and '"one table of plain words"' in x["summary"]
+    assert "docs/release/uat-2026-12-16/EXECUTION_PROMPT.md" in x["summary"]
+    assert "did not approve the new wording itself" in x["summary"]
+    mine = {(a["row"], a["field"], a["item"]) for a in INVENTORY["owner_approved_changes"] if a["decision"] == DAY1_RUN}
+    assert mine == set(DAY1_RUN_NOW)
+    rid = "console.recover.offline"
+    assert "nsf start" in row_of(INVENTORY, rid)["words"]
+    inventory = tampered(lambda i: row_of(i, rid).__setitem__(
+        "words", row_of(i, rid)["words"].replace("nsf start", "nsf console")))
+    assert any("(DAY1_RUN_NOW)" in p for p in approval_problems(inventory, BASELINE))
+    gate_says(inventory, rid, "words a person is told changed")
+
+
+def test_the_day1_o8_decision_covers_only_its_two_new_pocket_rows():
+    """DAY1-O8-2026-12-17 cites O-3 and O-8 and says the wording is not the owner's; it covers only Pocket's two new rows
+    (Keep this phone paired?, and the code), which hold the values DAY1_O8_NEW_ROWS pins, with the statement O-8 asks
+    for on the page; no approval cites it, because no existing row changed."""
+    x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == DAY1_O8)
+    assert (x["date"], sorted(x["rows"])) == ("2026-12-17", sorted(DAY1_O8_NEW_ROWS))
+    assert x["fields"] == ["capability", "control", "scripted", "announce"]
+    assert all(w in x["summary"] for w in ("O-3", "O-8", "docs/release/day1-2026-12-16/DECISIONS.md",
+                                           "The owner did not approve the wording itself"))
+    assert not [a for a in INVENTORY["owner_approved_changes"] if a["decision"] == DAY1_O8]
+    for rid, pin in DAY1_O8_NEW_ROWS.items():
+        row = row_of(INVENTORY, rid)
+        assert row["current"]["file"] == POCKET_PAGE and digest(row["capability"]) == pin["capability"], rid
+        assert (row["controls"], row["scripted"]) == (pin["controls"], pin["scripted"]), rid
+        assert [a["region"] for a in row["announces"]] == pin["announces"], rid
+    page = (ROOT / POCKET_PAGE).read_text()
+    for words in ("whoever holds it unlocked can read what you told your Neuro agent and your last exchanges",
+                  "talk to your Neuro agent as you", "Everyone who uses this browser could then read this pairing",
+                  "Keep this phone paired?", ">Keep this phone paired</button>", ">Only for now</button>",
+                  "Add a code (optional)", ">Forget this pairing</button>"):
+        assert words in page, words
 
 
 def test_disclosures_say_when_they_show():
@@ -2180,7 +2255,7 @@ def test_the_ask_box_approvals_hold_the_values_pinned_here():
 
 def test_presence_s_ask_box_records_the_component_s_controls():
     """console.home.ask is the same component on Presence: its row records the controls the component builds (the
-    field, Start research, the "send anyway" box, the microphone), pinned as on Research, so Presence's box is
+    field, Send, the "send anyway" box, the microphone), pinned as on Research, so Presence's box is
     guarded too (fix round 1, B3). This assertion is the guard: the row's baseline at the branch point recorded no
     controls, so the comparison with it reports nothing when one of these goes (fix round 2, S3a)."""
     home = row_of(INVENTORY, "console.home.ask")

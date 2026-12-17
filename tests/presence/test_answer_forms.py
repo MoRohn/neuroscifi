@@ -16,6 +16,10 @@ import answer_frame_fixtures as F
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / "tests" / "presence" / "answer_forms_check.mjs"
+# Day 1 package 4: the report's lines on what was changed and how to undo it, which the outcome shows whatever the end
+DONE_LINES = ("What was done: ", "Something else in the place changed too", "What was read is data",
+              "Moved to the trash: ", "How to undo it: ", "Cannot be undone from here: ", "There is no undo for this",
+              "A command left files that programs on your machine obey")
 
 
 def day(seconds):
@@ -46,10 +50,12 @@ def expected(name, report):
         said = report["answer"][0]["text"]
         lines = report["limitations"]
         state, word = {"outcome": ("checked", "Checked"), "outcome-unchecked": ("acted-not-checked", "Acted; not checked"),
-                       "outcome-refused": ("not-done", "Not done")}[name]
-        undo = [{"path": "old/draft.txt", "command": "nsf nervous trash restore 1795176000000-a1b2c3"}] if name == "outcome" else []
+                       "outcome-refused": ("not-done", "Not done"), "outcome-failed": ("not-done", "Not done")}[name]
+        undo = [{"path": "old/draft.txt", "command": "nsf nervous trash restore 1795176000000-a1b2c3"},
+                {"path": "notes/plan.txt", "command": "nsf nervous put-back nc_5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"}] if name == "outcome" else []
         return {"rule": "outcome", "lead": f"{word}. {said}",
                 "blocks": [{"type": "outcome", "state": state, "did": said,
+                            "done": [x for prefix in DONE_LINES for x in lines if x.startswith(prefix)],
                             "checked": [x for x in lines if x.startswith("What the final check read: ")],
                             "notChecked": [x for x in lines if x.startswith("Not checked: ")], "undo": undo}]}
     return {"rule": {"revision-malformed": "revision-unknown", "revision-first-check": "table-report",
@@ -104,3 +110,17 @@ def test_the_outcome_reads_the_check_lines_the_action_report_writes():
     assert LIMITATIONS["not_checked"].startswith(lines["notChecked"]) and LIMITATIONS["not_checked"][len(lines["notChecked"]):] == "ITEMS."
     others = [v for k, v in LIMITATIONS.items() if k not in ("checked", "not_checked")]
     assert not [v for v in others if v.startswith((lines["checked"], lines["notChecked"]))]
+
+
+def test_the_outcome_shows_the_lines_on_what_was_changed_and_how_to_undo_it_whatever_the_end():
+    """Day 1 package 4 (DAY1-L01: a failed task wrote a file and its page said "Not done" and nothing else): the
+    outcome picks the report's lines on what was done, what else changed and how to undo each, by their opening words,
+    which are nervous/report.py LIMITATIONS's."""
+    from neuroscifi.nervous.report import LIMITATIONS
+    script = ("import('" + (ROOT / "src/neuroscifi/presence/web/answer-model.mjs").as_uri()
+              + "').then((m) => console.log(JSON.stringify(m.DONE_LINES)));")
+    out = subprocess.run([shutil.which("node"), "--input-type=module", "-e", script], capture_output=True, text=True,
+                         timeout=60, check=True)
+    assert tuple(json.loads(out.stdout)) == DONE_LINES
+    keys = ("operations", "other_changes", "planted", "trash", "undo", "cannot_undo", "no_undo", "hooks", "hooks_live")
+    assert [LIMITATIONS[k] for k in keys] and all(any(LIMITATIONS[k].startswith(p) for p in DONE_LINES) for k in keys)

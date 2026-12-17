@@ -50,7 +50,18 @@ class Stub:
 
 def states(db, person=store.OWNER):
     return [(h["dimension"], h["direction"], h["state"], h["reason"])
-            for h in store.habits(db, person, states=("adopted", "retired"))]
+            for h in store.habits(db, person, states=("trial", "adopted", "retired"))]
+
+
+LEARNED = ("trial", "adopted")      # Day 1 package 8: a new habit is tried first (instance/learning_gate.py)
+
+
+def in_arm(habit_id):
+    """A new conversation in the trial arm of the habit (learning_gate.trial_arm)."""
+    from neuroscifi.instance import learning_gate
+    while not learning_gate.trial_arm(habit_id, thread := store.new_id("dh_")):
+        pass
+    return thread
 
 
 # ---- what makes a habit, and what does not -------------------------------------------------------------------------
@@ -74,11 +85,11 @@ def test_three_agreeing_conversations_make_a_habit(individual):
     db, _ = individual
     three_conversations(db)
     out = learn.consolidate(db, T0 + 4 * DAY)
-    assert out["adopted"] == 1 and states(db) == [("length", 1, "adopted", "")]
-    (habit,) = store.habits(db, store.OWNER)
+    assert out["adopted"] == 1 and states(db) == [("length", 1, "trial", "")]
+    (habit,) = store.habits(db, store.OWNER, states=LEARNED)
     assert habit["basis"]["conversations"] == 3 and habit["situation"] == "any"
-    level = style.resolve(store.evidence(db, store.OWNER), store.habits(db, store.OWNER),
-                          thread=store.new_id("dh_"), situation="casual")["length"]
+    level = style.resolve(store.evidence(db, store.OWNER), store.habits(db, store.OWNER, states=LEARNED),
+                          thread=in_arm(habit["id"]), situation="casual")["length"]
     assert (level.level, level.source) == (1, "habit")                  # one step, never more
     assert learn.consolidate(db, T0 + 5 * DAY)["adopted"] == 0             # nothing new: nothing again
 
@@ -115,7 +126,7 @@ def test_forgetting_the_support_retires_the_habit(individual):
     a = three_conversations(db)
     learn.consolidate(db, T0 + 4 * DAY)
     assert store.forget_turns(db, store.OWNER, T0 + 5 * DAY, thread=a[0][1])["habits"] == 0     # two still carry it
-    assert states(db) == [("length", 1, "adopted", "")]
+    assert states(db) == [("length", 1, "trial", "")]
     assert store.forget_turns(db, store.OWNER, T0 + 5 * DAY, thread=a[1][1])["habits"] == 1
     assert states(db) == [("length", 1, "retired", "support_forgotten")]
 
@@ -125,7 +136,7 @@ def test_withdrawing_the_support_retires_the_habit(individual):
     a = three_conversations(db)
     learn.consolidate(db, T0 + 4 * DAY)
     store.withdraw(db, store.OWNER, a[0][2], T0 + 5 * DAY)
-    assert states(db) == [("length", 1, "adopted", "")]
+    assert states(db) == [("length", 1, "trial", "")]
     store.withdraw(db, store.OWNER, a[1][2], T0 + 5 * DAY)
     assert states(db) == [("length", 1, "retired", "support_forgotten")]
 
@@ -139,7 +150,7 @@ def test_deleting_the_voice_sessions_that_carried_it_retires_the_habit(individua
         seen(db, tid, thread, at=T0 + i * DAY + 1)
         spoken.append(sid)
     learn.consolidate(db, T0 + 4 * DAY)
-    assert states(db) == [("length", 1, "adopted", "")]
+    assert states(db) == [("length", 1, "trial", "")]
     for sid in spoken[:2]:
         transcripts.forget_session(db, sid, now=T0 + 5 * DAY)
     assert [s[2] for s in states(db)] == ["retired"]
@@ -152,7 +163,7 @@ def test_a_replay_that_moves_the_replies_adopts_and_one_that_does_not_refuses(in
     three_conversations(db)
     moving = Stub(short=12, long=40)
     assert learn.consolidate(db, T0 + 4 * DAY, gateway=moving)["adopted"] == 1
-    (habit,) = store.habits(db, store.OWNER)
+    (habit,) = store.habits(db, store.OWNER, states=LEARNED)
     assert habit["basis"]["replay"]["measured"] and habit["basis"]["replay"]["moved"] == 28.0
     assert set(moving.calls) == {"conversation_replay"}
 
@@ -210,7 +221,7 @@ def test_the_worker_runs_the_pass_with_web_access_off_and_no_model(individual, m
     assert state.get_config(db).enabled is False
     scheduler.work(path, once=True, clock=lambda: T0 + 4 * DAY)
     assert old not in {t["id"] for t in store.turns(db, store.OWNER, limit=50)}
-    assert states(db) == [("length", 1, "adopted", "")] and states(db, FAMILY) == [("length", 1, "adopted", "")]
+    assert states(db) == [("length", 1, "trial", "")] and states(db, FAMILY) == [("length", 1, "trial", "")]
     assert instance_store.counter(db, learn.COUNTER) == int(T0 + 4 * DAY)
 
 

@@ -2408,3 +2408,168 @@ def _main(a):
     else:
         _print_human(report)
     return 0 if report["complete"] else 3
+
+
+# ---- the Allowed places page (Day 1 package 5, item 6) ---------------------------------------------------------------
+# The console's page reaches the grant writer only through these owner functions (console/server.py names nothing of
+# the action system). A folder is named by its place inside the home folder, chosen from what `place_folders` showed;
+# every rule is checked again here when it is allowed, whatever the page sent: inside the home folder and never the
+# home folder itself, no hidden folder on the way, symlinks resolved before the check and again at the moment of
+# writing, and the grant writer's own refusals (the app's data, keys, system folders). Two reaches, never removal for
+# good (that stays a command); four times, "a week" first.
+PLACE_REACH = {"look": "observe", "change": "persistent"}
+PLACE_REACH_WORDS = {"observe": "Look only", "persistent": "Change files (what is removed goes to the trash)"}
+PLACE_RUN_WORDS = "Change files and run a script there when you ask (what is removed goes to the trash)"   # O-9
+PLACE_UNTIL = ("week", "hour", "today", "removed")
+PLACE_USUAL = ("Documents", "Downloads", "Desktop", "Pictures", "Music", "Videos")
+PLACE_SHOWN = 200                   # sub-folders listed at most, by name
+
+
+def _home() -> str:
+    return os.path.realpath(os.path.expanduser("~"))
+
+
+def place_folder(rel, roots=()) -> str:
+    """The real folder of `rel` (a path inside the home folder, as `place_folders` gives it), or ValidationError with the
+    plain reason. Symlinks are resolved first; the result is checked, not the words. `roots` (the protected folders,
+    `_protected`): a folder that is one, lies inside one or holds one is refused here too (security review, low: a link
+    to the data folder was offered, then refused when allowed)."""
+    from .instance.errors import ValidationError
+    if not isinstance(rel, str) or not 0 < len(rel) <= 400 or "\x00" in rel or os.path.isabs(rel):
+        raise ValidationError("choose a folder from the list")
+    home = _home()
+    real = os.path.realpath(os.path.join(home, rel))
+    inside = os.path.relpath(real, home)
+    if real == home or inside == os.curdir:
+        raise ValidationError("your whole home folder cannot be allowed; choose a folder inside it")
+    if inside.startswith(os.pardir) or os.path.isabs(inside):
+        raise ValidationError("that folder leads outside your home folder")
+    if any(part.startswith(".") for part in inside.split(os.sep)):
+        raise ValidationError("hidden folders cannot be allowed here")
+    if not os.path.isdir(real):
+        raise ValidationError("that folder is not there any more")
+    if any(real == r or real.startswith(r.rstrip(os.sep) + os.sep) or r.startswith(real + os.sep) for r in roots):
+        raise ValidationError("that folder is, or holds, NeuroSciFi's own program or data, your start-up settings or "
+                              "your keys; it cannot be allowed")
+    return real
+
+
+def _protected(db=None) -> tuple:
+    from .nervous import grants
+    return grants.protected(db) if db is not None else grants.home_protected()
+
+
+def place_folders(rel=None, db=None) -> dict:
+    """What the page shows to choose from: with no `rel`, the usual folders that exist; with one, its sub-folders that
+    could be allowed (none hidden, none leading outside the home folder), by name, at most PLACE_SHOWN."""
+    home, roots = _home(), _protected(db)
+    if rel is None:
+        found = [{"name": n, "rel": n} for n in PLACE_USUAL if _allowable(n, roots)]
+        return {"at": None, "folders": found}
+    real = place_folder(rel)
+    try:
+        names = sorted(e.name for e in os.scandir(real) if not e.name.startswith(".") and e.is_dir())
+    except OSError:
+        names = []
+    inside = os.path.relpath(real, home)
+    found = [{"name": n, "rel": os.path.join(inside, n)} for n in names if _allowable(os.path.join(inside, n), roots)]
+    return {"at": {"name": os.path.basename(real), "rel": inside, "shown": "~/" + inside.replace(os.sep, "/")},
+            "folders": found[:PLACE_SHOWN], "more": max(0, len(found) - PLACE_SHOWN)}
+
+
+def _allowable(rel, roots=()) -> bool:
+    from .instance.errors import ValidationError
+    try:
+        place_folder(rel, roots)
+    except ValidationError:
+        return False
+    return True
+
+
+def place_until(choice, now) -> float | None:
+    """When a grant chosen on the page ends: in an hour, at the end of today (local time), in a week, or never (None:
+    until it is removed)."""
+    from .instance.errors import ValidationError
+    if not isinstance(choice, str) or choice not in PLACE_UNTIL:       # a list once gave a 500
+        raise ValidationError("choose how long: an hour, today, a week or until you remove it")
+    if choice == "removed":
+        return None
+    if choice == "today":
+        day = time.localtime(now)
+        end = time.mktime((day.tm_year, day.tm_mon, day.tm_mday + 1, 0, 0, 0, 0, 0, -1))
+        return end if end > now + 60 else now + 3600
+    return now + (3600 if choice == "hour" else 7 * 86400)
+
+
+def places_allowed(db, now) -> list:
+    """The folders allowed now (live files grants, wherever they were made): id, folder as shown, reach, until."""
+    from .nervous import grants
+    home = _home()
+    out = []
+    for g in grants.live_folders(db, now):
+        folder = g["folder"]
+        shown = "~/" + os.path.relpath(folder, home) if folder.startswith(home + os.sep) else folder
+        changes = g["risk_max"] in ("persistent", "irreversible")
+        out.append({"id": g["id"], "folder": shown, "name": os.path.basename(folder),
+                    "reach": PLACE_RUN_WORDS if g["run"] and g["risk_max"] == "persistent" else
+                    PLACE_REACH_WORDS.get(g["risk_max"], g["risk_max"]), "until": g["expires_at"],
+                    "run": g["run"], "offer_run": changes and not g["run"]})    # O-9: offered, never given in silence
+    return out
+
+
+def place_allow(db, rel, reach, until, now) -> dict:
+    """Allow the folder `rel` (place_folder) with `reach` (PLACE_REACH) until `until` (PLACE_UNTIL), by
+    "owner_console". The folder is resolved and checked again inside the write, at the moment it is written."""
+    from .instance.errors import ValidationError
+    from .nervous import grants
+    if not isinstance(reach, str) or reach not in PLACE_REACH:          # a list once gave a 500
+        raise ValidationError("choose how far: look only, or change files")
+    from .instance import store
+    expires = place_until(until, now)
+    place_folder(rel)
+    with store.write(db):                        # checked again inside the write: a link changed meanwhile is refused
+        real = place_folder(rel)
+        spec = {"environment": "files", "scope_kind": "path_prefix", "scope_value": real,
+                "risk_max": PLACE_REACH[reach]} | ({"expires_at": expires} if expires is not None else {}) | \
+            ({"run": 1} if reach == "change" else {})      # decision O-9: changing files there runs what is asked
+        same = [g["id"] for g in grants.live_folders(db, now) if g["folder"] == real]
+        grant_id = grants.grant(db, spec, now, by="owner_console")
+        for old in same:            # allowed again (a second press, another reach): one folder, one allowance
+            grants.revoke(db, old, now, by="owner_console")
+        (stored,) = db.execute("SELECT scope_value FROM nervous_grants WHERE id=?", (grant_id,)).fetchone()
+        if stored != real or place_folder(rel) != real:
+            raise ValidationError("that folder changed while it was being allowed; nothing was allowed")
+    return next(p for p in places_allowed(db, now) if p["id"] == grant_id)
+
+
+def place_run(db, grant_id, now) -> dict:
+    """Decision O-9: a folder allowed to change files before runs a script there when asked too, once the person
+    chooses it on the page: the same folder, reach and time, by "owner_console"; the old allowance ends."""
+    from .instance import store
+    from .instance.errors import ValidationError
+    from .nervous import grants
+    with store.write(db):
+        old = next((g for g in grants.live_folders(db, now) if g["id"] == grant_id), None)
+        if old is None or old["run"] or old["risk_max"] not in ("persistent", "irreversible"):
+            raise ValidationError("that folder is not one where files may be changed without running a script")
+        (detail,) = db.execute("SELECT detail FROM nervous_grants WHERE id=?", (grant_id,)).fetchone()
+        spec = {"environment": "files", "scope_kind": "path_prefix", "scope_value": old["folder"],
+                "risk_max": old["risk_max"], "run": 1} | \
+            ({"expires_at": old["expires_at"]} if old["expires_at"] is not None else {}) | \
+            ({"trash": 0} if json.loads(detail or "{}").get("trash") == 0 else {})
+        new = grants.grant(db, spec, now, by="owner_console")
+        grants.revoke(db, grant_id, now, by="owner_console")
+    return next(p for p in places_allowed(db, now) if p["id"] == new)
+
+
+def place_remove(db, grant_id, now) -> None:
+    """Remove an allowed folder at once (a running action's next step finds it gone), by "owner_console"."""
+    from .instance.errors import ValidationError
+    from .nervous import grants
+    live = grants.live_folders(db, now)
+    folder = next((g["folder"] for g in live if g["id"] == grant_id), None)
+    if folder is None:
+        raise ValidationError("that folder is not allowed now")
+    for g in live:                  # every allowance of that folder, wherever it was made: removed means not allowed
+        if g["folder"] == folder:
+            grants.revoke(db, g["id"], now, by="owner_console")

@@ -65,16 +65,30 @@ const CONSOLE = [
     keywords: ['autonomous', 'budget', 'limits', 'candidates', 'decisions', 'research nodes', 'devices', 'history'] }),
   d({ id: 'checkpoints', group: 'System', mode: 'control', hash: '#checkpoints', sections: ['checkpoints'],
     heading: 'h-checkpoints', label: 'Checkpoints', hint: 'Save and restore states', order: 30,
-    keywords: ['backup', 'restore', 'save', 'snapshot'] }),
+    keywords: ['backup', 'restore', 'save', 'snapshot', 'export', 'download', 'copy'] }),
   d({ id: 'phones', group: 'System', mode: 'control', hash: '#phones', sections: ['phones'], heading: 'h-phones',
     label: 'Add a phone', hint: 'Add a phone or tablet', order: 40,
-    keywords: ['devices', 'pairing', 'phone', 'tablet', 'pair', 'add a phone', 'pocket', 'qr'] }),
+    keywords: ['devices', 'pairing', 'phone', 'tablet', 'pair', 'add a phone', 'pocket', 'qr', 'unpair'] }),
+  d({ id: 'places', group: 'System', mode: 'control', hash: '#places', sections: ['places'], heading: 'h-places',
+    label: 'Allowed places', hint: 'Folders where {agent} may act when you ask', order: 45,
+    keywords: ['folder', 'folders', 'allow', 'allowed', 'act', 'files', 'actions', 'grant', 'permission', 'remove', 'places'] }),
+  // Day 1 package 6 (I5, docs/release/day1-2026-12-16/MANAGE_PAGES.md): the trash of the allowed folders, and updating
+  // or removing the product, which the installer does (nothing is removed from the page)
+  d({ id: 'trash', group: 'System', mode: 'control', hash: '#trash', sections: ['trash'], heading: 'h-trash',
+    label: 'Trash', hint: 'Bring back what {agent} removed or wrote over', order: 47,
+    keywords: ['trash', 'restore', 'put back', 'undo', 'deleted', 'bin', 'earlier version'] }),
+  d({ id: 'learned', group: 'System', mode: 'control', hash: '#learned', sections: ['learned'], heading: 'h-learned',
+    label: 'What it has learned', hint: 'What {agent} learned, each with an undo', order: 48,
+    keywords: ['learned', 'learning', 'undo', 'habits', 'how we talk', 'procedures', 'tuning', 'trial'] }),
   d({ id: 'privacy', group: 'System', mode: 'control', hash: '#privacy', sections: ['privacy'], heading: 'h-privacy',
     label: 'Privacy and web', hint: 'What a question sends to search providers', order: 50,
     keywords: ['web', 'privacy', 'autonomous research', 'sandbox', 'phones', 'switch', 'web settings', 'web access'] }),
   d({ id: 'appearance', group: 'System', mode: 'control', hash: '#appearance', sections: ['appearance'],
     heading: 'h-appearance', label: 'Appearance', hint: 'Keyboard shortcuts', order: 60,
     keywords: ['theme', 'dark', 'light', 'motion', 'intensity', 'doodles'] }),
+  d({ id: 'install', group: 'System', mode: 'control', hash: '#install', sections: ['install'], heading: 'h-install',
+    label: 'Update or remove', hint: 'Get a new version, or remove the program, with the installer', order: 70,
+    keywords: ['update', 'upgrade', 'version', 'new version', 'installer', 'uninstall', 'remove the program', 'delete the program'] }),
 ].map((e) => Object.freeze({ ...e, app: 'console', owner: true }));
 
 const POCKET = [

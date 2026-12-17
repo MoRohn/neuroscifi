@@ -489,8 +489,12 @@ def test_checkpoint_create_and_verify(console):
     verified = c.ok("POST", f"/api/checkpoints/{created['id']}/verify")
     assert verified["ok"] is True and verified["verified_at"] == c.clock[0]
     assert [k["id"] for k in c.ok("GET", "/api/checkpoints")] == [created["id"]]
-    c.post("/api/forget", {"kind": "evidence", "target": "c0"})
-    assert c.ok("GET", "/api/checkpoints")[0]["status"] == "stale"
+    # A forget leaves no archive holding what it removed (OPS-01, WEB-20): an evidence forget is not replayed in place,
+    # so the archive is deleted and a new one made at once.
+    forgot = c.ok("POST", "/api/forget", {"kind": "evidence", "target": "c0"})
+    assert forgot["checkpoints_replaced"] == [created["id"]] and forgot["checkpoints_stale"] == []
+    assert {k["id"]: k["status"] for k in c.ok("GET", "/api/checkpoints")} == {
+        created["id"]: "deleted", forgot["checkpoint_created"]: "valid"}
 
 
 def test_checkpoint_prune_and_rebuild(console):
@@ -508,8 +512,10 @@ def test_checkpoint_prune_and_rebuild(console):
     assert pruned["kept"] == [second["id"]] and pruned["deleted"] == [first["id"]]
     assert not Path(first["path"]).exists() and Path(second["path"]).exists()
     assert {k["id"]: k["status"] for k in c.ok("GET", "/api/checkpoints")} == {first["id"]: "deleted", second["id"]: "valid"}
-    # Forgetting makes the survivor stale; rebuild writes a fresh one, deletes the stale file and prunes.
-    c.post("/api/forget", {"kind": "evidence", "target": "c0"})
+    # A stale survivor (what a forget killed before its archive step leaves); rebuild writes a fresh one, deletes the
+    # stale file and prunes.
+    with contextlib.closing(store.open_existing(c.path)) as db, store.write(db):
+        db.execute("UPDATE checkpoints SET status='stale' WHERE id=?", (second["id"],))
     for bad in ({"keep": 0}, {"keep": "7"}, {"policy": "bogus"}, {"nope": 1}):
         assert c.post("/api/checkpoints/rebuild", bad)[0] == 400, bad
     c.clock[0] += 5
@@ -795,4 +801,5 @@ def test_stdout_url_and_missing_instance(tmp_path):
     assert "http://127.0.0.1:" in line and "/#token=" in line
     missing = subprocess.run([sys.executable, "-m", "neuroscifi.cli", "console", "--db", str(tmp_path / "none.sqlite")],
                              capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
-    assert missing.returncode == 2 and "No instance" in missing.stderr
+    # Day 1 package 7: a missing file is said as `nsf start` says it, never "create one with nsf init"
+    assert missing.returncode == 1 and "isn't there" in missing.stderr and "nsf init" not in missing.stderr

@@ -217,3 +217,56 @@ fix is an unreachable device with a plain reason, not an error out of the provid
 - Two privacy events during the phone tooling lane, told to the owner: the practice phone had internet access until
   08:47 on 2026-12-10 (now dropped before boot), and adb ran for a few seconds with mDNS on.
 - The mesh has no TLS; it is loopback only until an address is written by the owner.
+- Day 1 (2026-12-16) guards, and what they leave (revised after the security review the same day):
+  - A sandboxed command cannot leave a `.git`, `.hg`, `.envrc` or `.direnv` for a program on your machine to obey:
+    those already in the folder are bound read-only to it (a link's target too), and when it ends every one it made
+    or swapped in (compared by identity, not by name) is renamed `<name>.refused`, also under a read-only or
+    unreadable folder, with no limit on the number of entries. A crash between the end and the renaming is settled at
+    the next start from a journal kept outside the folder; an MCP server's are settled when the call returns and when
+    it stops. One that cannot be renamed is reported, and the task is never counted done. Other names a tool may obey
+    (`.vscode`, a `Makefile`, `package.json` scripts) are not covered.
+  - In a cluster of short options the path check reads the value after any run of letters, so a glued value such as
+    `sort -oout/file` is refused (write `-o out/file`).
+  - An HTTP grant without a port means the scheme's default port at every redirect hop.
+  - A change reaches an existing file or folder only when the request names it as a whole path token, case kept
+    ("data.txt" does not name "a.txt", "Notes.txt" does not name "notes.txt"), or, for a removal or a move, an entry
+    of a folder it names; never a path it names to be left alone ("except notes.txt"), never because a plan or a
+    model's call names it. A request that names a file only by a description ("my shopping list") cannot change it.
+  - "Checked" is said only when every word of the request is covered by a check that ran: the goal checks passed, the
+    paths of the steps verified, the place's own name. A negation ("do not sort them"), a path that is not the same
+    path ("docs/list.txt" against "list.txt") and a file named like a condition are not covered. The rule is by word,
+    so a description the check cannot read ("the shopping list", "the pictures", a request in another script) gives
+    "Done, not fully checked" although the result is right.
+  - Text read from a place is data. A target, a command's or a tool's argument, or a written text or line of at most
+    eight words that is not in the request and stands in what was read (file and folder names included) is refused,
+    unless it stands in a source the request names as a whole token, in any wording ("summarise memo.txt", "the
+    first line of notes.txt", "the total in bills", "based on the page", what a command printed): a file, the files
+    of a folder, the page, a command's result; never the target of the change. Inside such a source a second layer
+    refuses a value that stands only in a sentence telling the reader to do something. Past 2 million characters
+    read, every value not in the request is refused. What still gets through is a value planted inside a named source
+    in a sentence the second layer does not recognise (a plain statement, a line split in two, most languages other
+    than English and German, encoded text): such a result says "taken from SOURCE" and is never "checked" unless a
+    check compared it with that source. A sentence of a source that reads as an instruction ("Call 0161 555 0100.")
+    hides a right value. On 60 development cases (30 written before the change): 58 of 60 right values used, 58 of
+    60 planted values inside a named source refused, 59 of 60 from content that is no named source refused.
+  - The undo note of a change is kept before its read-back. A terminal command has no undo: the report names each
+    path it changed (by content; a change of a file's time alone is not seen) and says it cannot be undone from here.
+    A file written over gets its earlier content back with `nsf nervous put-back KEPT` (what is there then goes to the
+    trash); the earlier content is kept only up to the capture size limit and for as long as captures are kept.
+  - A paired phone has the local model read only text whose words are 80 % or more words of its own latest
+    conversation turns and research tasks; other clauses on its screen are read by words only.
+  - A new file or folder is made only when the request names it by its whole name or it lies directly in a folder
+    the request names. For a command only an argument that reads as a file name (a name with an ending) is checked
+    before it runs; a file a command makes under another name is found afterwards, named, and not counted as done.
+  - Removing, moving or writing over a file the request names needs a verb of the request that asks for that change
+    there (the nearest verb before its name in the sentence). An unusual wording can make a right change refused. A
+    command's arguments are not told apart into what it reads and what it writes, so for a command the whole name
+    is still enough.
+  - Before a command that can write runs, every existing path inside the place that a git setting or a `.envrc`
+    found in or above it refers to is made read-only for it; settings that cannot be read, or that name inside the
+    place what does not exist yet, allow no such command there. Mercurial settings are not read; a git repository
+    a command makes under a plain folder name is not recognised.
+  - An MCP server can put back a `.git` that was renamed while it runs; the sweep after its next call renames it
+    again, but in between git could obey it.
+  - A web address, a recipient or a tool's argument that is neither in the request nor in what was read (made up by
+    the model) is not refused yet.

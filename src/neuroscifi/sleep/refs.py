@@ -325,6 +325,7 @@ KEYS_OWN = (
     "admitted",
     "refused",
     "adopted",  # dialogue.consolidate: habits adopted and retired (dialogue/learn.py)
+    "waited",  # dialogue.consolidate: habits left waiting for support or room (Day 1 package 8, instance/learning_gate.py)
     "retired",
     "mode",
     "file_bytes",

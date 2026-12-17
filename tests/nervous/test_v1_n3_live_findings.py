@@ -154,7 +154,9 @@ def test_n3_files_a_source_said_only_inside_a_listed_name_the_request_says_is_no
     p.submit(MOVE)
     model = Scripted(_shortened_move("budget-2019"), [[call("finish", summary="done")]])
     out = p.work(model)
-    assert out["result"]["action"]["reason"] != "target_absent" and len(step_requests(model)) == 1
+    # Day 1 package 4 (review item 2): a path counts as named only as a whole path token of the request, so the plan
+    # naming "budget-2019" (part of "exports/budget-2019.xlsx") is refused before any step, never read as absent
+    assert out["result"]["action"]["reason"] == "no_plan" and step_requests(model) == []
     assert sorted(x.name for x in (p.ws / "exports").iterdir()) == ["budget-2019.xlsx", "budget-2020.xlsx"]
 
 
@@ -168,7 +170,11 @@ def test_n3_control_files_a_named_file_that_is_not_there_still_moves_nothing(pro
     model = Scripted(_shortened_move(source), [[call("finish", summary="done")]])
     out = p.work(model)
     assert step_requests(model) == []
-    assert out["result"]["action"]["outcome"] == "refused" and out["result"]["action"]["reason"] == "target_absent"
+    action = out["result"]["action"]
+    if source == "budget-2019":        # Day 1 package 4 (review item 2): not a whole path token of the request
+        assert action["reason"] == "no_plan"
+    else:
+        assert action["outcome"] == "refused" and action["reason"] == "target_absent"
     assert sorted(x.name for x in (p.ws / "exports").iterdir()) == ["budget-2020.xlsx", "index.txt"]
 
 

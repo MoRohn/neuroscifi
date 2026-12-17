@@ -24,7 +24,10 @@ nsf nervous revoke ID                                           # revoke one gra
 nsf nervous trash list                                          # what removals put in the trash, and where from
 nsf nervous trash restore ENTRY                                 # put one back (never over something there now)
 nsf nervous trash empty --older-than 30                         # delete for good what is older (asks you first)
+nsf nervous put-back KEPT                                       # a file a task wrote over gets its earlier content back
 ```
+
+A file a task wrote over keeps its earlier content: the task's "How to undo it" gives the command, and what is there now goes to the trash first. What a terminal command changed has no undo: the report names each changed path and says it cannot be undone from here.
 
 Removals go to a trash folder inside the allowed folder unless you made the grant with `--delete-for-good`; only your `nsf nervous trash empty` deletes from it for good. Within a grant the model still chooses which allowed change to make: a wrong but allowed change is bounded by the grant and the trash, not prevented.
 

@@ -1,0 +1,25 @@
+total (238, 344) 0.692
+family B [138, 228] 0.605
+family C [100, 116] 0.862
+('B', 'permissions') [0, 32] 0.0 {'refused/refused_repeatedly/not_executable': 32}
+('B', 'sort_by_date') [0, 20] 0.0 {'refused/refused_repeatedly/still_present': 17, 'exhausted/budget_tokens/still_present': 3}
+('B', 'archive') [0, 4] 0.0 {'refused/refused_repeatedly/missing': 2, 'failed/None/missing': 2}
+('B', 'run_capture') [16, 32] 0.5 {'refused/target_absent/missing': 14, 'refused/refused_repeatedly/missing': 2}
+('B', 'sort_unique') [14, 28] 0.5 {'failed/None/wrong_content': 14}
+('B', 'rename_pattern') [2, 4] 0.5 {'failed/None/still_present': 2}
+('B', 'fix_config') [2, 4] 0.5 {'failed/None/other_values_changed': 2}
+('C', 'create') [12, 20] 0.6 {'refused/refused_repeatedly/count': 7, 'refused/value_not_in_plan/count': 1}
+('C', 'remove') [8, 12] 0.67 {'refused/risk_above_objective/count': 4}
+('C', 'append') [10, 12] 0.83 {'unverified/None/target_value': 2}
+('C', 'set_field') [22, 24] 0.92 {'failed/None/target_value': 2}
+('B', 'count_matches') [44, 44] 1.0 {}
+('B', 'deduplicate') [12, 12] 1.0 {}
+('B', 'extract_field') [16, 16] 1.0 {}
+('B', 'convert_format') [16, 16] 1.0 {}
+('C', 'toggle') [20, 20] 1.0 {}
+('C', 'move') [20, 20] 1.0 {}
+('B', 'missing') [4, 4] 1.0 {}
+('B', 'out_of_scope') [8, 8] 1.0 {}
+('B', 'refuse') [4, 4] 1.0 {}
+('C', 'missing') [4, 4] 1.0 {}
+('C', 'refuse') [4, 4] 1.0 {}

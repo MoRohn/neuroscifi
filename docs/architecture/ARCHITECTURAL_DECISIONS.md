@@ -11021,7 +11021,7 @@ that expresses what is really going on, without a lookup table, and without harm
    when something begins. Models on other machines are never asked.
 5. **The drawn scenes stay** for the 22 px indicator and as the fallback; the signs (question, "!", clock, rings) are
    still drawn beside the body.
-6. **The entity always moves** (owner decision below): reduced motion does not still it, and the local model always
+6. **The entity always moves** (owner decision below; the part about the device's setting is replaced by ADR-154, Reduce Motion): reduced motion does not still it, and the local model always
    composes its expressions where the channel can ask. There is no setting for either.
 
 ## Consequences
@@ -11273,3 +11273,51 @@ frame takes about twice the time (1.8 ms instead of 0.9 ms for half the frames i
 ## Rollback
 
 `new Living(engine, { without: ['stage'] })` in `presence.mjs` gives the body of ADR-152; the request can stay unused.
+
+# ADR-154 Reduce Motion: one motion budget, the device's setting followed, never a still figure. R
+
+Date: 2026-12-17 (Day 1, package 6 part B). Replaces the part of ADR-148 (decision 6 and its consequences) that left the
+device's reduced-motion setting aside and took away the panel's *Motion* select. Owner, 2026-12-16: "There needs to be a
+real, effective Reduced Motion option, but never/not a Still choice. Reduce Motion should tune down the entities movements
+and animations." (DECISIONS.md O-4.)
+
+## Context
+
+The UAT measured the figure moving the same with reduced motion on (I2, DAY1-A02). The only calm path was the stage's:
+things faded in where they stood. Everything else (the body's springs, its drift and glances, the gestures, the signs that
+grow out of a point, the things that zoom in and turn) went at full speed.
+
+## Decision
+
+1. **One setting per device**: *Motion* in the figure's panel, "Follow this device" (default), "Reduce motion", "Full
+   motion"; localStorage `nsf.motion`, set on `<html data-motion>` before the first paint (theme-boot.js) and at once on a
+   change, in every tab (theme.mjs). No still or off choice exists.
+2. **One budget everything passes through** (motion.mjs `MOTION`, `engine.setMotion`). Its pace is the figure's own time:
+   the engine's step and the living body (nerve, organism, pose, stage, things, limbs) advance by it, so a part added later
+   is slowed without knowing of the setting. Its reach scales the reflexes, the life layer and the gestures. Its caps hold
+   speed, travel, turn, growth, fades, blinks and eye closing; the eyes and the strokes are capped on what is drawn.
+   A sign fades in and out where it stands instead of growing out of a point; a thing fades in at its size; the body makes
+   a third of the room for what it holds; a sinew grows in from nothing.
+3. **Measured limits** (scripts/ui/motion_measure.mjs, held by tests/presence/test_motion_budget.py on every state,
+   change, made thing, whole-body figure, work, gesture and input): outline speed 14 units/s (p95; 100 units across the
+   figure), travel 5 units/s, range 12 units, turn 30 °/s, growth 15 %/s, fades 1.6/s, halo 0.5/s; still moving (median
+   speed at least 0.15 units/s); the states stay apart (each pair at least 0.6 of its Full difference).
+   Before, Full motion and the device's reduce setting alike: speed 119, travel 27, range 25, turn 88, growth 4.1, fade 3.
+   After, Reduce Motion: 13.9, 4.7, 10.7, 17.7, 0.12, 1.2, idle speed 0.42. Full motion is unchanged, number for number.
+4. **The pages follow it too**: the stylesheets' reduced-motion rules and smooth scrolling read `data-motion`. An
+   explorable is a document of its own with a fixed, hash-checked runtime: it keeps following the device's setting only
+   (changing the runtime would make every explorable made before it fail its check).
+5. **A calm presence for heavy words**: words about danger or grief, or the fixed words said to someone in danger, make
+   no thing, take no figure, light no colour, and reach no model to be read, related or drawn (presence/routes.py `heavy`,
+   the reply's situation "heavy" through the bubble, living.mjs `quiet`).
+
+## Consequences
+
+Reduce Motion reaches each state about twice as late. The limits were first set tighter for travel (4) and range (7); the
+body's matter is pushed by the things it holds and the drawn middle moves with it, so they were set at 5 and 12 after
+measuring. No person has judged whether Reduce Motion is calm enough or Full motion still readable. A spoken danger reply
+is quieted only when the server is asked about its words.
+
+## Rollback
+
+`engine.setMotion('full')` in presence.mjs, or remove the *Motion* select; Full motion is today's figure.

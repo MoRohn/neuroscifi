@@ -148,4 +148,15 @@ p.stop();
   r.stop();
 }
 
+// Day 1 package 7 (OPS-08): a nap that ends by its timer leaves no listener on the loop's long-lived signal
+{
+  const added = [], removed = [];
+  const signal = { addEventListener: (t, fn) => added.push(fn), removeEventListener: (t, fn) => removed.push(fn) };
+  const n = new PocketChannel({ token: () => 'T', onState: () => {}, onStatus: () => {} });
+  for (let i = 0; i < 5; i++) await n.nap(1, signal);
+  eq(added.length, 5, 'each nap listens for the stop');
+  eq(removed.length, 5, 'each nap that ends removes its listener again');
+  ok(added.every((fn, i) => removed[i] === fn), 'the listener removed is the one added');
+}
+
 console.log(`presence channel checks passed (${checks} checks)`);

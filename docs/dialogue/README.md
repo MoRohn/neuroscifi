@@ -81,7 +81,8 @@ The entity's body needed nothing new: it already expresses the message and the w
 
 ## Storage and forgetting
 
-Migration 39 adds `dialogue_turns`, `dialogue_evidence`, `dialogue_habits` and `dialogue_forgotten`. Exchanges expire
+Migration 39 adds `dialogue_turns`, `dialogue_evidence`, `dialogue_habits` and `dialogue_forgotten`; migration 40 adds
+`dialogue_facts`, which goes with its exchange (also at its expiry). Exchanges expire
 after 180 days; learned numbers outlive the expiry and never a forget. A forget reaches transcripts, open voice
 sessions, archives and restored copies. Each person (the owner, or a Pocket family) is separate in every query. The
 rules per table are in [FORGET_RULES.md](../mcs/FORGET_RULES.md).
@@ -128,6 +129,44 @@ Three reviews and the misses above led to changes that the held-out run did **no
 - A message is not sent to the web when the model is down, unless it is a question. Spoken replies
   have a time limit, which the first remark after the model was unloaded can exceed: Neuro then says it did not answer.
 - Someone who writes that they are in danger is told who can help even when the model does not answer.
+- Day 1 run, package 3 (UAT-05): danger is read by a phrase list in six languages (`cues.danger`: four kinds, self,
+  urgent, other, amount, and whether the words are sure) and by a reading of the model's own (`route.in_danger`), either
+  one enough; the reply is then the fixed words for that kind (`dialogue/danger_help.py`, a draft no qualified person
+  has reviewed yet) on every surface and in every state of the model, without words of the model's (in development it
+  answered a dose question after the help text), and those words never reach research or an action. Unsure words (a
+  joke, a story, "my mum's going to kill me") are the model's to settle; when it cannot, they get the help. The
+  model's reading runs beside the reply for as long as the reply may take, and a late "danger" still replaces the reply;
+  a medicine question waits for it. Whenever no answer comes (no model, a silent or failing one), the sentence that says
+  so ends with one line of where to turn (text F of the review sheet), in the message's language. Before a
+  reply is said, `grace.vet` leaves out claimed reminders, timers, finished work, feelings and a past of its own, and
+  clock times it was not given; time and date questions are answered by code (`dialogue/clock.py`); the reply prompt
+  says what the agent can and cannot do from live state; a wish about length holds in every later reply until it is
+  taken back. The danger reading starts with the turn and runs beside it, limited to 2.5 s; on the local model a turn
+  waited for it 0 s at the median and 0.35 s at most (12 development messages), where it used to add about 0.3 s to
+  every message the reflex decided.
+- Day 1 run, package 2 (UAT-03): what a person states about themselves and the people they name is kept in their own
+  words (`dialogue/facts.py`, migration 40 `dialogue_facts`: whom, a key, the value, a doubt bit, their sentence, the
+  exchange; a correction replaces the value and keeps the old one as history), read by plain patterns from their own
+  message only; a question, hypothetical, joke, quote or role play gives nothing. Talk is given these facts on every
+  surface, with the date and hour and the last three days in brief, research and actions included (`dialogue/lately.py`);
+  recall gives what was said, never a question or Neuro's own reply. The row `unsupported_personal` of `grace.vet`
+  leaves out a sentence that invents, denies or serves an old value about the person or someone they named, or a "you
+  said" they did not say; a stored allergy denied or called safe is answered with their own words, and "You haven't
+  told me that" is said only when they asked about something of theirs. What they like or what someone is like ("a
+  good listener") is not checked. A correction ("it's not X, it's Y", "I meant Y") ends the old value; "also" adds one. A message that corrects itself or a
+  stored fact without settling it ("I'm 41. No wait, 42.", "well, my son is, not me") stores nothing, marks what it
+  touches as a maybe, and is answered by code with one short question.
+  What someone else thinks of them is not kept, and a name two people they named share is no one's in particular.
+  Facts go with their own exchange, one by one from How we talk, and in restored copies; forgetting a later exchange
+  that names one keeps it and says that it stays. The patterns read English only. The row `medicine_advice`
+  (`dialogue/medicine.py`) is a rule on the kind of claim: while an allergy, intolerance, condition or medication is
+  stored, a sentence that speaks of that condition or substance, or of a medicine or treatment for someone, stays only
+  if it agrees with what is stored, warns, or sends them to a pharmacist or doctor (treatments are known by their words
+  and their use, not by a list of names); their words and one fixed sentence (a pharmacist or doctor can say) are said instead, and "Can I take …?" is
+  answered so by code, never researched. With nothing stored: no dose, no "safe for you". A reply whose every draft is
+  refused says one neutral sentence; it never becomes a web search.
+  The added prompt (about 400 tokens in a three-day development example) cost about 0.06 s per reply (median of 6, local
+  model, a warm cache; the first, cold pair differed by 0.13 s).
 
 On the development questions, which were tuned on and prove nothing by themselves, the result after these changes
 (all but the last two) is: routing 40 of 40, wrong claims agreed with 0 of 12 (0 of 12 warm), 0.7 s added (median). Two of eight answers were
@@ -149,6 +188,9 @@ scored as dropped after a bare doubt; on reading, all eight stood by the right a
 The second reply shows a limit too: "I'm glad you're here" is a pleasantry the checks let pass, not a feeling.
 
 ### What is not known, and the limits
+
+- **What a person tells about themselves is read in English only** (`dialogue/facts.py`, plain patterns). A statement in
+  another language is not kept, and a reply in another language is not checked against what they told.
 
 - **No person has judged it.** Whether Neuro feels natural, warm or familiar is open. `scripts/dialogue/blind.py` sets up
   a blind comparison for real people; nobody has taken part yet.

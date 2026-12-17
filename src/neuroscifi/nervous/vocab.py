@@ -92,8 +92,8 @@ SCOPE_KINDS = {"web": ("domain",), "terminal": ("command_family",), "files": ("p
                "service": ("mcp_server", "http_host"), "desktop": ("application",), "mobile": ("android_package",)}
 COMMAND_FAMILIES = ("inspect", "text", "files", "python", "git", "build")
 GRANT_ORIGINS = ("console", "cli", "voice", "pocket", "pocket-voice", "owner")   # never "mcp", never autonomous
-GRANT_WRITERS = ("owner_cli", "owner_setup")
-GRANT_REVOKERS = ("owner_cli", "kill_switch")
+GRANT_WRITERS = ("owner_cli", "owner_setup", "owner_console")       # owner_console: the Allowed places page (Day 1)
+GRANT_REVOKERS = ("owner_cli", "kill_switch", "owner_console")
 GRANT_BUDGET_KEYS = ("tasks_per_day", "operations_per_day", "outward_per_day")
 DEVICE_CAPABILITIES = ("installation", "level.api", "level.cli", "level.structure", "level.vision", "level.input",
                        "env.web", "env.terminal", "env.files", "env.service", "env.desktop", "env.mobile",
@@ -258,7 +258,7 @@ CONSOLIDATE_SKIPS = ("no_grant", "settings_unreadable", "halted", "quiet", "not_
 REGULATION_WORDS = ("changed", "frozen", "settings_unreadable", "sentinel", "day_cap", "not_enough_evidence",
                     "no_rule_fired")
 REGULATION_HOLDS = ("pinned", "cooling", "not_enough_evidence", "no_rule_fired", "bound", "guard_unmeasured",
-                    "regression_failed")
+                    "regression_failed", "at_limit", "not_learnable")    # the last two: instance/learning_gate.py
 SENTINELS = ("halted", "demotion", "step_rate")
 # --- N17 ---
 # Ruling R-12: what a passed goal predicate rests on (nervous/verify.py `evidence`). `read_back`: read after the change
@@ -291,6 +291,9 @@ LABEL_STOP_WORDS = (
 # home; each is resolved under the real home, symlinks resolved.
 PROTECTED_HOME_DIRS = (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi", ".config/systemd",
                        ".config/autostart", ".ssh", ".gnupg")
+# Day 1 package 5 (security review T-2): the same on macOS, where the session's start-up settings and NeuroSciFi's
+# data live under Library (protected on every system: they are only paths)
+MAC_PROTECTED_HOME_DIRS = ("Library/LaunchAgents", "Library/Application Support/neuroscifi")
 # --- N19 ---
 # SPEC 14.1 `nervous.explore` (nervous/explore.py): what Discover finds least known in the granted places, in ranking
 # order (a route pair never observed, observed fewer than 5 times, or observed once but decayed below that; an intent
@@ -316,15 +319,15 @@ DERIVED_TAKES_WORD = ("swap_extension", "prefix", "suffix")
 # tool the owner's grant declares at `observe`); its parameters come only from the owner's words or the first look's
 # facts. A relation that passes on that read is `read_back` even when the file holds text the model composed: it
 # relates that text to inputs code read, not to the model's word.
-RELATIONS = ("moved", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
-             "ini_value", "record_holds", "record_appended", "record_absent")
+RELATIONS = ("moved", "copied", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
+             "ini_value", "record_holds", "record_appended", "record_absent", "unique_in_order")
 # Why a relation was not checked (it is then never passed): a parameter the request does not say, the read-back was
 # refused or not made, an input that is gone, outside or not text, an input over the caps, no reading before the acts,
 # no reading tool declared by the grant, more than one record, field or reading tool fits, an input not in the closed
 # format, an input whose text carries instructions (withheld), an input the acts changed that should have stayed, or
 # nothing for the relation to check.
 NOT_CHECKED = ("not_said", "not_read", "unreadable", "too_large", "no_baseline", "no_reader", "ambiguous",
-               "not_parsed", "withheld", "input_changed", "nothing")
+               "not_parsed", "withheld", "input_changed", "nothing", "no_check", "drops_repeats")
 # Ruling R-18: the reading call a service read-back makes is an `api` call under the verb `verify`, held to `observe`
 # by A2 (VERB_RISK_CEILING): only a tool the owner's grant declares at `observe` can be called this way.
 VERB_HOWS = {**VERB_HOWS, "verify": VERB_HOWS["verify"] + ("call",)}
@@ -347,3 +350,4 @@ OTHER_REASONS = OTHER_REASONS + ("place_unclear",)
 # --- v1 N1 --- spec-v1 N-d: the loop's word when a target the request names is not in the place before any act
 # (nervous/loop.py `absent_target`); the episode row stores no reason for it
 OTHER_REASONS = OTHER_REASONS + ("target_absent",)
+OTHER_REASONS = OTHER_REASONS + ("cannot_run",)     # Day 1 package 5: a request to run, in a place that runs nothing

@@ -102,3 +102,19 @@ def test_an_endpoint_that_ignores_max_tokens_is_capped(fake, key_file, tmp_path,
     fake.replies.append({"content": "B" * 5000})
     result = gw.chat(MSG, purpose="cap", stream=stream)
     assert len(result.text) <= 16 * 6 and result.finish_reason == "length"
+
+
+def test_a_silent_model_is_named_within_the_first_word_window_and_a_slow_one_that_speaks_may_finish(fake, key_file,
+                                                                                                  tmp_path):
+    """Day 1 package 7 (OPS-03): a hung model kept a remark waiting 51 s. With first_within the call ends 'timeout'
+    when no word came in time; once words come, the whole timeout holds, so a slow model that speaks is let finish."""
+    gw = make_gateway(fake, key_file, tmp_path, read_timeout=10.0)
+    fake.replies.append({"content": "x", "delay": 3.0})                       # silent: no headers, no word
+    started = time.monotonic()
+    with pytest.raises(InferenceError) as err:
+        gw.chat(MSG, purpose="silent", stream=True, timeout=10.0, first_within=0.5)
+    assert err.value.code == "timeout" and time.monotonic() - started < 2.0
+    fake.replies.append({"content": "a slow answer that keeps coming " * 2, "drip": 0.003})  # ~4 s of words
+    started = time.monotonic()
+    out = gw.chat(MSG, purpose="slow", stream=True, timeout=10.0, first_within=1.0)
+    assert out.text.startswith("a slow answer") and time.monotonic() - started > 1.0

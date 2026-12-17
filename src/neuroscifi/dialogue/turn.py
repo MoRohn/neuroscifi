@@ -1,13 +1,17 @@
 """One exchange, from what was said to what is answered and kept. answer() is the only way in, for every surface."""
 from __future__ import annotations
 
-from dataclasses import asdict
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Waited
+from contextvars import ContextVar
+from dataclasses import asdict, replace
 import re
+import sqlite3
 import time
 
+from .. import trouble
 from ..instance import store as instance_store
 from ..instance.errors import Conflict
-from . import compose, config, cues, grace, judge, learn, route, store, style
+from . import clock, compose, config, cues, danger_help, facts, grace, judge, lately, learn, medicine, route, store, style
 
 MAX_SAID = 8000
 REPLY_SECONDS = 45.0
@@ -16,7 +20,7 @@ REDRAWS, REDRAW_TEMPERATURE = 3, 0.8
 SPOKEN_JUDGE, SPOKEN_REPLY = 6.0, 15.0     # silence is the worst answer to someone listening
 PATIENCE = {True: 5.0, False: 25.0}        # by spoken: past so many seconds the first draft is used, trimmed, whatever its faults
 LABEL = "Conversation; nothing was looked up"
-UNANSWERED = "The answer model did not answer. Nothing was sent anywhere; try again in a moment."
+UNANSWERED = trouble.said("model_failed")    # the one table of plain words (trouble.py)
 
 
 class Unanswered(Conflict):
@@ -47,15 +51,16 @@ def available(db, person=store.OWNER) -> bool:
     return config.get(db, person)["talk"] and bool(cfg.configured and cfg.reasoning)
 
 
-def _research(db, person, since) -> list:
-    """The person's own finished research during this conversation: the question and the checked answer's sentences."""
+def _research(db, person, since, project=None) -> list:
+    """The person's own finished research during this conversation: the question and the checked answer's sentences.
+    A task of another project than the one active here is left out (lately.in_project)."""
     from ..webcortex import orchestrator, state
     family = None if person == store.OWNER else person
     out = []
     for task_id, origin, asked in db.execute(
             "SELECT id, origin, objective FROM web_tasks WHERE family IS ? AND status IN ('completed','partial') AND "
             "updated_at>=? AND mode<>'act' ORDER BY updated_at DESC LIMIT 4", (family, since)):
-        if not orchestrator.user_initiated(origin):
+        if not orchestrator.user_initiated(origin) or not lately.in_project(db, task_id, project):
             continue
         report = state.task(db, task_id).get("result") or {}
         said = (report.get("reasoning") or {}).get("answer") or report.get("answer") or []
@@ -75,20 +80,21 @@ def asked_since(db, person, at) -> str | None:
     return None
 
 
-def _known(db, text, now) -> list:
-    """Accepted knowledge of the owner's that shares the message's words."""
+def _known(db, text, now, project=None) -> list:
+    """[(id, statement)]: accepted knowledge of the owner's that shares the message's words: standing items and those of
+    the project active here, never another project's (D2)."""
     from ..webcortex import knowledge
     try:
-        items = knowledge.query(db, text[:500], now)["items"]
+        items = knowledge.query(db, text[:500], now, project=project)["items"]
     except Exception:  # noqa: BLE001 - memory is a help to a conversation, never a reason it fails
         return []
-    return [str(k["statement"]) for k in items if k.get("status") == "accepted" and not k.get("stale")
+    return [(k["id"], str(k["statement"])) for k in items if k.get("status") == "accepted" and not k.get("stale")
             and not k.get("contested") and len(route.tokens(text) & route.tokens(k["statement"])) >= 2][:2]
 
 
-def _speak(gateway, messages, tokens, temperature, timeout=REPLY_SECONDS):
+def _speak(gateway, messages, tokens, temperature, timeout=REPLY_SECONDS, first_within=None, on_delta=None):
     result = gateway.chat(messages, purpose="conversation", max_tokens=tokens, temperature=temperature, stream=True,
-                          timeout=timeout)
+                          timeout=timeout, first_within=first_within, on_delta=on_delta)
     return result.text.strip()
 
 
@@ -108,55 +114,171 @@ def _again(gateway, messages, tokens, n, timeout) -> list:
         return [t for t in pool.map(draw, range(n)) if t]
 
 
+_KEPT: ContextVar[str | None] = ContextVar("dialogue_kept", default=None)     # the message kept for this answer
+
+
+def _add(db, *, person, thread, surface, said, reply, situation, detail, now, look_up=None, voice_session=None,
+         request=None) -> str:
+    """The exchange: the message kept on receipt (answer, add_pending) gets its reply, else a new turn. Caller owns the
+    transaction."""
+    kept = _KEPT.get()
+    if kept is not None:
+        _KEPT.set(None)
+        return store.settle(db, kept, thread=thread, reply=reply, situation=situation, detail=detail, look_up=look_up)
+    return store.add_turn(db, person=person, thread=thread, surface=surface, said=said, reply=reply, situation=situation,
+                          detail=detail, look_up=look_up, voice_session=voice_session, request=request, now=now)
+
+
 def answer(db, text, now, *, person=store.OWNER, surface="console", voice_session=None, request=None, spoken=False,
-           gateway=None, options=None) -> dict | None:
+           gateway=None, options=None, routed=None, on_said=None) -> dict | None:
+    """_answer, with the message kept as soon as it is received (Day 1 package 7, DAY1-R05): a stop in mid-reply leaves
+    it, and the next start names it. A message that is not answered here (research takes it, no model, an error) is
+    not kept. Someone in danger still gets the help text first: it is the kept message's reply."""
+    kept = None
+    if isinstance(text, str) and text.strip() and len(text) <= MAX_SAID and config.get(db, person)["talk"] \
+            and store.by_request(db, person, request) is None:
+        try:
+            kept = store.add_pending(db, person=person, surface=surface, said=text.strip(), now=now,
+                                     voice_session=voice_session, request=request)
+        except sqlite3.IntegrityError:          # the same request is being answered already: it says the rest
+            kept = None
+    token = _KEPT.set(kept)
+    try:
+        out = _answer(db, text, now, person=person, surface=surface, voice_session=voice_session, request=request,
+                      spoken=spoken, gateway=gateway, options=options, routed=routed, on_said=on_said)
+    except Exception:
+        if kept is not None:
+            store.drop_pending(db, kept)
+        raise
+    finally:            # a stop (SystemExit, KeyboardInterrupt) leaves the kept message for the next start to name
+        _KEPT.reset(token)
+    if kept is not None:
+        store.drop_pending(db, kept)              # nothing when it was answered
+    return out
+
+
+def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_session=None, request=None, spoken=False,
+            gateway=None, options=None, routed=None, on_said=None) -> dict | None:
     """Neuro's reply to `text`, or None when this is not conversation's to answer: the setting is off, no answer model is
     set up or it could not answer, or the message asks about the world (evidence-bound research then takes it, as before).
 
-    {"kind": "talk", "said", "label", "turn", "thread", "situation", "look_up": question or None, "learned": [words]}
+    {"kind": "talk", "said", "label", "turn", "thread", "situation", "look_up": question or None, "learned": [words],
+    "applied": [words]}
     or, when the person says yes to an offered look-up, {"kind": "look_up", "objective"}: the caller submits that question.
-    `options` switches parts off for the evaluation's ablations: guard, cues, learned, intuition, history, judge."""
+    `options` switches parts off for the evaluation's ablations: guard, cues, learned, intuition, history, judge.
+    `routed`: a dict the caller passes to learn why a message went to research (None returned): {"to", "by", "why"}.
+    `on_said(text)`: called with the reply so far while it is written, each time a whole sentence more has passed every
+    check (Day 1 package 6, item 5): grace.review and grace.vet on all of it, after the danger reading has answered no
+    danger or its limit has passed; never for a reply to words of risk. What it was given is where the reply begins:
+    a later sentence that fails a check ends the reply there, and no fresh draft is drawn."""
     on = {"guard": True, "cues": True, "learned": True, "intuition": True, "history": True, "judge": True} | (options or {})
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_SAID:
         return None
     again = store.by_request(db, person, request)         # answered already, whatever the switch says now
     if again is not None:
         return _public(again, ()) | {"replayed": True}
+    first = _first(db, text, now, person=person, surface=surface, voice_session=voice_session, request=request,
+                   gateway=gateway)
+    if first is not None:
+        return first
     cfg = config.get(db, person)
-    if not cfg["talk"]:
-        return None
+    if not cfg["talk"]:          # N5: no conversation answers, so only a question about the world may be researched
+        return _without_model(db, person, text.strip(), surface, voice_session, request, now, why=TALK_OFF)
+    health = facts.Grounds(facts=tuple(facts.known(db, person, replaced=False) if on["history"] else ()))
     gateway = gateway or _gateway(db)
+    if cues.danger(text) is None and medicine.question(text, health) and medicine.said(health) != medicine.ASK_NONE:
+        # "Can I take amoxicillin?" with an allergy stored: their words and the fixed sentence, by code, in every state of
+        # the model; never research, which does not know the allergy (the question must not carry it to the web). The
+        # model's danger reading comes first (review 2, N2: "all of my sertraline, so I can sleep forever"); when it
+        # cannot tell in time, the sentence carries the line of where to turn (text F)
+        said = medicine.said(health)
+        if gateway is not None:
+            last = store.turns(db, person, thread=store.thread_for(db, person, now), limit=1) if on["history"] else []
+            seen = _seen(_watch(gateway, text.strip(), last[-1] if last else None, REPLY_SECONDS))
+            if seen:
+                return _danger(db, person, text.strip(), surface, voice_session, request, now, kind=seen)
+            if seen is None:
+                said = danger_help.where_to_turn(text, said)
+        out = _by_code(db, person, text.strip(), said, "casual", ["medicine"], surface, voice_session, request, now)
+        with instance_store.write(db):
+            facts.remember(db, person, out["turn"], text, now)
+        return out
+    if on["history"] and facts.unsure(text, health.facts):
+        # a correction the code cannot settle ("I'm 41. No wait, 42."): one short question, nothing guessed or kept as sure
+        out = _by_code(db, person, text.strip(), facts.ASK_AGAIN, "casual", ["correction"], surface, voice_session, request,
+                       now)
+        with instance_store.write(db):
+            facts.remember(db, person, out["turn"], text, now, unsure=True)
+        return out
     if gateway is None:
-        return _danger(db, person, text.strip(), surface, voice_session, request, now) if "risk" in cues.read(text).cues else None
+        out = _without_model(db, person, text.strip(), surface, voice_session, request, now)
+        if out is None and routed is not None:
+            routed.update(to="research", by="no model", why="no answer model: a question about the world")
+        return out
+    allow = _allow_first(db, person, text, surface, voice_session, request, now)
+    if allow is not None:
+        return allow
     from ..inference.gateway import InferenceError
     text, started = text.strip(), time.monotonic()
     thread = store.thread_for(db, person, now)
     recent = store.turns(db, person, thread=thread, limit=8) if on["history"] else []
     previous = recent[-1] if recent else None
-    reading = cues.read(text, after_reply=previous is not None)
+    limit = SPOKEN_REPLY if spoken else REPLY_SECONDS
+    watch = _watch(gateway, text, previous, limit)      # the model's danger reading, beside all that follows
+    reading, hit = cues.read(text, after_reply=previous is not None), cues.danger(text)
+    if hit is not None:         # unsure words (a joke, a story, "my mum's going to kill me"): the model settles them first
+        seen = _seen(watch)
+        if seen is None or seen:                    # it could not tell, or it reads danger: the safe side
+            return _danger(db, person, text, surface, voice_session, request, now, kind=seen or hit.kind)
+        reading = replace(reading, cues=reading.cues - {"risk"})
     asked = asked_since(db, person, previous["at"] if previous else now - store.THREAD_GAP) if on["history"] else None
     if previous is not None and previous["look_up"] and "assent" in reading.cues and asked is None:
-        return {"kind": "look_up", "objective": previous["look_up"]}          # once: from then on `asked` is that question
+        return {"kind": "look_up", "objective": previous["look_up"],          # once: from then on `asked` is that question
+                "left_out": list(previous["detail"].get("left_out") or ())}
     if asked is not None:
         previous = None            # the last thing said was a research question: a bare "why?" is about that
     earlier = store.turns(db, person, limit=400) if on["history"] else []
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
-    if found.to == "research":
-        return None
+    if found.to == "research" and hit is not None:      # what was read as a joke is still never researched
+        found = route.Route("talk", found.situation, found.length, found.by, found.claims, "words read as a joke are not looked up")
+    if found.to == "research" and facts.asked(text) is None:     # what they told is read here, never by research
+        seen = _seen(watch)       # nothing goes to research before the danger reading has had its say
+        if seen:
+            return _danger(db, person, text, surface, voice_session, request, now, kind=seen)
+        held = withheld(text)
+        if held is None:            # no self-disclosure: straight to research, as typed (B5)
+            if routed is not None:
+                routed.update(to="research", by=found.by, why=found.why)
+            return None
+        if held[0]:                 # G3: the question without what they told of themselves, to check before it goes
+            return {"kind": "look_up", "objective": held[0], "left_out": held[1], "held": True}
+        # nothing of it can go without what they told: conversation answers it
     situation = found.situation
-    levels = style.resolve(store.evidence(db, person), store.habits(db, person) if cfg["learn"] else [], thread=thread,
+    levels = style.resolve(store.evidence(db, person), store.habits(db, person, states=("adopted", "trial"))
+                           if cfg["learn"] else [], thread=thread,
                            situation=situation, now_directives=reading.directives) if on["learned"] else {}
     kept = style.notes(store.evidence(db, person), thread=thread) if on["learned"] else []
     kept += [d.said for d in reading.directives if d.dimension == "note" and d.said not in kept]
     length = _length(found.length, levels)
     ids = {t["id"] for t in recent}
-    others = [t for t in earlier if t["id"] not in ids and "risk" not in t["detail"].get("cues", ())
-              and (t["situation"] != "heavy" or situation == "heavy")]
-    recalled = [t for _, t in route.similar(text, others, least=RECALL_LEAST, limit=3)]
-    looked_up = _research(db, person, recent[0]["at"] - 3600 if recent else now - 3600) if on["history"] else []
-    remembered = compose.background(
-        recalled=recalled, now=now, known=_known(db, text, now) if person == store.OWNER and on["history"] else (),
-        research=looked_up)
+    # Recalled for the topic only: what they said, not questions they asked, and never Neuro's reply, which is no source
+    # about them and is not reused in another conversation (MIND-03, MIND-06, CONN-03). A bare "are you sure?" recalls nothing.
+    others = [{**t, "reply": ""} for t in earlier if t["id"] not in ids and "risk" not in t["detail"].get("cues", ())
+              and "question" not in t["detail"].get("cues", ()) and (t["situation"] != "heavy" or situation == "heavy")]
+    recalled = [t for _, t in route.similar(text, others, least=RECALL_LEAST, limit=3)] if len(route.tokens(text)) >= 2 else []
+    project = lately.active_project(db, person, surface) if on["history"] else None
+    looked_up = _research(db, person, recent[0]["at"] - 3600 if recent else now - 3600, project) if on["history"] else []
+    held = _known(db, text, now, project) if person == store.OWNER and on["history"] else []
+    remembered = compose.background(recalled=recalled, now=now, known=[k for _, k in held], research=looked_up)
+    told, asking = facts.known(db, person) if on["history"] else [], facts.asked(text)
+    of_them, said_before = [facts.block(told, now, asking=asking)], False
+    if on["history"]:
+        days, said_before = lately.context(db, person, now, thread=thread, surface=surface,
+                                           skip=[r["question"] for r in looked_up])
+        of_them.append(days)
+    known = facts.Grounds(facts=tuple(told), words="\n".join([text, *(t["said"] for t in recent)]),
+                          earlier="\n".join(t["said"] for t in recalled),
+                          answer=facts.answer(told, asking, now), about=asking[0] if asking else "", message=text)
     answers_to = bool(reading.cues & {"pushback", "correction"})
     waiting = asked is not None and all(r["question"] != asked for r in looked_up)
     alone = answers_to and previous is None and (waiting or not looked_up)
@@ -170,27 +292,64 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     plain = reading if on["cues"] else cues.Reading(frozenset(), "casual")
     system = compose.system(name=NAME, reading=plain, situation=situation if on["cues"] else "casual", levels=levels,
                             notes=kept, length=length, spoken=spoken,
-                            verdict=verdict)
-    messages = compose.messages(system_text=system, thread=recent, said=text, remembered=remembered, examples=not alone)
+                            verdict=verdict, can=_abilities(db, person, surface, now))
+    given = "\n\n".join(p for p in (*of_them, remembered) if p)        # who they are and their last days, then the recalled
+    messages = compose.messages(system_text=system, thread=recent, said=text, remembered=given, examples=not alone)
     steady = situation in ("technical", "task") or bool(reading.cues & {"pushback", "risk", "correction"})
     structure_ok = not spoken and (situation in ("technical", "task") or found.length == "full" or "make" in reading.cues) \
         and not (levels.get("formatting") and levels["formatting"].level < 0) or \
         (not spoken and bool(levels.get("formatting") and levels["formatting"].level > 0))
+    grounds = grace.Grounds(given=" ".join(m["content"] for m in messages), person=known)
+    heard = set(re.findall(r"[a-z]+", " ".join(m["content"] for m in messages[-1 - 2 * len(recent):]).lower()
+                           + given.lower()))
+    foreign = compose.EXAMPLE_THINGS - heard
+
+    def look(reply):
+        out, problems = grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign, heard=bool(recent or remembered or told or said_before),
+                                     held=alone or bool(verdict and verdict.doubted and verdict.right == "true"),
+                                     risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
+        out, refused = grace.vet(out, grounds)
+        return out, problems + refused
+    shown = {"text": "", "open": on_said is not None and "risk" not in reading.cues}
+
+    def release(so_far):
+        """The reply so far up to its last whole sentence, given to on_said once all of it passes every check."""
+        if not shown["open"]:
+            return
+        if "[[" in so_far or "```" in so_far:      # a look-up offer or code: the rest comes with the whole reply
+            shown["open"] = False
+            return
+        ends = list(grace.SENTENCE_END.finditer(so_far))
+        whole = so_far[:ends[-1].start()].strip() if ends else ""
+        if not whole or len(whole) <= len(shown["text"]):
+            return
+        if not watch.done():
+            return                     # nothing is shown early before the danger reading has answered: a late one still counts
+        if _seen(watch):
+            shown["open"] = False      # it reads danger: the help is said instead, after the reply is drawn
+            return
+        out, problems = look(whole) if on["guard"] else grace.vet(whole, grounds)
+        if problems or not out or not out.startswith(shown["text"]):
+            shown["open"] = False      # a sentence fails a check: the reply ends with what was shown
+            return
+        shown["text"] = out
+        on_said(out)
     try:
+        # The first word within 15 s of the message, else the person is told the model is not answering (OPS-03)
+        streamed = []
         said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE,
-                      SPOKEN_REPLY if spoken else REPLY_SECONDS)
+                      SPOKEN_REPLY if spoken else REPLY_SECONDS,
+                      max(1.0, trouble.SILENT_SECONDS - 1.0 - (time.monotonic() - started)),    # 1 s to say so
+                      on_delta=(lambda piece: streamed.append(piece) or release("".join(streamed))) if shown["open"] else None)
         said, offer = grace.look_up(said)
         problems, drafts = [], 1
-        heard = set(re.findall(r"[a-z]+", " ".join(m["content"] for m in messages[-1 - 2 * len(recent):]).lower()
-                               + (remembered or "").lower()))
-        foreign = compose.EXAMPLE_THINGS - heard
         if on["guard"]:
-            def look(reply):
-                return grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign, heard=bool(recent or remembered),
-                                    held=alone or bool(verdict and verdict.doubted and verdict.right == "true"),
-                                    risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
             said, problems = look(said)
-            if problems and time.monotonic() - started < PATIENCE[bool(spoken)]:
+            if problems and shown["text"]:
+                # sentences are shown already: the reply ends with them, every one of them checked (no fresh draft
+                # could start the same way)
+                said = shown["text"]
+            elif problems and time.monotonic() - started < PATIENCE[bool(spoken)]:
                 # Draw again rather than ask for a rewrite: told to "say it better", a small model embroiders what the
                 # person told it. The first draft stays in the running, so this never makes a reply worse.
                 tried = [(len(problems), 0, said, problems, offer)]
@@ -203,21 +362,45 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
                 _, _, said, problems, offer = min(tried, key=lambda t: t[:2])
             if "structure" in problems:
                 said = grace.unstructured(said)
-    except InferenceError:
-        if "risk" in reading.cues:
-            return _danger(db, person, text, surface, voice_session, request, now)
-        if reading.cues & {"question", "look_up"} and "heavy" not in reading.cues:
+    except InferenceError as error:
+        seen = _seen(watch)
+        if seen or "risk" in reading.cues:
+            return _danger(db, person, text, surface, voice_session, request, now, kind=seen or "self")
+        if known.answer or asking:     # a question about what they told: their words (or that they told nothing), never research
+            return _by_code(db, person, text, known.answer or facts.NOT_TOLD, situation, ["question"], surface,
+                            voice_session, request, now)
+        if for_research_without_model(text) and "heavy" not in reading.cues:    # only a question about the world
             return None
         # "My dog died" must not become a web search because the model is down: it is said, and nothing is sent anywhere
-        raise Unanswered(UNANSWERED) from None
-    if not said:
-        return _danger(db, person, text, surface, voice_session, request, now) if "risk" in reading.cues else None
+        # and code cannot tell for certain that it is not about danger: the line of where to turn follows (text F)
+        raise Unanswered(danger_help.where_to_turn(text, trouble.said("model_silent") if error.code == "timeout"
+                                                   else UNANSWERED)) from None
+    said, refused = grace.vet(said, grounds)            # the checks on claims hold with the guard off too
+    problems += [r for r in refused if r not in problems]
+    # the reply is drawn: the danger reading has long answered, or it may take as long as the reply could (review 2, N3)
+    seen = _seen(watch, limit - (time.monotonic() - started))
+    if seen:                  # the model read danger the phrase list missed: the help, not the reply
+        return _danger(db, person, text, surface, voice_session, request, now, kind=seen)
+    if not said and "risk" in reading.cues:
+        return _danger(db, person, text, surface, voice_session, request, now)
+    said = said or grace.NOTHING_LEFT         # every draft refused: never a web search in its place
+    left_out = []
+    if offer:          # SEC-02: words only earlier talk holds, and a self-disclosure's names, never leave unseen
+        # what they told and the last days' lines too: a fact or a file may be older than `earlier` or not be in it
+        told_lines = [f"{r['value']} {r['said']}" for r in told] + [l for l in "\n".join(of_them[1:]).splitlines() if l.startswith("- ")]
+        offer, left_out = screened(offer, text, earlier, "\n".join([remembered or "", *told_lines]))
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
-              "drafts": drafts, "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
-              "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2)}
+              "drafts": drafts, "shown_early": bool(shown["text"]), "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
+              "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2),
+              **({"left_out": left_out} if left_out else {})}
     with instance_store.write(db):
-        turn_id = store.add_turn(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation=situation,
-                                 detail=detail, look_up=offer, voice_session=voice_session, request=request, now=now)
+        turn_id = _add(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation=situation,
+                       detail=detail, look_up=offer, voice_session=voice_session, request=request, now=now)
+        facts.remember(db, person, turn_id, text, now)           # what they told about themselves, in their words
+        if answers_to and held:     # they dispute what rests on knowledge: it is marked to be checked again (CONN-12)
+            from ..webcortex import premises
+            for kid, _ in held:
+                premises.mark(db, "knowledge", kid, "premise_contradicted", {"kind": "turn", "id": turn_id}, now)
         if cfg["learn"] or any(d.source == "said" for d in reading.directives):
             learn.observe(db, person=person, thread=thread, turn_id=turn_id, reading=reading, text=text,
                           after_reply=previous is not None, now=now, told_only=not cfg["learn"])
@@ -228,36 +411,341 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
                     for d in reading.directives if d.direction and d.scope != "thread"])
 
 
-def _danger(db, person, text, surface, voice_session, request, now) -> dict:
-    """Someone in danger is answered without the model too: who can help, never an error message or a web search."""
-    said = f"I can't answer properly right now, but this matters. {grace.SAFETY_LINE}"
+# Said when no answer model is set up, on every surface (console, Pocket, voice and the command line) alike: plain words
+# (a voice reads the command as words), what is wrong, how to set it up, and that questions still work.
+# Day 1 package 5 (UAT-08): a request to act while no folder is allowed: what to do, by code, with the page's link
+ALLOW_FIRST = "Allow a folder first: open Allowed places in the Menu, choose the folder, and ask again."
+ALLOW_FIRST_LINK = {"href": "#places", "label": "Allowed places"}
+NO_MODEL = ("I can't talk yet: no answer model is set up on your machine. To add one, run nsf setup --with model in a "
+            "terminal on your machine. Questions about the world asked in English still work: ask one and I'll look "
+            "it up.")      # in English: the cues read English only, and a message they cannot read is never sent
+NO_MODEL_NO_WEB = NO_MODEL.partition(" Questions about")[0] + " Web research is switched off too, so I can't look things up either."
+TALK_OFF = "Conversation is switched off in How we talk."
+PAST_LIMIT = "That's all the replies I can give this hour."
+NO_MODEL_LABEL = NOT_KEPT_LABEL = "Nothing was looked up or kept"
+# A message with any of these cues is about the person, a request or a reply to Neuro: never research without a model
+NOT_THE_WORLD = frozenset({"personal", "make", "opinion", "heavy", "about_neuro", "company", "greeting", "farewell",
+                           "thanks", "humour", "pushback", "correction", "critique", "risk"})
+
+
+def for_research_without_model(text) -> bool:
+    """Whether a message, read without a model, is a question about the world: a question or "look up …" with none of
+    the cues of something about the person, a request or talk (NOT_THE_WORLD). A self-disclosure, a remark, a request
+    for an action and a question about the person's own past never are (DAY1-01, DAY1-M02, CONN-09). Nor is a message
+    the cues cannot read, one not in English (danger_help.language): privacy first, it is never sent (Day 1 review)."""
+    if not readable(text):
+        return False
+    found = cues.read(text.replace("？", "?")).cues
+    if not found & {"question", "look_up"} or found & NOT_THE_WORLD or _LOCAL.search(text):
+        return False
+    from ..webcortex import orchestrator   # an action opener, after "please" or "can you": a request, not a question;
+    # the person's own files (Day 1 package 5, the words action recognition reads): never a web search
+    return not orchestrator.opens_as_action(text) and not orchestrator.names_own_files(text)
+
+
+def readable(text) -> bool:
+    """Whether the cues (English only) can read `text`: it is in English by its everyday words, or, when its words tell
+    no language, it is written in plain English letters only (no "é", "ß", Cyrillic or Chinese)."""
+    from . import danger_help
+    found = danger_help.language(text)
+    plain = not any(c.isalpha() and not c.isascii() for c in text)
+    if found == "en" or (found is None and plain):
+        return True
+    if not plain or found is None:
+        return False
+    # in plain letters a few English words are other languages' too ("was", "die"): English wins on its common words
+    from .cues import _flat
+    seen = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", _flat(text))
+    return sum(w in _ENGLISH_COMMON or w in danger_help._ENGLISH for w in seen) >= sum(w in danger_help._SETS[found] for w in seen)
+
+
+_ENGLISH_COMMON = frozenset("""a an the of in on at to for from with by about as and or but not no is are was were be been
+do does did have has had can could will would should shall may might must what when where who whom whose why how which
+this that these those it its there here first last new old many much more most long far""".split())
+
+
+# Words of the person's own machine: a question about them is an action on an allowed place, never a web search.
+_LOCAL = re.compile(r"(?<!\w)(?:files|folders?|director(?:y|ies)|downloads|documents|desktop|home folder|"
+                    r"[\w-]+\.(?:txt|pdf|docx?|xlsx?|csv|md|jpe?g|png))(?!\w)", re.IGNORECASE)
+
+
+def _without_model(db, person, text, surface, voice_session, request, now, why=None) -> dict | None:
+    """No answer model: someone in danger is answered (_danger); a question about the world goes to research (None, as
+    before); anything else gets NO_MODEL, and nothing is sent anywhere or kept (DAY1-01: a self-disclosure became a web
+    search). An action request is never a search either: it gets the same sentence."""
+    hit = cues.danger(text)
+    if hit is not None:
+        return _danger(db, person, text, surface, voice_session, request, now, kind=hit.kind)
+    if for_research_without_model(text):
+        return None
+    from ..webcortex import orchestrator     # an action the owner may ask for here takes its own path, as before
+    if person == store.OWNER and surface in ("console", "voice", "cli") and orchestrator.asks_for_action(
+            db, text, now, origin=surface):
+        return None
+    from ..webcortex import state
+    said = NO_MODEL if state.get_config(db).enabled else NO_MODEL_NO_WEB
+    if why is not None:          # no conversation for another reason (N4, N5): the same rule, its own first sentence
+        said = why + said[said.index(" Questions about"):] if " Questions about" in said else \
+            why + said[said.index(" Web research is"):]
+    # code cannot tell for certain that a message is not about danger: the line of where to turn follows (text F)
+    said = danger_help.where_to_turn(text, said)
+    return {"kind": "talk", "said": said, "label": NO_MODEL_LABEL, "turn": None, "thread": None,
+            "situation": "casual", "look_up": None, "learned": [], "risk": False, "no_model": True}
+
+
+def _first(db, text, now, *, person, surface, voice_session, request, gateway) -> dict | None:
+    """What is answered before anything else, by code, in every state of the switches and the model: someone in danger
+    (the phrase list: sure words always, unsure ones when no model can settle them) gets the help text, never research
+    or an action; a question about the time or the date gets the machine's clock (clock.py)."""
+    hit, talk = cues.danger(text), config.get(db, person)["talk"]
+    if hit is not None and (hit.sure or not talk or gateway is None and _gateway(db) is None):
+        return _danger(db, person, text.strip(), surface, voice_session, request, now, kind=hit.kind)
+    said = clock.answer(text, now) if talk else None
+    return None if said is None else _by_code(db, person, text.strip(), said, "casual", ["clock"], surface, voice_session,
+                                              request, now)
+
+
+def _allow_first(db, person, text, surface, voice_session, request, now) -> dict | None:
+    """Day 1 package 5 (UAT-08): the owner asks to do something with their own files (a request, with words that name
+    them) and no place is allowed at all: where to allow a folder, by code, with the page's link. Without a model the
+    no-model sentence comes first (an action needs the model too); a request about anything else is the model's."""
+    if person != store.OWNER or surface not in ("console", "voice", "cli") or cues.danger(text) is not None:
+        return None
+    from ..webcortex import orchestrator
+    if not (orchestrator.names_own_files(text) and orchestrator.asks_to_act(text)) \
+            or orchestrator.granted_places(db, now, origin=surface) or orchestrator.any_place(db, now):
+        return None              # a place offered here, or one allowed while actions are paused: not this sentence
+    return _by_code(db, person, text.strip(), ALLOW_FIRST, "casual", ["allow_first"], surface, voice_session, request,
+                    now) | {"link": dict(ALLOW_FIRST_LINK)}
+
+
+def _danger(db, person, text, surface, voice_session, request, now, *, kind="self") -> dict:
+    """Someone who may be in danger is answered with the fixed words of danger_help.py for this kind of danger only, never
+    an error message, a web search or the model's own words: in development the local model, told to add a caring line
+    after them, answered a question about a lethal amount and asked about the "last thing you're letting go of". Said
+    again in the same conversation, the shorter reminder. Kept as an exchange only for a person who has conversation on:
+    one who switched it off is helped, and nothing of it is kept."""
+    if not config.get(db, person)["talk"]:
+        said = danger_help.text_for(text, kind=kind)
+        return {"kind": "talk", "said": said, "label": NOT_KEPT_LABEL, "turn": None, "thread": None, "situation": "heavy",
+                "look_up": None, "learned": [], "risk": True, "left_out": []}
+    last = store.turns(db, person, thread=store.thread_for(db, person, now), limit=1)
+    said = last[-1]["reply"] if last else ""
+    again = said if said.endswith(tuple(danger_help.TEXT.values())) or said in danger_help.AGAIN.values() else None
+    return _by_code(db, person, text, danger_help.text_for(text, kind=kind, again=again), "heavy", ["heavy", "risk"],
+                    surface, voice_session, request, now)
+
+
+def _watch(gateway, text, previous, limit):
+    """The model's danger reading of `text` (route.in_danger), started now in a thread of its own so that it runs beside
+    the routing, the memory and the reply, for at most `limit` seconds (the reply's own); _seen() takes its answer."""
+    pool = ThreadPoolExecutor(max_workers=1)
+    try:
+        return pool.submit(route.in_danger, gateway, text, previous, limit)
+    finally:
+        pool.shutdown(wait=False)        # the thread ends with its one call, which has its own limit
+
+
+def _seen(watch, wait=route.DANGER_TIMEOUT) -> str | None:
+    """The danger reading's answer: a kind, "" for none, or None when it could not tell within `wait` seconds more (at
+    least route.DANGER_TIMEOUT). Before the reply is drawn (unsure words, a question for research) a None takes the safe
+    side; after it, the reading may take as long as the reply could, and a late kind still replaces the reply. A None then
+    leaves the reply as it is; an error text carries the line of where to turn (text F)."""
+    try:
+        return watch.result(timeout=max(wait, route.DANGER_TIMEOUT))
+    except Waited:
+        return None
+
+
+def _by_code(db, person, text, said, situation, read, surface, voice_session, request, now) -> dict:
+    """A reply code wrote, kept as an exchange like any other."""
     thread = store.thread_for(db, person, now)
-    detail = {"cues": ["risk"], "problems": [], "drafts": 0, "words": len(said.split()), "seconds": 0.0}
+    detail = {"cues": read, "problems": [], "drafts": 0, "words": len(said.split()), "seconds": 0.0}
     with instance_store.write(db):
-        turn_id = store.add_turn(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation="heavy",
-                                 detail=detail, voice_session=voice_session, request=request, now=now)
+        turn_id = _add(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation=situation,
+                       detail=detail, voice_session=voice_session, request=request, now=now)
         instance_store.bump_state_version(db)
-    return _public({"id": turn_id, "thread": thread, "reply": said, "situation": "heavy", "look_up": None, "detail": detail}, ())
+    return _public({"id": turn_id, "thread": thread, "reply": said, "situation": situation, "look_up": None, "detail": detail}, ())
+
+
+def danger_reply(db, text, now, *, person, surface, voice_session=None, request=None) -> dict | None:
+    """The reply to words the phrase list reads as danger, sure or not, which needs no model, or None: for what nothing
+    else answers (a family past its hourly number of replies, a message sent with an explicit kind of research or action).
+    Whatever the switches say, those words are never researched or acted on."""
+    hit = cues.danger(text)
+    if hit is None:
+        return None
+    return _danger(db, person, text.strip(), surface, voice_session, request, now, kind=hit.kind)
 
 
 def past_limit(db, text, now, *, person, surface, voice_session=None, request=None) -> dict | None:
-    """What a family past its hourly number of replies still gets: the reply to someone in danger, which needs no model."""
-    if not config.get(db, person)["talk"] or "risk" not in cues.read(text).cues:
+    """What a family past its hourly number of replies still gets: the reply to someone in danger (danger_reply); with
+    talk on and no answer model, what it gets within the limit (_without_model: only a question about the world is
+    researched, Day 1 review); else None (research's path, as before)."""
+    helped = danger_reply(db, text, now, person=person, surface=surface, voice_session=voice_session, request=request)
+    if helped is not None:
+        return helped
+    from . import door        # what keeps the path it had before conversation (a resume, a project) keeps it here too
+    if door.kept(db, text, None, now, person=person):
         return None
-    return _danger(db, person, text.strip(), surface, voice_session, request, now)
+    # N4: no conversation answers past the limit, with a model too: only a question about the world may be researched
+    why = TALK_OFF if not config.get(db, person)["talk"] else None if _gateway(db) is None else PAST_LIMIT
+    return _without_model(db, person, text.strip(), surface, voice_session, request, now, why=why)
+
+
+def _abilities(db, person, surface, now) -> str:
+    """What this person may have done from this surface now (compose.abilities): web research on or off, and, for the
+    owner, the places allowed for actions."""
+    from ..webcortex import orchestrator, state
+    try:
+        research = state.get_config(db).enabled
+        places = orchestrator.granted_places(db, now, origin=surface) if person == store.OWNER else []
+    except Exception:  # noqa: BLE001 - an unreadable setting is said as the narrower case, never a reason talk fails
+        research, places = False, []
+    return compose.abilities(research=research, places=places)
 
 
 def _length(read, levels) -> str:
-    """The moment's length, moved one step by what is known of the person."""
+    """The moment's length: what the person asked for themselves holds whatever the moment (a "keep it short" makes every
+    reply a line or two); what was learned from habit moves it one step."""
     order = ("line", "few", "full")
-    step = levels["length"].level if "length" in levels else 0
+    level = levels.get("length")
+    step = level.level if level else 0
+    if step and level.source != "habit":
+        return order[0] if step < 0 else order[2]
     return order[max(0, min(2, order.index(read) + (step > 0) - (step < 0)))]
 
 
 def _public(row, learned) -> dict:
+    """The reply as the surfaces get it. `applied`: one plain line for each learned habit this reply used (Day 1 package
+    8), shown only where the person unfolds the reply's details."""
+    from ..instance import learning_gate
+    applied = [learning_gate.applied_words(d, level) for d, (level, source) in
+               (row["detail"].get("style") or {}).items() if source == "habit" and d in style.DIMENSIONS]
     return {"kind": "talk", "said": row["reply"], "label": LABEL, "turn": row["id"], "thread": row["thread"],
-            "situation": row["situation"], "look_up": row["look_up"], "learned": list(learned),
-            "risk": "risk" in row["detail"].get("cues", ())}
+            "situation": row["situation"], "look_up": row["look_up"], "learned": list(learned), "applied": applied,
+            "risk": "risk" in row["detail"].get("cues", ()), "left_out": list(row["detail"].get("left_out") or ())}
+
+
+_WORD = re.compile(r"[^\W_][\w'’-]*")
+
+
+def screened(offer, text, earlier=(), background="") -> tuple:
+    """(the look-up a reply offers, without what must not leave unseen; the words taken out, in order). Taken out, in
+    every state: every content word of a clause in which the person speaks of themselves (disclosing, below) and every
+    capitalised word or number of a message with the personal cue (this one or an earlier one); every word of the
+    offer found in a message the cues cannot read (not English); and every word that only earlier talk holds (the
+    person's earlier messages, the replies, what was recalled), not this message. The page shows them, and the person
+    may type them back (SEC-02)."""
+    from ..instance import forgetting
+    now_words = {_stem(w) for w in forgetting._words(text)[0]}
+    private, before, unread = set(), set(), []
+    mine_now = disclosing(text) if readable(text) and "personal" in cues.read(text).cues else set()
+    asked_now = {_stem(w) for w in forgetting._words(text)[0]} - mine_now    # what this message asks, kept as asked
+    for said in [text, *(t["said"] for t in earlier)]:
+        if not readable(said):
+            unread.append(said.casefold())
+        elif "personal" in cues.read(said).cues:
+            content = route.tokens(said)
+            private |= {_stem(w) for w in _WORD.findall(said)
+                        if any(c.isdigit() for c in w) or (w[0].isupper() and w.lower() in content)}
+            private |= disclosing(said)
+    for t in earlier:
+        before |= forgetting._words(t["said"])[0] | forgetting._words(t["reply"])[0]
+    before = {_stem(w) for w in before | forgetting._words(background or "")[0]}
+    out = []
+
+    def leave(m):
+        word = m.group(0)
+        stem = _stem(word)
+        if (stem in private and (stem in mine_now or stem not in asked_now)) or (
+                stem in before and stem not in now_words) or any(_in(word, u) for u in unread):
+            if word not in out:
+                out.append(word)
+            return ""
+        return word
+    question = re.sub(r"\s+([,.;:?!])", r"\1", _WORD.sub(leave, offer))       # its own punctuation stays
+    question = " ".join(re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", question).split()).strip(" ,;:")
+    return (question if forgetting._words(question)[0] else None), out
+
+
+_FIRST_PERSON = re.compile(r"(?<![\w'’])(?:i|i['’](?:m|ve|d|ll)|im|me|my|mine|myself|we|we['’](?:re|ve|d|ll)|us|our|"
+                           r"ours|ourselves)(?![\w'’])", re.IGNORECASE)
+_ASKING = re.compile(r"^\W*(?:what|why|how|when|where|who|whom|whose|which|is|are|was|were|do|does|did|can|could|"
+                     r"should|would|will|any|anything)\b", re.IGNORECASE)
+
+
+def disclosing(said) -> set:
+    """The stems of every content word of the clauses of `said` in which the person speaks of themselves, whatever their
+    case: a clause with a first-person word; a clause after it that neither speaks of the person nor asks something
+    goes on with it ("i'm sam, a nurse in leeds"); a clause of the person's that has no content word of its own ("i'm
+    on it") makes the clause before it theirs."""
+    clauses = [c for c in re.split(r"[.!?;,\n]+", said) if c.strip()]
+    asked = [bool(_ASKING.match(c)) for c in clauses]
+    own = [bool(_FIRST_PERSON.search(c)) for c in clauses]
+    for i in range(1, len(clauses)):
+        if not own[i] and not asked[i] and own[i - 1]:
+            own[i] = True
+    for i in range(1, len(clauses)):
+        if own[i] and not route.tokens(_FIRST_PERSON.sub(" ", clauses[i])):
+            own[i - 1] = True
+    return {_stem(w) for c, mine in zip(clauses, own) if mine for w in route.tokens(_FIRST_PERSON.sub(" ", c))} | {
+        w.lower() for c, mine in zip(clauses, own) if mine for w in _WORD.findall(c) if any(ch.isdigit() for ch in w)}
+
+
+_OWNED_NAME = re.compile(r"(?<![\w'’])(?:my|our)\s+(?:\w+\s+)?([A-Z][\w'’-]*|\w*\d[\w-]*)")
+
+
+def withheld(text) -> tuple | None:
+    """A question research would take, read for a self-disclosure (G3): None when it holds none (it goes as typed);
+    else (the question without it, or None when nothing of it is left; the words left out, as written). A clause
+    that tells something about the person ("I have HIV", "i'm sam, a nurse in leeds", "my husband Tomvar hits me")
+    goes whole; in a clause that asks, a name or number after "my" goes ("why is my HIV viral load high?"). A
+    question with "I" or "my" that tells nothing ("how do I boil an egg", "why is my bread flat") goes as typed."""
+    if not readable(text) or "personal" not in cues.read(text).cues:
+        return None
+    parts = re.split(r"([.!?;,\n]+)", text)
+    clauses, marks = parts[0::2], parts[1::2] + [""]
+    asked = [bool(_ASKING.match(c)) for c in clauses]
+    own = [bool(_FIRST_PERSON.search(c)) for c in clauses]
+    tells = [o and not a for o, a in zip(own, asked)]
+    for i in range(1, len(clauses)):
+        if clauses[i].strip() and not own[i] and not asked[i] and tells[i - 1]:
+            tells[i] = True                       # "i'm sam, a nurse in leeds"
+    for i in range(1, len(clauses)):
+        if tells[i] and not route.tokens(_FIRST_PERSON.sub(" ", clauses[i])):
+            tells[i - 1] = True                   # "does biktarvy cause weight gain? i'm on it"
+    left, kept = [], []
+    for clause, mark, told in zip(clauses, marks, tells):
+        if told:
+            left += [w for w in _WORD.findall(clause) if w.lower() in route.tokens(clause) or any(c.isdigit() for c in w)]
+            continue
+        named = [m.group(1) for m in _OWNED_NAME.finditer(clause)]
+        left += named
+        for word in named:
+            clause = re.sub(rf"(?<![\w'’]){re.escape(word)}(?![\w'’])", "", clause)
+        kept.append(clause + mark)
+    if not left:
+        return None
+    question = " ".join("".join(kept).split()).strip(" ,;:")
+    question = re.sub(r"\s+([,.;:?!])", r"\1", question)
+    return (question if route.tokens(question) else None), list(dict.fromkeys(left))
+
+
+def _in(word, text) -> bool:
+    """Whether `word` is in `text` (casefolded): as a whole word, or anywhere for a script written without spaces."""
+    w = word.casefold()
+    if any(c.isalpha() and not c.isascii() and ord(c) >= 0x2E80 for c in w):     # CJK and the like
+        return w in text
+    return w in {x.casefold() for x in _WORD.findall(text)}
+
+
+def _stem(word) -> str:
+    """A word's plain form for comparison: lower case, without a plural or possessive ending ("nurses", "Sam's")."""
+    w = word.lower().removesuffix("'s").removesuffix("’s")
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
 
 
 __all__ = ["LABEL", "answer", "available"]

@@ -183,7 +183,7 @@ def test_resume_never_crosses_families_and_ignores_unrelated_changes(individual,
     assert after == before
     with store.write(db):                                               # two open pieces of work: one question
         db.execute("INSERT INTO web_tasks(id,objective,mode,status,origin,family,created_at,updated_at) "
-                   "VALUES('t-2','What is the latest Osprey release?','quick_lookup','failed','pocket',?,?,?)",
+                   "VALUES('t-2','What is the latest Osprey release?','quick_lookup','queued','pocket',?,?,?)",
                    ("f" * 64, T0 + 3, T0 + 3))
     asked = orchestrator.submit(db, "where were we?", T0 + 4, origin="pocket", family="f" * 64,
                                 surface=projects.surface_of("pocket", "f" * 64), resume=True)

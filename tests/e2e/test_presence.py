@@ -543,7 +543,7 @@ def test_the_eye_limit_is_given_on_the_page(idle_spark, new_page):
 def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     """The engine's pose rig in the production frame loop (docs/presence/MOTION_ENGINE.md §Pose rig): targets beyond the
     hard limits are clamped, the body leans and comes back when the hold runs out, and reduced motion does not stop it
-    (the entity always moves: owner decision 2026-12-15, ADR-148)."""
+    (the entity always moves: owner decision 2026-12-15, ADR-148); it goes the Reduce Motion budget's reach (ADR-154)."""
     page = new_page(1280, 900)
     page.goto(idle_spark.base + "/presence/gallery#token=" + TOKEN)
     expect(page.locator("#gcontent")).to_be_visible()
@@ -568,8 +568,8 @@ def test_the_pose_rig_moves_the_figure_within_its_limits(idle_spark, new_page):
     page.emulate_media(reduced_motion="reduce")
     page.wait_for_timeout(300)
     assert page.evaluate("window.__presenceGallery.pose({lean: 5})") is True
-    assert page.evaluate("window.__nsfPresence.motion()")["rig"]["lean"]["target"] == 5
-    assert stats(page)["reduced"] is False
+    assert page.evaluate("window.__nsfPresence.motion()")["rig"]["lean"]["target"] == pytest.approx(5 * REDUCE_REACH)
+    assert stats(page)["reduced"] is False and stats(page)["motion"] == "reduce"
     assert stats(page)["maxConcurrentLoops"] <= 1 and stats(page)["paths"] == 14
     assert page.problems == []
 
@@ -697,9 +697,13 @@ def test_reconnecting_shows_only_while_a_retry_is_in_flight(idle_spark, new_page
     assert page.problems == [] or all("503" in str(x) for x in page.problems), page.problems
 
 
+REDUCE_REACH = 0.45     # motion.mjs MOTION.reduce.reach: how far a gesture goes under Reduce Motion (ADR-154)
+
+
 def test_reduced_motion_still_plays_gestures(spark, new_page):
     """The entity always moves (owner decision 2026-12-15, ADR-148): under the system's reduced motion the director is
-    not silenced, typing leans the figure toward the ask box, an accepted question nods, and the loop draws frames."""
+    not silenced, typing leans the figure toward the ask box (the budget's reach of it, ADR-154), an accepted question
+    nods, and the loop draws frames."""
     page = new_page(1280, 900)
     page.emulate_media(reduced_motion="reduce")
     open_console(page, spark)
@@ -713,7 +717,7 @@ def test_reduced_motion_still_plays_gestures(spark, new_page):
     b = behaviour(page)
     assert b["behaviour"]["posture"] == "lean-in" and b["behaviour"]["silenced"] is None, b["behaviour"]
     rig = page.evaluate("window.__nsfPresence.motion()")["rig"]
-    assert rig["shiftX"]["target"] * ux + rig["shiftY"]["target"] * uy > 3, rig    # the body moves toward the box
+    assert rig["shiftX"]["target"] * ux + rig["shiftY"]["target"] * uy > 3 * REDUCE_REACH, rig    # toward the box
     page.locator("#askObjective").press("Enter")
     deadline = time.monotonic() + 5     # wait_for_function evaluates a string: the console's CSP refuses it
     while not any(g["event"] == "task.accepted" for g in behaviour(page)["played"]) and time.monotonic() < deadline:
@@ -728,7 +732,8 @@ def test_reduced_motion_still_plays_gestures(spark, new_page):
 
 def test_reduced_motion_keeps_the_figure_moving_and_the_page_still(idle_spark, new_page):
     """The entity always moves (owner decision 2026-12-15, ADR-148): under the system's reduced motion it wears the living
-    body, draws frames and still shows each state; the panel has no Motion choice; the page's own CSS stays still."""
+    body, draws frames and still shows each state; the panel's Motion choice follows this device by default and has no
+    still choice (ADR-154); the page's own CSS stays still, and moves again with the device's setting."""
     page = new_page(1280, 900)
     page.emulate_media(reduced_motion="reduce")
     open_console(page, idle_spark)
@@ -748,14 +753,24 @@ def test_reduced_motion_keeps_the_figure_moving_and_the_page_still(idle_spark, n
     assert page.evaluate("getComputedStyle(document.querySelector('.nsf-presence .pc-figure')).animationName") == "none"
     page.locator(".pc-toggle").click()
     expect(page.locator(".pc-panel")).to_be_visible()
-    expect(page.get_by_label("Motion", exact=True)).to_have_count(0)        # no choice: motion is a requirement
+    motion = page.get_by_label("Motion", exact=True)                         # ADR-154: follow this device, or choose
+    expect(motion).to_have_value("device")
+    assert motion.locator("option").evaluate_all("os => os.map(o => o.value)") == ["device", "reduce", "full"]
+    assert page.evaluate("document.documentElement.dataset.motion") == "reduce" and s["motion"] == "reduce"
     expect(page.get_by_label("Motion intensity")).to_be_visible()
-    expect(page.locator(".pc-panel select")).to_have_count(2)                # theme and motion intensity
+    expect(page.locator(".pc-panel select")).to_have_count(3)                # theme, motion and motion intensity
     # the page's own CSS still honours the setting: the buttons' transitions are off, and back without it
     duration = "getComputedStyle(document.querySelector('.pc-close')).transitionDuration"
     assert set(page.evaluate(duration).split(", ")) == {"0s"}
-    page.emulate_media(reduced_motion="no-preference")
+    motion.select_option("full")                                             # the person's choice applies at once
+    assert page.evaluate("[document.documentElement.dataset.motion, localStorage.getItem('nsf.motion')]") == ["full", "full"]
+    assert stats(page)["motion"] == "full" and set(page.evaluate(duration).split(", ")) != {"0s"}
+    motion.select_option("device")
+    assert stats(page)["motion"] == "reduce" and set(page.evaluate(duration).split(", ")) == {"0s"}
+    page.emulate_media(reduced_motion="no-preference")                       # the device's change follows at once
+    expect(page.locator("html")).to_have_attribute("data-motion", "full")
     assert set(page.evaluate(duration).split(", ")) != {"0s"}
+    assert stats(page)["motion"] == "full"
     assert page.problems == []
 
 

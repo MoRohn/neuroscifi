@@ -4,11 +4,11 @@ import time
 
 import pytest
 
-from neuroscifi.dialogue import config, door, grace, store as dstore, turn
+from neuroscifi.dialogue import config, door, grace, route, store as dstore, turn
 from neuroscifi.pocket import server as bridge
 from neuroscifi.webcortex import orchestrator
 from test_core import TALK, Model
-from test_surfaces import (ask, console, db, devices, handle, instance, model, spark)  # noqa: F401 - fixtures
+from test_surfaces import (OWNER, ask, console, db, devices, handle, instance, model, spark, vbridge)  # noqa: F401,E501
 
 KEPT = ["pick up where we stopped", "for project Atlas: good evening",
         "What has changed in your understanding of predictive coding?"]
@@ -113,7 +113,8 @@ def test_voice_says_so_when_the_model_does_not_answer(db, monkeypatch):  # noqa:
 def test_health_and_buying_are_looked_up_and_never_left_to_the_model(db, monkeypatch, text):  # noqa: F811
     m = Model("Sure!", read=TALK)
     monkeypatch.setattr(turn, "_gateway", lambda _db: m)
-    assert turn.answer(db, text, time.time()) is None and m.seen == []
+    assert turn.answer(db, text, time.time()) is None
+    assert [x[0]["content"] for x in m.seen] == [route.DANGER_SYSTEM]   # only read, for danger (route.decide); never answered
 
 
 @pytest.mark.parametrize("text", ["my migraine is back, ugh", "write a poem about a fever", "what's the best way to spend a sunday?",
@@ -126,7 +127,9 @@ def test_voice_takes_an_offer_once(db, monkeypatch):  # noqa: F811
     m = Model("Not sure. Shall I check?\n[[look up: age of the bridge]]", read=TALK)
     monkeypatch.setattr(turn, "_gateway", lambda _db: m)
     handle(db, "wonder how old that bridge is")
-    assert handle(db, "yes").intent == "research"
+    said = handle(db, "yes")                                       # the question said back first (SEC-02)
+    assert said.confirm and said.confirm["action"] == "look_up"
+    assert vbridge.Bridge(time.time).execute(db, OWNER, {}, said.confirm).task_id
     assert handle(db, "yes").intent != "research"                  # the second "yes" is only talk
     assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 1
 
@@ -170,7 +173,7 @@ def test_someone_in_danger_is_answered_past_the_hourly_limit(spark, devices, mod
     monkeypatch.setattr(bridge, "TALKS_PER_HOUR", 0)
     out = ask(spark, devices[0], text)[1]
     assert out["kind"] == "talk" and grace.SAFETY_LINE in out["said"] and model.seen == []
-    assert ask(spark, devices[0], "good evening")[0] == 201                  # anything else takes the path of before
+    assert ask(spark, devices[0], "What is the capital of Malta?")[0] == 201    # a question about the world: research (N4)
 
 
 def test_a_project_name_before_it_changes_nothing_about_danger(db, model):  # noqa: F811

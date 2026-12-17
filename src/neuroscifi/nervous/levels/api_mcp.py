@@ -714,6 +714,11 @@ class McpProvider:
         self._last[env.id] = {"tool": tool, "texts": texts,
                               "result": structured if isinstance(structured, (dict, list)) else None}
         facts = {"tool": tool, "content_blocks": len(texts)}
+        made, live = client.child.sweep() if client.child is not None else ((), ())
+        if made:                        # Day 1 (ACT-01): a .git, .envrc or the like the server made, renamed *.refused
+            facts["refused_made"] = list(made)[:20]
+        if live:
+            facts["left_live"] = list(live)[:20]
         if result.get("isError") is True:
             return Effect("error", "refused_by_server", self._ms(started), facts)
         return Effect("performed", None, self._ms(started), facts)

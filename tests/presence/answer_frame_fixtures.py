@@ -284,20 +284,25 @@ def dispute():
     return r
 
 
-def _act(outcome, channel, *, checked=(), undo=(), not_checked=(), reason=None, unchecked=False, performed=2):
+def _act(outcome, channel, *, checked=(), undo=(), not_checked=(), reason=None, unchecked=False, performed=2,
+         operations=()):
     from neuroscifi.nervous import report as act_report
     r = act_report.build(objective="Tidy the survey notes folder", outcome=outcome, channel=channel, episode="ne_0001",
                          steps=3, levels=["cli"], reason=reason, performed=performed, undo=list(undo), checked=list(checked),
-                         unchecked=unchecked, not_checked=list(not_checked))
+                         unchecked=unchecked, not_checked=list(not_checked), operations=list(operations))
     return {"question": "Tidy the survey notes folder", "mode": "act", **r}
 
 
 TRASHED = {"undo": "move_path", "from": ".nervous-trash/1795176000000-a1b2c3/old/draft.txt", "to": "old/draft.txt"}
+# Day 1 package 4 (review item 5): a written-over file's earlier content, put back by `nsf nervous put-back KEPT`
+WRITTEN_OVER = {"undo": "write_file", "path": "notes/plan.txt", "undo_capture": "nc_5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"}
 
 
 def outcome():
-    """Done and checked another way, with a removal that went to the trash (its undo is the CLI's command)."""
-    return _act("verified", "independent", undo=[TRASHED, {"undo": "remove_path", "path": "notes/summary.txt"}],
+    """Done and checked another way, with a removal that went to the trash and a file written over (each undo is the
+    CLI's command)."""
+    return _act("verified", "independent", undo=[TRASHED, {"undo": "remove_path", "path": "notes/summary.txt"},
+                                                 WRITTEN_OVER],
                 checked=[{"p": "file_absent", "subject": "old/draft.txt", "evidence": "read_back"},
                          {"p": "file_exists", "subject": "notes/summary.txt", "evidence": "read_back"}])
 
@@ -312,6 +317,13 @@ def outcome_unchecked():
 def outcome_refused():
     """Not done: refused before anything changed."""
     return _act("refused", "none", reason="out_of_scope", performed=0)
+
+
+def outcome_failed():
+    """Not done, after a file was written (Day 1, DAY1-L01): what was done and how to undo it are still shown."""
+    return _act("failed", "none", reason="same_failure_twice", performed=1,
+                undo=[{"undo": "write_file", "path": "notes/empty.txt", "undo_capture": "c1"}],
+                operations=[{"op": "write_file", "said": "wrote notes/empty.txt"}])
 
 
 def revision_malformed():
@@ -358,7 +370,8 @@ STRUCTURE = {"revision": (revision, "revision", "revision"), "dispute": (dispute
              # Pocket is never sent an action report (pocket/server.py phone_report; Pocket cannot start an action)
              "outcome": (outcome, "outcome", "document"),
              "outcome-unchecked": (outcome_unchecked, "outcome", "document"),
-             "outcome-refused": (outcome_refused, "outcome", "document")}
+             "outcome-refused": (outcome_refused, "outcome", "document"),
+             "outcome-failed": (outcome_failed, "outcome", "document")}
 FALLBACKS = {"revision-malformed": (revision_malformed, "document", "document"),
              "revision-first-check": (revision_first_check, "document", "document"),
              "dispute-malformed": (dispute_malformed, "document", "document"),

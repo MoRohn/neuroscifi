@@ -9,7 +9,8 @@ import { mountTalkCard } from './presence/talk-card.mjs';
 
 // Every destination of the console (presence/web/destinations.mjs); the router passes each one's sections.
 const VIEWS = ['presence', 'overview', 'teach', 'evidence', 'questions', 'research', 'autonomy', 'knowledge', 'artifacts',
-               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance', 'monitors'];
+               'graphs', 'checkpoints', 'memory', 'voice', 'phones', 'growth', 'privacy', 'appearance', 'monitors', 'places',
+               'trash', 'install', 'learned'];
 const CHANNEL_ROOT = { camera: 'Camera root', word: 'Partner (word root)', reference: 'Reference root' };
 const MAP_TEXT = { 0: 'as declared', 1: 'inverted', null: 'tied' };
 const CHECK_LABELS = {
@@ -198,7 +199,8 @@ function errorText(error) {
     const reason = error.message.replace(/^(web memory )?writes are paused:\s*/i, '');
     return `Writes are paused by regulation (${reason}), so nothing was saved. Free disk space, forget evidence or raise the limit, then try again.`;
   }
-  return error.status ? `${error.message} (HTTP ${error.status})` : error.message;
+  if (error.status === 503) return 'Your machine is busy with another request. Please try again in a moment.';   // OPS-27
+  return error.message;         // never "(HTTP 409)": the words are the message (Day 1 package 7)
 }
 
 // Side effects of an error the page can act on: web access turned off elsewhere, writes paused, server gone.
@@ -244,7 +246,7 @@ function keepInView() {
   const target = settling;
   settleOn(null);
   if (document.activeElement !== target) return;
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const smooth = document.documentElement.dataset.motion !== 'reduce';   // Reduce Motion (theme.mjs: this device or the person's choice)
   target.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
 }
 
@@ -281,7 +283,7 @@ async function request(method, path, body) {
   let data = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok) {
-    if (response.status === 403) lock('The session token was rejected. Open the URL printed by `nsf console` (or the one in its URL file) again; each start of the console issues a new token.');
+    if (response.status === 403) lock('This link is no longer valid: `nsf start` was run again. Open the link it printed; each start makes a new one.');
     throw new ApiError(response.status, data?.error ?? response.statusText);
   }
   return data;
@@ -291,7 +293,7 @@ const enc = encodeURIComponent;
 
 // ---- server stopped ------------------------------------------------------------------------------------
 
-const OFFLINE_TEXT = 'Server stopped. Restart `nsf console` and open the new URL it prints.';
+const OFFLINE_TEXT = 'Your machine stopped answering. Run `nsf start` on it again and open the link it prints.';
 
 // One banner instead of an error in every slot; controls that change anything are disabled until the server answers.
 function setOffline(on) {
@@ -1024,7 +1026,7 @@ function webScope(scope) {
   const id = rest.join(':');
   const label = { knowledge: `knowledge #${id}`, contested: 'sources disagree', research: 'research proposal',
                   monitor: `monitor #${id}`, finding: 'monitor finding', review: 'research review',
-                  replaces: 'replacing what you said' }[kind] ?? 'web question';
+                  replaces: 'replacing what you said', learning: 'an earlier question about learning' }[kind] ?? 'web question';
   return { kind, label };
 }
 
@@ -1411,8 +1413,44 @@ async function loadCheckpoints() {
         rows.slice().reverse().map((c) => [c.id, badge(c.status, statusTone(c.status)), c.policy, fmtBytes(c.bytes), c.state_version, fmtTime(c.created_at),
           c.verified_at ? fmtTime(c.verified_at) : 'never', h('code', { text: c.path.split('/').at(-1) }), { actions: [
             h('button', { type: 'button', 'aria-label': `Verify checkpoint ${c.id}`, 'data-verify': c.id, text: 'Verify', disabled: c.status === 'deleted',
-              onclick: (ev) => verifyCheckpoint(ev.currentTarget, c) })] }]))
+              onclick: (ev) => verifyCheckpoint(ev.currentTarget, c) }),
+            c.status === 'valid' ? h('button', { type: 'button', 'aria-label': `Download checkpoint ${c.id}`, 'aria-describedby': 'ckExportNote',
+              text: 'Download', onclick: (ev) => downloadCheckpoint(ev.currentTarget, c) }) : null] }]))
     : empty('No checkpoints yet. Create one to keep a verified archive of this individual.'));
+  // Day 1 package 6: with no valid archive, or the newest made before a forget, the page offers a new one
+  const newest = rows.filter((c) => c.status !== 'deleted' && c.status !== 'missing').at(-1);
+  $('ckOffer').hidden = !(newest && newest.status === 'stale');
+}
+
+// Day 1 package 6 (I5): the archive's bytes, through the console's key (GET /api/checkpoints/<id>/download, a valid
+// archive whose file still has its hash), saved under a name with only its number and date
+async function downloadCheckpoint(button, c) {
+  await act(button, $('ckStatus'), async () => {
+    track(1);
+    let response;
+    try {
+      response = await fetch(`/api/checkpoints/${c.id}/download`, { cache: 'no-store', credentials: 'omit',
+        headers: { Authorization: `Bearer ${state.token}` } });
+    } catch {
+      throw new ApiError(0, OFFLINE_TEXT);
+    } finally {
+      track(-1);
+    }
+    if (!response.ok) {
+      let data = null;
+      try { data = await response.json(); } catch { data = null; }
+      await loadCheckpoints();
+      throw new ApiError(response.status, data?.error ?? response.statusText);
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const day = new Date(c.created_at * 1000).toISOString().slice(0, 10);
+    const link = h('a', { href: url, download: `neurosf-checkpoint-${c.id}-${day}.nsfa`, hidden: true });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return `Checkpoint ${c.id} is being saved by your browser. Keep the file where only you can open it.`;
+  });
 }
 
 async function verifyCheckpoint(button, c) {
@@ -1849,6 +1887,33 @@ function taskActions(t, statusEl) {
     const label = t.status === 'failed' ? 'Resume' : 'Run again';
     out.push(h('button', { type: 'button', id: `resume-${t.id}`, text: label, 'aria-label': `${label} research task: ${what}`,
       onclick: (ev) => resumeTask(t, ev.currentTarget, statusEl) }));
+  }
+  // SEC-04: an ended research, and the name of its project, can be forgotten from the page
+  if (TERMINAL.includes(t.status)) {
+    out.push(h('button', { type: 'button', class: 'danger', id: `forget-${t.id}`, text: 'Forget', 'aria-label': `Forget research task: ${what}`,
+      onclick: async (ev) => {
+        const control = ev.currentTarget;
+        if (!(await confirmAction('Forget this research?', `“${what}”, what it found and what was learned from it are deleted from memory, also from the checkpoints. This cannot be undone.`, 'Forget', 'memory.forget'))) return;
+        await act(control, statusEl, async () => {
+          const done = await api('POST', `/api/web/tasks/${t.id}/forget`, {});
+          if (web.taskId === t.id) web.taskId = null;
+          await refreshTasks();
+          return done.said || `Forgot “${what}”.`;
+        });
+      } }));
+  }
+  if (t.project) {
+    const name = short(t.project, 40);
+    out.push(h('button', { type: 'button', id: `forget-project-${t.id}`, text: 'Forget project name', 'aria-label': `Forget the project name ${name}`,
+      onclick: async (ev) => {
+        const control = ev.currentTarget;
+        if (!(await confirmAction(`Forget the project name “${name}”?`, 'The name is deleted from memory and from the checkpoints. The research and knowledge that had it stay, without the name. This cannot be undone.', 'Forget', 'memory.forget'))) return;
+        await act(control, statusEl, async () => {
+          const done = await api('POST', '/api/web/projects/forget', { name: t.project });
+          await refreshTasks();
+          return done.said || `Forgot the project name “${name}”.`;
+        });
+      } }));
   }
   return out;
 }
@@ -2979,6 +3044,8 @@ function trapFocus(ev) {
 function wire() {
   $('phoneRetry').addEventListener('click', () => loadPhones());
   $('phoneAnother').addEventListener('click', () => loadPhones());
+  $('phoneOwnYes').addEventListener('click', () => answerOwn(true));
+  $('phoneOwnNo').addEventListener('click', () => answerOwn(false));
   $('phoneNew').addEventListener('click', () => loadPhones());
   $('confirmDialog').addEventListener('keydown', trapFocus); new ResizeObserver(([e]) => { if (e.target.scrollHeight > e.target.clientHeight + 1) e.target.setAttribute('tabindex', '0'); else { if (document.activeElement === e.target) $('confirmCancel').focus(); e.target.removeAttribute('tabindex'); } }).observe($('confirmText'));   // the confirmation's text is a stop for the keyboard only while it scrolls: the keys can then scroll it; when it stops scrolling while it holds the focus, Cancel takes it
   $('memKind').replaceChildren(...MEMORY_KINDS.map((k) => option(k, k)));
@@ -2990,6 +3057,8 @@ function wire() {
   $('refreshQuestions').addEventListener('click', loadQuestions);
   $('refreshGraphs').addEventListener('click', loadGraphs);
   $('refreshCheckpoints').addEventListener('click', loadCheckpoints);
+  $('ckOfferCreate').addEventListener('click', () => $('ckForm').requestSubmit());
+  $('refreshTrash').addEventListener('click', () => loadTrash());
   $('refreshMemory').addEventListener('click', loadMemory);
   $('epochSelect').addEventListener('change', (e) => chooseEpoch(e.target.value));
   $('evEpoch').addEventListener('change', (e) => chooseEpoch(e.target.value));
@@ -3237,7 +3306,7 @@ function mountAskBox() {
       const yes = await confirmAction(title, text, okLabel, type);
       const note = takeStanding();
       if (yes && note) announce(`${title} ${note}`, 'ok');
-      return yes;
+      return yes && note ? 'standing' : yes;     // 'standing': answered by the owner's choice to skip it (no OK pressed)
     },
     async webStatus() {
       webOnNoLongerNews(); if (!web.status?.config?.enabled) await loadWebStatus();   // a question is sent: not news
@@ -3455,7 +3524,9 @@ window.nsfConsoleToken = () => state.token;
 const LOADERS = { overview: loadOverview, teach: loadTeach, evidence: loadEvidence, questions: loadQuestions,
                   research: loadResearch, autonomy: loadAutonomy, knowledge: loadKnowledge, graphs: loadGraphs, checkpoints: loadCheckpoints,
                   memory: loadMemory, voice: loadVoice, phones: () => loadPhones(), artifacts: loadArtifacts, growth: loadGrowth,
-                  appearance: loadAppearance, privacy: loadPrivacy, monitors: loadMonitors };
+                  appearance: loadAppearance, privacy: loadPrivacy, monitors: loadMonitors, places: () => loadPlaces(),
+                  trash: () => loadTrash(), install: () => loadInstall(),
+                  learned: () => loadLearned() };
 
 // "Made and kept" (OMNIMIND lane U, ADR-079; console/web/artifacts.mjs): loaded on first visit, with this page's
 // helpers, so it requests, reports and confirms the way every other view does.
@@ -3473,7 +3544,7 @@ function loadArtifacts() {
 // invitation is checked every 2 s; expired codes are renewed by themselves (at most PHONE_RENEWALS times without a
 // click, about half an hour), and the view says so when the phone has paired.
 const PHONE_RENEWALS = 6;
-const phone = { id: null, timer: 0, renewals: 0, busy: false, deadline: 0, setupDeadline: 0 };
+const phone = { id: null, paired: null, timer: 0, renewals: 0, busy: false, deadline: 0, setupDeadline: 0 };
 
 function qrSvg(rows, label) {
   const quiet = 4, size = rows.length + 2 * quiet;
@@ -3499,6 +3570,7 @@ async function loadPhones(renewal = false) {
   try {
     const r = await api('POST', '/api/phones/invite', renewal ? { renew: true } : {});
     if (state.view !== 'phones') return;
+    if (!renewal) loadDevices();
     if (!r.running) {
       phoneView('stopped');
       $('phoneStatus').textContent = '';
@@ -3528,6 +3600,51 @@ async function loadPhones(renewal = false) {
   }
 }
 
+// "Is this your own phone?" (Day 1 package 2): yes sets what `nsf pocket own` sets, so the phone talks as you.
+async function answerOwn(mine) {
+  if (!phone.paired) return;
+  try {
+    const r = await api('POST', '/api/phones/own', { id: phone.paired, own: mine });
+    if (r.state === 'stopped') { $('phoneStatus').textContent = 'Pocket stopped before this could be set. Start it with nsf start, then use nsf pocket own.'; return; }
+    if (!r.own) { $('phoneStatus').textContent = 'This could not be set for that phone. Use nsf pocket own with its name.'; return; }
+    $('phoneOwnAsk').hidden = true;
+    $('phoneOwnSaid').hidden = false;
+    $('phoneOwnSaid').textContent = mine ? 'Set: this phone talks as you.' : 'Set: this phone keeps its own private history.';
+    $('phoneAnother').focus();
+  } catch (error) {
+    $('phoneStatus').textContent = `Could not set it: ${errorText(error)}`;
+  }
+}
+
+// Every paired device with Unpair (Day 1 package 7, O-3): a phone keeps its pairing, so the console is where an old,
+// lost or shared one is removed. Unpair takes effect at once (console/phones.py unpair).
+async function loadDevices() {
+  let r;
+  try { r = await api('GET', '/api/phones/devices'); } catch (error) { fill($('phoneDevices'), h('li', { class: 'empty', text: `Could not list them: ${errorText(error)}` })); return; }
+  if (!r.devices.length) { fill($('phoneDevices'), h('li', { class: 'empty', text: 'No phone or tablet is paired.' })); return; }
+  fill($('phoneDevices'), ...r.devices.map((d) => {
+    const when = d.paired_at ? new Date(d.paired_at * 1000).toLocaleDateString() : null;
+    const button = h('button', { type: 'button', text: 'Unpair' });
+    button.addEventListener('click', async () => {
+      // K-1: what Unpair takes with it is said before the press
+      const takes = d.takes.length ? ` The ${d.takes.length === 1 ? 'device' : `${d.takes.length} devices`} it linked go${d.takes.length === 1 ? 'es' : ''} too: ${d.takes.map((x) => `“${x}”`).join(', ')}.` : '';
+      if (!await confirmAction(`Unpair “${d.label}”?`, `It can no longer reach your machine, at once.${takes} If it was the last phone of its pairing, what it said and asked here is forgotten too. To use it again, pair it again.`, 'Unpair', 'phone.unpair')) return;
+      button.disabled = true;
+      try {
+        const out = await api('POST', '/api/phones/unpair', { label: d.label });
+        $('phoneStatus').textContent = out.unpaired ? `Unpaired “${d.label}”.${out.forgotten ? ' What it said and asked here is forgotten.' : ''}` : `“${d.label}” was not paired any more.`;
+      } catch (error) {
+        $('phoneStatus').textContent = `Could not unpair it: ${errorText(error)}`;
+      }
+      loadDevices();
+    });
+    // K-1, K-4: who linked it, and when it was last used (a copy of one pairing cannot always be told apart)
+    const used = d.last_used ? new Date(d.last_used * 1000).toLocaleString() : null;
+    return h('li', {}, h('span', { text: d.label + (d.own ? ' · your own' : '') + (when ? ` · paired ${when}` : '')
+      + (d.linked_by ? ` · linked by “${d.linked_by}”` : '') + ` · ${used ? `last used ${used}` : 'not used yet'}` }), button);
+  }));
+}
+
 function pollPhone() {
   clearTimeout(phone.timer);
   phone.timer = setTimeout(async () => {
@@ -3539,10 +3656,14 @@ function pollPhone() {
     try { st = (await request('GET', `/api/phones/invite?id=${encodeURIComponent(phone.id)}`)).state; } catch { st = 'error'; }
     if (state.view !== 'phones') return;
     if (st === 'used') {
+      phone.paired = phone.id;
       phone.id = null;
       phoneView('done');
+      $('phoneOwnAsk').hidden = false;
+      $('phoneOwnSaid').hidden = true;
       $('phoneStatus').textContent = 'Paired.';
-      $('phoneAnother').focus();
+      $('phoneOwnNo').focus();       // the safer answer: one Enter keeps the phone's own private history
+      loadDevices();
     } else if (st === 'stopped') {
       phoneView('stopped');
       $('phoneStatus').textContent = '';
@@ -3789,3 +3910,142 @@ function calculationBlock(t) {
   draw(t.calculation);
   return holder;
 }
+
+// ---- Trash, and Update or remove (Day 1 package 6, docs/release/day1-2026-12-16/MANAGE_PAGES.md) ------------------
+// The page sends an entry's or an earlier version's name, never a path; the server reads only the folders allowed now
+// and checks the folder again at the restore. Put back replaces a file, so it asks (trash.put_back); a restore never
+// writes over anything, so it does not. Emptying for good is only done at a terminal.
+const TRASH_KIND = { file: 'file', folder: 'folder', link: 'link', other: 'special file' };   // nervous/cli.py KIND_WORDS
+async function loadTrash() {
+  const page = await load('trash', [$('trashList')], () => api('GET', '/api/trash'));
+  if (!page) return;
+  const folders = page.folders.filter((f) => f.entries.length);
+  fill($('trashList'), !page.folders.length ? empty('No folder is allowed now, so there is no trash to show. Allowed places lists the folders.')
+    : !folders.length ? empty('The trash is empty.')
+      : folders.map((f) => h('div', { class: 'trashfolder' }, h('h3', { text: f.folder }),
+        h('ul', { class: 'placeitems' }, f.entries.map((e) => h('li', {},
+          h('span', { class: 'placename', text: e.path ?? e.entry }), ' ',
+          h('span', { class: 'sub', text: e.problem ? 'cannot be restored here' : `${TRASH_KIND[e.kind] ?? 'item'}, removed ${e.at ? fmtTime(e.at) : ''}`.trim() }), ' ',
+          e.problem ? null : h('button', { type: 'button', 'aria-label': `Restore ${e.path ?? e.entry}`, text: 'Restore',
+            onclick: (ev) => act(ev.currentTarget, $('trashMsg'), async () => {
+              const out = await api('POST', '/api/trash/restore', { entry: e.entry });
+              await loadTrash();
+              return `${out.path} is back where it was.`;
+            }) })))))));
+  fill($('trashBack'), page.put_back.length ? h('ul', { class: 'placeitems' }, page.put_back.map((b) => h('li', {},
+    h('span', { class: 'placename', text: b.path }), ' ',
+    h('button', { type: 'button', 'aria-label': `Put back the earlier version of ${b.path}`, text: 'Put back',
+      onclick: async (ev) => {
+        const button = ev.currentTarget;
+        const yes = await confirmAction(`Put back the earlier version of ${b.path}?`,
+          'The version the file had before it was written over comes back. What is in the file now goes to the trash, so you can restore it.',
+          'Put back', 'trash.put_back');
+        if (!yes) return;
+        await act(button, $('trashBackMsg'), async () => {
+          await api('POST', '/api/trash/put-back', { capture: b.capture });
+          await loadTrash();
+          return `The earlier version of ${b.path} is back.`;
+        });
+      } }))))
+    : empty('No earlier version is kept.'));
+}
+
+async function loadInstall() {
+  const about = await api('GET', '/api/install').catch(() => null);
+  $('installVersion').textContent = about?.version ?? 'this version';
+}
+
+// ---- What it has learned (Day 1 package 8) -------------------------------------------------------------------------
+// What was learned (GET /api/learned, instance/learning_gate.py listing), each with Undo (POST /api/learned/undo: at
+// once, and not brought back by the same signs). Learning never asks and has no switch.
+const LEARNED_STATE = { trying: 'being tried', 'in use': 'in use' };
+async function loadLearned() {
+  const page = await load('learned', [$('learnedList')], () => api('GET', '/api/learned'));
+  if (!page) return;
+  if (!page.items.length) fill($('learnedList'), empty('Nothing learned yet.'));
+  else fill($('learnedList'), h('ul', { class: 'placeitems' }, page.items.map((i) => h('li', { 'data-learned': i.id },
+    h('span', { class: 'placename', text: i.words }), ' ',
+    h('span', { class: 'sub', text: LEARNED_STATE[i.state] ?? i.state }), ' ',
+    h('button', { type: 'button', 'aria-label': `Undo: ${i.words}`, text: 'Undo',
+                  onclick: (e) => act(e.currentTarget, $('learnedMsg'), async () => {
+                    await api('POST', '/api/learned/undo', { id: i.id });
+                    await loadLearned();
+                    return `Undone: ${i.words}`;
+                  }) })))));
+}
+
+// ---- Allowed places (Day 1 package 5) ----------------------------------------------------------------------------
+// The folders where the agent may act when asked (GET /api/places). A folder is chosen from the list, never typed:
+// the usual folders first, then the folders inside the one opened; the server checks every rule again on Allow
+// (inside the home folder, never the home folder itself, nothing hidden, links resolved). Two reaches and four
+// times, a week chosen first; removing for good stays a command. Remove takes effect at once.
+const places = { at: null, chosen: null };
+const PLACE_UNTIL_WORDS = { null: 'until you remove it' };
+function placeUntilText(until) {
+  if (until === null || until === undefined) return PLACE_UNTIL_WORDS.null;
+  return `until ${new Date(until * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+}
+async function loadPlaces() {
+  const page = await load('places', [$('placeList')], () => api('GET', '/api/places'));
+  if (!page) return;
+  renderPlaces(page.allowed);
+  places.at = null;
+  places.chosen = null;
+  renderPlaceFolders({ at: null, folders: page.usual });
+}
+function renderPlaces(allowed) {
+  if (!allowed.length) { fill($('placeList'), empty('No folder is allowed yet.')); return; }
+  fill($('placeList'), h('ul', { class: 'placeitems' }, allowed.map((p) => h('li', {},
+    h('span', { class: 'placename', text: p.folder }), ' ',
+    h('span', { class: 'sub', text: `${p.reach}, ${placeUntilText(p.until)}` }), ' ',
+    // decision O-9: a folder allowed before runs nothing in silence; it is offered here
+    ...(p.offer_run ? [h('button', { type: 'button', 'aria-label': `Also run a script in ${p.folder} when you ask`,
+                                     text: 'Also run a script there when you ask',
+                                     onclick: (e) => act(e.currentTarget, $('placeListMsg'), async () => {
+                                       await api('POST', '/api/places/run', { id: p.id });
+                                       await loadPlaces();
+                                       return `${p.folder}: a script there may now run when you ask.`;
+                                     }) }), ' '] : []),
+    h('button', { type: 'button', 'aria-label': `Remove ${p.folder}`, text: 'Remove',
+                  onclick: (e) => act(e.currentTarget, $('placeListMsg'), async () => {
+                    await api('POST', '/api/places/remove', { id: p.id });
+                    await loadPlaces();
+                    return `${p.folder} is no longer allowed.`;
+                  }) })))));
+}
+function renderPlaceFolders(view) {
+  places.at = view.at;
+  const at = $('placeAt');
+  at.replaceChildren(...(view.at ? [`Inside ${view.at.shown}: `,
+    h('button', { type: 'button', class: 'linkish', text: 'Back to the usual folders', onclick: () => loadPlaces() })] : []));
+  const pick = (f) => {
+    places.chosen = f;
+    for (const b of $('placeFolders').querySelectorAll('button[aria-pressed]')) b.setAttribute('aria-pressed', String(b.dataset.rel === f.rel));
+    $('placeAllow').disabled = false;
+    $('placeAllow').textContent = `Allow ${f.name}`;
+  };
+  const items = view.folders.map((f) => h('li', {},
+    h('button', { type: 'button', 'aria-pressed': 'false', 'data-rel': f.rel, text: f.name, onclick: () => pick(f) }), ' ',
+    h('button', { type: 'button', class: 'linkish', 'aria-label': `Open ${f.name}`, text: 'Open',
+                  onclick: (e) => act(e.currentTarget, $('placeMsg'), async () => {
+                    renderPlaceFolders(await api('GET', `/api/places/folders?rel=${encodeURIComponent(f.rel)}`));
+                    return '';
+                  }) })));
+  if (view.at) items.unshift(h('li', {}, h('button', { type: 'button', 'aria-pressed': 'false',
+    'data-rel': view.at.rel, text: `This folder (${view.at.name})`, onclick: () => pick({ rel: view.at.rel, name: view.at.name }) })));
+  fill($('placeFolders'), items.length ? h('ul', { class: 'placeitems' }, items) : empty('No folder here can be allowed.'));
+  places.chosen = null;
+  $('placeAllow').disabled = true;
+  $('placeAllow').textContent = 'Allow this folder';
+}
+$('placeAllow').addEventListener('click', (e) => {
+  const chosen = places.chosen;
+  if (!chosen) return;
+  const reach = document.querySelector('input[name="placeReach"]:checked')?.value;
+  const until = document.querySelector('input[name="placeUntil"]:checked')?.value;
+  act(e.currentTarget, $('placeMsg'), async () => {
+    const out = await api('POST', '/api/places', { rel: chosen.rel, reach, until });
+    await loadPlaces();
+    return `${out.allowed.folder} is allowed: ${out.allowed.reach.toLowerCase()}, ${placeUntilText(out.allowed.until)}.`;
+  }).then(() => { $('placeAllow').disabled = !places.chosen; });   // act() enables its control again at the end
+});

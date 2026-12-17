@@ -413,6 +413,11 @@ def test_only_the_owner_command_calls_the_trash_functions():
         text = path.read_text()
         if any(name in text for name in TRASH_FUNCTIONS) and rel != "nervous/levels/cli.py":
             callers[rel] = text
+    # Day 1 package 6b: the console's Trash page lists and restores through nervous/cli.py's page functions, and no page
+    # can empty the trash: the name below is the route's own handler, and nothing of levels/cli.py is called from there
+    console = callers.pop("console/server.py")
+    assert set(re.findall(r"\w*trash_(?:empty|restore|due)\w*", console)) == {"_trash_restore"}
+    assert "cli_level" not in console and "levels" not in console
     assert set(callers) == {"nervous/cli.py"}, set(callers)
     tree_ = ast.parse(callers["nervous/cli.py"])
     using = {node.name for node in ast.walk(tree_) if isinstance(node, ast.FunctionDef)
@@ -444,5 +449,7 @@ def test_no_tool_or_verb_reaches_the_trash():
     assert "trash" not in " ".join(cli_level.FILE_OPS + tuple(cli_level.HOW_KIND)) and \
         all("trash" not in h and "empty" not in h for hows in vocab.VERB_HOWS.values() for h in hows)
     assert "trash" not in (SRC / "webcortex" / "mcp.py").read_text()
-    assert "trash" not in (SRC / "console" / "server.py").read_text()
+    console = (SRC / "console" / "server.py").read_text()           # the owner's page: list, restore, put back; no emptying
+    assert set(re.findall(r'"(trash[\w/-]*)"', console)) == {"trash", "trash/restore", "trash/put-back"}
+    assert "trash empty" not in console and "trash_empty" not in console
     assert "trash" not in (SRC / "pocket" / "server.py").read_text()

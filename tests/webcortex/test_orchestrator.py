@@ -804,6 +804,11 @@ def test_a_domain_denied_before_the_run_does_not_make_it_partial(individual, sit
     assert not any("during the run" in x for x in done["result"]["limitations"])
 
 
+def trouble_said(cause):
+    from neuroscifi import trouble
+    return trouble.said(cause)
+
+
 class DownProvider:
     """Every search fails (no network, circuit open upstream)."""
     general_web, name = False, "down"
@@ -825,7 +830,10 @@ def test_when_every_provider_fails_and_nothing_is_read_the_task_fails(individual
     done = run_with(db, path, web, task, [DownProvider()])
     assert done["status"] == "failed" and done["stages_done"] == []
     why = done["result"]["limitations"][0]
-    assert why.startswith("Nothing could be read: every search provider failed") and "down: " in why
+    # Day 1 package 7 (OPS-13): the person reads the plain sentence; the providers' codes stay in the run's events
+    assert why == trouble_said("search_down")
+    assert any("down: " in d for (d,) in db.execute(
+        "SELECT detail FROM web_events WHERE task_id=? AND kind='error'", (task["id"],)))
     assert not any(x.startswith("No claim relevant") for x in done["result"]["limitations"])
     assert done["error"] == why
 
@@ -868,7 +876,7 @@ def test_nothing_read_because_engines_failed_or_were_empty_is_a_failure(individu
     done = run_with(db, path, web, task, [EnginesFoundNothing(), DownProvider()])
     assert done["status"] == "failed"
     why = done["result"]["limitations"][0]
-    assert why.startswith("Nothing could be read: every search provider failed or found nothing (")
+    assert why == trouble_said("search_down")      # Day 1 package 7 (OPS-13): plain words; the codes stay in events
     assert not any("sources read" in x for x in done["result"]["limitations"] + [done["result"]["answer"][0]["text"]])
 
 
@@ -2008,3 +2016,60 @@ def test_a_run_consolidates_without_the_sources_its_answer_set_aside(individual,
     held = [r for h in report["consolidation"]["held"] for r in h["reasons"]]
     assert "read, not cited: another sense of Rust (video game)" in held, held
     assert db.execute("SELECT count(*) FROM web_hypotheses").fetchone()[0] > 0     # the language's claims still are
+
+
+class SearxngDown:
+    """The search engine on the machine refuses connections (OPS-13: faults matrix, search refuse)."""
+    general_web, name = True, "searxng"
+
+    def __init__(self):
+        from neuroscifi.webcortex.types import QUERY_KINDS
+        self.kinds = frozenset(QUERY_KINDS)
+
+    def search(self, query, limit, *, budget=None, usage=None):
+        from neuroscifi.webcortex.search import ProviderError
+        raise ProviderError("searxng", "SearXNG unreachable at http://127.0.0.1:9: [Errno 111] Connection refused",
+                            code="searxng_unreachable")
+
+
+ENGINEER = ("searxng", "unreachable", "Errno", "connect_failed", "down:", "No source was read", "provider")
+
+
+def _person_reads(done):
+    return [str(done.get("error") or ""), *done["result"]["limitations"],
+            *(str(e.get("text") or "") for e in done["result"]["answer"])]
+
+
+def test_day1_p7_search_down_is_said_in_plain_words(individual, web):
+    """OPS-13: with the search engine down and nothing read, the task fails and the person reads the one sentence
+    for "search down" (trouble.said), not the provider's codes, an errno or "no evidence found"."""
+    from neuroscifi import trouble
+    db, path = individual
+    for providers in ([SearxngDown()], [ListProvider([], name="pypi"), SearxngDown()]):
+        task = orchestrator.submit(db, QUESTION, T0, mode="fact_verification")
+        done = run_with(db, path, web, task, providers)
+        said = _person_reads(done)
+        assert trouble.said("search_down") in said, (providers, said)
+        assert not [s for s in said for w in ENGINEER if w in s], (providers, said)
+
+
+def test_day1_p7_an_engine_of_the_local_search_or_its_http_error_is_the_search_engine_too():
+    """Faults re-run: "openwebsearch/duckduckgo: daemon_unreachable" and "searxng: searxng_error: ... HTTP 500" are
+    the search engine on the machine, said in plain words; a remote specialist keeps its label."""
+    from neuroscifi.webcortex import synthesis
+    assert synthesis._search_down({"provider": "openwebsearch", "engine": "duckduckgo", "error": "daemon_unreachable"})
+    assert synthesis._search_down({"provider": "searxng", "error": "searxng_error: SearXNG failed twice: HTTP 500"})
+    assert not synthesis._search_down({"provider": "arxiv", "error": "timeout"})
+    assert not synthesis._search_down({"provider": "openwebsearch", "engine": "brave", "error": "ERR_BAD_REQUEST: 429"})
+
+
+def test_day1_p7_a_search_engine_down_beside_one_that_answered_is_named_once_plainly(individual, site):
+    """OPS-13: one engine down while another answered: completed, and one plain line says some searches got no
+    answer, instead of the provider's code and errno."""
+    from neuroscifi import trouble
+    db, path = individual
+    task = orchestrator.submit(db, QUESTION, T0, mode="fact_verification")
+    done = run_with(db, path, site, task, [corpus(), SearxngDown()])
+    assert done["status"] == "completed"
+    assert trouble.said("search_partly") in done["result"]["limitations"]
+    assert not [x for x in done["result"]["limitations"] for w in ("searxng", "Errno", "unreachable") if w in x]

@@ -44,7 +44,19 @@ SHELL = [
     ("neuroscifi-pocket-shell-64", "0448a62ea0353949f7cf9d1540cb9003a57928aebc6465099030c12262e011a7"),   # RELATIONAL (talk-card.mjs, a conversation reply in the bubble; ADR-150)
     ("neuroscifi-pocket-shell-65", "742e46170b45fccb5bbd705d6586963810c7c49ebb26bd544005fa1c574ea924"),   # the conflict cautions in one sentence (ADR-151)
     ("neuroscifi-pocket-shell-66", "7ca07c1dec6edec8496ec842e4063746d7150313a6fad2f9c4c49e17bdfe6a65"),   # the form follows the conversation: five modules more (ADR-152)
-    ("neuroscifi-pocket-shell-67", "65833d089a4256ac5a5bce1aabb3997e3e004b8d79e62c8eeb3933d9a26a2dc8"),   # the entity makes things and holds them: four modules more (ADR-153)
+    ("neuroscifi-pocket-shell-67", "c0c87f85d5a67972a0e86d396d3b1be0e1bc793fce3ca11df68b052810fe1047"),   # Day 1: How we talk lists what you told, each to forget
+    ("neuroscifi-pocket-shell-68", "66eb71f1e0642037ac04da099669bfb871bef6f6239b593b9087337dbd2af5bc"),   # a phone stays paired, sealed on the device (Day 1, O-3)
+    ("neuroscifi-pocket-shell-69", "871fcc0c1e97a499706c6325bf5aa524cadd7f61e5d7437d61b230e817a2aab1"),   # plain words: no HTTP status, a busy or stopped machine, a stopped action (Day 1)
+    ("neuroscifi-pocket-shell-70", "e125c40bc9d3e1dc54ff616f599178f5ad5570b998fc2c5772af6f57a891d4fb"),   # day1 merged into package 7
+    ("neuroscifi-pocket-shell-71", "36f9af496848a160ad14706601534cd14527403d97960a2512afbb76cb08a670"),   # packages 4, 5 and 7 joined on day1
+    ("neuroscifi-pocket-shell-72", "1d19971b287f74d339277784cc5f793ab899ba4f8336c7cb24a9de243bcf9f8a"),   # package 1 joined on day1
+    ("neuroscifi-pocket-shell-73", "e3a614f8a423a651223006bc5fb0a09ef8e9373bcbf71e868d662aac6d12be2b"),   # main joined: the entity makes things and holds them (ADR-153)
+    ("neuroscifi-pocket-shell-74", "c74784b1d1ead1d9dd202d61779dc7eb46db1f196e37247f9e3dce194ff4f8d4"),   # Day 1 re-review N1: no offer from the server, no Look it up
+    ("neuroscifi-pocket-shell-75", "7932f11e35efb79ba6840cc290e4e48d7a5c804c36c8989a5b4577a5afcc1ae7"),   # Lock and clear also drops the kept pairing (Day 1 K-5)
+    ("neuroscifi-pocket-shell-76", "5361a5aacecebbc25a95b89a0892e492209e00b07285d5f7f00bbbbf57b3e474"),   # the offline line names no product (brand standard)
+    ("neuroscifi-pocket-shell-77", "0445c33e4e96d8adb0cfbb5f99d66d0c77ffc3c863f3fdc613052f4b0ad68a1b"),   # packages 1 to 7, their last rounds, joined on day1
+    ("neuroscifi-pocket-shell-78", "416a3535f732480efeda87150467262b9606f2942eeedc8dd4978c345a142147"),   # Day 1 package 6 part B joined: Send, three lines, Reduce Motion, Menu pages, microphone words
+    ("neuroscifi-pocket-shell-79", "11eab1703fdbd94823395082a393e6505c7cb4d199b2048ceefc98f60ff052f2"),   # Day 1 packages 7 and 8 joined: keep this phone paired? and its code; learning never asks
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
@@ -84,7 +96,7 @@ def test_the_history_is_ordered_and_its_digests_distinct():
 
 def test_every_shell_path_is_a_file_of_the_product():
     _, paths = cache_and_shell(SW.read_text())
-    assert len(paths) == len(set(paths)) == 70, paths
+    assert len(paths) == len(set(paths)) == 71, paths      # Day 1 O-3: pair-keep.mjs
     assert [p for p in paths if not source(p).is_file()] == []
     assert "/presence/agent.mjs" in paths     # the agent's words, imported by Pocket's and the voice panel's modules
 

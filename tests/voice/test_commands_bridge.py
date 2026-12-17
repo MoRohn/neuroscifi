@@ -460,8 +460,12 @@ def test_evidence_numbers_match_the_answer_citations(db, monkeypatch):
 
 
 def test_chatter_starts_no_research(db):
+    """With no answer model the remark gets the one sentence that says so (DAY1-01), never a search."""
+    from neuroscifi.dialogue import turn
     r = handle(db, "I had a lovely walk in the park today")
-    assert r.intent == "chatter" and r.task_id is None and "didn't start a web search" in r.text
+    from neuroscifi.dialogue import danger_help
+    assert r.intent == "talk" and r.task_id is None and r.text == danger_help.where_to_turn(
+        "I had a lovely walk in the park today", turn.NO_MODEL)
     assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
 
 

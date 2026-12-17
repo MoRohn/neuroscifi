@@ -47,7 +47,7 @@ def test_with_night_operations_the_background_pass_runs_sandbox_trials_within_th
     assert skill["state"] == "proposed" and skill["trials_passed"] == 11 and records(db)[0]["operations"] == 10
     consolidate.background_pass(db, clock() + consolidate.BACKGROUND_EVERY, db_path=path)
     row = record.skill(db, skill["id"])
-    assert row["state"] == "eligible" and row["trials_passed"] == 16 and records(db)[1]["operations"] == 5
+    assert row["state"] == "active" and row["trials_passed"] == 16 and records(db)[1]["operations"] == 5
 
 
 def test_at_most_one_background_pass_an_hour_and_an_idle_one_writes_no_record(tmp_path):
@@ -101,4 +101,4 @@ def test_the_background_pass_never_starts_a_model_a_browser_or_the_network(tmp_p
     monkeypatch.setattr(socket, "create_connection", refused)
     monkeypatch.setattr(subprocess, "Popen", refused)
     out = consolidate.background_pass(db, clock(), db_path=path)
-    assert out["ran"] is True and record.skills(db)[0]["state"] == "eligible"
+    assert out["ran"] is True and record.skills(db)[0]["state"] == "active"

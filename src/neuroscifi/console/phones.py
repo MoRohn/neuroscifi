@@ -59,3 +59,61 @@ def status(server, ident: str) -> dict:
         return {"state": bridge.invitation_status(pocket_db(server), ident)}
     except OSError:
         return {"state": "stopped"}
+
+
+def own(server, ident: str, on: bool) -> dict:
+    """The answer to "Is this your own phone?" for the phone that used invitation `ident`: {"own": True} when it was set
+    (yes: it talks as you and follows your work, as `nsf pocket own` sets; no: it keeps its own history), {"own": False}
+    when no phone used that invitation, {"state": "stopped"} without a bridge."""
+    from ..pocket import server as bridge
+    try:
+        return {"own": bridge.mark_own(pocket_db(server), ident, on)}
+    except OSError:
+        return {"state": "stopped"}
+
+
+def devices(server) -> dict:
+    """Day 1 package 7 (DAY1-M01, O-3): every paired device, for the console's list: {"devices": [{"label", "paired_at"
+    (epoch or None), "own"}]}, oldest first. No credential, fingerprint or family key leaves the Pocket database."""
+    from contextlib import closing
+
+    from ..pocket import server as bridge
+    db = pocket_db(server)
+    if not db.is_file():
+        return {"devices": []}
+    bridge.Store(db)                    # an older Pocket database gets the tables this reads
+    with closing(bridge.connect(db)) as con:
+        rows = con.execute("SELECT d.label, m.created, EXISTS (SELECT 1 FROM own_families o WHERE o.family=m.family), "
+                           "m.sponsor, m.used FROM devices d LEFT JOIN members m ON m.device=d.key ORDER BY d.rowid"
+                           ).fetchall()
+    store = bridge.Store(db)
+    labels = {row[0] for row in rows}
+    # K-1, K-4: who linked whom, what Unpair takes with it (said before the press), and when each was last used
+    return {"devices": [{"label": label, "paired_at": created, "own": bool(own),
+                         "linked_by": sponsor if sponsor in labels else None, "takes": store.linked_through(label),
+                         "last_used": used} for label, created, own, sponsor, used in rows]}
+
+
+def unpair(server, label: str) -> dict:
+    """Unpair one device and every device linked through it (devices() lists them as "takes"), at once: their rows
+    go, so their next request is refused (a phone then drops the copy it kept sealed); a family left with no device
+    (but for the research of the owner's own phone, which is the owner's)
+    has what it said and asked for, and what was learned from it, go through the one forget
+    (pocket.server.forget_family), as `nsf pocket erase-pairing` does. {"unpaired": n, "forgotten": bool}."""
+    from ..pocket import server as bridge
+    db = pocket_db(server)
+    if not db.is_file():
+        return {"unpaired": 0, "forgotten": False}
+    store = bridge.Store(db)
+    # K-1: every device linked through this one goes with it; K-3: the devices go first, so a request that lands
+    # while their family is forgotten is refused instead of leaving something behind with no device to forget it
+    going = [label, *store.linked_through(label)]
+    families = {store.label_family(x) for x in going} - {None}
+    own = {family for family in families if store.is_own(family)}   # the owner's own phone asked as the owner
+    erased = sum(store.erase(x) for x in going)
+    forgotten = False
+    for family in families:
+        if store.left(family):
+            kept = {"keep_research": True} if family in own else {}     # the owner's own phone asked as the owner
+            forgotten = bridge.forget_family(server.db_path, family, **kept) or forgotten
+    return {"unpaired": erased, "forgotten": bool(forgotten)}

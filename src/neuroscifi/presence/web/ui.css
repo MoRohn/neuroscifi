@@ -322,13 +322,13 @@ dialog::backdrop { background: var(--scrim); }
 .answerundo { margin: var(--sp-2) 0; overflow-wrap: anywhere; }
 .answerundo code { padding: 1px 4px; border-radius: var(--r-xs); background: var(--surface-muted); }
 @media print { .answerframe.arrive { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .answerframe.arrive .answerdiff :is(del, ins) { animation: none; } }
+:root[data-motion="reduce"] .answerframe.arrive .answerdiff :is(del, ins) { animation: none; }
 
 /* ---- 6. motion and modes ------------------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important; }
-}
+/* Reduce Motion (ADR-154): data-motion on the root is "reduce" when this device asks for less motion and the person has
+   not chosen otherwise in NeuroSciFi, or when they chose "Reduce motion" (motion-pref.mjs, theme-boot.js) */
+:root[data-motion="reduce"], :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { transition-duration: 0s !important; animation-duration: 0s !important;
+  animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 @media (hover: none) {
   button:hover:not(:disabled) { background: var(--surface); }
   button.primary:hover:not(:disabled) { background: var(--primary); }

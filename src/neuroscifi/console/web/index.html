@@ -11,12 +11,12 @@
 <div class="shell-frame">
 <div id="stageAdjacent" class="presence-stage stage-adjacent" data-stage="adjacent" data-presence-dock></div>
 <main id="main" tabindex="-1">
-<p id="offline" class="banner" role="alert" hidden>Server stopped. Restart <code>nsf console</code> and open the new URL it prints. Buttons that change anything are off until the server answers again; Refresh tries again.</p>
+<p id="offline" class="banner" role="alert" hidden>Your machine stopped answering. Run <code>nsf start</code> on it again and open the link it prints. Buttons that change anything are off until it answers again; Refresh tries again.</p>
 
 <section id="locked" class="view locked" aria-labelledby="h-locked">
   <h1 id="h-locked">Owner console</h1>
-  <p id="lockedText">Open the URL printed by <code>nsf console</code> (or the one in its <code>--url-file</code>) again. The session token after the <code>#</code> is valid for as long as this console runs; this page keeps it in memory only, so reloading or opening a new tab needs that URL again.</p>
-  <p class="hint">The console listens on 127.0.0.1 only. Restarting <code>nsf console</code> issues a new token and the old URL stops working.</p>
+  <p id="lockedText">Open the link that <code>nsf start</code> printed (it is also in the file it names). It works until nsf start is stopped; this page keeps it in memory only, so reloading or opening a new tab needs that link again.</p>
+  <p class="hint">The console listens on 127.0.0.1 only. Each nsf start makes a new link, and the old one stops working.</p>
 </section>
 
 <section id="home" class="view home" aria-labelledby="h-presence" hidden>
@@ -351,7 +351,10 @@
         <select id="ckRebuildPolicy"><option value="cold">cold: smallest file, slower</option><option value="fast">fast: quicker, larger file</option><option value="experimental">experimental</option></select>
         <div class="buttons"><button type="button" id="ckPrune">Prune (keep 7)</button><button type="button" id="ckRebuild">Rebuild stale archives (keep 7)</button></div></form>
       <p id="ckKeepStatus" class="msg" role="status"></p></article>
-    <article class="card wide" aria-labelledby="h-cklist"><h2 id="h-cklist">Archive registry</h2><div id="ckTable" class="slot" aria-busy="true"><p class="empty">Loading…</p></div></article>
+    <article class="card wide" aria-labelledby="h-cklist"><h2 id="h-cklist">Archive registry</h2>
+      <p id="ckExportNote" class="sub">Download keeps a copy of a checkpoint on this computer. This copy holds everything <span data-agent="{agent}">your Neuro agent</span> knows about you, in a form anyone who has the file can read, and once the file leaves your machine, nothing in the file can be forgotten from here. Keep the file where only you can open the folder.</p>
+      <p id="ckOffer" class="sub" hidden>The newest checkpoint was made before something was forgotten, so it is not offered for download. <button type="button" id="ckOfferCreate">Create a checkpoint</button></p>
+      <div id="ckTable" class="slot" aria-busy="true"><p class="empty">Loading…</p></div></article>
   </div>
 </section>
 
@@ -384,6 +387,84 @@
   </div>
 </section>
 
+<section id="trash" class="view" aria-labelledby="h-trash" hidden>
+  <div class="viewhead"><h1 id="h-trash" tabindex="-1">Trash</h1><button type="button" id="refreshTrash" data-keep>Refresh</button></div>
+  <p class="lede">What <span data-agent="{agent}">your Neuro agent</span> removed in the folders you allow goes to a trash in that folder, and a file that was written over keeps the earlier version. Bring either back here. Emptying the trash for good is done only at a terminal.</p>
+  <div class="card">
+    <h2 id="h-trashNow" tabindex="-1">In the trash</h2>
+    <div id="trashList" class="slot" aria-busy="true"><p class="empty">Loading…</p></div>
+    <p id="trashMsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
+  <div class="card">
+    <h2 id="h-trashBack" tabindex="-1">Earlier versions</h2>
+    <p class="sub">Put back brings back the version a file had before it was written over. What is in the file now goes to the trash first.</p>
+    <div id="trashBack" class="slot"></div>
+    <p id="trashBackMsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="install" class="view" aria-labelledby="h-install" hidden>
+  <div class="viewhead"><h1 id="h-install" tabindex="-1">Update or remove</h1></div>
+  <p class="lede">This console runs NeuroSciFi <span id="installVersion">…</span>. Updating and removing are done by the installer you downloaded, <strong>Install-NeuroSF</strong>, not from this page.</p>
+  <div class="card">
+    <h2 id="h-installUpdate" tabindex="-1">Update</h2>
+    <p>Open <strong>Install-NeuroSF</strong> again and choose <strong>1) Update it</strong>. <span data-agent="{Agent}">Your Neuro agent</span>'s memory, settings and keys stay.</p>
+    <p>To get the newest installer, <a id="installGet" href="https://morohn.github.io/neuroscifi/get/" target="_blank" rel="noopener noreferrer">open the download page</a>.</p>
+  </div>
+  <div class="card">
+    <h2 id="h-installRemove" tabindex="-1">Remove</h2>
+    <p>Open <strong>Install-NeuroSF</strong> again and choose <strong>2) Remove it</strong>. It asks how much to remove:</p>
+    <ol>
+      <li><strong>Remove NeuroSciFi, keep <span data-agent="{agent}">your Neuro agent</span>'s memory</strong> (the usual choice). The program, the services and the model files go; the memory stays for a new install.</li>
+      <li><strong>Remove everything, including <span data-agent="{agent}">your Neuro agent</span>'s memory, settings and keys.</strong> You type <code>everything</code> to confirm.</li>
+      <li><strong>Cancel.</strong> Nothing changes.</li>
+    </ol>
+    <p>Before removing everything, <a href="#checkpoints">download a checkpoint</a> if you may want the memory later.</p>
+    <p>On your phone, remove Pocket from the home screen yourself (touch and hold its icon).</p>
+    <p class="sub">Nothing is removed from this page: this console is among what a removal stops, so it could not tell you how the removal ended.</p>
+  </div>
+</section>
+
+<section id="places" class="view" aria-labelledby="h-places" hidden>
+  <div class="viewhead"><h1 id="h-places" tabindex="-1">Allowed places</h1></div>
+  <p class="lede"><span data-agent="{Agent}">Your Neuro agent</span> works on files only in the folders you allow here, and only when you ask. Removing a folder takes effect at once, also for something already running.</p>
+  <div class="card">
+    <h2 id="h-placesNow" tabindex="-1">Allowed now</h2>
+    <div id="placeList" class="placelist"></div>
+    <p id="placeListMsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
+  <div class="card">
+    <h2 id="h-placeAdd" tabindex="-1">Allow a folder</h2>
+    <p class="sub">Choose a folder inside your home folder. Hidden folders and your whole home folder cannot be allowed.</p>
+    <p id="placeAt" class="placeat"></p>
+    <div id="placeFolders" class="placefolders"></div>
+    <fieldset id="placeReach" class="placechoice">
+      <legend>What it may do there</legend>
+      <label><input type="radio" name="placeReach" value="look" checked> Look only</label>
+      <label><input type="radio" name="placeReach" value="change"> Change files and run a script there when you ask (what is removed goes to the trash)</label>
+    </fieldset>
+    <fieldset id="placeUntil" class="placechoice">
+      <legend>For how long</legend>
+      <label><input type="radio" name="placeUntil" value="hour"> An hour</label>
+      <label><input type="radio" name="placeUntil" value="today"> Today</label>
+      <label><input type="radio" name="placeUntil" value="week" checked> A week</label>
+      <label><input type="radio" name="placeUntil" value="removed"> Until I remove it</label>
+    </fieldset>
+    <div class="buttons"><button type="button" id="placeAllow" class="primary" disabled>Allow this folder</button></div>
+    <p id="placeMsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section id="learned" class="view" aria-labelledby="h-learned" hidden>
+  <div class="viewhead"><h1 id="h-learned" tabindex="-1">What it has learned</h1></div>
+  <p class="lede"><span data-agent="{Agent}">Your Neuro agent</span> learns from how you use it, by itself and within fixed limits. You can open what it has learned, and undo it. An undo takes effect at once, and the same signs do not bring it back. A wish you said yourself is not listed here: change it where you said it, or under How we talk.</p>
+  <div class="card">
+    <h2 id="h-learnedNow" tabindex="-1">Learned</h2>
+    <div id="learnedList" class="placelist"></div>
+    <p id="learnedMsg" class="msg" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
 <section id="phones" class="view" aria-labelledby="h-phones" hidden>
   <div class="viewhead"><h1 id="h-phones" tabindex="-1">Add a phone or tablet</h1></div>
   <p class="lede">Point the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.</p>
@@ -395,6 +476,11 @@
   </div>
   <div id="phoneDone" class="card phonedone" hidden>
     <h2>Your phone is paired</h2>
+    <div id="phoneOwnAsk">
+      <p><b>Is this your own phone?</b> Your own phone talks as you: it knows what you told your Neuro agent here and follows your work. Someone else's phone keeps its own private history.</p>
+      <div class="buttons"><button type="button" id="phoneOwnYes" class="primary">Yes, it's mine</button><button type="button" id="phoneOwnNo">No, someone else's</button></div>
+    </div>
+    <p id="phoneOwnSaid" hidden></p>
     <p>Open Pocket on it to ask your first question. Add it to the home screen from the browser's share or menu button to open it like an app.</p>
     <div class="buttons"><button type="button" id="phoneAnother">Add another phone</button></div>
   </div>
@@ -418,6 +504,11 @@
     </li>
   </ol>
   <div class="buttons"><button type="button" id="phoneNew">Show new codes</button></div>
+  <section class="card" aria-labelledby="h-phoneDevices">
+    <h2 id="h-phoneDevices">Your phones and tablets</h2>
+    <p class="counter">A paired phone stays paired until you unpair it, here or on the phone.</p>
+    <ul id="phoneDevices" class="phonedevices"></ul>
+  </section>
   <details class="card manual">
     <summary>Can't scan the codes?</summary>
     <ol>

@@ -128,7 +128,8 @@ def test_console_caution_approval_error_and_cancel_stay_visible_while_folded(con
     expect(page.locator("#askStatus")).to_contain_text("ail", timeout=15_000)
     folded(page, CONSOLE)
     # the approval to give: private details held back, the box to send them anyway visible while folded
-    page.locator("#askObjective").fill("Write to jane.doe@example.com about the river")
+    # (a question that is searched: "Write to ..." is a request to act since Day 1 package 6, and nothing is searched)
+    page.locator("#askObjective").fill("How long is the Varnel River according to jane.doe@example.com?")
     page.locator("#askBtn").click()
     expect(page.locator("#askDiscloseRow")).to_be_visible()
     expect(page.locator("#askDisclose")).to_be_visible()

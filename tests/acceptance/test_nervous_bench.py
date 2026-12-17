@@ -214,11 +214,14 @@ class Shop:
 
 
 class Stand:
-    """The answer model's stand-in: the plan, then `go_to` the granted origin, then `finish`."""
+    """The answer model's stand-in: the plan, then `go_to` the granted origin, then `finish`. Its goal is the order
+    form itself on the site (its heading), not only an address of the site: an address alone does not show that the
+    order form is what opened, so the request would not be fully checked (Day 1, LIVE-01)."""
 
     def __init__(self, origin):
         self.plan = {"intentions": [{"verb": "navigate", "object": "order form", "expect": [], "parameters": {}}],
-                     "goal": [{"p": "url_matches", "pattern": origin + "/*"}]}
+                     "goal": [{"p": "url_matches", "pattern": origin + "/*"},
+                              {"p": "exists", "target": {"role": "heading", "name": "Order a notebook"}}]}
         self.turns = [[("act", {"intention": 0, "how": "go_to", "target": None, "value": {"origin": "127.0.0.1"}})],
                       [("finish", {"summary": "opened"})]]
 

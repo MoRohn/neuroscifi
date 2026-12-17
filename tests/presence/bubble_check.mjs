@@ -187,7 +187,9 @@ const idOf = (name) => rows[name].console.id;
             `${tag}: B's words with B's reply and B's serious cautions only`);
           eq(v.earlier.map((e) => [e.question, e.taskId, e.reply, e.severe, e.late]), [[A.q, A.id, replyText(A.name), sev(A.name), true]],
             `${tag}: A's answer with A's words, its serious cautions kept, nothing else among the earlier turns`);
-          eq(v.late, sev(A.name).length ? [{ taskId: A.id, question: A.q, severe: sev(A.name) }] : [], `${tag}: A's serious cautions shown unfolded`);
+          // Day 1 package 6 (DAY1-L08): A's answer itself is shown unfolded too, before its serious cautions (before: the cautions only)
+          const lateA = [...(replyText(A.name) ? [replyText(A.name)] : []), ...sev(A.name)];
+          eq(v.late, lateA.length ? [{ taskId: A.id, question: A.q, severe: lateA }] : [], `${tag}: A's answer and serious cautions shown unfolded`);
           cases += 1;
         }
       }
@@ -525,7 +527,8 @@ const tick = () => new Promise((r) => setImmediate(r));
   await sendTyped('Earlier question?', 'task-2');
   await sendTyped('Newest question?', 'task-3');
   ask.answer({ taskId: 'task-2', facts: facts('severe') });
-  const late = sev('severe').map((w) => B.WORDS.late('Earlier question?', w));
+  // Day 1 package 6 (DAY1-L08): the late answer itself first (before: its serious cautions only)
+  const late = [replyText('severe'), ...sev('severe')].map((w) => B.WORDS.late('Earlier question?', w));
   eq([shown(kept), kept.childNodes.map((li) => li.textContent), details.contains(kept)], [true, late, false], 'item 8: unfolded, each naming its question');
   advance(5000);
   eq(say.textContent, late.join(' '), 'item 8: announced');
@@ -572,10 +575,13 @@ const tick = () => new Promise((r) => setImmediate(r));
   eq(lines(), waiting, 'a second question meanwhile: the line stays, not as that question\'s');
   // bound later: shown once, about its own question, and not said again
   ask.bind({ utterance: 'w1', taskId: 'tw1' });
-  const about = sev.map((w) => B.WORDS.late('First by voice?', w));
+  // Day 1 package 6 (DAY1-L08): its answer is shown with its question too, first, and said once (before: the cautions only,
+  // and nothing said)
+  const answered = B.replyOf({ spoken: [], response: M.compose(facts('severe')) }).text;
+  const about = [answered, ...sev].map((w) => B.WORDS.late('First by voice?', w));
   eq(lines(), about, 'bound later: the line goes, its question shows them, once');
   advance(5000);
-  eq(say.textContent, '', 'nothing said twice');
+  eq(say.textContent, B.WORDS.late('First by voice?', answered), 'only its answer is said: its cautions not twice');
   // bound while it is the current turn: its own words show them, the line goes
   ask.heard({ utterance: 'w3', text: 'Third by voice?', final: true });
   ask.answer({ taskId: 'tw3', facts: facts('severe') });
@@ -703,4 +709,28 @@ for (const [re, what] of [[/innerHTML|outerHTML|insertAdjacentHTML/, 'markup'], 
 }
 ok(/^\/\/ The public interface/m.test(src) && /ask\.heard\(\{ utterance, text, final, settled \}\)/.test(src) && /WITHDRAWAL/.test(src) && /`settled`/.test(src) && /ask\.spoken\(\{ turn, n, text \}\)/.test(src)
   && /ask\.answer\(\{ taskId, facts \}\)/.test(src) && /ask\.bind\(\{ utterance, turn, taskId \}\)/.test(src) && /ask\.resetBubble\(\)/.test(src) && /ask\.spoken\(\{ turn, n, text, task \}\)/.test(src) && /openReport\(taskId/.test(src), 'its head documents the public interface');
+{
+  // Day 1 package 6 (item 5): ask.saying(text) shows the checked part of a conversation reply while Send waits; the
+  // reply that comes back takes its place; outside a send it does nothing
+  const root = new Node('div', doc);
+  doc.body.append(root);
+  let answer;
+  const ask = C.mountAsk(root, { app: 'console', onSubmit: () => new Promise((done) => { answer = done; }), confirm: async () => false, openReport: () => {} });
+  const [reply] = cls(root, 'ask-reply');
+  ask.saying('Not sent yet.');
+  eq(reply.textContent, '', 'no send: nothing shown');
+  ask.field.value = 'I had a lovely walk by the canal.';
+  ask.sendForm.dispatch('submit', { preventDefault() {} });
+  await tick();
+  ask.saying('A canal walk sounds calm.');
+  eq([reply.textContent, shown(reply)], ['A canal walk sounds calm.', true], 'the first checked sentence while Send waits');
+  ask.saying('A canal walk sounds calm. Herons like canals.');
+  eq(reply.textContent, 'A canal walk sounds calm. Herons like canals.', 'then the next');
+  answer({ kind: 'talk', said: 'A canal walk sounds calm. Herons like canals. Did you see one?', look_up: null, turn: 'dt_9', asked: 'I had a lovely walk by the canal.' });
+  await tick(); await tick();
+  eq(reply.textContent, 'A canal walk sounds calm. Herons like canals. Did you see one?', 'the whole reply in its place');
+  ask.saying('Too late.');
+  eq(reply.textContent, 'A canal walk sounds calm. Herons like canals. Did you see one?', 'after the reply: nothing changes');
+  ask.dispose();
+}
 console.log(`bubble checks passed (${checks} checks)`);

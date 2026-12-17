@@ -497,12 +497,16 @@ def claim(pred: dict, evidence_word: str) -> dict:
 
 
 # ---- ruling R-18: relations, checked by code on what the loop read back -------------------------------------------
-_SUBJECT_OF = {"moved": "to", "moved_each": "folder", "record_holds": "record", "record_appended": "record",
+_SUBJECT_OF = {"moved": "to", "copied": "to", "moved_each": "folder", "record_holds": "record", "record_appended": "record",
                "record_absent": "record"}
-_VALUE_OF = {"moved": "from", "same_text": "text", "counted": "word", "column_of": "column", "ini_value": "value",
+_VALUE_OF = {"moved": "from", "copied": "from", "same_text": "text", "counted": "word", "column_of": "column", "ini_value": "value",
              "record_holds": "value", "record_appended": "text"}
 _SOURCED = ("counted", "rows_as_json", "column_of")         # a source the acts must leave as the first look saw it
+_IN_PLACE = ("sorted_unique", "unique_in_order")            # the result may be written over its own source
 _HEX = re.compile(r"[0-9a-f]{64}")
+# P4-3: words of a request that ask for each line once (sorted_unique, unique_in_order drop the repeats)
+_ONCE = re.compile(r"(?<![^\W_])(?:unique|once|duplicates?|duplicated|repeat(?:s|ed)?|doubles?|dedupe|deduplicate|"
+                   r"distinct)(?![^\W_])", re.IGNORECASE)
 _ON = ("on", "enable", "enabled", "true", "yes")
 _OFF = ("off", "disable", "disabled", "false", "no")
 ALL = "*"                                                   # Reads.records key of a call that lists every record
@@ -572,7 +576,7 @@ def relation_paths(pred: dict, listing: dict | None, objective: str) -> tuple[se
     """(paths a relation reads after the acts, paths it reads before them) of a files relation; two empty sets for
     any other predicate."""
     name = pred["p"]
-    if name == "moved":
+    if name in ("moved", "copied"):
         return {_norm(pred["from"]), _norm(pred["to"])}, set()
     if name == "moved_each":
         found = _subjects(pred, listing or {}, objective)
@@ -581,7 +585,7 @@ def relation_paths(pred: dict, listing: dict | None, objective: str) -> tuple[se
         return {_norm(pred["path"])}, set()
     if name in _SOURCED:
         return {_norm(pred["path"]), _norm(pred["source"])}, set()
-    if name == "sorted_unique":
+    if name in _IN_PLACE:
         path, source = _norm(pred["path"]), _norm(pred["source"])
         return {path, source}, ({source} if source == path else set())
     if name == "ini_value":
@@ -671,10 +675,10 @@ def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first
             return "unknown", "not_said", False
     if name == "same_text" and not _bounded(pred["text"], objective, fold=False):
         return "unknown", "not_said", False
-    if first is None and name in ("moved", "moved_each") + _SOURCED + ("sorted_unique",):
+    if first is None and name in ("moved", "copied", "moved_each") + _SOURCED + _IN_PLACE:
         return "unknown", "no_baseline", False
     now_paths, _base_paths = relation_paths(pred, first, objective)
-    if name == "moved":
+    if name in ("moved", "copied"):
         was = listing.get(_norm(pred["from"]))
         if not _HEX.fullmatch(str(was)):
             return "unknown", "unreadable", False
@@ -682,7 +686,8 @@ def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first
         dst, why2 = _entry(now, pred["to"])
         if why or why2:
             return "unknown", why or why2, False
-        ok = src is None and dst is not None and not dst.get("dir") and dst.get("sha256") == was
+        ok = dst is not None and not dst.get("dir") and dst.get("sha256") == was and (
+            src is None if name == "moved" else src is not None and src.get("sha256") == was)
         return ("pass" if ok else "fail"), None, False
     if name == "moved_each":
         parsed = derived.parse(pred["transform"])
@@ -701,7 +706,7 @@ def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first
             if gone is not None or there is None or there.get("dir") or there.get("sha256") != listing[src]:
                 return "fail", None, False
         return "pass", None, False
-    if name in _SOURCED or (name == "sorted_unique" and _norm(pred["source"]) != _norm(pred["path"])):
+    if name in _SOURCED or (name in _IN_PLACE and _norm(pred["source"]) != _norm(pred["path"])):
         source, why = _entry(now, pred["source"])
         if why:
             return "unknown", why, False
@@ -718,7 +723,7 @@ def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first
         before, why = _text(base, pred["path"])
         if why:
             return "unknown", ("no_baseline" if why in ("not_read", "fail") else why), False
-    elif name == "sorted_unique" and _norm(pred["source"]) == _norm(pred["path"]):
+    elif name in _IN_PLACE and _norm(pred["source"]) == _norm(pred["path"]):
         before, why = _text(base, pred["source"])
         if why:
             return "unknown", ("no_baseline" if why in ("not_read", "fail") else why), False
@@ -748,8 +753,13 @@ def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first
             return "fail", None, False
         count = sum(1 for line in _lines(before) if pred["word"] in line)
         return ("pass" if int(said) == count else "fail"), None, unchanged
-    if name == "sorted_unique":
-        want = sorted({line for line in _lines(before) if line.strip()})
+    if name in _IN_PLACE:
+        kept = [line for line in _lines(before) if line.strip()]
+        if len(set(kept)) < len(kept) and not _ONCE.search(objective or ""):
+            # security re-review P4-3: the source has repeated lines and the request does not ask them dropped
+            return "unknown", "drops_repeats", False
+        # Day 1 (LIVE-01): "keep the order" is the lines each once in the order they first came, never a sort
+        want = sorted(set(kept)) if name == "sorted_unique" else list(dict.fromkeys(kept))
         got = _lines(out)
         while got and got[-1] == "":
             got.pop()
@@ -983,6 +993,31 @@ def relate(pred: dict, now: Reads, base: Reads | None = None, *, first: dict | N
     return out[0], out[1] if out[0] == "unknown" else None, bool(out[2]) and out[0] == "pass"
 
 
+def unsaid(pred: dict, objective: str, listing: dict | None = None) -> str | None:
+    """Day 1 package 5: the first argument of `pred` that the request does not say, or None. A path is said as
+    `said_path` reads it; the words of a relation as `relate` reads them (so a relation that passes this is never
+    `not_said` there); a file predicate's text as the request writes it. A check proposed from the request alone
+    (nervous/typed.py) names only what the request says."""
+    name = pred["p"]
+    for key in ("from", "to", "path", "source", "folder"):
+        if key in pred and isinstance(pred[key], str) and not said_path(pred[key], objective, listing or {}):
+            return key
+    if name in pr.RECORD_RELATIONS:
+        for key in ("record", "field"):
+            if pred.get(key) is not None and not _bounded(pred[key], objective, fold=True):
+                return key
+        if name == "record_holds" and not _said_value(pred["value"], objective):
+            return "value"
+        return "text" if name == "record_appended" and not _bounded(pred["text"], objective, fold=False) else None
+    for key in ("word", "column", "section", "key", "value", "ending"):
+        if key in pred and not _bounded(pred[key], objective, fold=key not in ("word", "ending")) \
+                and not (key == "column" and _bounded(pred[key] + "s", objective, fold=True)):
+            return key
+    if name in ("same_text", "file_contains") and not _bounded(pred["text"], objective, fold=False):
+        return "text"
+    return None
+
+
 def answer_records(p, tool: str) -> tuple[list | None, str | None]:
     """(the records, None) of a reading tool's answer as the fresh percept `p` shows it, or (None, the NOT_CHECKED
     word): the answer must be that tool's; a flagged block is withheld; a block cut at the percept's cap is not
@@ -1107,7 +1142,157 @@ def _read_one(top: int, rel):
     return {"sha256": digest.hexdigest(), "text": text, "dir": False, "size": size}
 
 
-__all__ = ["ALL", "ANSWER_KINDS", "READ_KINDS", "Reader", "Reads", "TOLERANCE", "Verdict", "answer_records",
-           "channel_for", "claim", "composed", "evaluate", "evidence", "found_records", "glob_match",
-           "other_files", "other_records", "read_files", "reads", "record_key", "relate", "relation_paths", "said_path", "select", "subject", "verify", "weakest",
-           "without_answer"]
+# ---- Day 1 package 4 (UAT-06, LIVE-01): "checked" only when every part of the request is covered by a check -----------
+# A passed goal covers the words of its own arguments (paths, texts, titles, fields, values) and the words of what its
+# predicate checks (COVER_WORDS). Every other word of the request is one code cannot tell is no condition, unless it
+# is one of the words that carry none (NO_CONDITION: articles, pronouns, the plain verbs of acting, polite words, the
+# names of kinds of things). A word of KEPT_WORDS ("keep it in the same place", "leave the rest alone") is covered
+# when the whole place was listed before and after and nothing else changed. An example ("like 2027-06") is no
+# condition. What is left is said, clause by clause in the request's own words, as not checked.
+NO_CONDITION = frozenset("""
+a an the this that these those it its them they their there here my me i you your we our us mine own
+in into inside to from of for on at by with within as onto about out up down over under next beside
+and or but so then also too afterwards
+is are was were be been being am do does did s d ll re ve m can could would should will shall
+may might must need needs want wants wanted
+please thanks thank kindly now again anymore any more longer ok okay hey hi
+what which who whose
+file files folder folders directory dir document documents doc docs item items contact contacts ticket tickets
+entry entries record records thing things stuff workspace place list booking bookings reservation reservations
+appointment appointments event events task tasks
+create creating make making add write save edit change update set rename move organize organise tidy clean
+convert fill enter type run execute put turn insert paste delete remove erase trash replace append extract get give
+take store call called named name new go
+open press click tap form forms page pages button buttons screen app site website tab
+""".split())
+COVER_WORDS = {
+    "file_exists": "exist there make create new save",
+    "file_absent": "delete remove erase trash gone away rid wipe clean drop permanently permanent good",
+    "file_digest": "exact exactly same content contents copy",
+    "file_contains": "contain hold with content contents text include copy",
+    "same_text": "exact exactly only just text content contents contain hold say word copy",
+    "moved": "move rename put place gone",
+    "copied": "copy duplicate backup",
+    "moved_each": "move every each all rename sort organize organise subfolder subfolders",
+    "counted": "count number how many line lines contain containing occurrence occurrences",
+    "sorted_unique": "sort sorted alphabetical alphabetically alphabet ascending line lines unique once only "
+                     "duplicate duplicates repeat repeated double dedupe deduplicate each every drop remove delete rid",
+    "unique_in_order": "line lines unique once only duplicate duplicates repeat repeated double dedupe deduplicate "
+                       "each every order keep same first appear came sequence drop remove delete rid",
+    "rows_as_json": "json list object objects row rows column columns key keys keyed header one per each table csv "
+                    "array",
+    "column_of": "column line lines one per each own order same keep list address addresses value values",
+    "ini_value": "setting settings section key value under config configuration option",
+    "record_holds": "field value on off enable disable enabled disabled true false yes no mark tick untick status "
+                    "should be group groups category categories tag tags label labels",
+    "record_appended": "end append add after sentence text note notes keep last",
+    "record_absent": "delete remove gone erase drop rid",
+}
+TRANSFORM_WORDS = {"month_folder": "month months monthly by date", "swap_extension": "extension end ending instead",
+                   "lowercase": "lowercase lower case small", "stem": "extension without",
+                   "prefix": "prefix start begin", "suffix": "suffix end"}
+KEPT_WORDS = frozenset("keep keeping leave leaving same place untouched alone else other others rest "
+                       "touch".split())     # review item 3: never "original" (its content was changed)
+# review item 3: KEPT_WORDS cover a clause only when it holds one of these ("nothing else" alone is no keeping)
+KEEP_VERBS = frozenset("keep keeping leave leaving untouched alone touch".split())
+# review item 3: a goal's paths cover only paths (and a request word that is one of them), never other words
+RUN_OUTPUT_WORDS = "print prints printed output outputs say says said show shows result results"
+PATH_KEYS = ("path", "from", "to", "folder", "source", "operands")
+_EXAMPLE = re.compile(r"\b(?:like|such as|for example|for instance|e\.g\.)\s+(?=[^\s,;:!?()]*\d)[^\s,;:!?()]+",
+                      re.IGNORECASE)
+_PATH_TOKEN = re.compile(r"[\w\-@]+(?:[./][\w\-@]+)*\.[A-Za-z0-9]{1,8}\b|[\w\-.@]+(?:/[\w\-.@]+)+")
+_CLAUSE = re.compile(r"[,;:!?()]|\.(?=\s|$)|\s(?:and|but|then)\s", re.IGNORECASE)
+_WORD = re.compile(r"[^\W_]+")
+
+
+def _stem(word: str) -> str:
+    """One plain English stem, the same for both sides of a comparison (sorted, sorting, sort; copies, copy)."""
+    w = word.casefold()
+    if len(w) > 4 and w.endswith("ies"):
+        w = w[:-3] + "y"
+    elif len(w) > 5 and w.endswith("ing"):
+        w = w[:-3]
+    elif len(w) > 4 and w.endswith("ed"):
+        w = w[:-2]
+    elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        w = w[:-1]
+    if len(w) > 5 and w.endswith("ly"):
+        w = w[:-2]
+    return w[:-1] if len(w) > 3 and w.endswith("e") else w
+
+
+def _leaves(value):
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from _leaves(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _leaves(v)
+    elif value is not None:
+        yield value
+
+
+def uncovered(objective: str, passed, *, place_compared: bool = False) -> list[str]:
+    """The clauses of the request, in its own words, that hold a word no passed goal predicate (`passed`) covers (see
+    the table above); [] when every part of the request is covered by a check run by code."""
+    paths, stems = set(), {_stem(w) for w in NO_CONDITION}
+    kept = {_stem(w) for w in KEPT_WORDS} if place_compared else set()
+    conditions = {_stem(w) for words in (*COVER_WORDS.values(), *TRANSFORM_WORDS.values()) for w in words.split()}
+    conditions |= {_stem(w) for w in KEPT_WORDS}
+    for g in passed:
+        stems |= {_stem(w) for w in COVER_WORDS.get(g["p"], "").split()}
+        if g.get("source") and g.get("source") == g.get("path"):
+            stems.add(_stem("same"))        # written back into the file it was read from: "in the same file"
+        if g["p"] == "step" and g.get("output"):    # O-9: what the run printed, saved by code (levels/cli `_run`)
+            stems |= {_stem(w) for w in RUN_OUTPUT_WORDS.split()}
+        if g["p"] == "moved_each":
+            kind = str(g.get("transform") or "").split(":", 1)[0]
+            stems |= {_stem(w) for w in TRANSFORM_WORDS.get(kind, "").split()}
+        for key, value in g.items():
+            if key in ("p", "sha256"):
+                continue
+            for leaf in _leaves(value):
+                if isinstance(leaf, bool):
+                    stems |= {_stem(w) for w in (_ON if leaf else _OFF)}
+                    continue
+                text = str(leaf)
+                if key in PATH_KEYS:
+                    paths.add(_norm(text.strip()))
+                    continue
+                stems |= {_stem(w) for w in _WORD.findall(text)}
+                if "/" in text or "." in text:
+                    paths.add(_norm(text.strip()))
+    said = {w.lstrip("\"'([{<").rstrip(".,;:!?\"')]}>") for w in (objective or "").split()}     # whole words
+    # a request word that names one of the goal's paths itself ("the backup folder", "the shopping list" for
+    # shopping.txt), or a folder on the way to one ("a new folder named archive" for archive/report.pdf), is covered,
+    # unless it is a word of a condition
+    names = {n.casefold() for q in paths for part in q.split("/") for n in (part, posixpath.splitext(part)[0])}
+    out = []
+    if any(g["p"] == "unique_in_order" for g in passed):     # the order kept is what unique_in_order checks
+        objective = re.sub(r"(?<![^\W_])original\s+order(?![^\W_])", "order", objective or "", flags=re.IGNORECASE)
+    if any(g["p"] == "sorted_unique" for g in passed):       # ascending is what sorted_unique checks; z to a is not
+        objective = re.sub(r"(?<![^\W_])(?:from\s+)?a\s*(?:to|-)\s*z(?![^\W_])", "alphabetically", objective or "",
+                           flags=re.IGNORECASE)
+    for clause in _CLAUSE.split(_EXAMPLE.sub(" ", objective or "")):
+        clause = " ".join(clause.split())
+        rest, missing = clause, False
+        for token in _PATH_TOKEN.findall(clause):
+            path = _norm(token.strip("."))
+            # the same path, case kept; or a goal path each of whose parts the request names ("list.txt in docs")
+            if not any(q == path or q.startswith(path + "/")
+                       or (q.endswith("/" + path) and all(part in said for part in q.split("/"))) for q in paths):
+                missing = True
+            rest = rest.replace(token, " ")
+        words = _WORD.findall(rest)
+        cover = stems | (kept if any(w.casefold() in KEEP_VERBS for w in words) else set())
+        missing = missing or any(_stem(w) not in cover and not (w.casefold() in names and _stem(w) not in conditions)
+                                 for w in words)
+        if missing and clause:
+            out.append(clause[:80])
+    return out
+
+
+__all__ = ["ALL", "ANSWER_KINDS", "COVER_WORDS", "KEPT_WORDS", "NO_CONDITION", "READ_KINDS", "Reader", "Reads",
+           "TOLERANCE", "Verdict", "answer_records", "channel_for", "claim", "composed", "evaluate", "evidence",
+           "found_records", "glob_match", "other_files", "other_records", "read_files", "reads", "record_key", "relate",
+           "relation_paths", "said_path", "select", "subject", "uncovered", "unsaid", "verify", "weakest", "without_answer"]

@@ -67,11 +67,14 @@ At a terminal prompt that offers it (`nsf sleep now`, `nsf nervous trash empty`)
 | `monitor.stop` | Stop a monitor | the console's confirmation before Stop on a monitor | a monitor stops at once and cannot be restarted (add a new one instead) | no |
 | `checkpoint.prune` | Prune or rebuild checkpoints | the console's confirmation before pruning or rebuilding checkpoints | older or stale checkpoint archives are deleted at once | no |
 | `node.revoke` | Revoke a research node | the console's confirmation before Revoke on a research node | a node loses its sessions and its key at once; it must enrol again | no |
+| `phone.unpair` | Unpair a phone | the console's confirmation before Unpair on a paired phone or tablet (Add a phone) | a phone is unpaired at once; when it was the last of its pairing, what it said and asked is forgotten | no |
 | `autonomy.on` | Turn on research without being asked | the console's confirmation when you switch autonomous research on; voice's Turn on autonomy | autonomous research switches on at once; you can switch it off | yes |
 | `sleep.start` | Start a sleep cycle now | the console's confirmation before Sleep now; `nsf sleep now` at the terminal | a sleep cycle starts at once; you can wake it or cancel it | yes |
 | `sleep.on` | Turn sleep on | the console's confirmation when you turn sleep on | sleep is turned on at once; you can turn it off | yes |
+| `research.look_up` | Send a look-up from conversation | the question a reply offered to look up (Look it up, or yes), put in the ask box to check and change first | Look it up and yes send the offered question at once; words that only earlier talk holds and the names in what you said about yourself are still left out | no |
 | `disclosure.send` | Send words that look private | the console's confirmation before Send anyway on a question that looks like it holds private details; voice's confirmation | a question that looks like it holds private details is sent to the search providers at once | no |
 | `trash.empty` | Empty the trash for good | `nsf nervous trash empty` at the terminal | the trash entries you name are deleted for good at once | no |
+| `trash.put_back` | Put back an earlier version of a file | the console's confirmation before Put back on the Trash page | the earlier content is put back at once; what is in the file now goes to the trash, so it can be restored | yes |
 
 ## Questions that are not approvals
 

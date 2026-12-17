@@ -30,7 +30,7 @@ declared, at most MAX_IMAGE_PIXELS pixels and MAX_IMAGE_BYTES bytes) and one tex
 machine (loopback) whatever remote_allowed says ('remote_not_authorised': an image never leaves it); the text part
 passes check_content and screen() exactly as any text does; the budget counts the image at one token per
 IMAGE_TOKEN_PIXELS x IMAGE_TOKEN_PIXELS pixels; the ledger row holds the image's sha256 and size, never its bytes.
-A streaming call is also registered in presence.activity while it runs (purpose, task id, streamed token count;
+Every chat call is also registered in presence.activity while it runs (purpose, task id, a stream's token count;
 no text), so the Presence aggregator sees it before its ledger row exists.
 <think>...</think> blocks (reasoning models) are removed from returned text.
 """
@@ -581,8 +581,11 @@ class Gateway:
     # ---- generation -------------------------------------------------------------------------------------------
     def chat(self, messages, *, purpose, max_tokens=None, temperature=None, tools=None, tool_choice=None,
              response_format=None, stream=False, on_delta=None, authorization=None, timeout=None,
-             priority=None) -> ChatResult:
-        """`priority` (default self.priority): sent as the request's `priority` when it is a positive integer. A
+             priority=None, first_within=None) -> ChatResult:
+        """`first_within` (seconds, a stream only): the first word must come within it, else InferenceError
+        'timeout' ("no word"); once words come the call has its whole `timeout` (a slow model that speaks is let
+        finish, a silent one is named early: Day 1 package 7, OPS-03).
+        `priority` (default self.priority): sent as the request's `priority` when it is a positive integer. A
         server with priority scheduling (vLLM --scheduling-policy priority) serves a higher value after the
         others; background calls carry cfg.background_priority so the owner's first token does not queue behind
         them. Nothing is sent for None or 0, so an endpoint that does not know the field never sees it."""
@@ -625,11 +628,13 @@ class Gateway:
         start = self.clock()
         row = {"at": self.wall(), "purpose": purpose, "model": model, "locality": where, "stream": stream,
                "task_id": self.task_id, "provider": self.provider, "priority": priority}
-        # The ledger row is written when the call ends; while a stream runs it is visible to Presence only through
-        # the in-process registry (presence/activity.py), with the content and tool-call deltas counted as tokens;
-        # with the instance file known it is also published for other processes' Presence (ADR-053).
-        inflight = activity.track("generating", subsystem="reasoning", purpose=purpose, task_id=self.task_id,
-                                  clock=self.wall, publish=self.db_path) if stream else nullcontext(None)
+        # The ledger row is written when the call ends; while a call runs it is visible to Presence only through
+        # the in-process registry (presence/activity.py), a stream's content and tool-call deltas counted as tokens;
+        # with the instance file known it is also published for other processes' Presence (ADR-053). Every call, not
+        # only a stream (Day 1 package 6, DAY1-L05: reading a message took up to 13.7 s with the figure at rest); an
+        # unstreamed one is "reasoning", with no words to count.
+        inflight = activity.track("generating" if stream else "reasoning", subsystem="reasoning", purpose=purpose,
+                                  task_id=self.task_id, clock=self.wall, publish=self.db_path)
         try:
             if timeout <= 0:
                 raise InferenceError("timeout", (
@@ -638,10 +643,13 @@ class Gateway:
                     f"nothing of the call's {allowance:.0f} s was left before the request could be sent"),
                     retryable=True)
             with self._loaded(purpose, timeout), inflight as count:
-                conn, resp, attempts, deadline = self._call("POST", "/chat/completions", payload, timeout=timeout)
+                early = stream and first_within is not None and first_within < timeout
+                conn, resp, attempts, deadline = self._call("POST", "/chat/completions", payload,
+                                                            timeout=first_within if early else timeout)
                 try:
                     if stream:
-                        result = self._read_stream(conn, resp, deadline, start, on_delta, count, max_chars)
+                        whole = start + timeout if early else None
+                        result = self._read_stream(conn, resp, deadline, start, on_delta, count, max_chars, whole)
                     else:
                         result = self._read_once(conn, resp, deadline)
                         if len(result.text) > max_chars:   # the endpoint ignored max_tokens
@@ -899,7 +907,8 @@ class Gateway:
 
     def _lines(self, conn, resp, deadline):
         """The stream's lines, each read no later than `deadline` (a line dripped byte by byte, never ending, is
-        cut off by the deadline like a stalled stream); a line over 8 MiB is refused."""
+        cut off by the deadline like a stalled stream); a line over 8 MiB is refused. `deadline` may be a callable
+        (asked at each read: the first-word window, then the whole call's)."""
         buf, eof = bytearray(), False
         while True:
             nl = buf.find(b"\n")
@@ -914,16 +923,21 @@ class Gateway:
                 return
             if len(buf) > MAX_RESPONSE:
                 raise InferenceError("bad_response", "stream line larger than 8 MiB")
-            chunk = self._chunk(conn, resp, deadline, "the stream did not finish within the deadline")
+            chunk = self._chunk(conn, resp, deadline() if callable(deadline) else deadline,
+                                "the stream did not finish within the deadline")
             if chunk:
                 buf += chunk
             else:
                 eof = True
 
-    def _read_stream(self, conn, resp, deadline, start, on_delta, count=None, max_chars=None) -> ChatResult:
+    def _read_stream(self, conn, resp, deadline, start, on_delta, count=None, max_chars=None, whole=None) -> ChatResult:
+        """`whole`: the whole call's deadline once the first word came; until then `deadline` is the first-word
+        window (chat's first_within)."""
         parts, calls, first, finish, usage, model, done, size = [], {}, None, None, {}, "", False, 0
         capped = False
-        for line in self._lines(conn, resp, deadline):
+        alive = False           # a thinking model's reasoning deltas are words too: it is not silent
+        limit = deadline if whole is None else (lambda: deadline if first is None and not alive else whole)
+        for line in self._lines(conn, resp, limit):
             line = line.strip()
             if not line.startswith(b"data:"):
                 continue
@@ -954,6 +968,7 @@ class Gateway:
                 text = delta.get("content")
                 if text is not None and not isinstance(text, str):
                     raise InferenceError("bad_response", "stream content is not text")
+                alive = alive or bool(delta.get("reasoning_content") or delta.get("reasoning"))
                 if text and max_chars is not None and size + len(text) > max_chars:
                     text, capped = text[:max(0, max_chars - size)], True   # the endpoint ignored max_tokens
                 if text:

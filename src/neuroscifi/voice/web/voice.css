@@ -87,7 +87,8 @@
 button.nsfv-talk:hover:not(:disabled){background:transparent}
 .nsfv-talk[aria-disabled="true"]:active{scale:none}
 .nsfv-talk[aria-disabled="true"]:hover .nsfv-talk-disc{background:transparent;color:inherit}
-@media (prefers-reduced-motion:reduce){.nsfv-talk{transition:none}.nsfv-talk:active{scale:none}}
+@media (prefers-reduced-motion:reduce){:root:not([data-motion=full]) .nsfv-talk{transition:none}:root:not([data-motion=full]) .nsfv-talk:active{scale:none}}
+:root[data-motion=reduce] .nsfv-talk{transition:none}:root[data-motion=reduce] .nsfv-talk:active{scale:none}
 @media (forced-colors:active){
   .nsfv-talk .nsfv-talk-disc{border:1px solid ButtonText}
   .nsfv-talk[data-state="asking"] .nsfv-talk-disc{border:2px dashed ButtonText}

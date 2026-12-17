@@ -235,6 +235,8 @@ SITES = {
         (1, "request", "querying the search providers of one query in parallel"),
     ("neuroscifi.dialogue.turn:_again", "executor"):
         (1, "request", "three fresh drafts of one conversation reply, drawn side by side and joined before it is returned"),
+    ("neuroscifi.dialogue.turn:_watch", "executor"):
+        (1, "request", "the danger reading of one message, beside the rest of its turn; its one call has its own limit"),
     ("neuroscifi.webcortex.deps:check", "executor"):
         (1, "request", "one research task's dependency check (or `nsf web deps`), its packages in parallel"),
     # ---- owner: started by an owner's command ---------------------------------------------------------------------
@@ -259,9 +261,11 @@ SITES = {
         (1, "owner", "`nsf uninstall`: one `ps -o ppid=` (macOS) to keep its own parents off the stop list, 10 s cap"),
     ("neuroscifi.uninstall_cli:_wait_gone", "loop"):
         (1, "owner", "`nsf uninstall`: waits, bounded by STOP_GRACE, for the processes it stopped to end"),
-    ("neuroscifi.start_cli:_start", "process"): (1, "owner", "`nsf start`: the services the owner starts"),
+    ("neuroscifi.start_cli:_start.spawn", "process"):
+        (1, "owner", "`nsf start`: the services the owner starts, and a part that stopped, started again a few times"),
     ("neuroscifi.start_cli:_start", "thread"):
-        (2, "owner", "`nsf start`: one reader per service's output, and the watcher that starts the stack services"),
+        (3, "owner", "`nsf start`: one reader per service's output (also of a part started again), and the watcher that "
+                     "starts the stack services"),
     ("neuroscifi.start_cli:_watch", "loop"):
         (1, "owner", "`nsf start`: watches, bounded, the stack services it started until each is ready"),
     ("neuroscifi.start_cli:_spawn_tick", "process"):
@@ -287,7 +291,7 @@ SITES = {
                        "its wall clock, output cap or the task's stop"),
     ("neuroscifi.nervous.levels.sandbox:_knows_disable_userns", "process"):
         (1, "request", "`bwrap --help`, once per process, to learn whether this bwrap knows --disable-userns"),
-    ("neuroscifi.nervous.levels.sandbox:collect", "loop"):
+    ("neuroscifi.nervous.levels.sandbox:_collect", "loop"):
         (1, "request", "reads one sandboxed command's output with select, bounded by its wall clock and output cap"),
     ("neuroscifi.nervous.levels.api_mcp:Client._send", "loop"):
         (1, "request", "writes one request to a sandboxed MCP server with select, bounded by the request's deadline"),

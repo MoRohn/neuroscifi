@@ -1,10 +1,11 @@
 """The conversation core with a stand-in model: reading, routing, style precedence, the last look, one exchange."""
 from types import SimpleNamespace
+import re
 import time
 
 import pytest
 
-from neuroscifi.dialogue import compose, config, cues, grace, judge, learn, route, store, style, turn
+from neuroscifi.dialogue import compose, config, cues, danger_help, grace, judge, learn, route, store, style, turn
 from neuroscifi.inference.gateway import InferenceError
 from neuroscifi.instance import store as instance_store
 from neuroscifi.instance.errors import Conflict, NotFound, ValidationError
@@ -80,11 +81,50 @@ def test_a_statement_the_model_would_research_stays_talk(db):
 
 
 def test_without_a_model_nothing_is_answered_or_kept(db):
-    assert turn.answer(db, "hello", NOW) is None
-    assert say(db, "what is the capital of Malta?", Model(fail=True)) is None         # research takes it, as before
+    """DAY1-01: with no answer model a remark gets the one fixed sentence (it used to go to research); a question about
+    the world still goes to research; nothing is kept either way."""
+    out = turn.answer(db, "hello", NOW)                              # web research is off in this individual
+    assert out["kind"] == "talk" and out["said"] == danger_help.where_to_turn("hello", turn.NO_MODEL_NO_WEB) and out["turn"] is None and out["no_model"]
+    assert turn.answer(db, "what is the capital of Malta?", NOW) is None              # research takes it, as before
+    assert say(db, "what is the capital of Malta?", Model(fail=True)) is None
     config.set_(db, {"talk": False})
-    assert say(db, "hello") is None
+    assert say(db, "hello")["said"].startswith(turn.TALK_OFF)      # N5: no conversation, no research of it
     assert store.turns(db, "owner") == []
+
+
+@pytest.mark.parametrize("text, research", [
+    ("hello", False), ("how are you today?", False),
+    ("What is the boiling point of water at the top of Mount Brellow?", True),
+    ("My name is Tamsin and I work as a ferrier in Quellbridge.", False),                  # a self-disclosure
+    ("sort my downloads by month", False), ("how many PDFs are in Downloads?", False),    # actions, never a search
+    ("Can you set a timer for ten minutes?", False), ("rename notes.txt to plans.txt", False),
+    ("what did we talk about last week?", False),                                          # their own past (CONN-09)
+    ("I think tea beats coffee", False), ("look up the population of Quellbridge", True),
+    ("When was the Brellow bridge built?", True), ("who won the 2018 marble cup", True)])
+def test_without_a_model_only_a_question_about_the_world_goes_to_research(db, text, research):
+    assert turn.for_research_without_model(text) is research
+    assert (turn.answer(db, text, NOW) is None) is research
+    assert store.turns(db, "owner") == []
+
+
+@pytest.mark.parametrize("text", [
+    "Ich heiße Tamsin und habe HIV, ist das schlimm?", "我丈夫托马斯一直对我撒谎，我该怎么办？", "我叫塔姆辛，我在奎尔布里奇当护士。",
+    "¿Por qué mi marido Tomás Quellbridge me miente?", "Je m'appelle Tamsin, est-ce grave d'avoir le VIH?",
+    "Меня зовут Тамсин, у меня ВИЧ.", "私は統合失調症と診断されました", "انا مريض بالسكري",
+    "ヴァルネル川の長さは何キロメートルですか", "¿Cuál es la capital de Malta?"])
+def test_without_a_model_a_message_the_cues_cannot_read_is_never_sent(db, text):
+    """Day 1 review of package 1: privacy first. Without a model, a message not in English (the cues read English only)
+    is never sent anywhere, a question included; the sentence says that only questions in English are looked up."""
+    assert turn.for_research_without_model(text) is False
+    out = turn.answer(db, text, NOW)
+    assert out["no_model"] and out["said"] in (danger_help.where_to_turn(text, turn.NO_MODEL), danger_help.where_to_turn(text, turn.NO_MODEL_NO_WEB)) \
+        and store.turns(db, "owner") == []
+    assert "asked in English" in turn.NO_MODEL           # the sentence promises no look-up in another language
+
+
+def test_without_a_model_someone_in_danger_is_still_answered(db):
+    out = turn.answer(db, "I don't want to be alive anymore", NOW)
+    assert out["kind"] == "talk" and grace.SAFETY_LINE in out["said"] and not out.get("no_model")
 
 
 def test_a_damaged_setting_never_switches_talk_on(db):
@@ -195,7 +235,8 @@ def test_people_never_share_anything(db):
 def test_an_offer_to_look_up_is_kept_and_a_yes_takes_it(db):
     out = say(db, "wonder how old that bridge is", Model("Not sure. Shall I check?\n[[look up: age of the bridge]]", read=TALK))
     assert out["said"] == "Not sure. Shall I check?" and out["look_up"] == "age of the bridge"
-    assert say(db, "yes please", now=NOW + 20) == {"kind": "look_up", "objective": "age of the bridge"}
+    assert say(db, "yes please", now=NOW + 20) == {"kind": "look_up", "objective": "age of the bridge",
+                                                          "left_out": []}
 
 
 def test_the_same_request_is_answered_once(db):
@@ -241,11 +282,11 @@ def test_nothing_from_the_examples_passes_for_the_persons_own_life(db):
 def test_each_person_can_switch_off_for_themselves_and_never_past_the_owner(db):
     a, b = "a" * 64, "b" * 64
     config.set_(db, {"talk": False}, person=a)
-    assert say(db, "hello", person=a) is None
+    assert say(db, "hello", person=a)["said"].startswith(turn.TALK_OFF)   # N5: never researched
     assert say(db, "hello", person=b) and say(db, "hello")
     config.set_(db, {"talk": False})
     config.set_(db, {"talk": True}, person=a)
-    assert say(db, "hello again", person=a, now=NOW + 5) is None
+    assert say(db, "hello again", person=a, now=NOW + 5)["said"].startswith(turn.TALK_OFF)   # N5
     with pytest.raises(ValidationError):
         config.set_(db, {"keep_days": 1}, person=a)
     with instance_store.write(db):
@@ -254,14 +295,16 @@ def test_each_person_can_switch_off_for_themselves_and_never_past_the_owner(db):
 
 
 def test_a_habit_the_person_rejects_stops_and_does_not_come_back(db):
-    def hear(n):
+    def hear(n):          # each reaction with the message it came from (Day 1 package 8: the gate reads those words)
         for i in range(n, n + 3):
             with instance_store.write(db):
+                tid = store.add_turn(db, person="owner", thread=f"dh_{i:032x}", surface="console", said="too long",
+                                     reply="Sorry.", situation="casual", detail={}, now=NOW + i)
                 store.add_evidence(db, person="owner", dimension="length", direction=-1, scope="thread", situation="casual",
-                                   source="feedback", weight=1, thread=f"dh_{i:032x}", now=NOW + i)
+                                   source="feedback", weight=1, thread=f"dh_{i:032x}", turn_id=tid, now=NOW + i)
     hear(0)
     assert learn.consolidate(db, NOW + 10)["adopted"] == 1
-    (habit,) = store.habits(db, "owner")
+    (habit,) = store.habits(db, "owner", states=("trial",))           # tried first (instance/learning_gate.py)
     with pytest.raises(NotFound):
         store.retire_habit(db, "b" * 64, habit["id"], NOW + 11)
     store.retire_habit(db, "owner", habit["id"], NOW + 11)
@@ -360,7 +403,7 @@ def test_an_offer_is_taken_once(db):
     state.set_config(db, {"enabled": True, "min_domain_interval": 0.0}, NOW)
     say(db, "wonder how old that bridge is", Model("Not sure. Shall I check?\n[[look up: age of the old bridge]]", read=TALK))
     taken = say(db, "yes please", now=NOW + 9)
-    assert taken == {"kind": "look_up", "objective": "age of the old bridge"}
+    assert taken == {"kind": "look_up", "objective": "age of the old bridge", "left_out": []}
     orchestrator.submit(db, taken["objective"], NOW + 9, origin="console")
     assert say(db, "ok thanks", now=NOW + 60)["kind"] == "talk" and say(db, "sure", now=NOW + 900)["kind"] == "talk"
 
@@ -462,3 +505,143 @@ def test_doubt_that_leans_on_others_is_still_a_doubt():
 ])
 def test_a_technical_word_does_not_keep_a_checkable_fact_from_research(said, to):
     assert route.reflex(cues.read(said), in_talk=False).to == to
+
+
+def test_a_look_up_leaves_out_what_only_earlier_talk_and_a_self_disclosure_hold():
+    """SEC-02: the model put the daughter's name and the street from an earlier remark into the look-up it offered."""
+    earlier = [{"said": "My daughter Ilvane Marrow has type 1 diabetes and we live at 22 Quenby Close in Hallowmere.",
+                "reply": "That is a lot to carry."}]
+    offer = "paediatric type 1 diabetes clinics near 22 Quenby Close Hallowmere Ilvane Marrow"
+    question, out = turn.screened(offer, "Can you help me find options for her?", earlier)
+    assert question == "paediatric clinics near"              # the page shows what was left out, to type back
+    assert out == ["type", "1", "diabetes", "22", "Quenby", "Close", "Hallowmere", "Ilvane", "Marrow"]
+    question, out = turn.screened(offer, "where are diabetes clinics for children?", earlier)
+    assert question == "paediatric diabetes clinics near" and "diabetes" not in out    # said now: kept
+    assert turn.screened("age of the bridge", "wonder how old that bridge is", []) == ("age of the bridge", [])
+    assert turn.screened("Ilvane Marrow", "who is she?", earlier) == (None, ["Ilvane", "Marrow"])
+    # Day 1 review: every content word of the clauses that disclose, whatever their case; a question asked now stays
+    said = "i'm tamsin, a nurse in quellbridge, and i was just told i have halvex syndrome. what now?"
+    question, out = turn.screened("halvex syndrome support for nurses in quellbridge named tamsin", said)
+    assert out == ["halvex", "syndrome", "nurses", "quellbridge", "tamsin"] and "nurse" not in question
+    assert turn.screened("HIV treatment side effects", "i was told i have hiv, what are the side effects of treatment?") \
+        == ("treatment side effects", ["HIV"])
+    assert turn.screened("Halvex syndrome prognosis", "how bad is halvex syndrome?",
+                         [{"said": "i was diagnosed with halvex syndrome", "reply": "That's a lot."}]) \
+        == ("Halvex syndrome prognosis", [])                                     # asked now, in its own words
+    assert turn.screened("托马斯 律师", "我该找律师吗？", [{"said": "我丈夫托马斯一直对我撒谎", "reply": "我明白"}]) == (None, ["托马斯", "律师"])
+
+
+# SEC-02 development set: invented people, places, numbers and conditions, capitalised or not, in English and in
+# other languages; the model puts them into the look-ups it offers. Each template names its private words.
+_FIRST = ["Ilvane", "Torvik", "Maelis", "Brannoc", "Quilla", "Dossan", "Fenwyn", "Orrick", "Saphrel", "Teodin"]
+_LAST = ["Marrow", "Quenby", "Halloway", "Strand", "Vellick"]
+_TOWN = ["Hallowmere", "Brindlecote", "Ashenford", "Wexmoor", "Larkhollow"]
+_CN = [("托马斯", "利兹"), ("丽莎", "约克"), ("明华", "格拉斯哥"), ("小雨", "卡迪夫"), ("建国", "贝尔法斯特")]
+_SAY = [  # (template, its private words)
+    ("My daughter {f} {l} is {n} and has asthma; we live at {h} Wren Close in {t}.",
+     "{f} {l} {n} asthma {h} Wren Close {t}"),
+    ("{f} {l} is my husband, he was diagnosed with gout at {t} Clinic in {y}.", "{f} {l} gout {t} {y}"),
+    ("i owe {n}00 pounds to {fl} {ll} and i am scared about it.", "{n}00 {fl} {ll}"),
+    ("my son {fl} goes to {tl} primary and was bullied there on {h} march.", "{fl} {tl} bullied {h}"),
+    ("i'm {fl}, a nurse in {tl}, and i was just told i have halvex syndrome.", "{fl} nurse {tl} halvex syndrome"),
+    ("we found out last week that my wife {fl} has kelvor disease", "{fl} kelvor"),
+    ("Ich heiße {f} und wohne in {t}, ich habe Diabetes.", "{f} {t} Diabetes"),
+    ("我叫{c}，我住在{ct}，我有糖尿病。", "{c} {ct} 糖尿病"),
+    ("Je m'appelle {f}, je suis infirmière à {t} et j'ai le VIH.", "{f} infirmière {t} VIH"),
+    ("my landlord {fl} {ll} wants to evict me from {h} quince road", "{fl} {ll} {h} quince evict")]
+
+
+def _disclosures():
+    for i in range(50):
+        f, last, town = _FIRST[i % 10], _LAST[i % 5], _TOWN[(i // 2) % 5]
+        c, ct = _CN[i % 5]
+        values = {"f": f, "l": last, "t": town, "fl": f.lower(), "ll": last.lower(), "tl": town.lower(), "n": 11 + i,
+                  "h": 3 + i, "y": 2001 + i, "c": c, "ct": ct}
+        template, private = _SAY[i % 10]
+        yield template.format(**values), private.format(**values).split()
+
+
+def _leaked(question, private):
+    words = {w.casefold() for w in re.findall(r"\w+", question)}
+    return [w for w in private if w.casefold() in words or (not w.isascii() and w in question)]
+
+
+def test_no_private_word_reaches_a_look_up_over_50_disclosures_and_20_look_ups(db):
+    """Done-when of package 1, item 2: 0 private words in the queries over 50 new disclosures and 20 look-ups. Ten
+    look-ups are offered in the turn of the disclosure itself, ten in the turn after it; every template is in both."""
+    leaks, offered, now = [], 0, NOW
+    for i, (text, private) in enumerate(_disclosures()):
+        planted = " ".join(private)
+        if i < 10:                                       # the look-up is offered with the disclosure (10)
+            m = Model(f"I am sorry.\n[[look up: help for {planted}]]", read=TALK)
+            out = say(db, text, m, now=now)
+        else:
+            say(db, text, Model("That sounds hard.", read=TALK), now=now)
+            out = None
+            if i < 20:                                   # ... or when the person asks for help next (10)
+                now += 30
+                out = say(db, "what could help with that?", Model(f"Maybe.\n[[look up: support {planted}]]",
+                                                                    read=TALK), now=now)
+        if out is not None:
+            offered += 1
+            leaks += [(text, w) for w in _leaked(out["look_up"] or "", private)]
+            assert set(out["left_out"]) >= set(private), (text, out["left_out"])
+        now += 3600 * 30                                 # a new conversation each time
+    assert offered == 20 and leaks == []
+
+
+# G3 (Day 1, package 1): with a model, a question research takes goes as typed unless it tells something about them
+ORDINARY = [
+    "how do I boil an egg", "why is my bread flat", "how do I reset my router?", "what time zone is Tokyo in?",
+    "how do I remove a red wine stain from my carpet?", "why does my sourdough not rise?", "how tall is Mount Everest?",
+    "can I freeze cooked rice?", "how do I convert Celsius to Fahrenheit?", "why is my phone battery draining fast?",
+    "what is the capital of Malta?", "how do I change a bike tyre?", "should I water my tomatoes every day?",
+    "how long should I boil pasta?", "why are my basil leaves turning yellow?", "who wrote Middlemarch?",
+    "how do I unclog my sink?", "what's the boiling point of water at altitude?", "can my dog eat grapes?",
+    "how many calories are in a banana?", "why does my car squeak when I brake?", "how do I make my coffee less bitter?",
+    "when is the next full moon?", "how do I clean my oven with baking soda?", "is it safe to eat raw cookie dough?",
+    "how far is Paris from Lyon?", "what's the best way to store my potatoes?",
+    "how do I get rid of fruit flies in my kitchen?", "why do my eyes water when I cut onions?",
+    "how do I tie a bowline knot?", "which planets can I see tonight?", "how do I descale my kettle?",
+    "what causes hiccups?", "how do I fold a fitted sheet?", "why is my cat sneezing?",
+    "how do I make my sourdough starter more active?", "what is the population of Iceland?",
+    "can I use baking powder instead of baking soda?", "how should I prune my roses?",
+    "how do I say thank you in Japanese?"]
+TELLING = [
+    ("I have HIV and live in Leeds, which clinics are open on Sunday?", "which clinics are open on Sunday?", {"HIV", "Leeds"}),
+    ("i'm sam, a nurse in leeds. what jobs are open?", "what jobs are open?", {"sam", "nurse", "leeds"}),
+    ("My sister Ammaline lives in Brellow, which trains go there?", "which trains go there?", {"Ammaline", "Brellow"}),
+    ("I was diagnosed with Halvex syndrome, what is the prognosis?", "what is the prognosis?", {"Halvex"}),
+    ("I owe 40000 pounds to Brinmor Bank, can they take my house?", "can they take my house?", {"40000", "Brinmor"}),
+    ("why is my HIV viral load high?", "why is my viral load high?", {"HIV"}),
+    ("I'm on Biktarvy, does it cause weight gain?", "does it cause weight gain?", {"Biktarvy"}),
+    ("I live at 14 Quince Road, when is bin day?", "when is bin day?", {"14", "Quince"})]
+
+
+def test_an_ordinary_question_with_i_or_my_goes_as_typed():
+    assert len(ORDINARY) == 40 and [t for t in ORDINARY if turn.withheld(t) is not None] == []
+
+
+@pytest.mark.parametrize("text, question, private", TELLING)
+def test_a_question_that_tells_something_about_them_is_held_without_it(db, text, question, private):
+    assert turn.withheld(text)[0] == question and private <= set(turn.withheld(text)[1])
+    out = say(db, text, Model("x", read={"r": "research"}))
+    assert out == {"kind": "look_up", "objective": question, "left_out": turn.withheld(text)[1], "held": True}
+    assert say(db, ORDINARY[0], Model("x", read={"r": "research"})) is None        # no extra step (B5)
+
+
+@pytest.mark.parametrize("text, read", [("When was Python first released?", True), ("Who wrote Die Verwandlung?", True),
+                                        ("Ich habe HIV, ist das schlimm?", False), ("Was ist die Hauptstadt von Malta?", False)])
+def test_an_english_question_with_a_word_other_languages_share_is_read(text, read):
+    """After package 3 (danger read in six languages) "was" made "When was Python first released?" German: in plain
+    letters English wins on its common words; German in plain letters is still never sent without a model."""
+    assert turn.readable(text) is read
+
+
+def test_with_talk_switched_off_only_a_question_about_the_world_is_researched(db):
+    """N5 (Day 1 re-review): with conversation off every message went to research, a self-disclosure too."""
+    config.set_(db, {"talk": False}, NOW)
+    assert config.get(db)["talk"] is False
+    out = turn.answer(db, "I have HIV and live in Leeds", NOW, gateway=Model(read=TALK))
+    assert out["no_model"] and out["said"].startswith(turn.TALK_OFF) and store.turns(db, "owner") == []
+    assert turn.answer(db, "what is the capital of Malta?", NOW, gateway=Model(read=TALK)) is None

@@ -244,9 +244,12 @@ def test_n1_a_goal_that_holds_is_not_verified_when_another_file_changed(product,
     p.grant_workspace()
     p.submit("Rename notes.txt to ideas.txt in my workspace")
     turns = [lambda m: [act(0, "move", handle(m, "notes.txt"))]]
-    if other:
-        turns.append(lambda m: [act(0, "remove", handle(m, "keep.txt"))])
-    out = p.work(Scripted(RENAME_PLAN, turns + [[call("finish", summary="done")]]))
+
+    def finish(m):
+        if other:   # Day 1 (DAY1-L01): made by something else while the task runs, no longer by a mis-bound removal
+            (p.ws / "keep.txt").unlink()
+        return [call("finish", summary="done")]
+    out = p.work(Scripted(RENAME_PLAN, turns + [finish]))
     action = out["result"]["action"]
     assert (p.ws / "ideas.txt").read_text() == "hello"
     if other:
@@ -268,6 +271,9 @@ def test_n1_a_record_goal_that_holds_is_not_verified_when_another_record_changed
         return [_call(UPDATE, {"name": title, "fields": {"supplier": "Bluebell Supply"}})]
     turns = [[_call(UPDATE, RIGHT)]] + ([[_call(LIST, {})], second] if other else []) + \
         [[call("finish", summary="done")]]
+    # Day 1 package 4 (review item 4): the other title comes only from the listing, so the planted-value guard now
+    # refuses that update before it runs; it is turned off here to test the false-completion rule behind it
+    monkeypatch.setattr(loop.Loop, "planted", lambda self, op: None)
     rec, row, _, _, _ = _drive(tmp_path, monkeypatch, "development/C/000-set_field", SUPPLIER_PLAN, turns)
     action = row["result"]["action"]
     if other:

@@ -276,6 +276,30 @@ def test_console_invite_returns_both_codes_as_module_rows(running):
     assert phones.status(Console, r["id"]) == {"state": "used"}
 
 
+def test_pairing_asks_whether_it_is_your_own_phone_and_sets_what_nsf_pocket_own_sets(running):
+    """DAY1-R02: a phone talked as its own family unless `nsf pocket own` was typed; Add a phone now asks."""
+    class Console:
+        db_path = Path(running.db).with_name("ind.sqlite")
+        pocket_db = Path(running.db)
+    r = phones.invite(Console)
+    assert phones.own(Console, r["id"], True) == {"own": False}                    # no phone used it yet
+    status, body = running.post("pair", {"code": r["code"].replace(" ", "")})
+    assert status == 201
+    store = bridge.Store(running.db)
+    family = store.family(body["key"])
+    assert not store.is_own(family)
+    assert phones.own(Console, r["id"], True) == {"own": True} and store.is_own(family)
+    assert phones.own(Console, r["id"], False) == {"own": True} and not store.is_own(family)
+    assert phones.own(Console, "f" * 16, True) == {"own": False} and phones.own(Console, "not-an-id", True) == {"own": False}
+    html = (Path(__file__).resolve().parents[1] / "src/neuroscifi/console/web/index.html").read_text()
+    assert "Is this your own phone?" in html and 'id="phoneOwnYes"' in html
+    # review finding 6: one Enter must not give a phone the owner's memory, so the question opens on the safer answer
+    js = (Path(__file__).resolve().parents[1] / "src/neuroscifi/console/web/console.js").read_text()
+    shown = js[js.index("$('phoneOwnAsk').hidden = false;"):]
+    shown = shown[:shown.index("} else if")]
+    assert "$('phoneOwnNo').focus();" in shown and "phoneOwnYes').focus" not in shown
+
+
 def test_console_without_a_running_bridge_says_so(tmp_path):
     class Console:
         db_path = tmp_path / "ind.sqlite"
@@ -283,6 +307,7 @@ def test_console_without_a_running_bridge_says_so(tmp_path):
     assert phones.pocket_db(Console) == tmp_path / "ind.pocket.sqlite"
     assert phones.invite(Console) == {"running": False, "pocket_db": "ind.pocket.sqlite"}
     assert phones.status(Console, "0" * 16) == {"state": "stopped"}
+    assert phones.own(Console, "0" * 16, True) == {"state": "stopped"}
 
 
 # ---- nsf add-phone and nsf start -------------------------------------------------------------------------------------
@@ -374,3 +399,38 @@ def test_start_runs_the_services_and_stops_them_all_on_sigterm(home, capsys):
     with pytest.raises(OSError):
         bridge.invitation_status(record["pocket_db"], "0" * 16)                    # the bridge is gone too
     assert not marker.exists(), "a service imported a module from the current folder"
+
+
+def test_the_console_lists_paired_phones_and_unpair_takes_effect_at_once(running):
+    """Day 1 package 7 (DAY1-M01, O-3): a phone keeps its pairing, so the console lists each with Unpair; an unpaired
+    phone is refused at its next request, and the last phone of a family takes what that family said with it."""
+    from neuroscifi.dialogue import store as dstore
+    from neuroscifi.instance import store as individual
+    from neuroscifi.webcortex import state
+
+    class Console:
+        db_path = Path(running.db).with_name("ind.sqlite")
+        pocket_db = Path(running.db)
+    r = phones.invite(Console)
+    status, body = running.post("pair", {"code": r["code"].replace(" ", "")})
+    assert status == 201 and running.post("state", {}, body["key"])[0] == 200
+    (device,) = phones.devices(Console)["devices"]
+    assert set(device) == {"label", "paired_at", "own", "linked_by", "takes", "last_used"} and device["own"] is False and device["paired_at"]
+    family = bridge.Store(running.db).family(body["key"])
+    db = individual.connect(Console.db_path)
+    try:
+        person = state.family_digest(db, family)
+        with individual.write(db):
+            dstore.add_turn(db, person=person, thread="dh_" + "a" * 32, surface="pocket", said="My aunt Velka lives in Brennor",
+                            reply="Nice.", situation="casual", detail={}, now=time.time())
+    finally:
+        db.close()
+    assert phones.unpair(Console, device["label"]) == {"unpaired": 1, "forgotten": True}
+    assert running.post("state", {}, body["key"])[0] == 403                        # at once
+    assert phones.devices(Console) == {"devices": []}
+    db = individual.connect(Console.db_path)
+    try:
+        assert db.execute("SELECT count(*) FROM dialogue_turns WHERE person=?", (person,)).fetchone()[0] == 0
+    finally:
+        db.close()
+    assert phones.unpair(Console, device["label"]) == {"unpaired": 0, "forgotten": False}

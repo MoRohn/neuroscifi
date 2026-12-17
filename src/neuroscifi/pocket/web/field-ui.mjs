@@ -1,5 +1,6 @@
 import {checkFeatures,deviceReceipt,forecast,texture,outcomes,liveRows,vaultKey,newSalt,seal,openBox} from "./field-model.mjs";
 import { agentText } from "./presence/agent.mjs";
+import * as pairKeep from "./pair-keep.mjs";
 const $=id=>document.getElementById(id), msg=t=>$("fieldmsg").textContent=t;
 let linkedEvidence=[],managedPair=false,pendingId=null, context={}, rows=[], prediction=null, measured=null, vault=null, epoch=0, busy=false, imageGeneration=0;
 let recording=false, sharingEpisodes=new Set(), actedAt=-1e9, historySignature=null;
@@ -121,7 +122,15 @@ async function dropPair(){
    delete box.auth;localStorage.setItem(storageKey,JSON.stringify(box));
  });
 }
-window.pocketDropPair=()=>dropPair().catch(()=>{});
+// Forget this pairing, or a machine that refused it: the vault's copy and the phone's own sealed copy go (O-3).
+window.pocketDropPair=()=>Promise.all([dropPair().catch(()=>{}),pairKeep.drop()]);
+window.pocketKeepPair=(credential,spark,code="")=>pairKeep.keep(credential,spark,()=>window.pocketToken?.()===credential,code);
+// Only for now, a new pairing, or a forgotten code (O-8): the copy kept on this phone goes; the vault's is left alone.
+window.pocketDropKept=()=>pairKeep.drop();
+window.pocketUnlockPair=code=>pairKeep.unlock(code);
+// A phone stays paired (O-3, mobile/PAIRING_KEPT.md): the copy sealed on this device is checked with your machine first;
+// one kept behind a code (O-8) waits for the code.
+if(!window.pocketToken?.())pairKeep.restore().then(kept=>{if(!kept||window.pocketToken?.())return;if(kept.coded)window.pocketCodeAsk?.();else window.pocketSetPair(kept.credential,kept.spark,"device");});
 $("unlock").onclick=async()=>{
  if(busy || vault)return;
  if(rows.length){msg("This session already has episodes outside a vault. Choose “Lock and clear view” to discard them, then open the vault.");return;}
@@ -157,7 +166,9 @@ $("rememberpair").onclick=async()=>{
    localStorage.setItem(storageKey,JSON.stringify({...box,auth}));managedPair=true;msg("Pairing protected by this vault for 24 hours.");
  });}catch(e){report(e);}
 };
-$("lock").onclick=lock;
+// Lock and clear also drops the pairing this phone kept (Day 1 K-5); a hidden page locks without it, so a kept
+// pairing (O-3) survives a closed tab.
+$("lock").onclick=()=>{pairKeep.drop().catch(()=>{});lock();};
 $("wipe").onclick=async()=>{
  if(!navigator.locks)return;
  if(localStorage.getItem(storageKey)===null){msg("No local vault to erase.");return;}

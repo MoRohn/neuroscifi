@@ -21,6 +21,11 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          # PREDICTIVE tuning round 1: the owner's answer to an action task's views question becomes the place's
          # correction (forethought.answer, called from executive.resolve)
          "instance/executive.py": {"forethought"},
+         # Day 1 package 6b: the owner's Trash page, through nervous/cli.py's three page functions only
+         # (test_settings_not_writable_from_other_surfaces holds it to them)
+         "console/server.py": {"cli"},
+         # Day 1 package 8: the learning gate weighs regulation's and the procedures' changes and lists them with an undo
+         "instance/learning_gate.py": {"config", "record", "regulation", "skills", "vocab"},
          # N15: the benchmark driver (evaluator code): runner.run with the evaluator's Policy, the episode read back
          "acceptance/nervous/bench/common.py": {"runner", "policy", "record"},
          # N12: the evaluator's arms (the Policy values, the examples switch, the pass between blocks) and its run
@@ -228,13 +233,22 @@ def test_the_settings_writer_scan_catches_a_planted_violation(source, rel):
 
 
 def test_settings_not_writable_from_other_surfaces():
-    """Console, Pocket and voice route tables and the MCP server name nothing of the nervous settings or grants: no
-    route can write them."""
+    """Console, Pocket and voice route tables and the MCP server name nothing of the nervous settings or grants. Day 1
+    package 5 (the owner's execution prompt, item 6; the lead's decision): the console's Allowed places routes write a
+    folder grant through setup_cli's owner functions only, under the console's own key, Host and Origin rules;
+    Pocket, voice and MCP reach no grant writer at all (test_only_the_console_reaches_the_place_writer)."""
     for rel in ("console/server.py", "pocket/server.py", "voice/hub.py", "webcortex/mcp.py"):
         path = SRC / rel
         if not path.exists():
             continue
         source = path.read_text(encoding="utf-8")
+        if rel == "console/server.py":      # the Trash page, and nothing else of nervous
+            used = {n.attr for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Attribute)
+                    and isinstance(n.value, ast.Name) and n.value.id == "nervous_cli"}
+            assert used == {"page_trash", "page_restore", "page_put_back", "Refused"}, used
+            assert nervous_reached(source, rel) == ({"cli"}, False)
+            assert source.count("import cli as nervous_cli") == 3 == source.count("from ..nervous import")
+            continue
         assert "nervous" not in source.lower(), rel
         reached, _ = nervous_reached(source, rel)
         assert not reached, rel
@@ -242,7 +256,29 @@ def test_settings_not_writable_from_other_surfaces():
     assert surfaces
     for package in surfaces:
         for rel, source in _sources(SRC / package).items():
-            assert not nervous_reached(source, rel)[0], rel
+            assert nervous_reached(source, rel)[0] <= ({"cli"} if rel == "console/server.py" else set()), rel
+
+
+def test_only_the_console_reaches_the_place_writer():
+    """The page's writers (setup_cli.place_allow, place_remove) are named by the console's route table only, behind
+    POST routes; Pocket, voice and the MCP server name neither them nor setup_cli."""
+    import re
+    from neuroscifi.console import server
+    for rel in ("pocket/server.py", "voice/hub.py", "webcortex/mcp.py"):
+        path = SRC / rel
+        if path.exists():
+            source = path.read_text(encoding="utf-8")
+            assert "setup_cli" not in source and "place_allow" not in source and "place_remove" not in source \
+                and "place_run" not in source, rel
+    for package in ("pocket", "voice"):
+        for rel, source in _sources(SRC / package).items():
+            assert "setup_cli" not in source, rel
+    writes = {(m, p.pattern) for m, p, h in server.ROUTES
+              if h.__name__ in ("_places_allow", "_places_remove", "_places_run")}
+    assert writes == {("POST", "^/api/places$"), ("POST", "^/api/places/remove$"), ("POST", "^/api/places/run$")}
+    console = (SRC / "console" / "server.py").read_text(encoding="utf-8")
+    assert set(re.findall(r"setup_cli\.(place_\w+|places_\w+)", console)) == {
+        "places_allowed", "place_folders", "place_allow", "place_remove", "place_run"}     # O-9: place_run
 
 
 def test_mcs_names_nothing_of_nervous():

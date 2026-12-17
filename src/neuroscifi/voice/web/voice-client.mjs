@@ -42,6 +42,8 @@ export function sendCapture(source, on) {
   globalThis.window?.dispatchEvent(new CustomEvent("nsf:capture", { detail: { source, kind: "microphone", on } }));
 }
 export const ASR_DOWN = "Speech recognition is unavailable, so the microphone is off. Type instead; text works without voice services.";
+// Day 1 package 6 (I5, DAY1-M05): speech recognition was never set up on this machine (engines.py not_configured)
+export const NOT_SET_UP = "Voice is not set up on your machine yet. Typing works.";
 const NO_LEASE = "The voice service did not answer, so the microphone stays off.";
 const DEVICE_ENDED = "The microphone stopped: the browser or the device ended the capture.";
 const TIMED_OUT = Symbol("timed out");
@@ -174,6 +176,7 @@ export class VoiceClient extends EventTarget {
     this.consentedHere = false;
     this.voiceIn = null;
     this.voiceOut = null;
+    this.notSetUp = false;      // speech recognition is not set up on this machine (the panel's status read)
     this.blocked = false;
     this.checking = false;
     this.pauseInBackground = pauseInBackground === true;   // Pocket: never go live on a hidden page
@@ -223,7 +226,7 @@ export class VoiceClient extends EventTarget {
              consented: this.consented, pending: this.pending, stats: { ...this.stats },
              // live: the microphone is on and a track still captures (a track that ended by itself is not a capture)
              live: this.micOn && this.tracksLive() > 0, starting: this.starting, consentedHere: this.consentedHere,
-             voiceIn: this.voiceIn, voiceOut: this.voiceOut, blocked: this.blocked, checking: this.checking };
+             voiceIn: this.voiceIn, voiceOut: this.voiceOut, notSetUp: this.notSetUp, blocked: this.blocked, checking: this.checking };
   }
 
   // the views read the state again; nothing is sent to the server or to the page's "nsf:voice" / "nsf:capture"

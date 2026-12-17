@@ -1601,6 +1601,8 @@ class SafeFetcher:
         with self._lock:
             now = self._clock()
             last = self._last_request.get(host)
+            if last is not None and last > now + max(interval, self.policy.timeout):    # the clock stepped back
+                last = None             # (OPS-17): no slot is ever reserved that far ahead, so this one is stale
             slot = now if last is None else max(now, last + interval)
             wait = slot - now
             if wait > self.policy.timeout:

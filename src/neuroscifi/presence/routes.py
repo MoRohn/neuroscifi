@@ -104,13 +104,40 @@ def console_expression(c, b):
     return expression.reading(c.db, c.path, b["task_id"])
 
 
-def _meaning_request(b):
+def heavy(text) -> bool:
+    """Words about danger or grief, or the fixed words said to someone in danger (dialogue/danger_help.py): the entity
+    stays a calm presence about them. It makes no thing of them, takes no figure from them, lights nothing, and no model
+    is asked to read, relate or draw them (Day 1, Reduce Motion package)."""
+    from ..dialogue import cues, danger_help
+    words = " ".join(str(text or "").split())
+    if not words:
+        return False
+    fixed = (*danger_help.TEXT.values(), *danger_help.AGAIN.values(), *danger_help.OTHER.values(), *danger_help.URGENT.values(), *danger_help.AMOUNT.values())
+    for t in fixed:      # the whole help text, or one of its clauses as the page measures it
+        t = " ".join(t.split())
+        if t[:80] in words or (len(words) >= 12 and words in t):
+            return True
+    return cues.danger(words) is not None or cues.read(words).situation == "heavy"
+
+
+CALM = {"status": "calm"}    # the answer about heavy words: nothing to read, relate or draw
+
+
+def _meaning_request(b, model=lambda db: True):
     """(what is wrong, the call to make) for a request about the words on the screen: {"texts": [...]}, what each clause is
-    about, {"text": "...", "ideas": [...]}, how the ideas of one exchange stand to each other, or {"text": "...", "idea": "..."},
-    one of them as a thing the entity can make."""
+    about (`model(db)` False: by words only, no model call), {"text": "...", "ideas": [...]}, how the ideas of one
+    exchange stand to each other, or {"text": "...", "idea": "..."}, one of them as a thing the entity can make."""
+    wrong, call = _meaning_call(b, model)
+    texts = b.get("texts") if set(b) == {"texts"} else [b.get("text")]
+    if not wrong and call and any(isinstance(t, str) and heavy(t) for t in texts):
+        return None, lambda db, path, who: dict(CALM)
+    return wrong, call
+
+
+def _meaning_call(b, model):
     from . import drawing, expression, meaning
     if set(b) == {"texts"}:
-        return meaning.wrong(b["texts"]), lambda db, path, who: meaning.readings(db, path, b["texts"])
+        return meaning.wrong(b["texts"]), lambda db, path, who: meaning.readings(db, path, b["texts"], model=model(db))
     if set(b) == {"text", "ideas"}:
         return expression.wrong_exchange(b["text"], b["ideas"]), lambda db, path, who: expression.relate(db, path, b["text"], b["ideas"], who=who)
     if set(b) == {"text", "idea"}:
@@ -128,11 +155,42 @@ def console_meaning(c, b):
     return call(c.db, c.path, "console")
 
 
+EXCHANGED_TURNS = 8     # the family's latest conversation turns and research tasks the words may come from
+EXCHANGED_SHARE = 0.8   # how many of the words must be words of them (the page adds a state word or an ellipsis)
+_WORD = re.compile(r"[^\W_]+")
+
+
+def exchanged(db, text, family, own) -> bool:
+    """Day 1 (SEC-05): whether the words a paired device asks to relate are words the bridge itself sent or received
+    for that family: its latest conversation turns (dialogue/store.py, as pocket/server.py talk_person names its
+    person) and its latest research tasks, question and result. Every idea is checked by the route's own rule (a word
+    of the text); here at least EXCHANGED_SHARE of the text's words, so a phone cannot have the owner's model read free
+    text of its own."""
+    import json
+
+    from ..dialogue import store as dstore
+    from ..pocket.server import talk_person
+    from ..webcortex import state as wstate
+    digest = wstate.family_digest(db, family)
+    seen = []
+    for t in dstore.turns(db, talk_person(digest, own), limit=EXCHANGED_TURNS):
+        seen += [t.get("said") or "", t.get("reply") or ""]
+    for (tid,) in db.execute("SELECT id FROM web_tasks WHERE family=? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                             (digest, EXCHANGED_TURNS)).fetchall():
+        task = wstate.task(db, tid)
+        seen += [task.get("objective") or "", json.dumps(task.get("result"), ensure_ascii=False)]
+    known = {w.casefold() for line in seen for w in _WORD.findall(line)}
+    words = [w.casefold() for w in _WORD.findall(text)]
+    return bool(words) and sum(w in known for w in words) >= EXCHANGED_SHARE * len(words)
+
+
 def pocket_meaning(server, token, data):
     """(status, body) for Pocket's POST /api/presence/meaning: console_meaning's answers for a paired device, about words
     it has already sent or been sent. It reads no record of anyone. PermissionError (unknown credential) -> 403."""
     family = server.store.family(token)
-    wrong, call = _meaning_request(data)
+    # Day 1 package 4 (review item 6): the clauses of the `texts` form reach the model only when each is words exchanged
+    own = server.store.is_own(family)
+    wrong, call = _meaning_request(data, lambda db: all(exchanged(db, t, family, own) for t in data["texts"]))
     if wrong:
         raise ValueError(wrong)
     from ..pocket.server import research_db
@@ -140,6 +198,8 @@ def pocket_meaning(server, token, data):
     if db is None:
         return 200, {"status": "unavailable", "reason": "not_shared"}
     try:
+        if set(data) == {"text", "ideas"} and not exchanged(db, data["text"], family, own):
+            return 200, {"status": "unavailable"}           # Day 1 (SEC-05): no model call for words not exchanged
         reply = call(db, server.instance_db, str(family))
         # why there is none (busy, asleep, not on this machine) would tell a phone what the owner's machine is doing
         return 200, reply if reply["status"] == "ok" else {"status": "unavailable"}

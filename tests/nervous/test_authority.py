@@ -694,6 +694,21 @@ def test_domain_grants_stored_normalised(db):
     (["tar", "-cf", "a.tar", "--to-command=sh", "f"], "files", False),
     (["tar", "-I", "sh", "-cf", "a.tar", "f"], "files", False),
     (["zip", "-TT", "sh", "a.zip", "f"], "files", False),
+    # Day 1 (ACT-03): an abbreviation of a refused long option, or a value glued to a refused short one
+    (["tar", "-cf", "t.tar", "--checkpoint=1", "--checkpoint-act=exec=id", "f"], "files", False),
+    (["tar", "-xf", "t.tar", "--to-com=cat"], "files", False),
+    (["tar", "-cf", "t.tar", "--use-comp=sh", "f"], "files", False),
+    (["tar", "-cf", "t.tar", "-Ish", "f"], "files", False),
+    (["tar", "-cvIsh", "-f", "t.tar", "f"], "files", False),
+    (["tar", "cIf", "sh", "t.tar", "f"], "files", False),                    # old-style letters
+    (["zip", "-TTsh", "a.zip", "f"], "files", False),
+    (["zip", "--unzip-c=sh", "a.zip", "f"], "files", False),
+    (["tar", "-cf", "t.tar", "--checkpoint=1", "f"], "files", True),          # an option of its own, not an abbreviation
+    (["tar", "-czf", "t.tar.gz", "sub"], "files", True),
+    # Day 1 (ACT-04): a path in a cluster of short options
+    (["sort", "-zo/etc/out", "f"], "text", False),
+    (["sort", "-zo../out", "f"], "text", False),
+    (["sort", "-zo", "out", "f"], "text", True),
     (["make"], "build", True),
     ([], "inspect", False),
     (["ls", 3], "inspect", False),
@@ -850,3 +865,12 @@ def test_the_secret_command_reads_standard_input_only(tmp_path, capsys, monkeypa
         assert "top-secret-value" not in "\n".join(raw.iterdump())
     with pytest.raises(SystemExit):                                         # a value on the command line: refused
         cli.main(["nervous", "secret", "set", "TOKEN", "top-secret-value", "--db", str(where)])
+
+
+def test_a_command_that_runs_another_program_is_never_classed_observe():
+    """Day 1 (ACT-02): `sort --compress-program=sh` (or an abbreviation) runs any program; classed as find -exec is."""
+    for words in (["sort", "-S", "1K", "--compress-program=sh", "big.txt"], ["sort", "--compress-prog", "sh", "b"],
+                  ["sort", "--compress=sh", "b"]):
+        assert authority._run_risk(words) == "irreversible"
+    assert authority._run_risk(["sort", "big.txt"]) == "observe"
+    assert authority._run_risk(["sort", "--check", "big.txt"]) == "observe"

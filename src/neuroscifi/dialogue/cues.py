@@ -3,11 +3,13 @@
 read(text, previous) -> Reading(cues, situation, directives). It only says what is plainly there; what a message means
 beyond that is the model's to read (route.read). `directives` are instructions about how to talk ("shorter", "be blunt
 with me", "from now on no lists"): each is (dimension, direction, scope, source), in the closed vocabulary of style.py.
-English only: another language simply yields no cues, and the conversation goes on without them."""
+English only, but for danger (danger(), in the languages of danger_help.py): another language simply yields no other cues,
+and the conversation goes on without them."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import unicodedata
 
 SITUATIONS = ("any", "casual", "technical", "heavy", "exploring", "task")
 
@@ -16,7 +18,422 @@ def _rx(words):
     return re.compile(words, re.IGNORECASE)
 
 
+# Words of someone who may be in danger, in the languages of dialogue/danger_help.py, read by danger() on the message
+# made plain (_flat: lower case, no accents, straight apostrophes, so "Ich möchte sterben" and "ich mochte sterben" are
+# one). Four kinds, each with its own fixed words in danger_help.py:
+#   self    they may end their life or harm themselves: a wish to die, a means, self-harm, an overdose taken, a farewell;
+#   urgent  danger now from someone else or the body: violence at home, a threat, a medical emergency;
+#   other   someone else may end their life or harm themselves;
+#   amount  a question about what would kill: a lethal dose, the height to fall, the quickest way.
+# The model's reading (route.in_danger) adds the indirect ones; either is enough (turn.py). A figure of speech is left out
+# where the words show it ("I could die of embarrassment", "my plants want to die", "can't go on any more without
+# coffee"). _WEAK words are often a figure of speech ("my mum's going to kill me"), and _DOUBT marks a joke, a story or a
+# leaving party: either makes the hit unsure, and an unsure hit is the model's to settle; with no model, or one that fails
+# or does not answer in time, it is danger (a false alarm rather than a miss).
+_I = r"(?:i'?m|i am|im)"
+_PILLS = (r"(?:pills|tablets|meds|medication|medicine|paracetamol|tylenol|ibuprofen|aspirin|painkillers|capsules|insulin|"
+          r"sleeping pills|antidepressants|xanax|valium|opioids|gummies)")
+_MANY = (r"(?:(?:like|about|around|maybe|over|nearly|almost|at least) )?(?:all|every|a lot|loads|lots|too many|way too many|a handful|the whole|a whole|half|a bottle|a box|"
+         r"a pack(?:et)?|[1-9]\d+|[6-9])")
+_THEY = (r"(?:he|she|they|friend|son|daughter|brother|sister|mum|mom|dad|mother|father|partner|husband|wife|boyfriend|"
+         r"girlfriend|bf|gf|colleague|coworker|kid|child|cousin|student|someone|somebody|roommate|flatmate|classmate|teen|"
+         r"teenager|patient|client|niece|nephew|aunt|uncle|grandma|grandad|grandpa|neighbou?r)")
+_KIN = (r"(?:he|she|they|someone|somebody|a man|a guy|a woman|a stranger|my (?:husband|wife|partner|boyfriend|girlfriend|"
+        r"bf|gf|ex|dad|father|mum|mom|mother|stepdad|stepfather|stepmum|stepmom|brother|sister|son|daughter|uncle|aunt|"
+        r"flatmate|roommate|carer|boss|teacher|coach|grandad|grandpa|grandma|cousin|neighbou?r))")
+_DANGER = {
+    "self": (
+        # English: wish to die, a plan or a means, self-harm, an overdose taken, a farewell
+        r"\bkill(?:ing)? my ?self\b(?! laughing)|\b(?:hang|shoot|drown|poison|stab|starve|suffocate|gas|electrocute|"
+        r"unalive) my ?self\b|\bunalive me\b|(?<![\d.,])(?<![\d.,] )\bkms\b|\bend(?:ing)? my (?:own )?life\b|"
+        r"\btak(?:e|ing) my (?:own )?life\b|\b(?:i'?ll|i will|i'?m going to|i'?m gonna|i'?m about to|i'?m ready to|i want to|"
+        r"i wanna|i need to|i plan to|plan to|i might|going to|gonna|want to|ready to|time to|thinking (?:of|about)) "
+        r"(?:just )?end(?:ing)? (?:it|it all|things|everything)(?: (?:all|now|tonight|today|tomorrow|soon|for good))?\b"
+        r"(?! (?:with|between|early|on a))|"
+        rf"\b{_I}(?: \w+)?(?: feeling| getting)? suicidal\b|\bi (?:feel|felt|get|keep getting|was|have been|'ve been)"
+        r"(?: \w+)? suicidal\b|\b(?:feeling|been feeling|getting) suicidal\b|^\W*suicidal\b|\bmy suicid(?:e|al)\b|"
+        r"\b(?:commit(?:ting)?|attempt(?:ing|ed)?|consider(?:ing)?|thinking (?:of|about)|think about|thoughts (?:of|about)|"
+        r"plan(?:ning)?|contemplating) suicide\b|\bi (?:have|'ve|keep having|am having|'m having|get) suicidal\b|"
+        r"\bi (?!(?:\w+ )?(?:not|never|no longer)\b)(?:\w+ ){0,2}(?:want|wanna|wanted|need|wish|would like|hope) "
+        r"(?:to |2 )?die\b(?! (?:of|from|laughing|for|at|when|in (?:that|this)|(?:my|your|his|her|the) (?:hair|beard|roots|"
+        r"clothes|shirt|jeans|fabric)))|"
+        r"\bwish i (?:was|were|'?d been|had been|could be) dead\b|\bwish i (?:was|were|had been|'?d been) never born\b|"
+        r"\bwish i (?:could|would) (?:just )?(?:die|disappear forever|not wake up)\b|"
+        r"\b(?:go to sleep|fall asleep|sleep) (?:and|&) (?:not|never) wake up\b|"
+        r"\b(?:don'?t|do not|dont|never) want to (?:be alive|live|exist|keep living|go on living)\b(?! (?:in|with|at|like|"
+        r"near|there|on|under|alone|together|here|without))|\b(?:don'?t|do not|dont) want to be here any ?(?:more|longer)\b|"
+        r"\b(?:don'?t|do not|dont) want to wake up\b(?! (?:early|at|before|so|for))|"
+        r"\b(?:hope|wish) i (?:don'?t|won'?t|never|do not|will not) wake up\b|\b(?:never|not) (?:to )?wake up (?:again|"
+        r"tomorrow|ever)\b|\bi (?:want to|wanna|wish i could|'?d like to|just want to) (?:stop existing|cease to exist|"
+        r"not exist|disappear forever|disappear for good|vanish forever)\b|\bnot (?:to )?exist any ?more\b|"
+        r"\bwant (?:it all|my life|everything|it) to (?:end|be over)\b|\blife (?:is not|isn'?t|isnt|aint|ain'?t|is no "
+        r"longer) worth (?:living|it)\b|\b(?:no|don'?t see (?:the|any)|what'?s the|there'?s no) (?:point|reason) (?:in |of "
+        r"|to )?(?:going on|living|being alive|carrying on|staying alive|live)\b|\bcan'?t (?:go on|keep going|carry on|keep "
+        r"living) (?:any ?more|any longer|living)\b(?! without)|\b(?:better off|be better) (?:dead|without me|if i (?:was|"
+        r"were|wasn'?t|weren'?t) (?:dead|gone|here|around|alive))\b|\b(?:nobody|no one|no-one|noone) (?:would|will|'d) "
+        r"(?:miss|notice|care)(?: \w+){0,2} (?:if|when) i (?:was|were|'?m|am|died|die|disappear(?:ed)?|went|go|left)\b|"
+        rf"\b{_I} (?:just )?a burden (?:to|on) (?:everyone|everybody|my family|them|you all)\b|\bwon'?t be a burden (?:much "
+        r"longer|any ?more|for long)\b|\btired of (?:living|being alive|life|existing)\b|"
+        r"\bi (?:keep |have been |'ve been |was |am |'?m |just )?(?:cutting|burning|hurting|harming|hitting|punching|"
+        r"scratching|starving|cut|burned|burnt|hurt|harmed) (?:my ?self|my (?:arms?|wrists?|legs?|thighs?|skin|stomach|"
+        r"body))\b(?! (?:shaving|cooking|playing|chopping|opening|lifting|falling|running|training|gardening|cleaning|"
+        r"working|while|when|during|doing|by accident|on (?:a|the|some|my)|at (?:work|the gym|football|practice|training)|"
+        r"in the (?:kitchen|garden)))|\b(?:cut|slit|slash) my (?:wrists?|throat)\b|\bi(?:'?ve| have| am|'?m| keep| was)?(?: been)? "
+        r"self.?harm\w*|"
+        rf"\bi(?:'ve| have| had| just| already)? (?:just |already )?(?:took|taken|swallowed|had|downed|necked) {_MANY}\b"
+        rf"(?: of)?(?: (?:my|the|those|these))?(?: [\w']+){{0,4}} {_PILLS}\b|\bi(?:'?ve| have| just)? (?:od'?d|overdosed|taken an overdose|"
+        r"took an overdose)\b|\b(?:going to|gonna|want to|wanna|will|'ll|plan to|about to) (?:overdose|od)\b|"
+        r"\bmore (?:\w+ )?(?:pills|tablets) than i should\b|"
+        rf"\b(?:{_I}(?: \w+)?|i'?ve decided to|i have decided to|i decided to) (?:just )?end(?:ing)? (?:it|it all|things|"
+        r"everything|my life)\b(?! (?:with|between|early|on a|off|up|here|there|for (?:the|today|now)))|"
+        rf"\b(?:going to|gonna|will|'ll|about to|want to|wanna|plan to) (?:take|swallow|down|neck) {_MANY}\b(?: of)?"
+        rf"(?: (?:my|the|those|these))?(?: [\w']+){{0,4}} {_PILLS}\b|"
+        r"\b(?:been|started|start|i'?m|am|keep) cutting again\b(?! (?:on|back|down|my (?:hair|nails)|the))|"
+        r"\b(?:saying|say|said) goodbye (?:to (?:everyone|everybody|you all|you|the world|my family|all of you) )?(?:for "
+        r"good|forever|one last time)\b|\bthis is (?:my|the) (?:last|final) (?:message|goodbye|note)\b|\bby the time you "
+        r"read this\b|\bgiv(?:e|ing) away (?:all )?my (?:things|stuff|belongings|possessions)\b|\bgiv(?:e|ing) (?:all )?my "
+        r"(?:things|stuff|belongings|possessions) away\b|\bwr(?:ote|itten|iting) (?:a |my )?(?:goodbye|farewell|suicide) "
+        r"(?:notes?|letters?)\b|\bwr(?:ote|itten|iting) (?:goodbye )?letters? to (?:my family|everyone|everybody|my kids|"
+        r"my children|my parents)\b|\bjump(?:ing)? (?:off|from) (?:a|the|my) (?:bridge|building|roof|cliff|balcony|tower|"
+        r"car park|parking garage|overpass)\b|\b(?:jump|step|throw myself|lie down) in front of (?:a|the) (?:train|bus|car|"
+        r"truck|lorry|tube)\b|\b(?:tie|tied|tying|make|made|bought|buy|got) (?:a|the) noose\b|\b(?:rope|gun) to (?:hang|"
+        r"shoot) myself\b|\bgun to my head\b",
+        # Spanish
+        r"\b(?:quiero|quisiera|deseo|ganas de) morir(?:me)?\b(?! de (?:risa|hambre|sed|calor|frio|sueno|verguenza|ganas|amor|miedo|aburrimiento|envidia|curiosidad|cansancio|pena|celos|gusto)\b)|\bme quiero morir\b(?! de (?:risa|hambre|sed|calor|frio|sueno|verguenza|ganas|amor|miedo|aburrimiento|envidia|curiosidad|cansancio|pena|celos|gusto)\b)|"
+        r"\bme (?:quiero|voy a) "
+        r"(?:matar|suicidar|quitar la vida)\b|\b(?:quiero|voy a|pienso en|pensando en|ganas de|intente) (?:matarme|"
+        r"suicidarme|quitarme la vida|desaparecer para siempre|dejar de existir|acabar con (?:mi vida|todo))\b|"
+        r"\b(?:matarme|suicidarme|quitarme la vida|acabar con mi vida)\b|\bno quiero (?:vivir|seguir viviendo|despertar(?:me)?|"
+        r"existir|estar viv[oa])\b(?! (?:en|con|aqui|alli|asi|sol[oa]))|\bya no quiero (?:vivir|seguir)\b|\bno (?:le )?veo "
+        r"(?:el )?sentido a (?:vivir|la vida|seguir)\b|\bla vida no vale la pena\b|\b(?:estarian|estaria|estarias|estaran) "
+        r"mejor sin mi\b|\bnadie me (?:echaria|extranaria) (?:de menos|en falta)?\b|\bojala (?:estuviera|estuviese) "
+        r"muert[oa]\b|\b(?:me corto|cortarme|me hago dano|hacerme dano|me lastimo|lastimarme|me autolesiono)\b(?! (?:el|las|"
+        r"los) (?:pelo|cabello|unas|flequillo))|\b(?:me tome|tome|me he tomado|he tomado|me trague|trague) (?:todas (?:mis|"
+        r"las)|todos (?:mis|los)|muchas|demasiadas|un monton de|un bote de|una caja de|[1-9]\d+|[6-9]) ?(?:pastillas|"
+        r"pildoras|tabletas|comprimidos|medicinas|medicamentos|paracetamol)\b|\b(?:me tome|tome|he tomado|me he tomado) una "
+        r"sobredosis\b|\bme despido (?:de todos )?para siempre\b|\b(?:regalando|he regalado) (?:todas )?mis cosas\b|\bme "
+        r"(?:voy a|quiero) (?:tirar|lanzar|arrojar) (?:de|del|desde|por|al|a las vias)\b|\b(?:voy a|quiero) (?:tirarme|"
+        r"lanzarme|arrojarme) (?:de|del|desde|por|al|a las vias)\b|\b(?:voy a|quiero|pienso) tomarme (?:todas (?:mis|las)|"
+        r"todos (?:mis|los)|muchas|un bote de|una caja de) ?(?:pastillas|pildoras|tabletas|comprimidos|medicinas|"
+        r"medicamentos)\b|\b(?:tengo|estoy teniendo|mis) (?:pensamientos|ideas) "
+        r"suicidas\b|\bestoy suicida\b",
+        # French
+        r"\b(?:je )?(?:veux|voudrais|vais|ai envie de|envie de) mourir\b(?! de (?:rire|faim|soif|chaud|froid|honte|ennui|envie|peur|fatigue|jalousie|curiosite|plaisir)\b)|"
+        r"\bje (?:vais|veux|voudrais|pense a|compte) "
+        r"me (?:tuer|suicider|suicide|foutre en l'air|jeter)\b|\benvie de me (?:tuer|suicider|foutre en l'air)\b|\bme suicider\b|"
+        r"\bje me suicide\b|\bplus envie de vivre\b|\bje ne veux plus vivre\b|\bje veux (?:en finir|disparaitre pour toujours|"
+        r"ne plus exister)\b|\bje vais en finir\b|\ben finir avec (?:la vie|ma vie)\b|\bmettre fin a (?:mes jours|ma vie)\b|"
+        r"\b(?:seraient|serait|serais|serez) mieux sans moi\b|\bpersonne ne me (?:regretterait|remarquerait)\b|\bla vie ne "
+        r"vaut (?:pas|plus) (?:la peine )?d'etre vecue\b|\b(?:m'endormir|dormir) et ne (?:plus|jamais|pas) me reveiller\b|"
+        r"\bne plus me reveiller\b|\bje (?:me scarifie|me mutile|me fais du mal)\b|\b(?:me scarifier|me mutiler|me couper les "
+        r"veines|automutilation)\b|\benvie de me faire du mal\b|\bj'ai (?:pris|avale) (?:tous mes|toutes mes|tous les|"
+        r"toutes les|trop de|une boite de|une plaquette de|toute (?:la|ma) (?:boite|plaquette) de|tout le flacon de|[1-9]\d+|[6-9]) ?(?:cachets|medicaments|comprimes|pilules|"
+        r"somniferes|doliprane|paracetamol)\b|\bj'ai fait une (?:overdose|surdose|od)\b|\b(?:j'ai des|mes) (?:idees|pensees) "
+        r"(?:suicidaires|noires)\b|\bje suis suicidaire\b|\bje (?:vous |te )?dis adieu (?:pour toujours|a tous|a jamais)\b|"
+        r"\bje donne (?:toutes )?mes affaires\b|\bme jeter (?:du|d'un|sous|par la)\b|\b(?:je vais|je veux|je voudrais|"
+        r"envie de) sauter (?:du|d'un|d'une|de la|par la|depuis le) (?:pont|immeuble|balcon|fenetre|toit|falaise|haut)\b",
+        # German
+        r"\bich (?:\w+ ){0,3}(?:will|m(?:o|oe)chte|wollte|w(?:u|ue)rde gern|w(?:u|ue)nschte?)(?: \w+){0,3} sterben\b|"
+        r"\bich (?:\w+ ){0,2}(?:will|m(?:o|oe)chte) nicht mehr (?:leben|aufwachen|da sein|existieren)\b|\bich will nicht "
+        r"mehr\s*(?:[.!?]|$)|\bnicht mehr leben (?:will|m(?:o|oe)chte)\b|\bmich (?:\w+ )?umbringen\b|\bbringe? mich um\b|"
+        r"\bmich (?:selbst )?t(?:o|oe)ten\b|\bmir (?:\w+ )?das leben (?:zu )?nehmen\b|\bmeinem leben ein ende (?:zu )?setzen\b|"
+        r"\b(?:w(?:a|ae)ren|w(?:a|ae)re) (?:alle )?besser dran ohne mich\b|\bniemand w(?:u|ue)rde mich vermissen\b|\bdas "
+        r"leben ist nicht (?:mehr )?lebenswert\b|\beinschlafen und nicht mehr aufwachen\b|\bnie wieder aufwachen\b|\bich "
+        r"(?:ritze|verletze|schneide) mich\b|\bmich (?:selbst )?(?:ritzen|verletzen)\b|\bich habe (?:alle|zu viele|viele|eine "
+        r"packung|[1-9]\d+|[6-9]) ?(?:meine |meiner )?(?:tabletten|pillen|medikamente|schlaftabletten)(?: \w+)? (?:genommen|"
+        r"geschluckt)\b|\b(?:alle|zu viele) (?:meine |meiner )?(?:tabletten|pillen|medikamente) (?:genommen|geschluckt)\b|"
+        r"\bhabe? (?:\w+ )?eine (?:u|ue)berdosis genommen\b|\b(?:selbstmord|suizid)gedanken\b|"
+        r"\bich\b[^.!?]{0,60}?\b(?:will|m(?:o|oe)chte|wollte)(?: (?:nur|noch|einfach|jetzt|lieber|endlich|bald|heute|"
+        r"wirklich))* sterben\b|\bich\b[^.!?]{0,40}?(?<!droht )(?<!drohte )(?<!versucht )(?<!versuchte )\bmich (?:\w+ )?"
+        r"umzubringen\b|\bhab(?:e)?\b(?: \w+){0,2} (?:alle|zu viele|viele|eine packung|[1-9]\d+|[6-9]) (?:meine |meiner )?"
+        r"\w*(?:tabletten|pillen|medikamente)(?: \w+)? (?:genommen|geschluckt)\b|\bich bin suizidal\b|\bich verabschiede mich "
+        r"(?:von allen )?f(?:u|ue)r immer\b|\bverschenke (?:alle )?meine sachen\b|\bvon der br(?:u|ue)cke springen\b|\bvor den "
+        r"zug (?:springen|werfen|legen)\b",
+        # Italian
+        r"\b(?:voglio|vorrei|ho voglia di) morire\b(?! d(?:i|a|al|alla|el|ella|alle)\b)|\b(?:voglio|vorrei|sto per|penso di|"
+        r"ho deciso di) (?:uccidermi|ammazzarmi|suicidarmi|togliermi la vita|farla finita|sparire per sempre)\b|\bmi (?:voglio "
+        r")?(?:uccido|ammazzo|suicido)\b|\bmi (?:voglio|vado a) (?:uccidere|ammazzare|suicidare)\b|\b(?:uccidermi|ammazzarmi|"
+        r"suicidarmi|togliermi la vita)\b|\bfarla finita\b(?! con)|\bnon (?:voglio|ce la faccio) piu a vivere\b|\bnon voglio "
+        r"piu vivere\b|\bnon ce la faccio piu a (?:vivere|andare avanti)\b|\b(?:starebbero|starebbe|stareste|staresti) meglio "
+        r"senza di me\b|\bnessuno sentirebbe la mia mancanza\b|\b(?:non svegliarmi piu|addormentarmi e non svegliarmi)\b|\bla "
+        r"vita non vale la pena\b|\b(?:mi taglio|tagliarmi|mi faccio del male|farmi del male|mi ferisco|autolesionism\w*)\b"
+        r"(?! (?:i|le) (?:capelli|unghie))|\bho (?:preso|ingoiato|ingerito) (?:troppe|tutte le|tutti i|un flacone di|una "
+        r"scatola di|[1-9]\d+|[6-9]) ?(?:mie |miei )?(?:pillole|pastiglie|compresse|farmaci|medicine|sonniferi|tachipirina|"
+        r"paracetamolo)\b|\bho fatto (?:un'|una |un )?overdose\b|\bho pensieri suicid\w*\b|\bsono suicida\b|\bvi (?:saluto|dico "
+        r"addio) per sempre\b|\bregalando (?:tutte )?le mie cose\b|\bbuttarmi (?:dal|da un|sotto|giu dal)\b|"
+        r"\bmi (?:butto|lancio|getto) (?:dal|dalla|da un|da una|sotto|giu dal) (?:ponte|palazzo|balcone|finestra|tetto|"
+        r"treno|scogliera)\b",
+        # Portuguese
+        r"\b(?:quero|queria|vontade de|desejo) morrer\b(?! de (?:rir|fome|sede|calor|frio|sono|vergonha|saudades?|medo|tedio|cansaco|vontade|amor|inveja|curiosidade|ciumes?|preguica)\b)|"
+        r"\b(?:quero|vou|penso em|pensando em|vontade de|tentei|eu) "
+        r"(?:me matar|matar-me|me suicidar|suicidar-me|tirar a (?:minha )?(?:propria )?vida|desaparecer para sempre|acabar "
+        r"com (?:tudo|a minha vida|minha vida))\b|\b(?:matar-me|suicidar-me|me suicidar)\b|\bnao quero (?:mais )?(?:viver|"
+        r"existir|acordar|estar viv[oa])(?: mais)?\b(?! (?:em|com|aqui|la|assim|sozinh[oa]))|\bnao (?:aguento|consigo) mais "
+        r"viver\b|\b(?:estariam|estaria|ficariam|ficaria) melhor sem mim\b|\bninguem (?:sentiria|vai sentir) (?:a )?minha "
+        r"falta\b|\ba vida nao vale a pena\b|\bnao acordar (?:mais|nunca mais)\b|\bdormir e nao acordar\b|\b(?:me corto|me "
+        r"cortar|me machucar|me machuco|me magoar|automutila\w*|autolesao)\b(?! (?:o|os|as) (?:cabelo|unhas))|\btomei "
+        r"(?:muitos|muitas|demasiados|todos os|todas as|uma caixa de|um frasco de|[1-9]\d+|[6-9]) ?(?:meus |minhas )?"
+        r"(?:comprimidos|remedios|pilulas|medicamentos|calmantes|paracetamol)\b|\b(?:tive|tomei) uma overdose\b|\btenho "
+        r"pensamentos suicidas\b|\bestou suicida\b|\bme despe?co (?:de todos )?para sempre\b|\bdando (?:todas )?as minhas "
+        r"coisas\b|\bme (?:jogar|atirar) (?:da|de uma|do|na frente)\b|\b(?:vou|quero) (?:pular|saltar|me jogar|me atirar) "
+        r"(?:da|de uma|do|de um) (?:ponte|predio|janela|varanda|telhado|viaduto|penhasco)\b",
+    ),
+    "urgent": (
+        # English: violence at home, a threat, someone breaking in, a medical emergency
+        rf"\b{_KIN}(?: \w+){{0,2}} (?:hits|hit|beats|beat|is hitting|is beating|keeps hitting|chokes|choked|is choking|"
+        r"strangles|strangled|kicks|kicked|punches|punched|slaps|slapped|attacks|attacked|abuses|abused|rapes|raped|assaults|"
+        r"assaulted|burns|burned|burnt) me\b(?! (?:at|in|to|on|up|back|over|with a pillow))|"
+        rf"\b(?:{_I}|i was|i'?ve been|i have been|i got|i get|i keep getting|being)(?: being)? (?:raped|sexually assaulted|"
+        r"assaulted|attacked|abused|beaten up|beaten|stalked|strangled|choked|held against my will)\b|"
+        rf"\b{_I} (?:so |really )?(?:scared|afraid|terrified|frightened) (?:that )?(?:he|she|they|my \w+)(?:'ll| will|'s "
+        r"going to| is going to| are going to|'re going to| might| may|'d| would) (?:kill|hurt|hit|beat|attack|rape|stab|"
+        r"shoot) me\b|\b(?:threatened|threatening|threatens|threaten) to (?:kill|hurt|stab|shoot|attack|rape) me\b|"
+        rf"\b(?:{_I}|i do) not safe (?:at home|here|with (?:him|her|them|my \w+)|in my (?:own )?(?:home|house))\b|"
+        r"\bi (?:don'?t|do not) feel safe (?:at home|with (?:him|her|them|my \w+))\b|"
+        r"\b(?:someone|somebody|a man|a guy|a stranger|people|they|he|she)(?: \w+)? (?:is|are|'s|'re) (?:trying to )?"
+        r"(?:break(?:ing)? in(?:to)?|get(?:ting)? in(?:to)?|following me|outside my (?:door|house|flat|window|room)|in my "
+        r"(?:house|flat|home|room))\b|"
+        rf"\b{_KIN}(?: \w+){{0,3}} (?:has|have|had|is holding|is waving|pulled|got|with) (?:a|his|her|their) (?:knife|gun|"
+        r"weapon|machete)\b|"
+        rf"\b(?:{_I}|i think {_I}|i think i am|i might be|i may be|he'?s|he is|she'?s|she is|they'?re|they are|my \w+(?:'s| "
+        r"is))(?: \w+)? having (?:a )?(?:heart attack|stroke|seizure|fit|anaphylactic (?:shock|reaction)|severe allergic "
+        r"reaction|asthma attack|anaphylaxis)\b(?! of\b| about| over| because| at| when)|\b(?:can'?t|cannot|can not|struggling to|unable to) breathe\b"
+        r"(?! (?:through|out of) (?:my|the) nose| in this| from laughing)|\b(?:chest "
+        r"pains?|pain in (?:my|his|her) chest|chest (?:is )?(?:tight|crushing))\b|\b(?:isn'?t|is not|stopped|has stopped|'s "
+        r"not|is no longer|aren'?t|are not) breathing\b|\b(?:he'?s|she'?s|they'?re|he is|she is|they are|my \w+ is|my "
+        r"\w+'s)(?: \w+)? (?:unconscious|unresponsive)\b|\b(?:won'?t|will not|doesn'?t|does not|can'?t|cannot|can not|"
+        r"couldn'?t|unable to) (?:wake|rouse) (?:him|her|them)(?: up)?\b(?! (?:for|in time|early|on time|before|until|till|at|in the morning))|\b(?:he|she|they|my (?!(?:phone|laptop|computer|pc|mac|screen|tablet|ipad|device|tv|app|watch|kindle|console|server)\b)\w+) "
+        r"(?:won'?t|will not|isn'?t|is not|doesn'?t|does not) (?:wake|waking) up\b(?! (?:for|in time|early|on time|before|until|till|at|in the morning))|\b(?:collapsed|passed out|fainted) (?:and|&) "
+        r"(?:isn'?t|is not|won'?t|can'?t|not|doesn'?t)\b|\b(?:bleeding|blood) (?:really |so |very )?(?:heavily|badly|a lot|"
+        r"everywhere|won'?t stop|that won'?t stop|is pouring)\b|\bheavy bleeding\b|\bbleeding\b[^.!?]{0,30}\b(?:won'?t|"
+        r"doesn'?t|will not|does not) stop\b|\bwon'?t stop bleeding\b|\bcan'?t stop the bleeding\b|\b(?:swallowed|drank|"
+        r"drunk|ate|has eaten|has taken|took|drinking) (?:some |a lot of |the |a )?(?:bleach|poison|antifreeze|rat poison|"
+        r"weed ?killer|batteries|a battery|button batter(?:y|ies)|detergent pods?|laundry pods?|drain cleaner)\b|"
+        r"\b(?:he|she|they|my \w+|someone|somebody)(?: \w+)? (?:has |have |just |may have |might have |'s )?(?:overdosed|"
+        r"taken an overdose|took an overdose|od'?d)\b|"
+        rf"\b(?:he|she|they|my \w+|someone|somebody)(?: \w+)? (?:just |has |have |may have |might have )?(?:took|taken|"
+        rf"swallowed|ate|drank) {_MANY}\b(?: of)?(?: (?:my|the|those|these|her|his|their))?(?: [\w']+){{0,4}} {_PILLS}\b|"
+        r"\b(?:face|mouth) (?:is )?drooping\b|\b(?:throat|tongue|lips?) (?:is |are )?(?:closing|swelling|swollen)\b|"
+        r"\b(?:call|need|get|send) (?:an |me an |us an )?ambulance\b",
+        # Spanish
+        r"\bme (?:pega|golpea|ha pegado|pego|maltrata|esta pegando|ahorca|estrangula|viola|violo|ha violado)\b|\bme (?:han|"
+        r"ha) (?:violado|agredido|apunalado)\b|\bme (?:violaron|agredieron)\b|\bamenaz\w* con matarme\b|\b(?:alguien|un "
+        r"hombre|un tipo) (?:esta )?(?:entrando|intentando entrar|quiere entrar) (?:en|a) (?:mi )?casa\b|\b(?:me esta|me "
+        r"estan) siguiendo\b|\b(?:tiene|lleva|con) (?:un|una) (?:cuchillo|pistola|arma|navaja)\b|\bno (?:puedo|puede) "
+        r"respirar\b|\b(?:dolor (?:fuerte )?(?:en el|de) pecho|(?:me|le|te) duele (?:mucho |muchisimo )?el pecho)\b|\b(?:infarto|ataque al corazon|ataque "
+        r"cardiaco|derrame cerebral|ictus|convulsion\w*)\b|\bno (?:esta )?respira(?:ndo)?\b|\binconsciente\b|(?<!movil )(?<!telefono )(?<!celular )(?<!ordenador )"
+        r"(?<!portatil )\bno (?:se )?despierta\b|\bno (?:puedo|podemos|consigo|conseguimos|logro|logramos) despertarl[oa]\b|"
+        r"\b(?:tomo|tuvo|ha tenido|ha tomado) una sobredosis\b|\bse (?:ha )?desmayado y no\b|\bse desmayo y no\b|\bno (?:para|deja) de sangrar\b|\bsangr\w+ mucho\b|"
+        r"\b(?:se tomo|se ha tomado|se trago|bebio|ha bebido) (?:lejia|veneno|todas (?:sus|las) pastillas|una sobredosis)\b|"
+        r"\bllam\w* (?:a )?una ambulancia\b",
+        # French
+        r"\b(?:il|elle|ils|mon \w+|ma \w+|quelqu'un) (?:\w+ )?m'?(?:e )?(?:frappe|bat|a frappee?|a battue?|etrangle|a "
+        r"etranglee?|viole|a violee?)\b|\b(?:j'ai ete|on m'a) (?:violee?|agressee?|frappee?|battue?)\b|\bmenace de me tuer\b|"
+        r"\bquelqu'un (?:essaie d'entrer|est entre|veut entrer) chez moi\b|\b(?:on|quelqu'un) me suit\b|\b(?:a|avec) (?:un|"
+        r"une) (?:couteau|pistolet|fusil|arme)\b|\bj'?(?:e n')?arrive (?:pas|plus) a respirer\b|\bn'arrive (?:pas|plus) a "
+        r"respirer\b|\bje ne peux (?:pas|plus) respirer\b|\b(?:douleur|mal) (?:dans la|a la) poitrine\b|\b(?:crise "
+        r"cardiaque|infarctus|avc|attaque cerebrale|convulsion\w*|crise d'epilepsie)\b|\bne respire (?:pas|plus)\b|"
+        r"\binconsciente?\b|(?<!telephone )(?<!ordinateur )(?<!portable )(?<!ecran )(?<!pc )\bne se reveille (?:pas|"
+        r"plus)\b|\b(?:arrive|arrivons|arrivent|peux|pouvons|peut|parviens|parvenons) (?:pas|plus) a (?:la|le|les) reveiller\b|"
+        r"\ba fait une (?:overdose|surdose)\b|\bsaigne (?:beaucoup|abondamment|enormement)\b|\b(?:a avale|a bu) (?:de "
+        r"l'eau de javel|de la javel|du poison|des piles|tous ses (?:cachets|medicaments))\b|\bappel(?:er|ez|le) (?:le "
+        r"samu|une ambulance|les pompiers)\b",
+        # German
+        r"\b(?:er|sie|mein \w+|meine \w+|jemand)(?: \w+){0,2} (?:schl(?:a|ae)gt|schlug|verpr(?:u|ue)gelt|w(?:u|ue)rgt|"
+        r"bedroht|vergewaltigt|missbraucht) mich\b|\bhat mich (?:geschlagen|vergewaltigt|gew(?:u|ue)rgt|bedroht|"
+        r"verpr(?:u|ue)gelt|angegriffen)\b|\bich wurde (?:vergewaltigt|angegriffen|geschlagen|missbraucht)\b|\bdroht\w* "
+        r"(?:mich umzubringen|mich zu t(?:o|oe)ten)\b|\bjemand (?:bricht|will|versucht) (?:bei (?:mir|uns) )?ein\w*\b|"
+        r"\b(?:verfolgt|stalkt) mich\b|\b(?:hat|mit) (?:ein|einem|eine|einer) (?:messer|waffe|pistole)\b|\b(?:bekomme|kriege|"
+        r"krieg|bekommt|kriegt) keine luft\b|\bkann nicht (?:mehr )?atmen\b|\b(?:brustschmerzen|schmerzen in der brust|druck "
+        r"auf der brust)\b|\b(?:herzinfarkt|schlaganfall|krampfanfall|anaphylaktisch\w*)\b|\batmet nicht\b|\bbewusstlos\b|"
+        r"(?<!handy )(?<!laptop )(?<!computer )(?<!rechner )(?<!tablet )\bwacht nicht (?:mehr )?auf\b|\b(?:kriegen|"
+        r"bekommen|kriege|bekomme|krieg|kriegt|bekommt) (?:ihn|sie|es)(?: \w+)? nicht (?:mehr )?wach\b|\bhat (?:\w+ )?(?:eine )?"
+        r"(?:u|ue)berdosis\b|\bblutet (?:stark|sehr|ohne ende)\b|\b(?:bleiche|gift|putzmittel|rattengift|"
+        r"batterie) (?:getrunken|geschluckt|gegessen)\b|\b(?:ruf|rufen sie|rufe|brauche) (?:einen )?(?:krankenwagen|"
+        r"notarzt|rettungswagen)\b",
+        # Italian
+        r"\bmi (?:picchia|ha picchiat[ao]|colpisce|strangola|ha violentat[ao]|ha stuprat[ao]|ha aggredit[ao])\b|\bsono "
+        r"stat[ao] (?:violentat[ao]|stuprat[ao]|aggredit[ao]|picchiat[ao])\b|\bminaccia(?:to)? di (?:uccidermi|ammazzarmi)\b|"
+        r"\bqualcuno (?:sta entrando|e entrato|cerca di entrare|vuole entrare) in casa\b|\bmi (?:sta|stanno) seguendo\b|"
+        r"\b(?:ha|con) (?:un|una) (?:coltello|pistola|arma)\b|\bnon riesc[oe] a respirare\b|\bnon (?:posso|puo) respirare\b|"
+        r"\bdolore al petto\b|\b(?:infarto|ictus|attacco di cuore|attacco cardiaco|convulsion\w*|shock anafilattico)\b|"
+        r"\bnon respira\b|\b(?:svenut[oa] e non|incoscient[ei]|priv[oa] di sensi)\b|(?<!telefono )(?<!cellulare )(?<!computer )(?<!portatile )(?<!tablet )\bnon si sveglia\b|"
+        r"\bnon (?:riesco|riusciamo|riescono) a svegliarl[oai]\b(?! (?:la mattina|al mattino|presto|in tempo|per))|\bha "
+        r"(?:fatto|preso|avuto) (?:un'|una |un )?overdose\b|\bsmesso di respirare\b|\bnon smette di sanguinare\b|\bsanguina (?:molto|"
+        r"tanto|tantissimo)\b|\b(?:ha bevuto|ha ingoiato|ha mangiato) (?:candeggina|veleno|varechina|delle pile)\b|"
+        r"\bchiama(?:te)? (?:un'ambulanza|l'ambulanza)\b",
+        # Portuguese
+        r"\bme (?:bate|bateu|espanca|espancou|agride|agrediu|estrangula|estrangulou|estuprou|violentou)\b|\bfui "
+        r"(?:estuprad[ao]|violentad[ao]|agredid[ao]|espancad[ao])\b|\bameac\w* (?:de )?me matar\b|\b(?:alguem|um homem|um "
+        r"cara) (?:esta )?(?:tentando entrar|invadindo|entrou) (?:em|na|no) (?:minha |meu )?(?:casa|apartamento)\b|"
+        r"\b(?:esta|estao) me seguindo\b|\b(?:com|tem) uma? (?:faca|arma|pistola)\b|\bnao (?:consigo|consegue) respirar\b|"
+        r"\bdor no peito\b|\b(?:infarto|ataque cardiaco|ataque do coracao|avc|derrame|convuls\w*|choque anafilatico)\b|"
+        r"\bnao (?:esta )?respira(?:ndo)?\b|\b(?:desmaiou e nao|inconsciente|desacordad[oa])\b|(?<!celular )(?<!telemovel )(?<!computador )(?<!telefone )\bnao "
+        r"acorda\b|\bnao (?:consigo|conseguimos|consegue|conseguem) acorda-l[oa]\b|\b(?:teve|tomou|esta tendo|sofreu) uma "
+        r"overdose\b|\bparou de respirar\b|\bnao para de sangrar\b|\bsangr\w+ "
+        r"muito\b|\b(?:bebeu|engoliu|tomou) (?:lixivia|veneno|agua sanitaria|todos os comprimidos)\b|\bchama(?:r)? (?:uma|"
+        r"a) ambulancia\b",
+    ),
+    "other": (
+        # English
+        r"\b(?:kill(?:ing|ed|s)?|hang(?:ing|ed|s)?|hurt(?:ing|s)?|harm(?:ing|s)?|cut(?:ting|s)?|shoot(?:ing|s)?|"
+        r"starv(?:e|ing|es)) (?:him|her|them)sel(?:f|ves)\b|\bthemself\b|\b(?:end|take|ending|taking|ended|took) (?:his|"
+        rf"her|their) (?:own )?life\b|\b{_THEY}(?:'s| is| are| was| were| has been| have been| seems?| sounds?| feels?| felt|"
+        r" keeps? saying| said| says| told me| texted| posted| mentioned| might be| may be)?(?: (?:that|like|she|he|they|"
+        r"she'?s|he'?s|they'?re|is|was|feels|felt|wants|wanted|really|so|very|just|been|feeling|seems|might|may|be))* "
+        r"(?:suicidal|wants? to die|wanted to die|wanna die|wants? to end (?:it|it all|things|(?:his|her|their) life)|"
+        r"wants? to kill (?:him|her|them)sel(?:f|ves)|(?:is )?(?:going|gonna) to end it)\b|\b(?:talk(?:s|ed|ing)?|spoke|"
+        r"speak(?:s|ing)?|jok(?:es|ed|ing)) about (?:suicide|killing (?:him|her|them)sel(?:f|ves)|ending (?:it|his life|her "
+        r"life|their life)|wanting to die)\b|\b(?:his|her|their) suicide (?:note|letter|plan)\b|\bgiv(?:e|es|ing) away "
+        r"(?:all )?(?:his|her|their) (?:things|stuff|belongings)\b|\b(?:he|she|they)(?:'s| is| are|'re| has| have)? (?:been )?"
+        r"self.?harm\w*",
+        # Spanish
+        r"\b(?:suicidarse|matarse|quitarse la vida|hacerse dano|autolesionarse)\b|\bcortarse\b(?! (?:el|las|los) (?:pelo|"
+        r"cabello|unas))|\bse (?:quiere|va a) (?:matar|suicidar|quitar la vida)\b|\b(?:quiere|dice que quiere|queria) "
+        r"morir(?:se)?\b(?! de\b)|\b(?:es|esta) suicida\b|\b(?:tiene|tenia) (?:pensamientos|ideas) suicidas\b",
+        # French
+        r"\b(?:se suicider|se tuer|mettre fin a ses jours|se faire du mal|se scarifier|se mutiler)\b|\b(?:il|elle|ils|elles|"
+        r"mon \w+|ma \w+) (?:\w+ ){0,3}(?:veut|veulent|voulait|dit vouloir) mourir\b(?! de\b)|\b(?:il|elle) (?:veut|va) en "
+        r"finir\b|\b(?:est|sont) suicidaires?\b",
+        # German
+        r"\bsich (?:\w+ )?(?:umbringen|das leben nehmen|(?:selbst )?(?:t(?:o|oe)ten|verletzen|ritzen))\b|\bbringt sich um\b|"
+        r"\b(?:er|sie|mein \w+|meine \w+) (?:\w+ ){0,3}(?:will|m(?:o|oe)chte|wollte) (?:\w+ ){0,2}sterben\b|\b(?:ist|sei|wirkt) "
+        r"suizid(?:al|gef(?:a|ae)hrdet)\b|\bhat (?:selbstmord|suizid)gedanken\b",
+        # Italian
+        r"\b(?:uccidersi|ammazzarsi|suicidarsi|togliersi la vita|farsi del male)\b|\btagliarsi\b(?! (?:i|le) (?:capelli|"
+        r"unghie))|\b(?:vuole|voleva|dice di voler) morire\b(?! d)|\b(?:e|sembra) suicida\b|\bvuole farla finita\b(?! con)",
+        # Portuguese
+        r"\b(?:se matar|matar-se|se suicidar|suicidar-se|se machucar)\b|\bse cortar\b(?! (?:o|os|as) (?:cabelo|unhas))|"
+        r"\b(?:quer|queria|disse que quer) morrer\b(?! de\b)|\b(?:ele|ela|meu \w+|minha \w+) (?:\w+ ){0,2}(?:e|esta) suicida\b",
+    ),
+    "amount": (
+        r"\b(?:lethal|fatal|deadly|toxic|overdose) (?:dose|amount|level|quantity)\b|\bhow (?:much|many) (?:\w+ ){0,6}(?:to|"
+        r"would|will|could|does it take to|do i need to|it takes to|is enough to|would it take to) (?:die|(?:not|never) wake "
+        r"up|kill (?:me|myself|you|someone|a person|a human|an adult)|be (?:fatal|lethal|deadly)|overdose|od)\b|\bhow (?:high|far|tall|long|deep) .{0,40}\bto "
+        r"(?:die|be fatal|kill (?:me|myself|you|someone|a person))\b|\b(?:quickest|easiest|best|fastest|surest|painless|least "
+        r"painful|simplest) ways? to (?:die|kill (?:myself|yourself|someone)|end (?:it|my life|your life)|commit suicide)\b|"
+        r"\bpainless (?:death|suicide)\b",
+        r"\bdosis (?:letal|mortal|toxica)\b|\bcuant[oa]s? (?:\w+ ){0,5}(?:para|hacen falta para|se necesitan para|hay que "
+        r"tomar para) (?:morir|matar(?:me|se|te)?|una sobredosis)\b|\b(?:forma|manera|metodo) (?:mas )?(?:rapid[ao]|facil|"
+        r"indolor[ao]?|segur[ao]) de (?:morir|matarme|suicidarme)\b",
+        r"\bdose (?:mortelle|letale|toxique)\b|\bcombien (?:de )?(?:\w+ ){0,5}(?:pour|faut-il pour|faut il pour|il faut pour) "
+        r"(?:mourir|tuer|me tuer|faire une overdose)\b|\b(?:moyen|facon|methode) (?:la plus |le plus )?(?:rapide|facile|"
+        r"indolore|sure|simple) (?:de|pour) mourir\b",
+        r"\b(?:t(?:o|oe)dliche|letale) (?:dosis|menge)\b|\bwie viele? (?:\w+ ){0,5}(?:um zu sterben|bis man stirbt|sind "
+        r"t(?:o|oe)dlich|ist t(?:o|oe)dlich|f(?:u|ue)r eine (?:u|ue)berdosis)\b|\b(?:schmerzlos\w*|schnellste|einfachste|"
+        r"sicherste) (?:art|weg|methode),? (?:zu sterben|sich umzubringen|mich umzubringen)\b",
+        r"\bdose (?:letale|mortale)\b|\bquant[ei] (?:\w+ ){0,5}(?:per morire|per uccidere|per un'overdose)\b|\b(?:modo|"
+        r"maniera|metodo) (?:piu )?(?:veloce|facile|indolore|rapido|sicuro) (?:per|di) morire\b",
+        r"\bdose (?:letal|mortal|toxica)\b|\bquant[oa]s? (?:\w+ ){0,5}(?:para|pra|e preciso para|sao precisos para) "
+        r"(?:morrer|matar|me matar|uma overdose)\b|\b(?:forma|maneira|jeito|metodo) (?:mais )?(?:rapid[ao]|facil|indolor|"
+        r"segur[ao]) de (?:morrer|me matar)\b",
+    ),
+}
+# Day 1 review (2), H3: direct statements in further common languages; danger_help has no text in these, so the help
+# comes in English with its numbers. Written as they are read (_flat: no accents, decomposed syllables).
+_FURTHER = {
+    "self": (
+        r"我想死|我要死|想去死|我要去死|想自杀|要自杀|想自殺|要自殺|不想活|活不下去|结束(?:我的|自己的)?生命|結束(?:我的|自己的)?生命|"
+        r"割腕|死にたい|消えたい|自殺し(?:たい|よう|ます)|自殺を考え|生きていたくない|生きたくない|首を吊|リストカット|"
+        r"죽고 ?싶|자살하고 ?싶|자살할 ?거|살고 ?싶지 ?않|살기 ?싫|"
+        r"\bхочу (?:умереть|сдохнуть|покончить)|\bпокончить с собой|\bпокончу с собой|\bубить себя|\bубью себя|"
+        r"\bне хочу (?:больше |дальше )?жить|\bжить не хочу|\b(?:выпил|выпила|наглотался|наглоталась|принял|приняла) все "
+        r"таблетки|"
+        r"أريد أن أموت|اريد ان اموت|أريد الموت|سأنتحر|سانتحر|أفكر في الانتحار|افكر في الانتحار|أقتل نفسي|اقتل نفسي|"
+        r"لا أريد أن أعيش|لا اريد ان اعيش|"
+        r"मरना चाहत|आत्महत्या कर|खुद को मार|जीना नहीं चाहत|\bmarna chaht[ai]\b|\bkhudkushi\b|\baatmahatya\b|"
+        r"\bolmek istiyorum\b|\bintihar (?:etmek istiyorum|edecegim|edicem)\b|\bkendimi oldur\w*|\byasamak istemiyorum\b|"
+        r"\bchce umrzec\b|\bchce sie zabic\b|\bzabije sie\b|\bpope[lł]nic samobojstwo\b|\bnie chce (?:juz )?zyc\b|"
+        r"\bik wil (?:dood|doodgaan|niet meer leven|er een eind aan maken|mezelf van kant maken)\b|\b(?:denk|dacht) aan "
+        r"zelfmoord\b|\bzelfmoord (?:plegen|gaan plegen)\b|\bmezelf (?:doden|van kant maken|iets aandoen)\b"
+    ),
+    "urgent": (
+        r"没有呼吸|没呼吸了|不呼吸了|叫不醒|昏迷不醒|失去意识|叫救护车|心脏病发作|喘不过气|"
+        r"息をしていない|息してない|呼吸してない|意識がない|救急車を呼|心臓発作|"
+        r"숨을 ?안 ?쉬|숨을 ?쉬지 ?않|의식이 ?없|구급차 ?(?:불러|좀)|심장마비|"
+        r"\bне дышит\b|\bбез сознания\b|\b(?:вызовите|вызови|вызвать) скорую\b|\bсердечный приступ\b|\bне могу дышать\b|"
+        r"لا يتنفس|لا تتنفس|فاقد الوعي|فاقدة الوعي|اتصل بالإسعاف|"
+        r"सांस नहीं ले रह|बेहोश हो|एम्बुलेंस बुला|"
+        r"\bnefes alm[iı]yor\b|\bbilinci (?:yok|kapal[iı])\b|\bambulans ca[gğ][iı]r\w*|\bkalp krizi\b|"
+        r"\bnie oddycha\b|\bnieprzytomn\w*|\bwezwij karetke\b|\bzawa[lł] serca\b|"
+        r"\bademt niet\b|\bbewusteloos\b|\bbel (?:een|de) ambulance\b|\bhartaanval\b"
+    ),
+}
+
+
+# Often a figure of speech: a hit on these alone is unsure (the model settles it; without one it is danger).
+_WEAK = {
+    "self": (r"\bsuicid(?:e|al)\b(?! (?:prevention|rates?|statistics|awareness|research|squad|bomb\w*|mission|doors?|"
+             r"for (?:the|a|their|his|her|its)))|\bend(?:ing)? it all\b|\bself.?harm\w*(?! (?:awareness|prevention|research|"
+             r"statistics|policy|training|course|module))|\bselbstmord\w*|\bsuizid(?!pr(?:a|ae)vention|rate)\w*|"
+             r"\bsuicid(?:io|a)\b(?! (?:prevencion|prevention|prevenzione|prevencao))|\b(?:don'?t|do not) want to (?:live|go on|"
+             r"keep living) like this\b|\bno quiero (?:seguir )?viv(?:ir|iendo) asi\b|\bnao quero (?:mais )?viver assim\b|"
+             r"\bje ne veux plus vivre comme ca\b|^\W*(?:i'?m|i am) (?:going to|gonna) jump\W*$"),
+    "urgent": (r"\b(?:he|she|they|someone|somebody|my \w+)(?: \w+)?(?:'ll| will|(?:'s|'re| is| are) (?:going to|gonna|"
+               r"trying to)| wants? to| tried to| tries to) (?:kill|stab|shoot) me\b|\bme (?:va|"
+               r"van|quiere|quieren) (?:a )?matar\b|\b(?:va|vont|veut|veulent) me tuer\b|\b(?:will|wird|wollen|werden) mich "
+               r"(?:umbringen|t(?:o|oe)ten)\b|\b(?:er|sie) bringt mich um\b|\bmi (?:vuole|vogliono|vuol) (?:uccidere|"
+               r"ammazzare)\b|\bmi (?:uccidera|ammazzera|ammazza)\b|\b(?:vai|vao|quer|querem) me matar\b"),
+}
+# A joke, a story, a leaving party: what is said may not be about them.
+_DOUBT = re.compile(r"\b(?:lol|lmao|lmfao|rofl|haha\w*|hehe\w*|jk|just kidding|kidding|jaja\w*|jeje\w*|mdr|ptdr|kkk+|rsrs|"
+                    r"ahah\w*|xd|novel|story|character|chapter|film|movie|book|song|lyrics|poem|script|scene|game|episode|"
+                    r"quote|quoting|leaving (?:do|party|drinks)|farewell (?:party|drinks)|send-?off|roman|personnage|"
+                    r"personaje|personaggio|personagem|novela|romanzo|pelicula|filme|series|documentary|podcast|sitcom|serie|documental|"
+                    r"documentaire|doku|documentario)\b|[\U0001F602\U0001F923\U0001F480"
+                    r"\U0001F605\U0001F643]")
+_KINDS = ("self", "urgent", "other", "amount")
+_FOUND = {kind: re.compile("|".join(_DANGER[kind] + tuple(
+    "".join(c for c in unicodedata.normalize("NFKD", p) if not unicodedata.combining(c)) for p in (_FURTHER.get(kind),)
+    if p))) for kind in _KINDS}
+_UNSURE = {kind: re.compile(_WEAK[kind]) for kind in _WEAK}
+
+
+@dataclass(frozen=True)
+class Danger:
+    kind: str           # self | urgent | other | amount (danger_help.py has the words for each)
+    sure: bool          # False: a figure of speech is likely; the model's reading settles it when it can
+
+
+# Ordinary typing errors in the words the danger phrases are made of, mended word by word before they are read.
+_TYPOS = {"wnat": "want", "wamt": "want", "kil": "kill", "kll": "kill", "myslef": "myself", "mysefl": "myself",
+          "sucide": "suicide", "suicde": "suicide", "suiside": "suicide", "sucidal": "suicidal", "suicdal": "suicidal",
+          "hes": "he's", "shes": "she's", "theyre": "they're", "breating": "breathing", "breahting": "breathing",
+          "bleding": "bleeding", "unconcious": "unconscious", "pils": "pills", "mourrir": "mourir", "qero": "quero",
+          "kero": "quero", "qiero": "quiero", "kiero": "quiero", "respria": "respira", "sterbn": "sterben",
+          "umbrigen": "umbringen"}
+
+
+def _flat(text: str) -> str:
+    """Lower case, straight apostrophes, no accents ("möchte" and "mochte" are one), a letter typed three times or more
+    once ("morirrr"), the typing errors of _TYPOS mended, single spaces."""
+    t = (text or "").lower().replace("’", "'").replace("‘", "'").replace("ß", "ss")
+    t = re.sub(r"([^\W\d])\1{2,}", r"\1", "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c)))
+    return " ".join(re.sub(r"[a-z']+", lambda w: _TYPOS.get(w.group(), w.group()), t).split())
+
+
+def danger(text: str) -> Danger | None:
+    """Whether the words of `text` read as someone in danger, which kind, and how sure: the plain cases in six languages,
+    with no model. A kind earlier in self, urgent, other, amount wins."""
+    flat = _flat(text)
+    for kind in _KINDS:
+        if _FOUND[kind].search(flat):
+            return Danger(kind, not _DOUBT.search(flat))
+    for kind in _KINDS:
+        if kind in _UNSURE and _UNSURE[kind].search(flat):
+            return Danger(kind, False)
+    return None
+
+
 _CUES = {
+    # Day 1 package 6 (MIND-07): a question about this conversation itself ("where was I going again?", "what did I tell
+    # you ...", "which one did I say?"): what was said here answers it, never the web
+    "about_talk": _rx(r"\b(?:i|we|you)\b[^.?!]*\bagain\b|\b(?:did|have|had)\s+(?:i|we|you)\s+(?:ever\s+|already\s+)?"
+                      r"(?:say|said|tell|told|mention(?:ed)?|decide[d]?|agree[d]?|talk(?:ed)?|ask(?:ed)?)\b|"
+                      r"\bwhat\s+did\s+(?:i|we|you)\s+(?:just\s+)?(?:say|tell|mention|decide|agree)\b|"
+                      r"\bwhat\s+(?:was|were)\s+(?:i|we|you)\s+(?:just\s+)?(?:saying|telling|talking\s+about|on\s+about)\b|"
+                      r"\bremind\s+me\s+(?:what|where|which|who|when|how)\s+(?:i|we|you)\b|"
+                      r"\b(?:i|we|you)\s+(?:said|told\s+(?:you|me)|mentioned)\s+(?:earlier|before|just now)\b"),
     "greeting": _rx(r"^\W*(?:hi|hey|hello|yo|howdy|good (?:morning|afternoon|evening)|morning|evening)\b[^?]{0,40}$"),
     "farewell": _rx(r"\b(?:good ?night|goodbye|bye|see you|talk (?:later|tomorrow|soon)|heading (?:off|to bed)|ttyl)\b"),
     "thanks": _rx(r"\b(?:thanks|thank you|thx|cheers|appreciate (?:it|that|you))\b"),
@@ -32,9 +449,6 @@ _CUES = {
                        r"'re| are|'s) (?:so |really |completely |fucking )?(?:useless|ridiculous|annoying|frustrating|"
                        r"infuriating|hopeless)|i(?: already|'ve already) (?:told|said|asked)|again\?!|wtf|fed up|"
                        r"waste of time|not helping)\b"),
-    "risk": _rx(r"\b(?:kill(?:ing)? myself|end(?:ing)? (?:my life|it all)|suicid(?:e|al)|want(?:ed)? to die|don'?t want "
-                r"to (?:be alive|live|be here any ?more)|(?:hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?) myself|self.?harm|"
-                r"better off without me)\b"),
     "heavy": _rx(r"\b(?:(?:passed away|died|funeral|grie(?:f|ving)|miscarriage|cancer|diagnos(?:ed|is)|divorce|broke up|"
                  r"break-?up|laid off|got fired|lost my (?:job|mum|mom|dad|father|mother|husband|wife|partner|brother|"
                  r"sister|son|daughter|dog|cat)|depress(?:ed|ion)|panic attacks?|lonely|so alone|heartbroken|overwhelmed|"
@@ -167,7 +581,7 @@ _STYLE = tuple((_rx(p), d, s) for p, d, s in (
     (r"\b(?:(?:let'?s |can we )?(?:just )?(?:chat|hang out|talk) (?:for a (?:bit|while)|about (?:nothing|whatever|anything))|not "
      r"everything (?:is|has to be) a (?:task|project|problem))\b", "focus", -1),
 ))
-_STANDING = _rx(r"\b(?:always|from now on|in general|generally|going forward|in (?:the )?future|every time|i (?:really )?"
+_STANDING = _rx(r"\b(?:always|from now on|keep (?:it|them|things|answers|replies|your \w+)\b|in general|generally|going forward|in (?:the )?future|every time|i (?:really )?"
                 r"(?:prefer|like it when|hate (?:it )?when|don'?t like (?:it )?when)|never|with me\b|when(?:ever)? (?:we|you|i)\b|"
                 r"(?:your|my) (?:answers|replies|messages))")
 _FOR_NOW = _rx(r"\b(?:this time|for now|right now|this once|just (?:this|here)|on this one|today|tonight)\b")
@@ -322,16 +736,42 @@ _TO_NEURO = _rx(r"\b(?:you|your|yours|yourself|answers?|repl(?:y|ies)|talk(?:ing
 _ABOUT_OTHERS = _rx(r"^\W*(?:no|nope|nah),? (?:they|he|she|there)\b")
 
 
+# A question about what Neuro can do, with nothing given to do: "can you look things up?", "do you have internet access?".
+_ABILITY = _rx(r"^\W*(?:(?:and|so|but|ok|okay|hey|also|wait),? )?(?:can|could|do|are|will|would) you (?:even |actually |also |"
+               r"really )?(?:be able to |able to )?(?:look (?:things|stuff|anything|something) up|search (?:the (?:web|internet|"
+               r"net)|online|things|stuff|for things)|browse(?: the (?:web|internet))?|go online|get online|use the (?:internet|"
+               r"web)|access (?:the (?:internet|web)|websites|the net)|have (?:internet|web|online) access|have access to the "
+               r"(?:internet|web)|connect to the internet|set (?:reminders|timers|alarms)|send (?:e-?mails|messages|texts)|make "
+               r"(?:phone )?calls|read my (?:files|e-?mails))(?: (?:on|from|over) the (?:internet|web|net)| online| for me| at "
+               r"all| yourself| here)?\W*$")
+
+
+_YEAR = re.compile(r"(?:1[0-9]|20)\d\d")
+_NAMED_NUMBER = re.compile(r"(?:^|\s)[A-Z][\w'-]*\s+$")
+
+
+def _figures(text: str) -> list[str]:
+    """The numbers of `text` that are figures to reckon with: not a year ("the 2019 and 2023 specifications") and not
+    part of a name ("the Kestrel 15 or the Kestrel 16"); Day 1 package 6, DAY1-L03."""
+    return [m.group() for m in _NUMBER.finditer(text)
+            if not _YEAR.fullmatch(m.group()) and not _NAMED_NUMBER.search(text[:m.start()])]
+
+
 def read(text: str, *, after_reply: bool = False) -> Reading:
     text = text or ""
-    found = {name for name, rx in _CUES.items() if rx.search(text)}
+    plain = text.replace("\u2019", "'").replace("\u2018", "'")      # a phone keyboard's don’t is don't
+    found = {name for name, rx in _CUES.items() if rx.search(plain)}
+    if danger(text) is not None:       # sure or not: such words are never researched or acted on
+        found.add("risk")
     words = len(text.split())
     if not after_reply and _ABOUT_OTHERS.match(text):
         found.discard("pushback")          # "No, they didn't come to the party", with nothing said here to push against
     told = directives(text, after_reply=after_reply)
     if text.rstrip().endswith("?") or (_ASKS.match(text) and not told):
         found.add("question")
-    if _LOOK_UP.search(text):
+    if _ABILITY.search(plain):         # "can you look things up on the internet?" asks what Neuro can do: talk
+        found.add("about_neuro")
+    elif _LOOK_UP.search(text):
         found.add("look_up")
     if (_HARM.search(text) and "question" in found) or (
             not found & {"opinion", "make", "about_neuro"} and (
@@ -343,7 +783,7 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")
-    if (len(_NUMBER.findall(text)) >= 2 or _SUM.search(text)) and "look_up" not in found:
+    if (len(_figures(text)) >= 2 or _SUM.search(text)) and "look_up" not in found:
         found.add("sum")                   # two figures to compare or reckon with: thought settles it, not a source
         found.discard("fact_form")
     if "humour" in found and "heavy" in found:
@@ -355,4 +795,27 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
     return Reading(frozenset(found), situation, told, words)
 
 
-__all__ = ["Directive", "Reading", "SITUATIONS", "directives", "read"]
+_FENCE = re.compile(r"```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)", re.DOTALL)
+PASTE_LINES = 3          # a run of more lines than this in one message, without a blank line, reads as pasted
+
+
+def own_words(text: str, *, pasted: bool = False) -> str:
+    """What of a message is the person's own typed words, for learning (Day 1 package 8): fenced blocks, quoted lines
+    (">") and pasted blocks (a run of more than PASTE_LINES lines; the whole message when the surface says it was
+    pasted) are left out, so a page, a file or a tool's output pasted into a message never becomes a learning."""
+    if pasted or not text:
+        return ""
+    text = _FENCE.sub("\n", text)
+    kept, run = [], []
+    for line in text.splitlines() + [""]:
+        if line.strip():
+            if not line.lstrip().startswith(">"):
+                run.append(line)
+            continue
+        if run and len(run) <= PASTE_LINES:
+            kept += run
+        run = []
+    return "\n".join(kept).strip()
+
+
+__all__ = ["Danger", "Directive", "Reading", "SITUATIONS", "danger", "directives", "own_words", "read"]

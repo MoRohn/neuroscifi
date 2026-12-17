@@ -46,7 +46,7 @@ N1_LISTS += ("CLAUSE_BREAKS", "CLAUSE_WORDS", "LEAD_INS", "LEAD_ADVERBS")   # S1
 N5B_LISTS = ("OTHER_REASONS", "PHONE_COMMANDS", "PHONE_INTENT_ACTIONS", "PHONE_SETTINGS_NAMESPACES",
              "PHONE_MAX_BINDINGS", "PHONE_SLOTS")
 # lane S2a's list of folders (below `# --- S2 ---`; paths, not words: checked in test_the_words_are_the_specs)
-S2_LISTS = ("PROTECTED_HOME_DIRS",)
+S2_LISTS = ("PROTECTED_HOME_DIRS", "MAC_PROTECTED_HOME_DIRS")   # Day 1 package 5 (T-2): the macOS folders too
 
 
 def _public():
@@ -101,9 +101,10 @@ def test_the_words_are_the_specs():
     assert vocab.PROTECTED_HOME_DIRS == (".config/neuroscifi", ".local/share/neuroscifi", ".cache/neuroscifi",
                                          ".config/systemd", ".config/autostart", ".ssh", ".gnupg")
     assert all(re.fullmatch(r"\.[a-z]+(/[a-z]+)*", d) for d in vocab.PROTECTED_HOME_DIRS)
+    assert vocab.MAC_PROTECTED_HOME_DIRS == ("Library/LaunchAgents", "Library/Application Support/neuroscifi")
     # S2b (R-14): what follows these words is data; "named" and "called" name a place, so they are not here
     assert "says" in vocab.QUOTE_LEAD_INS and not {"named", "called"} & set(vocab.QUOTE_LEAD_INS)
-    assert vocab.OTHER_REASONS[-2:] == ("place_unclear", "target_absent")      # v1 N1 added target_absent last
+    assert vocab.OTHER_REASONS[-3:] == ("place_unclear", "target_absent", "cannot_run")   # v1 N1, then Day 1 package 5
     assert vocab.GUARD_METRICS == ("verified_step_rate", "skill_live_failure_rate", "routing_regret",
                                    "reinduction_rate", "tokens_per_verified_task")
 

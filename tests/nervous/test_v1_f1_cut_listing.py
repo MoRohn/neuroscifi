@@ -38,8 +38,14 @@ def rename(p, *also):
     p.grant_workspace()
     p.submit(RENAME)
     turns = [lambda m: [act(0, "move", handle(m, "notes.txt"))]]
-    turns += [lambda m, name=name: [act(0, "remove", handle(m, name))] for name in also]
-    return p.work(Scripted(RENAME_PLAN, turns + [[call("finish", summary="done")]]))["result"]
+
+    def gone(m):
+        # Day 1 (DAY1-L01): a change never goes to the model's own handle any more, so the unrelated deletion is made
+        # by something else on your machine while the task runs (it was the model's removal of a file not named)
+        for name in also:
+            (p.ws / name).unlink()
+        return [call("finish", summary="done")]
+    return p.work(Scripted(RENAME_PLAN, turns + [gone]))["result"]
 
 
 def test_f1_an_unrelated_deletion_that_shifts_a_cut_window_is_never_verified(product, monkeypatch):

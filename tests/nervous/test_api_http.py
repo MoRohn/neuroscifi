@@ -219,6 +219,7 @@ def test_redirect_out_of_scope_refused(server):
     env = loop_env(server)
     same = get(p, env, f"http://127.0.0.1:{server}/redirect-same")
     assert same.result == "performed" and same.facts["redirects"] == 1
+    assert same.facts["final_url"] == f"http://127.0.0.1:{server}/json"      # Day 1 (SSRF-01): the URL it ended at
     for path, words in (("/redirect-out", "not the granted host"), ("/redirect-port", "not the granted host"),
                         ("/redirect-loop", "more than 3 redirects")):
         effect = get(p, env, f"http://127.0.0.1:{server}{path}")
@@ -312,6 +313,17 @@ def test_scope_rules():
     assert not api_http.Scope({"host": "*.example.org"}).matches("evilexample.org", 443)
     assert api_http.Scope({"host": "localhost:8080", "loopback": 1}).matches("localhost", 8080)
     assert not api_http.Scope({"host": "localhost:8080", "loopback": 1}).matches("127.0.0.1", 8080)
+    # Day 1 (SSRF-01, SSRF-02): a grant without a port means the scheme's default port, at every redirect hop
+    bare = api_http.Scope({"host": "localhost", "loopback": 1})
+    assert bare.matches("localhost", 80, "http") and bare.matches("localhost", 443, "https")
+    assert not bare.matches("localhost", 8811, "http") and not bare.matches("localhost", 8080, "http")
+    assert not bare.matches("localhost", 80, "https")
+    host = api_http.Scope({"host": "api.example"})
+    assert host.matches("api.example", 443, "https") and not host.matches("api.example", 8443, "https")
+    assert not api_http.Scope({"host": "*.example.org"}).matches("a.example.org", 8080, "https")
+    with pytest.raises(api_http.Refused, match="not the granted host"):
+        api_http.check("http://localhost:8811/v1/models", bare)
+    assert api_http.check("http://localhost/r", bare)[2] == 80
     for bad in ({"host": "10.0.0.1:80", "loopback": 1}, {"host": "Example.org"}, {"host": "a.example/x"}, {}):
         with pytest.raises(api_http.Refused):
             api_http.Scope(bad)

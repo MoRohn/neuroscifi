@@ -136,7 +136,7 @@ def choose(db, env, verb: str, levels_available, devices, seed_value: int, polic
     arms = [(lv, d) for lv in allowed for d in order if (lv, d) not in set(exclude)]
     if not arms:
         return None
-    if policy.routing == "fixed":
+    if policy.routing == "fixed" or not _learned_applies(db, env.kind):
         home = [a for a in arms if a[1] == "home"] or arms
         return home[0][0], home[0][1], None, False
     rng = random.Random(seed_value)
@@ -155,6 +155,13 @@ def choose(db, env, verb: str, levels_available, devices, seed_value: int, polic
     close.sort(key=lambda s: (s[1], LEVELS.index(s[2]), s[3] != "home", s[3]))
     theta, _cost, level, device = close[0]
     return level, device, round(theta, 4), False
+
+
+def _learned_applies(db, kind) -> bool:
+    """Day 1 package 8: what routing learned is used unless the owner has undone it
+    for this kind of place (instance/learning_gate.py); otherwise the fixed choice, as `routing="fixed"`."""
+    from ..instance import learning_gate
+    return learning_gate.applies(db, "routing", kind)
 
 
 __all__ = ["DAY", "M", "MEAN_WINDOW", "POINTS", "PRIOR", "TIE", "TRANSFER_SIMILARITY", "choose", "jaccard", "seed",

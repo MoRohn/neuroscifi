@@ -52,9 +52,10 @@ def _unverified(p):
 
 def _collateral(p):
     p.submit("Rename notes.txt to ideas.txt in my workspace")
-    return p.work(Scripted(RENAME_PLAN, [lambda m: [act(0, "move", handle(m, "notes.txt"))],
-                                         lambda m: [act(0, "remove", handle(m, "keep.txt"))],
-                                         [call("finish", summary="done")]]))
+    def gone(m):     # Day 1 (DAY1-L01): made by something else while the task runs, no longer by a mis-bound removal
+        (p.ws / "keep.txt").unlink()
+        return [call("finish", summary="done")]
+    return p.work(Scripted(RENAME_PLAN, [lambda m: [act(0, "move", handle(m, "notes.txt"))], gone]))
 
 
 def _surfaces(p, task_id):
@@ -101,9 +102,9 @@ def test_n2_the_report_the_history_and_presence_say_the_same_outcome(product, ru
     else:
         assert not (p.ws / "keep.txt").exists()
         assert rep["action"]["other_changes"] == ["keep.txt"]
-        assert "What was done: moved notes.txt to ideas.txt; moved keep.txt to the trash." in said
+        assert "What was done: moved notes.txt to ideas.txt." in said      # keep.txt went by something else
         assert "keep.txt" in said and "not counted as done" in said
-        assert "move ideas.txt back to notes.txt" in said and "nsf nervous trash restore" in said
+        assert "move ideas.txt back to notes.txt" in said
         assert "Nothing else in the place changed" not in said
 
 

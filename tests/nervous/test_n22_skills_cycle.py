@@ -7,14 +7,10 @@ call for its steps and ends `verified` only on the loop's authority-decided read
 reflex between its steps; and the whole cycle end to end: k tasks through the real runner with a scripted gateway, one
 consolidation pass, the skill eligible, the owner's promote command, the next task by reflex, its file checked by this
 test's own count and verified by the loop."""
-import contextlib
 import copy
-import io
-import json
 
 import pytest
 
-from neuroscifi import cli as nsf
 from neuroscifi.instance import store
 from neuroscifi.instance.errors import ValidationError
 from neuroscifi.nervous import config, consolidate, record, skills, trials
@@ -251,7 +247,8 @@ def test_a_skill_never_runs_for_a_goal_its_post_does_not_state(active):
     action = state.task(db, task_id)["result"]["action"]
     assert record.episode(db, action["episode"])["reflex"] == 0 and len(model_steps(gateway)) == 3
     assert (action["reflex"], action["skill"]) == (False, None)
-    assert action["outcome"] == "verified"
+    # Day 1 (UAT-06): the sort is checked; "the apple list", a description of the file no check reads, is named
+    assert action["outcome"] == "unverified" and [c["subject"] for c in action["not_checked"]] == ["the apple list"]
     assert (ws / out).read_text() == "".join(sorted(set(source_text(word).splitlines(True))))
 
 
@@ -281,22 +278,16 @@ def test_a_halt_or_a_revoked_grant_stops_a_reflex_between_its_steps(active, monk
 
 
 # ---- the whole cycle -------------------------------------------------------------------------------------------------
-def test_the_whole_cycle_k_tasks_a_pass_the_owners_promote_and_a_reflex_run(place):
+def test_the_whole_cycle_k_tasks_a_pass_that_puts_the_skill_in_use_and_a_reflex_run(place):
     db, path, ws, clock = place
     for t in TASKS[:3]:
         _t, action, _g = count(db, path, ws, *t, clock=clock)
         assert action["outcome"] == "verified" and checker(ws, *t)
     rec = consolidate.run_pass(db, clock(), consolidate.Budget(600), db_path=path)
     (row,) = record.skills(db)
-    assert row["state"] == "eligible" and rec["eligible"] == [row["id"]]
-    assert rec["parts"]["promote"] == {"promoted": 0}                  # the product default: the owner promotes
-    db.commit()
-    stdout, stderr = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-        code = nsf.main(["nervous", "promote", row["id"], "--db", str(path), "--json"])
-    assert code == 0, stderr.getvalue()
-    assert json.loads(stdout.getvalue())
-    assert record.skill(db, row["id"])["state"] == "active"
+    # decision O-1b (2026-12-17): once its trials have passed the skill is in use by itself, and nobody is asked
+    assert row["state"] == "active" and rec["promoted"] == [row["id"]]
+    assert rec["parts"]["promote"] == {"promoted": 1}
     src, out, word = TASKS[4]
     _t, action, gateway = count(db, path, ws, src, out, word, clock=clock, turns=[])
     assert [r["purpose"] for r in gateway.requests] == ["nervous_plan"]

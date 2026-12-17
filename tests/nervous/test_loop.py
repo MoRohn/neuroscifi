@@ -201,15 +201,17 @@ def test_three_refusals_end_the_task(world):
     plan = {"intentions": [{"verb": "create", "object": "a.txt", "expect": [], "parameters": {"path": "a.txt"}}],
             "goal": []}
     task_id = act_task(db, "Create a.txt")
-    remove = [act(0, "remove", None)]                          # `remove` is not a way to create: how_not_in_verb
+    # `remove` is not a way to create; Day 1 (security re-review P4-1): nor does "Create a.txt" ask to remove a.txt,
+    # which is refused first, before the verb's ways are checked (value_not_in_plan, the refusal of an unnamed change)
+    remove = [act(0, "remove", None)]
     run(db, path, task_id, Scripted(plan, [remove, [act(7, "write", None, {"text": "x"})], remove, remove]))
     assert outcome(db, task_id) == ("failed", "refused", "refused_repeatedly")
     episode = state.task(db, task_id)["result"]["action"]["episode"]
     found = record.steps(db, episode)
-    assert [(s["decision"], s["refusal"], s["result"]) for s in found] == [("refused", "how_not_in_verb",
+    assert [(s["decision"], s["refusal"], s["result"]) for s in found] == [("refused", "value_not_in_plan",
                                                                             "not_performed")] * 2
     refused = [d for k, d in events(db, task_id) if k == "decision" and "refused" in d]
-    assert [d["refused"] for d in refused] == ["how_not_in_verb", "verb_not_in_plan", "how_not_in_verb"]
+    assert [d["refused"] for d in refused] == ["value_not_in_plan", "verb_not_in_plan", "value_not_in_plan"]
     assert (ws / "a.txt").exists()
 
 

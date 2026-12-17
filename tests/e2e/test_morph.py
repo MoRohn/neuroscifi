@@ -108,7 +108,7 @@ def test_the_model_always_composes_and_the_panel_has_no_setting_for_it(idle_spar
     expect(page.locator(".pc-panel")).to_be_visible()
     expect(page.get_by_label("Let the local model compose how")).to_have_count(0)
     expect(page.locator(".pc-panel [id$='-express']")).to_have_count(0)
-    expect(page.get_by_label("Motion", exact=True)).to_have_count(0)
+    expect(page.get_by_label("Motion", exact=True)).to_have_value("device")    # ADR-154: the old stored "reduced" is no choice
     page.get_by_label("Motion intensity").select_option("high")                # a save writes the preferences again
     stored = json.loads(page.evaluate("localStorage.getItem('nsf.presence.prefs')"))
     assert stored == {"intensity": "high", "modelDoodles": False}, stored

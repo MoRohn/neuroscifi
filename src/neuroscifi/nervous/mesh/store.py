@@ -167,8 +167,10 @@ def protected(db) -> tuple:
             own = [individual, Path(file), key_path(individual), individual.with_name(individual.stem + ".checkpoints"),
                    individual.with_name(individual.stem + ".nervous")]
     homes = {os.path.expanduser("~"), pwd.getpwuid(os.getuid()).pw_dir}
-    return tuple(sorted({os.path.realpath(p) for p in own}
-                        | {os.path.realpath(os.path.join(h, d)) for h in homes for d in vocab.PROTECTED_HOME_DIRS}))
+    from ..authority import code_protected
+    dirs = vocab.PROTECTED_HOME_DIRS + vocab.MAC_PROTECTED_HOME_DIRS            # Day 1 package 5 (T-2): and the code
+    return tuple(sorted({os.path.realpath(p) for p in own} | set(code_protected())
+                        | {os.path.realpath(os.path.join(h, d)) for h in homes for d in dirs}))
 
 
 def allow(db, environment: str, scope_kind: str, scope_value: str, risk_max: str, levels, now: float) -> None:

@@ -16,6 +16,19 @@ def test_the_live_model_is_refused_without_the_owners_word(capsys):
         run.parse(["--run-dir", "x", "--model", "live", "--i-have-the-owners-word"])   # and the model's individual
 
 
+def test_the_interface_option_replaces_every_arms_interface_and_is_recorded(capsys):
+    """Day 1 package 5: the same arms, cases and checkers on either interface; the stand-in writes plans only."""
+    with pytest.raises(SystemExit):
+        run.parse(["--run-dir", "x", "--interface", "typed"])
+    assert "stand-in" in capsys.readouterr().err
+    live = ["--run-dir", "x", "--model", "live", "--model-db", "m.sqlite", "--i-have-the-owners-word"]
+    args = run.parse(live + ["--interface", "typed"])
+    arm = run._arm("full", args)
+    assert arm.policy.interface == "typed" and arm.describe()["policy"]["interface"] == "typed"
+    same = run._arm("full", run.parse(live))
+    assert same.policy == run.armmod.get("full").policy and same.describe() == run.armmod.get("full").describe()
+
+
 def test_only_the_development_split_and_known_arms():
     for argv in (["--split", "selection"], ["--split", "test"], ["--arms", "oracle"], ["--families", "Z"]):
         with pytest.raises(SystemExit):

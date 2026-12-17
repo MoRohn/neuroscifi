@@ -109,7 +109,8 @@ class Channel {
 
   nap(ms, signal) {
     return new Promise((resolve) => {
-      const done = () => { clearTimeout(id); if (this.wake === done) this.wake = null; resolve(); };
+      // Day 1 (OPS-08): the stop's listener goes with the nap; `once` alone removes it only when the stop comes
+      const done = () => { clearTimeout(id); signal?.removeEventListener?.('abort', done); if (this.wake === done) this.wake = null; resolve(); };
       const id = setTimeout(done, ms);
       this.wake = done;
       signal?.addEventListener('abort', done, { once: true });

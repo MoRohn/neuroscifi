@@ -639,8 +639,11 @@ def tick(db, now, services, *, max_tasks=None, queue=False) -> dict:
     monitors, quiet = owner_switch.allowed(db, "tick.monitors")
     if not monitors:            # the owner's quiet (ADR-050): due monitors stay due and run after it ends
         report["skipped"].append({"what": "monitors", "reason": quiet})
-    for (mid,) in (db.execute("SELECT id FROM web_monitors WHERE status='active' AND next_run_at<=? "
-                              "ORDER BY next_run_at, id", (now,)).fetchall() if monitors else ()):
+    # Due, or set further away than one interval: it was set while the clock was ahead (OPS-18), and waiting for the
+    # clock to catch up would silence it for as long as the step.
+    for (mid,) in (db.execute("SELECT id FROM web_monitors WHERE status='active' AND (next_run_at<=? OR "
+                              "next_run_at>?+interval_seconds) ORDER BY next_run_at, id", (now, now)).fetchall()
+                   if monitors else ()):
         mon = _monitor(db, mid)
         if budget_left <= 0:
             report["skipped"].append({"monitor_id": mid, "reason": f"max_tasks {max_tasks} reached"})

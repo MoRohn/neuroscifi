@@ -8,6 +8,7 @@ import types
 import pytest
 
 from neuroscifi.instance import store
+from neuroscifi import trouble
 from neuroscifi.presence import activity, aggregator
 from neuroscifi.webcortex import orchestrator, state
 
@@ -323,3 +324,12 @@ def test_model_answer_stage_is_worded_as_what_happens():
     act, detail, _, _ = aggregator._running(task, {"kind": "synthesized", "detail": {}}, 0, True)
     assert act == "reasoning" and detail == "The local model is writing an answer from the collected evidence"
     assert "verified" not in detail
+
+
+def test_a_long_unstreamed_call_is_work_not_a_silent_model(inst):
+    """Day 1 package 6: an unstreamed call has no words to count; past 15 s it is still a call in progress."""
+    db, path = inst
+    with activity.track("reasoning", subsystem="reasoning", purpose="research_critique", clock=lambda: time.time() - 20):
+        s = derive(db, path)
+    entry = [c for c in s["activities"] if c["activity"] == "reasoning"]
+    assert entry and entry[0]["detail"] != trouble.said("model_silent") and s["signals"]["inflight_inference"] == 1, entry

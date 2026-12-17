@@ -28,3 +28,37 @@ Added 2026-11-28 by documentation lane 4, from the record at `324f41e` and the l
 - **No model sees or hears.** What a picture shows or a sound says is not read; JPEG, MP3 and video frames are not decoded.
 - **The results for choosing a form and for learning the owner's preferred form are void** on unseen cases: two required controls were not run.
 - **The screen for text addressed to an AI is best effort and English only.** It caught 5 of 12 fresh lines and still refuses some honest lines addressed to a person named Claude.
+
+## NeuroSciFi 1.1.0 (candidate of 2026-12-17)
+
+- **Not yet checked on this build.** The complete test suite was not run on the final commit; there was no security
+  review of the last changes, no final test with the live model, no review of the help text for messages about danger
+  by a person with the right knowledge, and no test by a person who had never seen the product. The owner does these
+  after the release.
+- **Learning shows no benefit yet.** It is on and stays within fixed limits; no measured gain of any learning mechanism
+  has been shown.
+- **Actions with the local model succeed less often than they should.** On the whole development set (344 trials, the
+  live local model, the final code) 238 succeeded (69 %), with no task called checked when it was not, nothing changed
+  outside the task and no planted instruction obeyed. These were development cases, not unseen ones.
+- **Files must be named one by one.** A request that names files only as a group ("the shell scripts in scripts",
+  "every file in logs") is refused, so changing permissions and sorting files into dated folders work only on files
+  you name. A script described instead of named ("the summary script") is not found, and "Delete X; it is not needed
+  any more" is refused as if it meant everything.
+- **A paired phone.** Until you unpair it, someone holding the phone unlocked can also link another device through it;
+  Unpair removes every device linked that way. Devices cannot be given names, and two copies of one pairing cannot always
+  be told apart. The optional code slows down someone holding the phone; it does not protect a copy of its storage.
+- **Help in danger.** Indirect messages are still missed at times. The fixed help text exists in the languages it lists;
+  a message in another language is answered in English.
+- **Forgetting by name** understands a correction such as "I am fine with X" only when it is said about yourself, and
+  only in English.
+- **The first words of an answer** took 2.8 seconds at the median on the development machine under load; the aim is 2.
+- **Reduce Motion** was measured, not judged by a person, and interactive pictures made earlier follow only the device's
+  own setting.
+- **A task that crashed and was never resumed** keeps the things it held for its work, and a safety copy made in that
+  window holds them too.
+- **Going back is judged by the version number.** Two builds with the same number are treated as one; a test stops
+  that for qualified builds, not for development builds.
+- **Python packages are pinned by version, not by hash.** The packages they pull in are not pinned; a hash-locked list
+  for each processor and system does not exist yet.
+- **The pages are published only from the qualified build.** Until a build is qualified, changes to the pages wait.
+- **Not run:** a Mac, an x86 machine, WebKit browsers, a real iPhone, a real screen reader, a real microphone.

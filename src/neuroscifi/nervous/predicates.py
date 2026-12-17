@@ -69,10 +69,12 @@ PREDICATES = {
     "field_equals": {"path": ("jsonpath", True), "value": ("json", True)},
     # ruling R-18 (lane N20): the relations, vocab.RELATIONS; evaluated by verify.relate on what the loop reads back
     "moved": {"from": ("relpath", True), "to": ("relpath", True)},
+    "copied": {"from": ("relpath", True), "to": ("relpath", True)},      # Day 1 package 5
     "moved_each": {"folder": ("relpath", True), "transform": ("transform", True), "ending": ("text", False)},
     "same_text": {"path": ("relpath", True), "text": ("quote", True)},
     "counted": {"path": ("relpath", True), "source": ("relpath", True), "word": ("text", True)},
     "sorted_unique": {"path": ("relpath", True), "source": ("relpath", True)},
+    "unique_in_order": {"path": ("relpath", True), "source": ("relpath", True)},       # Day 1 (LIVE-01)
     "rows_as_json": {"path": ("relpath", True), "source": ("relpath", True)},
     "column_of": {"path": ("relpath", True), "source": ("relpath", True), "column": ("text", True)},
     "ini_value": {"path": ("relpath", True), "section": ("text", True), "key": ("text", True),
@@ -84,8 +86,8 @@ PREDICATES = {
 NAMES = tuple(PREDICATES)
 FILE_PREDICATES = ("file_exists", "file_absent", "file_digest", "file_contains")
 # vocab.RELATIONS (this module imports nothing; a test holds the two equal)
-RELATIONS = ("moved", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
-             "ini_value", "record_holds", "record_appended", "record_absent")
+RELATIONS = ("moved", "copied", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
+             "ini_value", "record_holds", "record_appended", "record_absent", "unique_in_order")
 RECORD_RELATIONS = ("record_holds", "record_appended", "record_absent")
 MAX_TRANSFORM = 64
 # the entity states of percept.ENTITY_STATES (this module imports only vocab; tests hold the two equal)
@@ -105,11 +107,14 @@ MEANINGS = {
     "exit_status": "the command ended with this status", "count_delta": "the number of such controls changed by delta",
     "field_equals": "the service's answer holds the value at the path",
     "moved": "the file at `to` has the bytes `from` had, and `from` is gone",
+    "copied": "the file at `to` has the bytes `from` had, and `from` is still there as it was",
     "moved_each": "every file directly in the folder (of the name `ending` when given) is now where the transform "
                   "puts it, with the same bytes",
     "same_text": "the file holds exactly the text the request quotes",
     "counted": "the file holds the number of lines of `source` that contain `word`",
     "sorted_unique": "the file's lines are the sorted unique non-empty lines `source` had (path may equal source)",
+    "unique_in_order": "the file's lines are the non-empty lines `source` had, each once, in the order they first "
+                       "came (path may equal source)",
     "rows_as_json": "the file is a JSON list of one object per CSV row of `source`, keyed by its header",
     "column_of": "the file's lines are one CSV column of `source`, in order",
     "ini_value": "`key` under [section] of the INI file is `value`, every other setting as before",
@@ -388,14 +393,16 @@ def bind(pred: dict, params: dict) -> dict:
     return parse(bound, literal=True)                     # lengths and formats of the bound text
 
 
-def grammar() -> str:
+def grammar(names=None) -> str:
     """The predicate grammar in plain lines, generated from PREDICATES, MEANINGS and ARGUMENT_WORDS (lane N24): one
     line per name with its arguments and their kinds (`?` optional; `*` a relation's words, which must be the
-    request's own), then what each kind used may be."""
+    request's own), then what each kind used may be. `names` (Day 1 package 5): only these predicates."""
     lines = ['A check is one predicate, written {"p": NAME, ARGUMENT: VALUE, ...} with exactly these arguments '
              "(? marks one that may be left out; * marks words copied from the request):"]
     used = []
     for name, spec in PREDICATES.items():
+        if names is not None and name not in names:
+            continue
         args = []
         for arg, (kind, required) in spec.items():
             said = "*" if name in RELATIONS and kind in ("text", "quote", "relpath", "scalar") else ""
@@ -408,11 +415,14 @@ def grammar() -> str:
     return "\n".join(lines)
 
 
-def schema() -> dict:
+def schema(names=None) -> dict:
     """The JSON schema of one plan predicate, generated from PREDICATES (lane N24): anyOf one object per name, `p`
-    that name, its required arguments required, no other key (no `via`: a plan names no tool)."""
+    that name, its required arguments required, no other key (no `via`: a plan names no tool). `names` (Day 1
+    package 5): only these predicates."""
     branches = []
     for name, spec in PREDICATES.items():
+        if names is not None and name not in names:
+            continue
         props = {"p": {"type": "string", "enum": [name]}}
         props.update({arg: _ARGUMENT_SCHEMAS[kind] for arg, (kind, _) in spec.items()})
         branches.append({"type": "object", "additionalProperties": False, "properties": props,

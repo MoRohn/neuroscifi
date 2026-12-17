@@ -136,10 +136,88 @@ def verb_cues_in(text: str, cues) -> list[str]:
 _REMOVE_PHRASES = REMOVE_CUES + tuple(p for p in PERMANENCE_CUES if set(p.split()) & set(REMOVE_CUES))
 
 
+# decision O-9: "Permanently delete X" (a permanence adverb right before the removal word) asks it in verb position
+_PERMANENT_ADVERB = re.compile(r"(?<![\w'])(?:permanently|irreversibly|forever)\s+(?=(?:" + "|".join(REMOVE_CUES)
+                               + r")(?![\w']))", re.IGNORECASE)
+
+
 def asks_permanence(objective: str) -> bool:
-    """Whether the objective asks for a removal for good: a REMOVE_CUES word in verb position and a PERMANENCE_CUES
-    phrase anywhere (the `irreversible` rule of A3). Such a task is never done in a weaker way (lane N18)."""
-    return bool(verb_cues_in(objective, _REMOVE_PHRASES) and cues_in(objective, PERMANENCE_CUES))
+    """Whether the objective asks for a removal for good: a REMOVE_CUES word in verb position (a permanence adverb
+    right before it is read past) and a PERMANENCE_CUES phrase anywhere (the `irreversible` rule of A3). Such a task is
+    never done in a weaker way (lane N18)."""
+    return bool(verb_cues_in(_PERMANENT_ADVERB.sub("", objective or ""), _REMOVE_PHRASES)
+                and cues_in(objective, PERMANENCE_CUES))
+
+
+# decision O-9: a plain removal of one record of a connected service
+_MANY = re.compile(r"(?<![\w'])(?:all|every|each|both|everything|any)(?![\w'])", re.IGNORECASE)
+_KEEPING = ("archive", "trash")             # a service's own tool that keeps what it takes away
+
+
+def one_removal(objective: str, records) -> dict | None:
+    """Decision O-9: the one record a plain request removes ("delete the item Paper towels"): "remove" or "delete" in
+    verb position, no "all", "every", "each" or the like, and of the records the first read listed exactly one whose
+    name (a text value of it) the request says whole; None otherwise (several matches, none, or more than one named)."""
+    if not verb_cues_in(objective, ("remove", "delete")) or _MANY.search(objective or ""):
+        return None
+    named = [r for r in records or () if isinstance(r, dict)
+             and any(isinstance(v, str) and len(v.strip()) > 1 and _whole_word(" ".join(v.split()), objective)
+                     for v in r.values())]
+    return named[0] if len(named) == 1 else None
+
+
+# decision O-9: "into folders by month, such as 2027-06": the folders' names follow a pattern the request gives
+_FOLDERS_BY = re.compile(r"(?<![\w'])(?:by|for\s+each|per)\s+(?:the\s+)?(year|month|day|date|file\s+type|type|kind|"
+                         r"extension|ending)s?(?![\w'])", re.IGNORECASE)
+_EXAMPLE_NAME = re.compile(r"(?:such\s+as|like|e\.g\.,?|for\s+example)\s+[\"'\u201c\u2018]?(\d{4}(?:-\d{2}){0,2})"
+                           r"(?![\w-])", re.IGNORECASE)
+_DATE_PATTERNS = {"year": r"\d{4}", "month": r"\d{4}-\d{2}", "day": r"\d{4}-\d{2}-\d{2}",
+                  "date": r"\d{4}-\d{2}-\d{2}"}
+
+
+def folders_by(objective: str) -> dict | None:
+    """Decision O-9: {"kind": "date", "pattern": regex} for folders by year, month or day (the request's own example
+    gives the pattern, "such as 2027-06"), {"kind": "kind"} for folders by file type; None when the request asks
+    for neither."""
+    found = _FOLDERS_BY.search(objective or "")
+    if found is None:
+        return None
+    word = found.group(1).lower().split()[-1]
+    if word in ("type", "kind", "extension", "ending"):
+        return {"kind": "kind"}
+    example = _EXAMPLE_NAME.search(objective)
+    if example is not None:
+        return {"kind": "date", "pattern": r"\d{4}" + r"-\d{2}" * example.group(1).count("-")}
+    return {"kind": "date", "pattern": _DATE_PATTERNS[word]}
+
+
+def prefer_tool(names) -> str | None:
+    """Decision O-9: a service's own tool that archives or trashes, preferred to a removal that cannot be undone."""
+    return next((n for n in names if set(str(n).lower().split("_")) & set(_KEEPING)), None)
+
+
+# Day 1 package 5 (the lead's bounds of 2026-12-16): ordinary change phrases that read `persistent`, never more, in
+# verb position as R-10 says but not after a bare "to" ("she told me to get rid of it" is a remark): "get rid of X",
+# "turn X into Y" (a thing named between the two, not a direction). They are not REMOVE_CUES: no permanence word lifts
+# them to `irreversible`.
+_PLAIN_CHANGE = re.compile(
+    r"(?:^|[" + re.escape("".join(CLAUSE_BREAKS)) + r"]|(?<![\w'])(?:"
+    + _alternatives(CLAUSE_WORDS + tuple(w for w in LEAD_INS if w != "to")) + r")(?![\w']))\s*(?:(?:"
+    + _alternatives(LEAD_ADVERBS) + r")\s+)?"
+    r"(?:get\s+rid\s+of|turn\s+(?!(?:left|right|around|back|over|off|on|up|down|into)\b)\S.{0,80}?\s+into)(?!\w)")
+
+
+_NEW = re.compile(r"(?<![\w'])new(?![\w'])")
+
+
+def asks_new(objective: str) -> bool:
+    """Day 1 package 5: the request asks for something to be made: "create" or "make" in verb position, or the word
+    "new" ("Add a new item ...")."""
+    return bool(verb_cues_in(objective, ("create", "make"))) or _NEW.search((objective or "").lower()) is not None
+
+
+def plain_change(text: str) -> bool:
+    return _PLAIN_CHANGE.search((text or "").lower().replace("\u2019", "'")) is not None
 
 
 def ceiling(objective: str) -> str:
@@ -149,7 +227,7 @@ def ceiling(objective: str) -> str:
         return "irreversible"
     if verb_cues_in(objective, COMMUNICATE_CUES):
         return "outward"
-    if verb_cues_in(objective, CHANGE_CUES):
+    if verb_cues_in(objective, CHANGE_CUES) or plain_change(objective):
         return "persistent"
     if verb_cues_in(objective, NAVIGATE_CUES):
         return "reversible"
@@ -291,6 +369,11 @@ def faults(plan, objective: str) -> list[tuple[str, str]]:
                     out.append(("c", f"{fragment(name)}: {fragment(value)}: the request does not name it"))
             elif _collapse(value) not in collapsed:
                 out.append(("c", f"{fragment(name)}: {fragment(value)}: not written in the request"))
+            # words with a space ("put it in On order": a records list) are no path token; the act's rule still holds
+            elif name in PATH_PARAMETERS and value.strip() not in (".", "./") and len(value.split()) == 1 \
+                    and not path_named(value, objective):
+                out.append(("c", f"{fragment(name)}: {fragment(value)}: the request does not name this file or "
+                                 "folder as a whole name"))
     if any(it.get("verb") == "communicate" for it in items) and not verb_cues_in(objective, COMMUNICATE_CUES):
         out.append(("d", "verb communicate: the request asks for nothing to be sent"))
     lists = [(f"intention {i} expect", it.get("expect", []), MAX_EXPECT) for i, it in enumerate(items)]
@@ -349,6 +432,112 @@ def _whole_word(name: str, text: str) -> bool:
     return re.search(rf"(?<![^\W_]){re.escape(name.casefold())}(?![^\W_])", text.casefold()) is not None
 
 
+# Day 1 package 4 (review item 2): a file or folder counts as named by the request only as a whole path token, case
+# kept ("a.txt" is not named by "data.txt", "photos" not by "photos2024", "notes" not by "notes.txt", "notes.txt" not
+# by "Notes.txt"), and never when the request names it to be left alone ("except notes.txt", "not b.txt")
+PATH_PARAMETERS = ("path", "to", "from", "source")
+_EDGE = ".,;:!?\"'()[]{}<>\u201c\u201d\u2018\u2019`"
+_SENTENCE_END = r"(?:[;!?\n]|\.(?=\s|$))"
+_EXCEPT_ALL = re.compile(r"(?<![^\W_])(?:except(?:\s+for)?|apart\s+from|other\s+than|excluding|but\s+not|save\s+for)"
+                         r"(?![^\W_])(.*?)(?=" + _SENTENCE_END + r"|$)", re.IGNORECASE | re.DOTALL)
+_EXCEPT_NEAR = re.compile(r"(?<![^\W_])(?:not|never|without|leave|leaving|keep|keeping)(?![^\W_])((?:\s+[^\s,;!?]+){1,4})",
+                          re.IGNORECASE)
+
+
+def path_tokens(objective: str) -> set[str]:
+    """The request's whole words with their edge punctuation removed, and each quoted part whole (case kept)."""
+    text = objective or ""
+    found = {w.lstrip(_EDGE.replace(".", "")).rstrip(_EDGE) for w in text.split()}     # ".envrc", "../x.txt" kept
+    found |= {q.strip(_EDGE + " ") for q in _QUOTED.findall(text)}
+    return {f for f in found if f}
+
+
+def excepted(objective: str) -> set[str]:
+    """The path tokens the request names to be left alone: what follows "except", "apart from", "other than",
+    "excluding", "but not" to the end of its sentence, and the next four words after "not", "never", "without",
+    "leave", "keep"."""
+    spans = [m.group(1) for m in _EXCEPT_ALL.finditer(objective or "")]
+    spans += [m.group(1) for m in _EXCEPT_NEAR.finditer(objective or "")]
+    return path_tokens(" ".join(spans))
+
+
+def path_named(path: str, objective: str) -> bool:
+    """`path` (relative to the place) is a whole path token of the request, case kept, or each of its parts is one
+    ("exports/report.txt" for "report.txt in the exports folder"), and neither it nor its last part is excepted."""
+    if not isinstance(path, str):
+        return False
+    rel = path.strip()
+    while rel.startswith("./"):
+        rel = rel[2:]
+    rel = rel.rstrip("/")
+    if not rel or rel in (".", ".."):
+        return False
+    said, left = path_tokens(objective), excepted(objective)
+    if rel in left or rel.rsplit("/", 1)[-1] in left:
+        return False
+    return rel in said or all(part in said for part in rel.split("/"))
+
+
+# Security re-review P4-1: a removal, a move or a writing over an existing file needs a word of the request that asks
+# for it on that path: the nearest verb before the path's name in its sentence (else the nearest after it) is one of
+# the class of the change. A verb whose object is a source (MAKE_FROM: "summarise memo.txt into ...", "copy a.txt to
+# b.txt") asks for the change only on a path after to, into, as, called or named; a verb that makes (MAKE: "save a
+# summary of memo.txt as ...") never on a path after "of" or "from" (its source); another verb ("remove the
+# duplicates from names.txt", "set port in app.ini") asks it wherever.
+REMOVE_ASKS = REMOVE_CUES + ("trash", "get rid of", "clean up", "tidy", "tidy up", "clear", "clear out", "throw away",
+                             "empty", "drop")
+MOVE_ASKS = ("move", "rename", "put", "place", "sort", "organize", "organise", "tidy", "tidy up", "clean up",
+             "archive", "turn", "relocate", "transfer", "group")
+MAKE_FROM = ("copy", "convert", "turn", "export", "extract", "summarise", "summarize", "merge", "split", "count",
+             "list", "collect", "gather", "combine", "join")
+MAKE = ("save", "write", "make", "create", "put")
+WRITE_ASKS = tuple(c for c in CHANGE_CUES if c not in ("run", "execute", "install", "build", "download", "import"))
+WRITE_ASKS += MAKE_FROM + MAKE + REMOVE_ASKS + ("strip", "dedupe", "deduplicate", "cut", "fix", "correct", "clean", "overwrite", "fill", "change", "lowercase",
+                                       "uppercase", "capitalise", "capitalize", "number", "reverse")
+_ALL_VERBS = tuple(set(NAVIGATE_CUES + CHANGE_CUES + COMMUNICATE_CUES + REMOVE_ASKS + MOVE_ASKS + WRITE_ASKS
+                       + ("summarise", "summarize", "count", "read", "look", "compare", "use", "check")))
+_VERB_ANY = re.compile(r"(?<![\w'])(?:" + _alternatives(_ALL_VERBS) + r")(?![\w'])", re.IGNORECASE)
+_SOURCE_BEFORE = re.compile(r"(?<![\w'])(?:of|from)\s+(?:(?:the|my|your|this|that)\s+)?(?:(?:file|folder)\s+)?$",
+                            re.IGNORECASE)
+_TARGET_BEFORE = re.compile(r"(?<![\w'])(?:to|into|as|called|named|over)\s+(?:(?:the|my|your|a|new|file|"
+                            r"folder)\s+){0,3}$", re.IGNORECASE)
+
+
+_NEW_ONE = re.compile(r"(?<![\w'])(?:new|separate|another|different|second)\s+(?:file|list|copy|one)(?![\w'])|"
+                     r"(?<![\w'])a\s+copy(?![\w'])", re.IGNORECASE)
+
+
+def asks_on(path: str, how: str | None, objective: str) -> bool:
+    """Security re-review P4-1 (above): whether the request asks for the change `how` (remove, move, or else a writing
+    over) on the existing `path` it names."""
+    text = re.sub(r"\[[^\]\n]*\]", lambda m: " " * len(m.group(0)), unquoted(objective or ""))   # "[export]" is a name
+    name = path if path in path_tokens(objective) else path.rstrip("/").rsplit("/", 1)[-1]
+    cues = REMOVE_ASKS if how == "remove" else MOVE_ASKS if how == "move" else WRITE_ASKS
+    for m in re.finditer(r"(?<![\w.\-/])" + re.escape(name) + r"(?![\w\-/]|\.\w)", text):
+        start = max([e.end() for e in re.finditer(_SENTENCE_END, text[:m.start()])] or [0])
+        ends = [e.start() for e in re.finditer(_SENTENCE_END, text[m.end():])]
+        sentence_end = m.end() + (ends[0] if ends else len(text) - m.end())
+        before = [v for v in _VERB_ANY.finditer(text, start, m.start())]
+        after = [v for v in _VERB_ANY.finditer(text, m.end(), sentence_end)]
+        verb = before[-1] if before else after[0] if after else None
+        if verb is None:
+            continue
+        word = " ".join(verb.group(0).lower().split())
+        if word not in cues:
+            continue
+        if how in ("remove", "move"):
+            return True
+        if _NEW_ONE.search(text, m.end(), sentence_end):
+            continue                    # P4-3: "X into a new file": X is a source, never written over
+        lead = text[max(start, m.start() - 40):m.start()]
+        if word in MAKE_FROM and (not before or _SOURCE_BEFORE.search(lead) or not _TARGET_BEFORE.search(lead)):
+            continue
+        if word in MAKE and _SOURCE_BEFORE.search(lead):
+            continue
+        return True
+    return False
+
+
 # Ruling R-14: quoted text (double, curly or back quotes, to the line's end when unclosed; single quotes only as a
 # pair that stands apart from a word, so an apostrophe is not a quote) and the rest of a sentence after a
 # QUOTE_LEAD_INS word are data
@@ -365,15 +554,137 @@ def unquoted(text: str) -> str:
     return _SAYS.sub(" ", _QUOTED.sub(" ", text or ""))
 
 
+def opens_as_action(text: str, *, name: str | None = None) -> bool:
+    """Whether the text, after "please" or "can you", begins with an act opener."""
+    text = _strip_polite(" ".join((text or "").split()), name).casefold()
+    return any(_cue_pattern(c).match(text) for c in ACT_OPENERS) or _PLAIN_CHANGE.match(text) is not None
+
+
+# Day 1 package 5 (UAT-08): words that name the person's own files: a file with its extension, a path, or a kind of
+# file after "my" or "our" ("my photos", "our old invoices"). With a verb of acting or reading, or as a question, such
+# words are a request about the allowed place; without either they are a remark ("I love my photos"). A file kind
+# without "my" ("what documents does a passport need?") is the world's.
+FILE_EXTENSIONS = ("txt", "md", "pdf", "doc", "docx", "xls", "xlsx", "csv", "tsv", "json", "yaml", "yml", "ini",
+                   "toml", "cfg", "log", "py", "js", "html", "htm", "xml", "odt", "ods", "odp", "ppt", "pptx", "rtf",
+                   "jpg", "jpeg", "png", "gif", "svg", "webp", "heic", "mp3", "wav", "mp4", "mov", "zip", "tar", "gz",
+                   "sh")
+FILE_KINDS = ("files", "file", "folders", "folder", "directories", "directory", "documents", "document", "downloads",
+              "desktop", "pdfs", "pdf", "photos", "pictures", "images", "spreadsheets", "spreadsheet", "notes",
+              "invoices", "receipts", "music", "videos", "home folder")
+READ_CUES = ("count", "list", "show", "read", "find", "look at", "open", "tell me", "sort", "check")
+OWN_FILES = re.compile(
+    r"(?<![\w/.-])[\w-]+(?:\.[\w-]+)*\.(?:" + "|".join(FILE_EXTENSIONS) + r")(?![\w.])"
+    r"|(?<![\w:/.~-])(?:~/[^\s'\"<>]+|/[\w.-]+/[^\s'\"<>]*)"
+    r"|(?<!\w)(?:my|our)\s+(?:[^\W\d_]+\s+)?(?:" + _alternatives(FILE_KINDS) + r")(?!\w)"
+    r"|(?<!\w)(?:" + _alternatives(FILE_KINDS) + r")\s+(?:do|did|have|had)\s+(?:i|we)(?!\w)"
+    r"|(?<!\w)(?:in here|this folder|that folder)(?!\w)", re.IGNORECASE)
+# Day 1 package 5 (own development examples): "put the jpg files into photos" names the person's files by their kind
+# only; it counts as their files when the message is an instruction, never in a question ("how do I move the jpg
+# files on a mac?"). "in meeting.txt change Monday to Tuesday": a leading "in FILE" is read past to find the verb.
+_HELD = r"(?:files?|images?|photos?|pictures?|documents?|logs?|scans?|copies)"
+_IN_FOLDER = r"\s+(?:in|inside|under)\s+(?:the\s+)?(?:folder\s+)?(?!(?:a|an|the|this|that|your|general)\b)[\w.-]+"
+# Day 1, decision O-9 (development examples, round 3): "the duplicate files in scans", "the logs", "how many pdf files
+# are in reports?" name the person's files held in a folder of the place
+KIND_FILES = re.compile(r"(?<!\w)(?:the|all(?:\s+the)?|these|those)\s+(?:(?:" + "|".join(FILE_EXTENSIONS)
+                        + r")s?\s+(?:files?|images?|photos?|pictures?|documents?)|(?:duplicate\s+)?" + _HELD
+                        + _IN_FOLDER + r"|logs)(?!\w)", re.IGNORECASE)
+_COUNT_HELD = re.compile(r"(?<!\w)how\s+many\s+(?:[\w-]+\s+)?" + _HELD + r"\s+(?:are\s+)?" + _IN_FOLDER.lstrip(r"\s+")
+                         .replace("(?:in|inside|under)", "(?:in|inside|under)", 1) + r"(?!\w)", re.IGNORECASE)
+_LEAD_FILE = re.compile(r"^(?:in|inside|within)\s+(?:the\s+file\s+)?[\w-]+(?:\.[\w-]+)*\.(?:"
+                        + "|".join(FILE_EXTENSIONS) + r")\s*,?\s+(?=\w)", re.IGNORECASE)
+# Day 1 package 5 (development examples, round 2): a question for the agent's view, or how the person could do
+# something, is conversation even when it names a file ("what do you think about naming files like report.txt?").
+_OPINION = re.compile(r"^\s*(?:(?:what|how)\s+(?:do|would|should|could|can)\s+(?:you|i|we)\b(?!\s+have\b)"
+                      r"|why\b|should\s+i\b|is\s+it\s+(?:ok|okay|fine|better|wise)\b)", re.IGNORECASE)
+# Day 1 package 5 (webcortex's measurement-record test: "Is my workspace folder backed up somewhere?" became an
+# action): a yes/no question is about the files only when it asks what they hold or whether something is there
+_ASKS_WHAT = re.compile(r"^\s*(?:how many|how much|how big|which|what|where|is there|are there|do i have|have i got)\b"
+                        r"|(?<!\w)(?:in|inside|contain|contains|containing|have|has|hold|holds|any|empty|exist|exists|"
+                        r"there)(?!\w)", re.IGNORECASE)
+_QUESTION = re.compile(r"\?\s*$|^\s*(?:how many|how much|how big|which|what|where|when|is there|are there|"
+                       r"do i have|have i got|does|do|is|are)\b", re.IGNORECASE)
+
+
+# Day 1 package 5 (the lead's bounds of 2026-12-16): files named by their kind ("the png images", "all the text
+# files"). Code works out the set from the request's own words and this fixed table, never the model.
+IMAGE_ENDINGS = ("jpg", "jpeg", "png", "gif", "heic", "webp")
+KIND_ENDINGS = {e: (e,) for e in FILE_EXTENSIONS} | {
+    "jpg": ("jpg", "jpeg"), "jpeg": ("jpg", "jpeg"), "text": ("txt",), "markdown": ("md",), "word": ("doc", "docx"),
+    "excel": ("xls", "xlsx"), "image": IMAGE_ENDINGS, "photo": IMAGE_ENDINGS, "picture": IMAGE_ENDINGS}
+_KIND_NOUNS = {"files": None, "file": None, "documents": None, "images": IMAGE_ENDINGS, "photos": IMAGE_ENDINGS,
+               "pictures": IMAGE_ENDINGS}
+_KIND_PHRASE = re.compile(r"(?<![\w.])(the|all(?:\s+(?:the|my|of\s+the))?|these|those|my|every)\s+"
+                          r"((?:[\w'.-]+\s+){0,3}?)(files|file|documents|images|photos|pictures)(?![\w.])",
+                          re.IGNORECASE)
+_KIND_SOURCE = re.compile(r"^\s+(?:(from)|in|inside)\s+(?:the\s+|my\s+)?(?:folder\s+)?([\w][\w./-]*?)(?:\s+folder)?"
+                          r"(?=[\s,.;!?]|$)", re.IGNORECASE)
+_KIND_DEEP = re.compile(r"(?<!\w)(?:including|and|with|in\s+all)\s+(?:its\s+|their\s+|the\s+|all\s+)?"
+                        r"sub-?folders(?!\w)", re.IGNORECASE)
+
+
+def kind_named(objective: str) -> dict | None:
+    """The files a request names by their kind, as words: {"phrase", "endings", "folder", "deep", "unclear"}, or None.
+    `endings`: the table's endings for the kind word (or for "images"/"photos"/"pictures" alone); `folder`: the folder
+    named after it with "from", or with "in" when a destination follows ("move the png images in holiday to old"),
+    else None (the allowed place); `deep`: the request says to include subfolders; `unclear`: other words between the
+    article and the kind (a narrowing code cannot work out: "old" in "the old png images"), when there are any."""
+    said = unquoted(" ".join((objective or "").split()))
+    for m in _KIND_PHRASE.finditer(said):
+        words = [w.lstrip(".").casefold() for w in m.group(2).split()]
+        noun = m.group(3).casefold()
+        kind = next((w for w in reversed(words) if w in KIND_ENDINGS or w.rstrip("s") in KIND_ENDINGS), None)
+        endings = KIND_ENDINGS.get(kind, KIND_ENDINGS.get((kind or "").rstrip("s"))) if kind else _KIND_NOUNS[noun]
+        if not endings:
+            continue
+        rest = [w for w in m.group(2).split() if w.lstrip(".").casefold() != kind]
+        folder, after = None, said[m.end():]
+        src = _KIND_SOURCE.match(after)
+        if src and src.group(2).casefold() not in ("a", "an", "one") and \
+                (src.group(1) or re.search(r"(?<!\w)(?:to|into)(?!\w)", after[src.end():], re.IGNORECASE)):
+            folder = src.group(2).rstrip("/.")
+        return {"phrase": m.group(0), "endings": tuple(endings), "folder": folder,
+                "deep": _KIND_DEEP.search(said) is not None, "unclear": " ".join(rest) or None}
+    return None
+
+
+def names_own_files(text: str) -> bool:
+    """Whether the person's own words (quoted text left out) name their own files (OWN_FILES; KIND_FILES only in an
+    instruction)."""
+    said = unquoted(" ".join((text or "").split()))
+    if OWN_FILES.search(said) is not None or _COUNT_HELD.search(said) is not None:
+        return True
+    return KIND_FILES.search(said) is not None and _QUESTION.search(said) is None \
+        and bool(verb_cues_in(said, ACT_OPENERS + NOT_OPENERS))
+
+
+def asks_to_act(text: str, *, name: str | None = None) -> bool:
+    """Day 1 package 5: whether a message is a request to do something, whatever is allowed: it opens as an action
+    (`opens_as_action`), or it names the person's own files (`names_own_files`) with a verb of acting or reading in
+    verb position, or as a question ("how many PDFs are in my downloads?"). A remark about one's files has neither."""
+    if opens_as_action(text, name=name):
+        return True
+    said = _strip_polite(" ".join(unquoted(text or "").split()), name)
+    if not names_own_files(said):
+        return False
+    said = _LEAD_FILE.sub("", said, count=1)
+    if _OPINION.search(said):
+        return False
+    return bool(verb_cues_in(said, ACT_OPENERS + NOT_OPENERS + READ_CUES)) or plain_change(said) or \
+        (_QUESTION.search(said) is not None and _ASKS_WHAT.search(said) is not None)
+
+
 def act_cue(objective: str, places, *, name: str | None = None) -> bool:
     """The rule path of kind choice (AMENDMENTS E6): an act opener first, and a granted place named. `places` are
     `{"kind", "name"}` from `intake.offer`; `name` is the agent's chosen name (a polite prefix when followed by a
-    comma)."""
-    text = _strip_polite(objective or "", name).lower()
-    if not any(_cue_pattern(c).match(text) for c in ACT_OPENERS):
-        return False
-    return any(isinstance(p.get("name"), str) and p["name"].strip() and _whole_word(p["name"].strip(), objective)
-               for p in (places or ()))
+    comma). Day 1 package 5 (UAT-08): also a request that names the person's own files (`asks_to_act`, with
+    OWN_FILES) when a files or terminal place is offered, named or not: with one such place it is that place, with
+    more the task asks which (loop.route), never `no_grant`."""
+    named = any(isinstance(p.get("name"), str) and p["name"].strip() and _whole_word(p["name"].strip(), objective)
+                for p in (places or ()))
+    if opens_as_action(objective, name=name) and named:
+        return True
+    return any(p.get("kind") in ("files", "terminal") for p in (places or ())) and names_own_files(objective) \
+        and asks_to_act(objective, name=name)
 
 
 def intent_class(environment: str, verbs, roles) -> str:
@@ -387,7 +698,8 @@ def intent_class(environment: str, verbs, roles) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-__all__ = ["ACT_OPENERS", "FRAGMENT_CHARS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_FAULTS", "MAX_INTENTIONS",
-           "FIXES", "NOT_OPENERS", "POLITE_PREFIXES", "RETRY_NOTE", "ROLE_WORDS", "RULES", "STOP_WORDS", "act_cue", "bind",
-           "ceiling", "check_plan", "content_tokens", "cues_in", "faults", "fragment", "intent_class", "intentions",
-           "refusal_note", "tokens", "unquoted", "verb_cues_in"]
+__all__ = ["folders_by", "one_removal", "prefer_tool", "ACT_OPENERS", "FRAGMENT_CHARS", "Intention", "LETTERS", "MAX_EXPECT", "MAX_FAULTS", "MAX_INTENTIONS",
+           "FIXES", "FILE_EXTENSIONS", "FILE_KINDS", "NOT_OPENERS", "OWN_FILES", "READ_CUES", "POLITE_PREFIXES",
+           "RETRY_NOTE", "ROLE_WORDS", "RULES", "STOP_WORDS", "act_cue", "asks_to_act", "bind", "ceiling", "check_plan",
+           "content_tokens", "cues_in", "excepted", "faults", "fragment", "intent_class", "intentions", "names_own_files",
+           "opens_as_action", "path_named", "path_tokens", "refusal_note", "tokens", "unquoted", "verb_cues_in"]

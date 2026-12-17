@@ -276,8 +276,10 @@ def database_checks(path):
             birth = db.execute("SELECT value FROM meta WHERE key='birth'").fetchone()
         finally:
             db.close()
-    except sqlite3.Error as error:
-        checks.append(_check("database", "fail", f"cannot read {path} as an instance: {error}"))
+    except (sqlite3.Error, UnicodeDecodeError) as error:     # a damaged file: its words and the restore (OPS-05)
+        from .. import trouble
+        checks.append(_check("database", "fail", trouble.said("damaged", file=path, restore=trouble.restore_words(
+            path, missing=False)) + f" ({type(error).__name__}: {str(error)[:120]})"))
         return checks
     checks.append(_check("instance", "ok" if birth else "fail",
                          "birth record present" if birth else "no birth record: not a NeuroSciFi instance"))

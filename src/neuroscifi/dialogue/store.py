@@ -41,9 +41,12 @@ def thread_for(db, person, now) -> str:
     return row[0] if row and 0 <= now - row[1] < THREAD_GAP else new_id("dh_")
 
 
+_ANSWERED = "NOT coalesce(json_extract(detail,'$.pending'),0)"     # a message kept before its reply (add_pending)
+
+
 def turns(db, person, *, thread=None, limit=8, since=None) -> list:
-    """The latest turns, oldest first."""
-    where, params = "person=?", [person]
+    """The latest answered turns, oldest first."""
+    where, params = f"person=? AND {_ANSWERED}", [person]
     if thread is not None:
         where, params = where + " AND thread=?", params + [thread]
     if since is not None:
@@ -53,7 +56,8 @@ def turns(db, person, *, thread=None, limit=8, since=None) -> list:
 
 
 def by_request(db, person, request):
-    found = _rows(db, "SELECT * FROM dialogue_turns WHERE person=? AND request=?", (person, request)) if request else []
+    found = _rows(db, f"SELECT * FROM dialogue_turns WHERE person=? AND request=? AND {_ANSWERED}",
+                  (person, request)) if request else []
     return found[0] if found else None
 
 
@@ -66,6 +70,32 @@ def add_turn(db, *, person, thread, surface, said, reply, situation, detail, now
                (tid, person, thread, surface, voice_session, request, said, reply, situation, look_up,
                 json.dumps(detail, sort_keys=True), now))
     return tid
+
+
+def add_pending(db, *, person, surface, said, now, voice_session=None, request=None) -> str:
+    """Day 1 package 7 (DAY1-R05): a message kept as soon as it is received, before its reply exists, so a stop in
+    mid-reply leaves it to be named at the next start. A turn like any other (every forget reaches it), marked pending
+    and with no reply; `settle` gives it its reply, `drop_pending` removes it when nothing is to be kept. Own write."""
+    with store.write(db):
+        return add_turn(db, person=person, thread=thread_for(db, person, now), surface=surface, said=said, reply="",
+                        situation="casual", detail={"pending": 1}, now=now, voice_session=voice_session,
+                        request=request)
+
+
+def settle(db, turn_id, *, thread, reply, situation, detail, look_up=None) -> str:
+    """The reply of a kept message (add_pending). Caller owns the transaction."""
+    db.execute("UPDATE dialogue_turns SET thread=?, reply=?, situation=?, look_up=?, detail=? WHERE id=?",
+               (thread, reply, situation, look_up, json.dumps(detail, sort_keys=True), turn_id))
+    return turn_id
+
+
+def drop_pending(db, turn_id) -> None:
+    """Remove a kept message that was not answered here (it went to research, or nothing is kept). Own write."""
+    if db.execute("SELECT 1 FROM dialogue_turns WHERE id=? AND json_extract(detail,'$.pending')=1",
+                  (turn_id,)).fetchone() is None:
+        return
+    with store.write(db):
+        db.execute("DELETE FROM dialogue_turns WHERE id=? AND json_extract(detail,'$.pending')=1", (turn_id,))
 
 
 def add_evidence(db, *, person, dimension, direction, scope, situation, source, weight, now, turn_id=None, thread=None,
@@ -125,11 +155,12 @@ def _drop(db, turn_ids, evidence_ids, now) -> dict:
     return {"turns": n, "evidence": e, "habits": learn.recheck(db, now)}
 
 
-def _logged(db, target, effects, now):
+def logged(db, target, effects, now):
     """One deletion_log row naming the archives it made stale (checkpoints._causes reads them, so a rewrite can take
     the exchange out of each) and the state version it committed at. Nothing was there to forget: nothing is written, so
-    a repeated press cannot make every archive stale again."""
-    if not effects["turns"] and not effects["evidence"]:
+    a repeated press cannot make every archive stale again. `effects["held"]`: rows other stores removed with it
+    (instance/forgetting.py holders). Caller owns the transaction."""
+    if not effects["turns"] and not effects["evidence"] and not effects.get("held"):
         return effects | {"checkpoints_stale": []}
     stale = [i for (i,) in db.execute("SELECT id FROM checkpoints WHERE status='valid' ORDER BY id")]
     db.executemany("UPDATE checkpoints SET status='stale' WHERE id=?", [(i,) for i in stale])
@@ -142,17 +173,24 @@ def _logged(db, target, effects, now):
 def forget_turns(db, person, now, *, turn_id=None, since=None, thread=None) -> dict:
     """Forget one exchange, one conversation, everything since a time, or (none given) everything this person said,
     with what was learned from it. `learned without a turn` (expired text, settings) goes only with everything."""
+    with store.write(db):
+        target, effects = drop_turns(db, person, now, turn_id=turn_id, since=since, thread=thread)
+        return logged(db, target, effects, now)
+
+
+def drop_turns(db, person, now, *, turn_id=None, since=None, thread=None) -> tuple:
+    """forget_turns inside the caller's transaction, without its deletion_log row: (the target logged() names, the
+    effects). instance/forgetting.py adds what other stores held of it and logs once."""
     where, params = "person=?", [person]
     for column, op, value in (("id", "=", turn_id), ("at", ">=", since), ("thread", "=", thread)):
         if value is not None:
             where, params = f"{where} AND {column}{op}?", params + [value]
-    with store.write(db):
-        ids = [r[0] for r in db.execute(f"SELECT id FROM dialogue_turns WHERE {where}", params)]
-        if turn_id is not None and not ids:
-            raise NotFound("no such exchange")
-        extra = [] if len(params) > 1 else [r[0] for r in db.execute(
-            "SELECT id FROM dialogue_evidence WHERE person=?", (person,))]
-        return _logged(db, turn_id or thread or "conversation", _drop(db, ids, extra, now), now)
+    ids = [r[0] for r in db.execute(f"SELECT id FROM dialogue_turns WHERE {where}", params)]
+    if turn_id is not None and not ids:
+        raise NotFound("no such exchange")
+    extra = [] if len(params) > 1 else [r[0] for r in db.execute(
+        "SELECT id FROM dialogue_evidence WHERE person=?", (person,))]
+    return turn_id or thread or "conversation", _drop(db, ids, extra, now)
 
 
 def forget_learned(db, person, now, *, dimension=None) -> dict:
@@ -160,7 +198,7 @@ def forget_learned(db, person, now, *, dimension=None) -> dict:
     with store.write(db):
         ids = [r[0] for r in db.execute("SELECT id FROM dialogue_evidence WHERE person=?" + (
             " AND dimension=?" if dimension else ""), (person, dimension) if dimension else (person,))]
-        return _logged(db, f"learned:{dimension or 'all'}", _drop(db, (), ids, now), now)
+        return logged(db, f"learned:{dimension or 'all'}", _drop(db, (), ids, now), now)
 
 
 def withdraw(db, person, evidence_id, now) -> None:
@@ -178,7 +216,7 @@ def retire_habit(db, person, habit_id, now) -> None:
     """The person says a learned habit is not right: it stops now and consolidation never proposes it again."""
     with store.write(db):
         if not db.execute("UPDATE dialogue_habits SET state='retired', reason='withdrawn', changed_at=max(?,changed_at) "
-                          "WHERE id=? AND person=? AND state='adopted'", (now, habit_id, person)).rowcount:
+                          "WHERE id=? AND person=? AND state IN ('adopted','trial')", (now, habit_id, person)).rowcount:
             raise NotFound("no such learned habit")
         store.bump_state_version(db)
 
@@ -236,6 +274,10 @@ def carry(live: dict | None, copy, now=None) -> dict:
     copy.executemany("UPDATE dialogue_habits SET state='retired', reason=?, changed_at=? WHERE id=?",
                      [(reason, at, i) for i, reason, at in live["retired"]])
     out = _drop(copy, ids, learned, now) | {"expired": late}
+    from ..instance import forgetting      # what another store removed with a forget leaves the copy too
+    for holder in forgetting.holders():
+        if holder.replay is not None:
+            out[holder.name] = holder.replay(copy, gone)
     return {k: v for k, v in out.items() if v}
 
 

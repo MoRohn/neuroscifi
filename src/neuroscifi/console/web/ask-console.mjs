@@ -9,7 +9,7 @@
 // ApiError) to ask-state.mjs's outcomes, and from the page's real state to whether the research poll runs. Nothing is
 // guessed: no state the server did not report. mountConsoleAsk wires them, given console.js's own helpers (ctx).
 import { mountAsk } from './presence/ask.mjs';
-import { TEXT, discardConfirm, fromContinuity, fromSubmit, fromTask, projectLine } from './presence/ask-state.mjs';
+import { TEXT, discardConfirm, fromContinuity, fromSubmit, fromTask, lookLeftLine, projectLine } from './presence/ask-state.mjs';
 import { drawWhatChanged } from './presence/answer-frame.mjs';
 import { factsFromConsole } from './presence/answer-model.mjs';
 import { mountTalk } from './voice/voice-talk.mjs';
@@ -20,16 +20,26 @@ export const TERMINAL = Object.freeze(['completed', 'partial', 'failed', 'cancel
 export const IDS = Object.freeze({ form: 'askForm', field: 'askObjective', send: 'askBtn', count: 'askCount',
   status: 'askStatus', disclose: 'askDisclose', discloseRow: 'askDiscloseRow' });
 const AUTHORIZATION = 'owner-approved-disclosure';
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) ? String(values[k]) : m));
 
 // The body of POST /api/web/tasks: always the automatic choice; the disclosure only after the owner's confirmation;
 // `previous`, this page session's last question (kept in memory only), so a follow-up is read about it; `route`
 // 'research' for "Research this on the web now".
-export function requestBody({ text, disclose = false, previous = null, route = null } = {}) {
+export function requestBody({ text, disclose = false, previous = null, route = null, saying = null } = {}) {
   const body = { objective: text, mode: AUTO };
   if (disclose === true) body.authorization = AUTHORIZATION;
   if (typeof previous === 'string' && previous) body.previous = previous;
   if (route === 'research') body.route = route;
+  if (typeof saying === 'string' && SAYING_ID.test(saying)) body.saying = saying;
   return body;
+}
+
+// Day 1 package 6 (item 5): a conversation reply is shown sentence by sentence while it is written: the message carries
+// an id, and GET /api/talk/saying?id= gives the part of the reply every check has passed (console/server.py)
+const SAYING_ID = /^[A-Za-z0-9_-]{8,64}$/;
+export const SAYING_MS = 250, SAYING_POLLS = 240;     // a reply has at most 45 s (dialogue/turn.py), and a fresh draw
+export function sayingId(random = Math.random, now = Date.now) {
+  return `s${now().toString(36)}${Math.floor(random() * 2 ** 32).toString(36)}`;
 }
 
 // What POST /api/web/tasks answered (console/server.py _web_submit): a task row, or an outcome without research.
@@ -39,7 +49,9 @@ export function outcomeOf(t) {
   if (t.kind === 'clarify') return { kind: 'clarify', clarify: t.clarify };
   if (t.kind === 'history') return { kind: 'history', topic: t.topic };
   // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
-  if (t.kind === 'talk') return { kind: 'talk', said: t.said, look_up: t.look_up, turn: t.turn };
+  if (t.kind === 'talk') return { kind: 'talk', said: t.said, look_up: t.look_up, turn: t.turn, left_out: t.left_out };
+  // "yes" to an offered look-up: its exact question goes in the ask box first (SEC-02)
+  if (t.kind === 'look_up') return { kind: 'look_up', question: t.question, left_out: t.left_out };
   if (CONTINUITY.includes(t.kind)) return { kind: 'continuity', answer: t };
   return { kind: 'task', task: t };
 }
@@ -164,7 +176,17 @@ export function mountConsoleAsk(root, ctx) {
     else if (had !== Boolean(keep())) ask.redraw();
   }
 
+  // the look-up question put in the ask box (SEC-02): the next Send of that question sends it as research, never as
+  // conversation or an action (SEC-01)
+  let lookDraft = null;
+  function draftLookUp(question) {
+    ask.setDraft(question);           // not sent, so not emptied after: the field keeps it
+    lookDraft = question;
+  }
   async function send({ text, disclose, route }) {
+    // only while the field still holds the drafted question: words typed over it are the person's own message
+    if (lookDraft !== null && route == null && text === lookDraft) route = 'research';
+    lookDraft = null;
     // from the moment a new question is sent the line is about it: the earlier task is no longer followed (B1); when
     // the question does not become a task (a question back, an error, web access off, the stored answer), the earlier
     // focus task is the focus again, followed as before, so its Cancel stays (LIVING S1 fix round, B2 and M1)
@@ -183,15 +205,30 @@ export function mountConsoleAsk(root, ctx) {
       // web access's own 409
       if (!status?.config?.enabled && status?.actions !== true && status?.talk !== true) { ctx.webOff(); return { kind: 'web-off' }; }
       let t;
+      const saying = route == null ? sayingId() : null;
+      let waiting = saying !== null;
+      (async () => {         // the reply so far, until the message's own answer comes (or a reply's longest time)
+        for (let n = 0; waiting && n < SAYING_POLLS; n += 1) {
+          // a timer that does not hold a process open (Node, the checks); a page has no such timers
+          await new Promise((done) => { const timer = setTimeout(done, SAYING_MS); timer?.unref?.(); });
+          if (!waiting) return;
+          let got = null;
+          try { got = await ctx.api('GET', `/api/talk/saying?id=${saying}`); } catch { return; }
+          if (waiting && got && typeof got.said === 'string' && got.said) ask.saying(got.said);
+        }
+      })();
       try {
-        t = await ctx.api('POST', '/api/web/tasks', requestBody({ text, disclose, previous: ctx.previous(), route }));
+        t = await ctx.api('POST', '/api/web/tasks', requestBody({ text, disclose, previous: ctx.previous(), route, saying }));
       } catch (error) {
         ctx.after(error);
         return outcomeOfError(error);
+      } finally {
+        waiting = false;
       }
       const outcome = outcomeOf(t);
       if (outcome.kind === 'continuity') { context(projectOf(t), true); shown(t); return outcome; }
       if (outcome.kind === 'talk') { context(undefined); return { ...outcome, asked: text }; }
+      if (outcome.kind === 'look_up') { context(undefined); if (outcome.question) draftLookUp(outcome.question); return outcome; }
       context(undefined);
       if (outcome.kind === 'task' && typeof t.id === 'string') {
         became = true;
@@ -304,10 +341,22 @@ export function mountConsoleAsk(root, ctx) {
         return;
       }
       if (action === 'web-on') { await ctx.go('research'); ctx.showWebOff(); return; }
+      if (action === 'places') { await ctx.go('places'); return; }     // Day 1 package 5: "Allow a folder first"
       if (action === 'open-report') { if (on.task) { await ctx.go('research'); await ctx.openTask(on.task); } return; }
       // a conversation reply's (RELATIONAL): the same words (or the offered question) as research, through the ask box;
       // or the exchange forgotten (POST /api/talk), after the owner's confirmation
-      if (action === 'look-up') { if (on.question) await ask.send(on.question, { route: 'research' }); return; }
+      // SEC-02: the exact question first, with what was left out of it; put in the ask box to change, or sent as it
+      // is when the owner chose to skip this step for good (the dialog offers that); never an action (SEC-01)
+      if (action === 'look-up') {
+        if (!on.question) return;
+        const w = TEXT.talk, left = vm?.primary?.action === 'look-up' ? vm.primary.leftOut ?? [] : [];
+        const yes = await ctx.confirmAction(w.lookTitle, fill(w.lookText, { question: on.question, left: lookLeftLine(left) }),
+          w.lookOk, 'research.look_up');
+        if (!yes) return;
+        if (yes === 'standing') await ask.send(on.question, { route: 'research' });
+        else { draftLookUp(on.question); ask.render(fromSubmit({ kind: 'look_up', left_out: left }, { app: 'console' })); }
+        return;
+      }
       if (action === 'forget-talk') {
         const w = TEXT.talk;
         if (!on.turn || !(await ctx.confirmAction(w.forgetTitle, w.forgetText, w.forgetOk, 'memory.forget'))) return;

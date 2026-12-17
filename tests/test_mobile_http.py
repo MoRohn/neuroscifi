@@ -365,3 +365,28 @@ class PocketPlainHTTP(unittest.TestCase):
                 self.assertIn("X-Content-Type-Options: nosniff", text)
                 self.assertNotIn("Python", text)
                 self.assertNotIn("<html", text.lower())
+
+
+class SlowAnswer(unittest.TestCase):
+    """Day 1 package 7 (MIND-10): the request deadline ends once the request is read; an answer that takes longer
+    than the deadline (a busy model) still reaches the phone."""
+
+    def test_an_answer_slower_than_the_request_deadline_arrives(self):
+        class Slow(bridge.Handler):
+            def do_POST(self):
+                body = self.read_body(int(self.headers.get("Content-Length", "0")))
+                time.sleep(2.5)                               # the model takes longer than the deadline
+                self.reply(200, {"echo": json.loads(body)})
+        with tempfile.TemporaryDirectory() as folder:
+            server = bridge.PocketServer(("127.0.0.1", 0), Slow, deadline=1)
+            server.store = bridge.Store(Path(folder) / "db")
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                c = HTTPConnection("127.0.0.1", server.server_port, timeout=6)
+                c.request("POST", "/api/talk", json.dumps({"said": "hello"}), {"Content-Type": "application/json"})
+                resp = c.getresponse()
+                self.assertEqual((resp.status, json.loads(resp.read())), (200, {"echo": {"said": "hello"}}))
+                c.close()
+            finally:
+                server.shutdown()
+                server.server_close()

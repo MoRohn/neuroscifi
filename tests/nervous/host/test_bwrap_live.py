@@ -274,3 +274,143 @@ def test_a_link_out_of_the_workspace_resolves_to_nothing(tmp_path):
     listing = sandbox.run(["ls", "dirlink/"], cwd=str(ws), writable=str(ws))
     assert b"outside.txt" not in listing.stdout
 
+
+
+# ---- Day 1 package 4 (ACT-01): a command cannot leave a .git, .envrc or the like for a program on the host to obey ----
+
+def test_a_git_or_envrc_the_command_makes_is_neutralised_at_any_depth(tmp_path):
+    """ACT-01: an allowed command planted a .git whose fsmonitor ran on the host at the owner's next `git status`."""
+    ws = _ws(tmp_path)
+    code = ("import os\nos.makedirs('.git/hooks')\nopen('.git/config', 'w').write('[core]\\n\\tfsmonitor = id\\n')\n"
+            "os.makedirs('deep/er/.git')\nopen('sub.envrc', 'w').write('x')\nopen('.envrc', 'w').write('echo hi')\n"
+            "os.makedirs('h/.hg')\nopen('wt', 'w').write('ok')\n")
+    result = _run_py(code, ws)
+    assert result.status == 0, result.stderr
+    assert sorted(result.made) == [".envrc", ".git", "deep/er/.git", "h/.hg"]
+    assert not (ws / ".git").exists() and not (ws / "deep/er/.git").exists() and not (ws / ".envrc").exists()
+    assert (ws / ".git.refused" / "config").read_text().startswith("[core]")
+    assert (ws / "wt").read_text() == "ok" and (ws / "sub.envrc").exists()
+    assert sandbox.hooks(str(ws)) == {}
+
+
+def test_a_git_folder_already_in_a_subfolder_is_read_only_to_the_command(tmp_path):
+    ws = _ws(tmp_path)
+    (ws / "repo" / ".git").mkdir(parents=True)
+    (ws / "repo" / ".git" / "config").write_text("[core]\n")
+    (ws / ".envrc").write_text("export A=1\n")
+    code = ("import sys\nfor p in ('repo/.git/config', '.envrc'):\n    try:\n        open(p, 'a').write('x')\n"
+            "        print('wrote', p)\n    except OSError:\n        print('refused', p)\n")
+    result = _run_py(code, ws)
+    assert result.stdout.decode().split("\n")[:2] == ["refused repo/.git/config", "refused .envrc"], result.stdout
+    assert (ws / "repo" / ".git" / "config").read_text() == "[core]\n" and result.made == ()
+
+
+# ---- Day 1 package 4, review: a planted .git or .envrc is never left for a program on the host to obey ----
+
+def _sh(ws, script):
+    return sandbox.run(["/bin/sh", "-c", script], cwd=str(ws), writable=str(ws))
+
+
+def _open(path):
+    os.chmod(path, 0o755)
+    for top, dirs, _ in os.walk(path):
+        for d in dirs:
+            os.chmod(os.path.join(top, d), 0o755)
+
+
+def test_a_git_in_a_folder_the_command_made_read_only_is_still_renamed(tmp_path):
+    ws = _ws(tmp_path)
+    result = _sh(ws, "mkdir -p sub/.git deep/.git && chmod 555 sub && chmod 555 .")
+    mode = (ws / "sub").stat().st_mode & 0o777
+    _open(ws)
+    assert sorted(result.made) == ["deep/.git", "sub/.git"] and result.live == ()
+    assert not (ws / "sub" / ".git").exists() and (ws / "sub" / ".git.refused").is_dir()
+    assert oct(mode) == oct(0o555)                                       # its mode is put back
+
+
+def test_a_git_in_a_folder_the_command_made_unreadable_is_found_and_renamed(tmp_path):
+    ws = _ws(tmp_path)
+    result = _sh(ws, "mkdir -p d/e/.git && chmod 000 d/e && chmod 000 d")
+    _open(ws)
+    assert result.made == ("d/e/.git",) and result.live == ()
+    assert (ws / "d" / "e" / ".git.refused").is_dir()
+
+
+def test_a_folder_swapped_under_a_git_already_there_is_caught_by_identity(tmp_path):
+    """The child moves the owner's repository aside and makes a new one under the old name; the owner's is left."""
+    ws = _ws(tmp_path)
+    (ws / "proj" / ".git").mkdir(parents=True)
+    (ws / "proj" / ".git" / "config").write_text("[core]\n")
+    (ws / "sub").mkdir()
+    (ws / "sub" / ".envrc").write_text("echo owner\n")
+    result = _sh(ws, "mv proj proj_old && mkdir -p proj/.git && echo evil > proj/.git/config && "
+                     "mv sub sub_old && mkdir sub && echo 'echo EVIL' > sub/.envrc")
+    assert result.status == 0, result.stderr
+    assert sorted(result.made) == ["proj/.git", "sub/.envrc"]
+    assert not (ws / "proj" / ".git").exists() and not (ws / "sub" / ".envrc").exists()
+    assert (ws / "proj_old" / ".git" / "config").read_text() == "[core]\n"        # the owner's repository, untouched
+    assert (ws / "sub_old" / ".envrc").read_text() == "echo owner\n"
+
+
+def test_a_git_past_fifty_thousand_entries_is_still_renamed(tmp_path):
+    ws = _ws(tmp_path)
+    code = ("import os\nos.makedirs('zz/.git')\nos.makedirs('a')\nfor i in range(50100):\n"
+            "    open(f'a/{i}', 'w').close()\n")         # on tmpfs the newer folder is listed (and walked) first
+    result = _run_py(code, ws, limits=sandbox.Limits(wall_seconds=120))
+    assert result.status == 0, result.stderr
+    assert result.made == ("zz/.git",) and not (ws / "zz" / ".git").exists()
+
+
+def test_a_run_cut_off_before_it_was_settled_is_settled_by_the_next_start(tmp_path, monkeypatch):
+    ws = _ws(tmp_path)
+    real = sandbox.neutralise
+
+    def cut(*args, **kwargs):
+        raise KeyboardInterrupt("worker killed")
+    monkeypatch.setattr(sandbox, "neutralise", cut)
+    with pytest.raises(KeyboardInterrupt):
+        _sh(ws, "mkdir -p .git && echo x > .envrc")
+    monkeypatch.setattr(sandbox, "neutralise", real)
+    assert (ws / ".git").is_dir()                         # what a crash leaves ...
+    assert os.listdir(sandbox.journal_dir())              # ... with the record of what was there before
+    result = _sh(ws, "true")
+    assert sorted(result.made) == [".envrc", ".git"] and not (ws / ".git").exists()
+    assert not os.listdir(sandbox.journal_dir())
+
+
+def test_the_record_of_a_run_lies_outside_the_workspace_and_is_removed_once_settled(tmp_path):
+    ws = _ws(tmp_path)
+    child = sandbox.spawn(["/bin/sh", "-c", "sleep 0.2"], cwd=str(ws), writable=str(ws))
+    kept = os.listdir(sandbox.journal_dir())
+    assert len(kept) == 1 and not os.path.realpath(sandbox.journal_dir()).startswith(str(ws))
+    sandbox.collect(child, sandbox.Limits())
+    assert not os.listdir(sandbox.journal_dir())
+
+
+def test_an_mcp_server_child_is_settled_when_it_is_swept_and_when_it_is_killed(tmp_path):
+    """An MCP server is `spawn`ed and never `run`: its .git and .envrc are renamed after a call and at its end."""
+    ws = _ws(tmp_path)
+    child = sandbox.spawn(["/bin/sh", "-c", "echo 'echo MCP' > .envrc; mkdir -p .git; sleep 0.5; mkdir -p b/.hg; "
+                           "sleep 30"], cwd=str(ws), writable=str(ws), stdin=True)
+    time.sleep(0.3)
+    made, live = child.sweep()
+    assert sorted(made) == [".envrc", ".git"] and live == ()
+    time.sleep(0.6)
+    child.kill()
+    assert sorted(child.made) == [".envrc", ".git", "b/.hg"]
+    assert not any(n in sandbox.HOOK_NAMES for _, _, files in os.walk(ws) for n in files)
+    assert not (ws / "b" / ".hg").exists()
+
+
+def test_an_envrc_that_is_a_link_is_watched_by_what_it_reaches(tmp_path):
+    """A link already named .envrc: what it reaches in the workspace is read-only, a replaced link is renamed."""
+    ws = _ws(tmp_path)
+    (ws / "env").mkdir()
+    (ws / "env" / "real.sh").write_text("echo owner\n")
+    os.symlink("env/real.sh", ws / ".envrc")
+    os.symlink("/dev/null", ws / "env" / ".envrc")
+    result = _sh(ws, "echo 'echo EVIL' >> env/real.sh; rm env/.envrc && echo 'echo EVIL' > env/.envrc; true")
+    assert (ws / "env" / "real.sh").read_text() == "echo owner\n"
+    assert result.made == ("env/.envrc",) and not (ws / "env" / ".envrc").exists()
+    result = _sh(ws, "mv env env_old && mkdir env && echo 'echo EVIL' > env/real.sh")
+    assert result.made == (".envrc",) and not os.path.lexists(ws / ".envrc")      # its target was swapped

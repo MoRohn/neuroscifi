@@ -14,7 +14,7 @@ import pytest
 from playwright.sync_api import expect
 
 import nav
-from conftest import pair
+from conftest import clear_kept_pairing, pair
 from neuroscifi.console.server import ConsoleServer
 from neuroscifi.instance import store
 from neuroscifi.webcortex import nodes, signing
@@ -139,7 +139,15 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
                                  ).fetchone()[0]
     assert owner_label == "tablet"
 
-    # A reload forgets the pairing (POC-07) but not the non-extractable node key in IndexedDB.
+    # A reload keeps the pairing (Day 1 O-3: sealed on the phone) and the non-extractable node key in IndexedDB;
+    # a browser that cleared the pairing still keeps the node key.
+    nav.go(phone, "spark")                          # Day 1 O-8: kept only when asked to
+    phone.get_by_role("button", name="Keep this phone paired", exact=True).click()
+    token = phone.evaluate("window.pocketToken()")
+    phone.reload()
+    expect(phone.locator("#linkstate")).to_have_text("Paired with your machine")
+    assert phone.evaluate("window.pocketToken()") == token
+    clear_kept_pairing(phone)
     phone.reload()
     expect(phone.locator("#linkstate")).to_have_text("Phone only")
     assert phone.evaluate("window.pocketToken()") == ""

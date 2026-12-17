@@ -23,9 +23,10 @@ const bytes = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
 const words = (t) => t.split(/\s+/).length;
 
 export class Converse {
-  // ask({ texts } | { text, ideas }) -> promise of the server's reply, or null; may(): whether anybody sees the figure
-  constructor({ name = 'neuro', ask = null, may = () => true, clock = Date.now, learn = null } = {}) {
-    Object.assign(this, { name, ask, may, clock, learn, every: PACE.draw });      // every: s from one drawing asked for to the next (the server's own pace; a page with drawings at hand needs none)
+  // ask({ texts } | { text, ideas }) -> promise of the server's reply, or null; may(): whether anybody sees the figure;
+  // heavy(): the server answered "calm": the words are about danger or grief, nothing of them is shown (presence/routes.py heavy)
+  constructor({ name = 'neuro', ask = null, may = () => true, clock = Date.now, learn = null, heavy = null } = {}) {
+    Object.assign(this, { name, ask, may, clock, learn, heavy, every: PACE.draw });      // every: s from one drawing asked for to the next (the server's own pace; a page with drawings at hand needs none)
     this.ctx = new Context(); this.form = new Form(name); this.clear();
   }
   // Everything said is forgotten here; the form lets go at its own pace.
@@ -94,7 +95,7 @@ export class Converse {
     for (let i = 0; i < items.length;) {
       const batch = []; while (i < items.length && batch.length < LIMIT.batch && (!batch.length || bytes({ texts: [...batch, items[i]].map((q) => q.c.text.slice(0, LIMIT.chars)) }) < LIMIT.bytes)) batch.push(items[i++]);
       let texts = batch.map((q) => q.c.text.slice(0, LIMIT.chars)); if (bytes({ texts }) >= LIMIT.bytes) texts = texts.map((t) => t.slice(0, 70));
-      Promise.resolve(this.ask({ texts })).then((r) => { const ok = r?.status === 'ok' && Array.isArray(r.readings) && r.readings.length === batch.length; batch.forEach((q, n) => { q.reading = ok ? sound(r.readings[n], r.source) : null; }); }).catch(() => { for (const q of batch) q.reading = null; });
+      Promise.resolve(this.ask({ texts })).then((r) => { if (r?.status === 'calm') { this.heavy?.(); return; } const ok = r?.status === 'ok' && Array.isArray(r.readings) && r.readings.length === batch.length; batch.forEach((q, n) => { q.reading = ok ? sound(r.readings[n], r.source) : null; }); }).catch(() => { for (const q of batch) q.reading = null; });
     }
   }
   // How the exchange's ideas stand to each other, from the local model: taken when the reply has been told.
@@ -108,6 +109,7 @@ export class Converse {
     if (ideas.length < 2) return;
     while (bytes({ text, ideas }) > 1000 && ideas.length > 2) ideas.pop();
     const reply = await Promise.resolve(this.ask({ text, ideas })).catch(() => null);
+    if (reply?.status === 'calm') this.heavy?.();
     if (reply?.status === 'ok' && this.ticket === ticket) this.found = { links: reply.links, turn: r.turn };
   }
 
@@ -123,6 +125,7 @@ export class Converse {
     this.tried.add(key); if (this.tried.size > 64) this.tried.delete(this.tried.values().next().value);
     const asked = this.t; w.at = Infinity; const reply = await Promise.resolve().then(() => this.ask({ text, idea })).catch(() => null);
     if (this.epoch !== epoch) return;
+    if (reply?.status === 'calm') { this.heavy?.(); return; }
     if (reply?.status === 'ok') { this.learn([{ idea: key, line: reply.line }], this.wish === w); w.left--; } else { w.left -= 0.5; if (['busy', 'unavailable'].includes(reply?.status) && w.left >= 0.5) this.tried.delete(key); }       // (a phone is not told that the model was busy)
     w.at = Math.max(this.t, asked + this.every);
   }

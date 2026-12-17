@@ -23,11 +23,10 @@ cancel of the Sleep cycle):
             INDUCE_CLASSES, each through `skills.induce` (which reads home episodes only, AMENDMENTS F2)
   trials    the controlled trials of every proposed skill (`trials.evaluate`: replays of the held-back episodes, then
             sandbox variants of a files skill in a copied folder, never on a real place, until the interval rule
-            decides; each sandbox trial is charged its steps as operations against the budget); under promotion
-            `owner` each skill that became eligible is told to the owner once, through the pending question path
-            (scope `web:action:<skill id>`, `intake.open_action_question`, within max_open_action_questions)
-  promote   under promotion `validated` only: `skills.promote_validated` (eligible -> active, ledger `gate`). Under
-            `owner` nothing is promoted here
+            decides; each sandbox trial is charged its steps as operations against the budget)
+  promote   Day 1 package 8 (owner decision 2026-12-17): every eligible skill the learning gate allows
+            (instance/learning_gate.py) that passes the validated rule (drawn wholly from home, with sandbox trials) is put
+            in use by itself, whatever the promotion setting; nobody is asked. Any other stays eligible, unused
   retire    active skills: the demotion rule again (`live_streak_failed` >= 2, or after 5 uses a Wilson upper bound
             below the floor now in force), and `decayed` retirement of a skill unused for DECAY_HALF_LIVES x
             retention_half_life_days; proposed skills: retired `trial_failed` with evidence `insufficient` once
@@ -107,11 +106,6 @@ STEP_SECONDS = MappingProxyType({"nervous.induce": SLEEP_SECONDS, "nervous.trial
                                  "nervous.promote": OWN_SECONDS, "nervous.regress": SLEEP_SECONDS,
                                  "nervous.regulate": OWN_SECONDS, "nervous.explore": SLEEP_SECONDS})
 SKIPS = vocab.CONSOLIDATE_SKIPS
-# The owner's question when a skill became eligible under promotion `owner` (agent_words renders the token; VERBS,
-# PLACE, PASSED, TRIALS and ID are filled after).
-QUESTION = ("{Agent} has a procedure ready for your decision: VERBS in PLACE, PASSED of TRIALS trials passed. "
-            "The procedure runs only after you adopt the procedure: nsf nervous skills adopt ID")
-QUESTION_SCOPE = "web:action:"
 
 
 # ---- whether anything runs at all -----------------------------------------------------------------------------------
@@ -171,8 +165,8 @@ def exploring(db, now: float | None = None) -> bool:
 
 
 def validated(db, now: float | None = None) -> bool:
-    """The `when` of `nervous.promote`: `present`, and the promotion policy is `validated`."""
-    return present(db, now) and config.load(db).config.promotion == "validated"
+    """The `when` of `nervous.promote`: `present` (Day 1 package 8: learning never waits for an answer)."""
+    return present(db, now)
 
 
 def acting(db) -> bool:
@@ -343,38 +337,22 @@ class _Pass:
                 self.note("retired", row["id"])
             elif out["evidence"].get("replay_only") and not self.budget.over():
                 self.note("stalled", row["id"])            # nothing left to try: counted for INSUFFICIENT_NIGHTS
-        if self.cfg.promotion == "owner":
-            counts["asked"] = self._ask()
         return counts
-
-    def _ask(self) -> int:
-        from .. import agent_words
-        from . import intake
-        asked = 0
-        for row in sorted(record.skills(self.db, state="eligible"), key=lambda r: (r["created_at"], r["id"])):
-            scope = QUESTION_SCOPE + row["id"]
-            if self.db.execute("SELECT 1 FROM pending WHERE scope=? LIMIT 1", (scope,)).fetchone():
-                continue                                     # one question per skill, ever
-            text = agent_words.words(          # the figures first: the agent's words are never scanned again
-                QUESTION.replace("VERBS", ", ".join(row["verbs"])).replace("PLACE", row["environment"])
-                .replace("PASSED", str(row["trials_passed"]))
-                .replace("TRIALS", str(row["trials_passed"] + row["trials_failed"])).replace(" ID", " " + row["id"]))
-            with record.transaction(self.db):
-                found = intake.open_action_question(self.db, row["id"], text, self.now)
-            if found is None:
-                self.rec["skipped"]["ask"] = "question_limit"
-                break
-            asked += 1
-            self.note("asked", row["id"])
-        return asked
 
     # (d) promote
     def _promote(self) -> dict:
-        if self.cfg.promotion != "validated":
-            return {"promoted": 0}
-        done = skills.promote_validated(self.db, self.now, self.cfg)
-        for skill_id in done:
-            self.note("promoted", skill_id)
+        from ..instance import learning_gate as gate
+        done = []
+        for row in sorted(record.skills(self.db, state="eligible"), key=lambda r: (r["created_at"], r["id"])):
+            if gate.tier(self.db, gate.skill_change(self.db, row), now=self.now).tier != "automatic" \
+                    or not skills.home_only(self.db, row) or (row.get("evidence") or {}).get("replay_only"):
+                continue
+            try:
+                skills.promote(self.db, row["id"], self.now, by="validated")
+            except Conflict:
+                continue
+            done.append(row["id"])
+            self.note("promoted", row["id"])
         return {"promoted": len(done)}
 
     # (e) demotion, decay, insufficient
@@ -694,7 +672,7 @@ def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=tim
 
 
 __all__ = ["BACKGROUND_ACTIVITY", "BACKGROUND_COUNTER", "BACKGROUND_EVERY", "BACKGROUND_SECONDS", "Budget",
-           "DECAY_HALF_LIVES", "INDUCE_CLASSES", "INSUFFICIENT_NIGHTS", "PARTS", "PASS_PARTS", "QUESTION",
+           "DECAY_HALF_LIVES", "INDUCE_CLASSES", "INSUFFICIENT_NIGHTS", "PARTS", "PASS_PARTS",
            "STEP_PARTS", "TRIAL_SECONDS", "active", "acting", "background_pass", "due", "exploring", "foresight_on",
            "last_pass", "live_skills", "present", "review", "run_pass", "sleep_probe", "sleep_step", "stalled_nights",
            "validated", "why_not"]

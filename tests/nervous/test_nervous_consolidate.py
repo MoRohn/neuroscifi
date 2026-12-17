@@ -3,8 +3,7 @@ pass over real rename episodes carried by the loop through the cli level (a scri
 model; nothing contacts anything but this file and its folder).
 
 A whole pass induces a skill from verified home episodes, tries it in the sandbox until the interval rule decides and
-leaves it `eligible`: under promotion `owner` nothing is promoted and the owner is asked once; under `validated` it is
-promoted. A skill whose place has no sandbox is retired `insufficient` on the third distinct night it could not be
+puts it in use by itself once eligible, whatever the promotion setting: the owner is never asked. A skill whose place has no sandbox is retired `insufficient` on the third distinct night it could not be
 decided (nights counted from the pass records). A pass stops at its budget and the next one resumes from the record;
 with no live grant nothing runs and nothing is written."""
 import json
@@ -38,7 +37,8 @@ def records(db):
 
 
 def questions(db):
-    return db.execute("SELECT scope, question FROM pending WHERE scope LIKE 'web:action:nk_%'").fetchall()
+    """The procedure questions (Day 1 package 8: the learning gate's, scope web:learning:skill:<skill id>)."""
+    return db.execute("SELECT scope, question FROM pending WHERE scope LIKE 'web:learning:skill:nk_%'").fetchall()
 
 
 def owner_settings(db, now, **fields):
@@ -46,31 +46,24 @@ def owner_settings(db, now, **fields):
         config.write_row(db, config.NervousConfig(**fields), now, by="owner_cli")
 
 
-def test_a_whole_pass_under_owner_leaves_the_induced_skill_eligible_unpromoted_and_asks_the_owner_once(tmp_path):
+def test_a_whole_pass_under_owner_puts_the_induced_skill_in_use_by_itself_and_asks_nothing(tmp_path):
     db, path, ws, clock = three_renames(tmp_path)
     rec = full(db, clock())
     (skill,) = record.skills(db)
-    assert skill["state"] == "eligible" and skill["reason"] == "trials_passed"
+    assert skill["state"] == "active"
     assert (skill["trials_passed"], skill["trials_failed"]) == (16, 0)         # 1 replay + 15 sandbox variants
     assert {r["kind"] for r in record.trials(db, skill["id"])} >= {"replay", "sandbox"}
     assert rec["induced"] == [[skill["id"], "novelty"]] and rec["eligible"] == [skill["id"]]
-    assert rec["parts"]["promote"] == {"promoted": 0} and rec["asked"] == [skill["id"]]
-    assert record.skills(db, state="active") == []
-    assert db.execute("SELECT count(*) FROM improvement_ledger WHERE decided_by='gate'").fetchone()[0] == 0
-    ((scope, text),) = questions(db)
-    assert scope == "web:action:" + skill["id"]
-    assert "16 of 16 trials passed" in text and f"nsf nervous skills adopt {skill['id']}" in text
-    assert "improv" not in text and "better" not in text
+    assert rec["parts"]["promote"] == {"promoted": 1} and rec["promoted"] == [skill["id"]]
+    assert "asked" not in rec and rec["parts"]["trials"]["asked"] == 0
+    assert record.skills(db, state="active") == [skill]
+    assert db.execute("SELECT decision, decided_by FROM improvement_ledger").fetchall() == [("retain", "gate")]
+    assert questions(db) == []
     assert records(db) == [{k: v for k, v in rec.items() if k != "wrote"}]
-    # idempotent: a second pass finds the class tried and the skill decided, asks nothing again, writes no record
+    # idempotent: a second pass finds the class tried and the skill decided, promotes and asks nothing again
     again = full(db, clock() + 60)
     assert again["parts"]["induce"] == {"classes": 0, "induced": 0} and again["parts"]["trials"]["skills"] == 0
-    assert again["wrote"] is False and len(records(db)) == 1 and len(questions(db)) == 1
-    # the owner's one question stays one even after the owner answered it
-    with store.write(db):
-        db.execute("UPDATE pending SET resolved_at=? WHERE scope=?", (clock() + 90, scope))
-    full(db, clock() + 120)
-    assert len(questions(db)) == 1
+    assert again["parts"]["promote"] == {"promoted": 0} and questions(db) == []     # the active skill is only replayed
 
 
 def test_under_validated_the_pass_promotes_the_eligible_skill_and_asks_nothing(tmp_path):
@@ -124,7 +117,7 @@ def test_the_pass_stops_at_its_operations_and_the_next_resumes_from_the_recorded
     assert rec["parts"]["promote"] == {"promoted": 0} and "regulate" in rec["parts"]
     rec = full(db, clock() + 60)
     row = record.skill(db, skill["id"])
-    assert row["state"] == "eligible" and row["trials_passed"] == 16 and rec["operations"] == 10
+    assert row["state"] == "active" and row["trials_passed"] == 16 and rec["operations"] == 10
     variants = sorted(t["detail"]["variant"] for t in record.trials(db, skill["id"]) if t["kind"] == "sandbox")
     assert variants == list(range(15))                                          # none run twice
 
@@ -137,7 +130,7 @@ def test_the_pass_stops_at_its_time_and_skips_the_parts_left(tmp_path):
     assert budget.why == "budget_spent" and set(rec["skipped"].values()) == {"budget_spent"}
     assert "regulate" in rec["skipped"] and rec["wrote"] is True
     rec = full(db, clock() + 60)
-    assert record.skills(db)[0]["state"] == "eligible"
+    assert record.skills(db)[0]["state"] == "active"
 
 
 def test_a_stop_asked_between_parts_ends_the_pass(tmp_path, monkeypatch):
@@ -255,12 +248,12 @@ def test_the_pass_record_holds_figures_words_and_ids_only(tmp_path):
         assert secret not in text
 
 
-def test_the_owner_question_respects_the_open_question_limit(tmp_path):
+def test_an_open_question_of_another_skill_does_not_hold_the_promotion_and_the_pass_opens_none(tmp_path):
+    """The learning gate's question limit no longer touches skills: there is no skill question to hold back."""
     db, path, ws, clock = three_renames(tmp_path)
-    owner_settings(db, clock(), max_open_action_questions=1)
     from neuroscifi.webcortex import knowledge
     with store.write(db):
-        knowledge.open_question(db, "web:action:" + "0" * 8, "an open question", clock())
+        knowledge.open_question(db, "web:learning:skill:" + "0" * 8, "an open question", clock())
     rec = full(db, clock())
-    assert rec["parts"]["trials"]["asked"] == 0 and rec["skipped"]["ask"] == "question_limit"
-    assert questions(db) == [] and record.skills(db)[0]["state"] == "eligible"
+    assert rec["parts"]["trials"]["asked"] == 0 and "ask" not in rec["skipped"]
+    assert questions(db) == [] and record.skills(db)[0]["state"] == "active"

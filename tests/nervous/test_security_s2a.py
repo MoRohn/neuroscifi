@@ -193,3 +193,35 @@ def test_a_devices_allow_list_never_holds_its_own_files_or_a_protected_folder(ho
         assert [a["scope_value"] for a in device_store.allowed(db)] == [str(tmp_path / "dev" / "work")]
     finally:
         db.close()
+
+
+def test_a_folder_that_holds_code_this_machine_runs_is_never_allowed(home, tmp_path):
+    """Day 1 package 5 (security review T-2): the running package's own folder, the Python environment it runs in, and
+    on macOS the session's start-up agents and NeuroSciFi's data under Library."""
+    import sys
+    import neuroscifi
+    from neuroscifi.instance.errors import ValidationError
+    from neuroscifi.nervous.mesh import store as device_store
+    for rel in ("Library/LaunchAgents", "Library/Application Support/neuroscifi", "Library/Other"):
+        (home / rel).mkdir(parents=True)
+    db, _ = individual(tmp_path, "g.sqlite")
+    package = os.path.dirname(os.path.realpath(neuroscifi.__file__))
+    refused = [package, os.path.join(package, "nervous"), os.path.join(os.path.realpath(sys.prefix), "lib"),
+               str(home / "Library" / "LaunchAgents"), str(home / "Library" / "Application Support" / "neuroscifi"),
+               str(home / "Library")]
+    try:
+        for folder in refused:
+            with pytest.raises(ValidationError, match="never granted"):
+                grant(db, environment="files", scope_value=folder, risk_max="persistent")
+        assert grant(db, environment="files", scope_value=str(home / "Library" / "Other"), risk_max="persistent")
+    finally:
+        db.close()
+    individual_path = tmp_path / "dev" / "d.sqlite"
+    individual_path.parent.mkdir()
+    dev = device_store.connect(device_store.embodiment_path(individual_path))
+    try:
+        for folder in refused:
+            with pytest.raises(ValueError, match="never"):
+                device_store.allow(dev, "files", "path_prefix", folder, "persistent", ("cli",), T0)
+    finally:
+        dev.close()

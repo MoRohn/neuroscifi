@@ -92,7 +92,7 @@ export function privateKinds(text){return [...new Set(PRIVATE_RULES.filter(([,rx
 // Every research reply must carry the Spark's signature over its status, route, this request's nonce and body, under
 // the key pinned at pairing; an unverified success is refused and an unverified error says nothing beyond its status.
 // A node's state-changing requests are signed with its own key (ADR-042 draft; RESEARCH_POLICY.md section 6).
-const SIGNED=new Set(["research_submit","research_continue","research_cancel","research_session"]);
+const SIGNED=new Set(["research_submit","research_continue","research_cancel","research_session","research_forget"]);
 const NODE_REFUSALS=new Set(["signature_required","signature_invalid","stale_request","replayed_request","malformed","node_revoked","unknown_node","reenrol","wrong_family"]);
 const signs=(route,data)=>SIGNED.has(route)&&!(route==="research_session"&&(data.action||"status")==="status")&&nodeInfo?.state==="enrolled"&&nodeInfo.mine;
 async function call(route,data,retry=true){
@@ -494,6 +494,8 @@ function show(t,saved=false){
     if(t.followed===true)actions.append(node("p",FOLLOWED,"rfollowed"));
     else if(active(t)&&!t.cancel_requested&&pocketAsk.focused()!==t.id){const stop=node("button","Cancel research");stop.onclick=()=>cancelTask(t.id);actions.append(stop);}
     if(t.followed!==true&&["partial","cancelled","failed"].includes(t.status)&&pocketAsk.focused()!==t.id){const more=node("button","Continue research");more.onclick=()=>continueTask(t.id);actions.append(more);}
+    // SEC-04: a research of this family that has ended can be forgotten from the page
+    if(t.followed!==true&&["completed","partial","cancelled","failed"].includes(t.status)){const gone=node("button","Forget this research");gone.onclick=()=>forgetTask(t.id);actions.append(gone);}
   }
   const shut=node("button","Close");shut.onclick=()=>{close();$("research").focus();};actions.append(shut);
   view.append(actions);
@@ -597,8 +599,8 @@ async function pushOff(){
 // Called by mobile.js when the Spark erased the pairing (revoked) or the person forgot it, never when the vault merely
 // locks on hide: the browser's subscription must outlive a closed Pocket, which is the point of push.
 window.pocketPushDrop=()=>browserSub().then(sub=>sub?.unsubscribe()).catch(()=>{});
-// R6 setup (g): opting out needs neither the vault nor a pairing. Reopened without the vault (POC-07: the pairing
-// lived in tab memory), Pocket is "Phone only", yet this browser still holds its push subscription. The Your Spark
+// R6 setup (g): opting out needs neither the vault nor a pairing. Unpaired (a pairing removed, or storage the browser
+// cleared: mobile/PAIRING_KEPT.md), Pocket is "Phone only", yet this browser may still hold its push subscription. The Your Spark
 // card then offers to drop it here; with the subscription gone the push service answers the Spark 404/410 at its next
 // push, and the Spark deletes its copy (ADR-040), so nothing more is sent or shown.
 async function drawOptOut(){
@@ -881,6 +883,12 @@ async function continueTask(id,follow=false){
   try{const {id:next}=await call("research_continue",{id});if(g!==generation)return;if(follow)pocketAsk.track(next);say("Continued on your machine.");await refresh();if(g===generation)await openTask(next);}
   catch(e){if(g===generation)fail(e);}
 }
+async function forgetTask(id){
+  if(!confirm("Forget this research? The question, what it found and what was learned from it are deleted from your machine, also from its checkpoints. This cannot be undone."))return;
+  const g=generation;
+  try{const done=await call("research_forget",{id});if(g!==generation)return;close();say(done.said||"Research forgotten.");await refresh();}
+  catch(e){if(g===generation)fail(e);}
+}
 async function cancelTask(id){
   const g=generation;
   try{const t=await call("research_cancel",{id});if(g!==generation)return;update(t);if(current?.id===id)show(t);say(t.status==="cancelled"?"Research cancelled.":agentText("Cancel requested. {Agent} stops before the next step."));schedule();}
@@ -1065,7 +1073,9 @@ async function submitQuestion(data){
   try{
     const reply=await call("research_submit",outbox.request(item)), id=reply?.id;
     // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
-    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,read_only:reply.read_only===true,asked:data.objective};
+    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,read_only:reply.read_only===true,asked:data.objective,left_out:reply.left_out};
+    // "yes" to an offered look-up: its question goes in the ask box to be checked first (SEC-02)
+    if(reply?.kind==="look_up")return {kind:"look_up",question:reply.question,left_out:reply.left_out};
     // a typed "pick up where we stopped": the resolver's answer, nothing queued (V1 P-b)
     if(typeof id!=="string"&&CONTINUITY.includes(reply?.kind)){
       if(reply.kind==="what_changed"||reply.card)setTimeout(()=>pocketAsk.continuity(reply));

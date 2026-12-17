@@ -427,6 +427,8 @@ code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
 
 /* ---- Add a phone (ADR-043): two QR codes side by side from 720 px, stacked on narrow screens ------------------- */
 .phonestatus { min-height: 1.5em; margin: 0 0 var(--sp-3); font-weight: 600; }
+.phonedevices { list-style: none; padding: 0; margin: 0; }
+.phonedevices li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .35rem 0; }
 .phonecodes { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); max-width: 760px; }
 .qrcard { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -532,3 +534,12 @@ ol.history .acts button { padding: 3px 10px; border-color: transparent; backgrou
 ol.history .acts button:hover:not(:disabled) { border-color: var(--line-strong); }
 ol.history .acts button.danger { background: none; }
 ol.history + .sub { margin: var(--sp-2) 0 0; }
+
+/* ---- Allowed places (Day 1 package 5): theme greys only; the chosen folder is the pressed one ---- */
+.placeitems { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.placeitems li { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.placename { font-weight: 600; overflow-wrap: anywhere; }
+.placeitems button { min-height: 44px; }
+.placeitems button[aria-pressed="true"] { border-color: var(--line-strong); background: var(--surface-muted); font-weight: 600; }
+.placechoice { border: 1px solid var(--line); border-radius: 10px; margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); }
+.placechoice label { display: flex; gap: var(--sp-2); align-items: center; min-height: 44px; }

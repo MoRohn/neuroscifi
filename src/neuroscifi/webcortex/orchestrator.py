@@ -108,6 +108,7 @@ USER_ORIGIN_PREFIXES = ("refresh-owner:",)
 OWNER_NOTE_ORIGINS = frozenset({"console", "voice", "pocket", "pocket-voice"})   # reasoning.verdict_note unquoted
 SPOKEN_ORIGINS = frozenset({"voice", "pocket-voice"})    # the answer is spoken (voice/bridge.py), not shown
 MAX_OBJECTIVE = 2000
+DANGER_NOT_SENT = "Nothing was looked up or done with these words."   # after the help text, when a person's words read as danger
 MAX_FOLLOW = 2
 DEPTH_MIN_PAGES = 4           # ADR-054 adaptive_depth: never stop before this many pages were read
 DEPTH_PATIENCE = 2            # ... and only after this many pages in a row added no verified statement or contradiction
@@ -147,8 +148,10 @@ LATER_ORDER = {"js_shell": 0, "thin_news_text": 0, "undated_news": 1, "encyclope
 SNIPPET_ONLY = ("wikipedia",)  # search hits whose metadata is a snippet: read the article, never the snippet
 CONFIG_RECHECK = 2.0          # seconds between re-reads of the web configuration (enabled, deny_domains) in a run
 WEB_OFF = "Web access was turned off during the run"
-NO_CLAIM_LEADS = ("No usable claims were extracted", "No source was read")       # synthesis._lead without claims
-NO_CLAIM_LIMITATIONS = ("No claim relevant", "No source was read")             # synthesis limitations, likewise
+# synthesis._lead without claims, and its limitations likewise; with the search engine down synthesis says so instead
+# (trouble "search_down", OPS-13)
+NO_CLAIM_LEADS = ("No usable claims were extracted", "No source was read", "The search engine on your machine isn't")
+NO_CLAIM_LIMITATIONS = ("No claim relevant", "No source was read", "The search engine on your machine")
 _PUBLIC = ("id", "objective", "mode", "status", "stage", "origin", "family", "parent_id", "budget", "usage",
            "result", "error", "executed_on", "created_at", "updated_at", "started_at", "finished_at",
            "cancel_requested")
@@ -386,8 +389,9 @@ def _context(context):
 
 def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
            parent=None, proposed=False, context=None, request=None, nervous_offer=True, surface=None,
-           project=None, resume=False, follows=False) -> dict:
-    """Queue a research task. The objective passes the privacy screen (private terms, evidence roots, e-mail
+           project=None, resume=False, follows=False, look_up=False, routed=None) -> dict:
+    """Queue a research task. `routed`: the conversation's decision that sent it here, {"to", "by", "why"}, kept in
+    the 'submitted' event (Day 1 package 6: one decision, with its reason). The objective passes the privacy screen (private terms, evidence roots, e-mail
     addresses, phone numbers, ...) unless authorization == 'owner-approved-disclosure'. `proposed=True` creates a
     proposal the worker skips until the owner authorises it (pending scope web:research:<id>). `context` carries
     structured inputs the objective text cannot (`{"packages": [...]}` for registry and advisory lookups); it is
@@ -398,7 +402,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     event, and a submission whose tag a task of the same family already carries returns that task with
     `replayed: true` (by_request()); nothing new is queued. An action task (mode `act`, prepare) is never joined to
     another: asking twice to do something is two actions (NERVOUS SPEC 10.4). `nervous_offer=False` (a model tool)
-    keeps prepare from offering an action.
+    keeps prepare from offering an action, and so does `look_up` (a person's surface: a look-up is never an action, SEC-01).
     V1 K3, K4 (spec 5.3, 5.4): an owner's ask box passes its `surface` (projects.surface_of). The objective's "for
     project X:" / "no project" prefix is then parsed and stripped here, before anything else reads the objective; the
     named project (or `project`, from `--project`) becomes the surface's active one, and the task records the active
@@ -441,8 +445,10 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         project = projects.name(project)
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context,
-                       nervous_offer=nervous_offer, project=project)
+                       nervous_offer=nervous_offer and not look_up, project=project)
     prepared["request"] = request
+    if isinstance(routed, dict):
+        prepared["routed"] = {k: str(routed[k])[:200] for k in ("to", "by", "why") if routed.get(k)}
     admissible = None
     if prepared["sleep_reserve"] and not prepared["proposed"] and is_autonomous(prepared["origin"]):
         from . import autonomy      # R1-C: Sleep's admission is ranked here, never while the write lock is held
@@ -539,9 +545,17 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         raise ValidationError("objective must not contain control characters")
     if len(objective) > MAX_OBJECTIVE:
         raise ValidationError(f"objective must be at most {MAX_OBJECTIVE} characters")
+    if user_initiated(origin) and _in_danger(objective):
+        from ..dialogue import cues, danger_help     # the surfaces answer these first (turn.danger_reply): a backstop
+        raise ValidationError(f"{danger_help.text_for(objective, kind=cues.danger(objective).kind)} {DANGER_NOT_SENT}")
     if authorization not in (None, AUTHORIZED_DISCLOSURE):
         raise ValidationError(f"authorization must be omitted or '{AUTHORIZED_DISCLOSURE}'")
-    findings = screen(db, objective, cfg)
+    findings, excused = screen(db, objective, cfg), []
+    if findings and nervous_offer:         # Day 1 package 5 (UAT-08): a path inside an allowed folder is the owner's place
+        from ..nervous import intake       # ... for an action on it only: checked again once the kind is chosen
+        excused = [f for f in findings if f["kind"] == "file_path" and intake.inside_place(
+            db, origin, family, objective[f["offset"]:f["offset"] + f["length"]].rstrip(".,;:!?"), now)]
+        findings = [f for f in findings if f not in excused]
     if context and context.get("presentation"):      # it reaches the model endpoint, so it is screened the same way
         findings = findings + screen(db, context["presentation"], cfg)
     if findings and authorization != AUTHORIZED_DISCLOSURE:
@@ -607,7 +621,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         open_id = None if proposed else duplicate(db, {"objective": objective, "mode": None, "origin": origin,
                                                        "family": family, "initial": initial, "choice": True})
         choice = kind_choice.choose(db, objective, known, now, cfg=cfg, rules=rules, family=family,
-                                    private=bool(findings), already_open=open_id is not None,
+                                    private=bool(findings or excused), already_open=open_id is not None,
                                     timeout=kind_choice.wait_for(origin) - (time.monotonic() - started),
                                     places=places)
         if choice["mode"] == ACT:      # the model's action: only once kind_choice.model_offers_act()
@@ -623,6 +637,11 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                 chosen, clamped = _clamp_autonomous(db, cfg, chosen, now)
             elif origin == MCP_ORIGIN:
                 chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
+    if excused and mode != ACT and authorization != AUTHORIZED_DISCLOSURE:
+        # Day 1 package 5: the path was the owner's place only for an action on it; anything else (a web search) keeps
+        # it private, as the screen said
+        raise ValidationError(f"objective contains private data (file_path); it was not sent anywhere. "
+                              f"Remove it, or {PRIVACY_OVERRIDE} to disclose it")
     return {"objective": objective, "mode": mode, "proposed": bool(proposed), "origin": origin, "family": family,
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
             "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice, "action": action,
@@ -631,8 +650,49 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
 
 def asks_for_action(db, objective, now, *, origin) -> bool:
     """Whether the owner's `objective` is an action this origin may ask for, by the rules alone: what conversation leaves
-    to submit (console/server.py _talked), because only this module reaches the nervous package."""
-    return _acts_without_web(db, objective, now, origin, None, mode=None, nervous_offer=True)
+    to submit (console/server.py _talked), because only this module reaches the nervous package. Never words of someone
+    who may be in danger (dialogue/cues.py): conversation answers those, with help first."""
+    return not _in_danger(objective) and _acts_without_web(db, objective, now, origin, None, mode=None, nervous_offer=True)
+
+
+def opens_as_action(text) -> bool:
+    """Whether a message begins as a request to do something ("rename …", "please move …"), whatever is allowed: for
+    conversation without a model, which must not send such a request to a web search."""
+    from ..nervous import intake
+    return intake.opens_as_action(text)
+
+
+def asks_to_act(text) -> bool:
+    """Whether a message asks to do something, whatever is allowed (nervous intent.asks_to_act; Day 1 package 5)."""
+    from ..nervous import intake
+    return intake.asks_to_act(text)
+
+
+def any_place(db, now) -> bool:
+    """Whether the owner has allowed any place at all now (a live grant), halted or not: without one, a request to act
+    is answered with where to allow a folder (Day 1 package 5)."""
+    from ..nervous import intake
+    return intake.any_place(db, now)
+
+
+def names_own_files(text) -> bool:
+    """Whether a message names the person's own files ("my photos", "report.pdf", a path): with a verb or as a question
+    an action on an allowed place (Day 1 package 5), and, for conversation without a model, never a web search."""
+    from ..nervous import intake
+    return intake.names_own_files(text)
+
+
+def granted_places(db, now, *, origin) -> list:
+    """The names of the places the owner allowed actions in that `origin` may ask for (nervous.intake.offer), for
+    conversation to say what it can do."""
+    from ..nervous import intake
+    return [p["name"] for p in intake.offer(db, origin, None, now) or ()]
+
+
+def _in_danger(objective) -> bool:
+    """Whether a person's words read as danger by the phrase list (dialogue/cues.py "risk"): never researched or acted on."""
+    from ..dialogue import cues
+    return isinstance(objective, str) and "risk" in cues.read(objective).cues
 
 
 def _acts_without_web(db, objective, now, origin, family, *, mode, nervous_offer) -> bool:
@@ -681,6 +741,8 @@ def insert(db, prepared, now) -> str:
         detail["request"] = prepared["request"]
     if prepared.get("choice"):
         detail["choice"] = prepared["choice"]
+    if prepared.get("routed"):
+        detail["routed"] = prepared["routed"]
     if prepared.get("action"):
         detail.update(prepared["action"])       # ceiling and ceiling_reason (ruling R-8)
     state.log_event(db, task_id, "submitted", detail, now)
@@ -774,6 +836,13 @@ def origin_label(origin, family=None) -> str:
         if origin.startswith(prefix):
             return label.format(origin[len(prefix):])
     return _ORIGIN_LABELS.get(origin, origin)
+
+
+def settle_sandbox() -> list[str]:
+    """Security re-review P4-5: at `nsf start` and when the worker starts, what a command cut off earlier left is
+    settled, in plain words (the runner seam)."""
+    from ..nervous import runner
+    return runner.settle_sandbox()
 
 
 def worker_alive(task) -> bool | None:
@@ -896,7 +965,10 @@ class _Run:
         self.cfg = state.get_config(db)
         self.usage = Usage.from_json(self.checkpoint.get("usage") or task["usage"])
         self.prior_seconds = float(self.usage.seconds or 0.0)
-        self.started = self.clock()
+        # Active time is measured on a steady clock with the real wall clock (OPS-06): a clock step or a suspend must
+        # not use up the task's or the day's research time. An injected clock (tests, replays) is its own measure.
+        self.ticks = time.monotonic if services.clock is time.time else self.clock
+        self.started = self.ticks()
         self.failures = list(self.checkpoint.get("failures", []))
         self.limitations = list(self.checkpoint.get("limitations", []))
         self.documents, self.clusters = [], []
@@ -919,7 +991,7 @@ class _Run:
         return float(self.services.clock())
 
     def elapsed(self):
-        return self.prior_seconds + max(0.0, self.clock() - self.started)
+        return self.prior_seconds + max(0.0, self.ticks() - self.started)
 
     def event(self, kind, detail, stage=None):
         """One episodic event, fenced: LostLease when another worker took the task over or it was forgotten."""
@@ -2874,6 +2946,12 @@ def _execute(db, task_id, services, *, resume):
             report = None
         status = "partial" if report else "failed"
     now = run.clock()
+    if report is not None and status in ("completed", "partial") and _cancel_asked(db, task_id):
+        # DAY1-L09: a cancel asked while the answer was being written (the model call reads no cancel flag) ends the
+        # task cancelled, as a cancel at any earlier stage does: what was written stays as its partial report, and
+        # nothing of it is consolidated
+        status = "cancelled"
+        report.setdefault("limitations", []).append("cancelled by request: partial report")
     paused = not state.write_allowed(db, run.services_db_path())[0]
     if paused and report is not None and status in ("completed", "partial"):
         status = "partial"
@@ -2947,6 +3025,11 @@ def _execute(db, task_id, services, *, resume):
     _prune_cache(db, task_id, services, now)
     _after_run(db, task_id, now)
     return get(db, task_id)
+
+
+def _cancel_asked(db, task_id) -> bool:
+    row = db.execute("SELECT cancel_requested FROM web_tasks WHERE id=?", (task_id,)).fetchone()
+    return bool(row and row[0])
 
 
 def _emission(db, task_id, report, status, now):
@@ -3139,9 +3222,11 @@ def _retrieval_failed(run):
                if getattr(p, "general_web", False)}
     if any(a.get("ok") and not a.get("engine") and a.get("provider") not in general for a in attempts):
         return None
-    empty = any(a.get("ok") for a in attempts)
-    return f"Nothing could be read: every search provider failed{' or found nothing' if empty else ''} " \
-           f"({_labels(searching)})"
+    # the providers' codes stay in the run's events and failures; the person reads the plain sentence (OPS-13)
+    run.event("error", {"stage": "discovering", "nothing_read": _labels(searching),
+                        "found_nothing": any(a.get("ok") for a in attempts)}, "discovering")
+    from .. import trouble
+    return trouble.said("search_down")
 
 
 def _nothing_read(db, run, report, why):
@@ -3150,7 +3235,7 @@ def _nothing_read(db, run, report, why):
     (status, error)."""
     limitations = [x for x in report.get("limitations") or [] if not str(x).startswith(NO_CLAIM_LIMITATIONS)]
     report["limitations"] = [why] + limitations
-    _reword_lead(report, NO_CLAIM_LEADS, f"{why}.")
+    _reword_lead(report, NO_CLAIM_LEADS, why if why.endswith(".") else f"{why}.")
     known = []
     try:
         from . import knowledge

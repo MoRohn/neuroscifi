@@ -223,7 +223,7 @@ In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone*
    The page says **This phone trusts your machine** when it works.
 2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with your machine**, the console **Your phone is paired**.
 
-Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon), and keep the pairing across tab closes: menu → **Memory** → **Keep episodes on this device** → a passphrase of at least 12 characters → **Keep pairing in this vault for 24 hours**.
+Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon). The phone stays paired until you unpair it, on the phone or on the console's **Add a phone** page.
 
 <details>
 <summary><b>Why the certificate, what the codes contain, and if you can't scan</b></summary>
@@ -328,7 +328,7 @@ nsf web autonomy enable                       # research on its own, recorded as
 | Certificate warning or `ERR_CERT_AUTHORITY_INVALID` | Step 4; on iOS, Certificate Trust Settings is the required second step |
 | `ERR_CERT_COMMON_NAME_INVALID`, or setup warns "… not on the certificate" | Use a URL the bridge printed, or run the `--new-ca` command in the warning and reinstall the CA on every device |
 | "That code was not accepted…" | The code expired, was used or was replaced: `nsf pocket invite --db …` |
-| After a reload, Pocket shows "Not paired" | The pairing lived in tab memory: pair again and keep it in the vault |
+| After a reload, Pocket shows "Not paired" | The browser cleared its storage (a private window, or Safari after 7 days without a visit): pair again, and add Pocket to the Home Screen |
 | The console tab shows no session after a reload | Open the URL in the URL file again |
 | `Address already in use` | Stop the other process, or `nsf setup --port N` |
 | No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); your machine retries. On iOS, use the Home Screen app |

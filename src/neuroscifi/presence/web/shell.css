@@ -383,10 +383,8 @@ html.shell-modal { overflow: hidden; }
 .shell-go { display: inline-flex; align-items: center; min-block-size: var(--control-h); }
 
 /* ---- 7. reduced motion, forced colours (more contrast: the tokens of ui.css's block) ----------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .shell-menu, .shell-menu[open], .shell-menu.is-closing, .shell-menu::backdrop, .shell-menu[open]::backdrop,
-  .shell-menu[open]:dir(rtl), .shell-menu.is-closing:dir(rtl) { animation: none; }
-}
+:root[data-motion="reduce"] :is(.shell-menu, .shell-menu[open], .shell-menu.is-closing, .shell-menu[open]:dir(rtl), .shell-menu.is-closing:dir(rtl)),
+:root[data-motion="reduce"] .shell-menu::backdrop, :root[data-motion="reduce"] .shell-menu[open]::backdrop { animation: none; }
 @media (forced-colors: active) {
   .shell-header { border-block-end: 1px solid CanvasText; }
   .shell-menu { border: 1px solid CanvasText; }

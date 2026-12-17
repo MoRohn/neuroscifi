@@ -284,7 +284,10 @@ def write_row(db, cfg: NervousConfig, now: float, *, by: str) -> None:
         raise ValidationError("bad_config")
     if by not in OWNER_WRITERS:
         raise ValidationError("bad_record")
+    old = load(db)
     _write(db, dump(cfg, by=by, at=now))
+    from ..instance import learning_gate        # Day 1 package 8: a regulated field the owner set is its new anchor
+    learning_gate.owner_set(db, old.config if old.problem is None else None, cfg)
 
 
 def write_regulated(db, field_name: str, value, now: float, *, policy_id: str) -> Loaded:

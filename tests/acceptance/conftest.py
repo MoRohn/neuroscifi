@@ -30,3 +30,13 @@ def no_variable_the_look_tool_refuses(request, monkeypatch):
     for name in [k for k in os.environ if k in pinned.TOOL_VARIABLES or k.startswith(pinned.TOOL_PREFIXES)]:
         monkeypatch.delenv(name)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _scripted_models_speak_the_plan_interface(monkeypatch):
+    """The scripted stand-in models here speak the plan interface (policy.ORIGINAL); the product's default is the typed
+    interface (policy.DEFAULT, Day 1 decision O-2), which has its own tests and the live run of
+    docs/release/day1-2026-12-16/evidence/actions. A task started here without a policy of its own runs under plan."""
+    from neuroscifi.nervous import loop, policy
+    monkeypatch.setattr(loop, "DEFAULT_POLICY", policy.ORIGINAL)
+    monkeypatch.setattr(policy, "DEFAULT", policy.ORIGINAL)      # the harness arms read it as the product's policy

@@ -422,7 +422,7 @@ for (const m of shellCss.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g)) {
 }
 ok(!own.has('--scrim') && !/rgba?\(/.test(strip(shellCss)), 'no scrim here: the more-contrast scrim belongs to ui.css\'s block (RESPONSIVE_SPEC §6.8)');
 ok(/\.shell-chip\[data-look="privacy"\][^{]*\{[^}]*var\(--primary\)[^}]*var\(--on-primary\)/.test(shellCss), 'the privacy chip is inverted graphite');
-ok(/prefers-reduced-motion: reduce\)\s*\{[^@]*animation: none/.test(shellCss), 'reduced motion stops the sheets');
+ok(/:root\[data-motion="reduce"\][^{]*\{[^}]*animation: none/.test(shellCss), 'reduced motion stops the sheets (data-motion: the device or the person\'s choice, ADR-154)');
 ok(/forced-colors: active\)\s*\{[^@]*CanvasText/.test(shellCss), 'forced colours give every surface an edge');
 
 // ---- shell.css: scoped, right-to-left, the chip, the hosts ----------------------------------------------------------

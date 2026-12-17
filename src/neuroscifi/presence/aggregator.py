@@ -35,6 +35,7 @@ import threading
 import time
 
 from . import activity as inflight
+from .. import trouble
 
 SCHEMA = "nsf.presence.state/1"
 ACTIVITIES = ("idle", "listening", "interpreting", "reasoning", "planning", "searching", "reading", "analyzing",
@@ -623,8 +624,12 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
             else:
                 signals["inflight_inference"] += 1
                 signals["tokens_30s"] += entry["tokens"]
-                detail = (f"Model call in progress ({entry['purpose']}; {entry['tokens']} tokens streamed so far)"
-                          + (" in the research worker" if entry.get("process") else ""))
+                # a stream with no word for 15 s; an unstreamed call ("reasoning") has no words to wait for
+                if act == "generating" and not entry["tokens"] and now - float(entry["since"]) >= trouble.SILENT_SECONDS:
+                    detail = trouble.said("model_silent")      # Day 1 package 7: no word for 15 s, said plainly
+                else:
+                    detail = (f"Model call in progress ({entry['purpose']}; {entry['tokens']} tokens streamed so "
+                              f"far)" + (" in the research worker" if entry.get("process") else ""))
             cands.append(_candidate(act, subsystem=entry["subsystem"], priority=entry.get("priority") or "tool",
                                     since=entry["since"], detail=detail, task_id=entry["task_id"],
                                     secondary=[s for s in entry.get("secondary") or () if s in SECONDARY]))

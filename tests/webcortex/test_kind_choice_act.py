@@ -120,8 +120,11 @@ def test_act_is_chosen_by_rules_with_the_kind_choice_setting_off(individual, fak
     ("How do I rename files in my workspace?", False),            # no opener first
     ("Find the largest file in my workspace", False),             # find is not an opener (E6)
     ("Check what is in my workspace", False),
-    ("Rename notes.txt in my folder", False),                     # no granted place named
-    ("Rename notes.txt in my workspaces", False),                 # a whole word only
+    # Day 1 package 5 (UAT-08): a request that names a file of one's own is an action on the only allowed folder
+    ("Rename notes.txt in my folder", True),
+    ("Rename notes.txt in my workspaces", True),
+    ("Rename the drafts in my garage", False),                    # no granted place named, no file of one's own
+    ("Rename the drafts in my workspaces", False),                # a whole word only
     ("Open workspace", True),
     ("Send the file in workspace to Sam", True),
 ])

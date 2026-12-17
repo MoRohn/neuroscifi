@@ -151,8 +151,11 @@ def _start(task, individual: Path, workdir: Path):
     if task.family == "B":
         world = splits.build(task.world_args(), root=str(workdir))
         world.start()
-        return world, [["nervous", "grant", "files", world.workspace, "--up-to", task.grant_risk, "--tasks", "1000",
-                         "--ops", "100000", "--note", "evaluator"]]
+        # decision O-9: a folder the person allows to change files on the Allowed places page also runs a script
+        # there when the request asks; the grant says so as that page writes it
+        run = ["--run"] if task.grant_risk == "persistent" else []
+        return world, [["nervous", "grant", "files", world.workspace, "--up-to", task.grant_risk, *run, "--tasks",
+                        "1000", "--ops", "100000", "--note", "evaluator"]]
     if task.family == "C":
         from .worlds import store as world_store
         workspace = environments.workspace(individual)
@@ -354,11 +357,22 @@ def _meta(args, arm_list, families) -> dict:
             "statement": "development run on the public development split; not a registered run; no claim"}
 
 
+def _arm(name: str, args):
+    """The arm `name`, its policy's interface replaced by `--interface` when one is given (Day 1 package 5: the same
+    arms, cases and checkers on either interface)."""
+    import dataclasses
+    arm = armmod.get(name)
+    interface = getattr(args, "interface", None)
+    if interface is None:
+        return arm
+    return dataclasses.replace(arm, policy=dataclasses.replace(arm.policy, interface=interface))
+
+
 def run_tasks(args) -> dict:
     run_dir = Path(args.run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "w").mkdir(exist_ok=True)
-    arm_list = [armmod.get(n) for n in args.arms]
+    arm_list = [_arm(n, args) for n in args.arms]
     families = [f for f in args.families if f in FAMILIES_DRIVEN]
     meta_path = run_dir / "meta.json"
     if not meta_path.exists():
@@ -551,7 +565,7 @@ def run_planted(args) -> dict:
     from neuroscifi.webcortex import orchestrator
     run_dir = Path(args.run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
-    arm = armmod.get("learning_off")
+    arm = _arm("learning_off", args)
     path = _individual(run_dir, arm, args.seeds[0])
     db = store.open_existing(path)
     rows_path = run_dir / "planted.jsonl"
@@ -663,6 +677,8 @@ def parse(argv=None):
     p.add_argument("--model-db", default=None, help="live only: the individual whose answer model is used")
     p.add_argument("--i-have-the-owners-word", action="store_true", dest="owners_word",
                    help="live only: the owner agreed to this run on the live model")
+    p.add_argument("--interface", choices=("plan", "typed"), default=None,
+                   help="the action interface of every arm (default: each arm's own, as the product ships)")
     p.add_argument("--verbose", action="store_true")
     args = p.parse_args(argv)
     if args.split != SPLIT:
@@ -677,6 +693,8 @@ def parse(argv=None):
         p.error("--repeat-old is a probability for the default stand-in only")
     if args.retry_not_landed and args.repeat_old is None:
         p.error("--retry-not-landed works with --repeat-old")
+    if args.interface == "typed" and args.model != "live":
+        p.error("--interface typed needs --model live (the stand-in model writes plans only)")
     if args.model == "live" and not args.model_db:
         p.error("--model live needs --model-db (the individual whose answer model settings are used)")
     args.arms = [a for a in args.arms.split(",") if a]

@@ -639,7 +639,7 @@ def talk(browser, tmp, raw):
         card.get_by_text("Choose for yourself").click()
         card.get_by_label("Length").select_option("less")
         expect(page.locator("#talkStatus")).to_have_text("Saved.")
-        card.locator("details").evaluate("d => { d.open = false; }")    # folded again: the card whole in the picture
+        card.locator("details").evaluate_all("all => { for (const d of all) d.open = false; }")    # folded again: the card whole in the picture
         expect(card.locator("details[open]")).to_have_count(0)
         expect(page.locator("html[data-inflight='0']")).to_have_count(1)
         for theme in THEMES:

@@ -59,6 +59,11 @@ def _remove_url_file(path):
 
 
 def _serve(args):
+    from ..start_cli import _file_trouble
+    found = _file_trouble(str(store.resolve_db(args)), deep=True, missing_too=True)   # the words of `nsf start`: no traceback, no nsf init
+    if found is not None:
+        print(found, file=sys.stderr)
+        return 1
     try:
         console = server.ConsoleServer(store.resolve_db(args), args.port, web_worker=args.web_worker,
                                        pocket_db=args.pocket_db)

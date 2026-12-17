@@ -467,6 +467,11 @@ def _cmd_status(db, args, now):
     return out, out["lines"]
 
 
+def _terminal():
+    """Whether somebody can answer a question here: both stdin and stdout are a terminal (OPS-31)."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
 def _ask_now(cfg, budget):
     print(f"A cycle started now lasts at most {config.cap_minutes(cfg)} minutes, with {_budget_words(budget)}.")
     print(approvals.terminal_option(START_TYPE))
@@ -482,9 +487,15 @@ def _cmd_now(db, args, now):
     standing = approvals.skipped(db, START_TYPE) is not None   # the owner's standing choice: no question (approvals)
     if not args.yes and args.json and not standing:  # a question would break the JSON: scripts say --yes
         raise Refused("Starting a cycle asks first, and --json prints only JSON: add --yes to start it.")
+    if not args.yes and not standing and not _terminal():     # OPS-31: never wait at a question nobody sees
+        raise Refused("Starting a cycle asks first, and nobody can answer here: run it at a terminal, or add --yes "
+                      "to start it.")
     how = None
     if not args.yes:
-        how, answer = approvals.at_terminal(db, START_TYPE, now, lambda: _ask_now(cfg, budget))
+        try:
+            how, answer = approvals.at_terminal(db, START_TYPE, now, lambda: _ask_now(cfg, budget))
+        except KeyboardInterrupt:
+            raise Refused("Stopped. Nothing was started.", 130) from None
         if how == "asked" and answer.strip().lower() not in ("y", "yes"):
             raise Refused("Nothing was started.")
     opened = cycle.start_now(db, now, by=BY)
@@ -724,8 +735,8 @@ def _handler(command):
         try:
             out, lines = command(db, args, _now())
         except Refused as refused:
-            print(f"nsf sleep {args.sleep_command}: {refused}", file=sys.stderr)
-            return 2
+            print(f"nsf sleep {args.sleep_command}: {refused.args[0] if refused.args else refused}", file=sys.stderr)
+            return refused.args[1] if len(refused.args) > 1 else 2
         finally:
             db.close()
         if args.json:
