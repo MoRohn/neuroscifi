@@ -820,21 +820,15 @@ def test_the_voice_page_holds_the_entity_as_its_hero(spark, new_page):
 # ---- the layout of Presence: RESPONSIVE_SPEC §2.3, §2.4, §3.1, §3.5 --------------------------------------------------
 
 def spec(w, h):
-    """§2.2-§2.4 by the viewport (portrait phones and a tablet here): the entity, the header, the block's gaps and the
-    composer's width (100 % − 2G, up to 640 px on a tablet) and bottom gap (max(16, 8svh))."""
     phone = w < 600
-    target = min(.56 * w, .30 * h) if phone else min(.40 * w, .36 * h)
-    target = max(160, min(target, 240)) if phone else max(220, min(target, 320))
-    fixed, header = (196, 56) if phone else (225, 60)
-    gutter = 16 if w < 600 else 24
-    return dict(entity=max(96, min(target, .92 * h - fixed)), header=header, word_gap=12 if phone else 16,
-                line_gap=4 if phone else 8, line=24 if phone else 29, gap=max(16, .08 * h),
-                width=w - 2 * gutter if phone else min(w - 2 * gutter, 640), gutter=gutter)
+    return dict(entity=min(.80*w, 312) if phone else min(.62*w, .58*h, 480),
+                header=56 if phone else 60, gap=max(16, min(32, .04*h)) if phone else min(72, .07*h),
+                width=w - 32 if phone else min(w - 48, 640), gutter=16 if phone else 24)
 
 
 def test_the_spec_s_worked_numbers():
-    assert round(spec(390, 844)["entity"]) == 218 and round(spec(430, 932)["entity"]) == 240
-    assert round(spec(820, 1180)["entity"]) == 320 and round(spec(360, 640)["entity"]) == 192
+    assert spec(390, 844)["entity"] == 312 and spec(430, 932)["entity"] == 312
+    assert spec(820, 1180)["entity"] == 480 and spec(360, 640)["entity"] == 288
     assert spec(390, 844)["width"] == 358 and spec(820, 1180)["width"] == 640
 
 
@@ -843,11 +837,7 @@ LAYOUTS = [(360, 640), (390, 844), (430, 932), (820, 1180)]
 
 @pytest.mark.parametrize("size", LAYOUTS, ids=[f"{w}x{h}" for w, h in LAYOUTS])
 def test_presence_lands_where_the_spec_puts_it(spark, new_page, size):
-    """The entity at §2.4's size, centred across the page; it, its word (16) and its line's row form one block centred
-    between the header and the composer's top; the composer (the ask box's pill: nothing above it at rest) is fixed
-    above its bottom gap, §3.5's 52 px on a phone and 56 on a tablet, 100 % − 2G wide (640 px on a tablet), its field
-    and Send at least 44 px tall; so the entity's centre is at RESPONSIVE_SPEC §2.4's 41-43 % of the height (the spec's
-    own worked figures, 42.9 % at 390×844 and 43.2 % at 820×1180, read to the whole percent)."""
+    """Center the motion square between the header and the actual input."""
     w, h = size
     want = spec(w, h)
     page = new_page(w, h, reduced_motion="reduce")
@@ -864,10 +854,9 @@ def test_presence_lands_where_the_spec_puts_it(spark, new_page, size):
     assert abs(page.locator("#researchform").bounding_box()["y"] - composer["y"]) <= 0.5, "nothing above the pill at rest"
     assert abs(entity["width"] - want["entity"]) <= 2, (entity, want)
     assert abs(entity["x"] + entity["width"] / 2 - w / 2) <= 2, entity
-    block = want["entity"] + want["word_gap"] + 16 + want["line_gap"] + want["line"]
-    centre = want["header"] + (composer["y"] - want["header"] - block) / 2 + want["entity"] / 2
+    centre = (want["header"] + composer["y"]) / 2
     assert abs(entity["y"] + entity["height"] / 2 - centre) <= 2, (entity, centre, composer)
-    assert 41 <= round(100 * (entity["y"] + entity["height"] / 2) / h) <= 43, (entity, h)
+    assert 46 <= round(100 * (entity["y"] + entity["height"] / 2) / h) <= 50, (entity, h)
     assert abs(composer["height"] - (52 if w < 600 else 56)) <= 0.5, composer
     assert abs(composer["y"] + composer["height"] - (h - want["gap"])) <= 1, (composer, want)
     assert abs(composer["width"] - want["width"]) <= 1 and abs(composer["x"] + composer["width"] / 2 - w / 2) <= 1, composer
@@ -875,8 +864,7 @@ def test_presence_lands_where_the_spec_puts_it(spark, new_page, size):
     expect(page.locator("#researchmode")).to_have_count(0)            # no kind of research (the owner's words, ASK-B)
     for control in ("#objective", "#researchsubmit"):
         assert page.locator(control).bounding_box()["height"] >= 43.5, control
-    word = page.locator("#stageHero .pc-word").bounding_box()
-    assert entity["y"] + entity["height"] <= word["y"] and word["y"] + word["height"] <= composer["y"], (word, composer)
+    assert entity["y"] + entity["height"] < composer["y"]
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), "Presence fits without scrolling"
     mark = page.locator("#emblem svg").bounding_box()
     assert abs(mark["x"] - want["gutter"]) <= 0.5, mark
@@ -906,7 +894,7 @@ def test_the_brain_icon_s_focus_ring_is_whole_on_every_page(bridge, new_page, si
         page.keyboard.press("Tab")
         expect(page.locator("#emblem")).to_be_focused()
         sides = page.locator("#emblem").evaluate(RING_SIDES)
-        assert sides == ["solid", 3, [True, True, True, True]], (dest, sides)
+        assert sides == ["solid", 2, [True, True, True, True]], (dest, sides)
     assert page.problems == [], page.problems
 
 

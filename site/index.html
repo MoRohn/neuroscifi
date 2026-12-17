@@ -63,8 +63,8 @@
   </picture>
   <div class="hero-text">
     <p class="eyebrow">NeuroSciFi</p>
-    <h1 id="hero-h">One developing artificial connectome.</h1>
-    <p class="hero-lead">Your Neuro agent lives on your own machine, picks up where you left off, checks its sources and acts only where you allow&nbsp;it.</p>
+    <h1 id="hero-h">An agent that learns and adapts to you</h1>
+    <p class="hero-lead">Neuro runs on your computer, remembers the details you save and shows its sources. You choose where it can act.</p>
     <p class="cta">
       <a class="btn btn-primary" href="get/">Get NeuroSF</a>
       <a class="btn" href="#work" id="hero-work">See Neuro at work</a>
@@ -78,8 +78,8 @@
 <section class="work" id="work" aria-labelledby="work-h">
   <div class="wrap narrow">
     <p class="eyebrow">Follow one decision</p>
-    <h2 id="work-h">From the picture to the work it stands&nbsp;for.</h2>
-    <p class="body-l">One recorded question, from the moment it is asked to the moment your Neuro agent waits for your&nbsp;decision.</p>
+    <h2 id="work-h">Watch Neuro check a release.</h2>
+    <p class="body-l">Follow a question through search, reading and verification. The brain above is an illustration. Here, a recorded example drives the same figure you see in the console.</p>
   </div>
   <div class="replay wrap" id="work-replay" data-src="{{REPLAY_FIRST_WORK}}">
     <div class="stage-card work-stage" id="work-stage">
@@ -98,11 +98,32 @@
         <p class="rail-yours" id="work-yours">Yours to decide: keep what it found, or&nbsp;not.</p>
       </div>
       <div class="stage-foot">
-        <p>Faster than it happened.</p>
+        <a href="#example-choice" id="skip-work">Skip to the decision</a>
         <button type="button" class="stage-pause" id="work-pause" data-state="pause" data-pending><span class="stage-pause-w">Pause</span></button>
       </div>
       <p class="vh" id="work-status" aria-live="polite"></p>
     </div>
+    <section class="example-choice" id="example-choice" aria-labelledby="choice-h">
+      <div>
+        <p class="eyebrow">Try the decision</p>
+        <h3 id="choice-h">Would you keep this finding?</h3>
+        <p>Practice with example data. This choice only changes this page.</p>
+      </div>
+      <div class="example-answer">
+        <p>The example sources report that Zephyr 4.2.0 was released.</p>
+        <details><summary>Inspect the evidence</summary>
+          <p>The release notice and two articles describe the same version. A forum post also contains instructions to the reader. Neuro flags those instructions and keeps them out of the answer.</p>
+          <a href="img/console-research-light.webp">Inspect the recorded report</a>
+        </details>
+        <p id="example-result" role="status">Keeping this finding would make it available to later questions.</p>
+        <div id="example-actions" hidden>
+          <button class="primary" type="button" id="example-keep">Keep finding</button>
+          <button type="button" id="example-pass">Leave it out</button>
+          <button type="button" id="example-again" hidden>Try again</button>
+        </div>
+        <noscript>Keep finding adds it to the example’s knowledge. Leave it out keeps only the report.</noscript>
+      </div>
+    </section>
     <details class="tech">
       <summary>How it works</summary>
       <ul>
@@ -122,9 +143,9 @@
      (revision, outcome) and the written-out text are in the details -->
 <section class="change" id="change" aria-labelledby="change-h">
   <div class="wrap narrow">
-    <p class="eyebrow">Change one fact</p>
-    <h2 id="change-h">Change one thing. The rest stays where it&nbsp;was.</h2>
-    <p class="body-l">Two recorded journeys on a test individual: what changed is marked, and what remained stays where it&nbsp;was.</p>
+    <p class="eyebrow">Correction and control</p>
+    <h2 id="change-h">What changes when a deadline moves?</h2>
+    <p class="body-l">See which earlier answer depended on the Atlas deadline. Switch to the folder example to see what happens when you withdraw permission mid-task.</p>
   </div>
   <div class="change-wrap wrap" id="change-replay" data-a="{{REPLAY_JOURNEY_A}}" data-b="{{REPLAY_PERMISSION}}">
     <div class="stage-card change-stage" id="change-stage">
@@ -162,7 +183,7 @@
 <!-- 3. Meet your Neuro agent -->
 <section class="meet" id="meet" aria-labelledby="meet-h">
   <p class="eyebrow">Meet your Neuro agent</p>
-  <h2 id="meet-h" class="display">It lives here, and it shows you what it is&nbsp;doing.</h2>
+  <h2 id="meet-h" class="display">Recognize what Neuro is doing.</h2>
   <figure class="hero-figure" aria-labelledby="hero-state-word">
     <div class="entity entity-hero" id="hero-entity" data-concept="present" role="img" aria-label="The Presence entity, your Neuro agent's figure, shown present"></div>
     <figcaption>
@@ -212,8 +233,8 @@
 <section class="beyond" id="beyond" aria-labelledby="beyond-h">
   <div class="wrap narrow">
     <p class="eyebrow">Beyond the assistant</p>
-    <h2 id="beyond-h">Not a model behind a text box. One individual, in one loop.</h2>
-    <p class="body-l">Your Neuro agent is kept in one file on your machine: its beliefs, evidence, knowledge, skills and history. Thinking, acting, sensing and learning are not separate tools bolted together; they are one loop through the same individual, and every turn of it leaves a record you can read.</p>
+    <h2 id="beyond-h">One developing artificial connectome.</h2>
+    <p class="body-l">One file on your machine holds your agent’s evidence, knowledge, skills and history. You can inspect what led to a decision and revisit it when the facts change.</p>
   </div>
   <div class="cycle-wrap wrap">
     <div class="cycle" id="cycle">
@@ -244,7 +265,7 @@
 <section class="action" id="action" aria-labelledby="action-h">
   <div class="wrap narrow">
     <p class="eyebrow">Intelligence in action</p>
-    <h2 id="action-h">A nervous system, so thought can reach the world.</h2>
+    <h2 id="action-h">Give Neuro access to one place at a time.</h2>
     <p class="body-l">The artificial nervous system extends the same individual beyond reasoning: it perceives a place you allowed, acts in it, and checks the result before it believes it.</p>
   </div>
   <div class="scrolly wrap">
@@ -286,7 +307,7 @@
 <section class="evolves" id="evolves" aria-labelledby="evolves-h">
   <div class="wrap narrow">
     <p class="eyebrow">Intelligence that evolves</p>
-    <h2 id="evolves-h">It remembers what it verified, and sleeps on the rest.</h2>
+    <h2 id="evolves-h">Choose what Neuro keeps.</h2>
   </div>
   <div class="day wrap" id="day">
     <div class="day-track" aria-hidden="true">
@@ -324,7 +345,7 @@
 <section class="rest" id="rest" aria-labelledby="rest-h">
   <div class="wrap narrow rest-head">
     <p class="eyebrow">Discover the rest</p>
-    <h2 id="rest-h">Five things it does, each as it really&nbsp;looks.</h2>
+    <h2 id="rest-h">From the first source to the finished work.</h2>
     <p class="rest-ctl"><button type="button" class="stage-pause" id="rest-pause" data-state="pause" data-pending><span class="stage-pause-w">Pause the screens</span></button></p>
   </div>
   <ol class="seqs wrap" id="rest-list">
@@ -396,7 +417,7 @@
 <section class="experience" id="experience" aria-labelledby="experience-h">
   <div class="wrap narrow">
     <p class="eyebrow">Experience NeuroSciFi</p>
-    <h2 id="experience-h">One entity on every screen. One place to ask.</h2>
+    <h2 id="experience-h">Ask on your phone. Read on your computer.</h2>
     <p class="body-l">The console on your machine, Pocket on your phone and tablet, and voice all reach the same individual. These are screenshots of the real interface.</p>
   </div>
   <div class="viewer wrap" id="viewer">
@@ -439,7 +460,7 @@
 <section class="begin" id="begin" aria-labelledby="begin-h">
   <div class="wrap narrow">
     <p class="eyebrow">Begin</p>
-    <h2 id="begin-h">Download, open, say&nbsp;hello.</h2>
+    <h2 id="begin-h">Meet Neuro on your machine.</h2>
     <p class="body-m">The installer checks your machine, picks the right install and asks before it changes anything. Its window shows your Neuro agent's first answer, then the console opens in your browser; your phone joins later, from the console's menu.</p>
     <p class="cta"><a class="btn btn-primary" href="get/">Get NeuroSF</a></p>
     <p class="begin-where">For the NVIDIA DGX&nbsp;Spark or another 64-bit Linux computer (x86_64 or aarch64). On a Mac with Apple silicon, a beta: <span class="beta-mark">Beta only on Mac Studio</span></p>

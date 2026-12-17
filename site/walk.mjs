@@ -93,6 +93,7 @@ function teller({ stage, button, zones, step, restart, finish, first, ended }) {
   return {
     get playing() { return running; }, get paused() { return paused; }, get done() { return done; },
     get held() { return held(); }, get inView() { return inView; },
+    skip() { stop(); done = true; finish(); label(); ended?.(); },
     play() { if (done || reduce.matches) return; paused = false; label(); resume(); },
     restartFrom() { stop(); if (reduce.matches) return; done = false; label(); resume(); },   // reduced: it stays an end
   };
@@ -138,6 +139,21 @@ export async function startWork({ autoplay = false } = {}) {
     restart: () => show(0), finish: () => show(last), first: () => (at === 0 ? Math.max(1500, stay(0)) : stay(at)),
     ended: () => { $('work-status').textContent = `The recording has ended: ${readings[last].state.primary.detail}.`; },
   });
+  $('skip-work').addEventListener('click', () => story.skip());
+  const result = $('example-result');
+  const prompt = result.textContent;
+  const keep = $('example-keep'), pass = $('example-pass'), again = $('example-again');
+  function decide(message) {
+    story.skip();
+    result.textContent = message || prompt;
+    keep.hidden = pass.hidden = Boolean(message);
+    again.hidden = !message;
+    (message ? again : keep).focus({ preventScroll: true });
+  }
+  keep.onclick = () => decide('In this example, Neuro can now use this release version in later answers.');
+  pass.onclick = () => decide('The example report stays available. Nothing was added to saved knowledge.');
+  again.onclick = () => decide(null);
+  $('example-actions').hidden = false;
   work = { presence, readings, show, story, play: () => story.play(), get at() { return at; }, get playing() { return story.playing; } };
   if (autoplay) story.play();
   return work;

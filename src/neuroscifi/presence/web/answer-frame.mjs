@@ -428,3 +428,26 @@ export function drawPreview(p, { h = builtIn } = {}) {
     m.diff.length && m.diff.some(Boolean) ? h('details', { class: 'answerpreviewdiff' }, h('summary', { text: W.diff }), h('pre', { text: m.diff.join('\n') })) : null,
     m.command ? h('p', { class: 'answerundo' }, W.write, h('code', { text: m.command })) : null);
 }
+
+// A citation may be one of several links to the same source. Retain the actual
+// referring element and its position, scoped to this report's DOM lifetime.
+export function inspectCitation(link, source) {
+  if (!source) return;
+  const doc = link.ownerDocument;
+  const offset = link.getBoundingClientRect().top;
+  doc.querySelector('.citation-return')?.remove();
+  const back = doc.createElement('button');
+  back.type = 'button';
+  back.className = 'citation-return';
+  back.textContent = 'Back to sentence';
+  back.addEventListener('click', () => {
+    back.remove();
+    if (!link.isConnected) return;
+    for (let d = link.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+    link.focus({ preventScroll: true });
+    doc.defaultView.scrollBy(0, link.getBoundingClientRect().top - offset);
+  });
+  source.append(back);
+  source.scrollIntoView({ block: 'center' });
+  source.focus({ preventScroll: true });
+}

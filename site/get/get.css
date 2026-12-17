@@ -14,8 +14,8 @@
 /* ---- header: the emblem, and the way to the questions ---- */
 .g-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: var(--g-top); padding: max(10px, var(--safe-t)) max(var(--gutter), var(--safe-r)) 10px max(var(--gutter), var(--safe-l));
-  background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.g-q { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); color: var(--ink-muted);
+  background: var(--bg); border-bottom: 1px solid var(--line); }
+.g-q { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; color: var(--ink-muted);
   text-decoration: none; font-size: .9rem; }
 .g-q:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); text-decoration: none; }
 
@@ -34,7 +34,7 @@
 }
 
 .dl { margin-top: 32px; }
-.btn-dl { min-height: 56px; padding: 14px 32px; font-size: 1.0625rem; border-radius: var(--r-pill); }
+.btn-dl { min-height: 56px; padding: 14px 32px; font-size: 1.0625rem; border-radius: 12px; }
 .dl-meta { margin: 12px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .beta-note { margin: 10px 0 0; font-size: .85rem; color: var(--ink-muted); }
 /* the count (rendered at build time, absent without one): one quiet line, its time smaller beneath it */
@@ -53,7 +53,7 @@
 .os-switch { border: 0; margin: 28px 0 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .os-switch legend { float: left; padding: 0; margin: 0 4px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 .os-opts { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.os-opts label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: var(--r-pill);
+.os-opts label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px;
   font-size: var(--fs-sm); color: var(--ink-muted); cursor: pointer; }
 .os-opts label:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .os-opts label:has(input:checked) { color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -103,7 +103,7 @@ html:not(.js) .os-switch { display: none; }   /* without script every download a
 .cmd-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; }
 .cmd-bar .cmd-where { margin: 0; padding: 8px 0 0 20px; font-size: .74rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
   color: var(--ink-muted); }
-.cmd-bar .copy { margin: 8px 8px 0 0; min-height: 36px; padding: 4px 16px; font-size: .82rem; border-radius: var(--r-pill); }
+.cmd-bar .copy { margin: 8px 8px 0 0; min-height: 36px; padding: 4px 16px; font-size: .82rem; border-radius: 12px; }
 .cmd-bar pre { grid-column: 1 / -1; padding-top: 6px; padding-bottom: 18px; }
 .copy-status { min-height: 1.4em; margin: 6px 2px 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 

@@ -5,6 +5,15 @@ the guided setup page at [`get/`](https://morohn.github.io/neuroscifi/get/), the
 made from the installer) and the installer itself (`install.sh`), and a 404 page. It is served by GitHub Pages from this repository. Its measured results are in
 [VALIDATION.md](VALIDATION.md).
 
+The opening artwork and shader are pinned by the replay tests. The headline introduces how Neuro adapts,
+and the subtitle describes local processing, saved details, sources and user control. On phones the two
+actions sit below the text. GitHub stays in the header. [See the built page at 390 px](../ui/experience/hero390.png).
+
+The release walkthrough ends with a local practice decision. Both outcomes are reversible with **Try again**.
+The choice makes no request and writes no knowledge. The example report is a separate console capture.
+The permission replay uses the committed sandbox recording. Recreate it only on a host that can run the
+sandbox. The installer and the published page must still pass the qualification check below.
+
 ## Where the source is
 
 | Path | What it is |

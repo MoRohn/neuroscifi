@@ -69,7 +69,7 @@
   padding-block: calc((var(--composer-h) - var(--control-h) - 2px) / 2);
   padding-inline: 7px;
   border: 1px solid var(--line-strong); border-radius: var(--composer-radius);
-  background: var(--surface-muted); color: var(--ink);
+  background: var(--surface); color: var(--ink);
 }
 .ask-composer .ask-bar:focus-within { outline: var(--focus-w) solid var(--focus); outline-offset: var(--focus-gap); }
 .ask-composer .ask-bar:has(.ask-field[aria-invalid="true"]) { border-color: var(--danger); }
@@ -127,8 +127,8 @@
 .ask-composer .ask-foot {
   position: relative; z-index: 0;
   display: flex; flex-direction: column;
-  margin-block-end: calc(-1 * var(--composer-radius));
-  padding: 0 0 var(--composer-radius);
+  margin-block-end: 0;
+  padding: 0;
   border: 1px solid var(--line-strong); border-block-end: 0;
   border-start-start-radius: var(--composer-radius); border-start-end-radius: var(--composer-radius);
   background: var(--surface); overflow: hidden;
@@ -242,7 +242,7 @@
   display: flex; flex-direction: column; justify-content: flex-end; max-block-size: 4.35em; overflow: hidden; font-style: italic; }
 /* the reply and the fold button at the right end of its first line, in the same row (the button's 44 px target lies
    over the line's height, so the row is as tall as the text) */
-.ask-composer .ask-reply-row { display: flex; align-items: flex-start; gap: var(--sp-1); font-size: var(--fs-md); line-height: 1.55; }
+.ask-composer .ask-reply-row { display: flex; align-items: flex-start; gap: var(--sp-1); font-size: 1.125rem; line-height: 1.5; }
 .ask-composer .ask-reply { flex: 1 1 auto; min-inline-size: 0; margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .ask-composer .ask-reply-row > .ask-toggle { flex: none; margin-block: calc((1lh - var(--control-h)) / 2); margin-inline-end: calc(-1 * var(--sp-3)); }
 .ask-composer .ask-reply[data-tone="warn"] { color: var(--warn); }
@@ -252,8 +252,8 @@
 /* a short screen (data-compact): one clipped reply row and the button, in the base padding; the person's words give
    way only on a really short screen (data-short: still past the share in one row) or with the keyboard open */
 .ask-composer[data-compact][data-turn] .ask-foot-in { padding: var(--sp-2) var(--sp-3); }
-.ask-composer[data-compact]:not([data-talk]) .ask-reply { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ask-composer[data-short] .ask-you, :root[data-keyboard="open"] .ask-composer .ask-you { display: none; }
+:root:not([data-view="presence"]) .ask-composer[data-compact]:not([data-talk]) .ask-reply { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root:not([data-view="presence"]) .ask-composer[data-short] .ask-you { display: none; }
 /* a normal finish whose answer shows: its state line only inside the fold (and for the screen reader) */
 .ask-composer .ask-status[data-held] { display: none; }
 .ask-composer .ask-details-said[data-held]:not(:empty) { display: block; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); }
@@ -265,7 +265,7 @@
 /* and says it in words at the lower end, over the faded part: a fade alone is missed (DAY1-A01). Not read out: the
    status region holds the whole answer */
 .ask-composer .ask-foot[data-more]::after {
-  content: "More below ↓"; content: "More below ↓" / ""; position: absolute; inset-block-end: calc(var(--composer-radius) + 2px); inset-inline-end: var(--sp-3);
+  content: "More below ↓"; content: "More below ↓" / ""; position: absolute; inset-block-end: 2px; inset-inline-end: var(--sp-3);
   padding: 0 var(--sp-2); border-radius: var(--r-pill, 999px); background: var(--surface); color: var(--ink-muted);
   font-size: var(--fs-sm); line-height: 1.4; pointer-events: none; }
 .ask-composer .ask-fold-full { flex: 1 1 100%; margin: 0; }
@@ -320,3 +320,39 @@
 .ask-composer .ask-context { flex: 1 1 100%; margin: 0; font-size: var(--fs-sm); color: var(--ink-muted); overflow-wrap: anywhere; }
 /* V1 P-b: a card's field the records cannot establish is said so, in the muted ink */
 .ask-composer .ask-details-item[data-mark="uncertain"] { color: var(--ink-muted); font-style: italic; }
+
+/* The seam is entirely inside the outline. Keep the field and both targets
+   in exactly the same place whether there is a turn above them or not. */
+.ask-composer:has(.ask-foot:not([hidden])) .ask-bar {
+  border-start-start-radius: 0; border-start-end-radius: 0; border-block-start-color: var(--line);
+}
+.ask-composer:has(.ask-foot:not([hidden])) .ask-bar:focus-within {
+  outline-offset: -3px; outline-width: 2px;
+}
+.ask-composer[data-turn] .ask-foot-in { padding: 16px; gap: 8px 12px; }
+.ask-composer .ask-toggle[data-total] {
+  display: inline-flex; gap: 4px; inline-size: auto; border-radius: var(--r-sm);
+  padding-inline: 8px; font-size: .875rem; font-weight: 500;
+}
+.ask-toggle[data-total]::before { content: attr(data-total); white-space: nowrap; }
+.ask-composer .ask-kept:not([hidden]), .ask-composer .ask-status:is([data-tone="warn"], [data-tone="danger"]):not(:empty) {
+  border-inline-start: 3px solid currentColor; padding-inline-start: 12px; font-weight: 600; white-space: normal;
+}
+.ask-composer .ask-foot-in { align-content: start; overflow-wrap: anywhere; }
+.ask-composer .ask-actions { max-inline-size: 100%; }
+.ask-composer .ask-action { min-inline-size: 0; max-inline-size: 100%; }
+.ask-composer .ask-action:not(.primary, .danger) { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+@container composer (min-width: 480px) {
+  .ask-composer[data-turn] .ask-foot-in { padding: 20px 24px; }
+  .ask-composer .ask-field { padding-inline-start: 16px; }
+}
+@container composer (max-width: 380px) {
+  .ask-toggle[data-total]::before { display: none; }
+  .ask-composer .ask-reply-row { font-size: 1.0625rem; }
+}
+
+.ask-composer[data-turn][data-compact] .ask-foot-in { padding: 16px; }
+.ask-composer:has(.ask-foot:not([hidden])) .ask-bar:focus-within { outline: none; }
+.ask-composer:has(.ask-field:focus) :is(.ask-foot, .ask-bar) { border-color: var(--focus); }
+.ask-composer:has(.ask-field:focus) .ask-foot:not([hidden]) ~ .ask-pill-form .ask-bar { border-block-start-color: var(--line); }
+.ask-composer:has(.ask-foot:not([hidden])) .ask-field:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 10px; }

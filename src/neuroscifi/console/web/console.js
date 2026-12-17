@@ -3,7 +3,7 @@
 // The header, the menu and the router are the shared shell's (presence/web/shell.mjs), mounted by
 // presence/web/console-boot.mjs, which hands this module's hooks to it (`intercept`, `onRoute`, `attach` below).
 // The ask box on Presence and Research is the shared one (presence/web/ask.mjs), through its console adapter.
-import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer, drawCalculation } from './presence/answer-frame.mjs'; import { passageLink } from './presence/answer-model.mjs';
+import { mountConsoleAsk, pollFor } from './ask-console.mjs'; import { agentText } from './presence/agent.mjs'; import { drawAnswer, drawCalculation, inspectCitation } from './presence/answer-frame.mjs'; import { passageLink } from './presence/answer-model.mjs';
 import { TASK_LABELS, TERMINAL, isActive, taskLabel, taskTone, originLabel, historyItem, historyFoot, HISTORY_LIST, NO_WORKER } from './history.mjs';
 import { mountTalkCard } from './presence/talk-card.mjs';
 
@@ -1636,7 +1636,7 @@ function safeLink(url, text) {
 
 function citeLinks(numbers) {
   return (numbers ?? []).map((n) => h('a', { href: `#src-${n}`, class: 'cite', 'aria-label': `source ${n}`, text: `[${n}]`,
-    onclick: (ev) => { ev.preventDefault(); const el = reveal($(`src-${n}`)); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } }));
+    onclick: (ev) => { ev.preventDefault(); const el = reveal($(`src-${n}`)); inspectCitation(ev.currentTarget, el); } }));
 }
 
 // Print shows every folded section of the report, and folds again what was folded once printed.
@@ -2027,7 +2027,7 @@ function reportActions(t) {
 // worker, the worker stopped, the error, Resume or Run again).
 function renderReport(t) {
   const r = t.result;
-  const own = askBox?.saying(t.id) ? null : badge(taskLabel(t), taskTone(t));
+  const own = !t.finished_at && askBox?.saying(t.id) ? null : badge(taskLabel(t), taskTone(t));
   const live = r ? liveBadge(r) : null, memory = r?.memory?.answered_from_memory ? badge('Answered from memory', 'neutral') : null;
   const head = [
     h('h3', { class: 'question', text: t.objective }),
@@ -2068,7 +2068,7 @@ function seeAlso(numbers) {
   if (!numbers?.length) return null;
   return h('span', { class: 'seealso' }, 'See also ', numbers.map((n, i) => [i ? ', ' : '',
     h('a', { href: `#src-${n}`, class: 'related', 'aria-label': `related source ${n}, not cited as support`, text: `source ${n}`,
-      onclick: (ev) => { ev.preventDefault(); const el = reveal($(`src-${n}`)); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } })]));
+      onclick: (ev) => { ev.preventDefault(); const el = reveal($(`src-${n}`)); inspectCitation(ev.currentTarget, el); } })]));
 }
 
 // ADR-065 (Wave 4 lane D): where a statement rests on sources the system cannot show to be independent, say so in

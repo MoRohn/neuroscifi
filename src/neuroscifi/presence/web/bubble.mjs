@@ -65,6 +65,9 @@ import { cautionLines } from './answer-frame.mjs';
 
 export const EARLIER_MAX = 10;
 export const WORDS = Object.freeze({
+  user: 'You', agent: 'Neuro',
+  total: n => n > 0 ? n + (n === 1 ? ' source' : ' sources') : '',
+  counted: (label, total) => total ? label + ' · ' + total : label,
   show: 'Show sources and details', hide: 'Hide sources and details',
   showPlain: 'Show details', hidePlain: 'Hide details',
   earlier: 'Earlier in this session', open: 'Open', full: DISCLOSURES.full,

@@ -1,0 +1,410 @@
+Capability ID,Application,Subject,Original surface,Group,Route,Mode,Inventory check,Browser evidence
+console.header.instance,console,Instance status (header),overview,System,#overview,control,Pass,No individual interaction result recorded
+console.header.home,console,Brain icon (header),src/neuroscifi/console/web/index.html,Presence,*,all,Pass,No individual interaction result recorded
+console.presence,console,The Presence figure,src/neuroscifi/console/web/index.html,Presence,*,all,Pass,No individual interaction result recorded
+console.nav,console,Pages in the menu,src/neuroscifi/presence/web/shell.mjs,Presence,*,all,Pass,No individual interaction result recorded
+console.shell.menu,console,Menu (shell),src/neuroscifi/presence/web/shell.mjs,Presence,*,all,Pass,No individual interaction result recorded
+console.shell.attention,console,Attention chip (shell),src/neuroscifi/presence/web/shell.mjs,System,*,all,Pass,No individual interaction result recorded
+console.locked,console,Locked page,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.status-messages,console,Server stopped warning and short notices,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.confirm,console,Confirmation dialog,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.overview,console,Overview,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.overview.now,console,What it is doing now / What we were just doing,overview,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.overview.resources,console,Resources,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.overview.imagined,console,"Imagined, not evidence",growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.overview.birth,console,Birth record,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.overview.regulation,console,Regulation,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.overview.inventory,console,Memory inventory,overview,Mind,#memory,control,Pass,No individual interaction result recorded
+console.overview.development,console,Development counters,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.teach,console,Teach & beliefs,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.epoch,console,Calibration epoch,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.observe,console,Record an observation,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.match,console,Looks like an earlier setup,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.beliefs,console,Beliefs,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.change,console,Change detection,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.decision,console,Executive decision,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.explain,console,Which experience supports each belief,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.teach.revisions,console,Revision history,teach,Mind,#teach,control,Pass,No individual interaction result recorded
+console.evidence,console,Evidence,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.evidence.journal,console,Journal,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.evidence.forget-epoch,console,Forget this epoch,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.evidence.forget-partner,console,Forget a partner,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.evidence.forget-camera,console,Forget a camera,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.questions,console,Questions,questions,Workspace,#questions,workspace,Pass,No individual interaction result recorded
+console.research,console,Research,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.research.web-off,console,Web access is off,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.research.ask,console,Ask a research question,research,Presence,#presence,presence,Pass,"Bubble, composer and deadline tests"
+console.research.report,console,Report,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.research.web-settings,console,Web settings,privacy,System,#privacy,control,Pass,No individual interaction result recorded
+console.research.history,console,Research history,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.research.monitors,console,Monitors,monitors,Mind,#monitors,control,Pass,No individual interaction result recorded
+console.research.providers,console,Provider health,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.research.llm,console,Language model,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.research.curiosity,console,Curiosity,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.growth.sleep,console,Sleep,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-off,console,What turning sleep on will do,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-allowance,console,Sleep's research and the daily allowance,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-on,console,Turning sleep on,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-now,console,Starting a sleep cycle now,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-policies,console,What a candidate policy's result means,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-cancelled,console,Why a cancelled cycle has no report,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-closing,console,Why a woken cycle stays closing,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-no-scheduler,console,Nothing starts sleep on your machine,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-scheduler-unknown,console,Sleep cannot tell what starts it,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-autonomy-off,console,Sleep researches nothing while autonomous research is off,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-zone-not-set,console,Your machine names no time zone,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-no-zone-database,console,Your machine has no time-zone database,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-zone-unknown,console,The time zone you named is not known,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.disclose.sleep-damaged,console,Your saved sleep settings were damaged,growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.autonomy,console,Autonomy,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.switch,console,Owner switch,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.approvals,console,Approvals,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.limits,console,Daily limits,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.budgets,console,Today's budgets,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.candidates,console,Ranked candidates,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.decisions,console,Recent decisions,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.nodes,console,Research nodes,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.knowledge,console,Knowledge,knowledge,Mind,#knowledge,control,Pass,No individual interaction result recorded
+console.artifacts,console,Made and kept,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.artifacts.make,console,Make something,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.artifacts.upload,console,Hand over files,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.artifacts.shown,console,Shown here,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.artifacts.kept,console,Kept,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.graphs,console,Graphs,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.simulate,console,Simulate a dataset,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.learn,console,Learn a candidate,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.datasets,console,Datasets,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.revisions,console,Revisions by context,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.detail,console,Revision detail,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.functional-map,console,Functional map,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.graphs.recall,console,Recall,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.checkpoints,console,Checkpoints,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.checkpoints.create,console,Create a checkpoint,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.checkpoints.retention,console,Retention,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.checkpoints.registry,console,Archive registry,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.memory,console,Memory log,memory,Mind,#memory,control,Pass,No individual interaction result recorded
+console.memory.deletions,console,Deletion log,memory,Mind,#memory,control,Pass,No individual interaction result recorded
+console.memory.decisions,console,Recorded decisions,memory,Mind,#memory,control,Pass,No individual interaction result recorded
+console.memory.browse,console,Browse memory,memory,Mind,#memory,control,Pass,No individual interaction result recorded
+console.voice,console,Voice,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.phones,console,Add a phone or tablet,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.trash,console,Trash,trash,System,#trash,control,Pass,No individual interaction result recorded
+console.install,console,Update or remove,install,System,#install,control,Pass,No individual interaction result recorded
+console.places,console,Allowed places,places,System,#places,control,Pass,No individual interaction result recorded
+console.learned,console,What it has learned,learned,System,#learned,control,Pass,No individual interaction result recorded
+console.phones.manual,console,Can't scan the codes?,phones,System,#phones,control,Pass,No individual interaction result recorded
+cli.graph-rollback,console,Re-activate an archived graph,memory,Mind,,control,Pass,No individual interaction result recorded
+cli.checkpoint-restore,console,Restore a checkpoint,memory,System,,control,Pass,No individual interaction result recorded
+cli.memory-json,console,Read memory as raw data,memory,Mind,,control,Pass,No individual interaction result recorded
+cli.curiosity-propose,console,Propose what to research next,research,Mind,,control,Pass,No individual interaction result recorded
+cli.artifact-upload-switch,console,Allow handing over files in the console,artifacts,System,,control,Pass,No individual interaction result recorded
+cli.artifact-tools,console,More things to do with kept files,src/neuroscifi/artifacts/cli.py,Workspace,,workspace,Pass,No individual interaction result recorded
+cli.quiet,console,Hold all background work,src/neuroscifi/instance/cli.py,System,,control,Pass,No individual interaction result recorded
+cli.forget-research,console,Forget a research task or a source,src/neuroscifi/instance/cli_memory.py,Workspace,,workspace,Pass,No individual interaction result recorded
+cli.pocket-pairings,console,List or remove paired phones,src/neuroscifi/pocket/cli.py,System,,control,Pass,No individual interaction result recorded
+cli.mcs,console,Tune the Metaplastic Cognitive System,src/neuroscifi/mcs/cli.py,Mind,,control,Pass,No individual interaction result recorded
+cli.imagine,console,"Ask what would follow, and delete imagined records",src/neuroscifi/instance/cli_imagine.py,Mind,,control,Pass,No individual interaction result recorded
+cli.knowledge-evolution,console,"Hypotheses, reflection and calibration",src/neuroscifi/webcortex/evolution.py,Mind,,control,Pass,No individual interaction result recorded
+cli.web-sources,console,Search sources and web housekeeping,src/neuroscifi/webcortex/cli.py,System,,control,Pass,No individual interaction result recorded
+cli.llm,console,Local language model settings,src/neuroscifi/inference/cli.py,System,,control,Pass,No individual interaction result recorded
+cli.voice-maintenance,console,Voice upkeep,src/neuroscifi/voice/cli.py,System,,control,Pass,No individual interaction result recorded
+cli.graph-advanced,console,Graph analysis and rules,src/neuroscifi/instance/cli_graphs.py,Mind,,control,Pass,No individual interaction result recorded
+cli.checkpoint-rewrite,console,Rewrite archives without forgotten data,src/neuroscifi/instance/cli_memory.py,System,,control,Pass,No individual interaction result recorded
+cli.epoch-extras,console,Epoch context and streams,src/neuroscifi/instance/cli_evidence.py,Mind,,control,Pass,No individual interaction result recorded
+cli.setup-and-running,console,"Set up, start and look after the machine",src/neuroscifi/setup_cli.py,System,,control,Pass,No individual interaction result recorded
+pocket.header.link,pocket,Link state (header),src/neuroscifi/pocket/web/index.html,System,*,all,Pass,No individual interaction result recorded
+pocket.header.home,pocket,Brain icon (header),src/neuroscifi/pocket/web/index.html,Presence,*,all,Pass,No individual interaction result recorded
+pocket.presence,pocket,The Presence figure,src/neuroscifi/pocket/web/index.html,Presence,*,all,Pass,No individual interaction result recorded
+pocket.home,pocket,Presence (start page),presence,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.pair-nudge,pocket,Not paired yet,src/neuroscifi/pocket/web/index.html,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.nav,pocket,Pages in the menu,src/neuroscifi/presence/web/shell.mjs,Presence,*,all,Pass,No individual interaction result recorded
+pocket.shell.menu,pocket,Menu (shell),src/neuroscifi/presence/web/shell.mjs,Presence,*,all,Pass,No individual interaction result recorded
+pocket.shell.attention,pocket,Attention chip (shell),src/neuroscifi/presence/web/shell.mjs,System,*,all,Pass,No individual interaction result recorded
+pocket.research,pocket,Research,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.ask,pocket,Question for your Spark,presence,Presence,#presence,presence,Pass,Bubble and composer tests
+pocket.research.talk,pocket,Microphone in the ask box,presence,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.research.outbox,pocket,Waiting to send,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.tasks,pocket,Questions from your linked devices,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.notify,pocket,Notify me when a question finishes,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.research.push,pocket,Push notices,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.research.now,pocket,What your Spark is doing,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.research.node,pocket,This device as a research node,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.spark.talk,pocket,How we talk,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.research.view,pocket,One answer,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.saved,pocket,Saved for offline,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.voice,pocket,Voice,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.field,pocket,Field session,workspace,Workspace,#workspace,workspace,Pass,No individual interaction result recorded
+pocket.device-memory,pocket,Device memory,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.sense,pocket,Sense,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+pocket.mark,pocket,Mark an activity,src/neuroscifi/pocket/web/index.html,Workspace,#mark,workspace,Pass,No individual interaction result recorded
+pocket.review,pocket,Review,src/neuroscifi/pocket/web/index.html,Workspace,#review,workspace,Pass,No individual interaction result recorded
+pocket.evening,pocket,Evening review,evening,Mind,#evening,control,Pass,No individual interaction result recorded
+pocket.spark.pair,pocket,Your Spark: pair,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.spark.push-optout,pocket,Turn off push on this device,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.spark.paired,pocket,Your Spark: paired,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.spark.keep,pocket,Your machine: keep this phone paired?,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.spark.code,pocket,Your machine: your code for this pairing,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.appearance,pocket,Single-key shortcuts,appearance,System,#appearance,control,Pass,No individual interaction result recorded
+pocket.messages,pocket,Message bar,src/neuroscifi/pocket/web/index.html,System,*,all,Pass,No individual interaction result recorded
+setup.steps,setup,Set up Pocket on this phone,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+setup.closed,setup,This setup page is resting,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+setup.trust-check,setup,Pair with your Spark,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+setup.verify,setup,Check it is really your Spark,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+gallery.page,gallery,Presence gallery,src/neuroscifi/presence/web/gallery.html,System,,control,Pass,No individual interaction result recorded
+gallery.canonical,gallery,Tier A: canonical compositions,src/neuroscifi/presence/web/gallery.html,System,,control,Pass,No individual interaction result recorded
+gallery.procedural,gallery,Tier B: procedural compositions,src/neuroscifi/presence/web/gallery.html,System,,control,Pass,No individual interaction result recorded
+gallery.indicator,gallery,Pocket's indicator of each activity scene,src/neuroscifi/presence/web/gallery.html,System,,control,Pass,No individual interaction result recorded
+gallery.model-proposed,gallery,Tier C: model-proposed drawing,src/neuroscifi/presence/web/gallery.html,System,,control,Pass,No individual interaction result recorded
+gallery.live,gallery,Live harness,src/neuroscifi/presence/web/gallery.html,System,,control,Pass,No individual interaction result recorded
+console.skip-link,console,Skip to content,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.token-unlock,console,Unlock with the link nsf console prints,src/neuroscifi/console/web/console.js,System,*,all,Pass,No individual interaction result recorded
+console.theme.no-flash,console,Theme without a flash,src/neuroscifi/presence/web/theme-boot.js,System,*,all,Pass,No individual interaction result recorded
+console.theme.tabs,console,Theme follows every open tab,src/neuroscifi/presence/web/theme.mjs,System,*,all,Pass,No individual interaction result recorded
+pocket.theme.no-flash,pocket,Theme without a flash,src/neuroscifi/presence/web/theme-boot.js,System,*,all,Pass,No individual interaction result recorded
+pocket.theme.tabs,pocket,Theme follows every open tab,src/neuroscifi/presence/web/theme.mjs,System,*,all,Pass,No individual interaction result recorded
+console.overview.recent-open,console,Open a recent question,overview,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.research.ask.dedupe,console,Already running,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.research.ask.followup,console,Follow-up questions,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.research.ask.history,console,What changed in my understanding,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.research.ask.web-now,console,Research this on the web now,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.research.private-refusal,console,Personal details refused,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.research.report.knowledge-link,console,From a report to its new knowledge,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.autonomy.decision-task,console,From a decision to its task,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.web-off,console,Autonomy while web access is off,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.autonomy.no-decision,console,Switch on without a recorded decision,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.artifacts.explorable,console,The interactive model,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.artifacts.explorable.keys,console,Turn the model with the keyboard,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.voice.microphone,console,Microphone on and off,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.mode,console,Voice mode,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.output,console,"Speech, voice and volume",voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.input-device,console,Input device,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.confirm,console,Confirm what it asks,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.handoff,console,Move the microphone here,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.transcript,console,Transcript and search,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.correct,console,Correct a transcript,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.retain,console,Keep raw audio,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.voice.check,console,Voice check,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.microphone,pocket,Microphone on and off,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.mode,pocket,Voice mode,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.output,pocket,"Speech, voice and volume",voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.input-device,pocket,Input device,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.confirm,pocket,Confirm what it asks,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.handoff,pocket,Move the microphone here,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.transcript,pocket,Transcript and search,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.correct,pocket,Correct a transcript,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.voice.check,pocket,Voice check,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.skip-link,pocket,Skip to content,src/neuroscifi/pocket/web/index.html,System,*,all,Pass,No individual interaction result recorded
+pocket.offline-shell,pocket,Works offline,src/neuroscifi/pocket/web/sw.js,System,*,all,Pass,No individual interaction result recorded
+pocket.notification-open,pocket,Tap a research notice,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.shortcut.field,pocket,App shortcut: Ask / field session,src/neuroscifi/pocket/web/manifest.webmanifest,Workspace,#workspace,workspace,Pass,No individual interaction result recorded
+pocket.shortcut.mark,pocket,App shortcut: Mark an activity,src/neuroscifi/pocket/web/manifest.webmanifest,Workspace,#mark,workspace,Pass,No individual interaction result recorded
+pocket.shortcut.sense,pocket,App shortcut: Sense,src/neuroscifi/pocket/web/manifest.webmanifest,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+pocket.share-target,pocket,Share a link to Pocket,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.install,pocket,Install as an app,src/neuroscifi/pocket/web/manifest.webmanifest,System,,control,Pass,No individual interaction result recorded
+pocket.pair-invitation,pocket,Pair from the second code,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.header.reach,pocket,Spark unreachable or offline,src/neuroscifi/pocket/web/mobile.js,System,*,all,Pass,No individual interaction result recorded
+pocket.spark.revoked,pocket,Pairing no longer accepted,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.storage-paused,pocket,Spark storage paused,src/neuroscifi/pocket/web/mobile.js,System,*,all,Pass,No individual interaction result recorded
+pocket.research.off,pocket,Research not available,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.unverified,pocket,Reply not confirmed,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.private-refusal,pocket,Personal details refused,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.research.away,pocket,Finished while you were away,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.save-offline,pocket,Save an answer for offline,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.research.read-aloud,pocket,Read an answer aloud,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.device-memory.episodes,pocket,Episodes kept on this device,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.sense.stops,pocket,Why sensing stopped,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+console.disclose.ask,console,Questions go to search providers,privacy,System,#privacy,control,Pass,No individual interaction result recorded
+console.privacy.talk,console,How we talk,privacy,System,#privacy,control,Pass,No individual interaction result recorded
+console.disclose.ask-anyway,console,Sending personal details anyway,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.disclose.ask-anyway-named,console,Sending the page's own question with personal details anyway,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.disclose.web-off,console,What turning web access on does,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.disclose.providers,console,Provider health contacts nothing,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.disclose.llm,console,The language model,overview,System,#overview,control,Pass,No individual interaction result recorded
+console.disclose.model-written,console,Model-written summary,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.disclose.autonomy,console,What autonomous research is,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.disclose.autonomy-switch,console,Switching autonomy is recorded,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.disclose.autonomy-confirm,console,Switching autonomous research on,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.disclose.min-gain,console,Nothing browses for activity's sake,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.disclose.nodes,console,Research nodes,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.disclose.revoke-node,console,Revoking a research node,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.disclose.evidence,console,Forgetting evidence,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.disclose.forget-evidence,console,Forgetting one evidence row,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.disclose.promote-evidence,console,Keeping one evidence row,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.disclose.forget-epoch,console,Forgetting an epoch's evidence,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.disclose.forget-partner,console,Forgetting a partner,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.disclose.forget-camera,console,Forgetting a camera,evidence,Mind,#evidence,control,Pass,No individual interaction result recorded
+console.disclose.forget-dataset,console,Forgetting a dataset,graphs,Mind,#graphs,control,Pass,No individual interaction result recorded
+console.disclose.prune,console,Pruning checkpoints,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.disclose.rebuild,console,Rebuilding checkpoints,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.disclose.forget-reading,console,Forgetting a kept reading,memory,Mind,#memory,control,Pass,No individual interaction result recorded
+console.disclose.stop-monitor,console,Stopping a monitor,monitors,Mind,#monitors,control,Pass,No individual interaction result recorded
+console.disclose.forget-knowledge,console,Forgetting knowledge,knowledge,Mind,#knowledge,control,Pass,No individual interaction result recorded
+console.disclose.questions,console,Answers are recorded,questions,Workspace,#questions,workspace,Pass,No individual interaction result recorded
+console.disclose.checkpoints,console,Where checkpoints are written,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.disclose.retention,console,What pruning and rebuilding delete,checkpoints,System,#checkpoints,control,Pass,No individual interaction result recorded
+console.disclose.upload-off,console,Upload is off,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.disclose.upload-trust,console,Hand over only files you trust,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.disclose.made-not-evidence,console,What is made is not evidence,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.disclose.forget-artifact,console,Forgetting a kept file,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.disclose.flagged-artifact,console,Never shown to a model,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.disclose.locked,console,The key stays in memory,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.disclose.loopback,console,This computer only,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.disclose.voice,console,Spoken questions are kept like typed ones,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.disclose.phones,console,Each phone has its own history,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.disclose.phone-fingerprint,console,Compare the fingerprint,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.disclose.linked-share,console,Linked devices share,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.disclose.voice-consent,console,Microphone consent,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.disclose.voice-check,console,What the voice check keeps,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.disclose.voice-check-report,console,No audio was kept,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.disclose.voice-consent,pocket,Microphone consent,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.disclose.voice-check,pocket,What the voice check keeps,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.disclose.voice-check-report,pocket,No audio was kept,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.disclose.research,pocket,Pocket only sends the question,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.notify,pocket,Notices use no push service,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.push,pocket,What the push service learns,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.push-optout,pocket,Leftover push notices,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.recent,pocket,The owner's questions by reference,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.disclose.voice,pocket,One device listens at a time,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.disclose.sense,pocket,Raw sound and images stay on the phone,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+pocket.disclose.listen,pocket,The listening session,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+pocket.disclose.speak,pocket,Speaking an activity,src/neuroscifi/pocket/web/index.html,Workspace,#mark,workspace,Pass,No individual interaction result recorded
+pocket.disclose.evening,pocket,Sensor time stays here,evening,Mind,#evening,control,Pass,No individual interaction result recorded
+pocket.disclose.vault,pocket,The device vault,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.disclose.screen-signals,pocket,Screenshots are measured on the phone,workspace,Workspace,#workspace,workspace,Pass,No individual interaction result recorded
+pocket.disclose.node-key,pocket,The node key never leaves,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.model-written,pocket,Model-written summary,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.disclose.read-aloud,pocket,Read aloud stays on the device,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.disclose.dictate,pocket,Dictation stays on the device,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.disclose.unpair,pocket,Forgetting this pairing,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.unpair-all,pocket,Forgetting all linked devices,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.link-device,pocket,Linking another device,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.disclose.outbox-remove,pocket,Removing a waiting question,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.disclose.forget-episode,pocket,Forgetting an episode,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.disclose.share-episode,pocket,Sharing an episode,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.disclose.wipe,pocket,Erasing the vault,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+setup.disclose.private,setup,Why the phone trusts the Spark,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+setup.disclose.certificate,setup,The certificate holds no secrets,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+setup.disclose.impostor,setup,Check on a trusted network,src/neuroscifi/pocket/web/setup.html,System,,control,Pass,No individual interaction result recorded
+console.limit.question-chars,console,Question length (console),research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.limit.question-bytes,console,Question size in bytes (console),research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.limit.monitor-hours,console,Monitor interval,monitors,Mind,#monitors,control,Pass,No individual interaction result recorded
+console.limit.make-seconds,console,Time to make something,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.limit.make-bytes,console,Size of what is made,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.limit.upload-bytes,console,Size of a file you hand over,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.limit.uploads-at-once,console,Uploads at once,artifacts,Workspace,#artifacts,workspace,Pass,No individual interaction result recorded
+console.limit.phone-code,console,How long a pairing code works,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.limit.code-renewals,console,New codes by themselves,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.limit.setup-window,console,Setup page window,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.limit.audio-hours,console,How long raw audio is kept,voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+console.limit.voice-text,console,Typed message length (voice),voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.limit.voice-text,pocket,Typed message length (voice),voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.limit.question-chars,pocket,Question length (Pocket),research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.limit.question-bytes,pocket,Question size in bytes (Pocket),research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.limit.questions-per-hour,pocket,Questions an hour,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.refusals-per-hour,pocket,Refused questions an hour,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.outbox-size,pocket,Questions waiting to send,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.outbox-days,pocket,How long a question waits,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.list-refresh,pocket,How often the list updates,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.saved-findings,pocket,Answers saved offline,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.saved-size,pocket,Size of an answer saved offline,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.kept-hours,pocket,How long the device keeps things,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.limit.vault-items,pocket,Items in the device vault,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.limit.passphrase,pocket,Vault passphrase length,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.limit.screenshot,pocket,Screenshot size,workspace,Workspace,#workspace,workspace,Pass,No individual interaction result recorded
+pocket.limit.receipt,pocket,Device metrics receipt size,workspace,Workspace,#workspace,workspace,Pass,No individual interaction result recorded
+pocket.limit.family,pocket,Devices in one family,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.limit.link-code,pocket,How long a link code works,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.limit.shared-hours,pocket,How long your Spark keeps what you share,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.limit.push-changes,pocket,Push changes an hour,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.limit.push-interval,pocket,One push a minute,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.limit.listen,pocket,Listening session length,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+console.limit.autonomy-refresh,console,Autonomy refreshes itself,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.limit.research-poll,console,Research refreshes while a task runs,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.limit.phone-poll,console,Add a phone checks for the phone,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.limit.voice-status,console,Voice status refreshes itself (console),voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.limit.voice-status,pocket,Voice status refreshes itself (Pocket),voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.limit.task-poll,pocket,An open question refreshes while it runs,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.limit.reprobe,pocket,Pocket checks an unreachable Spark again,src/neuroscifi/pocket/web/mobile.js,System,*,all,Pass,No individual interaction result recorded
+pocket.limit.outbox-retry,pocket,Waiting questions are retried,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+setup.limit.trust-check,setup,The setup page checks the certificate,src/neuroscifi/pocket/web/setup.mjs,System,,control,Pass,No individual interaction result recorded
+console.recover.web-off,console,Web access is off (after a request),research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+console.recover.allowance,console,Autonomy allowance used up,autonomy,System,#autonomy,control,Pass,No individual interaction result recorded
+console.recover.writes-paused,console,Writes paused (after a request),src/neuroscifi/console/web/console.js,System,*,all,Pass,No individual interaction result recorded
+console.recover.token-rejected,console,Session key refused,src/neuroscifi/console/web/console.js,System,*,all,Pass,No individual interaction result recorded
+console.recover.offline,console,Server stopped,src/neuroscifi/console/web/index.html,System,*,all,Pass,No individual interaction result recorded
+console.recover.too-large,console,Request too large,src/neuroscifi/console/web/console.js,System,*,all,Pass,No individual interaction result recorded
+console.recover.ask-empty,console,Empty question,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.recover.ask-private,console,Question refused for personal details,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.recover.ask-private-edited,console,Question refused after it was changed,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.recover.ask-private-named,console,The page's own question refused for personal details,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.recover.ask-bytes,console,Question too long in bytes,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.recover.codes-expired,console,Phone codes expired,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.recover.codes-replaced,console,Phone codes replaced,phones,System,#phones,control,Pass,No individual interaction result recorded
+console.recover.asr-down,console,Speech recognition unavailable (console),voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+pocket.recover.unverified,pocket,Reply not confirmed,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.no-pin,pocket,Pairing without the Spark's key,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.daily-budget,pocket,Daily research budget used up,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.owned,pocket,Research driven elsewhere,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.rate-limited,pocket,Questions per hour reached,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.private-spark,pocket,Question refused by the Spark for personal details,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.private-spark-edited,pocket,Question refused by the Spark after it was changed,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.dictate-limit,pocket,Dictation stopped at the limit,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.ask-empty,pocket,Send with an empty field,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.ask-long,pocket,Question too long to send,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.ask-bytes,pocket,Question too long in bytes,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.share-unpaired,pocket,A shared link while not paired,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.saved-unpaired,pocket,Saved findings while not paired,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.waiting-named,pocket,"The question that waits, named",research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.waiting-more,pocket,"Several questions waiting, counted",research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.ask-count,pocket,The question's length near the limit,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.dictate-stopped,pocket,Dictation stopped,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.dictate-refused,pocket,The microphone not allowed,research,Presence,#presence,presence,Pass,No individual interaction result recorded
+pocket.recover.research-storage,pocket,Spark storage paused (research),research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.rejected,pocket,Request rejected,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.unreachable-research,pocket,Spark unreachable (research),research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.try-again,pocket,Research request failed,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.offline-wait,pocket,Offline: the question waits,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.private-device,pocket,Question refused on the device for personal details,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.push-limit,pocket,Push changes per hour reached,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.later-unverified,pocket,Waiting question: reply not confirmed,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-unpaired,pocket,Waiting question: not paired,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-budget,pocket,Waiting question: daily budget used up,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-rate,pocket,Waiting question: hourly limit,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-storage,pocket,Waiting question: Spark storage paused,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-off,pocket,Waiting question: research off,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-pairing,pocket,Waiting question: pairing no longer accepted,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.later-error,pocket,Waiting question: other error,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.refused-private,pocket,Waiting question refused for personal details,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.refused-long,pocket,Waiting question refused as written,research,Workspace,#research,workspace,Pass,No individual interaction result recorded
+pocket.recover.node-signature-required,pocket,Node change not signed,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.node-signature-invalid,pocket,Node signature refused,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.node-replayed,pocket,Repeated request refused,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.node-clock,pocket,Device clock off,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.node-node-revoked,pocket,Node revoked,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.node-unknown-node,pocket,Node key unknown,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.node-reenrol,pocket,Node must enrol again,research,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.pairing-ended,pocket,Pairing no longer accepted,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.pairing-ended-help,pocket,Pairing no longer accepted (pairing form),spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.pair-unreachable,pocket,Pairing: Spark unreachable,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.pair-family-full,pocket,Pairing: family full,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.pair-code,pocket,Pairing: code not accepted,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.pair-error,pocket,Pairing: other error,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.unreachable,pocket,Spark unreachable,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.writes-storage,pocket,Spark storage paused (writes),src/neuroscifi/pocket/web/mobile.js,Workspace,#review,workspace,Pass,No individual interaction result recorded
+pocket.recover.learning-paused,pocket,Learning paused for a channel,src/neuroscifi/pocket/web/mobile.js,Workspace,#review,workspace,Pass,No individual interaction result recorded
+pocket.recover.sync-interrupted,pocket,Automatic sharing interrupted,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+pocket.recover.too-few-samples,pocket,Too few sound samples,sensor,Workspace,#sensor,workspace,Pass,No individual interaction result recorded
+pocket.recover.share-unconfirmed,pocket,Sharing not confirmed,src/neuroscifi/pocket/web/mobile.js,Workspace,#review,workspace,Pass,No individual interaction result recorded
+pocket.recover.share-waiting,pocket,"Nothing shared, observation kept",src/neuroscifi/pocket/web/mobile.js,Workspace,#review,workspace,Pass,No individual interaction result recorded
+pocket.recover.forget-unconfirmed,pocket,Deletion not confirmed,spark,System,#spark,control,Pass,No individual interaction result recorded
+pocket.recover.episode-unreachable,pocket,Episode not shared: Spark unreachable,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.recover.episode-unconfirmed,pocket,Episode sharing unconfirmed,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.recover.passphrase,pocket,Wrong vault passphrase,localmem,Mind,#localmem,control,Pass,No individual interaction result recorded
+pocket.recover.asr-down,pocket,Speech recognition unavailable (Pocket),voice,Presence,#voice,presence,Pass,No individual interaction result recorded
+setup.recover.not-trusted,setup,Phone does not trust the Spark yet,src/neuroscifi/pocket/web/setup.mjs,System,,control,Pass,No individual interaction result recorded
+console.home,console,Presence (start page),presence,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.home.ask,console,Ask from Presence,presence,Presence,#presence,presence,Pass,No individual interaction result recorded
+console.growth,console,Growth (page),growth,Mind,#growth,control,Pass,No individual interaction result recorded
+console.privacy,console,Privacy and web (page),privacy,System,#privacy,control,Pass,No individual interaction result recorded
+console.appearance,console,Single-key shortcuts,appearance,System,#appearance,control,Pass,No individual interaction result recorded
+console.disclose.emblem,console,Where the brain icon goes,src/neuroscifi/console/web/index.html,Presence,*,all,Pass,No individual interaction result recorded

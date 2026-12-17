@@ -2959,6 +2959,8 @@
       ],
       "api": [
         "POST /api/web/tasks",
+        "POST /api/web/deadline",
+        "POST /api/web/deadline/preview",
         "GET /api/talk/saying"
       ],
       "auth": "owner-loopback",
@@ -3002,6 +3004,24 @@
       ],
       "check": null,
       "announces": [
+        {
+          "region": "deadline:decision",
+          "in": "src/neuroscifi/console/web/ask-console.mjs",
+          "match": "root.setAttribute('aria-live', 'polite')",
+          "says": "the one-time decision and its verified outcome"
+        },
+        {
+          "region": "deadline:error",
+          "in": "src/neuroscifi/console/web/ask-console.mjs",
+          "match": "error.setAttribute('role', 'alert')",
+          "says": "save could not be verified and how to retry"
+        },
+        {
+          "region": "deadline:choices",
+          "in": "src/neuroscifi/console/web/ask-console.mjs",
+          "match": "count.setAttribute('role', 'status')",
+          "says": "matching deadlines or how to clear the filter"
+        },
         {
           "region": "askCount",
           "in": "src/neuroscifi/presence/web/ask.mjs",
@@ -10486,7 +10506,7 @@
         "view": "research",
         "section": "researchform",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 1103
+        "line": 1113
       },
       "label": "Share a link to Pocket",
       "capability": "Share a web link from another app to Pocket: it fills 'Summarize: <link>' as a research question for you to review and send; nothing is sent until you do.",
@@ -10698,7 +10718,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 1013
+        "line": 1023
       },
       "label": "Personal details refused",
       "capability": "A question with an e-mail address, a login token, an API key, a device address or a file path is refused on the device before anything is sent, and the page names what it found.",
@@ -10724,7 +10744,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 883
+        "line": 893
       },
       "label": "Finished while you were away",
       "capability": "When you come back to Pocket, it lists which of your questions finished while you were away.",
@@ -10752,7 +10772,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 462
+        "line": 472
       },
       "label": "Save an answer for offline",
       "capability": "Save an answer in the encrypted device vault to read it offline for 24 hours.",
@@ -10784,7 +10804,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 453
+        "line": 463
       },
       "label": "Read an answer aloud",
       "capability": "Have the quoted answer read aloud with a voice that runs on this device, and stop it.",
@@ -12951,7 +12971,7 @@
         "view": "research",
         "section": "nodebody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 736
+        "line": 746
       },
       "label": "The node key never leaves",
       "capability": "Told what a research node may do and that its key never leaves this browser.",
@@ -12983,7 +13003,7 @@
         "view": "research",
         "section": "researchbody",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 395
+        "line": 405
       },
       "label": "Model-written summary",
       "capability": "Told, on an answer, that a summary was written by the language model and how each sentence was checked.",
@@ -13014,7 +13034,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 506
+        "line": 516
       },
       "label": "Read aloud stays on the device",
       "capability": "Told that the answer is read with a voice on this device.",
@@ -13046,7 +13066,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 940
+        "line": 950
       },
       "label": "Dictation stays on the device",
       "capability": "Told, while dictating, that the microphone is on and dictation runs on this device.",
@@ -14558,7 +14578,7 @@
         "view": "research",
         "section": "researchstage",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 951,
+        "line": 961,
         "match": "setTimeout(poll,3000)"
       },
       "label": "An open question refreshes while it runs",
@@ -15285,7 +15305,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 942
+        "line": 952
       },
       "label": "Dictation stopped at the limit",
       "capability": "Told, when dictation reaches the question's 300 characters, that it stopped there and that the words after it were not added; the count is on screen and the microphone is at rest.",
@@ -15546,7 +15566,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 940
+        "line": 950
       },
       "label": "Dictation stopped",
       "capability": "Told, when dictation stops before it heard a question (a second tap, silence, the page hidden or left), that it stopped; the microphone is at rest and the field keeps what it held.",
@@ -15574,7 +15594,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 941
+        "line": 951
       },
       "label": "The microphone not allowed",
       "capability": "Told, when the browser does not allow the microphone for dictation, that it was not allowed and to type the question; the microphone is at rest.",
@@ -15773,7 +15793,7 @@
         "view": "spark",
         "section": "pushstate",
         "file": "src/neuroscifi/pocket/web/research-ui.mjs",
-        "line": 592
+        "line": 602
       },
       "label": "Push changes per hour reached",
       "capability": "Told how many push changes the Spark accepts an hour and in how many minutes to try again.",

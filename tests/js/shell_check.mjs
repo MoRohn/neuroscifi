@@ -387,12 +387,13 @@ eq(deviceBlocks(shellCss, ':root\\.shell-root'), S.DEVICE_QUERIES.map((q) => q.q
 const squash = (q) => q.replace(/\s+/g, '');
 eq(deviceBlocks(themeCss, ':root').map(squash), S.DEVICE_QUERIES.map((q) => squash(q.query)), 'the emblem block uses the same classes');
 const allowedMedia = new Set([...S.DEVICE_QUERIES.map((q) => q.query), '(min-width: 1800px)',
+  '(min-width: 960px)', '(min-width: 1200px) and (pointer: fine)',
   '(prefers-reduced-motion: reduce)', '(forced-colors: active)', '(hover: hover)']);
 for (const q of topMedia(shellCss)) ok(allowedMedia.has(q), `shell.css @media ${q} is a device class or an input rule`);
 const defined = (css) => new Set([...strip(css).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
 const own = defined(shellCss);
 // --vvh and --vv-top are set by 6B's script on <html> (RESPONSIVE_SPEC §3.6, §6.4); shell.css reads them with a fallback
-const known = new Set([...defined(uiCss), ...defined(themeCss), ...own, '--vvh', '--vv-top']);
+const known = new Set([...defined(uiCss), ...defined(themeCss), ...own, '--vvh', '--vv-top', '--ask-h']);
 for (const m of strip(shellCss).matchAll(/var\(\s*(--[\w-]+)/g)) ok(known.has(m[1]), `shell.css uses ${m[1]}, which exists`);
 ok(![...own].some((t) => /^--em-|^--emblem-/.test(t)), 'shell.css defines no emblem token (theme.css holds them)');
 for (const t of ['--header-h', '--entity-target', '--hero-fixed', '--entity-floor', '--entity-hero', '--entity-adjacent',
@@ -534,7 +535,7 @@ function cellValues(text, prev) {
   return { all: first.split(',').map((x) => x.trim()), ...(wide ? { wide: { value: wide[1], from: Number(wide[2]) } } : {}) };
 }
 // tokens of the tables that shell.css does not define: theme.css's emblem block, ui.css's measure, the script's --vvh
-const ELSEWHERE = new Set(['--emblem-size', '--emblem-target', '--measure', '--vvh', '--vv-top']);
+const ELSEWHERE = new Set(['--emblem-size', '--emblem-target', '--measure', '--vvh', '--vv-top', '--ask-h']);
 let compared = 0;
 for (const part of ['2.2 The tokens', '6.4 Space, shape, layout sizes']) {
   for (const row of rows(specPart(part))) {

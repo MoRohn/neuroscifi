@@ -543,3 +543,27 @@ ol.history + .sub { margin: var(--sp-2) 0 0; }
 .placeitems button[aria-pressed="true"] { border-color: var(--line-strong); background: var(--surface-muted); font-weight: 600; }
 .placechoice { border: 1px solid var(--line); border-radius: 10px; margin: var(--sp-3) 0; padding: var(--sp-2) var(--sp-3); }
 .placechoice label { display: flex; gap: var(--sp-2); align-items: center; min-height: 44px; }
+
+/* Let the report itself be the reading column. History remains beneath it. */
+#research:has(#report .question) > .lede { display: none; }
+#research:has(#report .question) .viewhead h1 { font-size: 1.25rem; }
+#reportCard:has(.question) { padding-inline: 0; border-radius: 0; background: transparent; }
+#reportCard:has(.question) > h2 { font-size: var(--fs-sm); color: var(--ink-muted); }
+#report .question { font-size: clamp(1.375rem, 3vw, 1.875rem); }
+#report .badges { line-height: 1.6; }
+#report details.section > summary { padding-block: 8px; }
+#report details.section > summary h4 { font-variant-caps: normal; letter-spacing: normal; font-size: 1rem; }
+#research .grid { grid-template-columns: minmax(0, 1fr); }
+
+.deadline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.deadline > :is(h3, p, details, dl, .deadline-actions, .deadline-options) { flex: 1 1 100%; margin: 0; min-inline-size: 0; }
+.deadline h3 { font-size: 1.125rem; line-height: 1.5; }
+.deadline :is(summary, dt) { font-size: .875rem; font-weight: 500; color: var(--ink-muted); }
+.deadline dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; }
+.deadline dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.deadline label { display: flex; align-items: center; gap: 12px; min-block-size: 44px; margin: 0; font-size: 1rem; }
+.deadline label:has(:checked) { text-decoration: underline; text-underline-offset: 4px; }
+.deadline [role="alert"]:empty { display: none; }
+.deadline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.deadline-actions[aria-busy] { opacity: .7; }
+.deadline-actions button:last-child { border-color: transparent; text-decoration: underline; }

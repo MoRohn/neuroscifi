@@ -3,76 +3,73 @@
    these tokens, never literal colours. theme.css keeps the Presence Cortex styles. Strict CSP: no web fonts, no
    data: images, no inline styles, so every shape here is a border, a gradient or a system font.
 
-   Principle: the Presence Cortex entity is the focal point of every interaction surface. Everything around it is
-   quiet (a grayscale of warm "gray matter" neutrals, graphite actions, generous space) so that its light, geometry
-   and motion read clearly. Hue is reserved for the two signals that must never be missed (warning and danger) and
-   for the entity's own minor multicoloured flairs (theme.css accents). */
+   Only the emblem and Presence renderer carry hue. Warnings use wording, shape and weight. */
 
 /* ---- 1. tokens: light (default) ------------------------------------------------------------------------------ */
 :root, [data-theme="light"] {
   color-scheme: light;
-  /* neutrals: warm graphite with a trace of rose, tuned to the gray-matter wordmark */
-  --bg: #F6F4F3;            /* page */
+  /* neutrals: neutral values shared across both apps */
+  --bg: #F7F7F7;            /* page */
   --surface: #FFFFFF;       /* cards, header, inputs */
-  --surface-muted: #F0EDEC; /* table heads, hover, code */
-  --surface-sunken: #E9E5E4;/* tracks, wells */
-  --line: #E0DAD9;          /* hairlines (decorative) */
-  --line-strong: #8A8084;   /* control borders: >= 3:1 on every surface */
-  --ink: #1D191B;           /* text: 15.9:1 on --bg */
-  --ink-muted: #595155;     /* secondary text: >= 6.1:1 on every surface */
-  --primary: #1D191B;       /* graphite: primary actions, current place (the ink itself) */
-  --primary-hover: #3A3437;
+  --surface-muted: #EEEEEE; /* table heads, hover, code */
+  --surface-sunken: #E6E6E6;/* tracks, wells */
+  --line: #DCDCDC;          /* hairlines (decorative) */
+  --line-strong: #808080;   /* control borders: >= 3:1 on every surface */
+  --ink: #171717;           /* text: 15.9:1 on --bg */
+  --ink-muted: #575757;     /* secondary text: >= 6.1:1 on every surface */
+  --primary: #171717;       /* graphite: primary actions, current place (the ink itself) */
+  --primary-hover: #363636;
   --on-primary: #FFFFFF;
-  --primary-soft: #ECE8E7;
-  --primary-line: #BDB5B7;
-  --link: #1D191B;          /* links are the ink, always underlined */
-  --accent: #595155;        /* counts and small details */
-  --focus: #1D191B;         /* a 3 px graphite ring with a gap: >= 3:1 against every surface */
-  --ok: #1D191B;      --ok-soft: #ECE8E7;      --ok-line: #9C9497;
-  --warn: #8A3A14;    --warn-soft: #FBE9DF;    --warn-line: #E5B8A1;
-  --danger: #A3361A;  --danger-soft: #FBE7E0;  --danger-line: #E3AE9C;
-  --info: #595155;    --info-soft: #F0EDEC;    --info-line: #CFC8C8;
-  --neutral: #4A4246; --neutral-soft: #EEEAE9; --neutral-line: #CFC8C8;
-  --scrim: rgba(29, 25, 27, .42);
-  --shadow-1: 0 1px 0 rgba(40, 28, 33, .03), 0 1px 2px rgba(40, 28, 33, .05);
-  --shadow-2: 0 2px 6px -1px rgba(40, 28, 33, .08), 0 12px 28px -8px rgba(40, 28, 33, .18);
-  --shadow-3: 0 4px 10px -2px rgba(40, 28, 33, .1), 0 24px 56px -12px rgba(40, 28, 33, .32);
-  --control-accent: #1D191B;
+  --primary-soft: #EBEBEB;
+  --primary-line: #B8B8B8;
+  --link: #171717;          /* links are the ink, always underlined */
+  --accent: #575757;        /* counts and small details */
+  --focus: #171717;         /* a 2 px graphite ring with a gap: >= 3:1 against every surface */
+  --ok: #171717;      --ok-soft: #EBEBEB;      --ok-line: #949494;
+  --warn: #222222;    --warn-soft: #E9E9E9;    --warn-line: #B8B8B8;
+  --danger: #171717;  --danger-soft: #E7E7E7;  --danger-line: #AEAEAE;
+  --info: #575757;    --info-soft: #EEEEEE;    --info-line: #C8C8C8;
+  --neutral: #424242; --neutral-soft: #EAEAEA; --neutral-line: #C8C8C8;
+  --scrim: rgba(0, 0, 0, .42);
+  --shadow-1: none;
+  --shadow-2: 0 2px 6px -1px rgba(0, 0, 0, .08), 0 12px 28px -8px rgba(0, 0, 0, .18);
+  --shadow-3: 0 4px 10px -2px rgba(0, 0, 0, .1), 0 24px 56px -12px rgba(0, 0, 0, .14);
+  --control-accent: #171717;
   /* aliases kept for older selectors (voice.css fallbacks, console.js-built markup) */
   --paper: var(--bg); --card: var(--surface); --muted: var(--ink-muted); --soft: var(--primary-soft);
   --softline: var(--primary-line); --rust: var(--danger); --rust-soft: var(--danger-soft);
   --neutral-soft-line: var(--neutral-line); --info-softline: var(--info-line);
 }
 
-/* ---- dark: the same roles, warm graphite --------------------------------------------------------------------- */
+/* ---- dark: the same roles, neutral graphite --------------------------------------------------------------------- */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #121011;
-  --surface: #1A1719;
-  --surface-muted: #221F21;
-  --surface-sunken: #0C0A0B;
-  --line: #302A2D;
-  --line-strong: #7A7075;
-  --ink: #EEE9EA;
-  --ink-muted: #B5ABAF;
-  --primary: #EEE9EA;       /* the ink: light actions on graphite, 15:1 with --on-primary */
-  --primary-hover: #D6D0D2;   /* hover dims: the dark text stays >= 4.5:1 */
-  --on-primary: #141213;
-  --primary-soft: #2A2628;
-  --primary-line: #554D51;
-  --link: #EEE9EA;
-  --accent: #C9C0C3;
-  --focus: #EEE9EA;
-  --ok: #EEE9EA;      --ok-soft: #242022;      --ok-line: #6A6266;
-  --warn: #F2A88A;    --warn-soft: #2E1B13;    --warn-line: #6A3B28;
-  --danger: #F59C84;  --danger-soft: #331912;  --danger-line: #7A3A27;
-  --info: #B5ABAF;    --info-soft: #1F1C1E;    --info-line: #474044;
-  --neutral: #D0C7CA; --neutral-soft: #262224; --neutral-line: #474044;
+  --bg: #101010;
+  --surface: #1A1A1A;
+  --surface-muted: #242424;
+  --surface-sunken: #0C0C0C;
+  --line: #373737;
+  --line-strong: #787878;
+  --ink: #F2F2F2;
+  --ink-muted: #B7B7B7;
+  --primary: #F2F2F2;       /* the ink: light actions on graphite, 15:1 with --on-primary */
+  --primary-hover: #D0D0D0;   /* hover dims: the dark text stays >= 4.5:1 */
+  --on-primary: #141414;
+  --primary-soft: #262626;
+  --primary-line: #4D4D4D;
+  --link: #F2F2F2;
+  --accent: #C0C0C0;
+  --focus: #F2F2F2;
+  --ok: #F2F2F2;      --ok-soft: #202020;      --ok-line: #626262;
+  --warn: #EDEDED;    --warn-soft: #1B1B1B;    --warn-line: #3B3B3B;
+  --danger: #F2F2F2;  --danger-soft: #191919;  --danger-line: #3A3A3A;
+  --info: #B7B7B7;    --info-soft: #1C1C1C;    --info-line: #404040;
+  --neutral: #C7C7C7; --neutral-soft: #222222; --neutral-line: #404040;
   --scrim: rgba(0, 0, 0, .6);
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, .02) inset, 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-1: none;
   --shadow-2: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 14px 32px -8px rgba(0, 0, 0, .7);
-  --shadow-3: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 28px 64px -12px rgba(0, 0, 0, .8);
-  --control-accent: #EEE9EA;
+  --shadow-3: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 28px 64px -12px rgba(0, 0, 0, .45);
+  --control-accent: #F2F2F2;
 }
 
 /* ---- type, space, shape, motion (theme independent) ---------------------------------------------------------- */
@@ -88,10 +85,10 @@
   --fs-xs: .78rem; --fs-sm: .875rem; --fs-md: 1rem; --fs-lg: 1.125rem; --fs-xl: 1.375rem;
   --fs-2xl: clamp(1.625rem, 1.25rem + 1.2vw, 2.125rem);
   --fs-3xl: clamp(2rem, 1.4rem + 2.4vw, 2.75rem);
-  --lh-tight: 1.2; --lh-body: 1.55;
+  --lh-tight: 1.2; --lh-body: 1.5;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 32px; --sp-8: 40px;
   --sp-9: 56px; --sp-10: 72px;
-  --r-xs: 6px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-pill: 999px;
+  --r-xs: 6px; --r-sm: 10px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-pill: 999px;
   --control-h: 44px;        /* every button, field and row action, on every pointer (WCAG 2.5.5 / HIG / Material) */
   --measure: 68ch;          /* reading width of answers and prose */
   --dur-1: 120ms; --dur-2: 200ms; --dur-3: 320ms;
@@ -110,8 +107,8 @@
 
 /* more contrast when the system asks for it: hairlines become real borders, secondary text darkens */
 @media (prefers-contrast: more) {
-  :root, [data-theme="light"] { --line: #8A8084; --ink-muted: #3E373A; --line-strong: #5F565A; --primary-line: #6E6569; --info: #3E373A; --scrim: rgba(29, 25, 27, .6); }
-  [data-theme="dark"] { --line: #8E8489; --ink-muted: #D9D0D3; --line-strong: #A89EA3; --primary-line: #8E8489; --info: #D9D0D3; --scrim: rgba(0, 0, 0, .72); }
+  :root, [data-theme="light"] { --line: #808080; --ink-muted: #373737; --line-strong: #565656; --primary-line: #656565; --info: #373737; --scrim: rgba(0, 0, 0, .6); }
+  [data-theme="dark"] { --line: #848484; --ink-muted: #D0D0D0; --line-strong: #9E9E9E; --primary-line: #848484; --info: #D0D0D0; --scrim: rgba(0, 0, 0, .72); }
   a { text-decoration-thickness: 2px; }
 }
 
@@ -127,7 +124,7 @@ html {
 body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink); }
 h1, h2, h3, h4 { line-height: var(--lh-tight); text-wrap: balance; color: var(--ink); }
 h1 { font-size: var(--fs-2xl); font-weight: 650; letter-spacing: -.022em; }
-h2 { font-size: var(--fs-lg); font-weight: 650; letter-spacing: -.01em; }
+h2 { font-size: 1.25rem; font-weight: 650; letter-spacing: -.01em; }
 h3 { font-size: 1.02rem; font-weight: 650; }
 h4 { font-size: var(--fs-md); font-weight: 650; }
 p, li, dd, blockquote { text-wrap: pretty; }
@@ -137,7 +134,7 @@ strong, b { font-weight: 650; }
 small { font-size: var(--fs-sm); }
 code, kbd, samp, pre { font-family: var(--font-mono); font-size: .9em; }
 ::selection { background: color-mix(in srgb, var(--focus) 26%, transparent); }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
 [hidden] { display: none !important; }
 img, svg, video { max-width: 100%; }
@@ -182,7 +179,7 @@ textarea { display: block; width: 100%; line-height: 1.5; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: 1; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):hover, select:hover, textarea:hover {
   border-color: var(--ink-muted); }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px;
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px;
   border-color: var(--focus); }
 input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
 /* one chevron on every engine (gradients: CSP-safe, no image); forced colours get the native arrow back */
@@ -211,7 +208,7 @@ summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4p
 details[open] > summary::before { transform: rotate(45deg) translate(-2px, -1px); }
 
 /* ---- 4. surfaces --------------------------------------------------------------------------------------------- */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-5);
+.card { background: var(--surface); border: 0; border-radius: var(--r-lg); padding: var(--sp-5);
   box-shadow: var(--shadow-1); min-width: 0; }
 .card > h2:first-child, .card > h3:first-child { margin-top: 0; }
 
@@ -354,3 +351,19 @@ dialog::backdrop { background: var(--scrim); }
 .answerstale { color: var(--warn); }
 .answerconflict pre, .answerpreviewdiff pre { margin: 2px 0; max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap;
   overflow-wrap: anywhere; font-size: var(--fs-sm); }
+
+@media (min-width: 1400px) { :root { --gutter: 36px; } }
+:root { scrollbar-color: var(--line-strong) transparent; }
+button[aria-busy="true"] { cursor: progress; }
+button:active:not(:disabled) { background-color: var(--surface-sunken); transform: none; }
+button.primary:active:not(:disabled) { background-color: var(--primary-hover); }
+:where(.card, section) :is(pre, table) { max-inline-size: 100%; }
+:where(.card, section) :is(p, li, dd, code, button) { overflow-wrap: anywhere; }
+:where(.card, section) :is(dt, time, .sub) { font-variant-numeric: tabular-nums; }
+:where(.card, section) [role="alert"]:not(:empty) { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  :where(button, input, select, textarea, summary)::before, button, input, select, textarea { transition: none; }
+}
+
+.citation-return { display: flex; margin-block: 8px; }
+@media print { .citation-return { display: none; } }

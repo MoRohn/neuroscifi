@@ -98,7 +98,7 @@ main { min-width: 0; }
 .pocket-ask > #researchnote { position: fixed; z-index: calc(var(--z-header) - 2); inset-block-end: var(--composer-gap-b);
   inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r)); margin: 0 auto; max-inline-size: var(--composer-max);
   box-sizing: border-box; display: flex; align-items: center; min-block-size: var(--composer-h); padding: var(--sp-2) var(--sp-4);
-  border: 1px solid var(--line-strong); border-radius: var(--composer-radius); background: var(--surface-muted); color: var(--ink-muted);
+  border: 1px solid var(--line-strong); border-radius: var(--composer-radius); background: var(--surface); color: var(--ink-muted);
   box-shadow: none; }
 #researchnote:empty, .pocket-ask:has(> #researchform:not([hidden])) > #researchnote { margin: 0; padding: 0; box-shadow: none;
   min-block-size: 0; border: 0;
@@ -196,7 +196,7 @@ small { display: block; color: var(--ink-muted); }
   position: fixed; z-index: calc(var(--z-header) - 2); box-sizing: border-box; margin: 0 auto; max-inline-size: var(--composer-max);
   inset-block: auto calc(var(--ask-h, calc(var(--composer-h) + var(--composer-gap-b))) + 8px);
   inset-inline: calc(var(--gutter) + var(--safe-l)) calc(var(--gutter) + var(--safe-r));
-  border-radius: var(--composer-radius); background: var(--surface-muted); box-shadow: none; }
+  border-radius: var(--composer-radius); background: var(--surface); box-shadow: none; }
 :root.shell-root[data-mode="workspace"][data-view="research"] #messagebar:not(:has(#message:empty)) {
   inset-inline: calc(var(--ask-dock-start, 0px) + var(--ask-dock-pad-start, var(--gutter)))
     calc(var(--ask-dock-end, 0px) + var(--ask-dock-pad-end, var(--gutter))); }

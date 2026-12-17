@@ -68,7 +68,7 @@ from neuroscifi.instance import store  # noqa: E402
 
 expect.set_options(timeout=60_000)
 DEFAULT_OUT = ROOT / "docs" / "assets" / "screenshots"
-PAGE_BG = {"light": "#F6F4F3", "dark": "#121011"}
+PAGE_BG = {"light": "#F7F7F7", "dark": "#101010"}
 THEMES = ("light", "dark")
 MODEL = "demo-model"        # the in-process stand-in's model id, shown in the "Written by ..." label
 # What the presence endpoint reports for an individual with nothing to do. A waiting question, a running task or a
@@ -405,6 +405,8 @@ def console_research(browser, tmp, raw):
             clear_cut(page, "#report")
             settle(page, 900)
             wait_activity(page, "reading", 30_000)
+            expect(page.locator("#stageAdjacent .reading-task")).to_contain_text("Python")
+            expect(page.locator("#askForm")).not_to_contain_text("Completed · “Is it true")
             path = raw / f"console-research-{theme}.png"
             snap(page, path, path.stem)
             shots[theme] = path
@@ -518,7 +520,7 @@ def continuity(browser, tmp, raw):
             raise SystemExit("continuity: the paired phone could not be marked as the owner's own")
         tpr.refresh(phone)
         expect(phone.locator("#researchlist")).to_contain_text("read only")
-        activity = phone.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        activity = phone.locator("[data-stage] .nsf-presence").get_attribute("data-activity")
         for theme in THEMES:
             shots[("own", theme)] = capture_now(phone, "own", theme, activity, raw, scroll="#researchtasks")
         ctx.close()
@@ -691,11 +693,11 @@ CALM = ("idle", "resting", "present")
 
 def calm_entity(page):
     """The entity calm (nothing running, nothing waiting): the locator, and the activity it shows."""
-    calm = page.locator("[data-presence-dock] .nsf-presence:is(" + ", ".join(f"[data-activity='{a}']" for a in CALM) + ")")
+    calm = page.locator("[data-stage] .nsf-presence:is(" + ", ".join(f"[data-activity='{a}']" for a in CALM) + ")")
     try:
         expect(calm).to_have_count(1, timeout=30_000)
     except AssertionError:
-        now = page.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        now = page.locator("[data-stage] .nsf-presence").get_attribute("data-activity")
         raise AssertionError(f"the entity is not calm; it shows {now!r}") from None
     return calm, calm.get_attribute("data-activity")
 
@@ -1019,7 +1021,7 @@ def dismiss(page):
 def wait_activity(page, activity, timeout=60_000):
     """Wait until the entity shows `activity` (from the presence endpoint: the real state of the seeded work)."""
     try:
-        expect(page.locator(f"[data-presence-dock] .nsf-presence[data-activity='{activity}']")).to_have_count(
+        expect(page.locator(f"[data-stage] .nsf-presence[data-activity='{activity}']")).to_have_count(
             1, timeout=timeout)
     except AssertionError:
         now = page.evaluate("() => [...document.querySelectorAll('.nsf-presence')].map(e => "
@@ -1179,7 +1181,7 @@ def voice(browser, tmp, raw):
         page.evaluate("(d) => window.__nsfVoice.client.dispatchEvent(new CustomEvent('heard', { detail: d }))", HEARD)
         words = page.locator(".ask-turn:visible .ask-you[data-provisional]")
         expect(words).to_have_text(HEARD["text"])
-        activity = page.locator("[data-presence-dock] .nsf-presence").get_attribute("data-activity")
+        activity = page.locator("[data-stage] .nsf-presence").get_attribute("data-activity")
         print(f"  the entity shows {activity!r} while the person speaks")
         page.wait_for_function("() => (window.__nsfPresence?.living().talk?.ideas ?? 0) > 1")      # the words shape it already
         page.wait_for_timeout(4_000)

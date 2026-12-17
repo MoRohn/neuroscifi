@@ -597,6 +597,18 @@ def _web_tasks(c, p, q, b):
     return orchestrator.listing(c.db, status=status, limit=limit)
 
 
+def _deadline_preview(c, p, q, b):
+    from . import deadlines
+    _fields(b, ("objective",))
+    return deadlines.preview(c.db, b["objective"]) or {"choices": []}
+
+
+def _deadline(c, p, q, b):
+    from . import deadlines
+    _fields(b, ("objective", "id", "version", "project", "source", "date", "confirm"))
+    return deadlines.resolve(c.db, b, c.now)
+
+
 def _web_submit(c, p, q, b):
     """A question from the Research view. Besides queueing a research task it may answer, with `kind`:
     - "history": a question about how the individual's own understanding changed (auto mode) is answered from the
@@ -623,6 +635,11 @@ def _web_submit(c, p, q, b):
         row = c.db.execute("SELECT objective FROM web_tasks WHERE id=?", (last,)).fetchone() if last else None
         previous = row[0] if row else None
     research_only = b.get("route") == "research"     # SEC-01: a look-up is never an action
+    if not research_only and mode in (None, "auto") and isinstance(objective, str) and len(objective) <= 2000:
+        from . import deadlines
+        proposal = deadlines.preview(c.db, objective)
+        if proposal:
+            return proposal
     routed = {}                 # Day 1 package 6: why conversation sent it on, kept with the task
     if isinstance(objective, str) and objective.strip() and not intent.resume_intent(projects.parse(objective)["rest"]):
         talked = _talked(c, b, objective, previous, routed)
@@ -1188,6 +1205,8 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "web/nodes", _web_nodes_set),
     ("GET", "web/tasks", _web_tasks),
     ("POST", "web/tasks", _web_submit),
+    ("POST", "web/deadline", _deadline),
+    ("POST", "web/deadline/preview", _deadline_preview),
     ("GET", "web/resume", _web_resume_offer),
     ("GET", f"web/tasks/{SEGMENT}", _web_task),
     ("GET", f"web/tasks/{SEGMENT}/evidence", _web_evidence),

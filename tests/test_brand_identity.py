@@ -581,13 +581,13 @@ def test_the_emblem_tokens_are_defined_only_in_their_block_of_theme_css():
 
 def test_the_emblem_colours_reach_the_contrast_the_specification_states():
     """RESPONSIVE_SPEC.md §6.5 and §7.1: the outline reaches at least 3:1 against --bg and --surface (the header's
-    ground) in both themes; the light set is the owner's darker tones, about 4.5:1; nodes in the ink on light."""
+    ground) in both themes; the light set is the owner's darker tones, about 4.5:1; nodes in the original emblem ink on light."""
     block = CSS_BLOCK.search((SRC / "presence/web/theme.css").read_text()).group(0)
     ui = (SRC / "presence/web/ui.css").read_text()
     grounds = {theme: tokens(ui, sel) for theme, sel in (("light", ':root, [data-theme="light"]'),
                                                           ("dark", '[data-theme="dark"]'))}
     sets = {"light": tokens(block, ':root,[data-theme="light"]'), "dark": tokens(block, '[data-theme="dark"]')}
-    assert sets["light"]["--em-node"] == grounds["light"]["--ink"] and sets["light"]["--em-fill"] == "0"
+    assert sets["light"]["--em-node"] == "#1D191B" and sets["light"]["--em-fill"] == "0"
     assert [sets["dark"][f"--em-stop-{i}"] for i in range(3)] == ["#22D3EE", "#818CF8", "#E879F9"]  # the icon's own
     assert [sets["light"][f"--em-stop-{i}"] for i in range(3)] == ["#0B7A8B", "#4E5EF5", "#BE0AD9"]  # the owner's A2
     for theme, need in (("light", 4.5), ("dark", 3.0)):

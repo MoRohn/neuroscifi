@@ -1,10 +1,13 @@
-# Responsive and token specification (Project PRESENCE, work package 2C)
+# Responsive layout and tokens
 
-Status: **specification, not built.** Everything below describes the interface as redesigned on branch `presence`.
-None of it exists in the product yet. Where this document says what the code does *today*, it cites the file and
-line. The governing texts are the owner's directive (`.omc/handoffs/presence/DIRECTIVE.md` §2, §5, §6, §12, §13,
-§14, §17 and the header correction at its end), the approved concept (`.omc/handoffs/presence/designfoundation.svg`)
-and the plan (`.omc/plans/presence-plan.md`, AD-1, AD-3, AD-6, AD-8).
+**Current implementation, December 2026.** The [interaction guide and measurements](experience/README.md)
+supersede the original layout estimates below. The stage uses the visual viewport minus the header, safe
+insets and measured composer. The existing figure moves into the header below 440 px of screen height on
+Presence, with an open software keyboard, or below 960 px of width with an open report. Reports at 960 px
+and above keep a 180–240 px column for Neuro and up to 72ch for reading.
+
+The remaining sections record the original project specification. Historical line references describe
+the code at the time of design.
 
 Companion documents: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) (the design system as built today, with the parts this
 redesign replaces marked), [PRESENCE_ARCHITECTURE.md](PRESENCE_ARCHITECTURE.md) (modes, hosts, routes; package 2A),
@@ -1001,7 +1004,7 @@ Spacing `--sp-1` 4 … `--sp-10` 72 and radii `--r-xs` 6 … `--r-pill` (`ui.css
 | `--sheet-radius` | 24px | 24px | 24px | = `--r-xl` |
 | `--drawer-w` | (none) | (none) | 400px | docked inspector |
 | `--vvh`, `--vv-top` | set by script (§3.6) | | | visual viewport |
-| `--focus-w`, `--focus-gap` | 3px, 2px | same | same | §7.2 |
+| `--focus-w`, `--focus-gap` | 2px, 2px | same | same | §7.2 |
 
 **Elevation.** The directive forbids "excessive glassmorphism, gradients and glowing interface elements" (§2).
 Allowed: solid surfaces; 1 px hairlines; the three existing shadows (`ui.css:37-39,72-74`): `--shadow-1` for a card at
@@ -1186,9 +1189,9 @@ not require 3:1 of them, and every state is also told apart by shape (ACCESSIBIL
 
 ### 7.2 Focus
 
-- A 3 px solid ring in `--focus` (`--focus-w`), 2 px off the control (`--focus-gap`); 1 px on fields, where the field's
+- A 2 px solid ring in `--focus` (`--focus-w`), 2 px off the control (`--focus-gap`); 1 px on fields, where the field's
   border also turns `--focus` (`ui.css:140,182-183`, kept). The outline follows the control's radius.
-- The composer shows the ring around the whole pill (`:focus-within`), not around the inner text area.
+- At rest the ring surrounds the field. With a turn open it identifies the individual focused control.
 - Inside scrolling lists (menu items) the ring is inset (`outline-offset: -3px`) so the list's edge does not clip it.
 - Forced colours: `Highlight`.
 - **Never hidden under fixed parts (WCAG 2.4.11):** `scroll-padding-top: calc(var(--header-h) + var(--safe-t) +
@@ -1205,7 +1208,7 @@ not require 3:1 of them, and every state is also told apart by shape (ACCESSIBIL
   (`--ask-h`) is written one frame after its line changes: the worst measured was 2 frames (144 runs, on Pocket's
   Research at 390 × 422 only).
 - Order: skip link, emblem, (compact entity), attention chip, menu button, then `main` (3B's test).
-- A 3 px ring around a 44 px target has an area well over a 2 px perimeter, so it also meets the stricter 2.4.13.
+- Inspect inset focus outlines separately in forced colours.
 
 ### 7.3 Target sizes (WCAG 2.5.8)
 

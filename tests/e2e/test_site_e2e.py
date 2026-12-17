@@ -656,3 +656,18 @@ def test_site_walkthrough_in_motion_has_no_serious_axe_violations(new_page, site
     page.wait_for_timeout(1_200)
     assert page.evaluate("window.__walk.change.state") == "arrives"
     assert serious_axe_violations(page) == []
+
+
+@pytest.mark.parametrize("width,height", [(320, 568), (390, 844), (1440, 900)])
+def test_decision_after_skipping_the_recording(new_page, site, width, height):
+    page = opened(new_page, site, width, height, reduced_motion="reduce")
+    expect(page.locator("#hero-h")).to_have_text("An agent that learns and adapts to you")
+    page.locator("#skip-work").click()
+    page.locator("#example-keep").click()
+    expect(page.locator("#example-result")).to_contain_text("later answers")
+    expect(page.locator("#example-again")).to_be_focused()
+    page.locator("#example-again").click()
+    expect(page.locator("#example-keep")).to_be_focused()
+    page.locator("#example-pass").click()
+    expect(page.locator("#example-result")).to_contain_text("Nothing was added")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

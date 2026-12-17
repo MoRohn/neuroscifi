@@ -43,7 +43,7 @@ function apply(pref) {
 }
 
 // The browser chrome follows the app theme (same values as theme-boot.js and ui.css --bg).
-export const CHROME = Object.freeze({ light: '#F6F4F3', dark: '#121011' });
+export const CHROME = Object.freeze({ light: '#F7F7F7', dark: '#101010' });
 function chrome(theme) {
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', CHROME[theme]);

@@ -14,7 +14,7 @@
   // the browser's own chrome (scrollbars, form controls, the Android/iOS address and status bar) follows the same theme
   var set = function (name, value) { var m = document.querySelector('meta[name="' + name + '"]'); if (m) m.setAttribute('content', value); };
   set('color-scheme', dark ? 'dark' : 'light');
-  set('theme-color', dark ? '#121011' : '#F6F4F3');
+  set('theme-color', dark ? '#101010' : '#F7F7F7');
   // Reduce Motion (ADR-154): localStorage "nsf.motion" = "device" (default) | "reduce" | "full"; theme.mjs owns changes after load
   var motion = null;
   try { motion = localStorage.getItem('nsf.motion'); } catch (e) { motion = null; }

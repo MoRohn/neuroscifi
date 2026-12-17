@@ -1,8 +1,28 @@
 # See it in action
 
-> Part of the [NeuroSciFi guide](README.md). This text was the README's section of the same name until 2026-12-11, when the README became a shorter introduction; its words are unchanged except where marked.
+> Part of the [NeuroSciFi guide](README.md). The captures use [disposable examples](../assets/screenshots/README.md).
 
-All screenshots come from the real console and Pocket on seeded scratch instances ([how they are made](../assets/screenshots/README.md)) and follow your light or dark setting; the picture under the header lays three of them in drawn device frames. The interface calls the computer that runs NeuroSciFi "your machine", whichever machine it is (the menu entry **Your machine**, "Paired with your machine"), and the one you talk to "your Neuro agent"; this README quotes its words as it shows them.
+## From an answer to its source
+
+Select the source count or disclosure beside a reply. Open **Full report** for the longer view.
+Select a citation to inspect its source, then use the return control to focus the citation again.
+The report's completion word belongs to that report. If another question is running, check its
+title before cancelling. On narrow screens Neuro moves to the header to leave the report room.
+
+## Correct a saved project deadline
+
+In the owner console, try “We moved it to Monday.” with a saved project fact such as “Launch deadline is
+2026-12-18.” The fact must be an accepted assertion from the owner. When needed, choose the record,
+then one of the next two Mondays after its saved date or **Another date**. Use **View original source**
+to check the statement. **Change date** edits the proposal. **Keep Friday** leaves this example unchanged.
+**Update deadline** replaces that version once and shows the date read back from storage.
+
+If the connection fails, retry in place. If someone changed the record, **Refresh deadline** first.
+A new message can replace an unsaved proposal. Closing the tab discards it. This shortcut handles
+“I moved it to …” and “We moved the deadline to …” with a weekday or YYYY-MM-DD. A prefix like
+“For project Atlas: ” limits the search. [Watch the example](../ui/experience/atlas.mp4).
+
+## Find your way around
 
 **One entity, one menu.** The console and Pocket share one shell. The header holds the brain emblem (it returns to Presence), the small entity on the pages where it is not in the page itself, a chip that lights up while something needs you or a microphone, camera or sensor is on, and the menu button. The menu is compact and searchable (`Ctrl K`, `⌘ K` or `/`) and lists every page under four groups (the console): Presence, Workspace, Mind and System. There is no permanent sidebar. Every older address still opens the page that holds it. The console's Research page holds the ask box, the report and the research history; the web settings are on **Privacy and web** and provider health and the language model's state on **Overview** (both under System), and the topics your Neuro agent re-checks on a schedule have a page of their own, **Monitors** (under Mind). Research history is a quiet list, newest first: each question, then on a quieter line its state, the time it was asked (UTC), where it came from and the kind of research, then its buttons (Open, Cancel, Resume or Run again); a list that holds the newest 100 says so.
 
@@ -47,14 +67,14 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <td width="62%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-research-dark.png">
-  <img src="../assets/screenshots/console-research-light.png" alt="Owner console, Research: a header with only the brain emblem and the menu button; the heading Research with Refresh; the Presence entity in a column on the left, holding a page and reading it, with the words Reading sources; beside it the finished report of the question Is it true that the Zephyr compiler version 4.2.0 was released?, marked Live and Check a claim, with a model-written answer whose sentences carry citations and the claim state C1: Supported; at the bottom the ask box (the field Ask anything…, a microphone icon and Send), and above it the bubble, folded to one row: Completed with that question, a small icon and Open">
+  <img src="../assets/screenshots/console-research-light.png" alt="The completed Zephyr report with citations. Neuro is reading sources for a separate Python question in the adjacent column.">
 </picture>
 <br><b>Owner console · Research.</b> The entity stays beside the work, here reading sources for the next question. The opened report names the kind of research that was picked and shows the model-written answer with citations and each claim's verification state; the knowledge gaps and the quoted evidence follow further down the page. The ask box stays at the bottom; above it the bubble folds to one row while the report it answered is open.
 </td>
 <td width="38%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/pocket-phone-dark.png">
-  <img src="../assets/screenshots/pocket-phone-light.png" alt="Pocket on a phone, the Presence page: the brain emblem and the menu button at the top, the Presence entity large in the middle, a soft body by itself, with the words Present and ready, and under it the bubble with the question Which Python versions does the latest NumPy support?, the short answer NumPy 2.1.0 supports Python versions 3.10 to 3.13 and a small icon to unfold it; at the bottom the ask box (the field Ask anything…, a microphone icon and Send)">
+  <img src="../assets/screenshots/pocket-phone-light.png" alt="The NumPy version question and its short answer above the microphone and Send in Pocket.">
 </picture>
 <br><b>Pocket on a phone · Presence.</b> The entity, and under it the bubble with the phone's question and your Neuro agent's short answer, folded as each new answer starts; the ask box in thumb reach.
 </td>
@@ -70,7 +90,7 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <td valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/pocket-tablet-dark.png">
-  <img src="../assets/screenshots/pocket-tablet-light.png" alt="Pocket on a tablet, the Presence page: the Presence entity large, with the words Present and ready, and under it the bubble unfolded at its top: the question When does the Northgate library open on Sundays?, the reply The Northgate library opens at 11:00 on Sundays., how far to trust it (3 sources read, 3 cited, no disagreement found), Limits of this research are stated, and the links Sources, Evidence, Limits and uncertainties and How this was made; below them the bubble fades out where it scrolls further; at the bottom the ask box (Ask anything…, a microphone icon and Send)">
+  <img src="../assets/screenshots/pocket-tablet-light.png" alt="Neuro above the expanded evidence for the Northgate library question on a tablet.">
 </picture>
 <br><b>Pocket on a tablet · Presence.</b> The bubble unfolded with one tap on its icon: how far to trust the answer, the milder cautions and the links to its sources, evidence, limits and how it was made; further down in the bubble, <b>Full report</b> opens the report card.
 </td>
@@ -84,7 +104,7 @@ Where voice is offered but cannot work here (your machine's speech recognition i
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-continuation-dark.png">
-  <img src="../assets/screenshots/console-continuation-light.png" alt="Owner console, Presence: the entity under the header, half covered by the ask box, which holds the line No project, then the stopped question What is the latest Kestrel release? stopped before it finished, kept nothing it had found, and nothing restarts by itself; its card open in Details with Goal, Accepted constraints, Open questions, Waiting for your approval, What was done, Next step (continue the research from its checkpoint) and What it may do next (it is research: it reads and acts in no place; no action can be asked for from here now); the button Continue; at the bottom the field Ask anything…, a microphone icon and Send">
+  <img src="../assets/screenshots/console-continuation-light.png" alt="A stopped Kestrel research question and an offer to continue from its checkpoint beneath Neuro.">
 </picture>
 <br><b>Picking up where you stopped.</b> The console offered the research that stopped part way; <b>Pick up</b> shows its card from your records: where it stands, what it kept, what comes next. Nothing restarts until you choose <b>Continue</b>.
 </td>

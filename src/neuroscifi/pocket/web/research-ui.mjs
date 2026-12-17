@@ -9,7 +9,7 @@ import * as nodeKey from "./node-key.mjs";
 import * as outbox from "./outbox.mjs";
 import {mountPocketAsk,keeps,outcomeOfError} from "./ask-pocket.mjs";
 import { TEXT } from "./presence/ask-state.mjs"; import { mountTalkCard } from "./presence/talk-card.mjs";
-import { agentText } from "./presence/agent.mjs"; import { drawAnswer, drawCalculation } from "./presence/answer-frame.mjs"; import { passageLink } from "./presence/answer-model.mjs";
+import { agentText } from "./presence/agent.mjs"; import { drawAnswer, drawCalculation, inspectCitation } from "./presence/answer-frame.mjs"; import { passageLink } from "./presence/answer-model.mjs";
 const $=id=>document.getElementById(id);
 const TERMINAL=["completed","partial","failed","cancelled"], STAGES=["discovering","reading","evaluating","synthesizing"];
 // Labels shared with the console (U-21): stages and statuses as the console's TASK_LABELS.
@@ -316,7 +316,17 @@ async function drain(asked){
     for(const item of items){
       if(!paired||!research||document.hidden)break;
       let error=null;
-      try{await call("research_submit",outbox.request(item));}catch(e){error=e;}
+      // A successful transport can still return a conversation refusal.
+      // Keep the existing outbox item editable under its original expiry.
+      const atStart=generation;
+      let result;
+      try{result=await call("research_submit",outbox.request(item));}catch(e){error=e;}
+      if(generation!==atStart||!paired)return;
+      if(result?.kind==="talk"&&result.no_model){
+        const note="No conversation model is available. Edit this as a research question or remove it.";
+        await changeWaiting(rows=>outbox.replace(rows,item.id,{state:"refused",note})).catch(()=>{});
+        continue;
+      }
       const what=outbox.outcome(error);
       if(what==="sent"||what==="gone"){
         await changeWaiting(rows=>rows.filter(r=>r.id!==item.id)).catch(()=>{});  // if it stays, the next send is replayed
@@ -345,7 +355,7 @@ async function drain(asked){
 window.addEventListener("beforeunload",e=>{if(tabOutbox.length){e.preventDefault();e.returnValue="";}});
 function cites(numbers){
   const span=node("span",null,"cites");
-  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=reveal($("rsrc-"+n));if(to){e.preventDefault();history.pushState(history.state,"",location.href);to.scrollIntoView({block:"center"});to.focus();}};span.append(" ",a);}
+  for(const n of numbers){const a=node("a","["+n+"]");a.href="#rsrc-"+n;a.ariaLabel="Source "+n;a.onclick=e=>{const to=reveal($("rsrc-"+n));if(to){e.preventDefault();inspectCitation(a,to);}};span.append(" ",a);}
   return span;
 }
 function list(title,items,view){

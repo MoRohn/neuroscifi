@@ -6,7 +6,7 @@ import { Presence, expose } from './presence.mjs';
 import { ConsoleChannel } from './channel.mjs';
 import { motionReduced } from './theme.mjs';
 import { mountShell } from './shell.mjs';
-import { lineUnder } from './line.mjs';
+import { readingStage, lineUnder } from './line.mjs';
 import { consoleApp } from '/console.js';
 
 const $ = (id) => document.getElementById(id);
@@ -91,6 +91,7 @@ channel.onState = (state) => {
 // the composer (presence/web/line.mjs, the one rule of both apps).
 export { addsNothing } from './line.mjs';
 // the ask box grows with its text and its state line: the line under the entity is measured again when it does
+readingStage(presence);
 const fitLine = lineUnder(presence, $('presenceLine'), $('askForm'));
 if ($('askForm')) new ResizeObserver(() => fitLine()).observe($('askForm'));
 

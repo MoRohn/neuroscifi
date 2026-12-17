@@ -281,13 +281,18 @@ export function mountAsk(root, options = {}) {
   const context = el('p', 'ask-context', { id: idOf('context'), hidden: '' });
   // the bubble's turn: the person's words, the reply, the serious cautions; its fold's parts live in the details
   const turnBox = el('div', 'ask-turn', { id: idOf('turn'), hidden: '' });
-  const you = el('p', 'ask-you', { hidden: '' });
-  const reply = el('p', 'ask-reply', { hidden: '' });
+  const you = el('p', 'ask-you', { hidden: '', role: 'group', 'aria-label': B.WORDS.user });
+  const reply = el('p', 'ask-reply', { hidden: '', role: 'group', 'aria-label': B.WORDS.agent });
   const kept = el('ul', 'ask-kept', { hidden: '' });
   // the reply and, at the right end of its first line, the fold button (drawTurn moves it there while a reply shows)
   const replyRow = el('div', 'ask-reply-row');
   replyRow.append(reply);
-  turnBox.append(you, replyRow, kept);
+  const decision = el('div', 'ask-decision', { hidden: '' });
+  const setDecision = node => {
+    decision.replaceChildren(...(node ? [node] : []));
+    decision.hidden = !node;
+  };
+  turnBox.append(you, replyRow, kept, decision);
   const foldAnswer = el('div', 'ask-fold-answer');
   // the fold's last item: the full report (the page opens it; no Open button stands beside the answer)
   const foldFull = el('p', 'ask-fold-full', { hidden: '' });
@@ -384,7 +389,7 @@ export function mountAsk(root, options = {}) {
     const said = why || (shownVm.from === 'draft' || (over && app === 'console') ? '' : lineShown());
     write(status, said, quoteOf(said));
     saidCopy.textContent = status.textContent;
-    const held = !why && finishedHere();
+    const held = !why && (finishedHere() || (own && shownVm.state === 'completed' && shownVm.thread?.id === readingId));
     if (held) { status.setAttribute('data-held', ''); saidCopy.setAttribute('data-held', ''); }
     else { status.removeAttribute('data-held'); saidCopy.removeAttribute('data-held'); }
     status.hidden = held;
@@ -395,7 +400,13 @@ export function mountAsk(root, options = {}) {
     const lined = Boolean(count.textContent || (status.textContent && !held) || actions.childNodes.length || (row && !row.hidden) || !toggle.hidden || !turnBox.hidden);
     context.hidden = !contextText || !(contextActive || (lined && shownVm.from === 'continuity'));
     context.textContent = contextText;
-    foot.hidden = !(lined || !context.hidden);
+    // History can open a completed report with no matching bubble turn.
+    // Only suppress a redundant "Completed / Open" row. A draft notice,
+    // caution, hand-off, other turn or action still owns its space.
+    const duplicate = readingId && readingId === shownVm.thread?.id && shownVm.state === 'completed'
+      && !why && !count.textContent && context.hidden && !pagePart && turnBox.hidden
+      && (!row || row.hidden) && [...actions.childNodes].every(a => a.getAttribute('data-action') === 'open');
+    foot.hidden = Boolean(duplicate) || !(lined || !context.hidden);
     // the count's live region was out of the page while nothing was above the field: its first words go through the
     // announcing line (the console's count only; Pocket's count is not live)
     if (footWasHidden && !foot.hidden && count.textContent && app === 'console') announce(count.textContent);
@@ -437,13 +448,17 @@ export function mountAsk(root, options = {}) {
     const lim = typeof options.top === 'function' ? options.top() : null;
     const limitOf = (k) => { const v = typeof lim === 'number' ? lim : lim && typeof lim === 'object' ? lim[k] : null;
       return typeof v === 'number' && Number.isFinite(v) ? v : null; };
-    const fieldTop = limitOf('field');
+    // Budget from viewport and header only. Using the shrinking figure as the
+    // limit for the growing conversation would create a resize feedback loop.
+    const home = doc.documentElement?.getAttribute?.('data-view') === 'presence';
+    const reserve = home && !keyboardOpen() && tall >= 440 ? Math.min(196, .23 * tall) : 0;
+    const fieldTop = home ? limitOf('state') + reserve + (foot.hidden ? 0 : 92) : limitOf('field');
     // the bubble never covers the entity's figure: no higher than the field's edge while it shows a turn and a task's or
     // a draft's line; a question to the person (an approval) and a Send's own message (a refusal with its box, an
     // error) keep the room up to top().state (M3)
     const held = form.getAttribute('data-turn') !== null && ['task', 'draft'].includes(shownVm.from)
       && shownVm.state !== 'awaiting_approval' && !refusalOpen();
-    const stateTop = held && fieldTop !== null && limitOf('state') !== null ? Math.max(limitOf('state'), fieldTop) : limitOf('state');
+    const stateTop = home ? limitOf('state') + reserve : held && fieldTop !== null && limitOf('state') !== null ? Math.max(limitOf('state'), fieldTop) : limitOf('state');
     const px = (v) => parseFloat(v) || 0;
     const under = -px(win.getComputedStyle(foot).marginBottom);   // the part of the state behind the pill's corners
     if (stateTop === null) foot.style.removeProperty('max-block-size');
@@ -492,7 +507,16 @@ export function mountAsk(root, options = {}) {
   function fitSoon() {
     if (!later) { fit(); return; }
     if (fitting) return;
-    fitting = later(() => { fitting = 0; fit(); });
+    fitting = later(() => {
+      fitting = 0;
+      if (disposed) return;
+      // The home stage depends on this height. Publish it outside ResizeObserver
+      // delivery so a resize of the observed main element starts a fresh frame.
+      if (doc.documentElement?.dataset?.view === 'presence') {
+        rootStyle.setProperty('--ask-h', form.getBoundingClientRect().height + 'px');
+      }
+      fit();
+    });
   }
 
   function flush() {
@@ -553,7 +577,7 @@ export function mountAsk(root, options = {}) {
     }
     // a new kind of state is read from its first line; a refresh of the same kind (the 2-second poll) leaves a person
     // reading its later lines where they are (fix round 3, N7 f)
-    if (form.getAttribute('data-state') !== shownVm.state) inner.scrollTop = 0;
+    if (details.hidden && form.getAttribute('data-state') !== shownVm.state) inner.scrollTop = 0;
     form.setAttribute('data-state', shownVm.state);
     // a redraw (the poll's) keeps the focus on the same action, or gives it back to the field when that action is gone
     const had = doc.activeElement;
@@ -635,6 +659,8 @@ export function mountAsk(root, options = {}) {
       return now && now.talk && now.talk === shownVm.quote ? TEXT.talk.label : shownVm.line;
     }
     const lead = form.getAttribute('data-lead');
+    // In the reading pane, name the background task beside its own controls.
+    if (readingId && th.id && readingId !== th.id && shownVm.state !== 'completed') return th.named;
     if (lead && th.id && lead === th.id) return th.quiet;
     // the bubble shows the person's words of this task: the line says its state without quoting them again
     const t = B.view(bubble).turn;
@@ -717,7 +743,13 @@ export function mountAsk(root, options = {}) {
     nameToggle();
   }
   function nameToggle() {
-    toggle.setAttribute('aria-label', B.label(toggle.getAttribute('aria-expanded') === 'true', B.view(bubble).sources));
+    const view = B.view(bubble);
+    const n = view.turn?.response?.trust?.sources;
+    const total = B.WORDS.total(readingOwn() ? 0 : n);
+    if (total) toggle.setAttribute('data-total', total);
+    else toggle.removeAttribute('data-total');
+    const label = B.label(toggle.getAttribute('aria-expanded') === 'true', Boolean(total));
+    toggle.setAttribute('aria-label', B.WORDS.counted(label, total));
   }
   // The bubble's turn and its fold's parts. A new turn starts folded (the focus inside the fold goes to the button).
   function drawTurn() {
@@ -833,10 +865,12 @@ export function mountAsk(root, options = {}) {
   // the bubble emptied (unpairing): drawn again, its announcement and the Cancel hold ended
   function resetBubble() {
     if (disposed) return;
+    setDecision(null);
     bubble = B.start();
     share(bubble);
     if (before) before = B.start();
     readingId = null;
+    html?.removeAttribute?.('data-reading');
     turnSeq = 0; saidTurn = ''; saidLate = new Set();
     if (timer && typeof win.clearTimeout === 'function') win.clearTimeout(timer);
     timer = 0; pendingSay = null;
@@ -899,6 +933,7 @@ export function mountAsk(root, options = {}) {
     busy = true;
     endRun(null);
     tell('sent');
+    setDecision(null);
     before = bubble;
     bubble = B.sent(bubble, trimmed);              // drawn with the "sending" model below
     share(bubble);
@@ -1034,7 +1069,8 @@ export function mountAsk(root, options = {}) {
   if (typeof win.ResizeObserver === 'function' && rootStyle) {
     sized = new win.ResizeObserver(() => {
       if (disposed) return;
-      rootStyle.setProperty('--ask-h', form.getBoundingClientRect().height + 'px');
+      if (!later || doc.documentElement?.dataset?.view !== 'presence')
+        rootStyle.setProperty('--ask-h', form.getBoundingClientRect().height + 'px');
       fitSoon();
     });
     sized.observe(form, { box: 'border-box' });   // the dock's edge and padding change with the page (fix round 2, M4)
@@ -1157,6 +1193,8 @@ export function mountAsk(root, options = {}) {
     rest(vm) { resting = vm && typeof vm === 'object' && vm.from === 'outbox' && typeof vm.line === 'string' ? vm : null; sync(); },
     // the page's own part of the thread's details (Pocket: who drives this research), or null; shown under the
     // thread's own while a thread is drawn (LIVING S1)
+    setDecision,
+    get hasDecision() { return !decision.hidden; },
     setDetails(node) {
       pageDetails = node && typeof node === 'object' ? node : null;
       if (shownVm.thread) drawThread(shownVm.thread); else details.replaceChildren();
@@ -1191,6 +1229,8 @@ export function mountAsk(root, options = {}) {
       const id = typeof taskId === 'string' && taskId ? taskId : null;
       if (disposed || id === readingId) return;
       readingId = id;
+      if (id) html?.setAttribute?.('data-reading', id);
+      else html?.removeAttribute?.('data-reading');
       if (toggle.getAttribute('aria-expanded') === 'true') { toggle.setAttribute('aria-expanded', 'false'); details.hidden = true; nameToggle(); }
       drawTurn();
       drawThread(shownVm.thread);

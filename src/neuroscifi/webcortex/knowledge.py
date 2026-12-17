@@ -828,7 +828,7 @@ def reject(db, knowledge_id, now, *, note="") -> dict:
     return _owner_status(db, knowledge_id, "rejected", now, note)
 
 
-def assert_fact(db, statement, now, *, note="", project=None) -> dict:
+def assert_fact(db, statement, now, *, note="", project=None, expected=None) -> dict:
     """Record the owner's own assertion as knowledge with provenance 'user_asserted' (ADR-038): status
     'accepted' (the owner said it), verification state 'not_evaluated' (no evidence was examined), confidence 0.5
     (no web evidence either way). It is never mixed with verified conclusions: a live row of the same (or a
@@ -855,7 +855,15 @@ def assert_fact(db, statement, now, *, note="", project=None) -> dict:
                 if r["project"] == project and (r["key"] == key or max(_similar(r["key"], key),
                                           _similar(claims.claim_key(r["statement"]), key)) >= SIMILAR_KEY)]
         current = max(live, key=lambda r: (r["key"] == key, r["version"])) if live else None
-        if current is not None and _compare(values, polarity, current)[0] == "same":
+        if expected is not None:
+            # A reviewed correction targets exactly one version even if a date
+            # written out in words changes its lexical similarity score.
+            current = row(db, expected["id"])
+            if (current["status"] != "accepted" or current["project"] != project
+                    or current["provenance"] != "user_asserted" or current["version"] != expected["version"]
+                    or current["statement"] != expected["source"]):
+                raise Conflict("The saved deadline changed. Review the new date first.")
+        elif current is not None and _compare(values, polarity, current)[0] == "same":
             return {"id": current["id"], "status": "unchanged", "provenance": current["provenance"],
                     "reason": f"already known as knowledge #{current['id']} with the same values"}
         key = current["key"] if current is not None else key

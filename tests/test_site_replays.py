@@ -217,8 +217,7 @@ def test_site_walkthrough_claims_stay_inside_what_the_release_shows(built):
     status = _visible_text(html[html.index('id="action-status"'):html.index('id="evolves"')])
     assert "Early" in status and "expect it to miss often" in status
     hero = _visible_text(html[html.index('id="hero"'):start])
-    assert "Your Neuro agent lives on your own machine, picks up where you left off, checks its sources and acts only " \
-           "where you allow it." in hero
+    assert "Neuro runs on your computer, remembers the details you save and shows its sources. You choose where it can act." in hero
     assert "See Neuro at work" in hero and "Get NeuroSF" in hero and "View on GitHub" in hero
 
 

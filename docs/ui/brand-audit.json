@@ -1393,6 +1393,82 @@
    ],
    "risk": "Without it, a question such as \"what does NeuroSF know about X\" would send \"NeuroSF\" to the search providers.",
    "done": "built"
+  },
+  {
+   "id": "console-installer-408",
+   "surface": "console",
+   "file": "src/neuroscifi/console/web/index.html",
+   "line": 408,
+   "what": "This console runs NeuroSciFi …. Updating and removing are done by the installer you downloaded, Install-NeuroSF, not from this page.",
+   "where_seen": "System, updating or removing the installed program",
+   "visible": "visible",
+   "context": "Identifies the installed program, executable and removal choice.",
+   "treatment": "unchanged-technical",
+   "reason": "An exact match lets the owner identify the installer and the corresponding option before removing software.",
+   "change": "This console runs NeuroSciFi …. Updating and removing are done by the installer you downloaded, Install-NeuroSF, not from this page.",
+   "inventory_row": null,
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "WCAG 2.4.2 Page Titled still met (\"Owner console\" names the page). History and bookmarks made before the change keep the old title. start_cli.py:324 should change with it (entry start-opener-title).",
+   "done": "built"
+  },
+  {
+   "id": "console-installer-411",
+   "surface": "console",
+   "file": "src/neuroscifi/console/web/index.html",
+   "line": 411,
+   "what": "Open Install-NeuroSF again and choose 1) Update it. {Agent}'s memory, settings and keys stay.",
+   "where_seen": "System, updating or removing the installed program",
+   "visible": "visible",
+   "context": "Identifies the installed program, executable and removal choice.",
+   "treatment": "unchanged-technical",
+   "reason": "An exact match lets the owner identify the installer and the corresponding option before removing software.",
+   "change": "Open Install-NeuroSF again and choose 1) Update it. {Agent}'s memory, settings and keys stay.",
+   "inventory_row": null,
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "WCAG 2.4.2 Page Titled still met (\"Owner console\" names the page). History and bookmarks made before the change keep the old title. start_cli.py:324 should change with it (entry start-opener-title).",
+   "done": "built"
+  },
+  {
+   "id": "console-installer-416",
+   "surface": "console",
+   "file": "src/neuroscifi/console/web/index.html",
+   "line": 416,
+   "what": "Open Install-NeuroSF again and choose 2) Remove it. It asks how much to remove:",
+   "where_seen": "System, updating or removing the installed program",
+   "visible": "visible",
+   "context": "Identifies the installed program, executable and removal choice.",
+   "treatment": "unchanged-technical",
+   "reason": "An exact match lets the owner identify the installer and the corresponding option before removing software.",
+   "change": "Open Install-NeuroSF again and choose 2) Remove it. It asks how much to remove:",
+   "inventory_row": null,
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "WCAG 2.4.2 Page Titled still met (\"Owner console\" names the page). History and bookmarks made before the change keep the old title. start_cli.py:324 should change with it (entry start-opener-title).",
+   "done": "built"
+  },
+  {
+   "id": "console-installer-418",
+   "surface": "console",
+   "file": "src/neuroscifi/console/web/index.html",
+   "line": 418,
+   "what": "Remove NeuroSciFi, keep {agent}'s memory (the usual choice). The program, the services and the model files go; the memory stays for a new install.",
+   "where_seen": "System, updating or removing the installed program",
+   "visible": "visible",
+   "context": "Identifies the installed program, executable and removal choice.",
+   "treatment": "unchanged-technical",
+   "reason": "An exact match lets the owner identify the installer and the corresponding option before removing software.",
+   "change": "Remove NeuroSciFi, keep {agent}'s memory (the usual choice). The program, the services and the model files go; the memory stays for a new install.",
+   "inventory_row": null,
+   "tests_pinning": [
+    "tests/test_brand_identity.py"
+   ],
+   "risk": "WCAG 2.4.2 Page Titled still met (\"Owner console\" names the page). History and bookmarks made before the change keep the old title. start_cli.py:324 should change with it (entry start-opener-title).",
+   "done": "built"
   }
  ],
  "out_of_scope_default": [

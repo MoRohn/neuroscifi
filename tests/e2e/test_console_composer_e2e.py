@@ -28,7 +28,7 @@ from test_console_research import Research
 QUESTION = "How long is the Varnel River?"
 SLOW = "Where does the okapi live?"                  # the slow pages: its reading stage lasts about 6 s
 POLL_MS = 2000                                       # console.js POLL_MS
-BODY_KEYS = {"objective", "mode", "authorization", "previous", "route"}
+BODY_KEYS = {"objective", "mode", "authorization", "previous", "route", "saying"}
 
 
 @pytest.fixture
@@ -719,29 +719,23 @@ HERO_SIZES = [(360, 640), (390, 844), (844, 390), (820, 1180), (1440, 900)]
 
 
 @pytest.mark.parametrize("size", HERO_SIZES, ids=[f"{w}x{h}" for w, h in HERO_SIZES])
-def test_r3_the_entity_never_moves_because_of_the_ask_box(research, new_page, size):
-    """R3. Measured before the fix on Presence at 390x844: the figure's centre at 42.2 % of the height at rest and
-    35.2 % with a state line (the hero moved up 62 px); at 820x1180 it moved down 30 px, at 1440x900 up 28 px; at
-    844x390 six lines covered the entity's word. The hero's box, the figure and its word are identical to the pixel at
-    rest, with one line, with six lines, with a state line and after a refusal; the pill (and the field's growth) never
-    rises above the bottom of the entity's word (a state may lie over the entity: fix round 2, M3)."""
+def test_stage_tracks_the_available_space_without_moving_the_controls(research, new_page, size):
+    """Preserve a clear motion square as the composer grows and the field contracts."""
     page = new_page(*size, reduced_motion="reduce")
     page.goto(research.url)
     landed(page)
     page.wait_for_timeout(300)
     field = page.locator("#askObjective")
-    states = {"rest": None}
+    send = rect(page, "#askBtn")
 
     def measure(name):
-        states[name] = [rect(page, s) for s in HERO[:2]] + [page.evaluate(WORD)]
-        # the pill and the field's growth stay under the entity's word; a state may lie over the entity (fix round 2,
-        # M3, which replaces R3's cap of the state), and only while none does is the word itself in view
-        top = rect(page, "#askForm .ask-bar")[1]
-        word = rect(page, HERO[2])
-        assert top >= word[1] + word[3] - 0.5, (name, top, word)
-        foot = rect(page, "#askForm .ask-foot")
-        if not foot[3] or foot[1] >= word[1] + word[3]:
-            assert page.evaluate(PAINTED_BY, ["#stageHero", [[word[0] + word[2] / 2, word[1] + word[3] / 2]]]) == [], name
+        page.wait_for_timeout(200)
+        assert same(send, rect(page, "#askBtn")), name
+        figure = rect(page, ".nsf-presence .pc-toggle .pc-svg")
+        top = rect(page, "#askForm")[1]
+        assert top >= figure[1] + figure[3] - .5, (name, top, figure)
+        assert abs(figure[0] + figure[2]/2 - size[0]/2) < 2
+        assert page.locator(".nsf-presence .pc-toggle .pc-svg:visible").count() == 1
     measure("rest")
     field.fill("One line")
     measure("one line")
@@ -756,11 +750,6 @@ def test_r3_the_entity_never_moves_because_of_the_ask_box(research, new_page, si
     field.press("Enter")
     expect(page.locator("#askDiscloseRow")).to_be_visible()
     measure("after a refusal")
-    rest = states["rest"]
-    moved = {k: v for k, v in states.items() if not all(same(a, b) for a, b in zip(rest, v))}
-    for name, boxes in states.items():
-        print(f"R3 {size[0]}x{size[1]} {name}: hero {[round(x, 1) for x in boxes[0]]}")
-    assert moved == {}, (rest, moved)
     assert page.problems == [], page.problems
 
 
@@ -1426,6 +1415,12 @@ def test_n7h_the_field_s_room_follows_the_entity_s_word_when_it_wraps(console, n
     landed(page)
     page.locator("#askObjective").fill("\n".join(f"line {n}" for n in range(1, 9)))
     page.wait_for_timeout(300)
+    if size[1] < 440:
+        expect(page.locator("#presence .pc-toggle")).to_be_visible()
+        assert rect(page, "#presence .pc-toggle")[3] <= rect(page, "header")[3]
+        assert page.evaluate(FIELD)["top"] >= rect(page, "header")[3] + 8
+        return
+    page.evaluate("document.querySelector('#stageHero .nsf-presence').dataset.activity = 'reading'")
     word = rect(page, "#stageHero .pc-word")
     page.evaluate("""() => { const w = document.querySelector('#stageHero .pc-word');
         w.textContent = 'Reading the sources it found about the question you asked'; }""")

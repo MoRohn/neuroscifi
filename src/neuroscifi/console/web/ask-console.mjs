@@ -225,6 +225,10 @@ export function mountConsoleAsk(root, ctx) {
       } finally {
         waiting = false;
       }
+      if (t?.kind === 'deadline') {
+        ask.setDecision(deadlineDecision(root.ownerDocument, ctx.api, text, t));
+        return { kind: 'continuity', answer: t };
+      }
       const outcome = outcomeOf(t);
       if (outcome.kind === 'continuity') { context(projectOf(t), true); shown(t); return outcome; }
       if (outcome.kind === 'talk') { context(undefined); return { ...outcome, asked: text }; }
@@ -275,13 +279,13 @@ export function mountConsoleAsk(root, ctx) {
   // its line is drawn only when there is no continuation to say
   async function offer() {
     const before = ask.shown();
-    if (about || before.thread || (before.line && before.from !== 'continuity') || ask.busy) return;   // no request
+    if (ask.hasDecision || about || before.thread || (before.line && before.from !== 'continuity') || ask.busy) return;   // no request
     const [rows, resumed] = await Promise.allSettled([ctx.api('GET', '/api/web/tasks?limit=20'), ctx.api('GET', '/api/web/resume')]);
     const running = runningAsked(rows.status === 'fulfilled' ? rows.value : null);
     if (running && !answered.has(running.id)) { asked.add(running.id); registered = running.id; }
     const answer = resumed.status === 'fulfilled' ? resumed.value : null;
     const now = ask.shown();
-    const free = !(about || now.thread || (now.line && now.from !== 'continuity') || ask.busy);
+    const free = !(ask.hasDecision || about || now.thread || (now.line && now.from !== 'continuity') || ask.busy);
     if (answer && typeof answer === 'object') {
       const vm = fromContinuity(answer, { app: 'console', offer: true });
       const offered = free && Boolean(vm.line);
@@ -420,6 +424,9 @@ export function mountConsoleAsk(root, ctx) {
     // only follows the focus task it already is and never makes another the focus (LIVING S1 fix round, M1)
     open(task, chosen = false) {
       if (!task || typeof task !== 'object' || typeof task.id !== 'string') return;
+      // Inspecting a finished report does not transfer the running task's
+      // poll or its Cancel button to the report being read.
+      if (chosen && task.status === 'completed' && following && following !== task.id) return;
       if (chosen) {
         about = task.id;
         lastRow = task;
@@ -448,4 +455,155 @@ export function mountConsoleAsk(root, ctx) {
     },
     unlock() { locked = false; talk.setDisabled(false); },
   };
+}
+// A proposal lives only in this DOM subtree. The server rechecks its original
+// version, scope and assertion under the knowledge store's write lock.
+function deadlineDecision(doc, api, objective, proposal) {
+  function element(tag, text, cls) {
+    const node = doc.createElement(tag);
+    if (text) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  }
+  const root = element('div', '', 'deadline');
+  const heading = element('h3');
+  heading.tabIndex = -1;
+  const change = (...nodes) => {
+    const focused = root.contains(doc.activeElement);
+    root.replaceChildren(heading, ...nodes);
+    if (focused) heading.focus({ preventScroll: true });
+    if (root.isConnected) root.closest('.ask-foot-in').scrollTop = 0;
+  };
+  const button = (label, click, cls) => {
+    const b = element('button', label, cls);
+    b.type = 'button';
+    b.addEventListener('click', () => { if (!b.hasAttribute('aria-disabled')) click(); });
+    return b;
+  };
+  const date = (value, short = false) => new Date(value + 'T12:00:00Z').toLocaleDateString('en-US', {
+    weekday: 'long', ...(!short && { month: 'short', day: 'numeric', year: 'numeric' }), timeZone: 'UTC',
+  });
+  const title = (text) => text[0].toUpperCase() + text.slice(1);
+  function pick(question, options, next, extra = null) {
+    heading.textContent = question;
+    const group = element('div', '', 'deadline-options');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', question);
+    let selected;
+    const go = button('Review change', () => next(selected), 'primary');
+    go.disabled = true;
+    for (const [key, words] of options) {
+      const label = element('label');
+      const radio = element('input');
+      radio.type = 'radio';
+      radio.name = 'deadline-choice';
+      radio.onchange = () => { selected = key; go.disabled = false; };
+      label.append(radio, element('span', words));
+      group.append(label);
+    }
+    const nodes = [group, go];
+    if (extra) nodes.push(extra);
+    if (options.length > 6) {
+      const filter = element('input');
+      filter.type = 'search';
+      filter.placeholder = 'Find a deadline';
+      filter.setAttribute('aria-label', filter.placeholder);
+      const count = element('p');
+      count.setAttribute('role', 'status');
+      filter.oninput = () => {
+        let shown = 0;
+        for (const label of group.children) {
+          label.hidden = !label.textContent.toLowerCase().includes(filter.value.toLowerCase());
+          if (!label.hidden) shown++;
+          if (label.hidden && label.firstChild.checked) { label.firstChild.checked = false; go.disabled = true; }
+        }
+        count.textContent = shown ? shown + ' deadlines' : 'No matches. Try another name.';
+      };
+      nodes.unshift(filter, count);
+    }
+    change(...nodes);
+  }
+  function choose(items) {
+    if (items.length === 1) return when(items[0]);
+    pick('Which deadline moved?', items.map(i => [i, title(i.project) + ' · ' + i.source]), when);
+  }
+  function when(item) {
+    if (item.dates.length === 1) return review(item, item.dates[0]);
+    if (!item.dates.length) return edit(item);
+    pick('Which ' + date(item.dates[0], true) + ' for ' + title(item.project) + '?',
+      item.dates.map(d => [d, date(d)]), d => review(item, d), button('Another date', () => edit(item)));
+  }
+  function edit(item, previous) {
+    heading.textContent = 'Which date for ' + title(item.project) + '?';
+    const input = element('input');
+    input.type = 'date';
+    input.required = true;
+    input.setAttribute('aria-label', 'Proposed deadline');
+    input.value = previous || '';
+    const go = button('Review change', () => {
+      input.setCustomValidity(input.value === item.current ? 'Choose a different date.' : '');
+      if (input.reportValidity()) review(item, input.value);
+    });
+    input.oninput = () => input.setCustomValidity('');
+    change(input, go, ...(previous ? [button('Back', () => review(item, previous))] : []));
+  }
+  function review(item, value) {
+    const project = title(item.project);
+    heading.textContent = 'Should I update the ' + item.label.replace(/^the /i, '').toLowerCase() + '?';
+    const scope = element('details');
+    scope.append(element('summary', project + ' · ' + title(item.label)), element('p', 'Saved knowledge · Record ' + item.id + ' · Version ' + item.version));
+    const compare = element('dl');
+    for (const [name, d] of [['Current', item.current], ['Proposed', value]]) {
+      const pair = element('div');
+      pair.append(element('dt', name), element('dd', date(d)));
+      compare.append(pair);
+    }
+    const effect = element('p', 'This changes the date saved for ' + project + '. It applies once.');
+    const source = element('details');
+    source.append(element('summary', 'View original source'), element('p', 'Owner assertion · ' + item.source));
+    const row = element('div', '', 'deadline-actions');
+    const error = element('p');
+    error.setAttribute('role', 'alert');
+    const update = button('Update deadline', () => resolve(true), 'primary');
+    const keep = button('Keep ' + date(item.current, true), () => resolve(false));
+    row.append(update, keep, button('Change date', () => edit(item, value)));
+    let saving = false;
+    async function resolve(confirm) {
+      if (saving) return;
+      saving = true;
+      error.textContent = '';
+      for (const b of row.children) b.setAttribute('aria-disabled', 'true');
+      row.setAttribute('aria-busy', 'true');
+      const { id, version, project: name, source: original } = item;
+      try {
+        const result = await api('POST', '/api/web/deadline', { objective, id, version, project: name, source: original, date: value, confirm });
+        const record = element('details');
+        record.append(element('summary', 'Original comparison'), compare, source);
+        heading.textContent = project + (result.updated ? ' now uses ' : ' still uses ') + date(result.date) + '.';
+        change(record);
+      } catch (e) {
+        if (e.status === 409) {
+          heading.textContent = 'This record changed. Review the saved date before deciding.';
+          const refresh = button('Refresh deadline', async () => {
+            try {
+              const next = await api('POST', '/api/web/deadline/preview', { objective });
+              if (next?.choices?.length) choose(next.choices);
+              else { heading.textContent = 'That deadline is no longer available.'; change(); }
+            } catch { error.textContent = 'Could not read the deadline. Try refreshing again.'; }
+          });
+          change(refresh, error);
+        } else {
+          saving = false;
+          row.removeAttribute('aria-busy');
+          for (const b of row.children) b.removeAttribute('aria-disabled');
+          error.textContent = 'I could not verify the saved date. Check the connection and try again.';
+        }
+      }
+    }
+    change(scope, compare, effect, source, error, row);
+    root.prepend(scope);
+  }
+  root.setAttribute('aria-live', 'polite');
+  choose(proposal.choices);
+  return root;
 }

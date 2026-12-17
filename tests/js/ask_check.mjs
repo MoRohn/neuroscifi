@@ -1797,7 +1797,7 @@ for (const [name, outcome, line, app = 'console'] of [
   const pad = /2 × (\d+) \(padding\)/.exec(SPEC);
   eq(parseInt(bar['padding-inline'], 10) + parseInt(bar.border, 10), Number(pad[1]), 'the pill\'s padding plus border is 8 px');
   eq(bar['padding-block'], 'calc((var(--composer-h) - var(--control-h) - 2px) / 2)', 'the slots fit the pill\'s height');
-  ok(!rules.some((r) => r.context.some((c) => c.startsWith('@container'))) && !/ask-attach-more/.test(css), 'attach never moves behind More');
+  ok(!rules.some((r) => r.context.some((c) => c.startsWith('@container')) && r.selectors.some(s => /ask-(attach|slot|more)/.test(s))) && !/ask-attach-more/.test(css), 'attach never moves behind More');
   const grow = /grows to (\d+) lines, at most (\d+svh)/.exec(SPEC);
   const fieldRule = rule('.ask-composer .ask-field');
   ok(fieldRule['max-block-size'].includes(`${grow[1]}lh`) && fieldRule['max-block-size'].includes(grow[2]), 'grows to 6 lines, at most 40svh');
@@ -1808,8 +1808,8 @@ for (const [name, outcome, line, app = 'console'] of [
     'keyboard open: the dock ends at the keyboard, the pill 8 px above it');
   // R2: the state stands on the pill, the pill's width, one opaque surface, its lower edge behind the pill's corners
   const foot = rule('.ask-composer .ask-foot');
-  eq([foot['margin-block-end'], foot['border-block-end'], foot.background, foot.overflow, foot.padding], ['calc(-1 * var(--composer-radius))', '0', 'var(--surface)', 'hidden', '0 0 var(--composer-radius)'],
-    'R2: the state above the pill, joined to it, opaque; its lower edge behind the pill\'s corners holds no content (M2)');
+  eq([foot['margin-block-end'], foot['border-block-end'], foot.background, foot.overflow, foot.padding], ['0', '0', 'var(--surface)', 'hidden', '0'],
+    'R2: the state above the pill, joined to it, opaque; no overlap at the seam (M2)');
   const scroller = rule('.ask-composer .ask-foot-in');
   eq([scroller['overflow-y'], scroller['min-block-size'], scroller.flex], ['auto', '0', '0 1 auto'], 'M2: what scrolls inside ends at the pill\'s real top edge');
   const empty = rule('.ask-composer .ask-send[aria-disabled="true"]');

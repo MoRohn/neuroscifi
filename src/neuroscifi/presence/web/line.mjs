@@ -57,3 +57,42 @@ export function lineUnder(presence, line, composer) {
   show();
   return fit;
 }
+
+// The same figure moves between hosts. Only the reading width and the usable
+// height decide when to dock it in the header, never the animated geometry.
+export function readingStage(presence) {
+  const html = document.documentElement;
+  const scope = document.createElement('p');
+  scope.className = 'reading-task';
+  function identify() {
+    const intent = presence.intent;
+    const lead = intent?.taskId;
+    const resting = ['idle', 'resting'].includes(intent?.activity);
+    const reading = document.documentElement.dataset.reading;
+    const other = reading && lead && lead !== reading && intent.label && !resting;
+    const host = document.getElementById('stageAdjacent');
+    if (other && host?.contains(presence.root)) {
+      if (scope.parentNode !== host) host.append(scope);
+      scope.textContent = intent.label;
+      scope.hidden = false;
+    } else scope.remove();
+  }
+  new MutationObserver(identify).observe(presence.word, { childList: true, characterData: true, subtree: true });
+  const narrow = matchMedia('(max-width: 959.98px)');
+  const short = matchMedia('(max-height: 439.98px)');
+  function place() {
+    const view = html.dataset.view;
+    if (view !== 'research' && view !== 'presence') return;
+    const compact = html.dataset.keyboard === 'open' || (view === 'research' ? html.hasAttribute('data-reading') && narrow.matches : short.matches);
+    const host = document.getElementById(compact ? 'presence' : view === 'research' ? 'stageAdjacent' : 'stageHero');
+    if (!host || host.contains(presence.root)) { identify(); return; }
+    const focused = presence.root.contains(document.activeElement);
+    scope.remove();
+    presence.mount(host);
+    identify();
+    if (focused) presence.toggle.focus({ preventScroll: true });
+  }
+  new MutationObserver(place).observe(html, { attributes: true, attributeFilter: ['data-keyboard', 'data-view', 'data-reading'] });
+  for (const query of [narrow, short]) query.addEventListener('change', place);
+  place();
+}

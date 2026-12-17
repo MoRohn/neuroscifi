@@ -4,13 +4,21 @@ One design language for the owner console (desktop and laptop, loopback) and Poc
 HTTPS), across every size, input, theme and browser engine. The audit that led here, with before and after
 screenshots, is [UI_AUDIT.md](UI_AUDIT.md).
 
-> **Redesign in progress (Project PRESENCE, branch `presence`).** This document describes what is built today. The
-> redesign is specified in [RESPONSIVE_SPEC.md](RESPONSIVE_SPEC.md) and is **not yet built**. Paragraphs that the
-> redesign replaces are marked "*Replaced by the redesign*" with a pointer to the section that replaces them.
-> Everything not marked stays true after the redesign: the colour tokens (they already equal the owner's palette),
-> the type faces and scale, spacing, radii, the 44 px targets, the "never colour alone" rule, the more-contrast and
-> forced-colours rules, and the platform conventions. The notes below name no new number: every size, duration and
-> breakpoint of the redesign is in RESPONSIVE_SPEC.md, the only source of numbers.
+The shared shell, composer and reading layouts are implemented. See the
+[current layout notes and captures](experience/README.md) and the [responsive specification](RESPONSIVE_SPEC.md).
+The earlier design notes below document the original surfaces. For current values use
+[`ui.css`](../../src/neuroscifi/presence/web/ui.css) and [`shell.css`](../../src/neuroscifi/presence/web/shell.css).
+
+| Role | Light | Dark |
+|---|---|---|
+| Canvas | #F7F7F7 | #101010 |
+| Surface | #FFFFFF | #1A1A1A |
+| Text | #171717 | #F2F2F2 |
+| Secondary | #575757 | #B7B7B7 |
+
+Only the original figure and emblem retain colour. Focus uses a 2 px outline, inset where clipping is possible.
+Actions retain 44 px targets. The continuous composer has one outer edge and one separator. The body of a
+long answer scrolls above the input. On short screens the action row keeps its cancellation control.
 
 ## The first principle: the presence is the hero
 

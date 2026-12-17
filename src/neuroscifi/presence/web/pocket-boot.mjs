@@ -7,7 +7,7 @@ import { PocketChannel } from './channel.mjs';
 import { motionReduced } from './theme.mjs';
 import { mountShell } from './shell.mjs';
 import { forApp } from './destinations.mjs';
-import { lineUnder } from './line.mjs';
+import { readingStage, lineUnder } from './line.mjs';
 
 const $ = (id) => document.getElementById(id);
 const token = () => window.pocketToken?.() || null;
@@ -259,6 +259,7 @@ new MutationObserver(() => {
 // The line under the entity on Presence (owner decision O3): the console's rule (presence/web/line.mjs), never
 // reaching the ask box (style.css, --line-fits). The ask box writes its own height (--ask-h, ask.mjs).
 const askForm = $('researchform');
+readingStage(presence);
 const fitLine = lineUnder(presence, $('presenceLine'), askForm);
 if (askForm) new ResizeObserver(() => fitLine()).observe(askForm);
 // The field's room under the entity's word follows the word's box (it wraps as what the individual is doing changes),

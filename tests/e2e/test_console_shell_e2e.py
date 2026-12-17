@@ -181,7 +181,7 @@ RING_SIDES = """a => { const r = a.getBoundingClientRect(), s = getComputedStyle
 
 @pytest.mark.parametrize("size", [(390, 844), (1440, 900)], ids=["phone", "desktop"])
 def test_the_brain_icon_s_focus_ring_is_whole_on_every_page(console, new_page, size):  # noqa: F811
-    """Fix round item 12: the 3 px ring (drawn inside the 44 px box, which hangs into the gutter) is in the screen and
+    """Fix round item 12: the 2 px ring (drawn inside the 44 px box, which hangs into the gutter) is in the screen and
     on top on all 17 pages: each of its four sides is the emblem at that point."""
     page = new_page(*size)
     page.goto(console.url)
@@ -194,7 +194,7 @@ def test_the_brain_icon_s_focus_ring_is_whole_on_every_page(console, new_page, s
         page.keyboard.press("Tab")
         expect(page.locator("#emblem")).to_be_focused()
         sides = page.locator("#emblem").evaluate(RING_SIDES)
-        assert sides == ["solid", 3, [True, True, True, True]], (e["id"], sides)
+        assert sides == ["solid", 2, [True, True, True, True]], (e["id"], sides)
     assert page.problems == [], page.problems
 
 
@@ -215,7 +215,7 @@ def test_pocket_s_brain_icon_is_flush_with_its_headings_and_its_ring_whole(bridg
     page.keyboard.press("Tab")
     expect(page.locator("#emblem")).to_be_focused()
     sides = page.locator("#emblem").evaluate(RING_SIDES)
-    assert sides == ["solid", 3, [True, True, True, True]], sides
+    assert sides == ["solid", 2, [True, True, True, True]], sides
     assert page.problems == [], page.problems
 
 
@@ -294,7 +294,10 @@ def test_send_from_a_fresh_tab_asks_once_without_visiting_research_first(researc
     page.locator("#askObjective").fill(question)
     page.locator("#askBtn").click()
     expect(page.locator("#askStatus")).to_contain_text("Research queued")
-    assert [json.loads(b) for b in posts] == [{"objective": question, "mode": "auto"}], posts
+    assert len(posts) == 1
+    submitted = json.loads(posts[0])
+    assert submitted.pop("saying")  # the one turn's idempotency key
+    assert submitted == {"objective": question, "mode": "auto"}, posts
     expect(page.locator("#askObjective")).to_have_value("")
     # on Presence, no page change: the count shows the task, then goes when it ends
     expect(page.locator("#activeCount")).to_have_text("1 active")
@@ -466,39 +469,26 @@ def clamp(lo, v, hi):
     return max(lo, min(v, hi))
 
 
-SPEC = {   # §2.2 (target, fixed), §2.3 (header, gaps, line, composer), §3.5 (composer width), §4 (header, emblem)
-    "phone": dict(target=lambda w, h: clamp(160, min(.56 * w, .30 * h), 240), fixed=196, header=56, word_gap=12,
-                  line_gap=4, line=24, composer=52, composer_max=None, emblem=28),
-    "tablet": dict(target=lambda w, h: clamp(220, min(.40 * w, .36 * h), 320), fixed=225, header=60, word_gap=16,
-                   line_gap=8, line=29, composer=56, composer_max=640, emblem=32),
-    "desktop": dict(target=lambda w, h: clamp(260, min(.30 * w, .42 * h), 420), fixed=240, header=64, word_gap=16,
-                    line_gap=8, line=32, composer=56, composer_max=720, emblem=36),
-}
-
-
 def expected(w, h):
-    """Where §2.4 puts the entity and §3.5 the composer: the entity, its word (16) and the line form one block centred
-    between the header and the composer's top; the composer sits above max(16, 8svh), 100 % − 2G wide up to its
-    class's limit. G, the gutter, is ui.css's by width: 16, 24 from 600 px, 28 from 1200 px."""
-    c = SPEC[spec_class(w, h)]
-    gutter = 16 if w < 600 else 24 if w < 1200 else 28
-    entity = max(96, min(c["target"](w, h), .92 * h - c["fixed"]))
-    top = h - max(16, .08 * h) - c["composer"]
-    block = entity + c["word_gap"] + 16 + c["line_gap"] + c["line"]
-    width = w - 2 * gutter if c["composer_max"] is None else min(w - 2 * gutter, c["composer_max"])
-    return dict(entity=entity, centre=c["header"] + (top - c["header"] - block) / 2 + entity / 2, top=top,
-                width=width, height=c["composer"], gutter=gutter, emblem=c["emblem"])
+    """The motion square and input share the available width and vertical axis."""
+    phone = spec_class(w, h) == "phone"
+    header, pill, emblem = (56, 52, 28) if phone else (60, 56, 32) if w < 1200 else (64, 56, 36)
+    gutter = 16 if w < 600 else 24 if w < 1200 else 28 if w < 1400 else 36
+    top = h - (clamp(16, .04*h, 32) if w < 600 else clamp(32, .07*h, 72)) - pill
+    square = min(.80*w, 312) if w < 600 else min(.62*w, 480, .58*h) if w < 1200 else min(.40*w, .60*h, 568)
+    width = min(w - 2*gutter, w if phone else 640 if w < 1200 else 720)
+    compact = h < 440
+    return dict(entity=40 if compact else min(square, top - header - 72),
+                centre=header/2 if compact else (header + top)/2, top=top,
+                width=width, height=pill, gutter=gutter, emblem=emblem)
 
 
 def test_the_spec_arithmetic_is_the_spec_s_own_worked_numbers():
-    """The function above against the numbers §2.4 and §3.1 write out."""
     phone, desktop, tablet = expected(390, 844), expected(1440, 900), expected(820, 1180)
-    assert round(phone["entity"]) == 218 and abs(phone["centre"] - 362) < .5 and abs(phone["top"] - 724.5) < .1
-    assert round(100 * phone["centre"] / 844, 1) == 42.9 and phone["width"] == 358
-    assert desktop["entity"] == 378 and desktop["centre"] - 189 == 193 and desktop["top"] == 772 and desktop["width"] == 720
-    assert round(100 * desktop["centre"] / 900, 1) == 42.4
-    assert tablet["entity"] == 320 and round(100 * tablet["centre"] / 1180, 1) == 43.2 and tablet["width"] == 640
-    assert expected(844, 390)["entity"] == 160 and expected(320, 568)["entity"] == 170.4
+    assert phone["entity"] == 312 and phone["centre"] == 408 and phone["width"] == 358
+    assert desktop["entity"] == 540 and desktop["centre"] == 422.5 and desktop["width"] == 720
+    assert tablet["entity"] == 480 and tablet["width"] == 640
+    assert expected(844, 390)["entity"] == 40 and expected(320, 568)["entity"] == 256
 
 
 # 360×640 and 390×844 (phones), 820×1180 (tablet), 1440×900 (desktop), 844×390 (a phone held sideways, §3.1's last
@@ -514,7 +504,10 @@ def test_presence_puts_the_block_and_the_composer_where_the_spec_says(console, n
     page.goto(console.url)
     landed(page)
     expect(page.locator("#presenceLine")).to_be_hidden()            # at rest; its row keeps its height (item 14)
-    entity = page.locator("#stageHero svg.pc-svg").bounding_box()
+    host = "#presence" if h < 440 else "#stageHero"
+    expect(page.locator(host + " .nsf-presence")).to_have_count(1)
+    page.wait_for_function("document.querySelector('.nsf-presence').dataset.activity === 'idle' || document.querySelector('.nsf-presence').dataset.activity === 'resting'")
+    entity = page.locator(host + " svg.pc-svg").bounding_box()
     assert abs(entity["width"] - want["entity"]) <= 2, (entity, want)
     assert abs(entity["y"] + entity["height"] / 2 - want["centre"]) <= 2, (entity, want)
     assert abs(entity["x"] + entity["width"] / 2 - w / 2) <= 2, entity
@@ -528,8 +521,7 @@ def test_presence_puts_the_block_and_the_composer_where_the_spec_says(console, n
     for control in ("#askForm .ask-field-wrap", "#askForm button.nsfv-talk", "#askBtn"):
         assert page.locator(control).bounding_box()["height"] >= 43.5, control
     page.locator("#askObjective").fill("")
-    word = page.locator("#stageHero .pc-word").bounding_box()
-    assert word["y"] + word["height"] <= composer["y"] and word["y"] >= entity["y"] + entity["height"], (word, composer)
+    assert entity["y"] + entity["height"] < composer["y"]
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), "Presence fits without scrolling"
     # the emblem's drawn mark is flush with the content edge, the gutter; its 44 px target hangs 8 / 6 / 4 px into the
     # gutter (§4 as corrected in the second fix round: "at 320 px: emblem mark 16–44 (its target 8–52)")
@@ -548,7 +540,7 @@ def test_the_composer_s_focus_ring_goes_round_the_whole_pill(console, new_page):
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Tab")
     ring = page.locator("#askForm .ask-bar").evaluate("f => [getComputedStyle(f).outlineStyle, getComputedStyle(f).outlineWidth]")
-    assert ring == ["solid", "3px"], ring
+    assert ring == ["solid", "2px"], ring
     # one pill (§3.5): the field inside draws no box of its own, at rest or focused
     inner = page.locator("#askObjective").evaluate("i => [getComputedStyle(i).borderTopStyle, getComputedStyle(i).outlineStyle, getComputedStyle(i).backgroundColor]")
     assert inner == ["none", "none", "rgba(0, 0, 0, 0)"], inner
@@ -1161,7 +1153,10 @@ def test_a_line_that_wraps_moves_nothing_above_it(console, new_page, size, name,
     page = new_page(w, h, reduced_motion="reduce")
     page.goto(console.url)
     landed(page)
-    before = [page.locator(s).bounding_box() for s in ("#stageHero svg.pc-svg", "#stageHero .pc-word")]
+    host = "#presence" if h < 440 else "#stageHero"
+    figure = page.locator(host + " svg.pc-svg")
+    expect(figure).to_be_visible()
+    before = figure.bounding_box()
     # the sentence is set by hand, then read once the line has been fitted (its size observer runs before the next
     # paint), all in one task: the page's own state puts its own sentence back at its next change. On a slow machine
     # that change can fall inside the two frames (CI read an empty line), so the sentence is set again until it is
@@ -1183,10 +1178,9 @@ def test_a_line_that_wraps_moves_nothing_above_it(console, new_page, size, name,
     else:                                                               # sideways: one line, cut with an ellipsis
         assert clamp == "1" and line["height"] < 1.5 * height, (line, height, clamp)
         assert cut == (name != "short"), (name, cut)                    # only a sentence longer than the line is cut
-    after = [page.locator(s).bounding_box() for s in ("#stageHero svg.pc-svg", "#stageHero .pc-word")]
-    for a, b in zip(before, after):                                     # centres: the word may change its own text
-        assert abs(a["y"] - b["y"]) < 0.5, (before, after)
-        assert abs(a["x"] + a["width"] / 2 - b["x"] - b["width"] / 2) < 0.5, (before, after)
+    after = figure.bounding_box()
+    assert abs(before["y"] - after["y"]) < 0.5, (before, after)
+    assert abs(before["x"] - after["x"]) < 0.5, (before, after)
     assert line["y"] + line["height"] < composer["y"], (line, composer)   # never touches it, never goes under it
     assert page.problems == [], page.problems
 

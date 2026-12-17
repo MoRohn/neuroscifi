@@ -40,9 +40,9 @@
   --sheet-max-h: 85svh;
   --sheet-radius: 24px;
   --drawer-w: 400px;
-  --focus-w: 3px;
+  --focus-w: 2px;
   --focus-gap: 2px;
-  --fs-state: .8125rem;
+  --fs-state: .875rem;
   --fs-line: clamp(1.125rem, 1rem + .5vw, 1.5rem);
   /* motion (§6.6): every change of place or context lasts 160-300 ms */
   --dur-fast: 160ms;
@@ -392,3 +392,71 @@ html.shell-modal { overflow: hidden; }
   .shell-entry[aria-current="page"] { outline: 2px solid Highlight; }
   .shell-glyph { stroke: CanvasText; }
 }
+
+/* The body occupies about 59% of its square at rest. Reserve the entire square for
+   motion. The measured dock, never a path in the renderer, defines the free stage. */
+:root.shell-root[data-view="presence"] {
+  --composer-gap-b: max(calc(var(--safe-b) + 16px), min(4dvh, 32px));
+  --body-square: min(80vw, 312px);
+  --free-stage: calc(var(--vvh, 100dvh) - var(--safe-t) - var(--header-h) - max(var(--ask-h, 0px), var(--composer-h) + var(--composer-gap-b)));
+  --entity-hero: max(44px, min(var(--body-square), var(--free-stage) - 72px));
+}
+@media (min-width: 600px) {
+  :root.shell-root[data-view="presence"] {
+    --body-square: min(62vw, 480px, 58dvh);
+    --composer-gap-b: max(calc(var(--safe-b) + 16px), clamp(32px, 7dvh, 72px));
+  }
+}
+@media (min-width: 1200px) {
+  :root.shell-root[data-view="presence"] { --body-square: min(40vw, 60dvh, 568px); }
+}
+:root.shell-root[data-view="presence"] section.home {
+  min-block-size: max(0px, var(--free-stage)); padding-block-end: 0;
+  /* Wrapping detail uses the space below the reserved body. */
+  grid-template-rows: 1fr auto 0 auto 1fr;
+}
+:root.shell-root #stageHero { margin-block-start: 0; }
+:root.shell-root #stageHero .pc-word {
+  font-variant-caps: normal; font-weight: 500; letter-spacing: normal; line-height: 1.4;
+}
+:root.shell-root[data-view="presence"] :is(#stageHero, #presence) :is([data-activity="idle"], [data-activity="resting"]) .pc-word,
+:root.shell-root[data-view="presence"]:has(.presence-line:not([hidden])) #stageHero .pc-word {
+  position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden;
+}
+:root.shell-root[data-view="research"][data-reading] {
+  --composer-gap-b: calc(16px + var(--safe-b));
+  --workspace-max: 1040px; --frame-cols: minmax(0, 1fr); --frame-gap: 0px;
+}
+:root.shell-root[data-view="research"][data-reading] main { inline-size: min(100%, 72ch); justify-self: center; }
+:root.shell-root[data-view="research"][data-reading][data-mode="workspace"] #stageAdjacent:empty { display: none; }
+@media (min-width: 960px) {
+  :root.shell-root[data-view="research"][data-reading]:not([data-keyboard="open"]) {
+    --entity-adjacent: clamp(180px, 18vw, 240px);
+    --frame-cols: var(--entity-adjacent) minmax(0, 1fr); --frame-gap: 32px;
+    --adjacent-flow: column; --adjacent-h: auto; --adjacent-top: 24px;
+  }
+}
+:root.shell-root .shell-menu {
+  scroll-padding-block-start: 64px;
+  max-block-size: min(var(--sheet-max-h), calc(var(--vvh, 100dvh) - var(--safe-t) - 12px));
+}
+@media (min-width: 1200px) and (pointer: fine) {
+  :root.shell-root .shell-menu { inline-size: clamp(360px, 40ch, 440px);
+    max-block-size: min(640px, calc(var(--vvh, 100dvh) - var(--header-h) - var(--safe-t) - 32px)); }
+}
+.shell-entry[aria-current="page"] { border-color: transparent; box-shadow: inset 3px 0 var(--ink); }
+.shell-entry-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.shell-group-title { font-variant-caps: normal; letter-spacing: normal; }
+.shell-entry:active { background: var(--surface-sunken); }
+
+:root.shell-root[data-view="presence"] #stageHero:empty { display: none; }
+:root.shell-root[data-view="presence"] .shell-frame { padding-block-end: 0; }
+
+:root.shell-root[data-view="research"][data-reading] #stageAdjacent .nsf-presence { inline-size: 100%; }
+:root.shell-root[data-view="research"][data-reading] #stageAdjacent .pc-toggle { padding: 0; min-inline-size: 0; }
+:root.shell-root .reading-task { margin: 0; color: var(--ink-muted); text-align: center; font-size: .875rem; overflow-wrap: anywhere; }
+:root.shell-root[data-keyboard="open"] .shell-header { inset-block-start: var(--vv-top, 0px); }
+:root.shell-root[data-keyboard="open"] .ask-composer { padding-block-end: 8px; }
+
+:root.shell-root[data-view="presence"] #presence .pc-toggle { padding-inline: 4px; }
+:root.shell-root[data-view="presence"] #stageHero:empty + .presence-line { -webkit-line-clamp: 1; }

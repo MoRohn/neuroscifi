@@ -901,6 +901,7 @@ export function fromContinuity(answer, options = {}) {
 function continuityModel(a, app, offer, followed) {
   const kind = own(a, 'kind');
   const say = (state, line, extra = {}) => model(state, { from: 'continuity', line, ...extra });
+  if (kind === 'deadline' && app === 'console') return say('awaiting_approval', '', { accepted: true });
   if (kind === 'discarded') {      // the page's own sentence once the server discarded it (ask-console.mjs)
     const objective = short(clean(own(a, 'objective')), 90);
     return objective ? say('completed', fill(C.discarded, { objective })) : unknown('submit', TEXT.both.unknown);

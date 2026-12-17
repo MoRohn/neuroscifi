@@ -873,7 +873,7 @@ def test_offline_the_question_that_waits_is_the_box_s_resting_line(spark, new_pa
     nav.go(page, "presence")
     offline(page, spark, True)
     head = "Compare the build speed of the Zephyr and Aurora compilers on large projects and on older lap"[:88]
-    first, second = head + "🙂 in one short table", "Second question about the Aurora compiler"
+    first, second = head + "🙂 in one short table", "When was the Aurora compiler released?"
     assert len(head) == 88
     send(page, first)
     expect(line(page)).to_contain_text(f"Waiting to send “{head}🙂…”", timeout=10_000)    # the emoji whole, then …
@@ -1242,3 +1242,20 @@ def test_a_row_of_the_entity_s_panel_over_the_dock_is_not_covered(spark, new_pag
     assert after["y"] - before["y"] == 0, ("pageMoved", before, after)
     assert after["brought"] == [], ("the row lies over the dock: nothing is brought into view", after)
     no_errors(page)
+
+def test_unavailable_conversation_does_not_disappear_on_reconnect(spark, new_page):
+    page = new_page(390, 844)
+    page.goto(spark.url)
+    pair(page)
+    nav.go(page, "presence")
+    offline(page, spark, True)
+    message = "Second question about the Aurora compiler"
+    send(page, message)
+    expect(line(page)).to_contain_text("Waiting to send", timeout=10000)
+    offline(page, spark, False)
+    nav.go(page, "research")
+    expect(page.locator("#outboxlist")).to_contain_text("No conversation model", timeout=15000)
+    page.get_by_role("button", name="Edit waiting question: " + message).click()
+    expect(page.locator("#objective")).to_have_value(message)
+    assert not tasks(spark)
+    page.problems[:] = [p for p in page.problems if "net::ERR_INTERNET_DISCONNECTED" not in p and p != WEBKIT_OFFLINE]

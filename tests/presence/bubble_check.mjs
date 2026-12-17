@@ -379,10 +379,10 @@ const tick = () => new Promise((r) => setImmediate(r));
   const r = M.compose(facts('severe'));
   eq(kept.childNodes.map((li) => li.textContent), F.cautionLines(r.cautions.filter((c) => c.neverFolded)).map((l) => l.text), 'the serious cautions in words, outside the fold');
   eq([shown(toggle), toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-controls'), toggle.getAttribute('aria-label'), shown(details)],
-    [true, 'false', details.getAttribute('id'), 'Show sources and details', false], 'one icon button, folded, controlling the fold');
+    [true, 'false', details.getAttribute('id'), 'Show sources and details · 3 sources', false], 'one icon button, folded, controlling the fold');
   ok(!nodes(details).includes(kept) && !details.contains(kept), 'never-folded words are not in the fold');
   toggle.dispatch('click');
-  eq([toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-label'), shown(details)], ['true', 'Hide sources and details', true], 'unfolded in place');
+  eq([toggle.getAttribute('aria-expanded'), toggle.getAttribute('aria-label'), shown(details)], ['true', 'Hide sources and details · 3 sources', true], 'unfolded in place');
   const trust = cls(details, 'answertrust');
   eq(trust.map((n) => n.textContent), [r.trust.words], 'the trust line in the fold');
   const full = cls(details, 'answerdisclosure').find((b) => b.getAttribute('data-disclosure') === 'full');
