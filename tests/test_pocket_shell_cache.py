@@ -59,6 +59,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-79", "11eab1703fdbd94823395082a393e6505c7cb4d199b2048ceefc98f60ff052f2"),   # Day 1 packages 7 and 8 joined: keep this phone paired? and its code; learning never asks
     ("neuroscifi-pocket-shell-80", "fc27d572dc4535fb154378cf30bc9d0cb3c0b3923ad2152d5036c9dff556514d"),   # Responsive conversation and reading
     ("neuroscifi-pocket-shell-81", "168c4ac970debcb5d00682680da48d68c6e6383d069b1c57a9696e0123a7f8cc"),   # Citation Back and motion preference
+    ("neuroscifi-pocket-shell-82", "5adc171093016a96cae3c9c1ee90518f7a41edbee5cbd4e520a60e994db57b69"),
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
