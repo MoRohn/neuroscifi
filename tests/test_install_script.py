@@ -684,8 +684,12 @@ def test_a_rerun_keeps_an_app_folder_with_changes_of_yours_and_fast_forwards_a_c
 
 
 def test_an_interrupted_install_resumes_and_finishes(machine):
-    env = machine.environ(FAKE_PIP_SLEEP=30)
-    proc = subprocess.Popen([*machine.shell, str(machine.script), "--repo", str(machine.repo), "--yes",
+    env = machine.environ(FAKE_PIP_SLEEP=60)
+    # This test models foreground Ctrl-C. A CI job can inherit SIGINT ignored or blocked,
+    # in which case a noninteractive sh cannot install its trap. Reset only the test child.
+    foreground = [sys.executable, "-c", "import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); "
+                  "signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT}); os.execvp(sys.argv[1], sys.argv[1:])"]
+    proc = subprocess.Popen([*foreground, *machine.shell, str(machine.script), "--repo", str(machine.repo), "--yes",
                              "--no-start", "--core"], env=env, cwd=machine.base, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, start_new_session=True)
     deadline = time.monotonic() + 30

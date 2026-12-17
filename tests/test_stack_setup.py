@@ -460,11 +460,11 @@ def test_the_json_report_has_the_profile_and_whether_it_is_complete(capsys, home
 
 
 def test_a_new_individual_gets_one_line_on_whether_its_disk_is_encrypted(capsys, home, monkeypatch):
-    from neuroscifi.acceptance import doctor
+    from neuroscifi import disk
     verdicts = iter([{"status": "ok", "detail": "backing device 254:0 is dm-crypt (LUKS2)"},
                      {"status": "warn", "detail": "unknown: no dm-crypt evidence for device 259:2"},
                      {"status": "warn", "detail": "memory-backed (tmpfs at /tmp): nothing is written to a disk"}])
-    monkeypatch.setattr(doctor, "_encryption", lambda path: (None, next(verdicts)))
+    monkeypatch.setattr(disk, "encryption", lambda path: (None, next(verdicts)))
     notes = []
     for name in ("a", "b", "c"):
         code, text, _ = setup(capsys, home, "--core", "--db", str(home / f"{name}.sqlite"), json_out=False)
