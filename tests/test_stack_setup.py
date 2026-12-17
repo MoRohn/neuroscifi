@@ -96,7 +96,12 @@ def computer(home, monkeypatch):
         made = Computer(home, everything_running() if containers is None else containers, **options)
         monkeypatch.setattr(setup_cli, "stack_host", made.host)
         return made
-    return make
+    # FakeDocker simulates the Linux stack, including services unavailable on a Mac.
+    from neuroscifi import machine
+    from neuroscifi.machine import select
+
+    with machine.use(select.build("linux")):
+        yield make
 
 
 @pytest.fixture
@@ -473,3 +478,55 @@ def test_a_new_individual_gets_one_line_on_whether_its_disk_is_encrypted(capsys,
     assert notes[0] == "Its folder is on an encrypted disk."
     assert notes[1].startswith("Its folder is not on a disk this computer shows as encrypted")
     assert notes[2].startswith("2.")                                    # cannot tell: nothing is said
+
+
+@pytest.mark.parametrize("flags", [(), ("--core", "--no-autonomy")])
+def test_new_setup_schedules_sleep_and_respects_later_choices(capsys, home, computer, configured, monkeypatch, flags):
+    from contextlib import closing
+    from datetime import datetime, timedelta
+
+    from neuroscifi.resources import policy
+    from neuroscifi.sleep import config, cycle, report
+
+    computer()
+    assert setup(capsys, home, *flags)[0] == 0
+    path = home / "ind.sqlite"
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **kw: {"allowed": True, "reason": None, "why": None})
+    with closing(store.open_existing(path)) as db:
+        saved = config.load(db)
+        assert saved.set_by == "setup" and saved.config == config.SleepConfig(enabled=True)
+        # Use tomorrow by the machine's clock, even across a DST transition.
+        night = (datetime.fromtimestamp(saved.set_at) + timedelta(days=1)).replace(
+            hour=23, minute=0, second=0, microsecond=0).timestamp()
+        assert cycle.advance(db, night - 900)["action"] == "no_window"
+        for tick in range(8):
+            cycle.advance(db, night + tick * 900)
+            if report.last(db):
+                break
+        last = report.last(db)
+        assert last and last["trigger"] == "schedule" and last["state"] == "completed"
+        choice = config.save(db, config.SleepConfig(enabled=False, intensity="light"), night + 7200, by="owner:cli")
+    assert setup(capsys, home, *flags)[0] == 0
+    with closing(store.open_existing(path)) as db:
+        assert config.load(db) == choice
+        assert cycle.advance(db, night + 86400) == {"action": "off"}
+
+
+@pytest.mark.parametrize("raw", [None, "{damaged"])
+def test_setup_preserves_legacy_or_damaged_sleep_setting(capsys, home, computer, configured, raw):
+    from contextlib import closing
+    import time
+
+    from neuroscifi.sleep import config
+
+    computer()
+    path = home / "ind.sqlite"
+    with closing(store.create(path, time.time())) as db:
+        if raw is not None:
+            with store.write(db):
+                db.execute("INSERT INTO meta(key,value) VALUES(?,?)", (config.META_KEY, raw))
+        before = config.load(db)
+        assert not before.config.enabled
+    assert setup(capsys, home, "--core")[0] == 0
+    with closing(store.open_existing(path)) as db:
+        assert config.load(db) == before

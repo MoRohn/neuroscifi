@@ -671,3 +671,32 @@ def test_decision_after_skipping_the_recording(new_page, site, width, height):
     page.locator("#example-pass").click()
     expect(page.locator("#example-result")).to_contain_text("Nothing was added")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_console_examples_expose_the_report_and_reset_the_choice(new_page, site, width):
+    page = opened(new_page, site, width, 840, reduced_motion="reduce")
+    into_view(page, "#work-stage")
+    page.wait_for_selector("#work-pause:not([data-pending])")
+    for action, label in (("keep", "Accept"), ("pass", "Reject")):
+        control = page.locator(f"#example-{action}")
+        expect(control).to_have_accessible_name(label)
+        assert 44 <= control.bounding_box()["height"] <= 60
+    page.locator("#example-choice summary").click()
+    expect(page.locator("#work-report")).to_be_visible()
+    page.locator("#example-keep").click()
+    page.locator("#work-pause").click()
+    expect(page.locator("#example-keep")).to_be_visible()
+    expect(page.locator("#example-again")).to_be_hidden()
+    for tab, expected in (("correction", "21 March 2027"), ("permission", "could not finish the task")):
+        page.locator(f"#jtab-{tab}").click()
+        phase = page.locator(f"#journey-{tab} .jphase.on")
+        phase.locator(".inspect > summary").click()
+        phase.locator(".console-report > summary").click()
+        expect(phase.locator(".answerframe")).to_be_visible()
+        expect(phase.locator(".answerframe")).to_contain_text(expected)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("""() => {
+      const ids = [...document.querySelectorAll('#change [id]')].map(el => el.id);
+      return new Set(ids).size === ids.length;
+    }""")

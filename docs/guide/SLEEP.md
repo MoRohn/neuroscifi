@@ -4,9 +4,9 @@
 
 Sleep gives your Neuro agent a night of its own. Inside a window you choose (by default 23:00 to 06:00 every day, by your machine's clock), it works through what it already holds: it looks back over its recent work, tidies its records, researches and re-checks only what its existing rules for research on its own already admit, within the same daily allowance, notes what to follow up, and writes a short report for the morning.
 
-- **It is off until you turn it on.** `nsf setup` does not turn it on.
+- **On by default for new installations.** `nsf setup` enables Sleep for a new individual, including with `--core`. Leave `nsf start` running and your computer awake. Turn it off with `nsf sleep config --off`. Setup preserves existing files, including older ones with no Sleep setting. For those and for bare `nsf init`, use `nsf sleep config --on`.
 - **Sleep itself makes no model call, and spends no money unless you set a money cap for the deep intensity.** A research task it starts is ordinary research on its own, done by the research worker the usual way.
-- **Nothing it finds is applied by itself.** What its research finds stays provisional, as with all research on its own, and no setting changes.
+- **Research findings stay provisional.** Sleep cannot accept knowledge for you. Separately, a skill for a place you have allowed can become active after validation.
 - **It gives way to you.** When you ask your Neuro agent something, or a voice session is open, the night's work stops at its next step and goes on at a later pass. Quiet (`nsf quiet on`) and a machine short of memory stop it too.
 
 **What one night does.** At most one cycle runs in each window, in six parts:
@@ -22,7 +22,7 @@ Sleep gives your Neuro agent a night of its own. Inside a window you choose (by 
 
 **In the console.** Open the menu → **Growth** (under Mind). The **Sleep** card comes first.
 
-- **The switch** turns sleep on. It asks you to confirm, and says the next window and the budget first.
+- **The switch** turns Sleep off or back on. Turning it on asks for confirmation and shows the next window and budget.
 - **Sleep now** starts a cycle at once. Sleep must be on, and it states the budget and asks first.
 - **Wake** ends the open cycle; its report is written at the next pass. **Pause**, **Resume** and **Cancel the cycle** are beside it when they apply. A cancelled cycle writes no report, and its research tasks are cancelled.
 - **The last report** opens with three plain lines: what it looked over, what it researched, and whether anything needs you. The whole report is behind one disclosure, which opens (*since 2026-12-13*) with the four headings `nsf sleep report` prints: what was reviewed, what changed, what needs your approval, and what is still uncertain; a heading with nothing under it is left out.
@@ -57,10 +57,10 @@ Minutes of work count only the time sleep itself is working. A cycle also ends w
 <tr>
 <td width="50%" valign="top">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-sleep-off-dark.png">
-  <img src="../assets/screenshots/console-sleep-off-light.png" alt="Owner console, Growth, the Sleep card with sleep off: Sleep is off; if you turn it on, the first window is tonight 23:00 to tomorrow 06:00; when sleep is on, your Neuro agent works through the records already held, at most 90 minutes of work and 8 research tasks a cycle, no model calls and no money; research during sleep is charged to the daily allowance for autonomous research and nothing is applied without you; the switch, off; the Sleep now button, with Not now: sleep is off; History: no cycle has run yet; and the closed section Schedule, intensity and budget">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/console-sleep-on-dark.png">
+  <img src="../assets/screenshots/console-sleep-on-light.png" alt="The Sleep switch is on. The next window is 23:00 to 06:00, and there is no report yet.">
 </picture>
-<br><b>Sleep, off.</b> As every individual starts: the card says what the first window would be, what a cycle does and its budget, and Sleep now waits until sleep is on.
+<br><b>Sleep after setup.</b> Check the next window or open Schedule, intensity and budget to change it.
 </td>
 <td width="50%" valign="top">
 <picture>

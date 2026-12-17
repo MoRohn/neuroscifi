@@ -751,7 +751,7 @@ def _handler(command):
 def register(sub):
     p = sub.add_parser(
         "sleep",
-        help="sleep: work through the records inside a nightly window, within fixed budgets (off by default)",
+        help="sleep: work through the records inside a nightly window, within fixed budgets (on for new installations)",
     )
     ssub = p.add_subparsers(dest="sleep_command", required=True, metavar="COMMAND")
 

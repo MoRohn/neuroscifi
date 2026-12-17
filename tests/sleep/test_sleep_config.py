@@ -43,7 +43,7 @@ def good_row(**changes) -> dict:
 # ---- defaults -------------------------------------------------------------------------------------------------------
 
 
-def test_sleep_ships_off_with_the_default_window_zone_intensity_and_caps():
+def test_sleep_fallback_is_off_with_the_default_window_zone_intensity_and_caps():
     cfg = config.SleepConfig()
     assert cfg.enabled is False
     assert (

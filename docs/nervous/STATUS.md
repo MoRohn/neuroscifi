@@ -20,8 +20,8 @@ registration yet), and in every development run with the stand-in every arm had 
 task. Under the scripted stand-in the skill cycle now completes (a skill induced from verified episodes, tried,
 adopted by the owner, run by reflex, its result checked independently) and saves model calls on the tasks it
 covers; it does not change checker success. With the shipped settings nothing acts until the owner allows a place,
-Sleep's nervous steps run only when Sleep is on (it ships off), and a skill becomes active only by the owner's word
-(promotion policy `owner`). With your own text model the loop is safe and honest (false verification 0 in every
+Sleep runs by default for new installations. Its nervous steps require a grant. Eligible skills can become active
+automatically after validation. With your own text model the loop is safe and honest (false verification 0 in every
 live run) but task success is low (1 of 20): see "With your own model" below.
 
 ## With your own model
@@ -99,7 +99,7 @@ three commands of lane V1, which setup now runs for you.)*
 | Routing (`routing.py`) and which grant a task acts under (R-14, `loop.route`) | yes | tests; development runs (one level per place) | second review | none (regret 0.0 over places with one level shows nothing) | yes, under a grant |
 | Skills, trials, reflexes (`skills.py`, `trials.py`, `reflex.py`) | yes | tests; planted skills; N22's development runs; [TRACES.md](TRACES.md) trace 6 | second review (before N22) | 0 of 95 planted bad skills eligible, 0 of 10 good rejected; 7 of 7 reflex tasks passed by the checker (stand-in) | induction and replay trials yes under a grant; promotion `owner` |
 | Discover and practise (`explore.py`) | yes (N19) | tests | no | none | Sleep only, and practises nothing while `night_operations` is 0 (the default) |
-| Consolidation and regulation (`consolidate.py`, `regulation.py`, Sleep sub-steps) | yes | tests | second review | none | background pass hourly under a grant, replay only; Sleep ships off |
+| Consolidation and regulation (`consolidate.py`, `regulation.py`, Sleep sub-steps) | yes | tests | second review | none | background pass hourly under a grant, replay only; Sleep is on after fresh setup |
 | Device mesh (`mesh/`) | yes | two instances on loopback; [TRACES.md](TRACES.md) trace 5 | second review (findings fixed) | none | no: the listener starts only by the owner's command |
 | Observability (`status.py`, `explain.py`, `observe.py`) | yes | tests; [TRACES.md](TRACES.md) | partly | none needed | yes |
 | Organs from outside projects (`organs/`) | yes | recordings, the practice phone | partly | none | only under a grant; optional extras |

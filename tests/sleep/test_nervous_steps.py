@@ -3,7 +3,7 @@ the way the learning programme registered its night step, in the plan only while
 local deadline, each probe its own pass record. A whole night over real rename episodes ends with the induced skill
 in use by itself, whatever the promotion setting, and the owner is never asked.
 
-Sleep stays off by default; without a grant the plan is exactly what it was."""
+Setup enables Sleep for new individuals; without a grant the plan is exactly what it was."""
 import json
 import sys
 from pathlib import Path
@@ -44,7 +44,7 @@ def nervous_steps(db, cycle_id):
         "SELECT step, state, result FROM sleep_steps WHERE cycle_id=? AND step LIKE 'nervous.%'", (cycle_id,))}
 
 
-def test_sleep_is_off_by_default_and_without_a_grant_the_plan_is_unchanged(tmp_path):
+def test_without_setup_sleep_is_off_and_without_a_grant_the_plan_is_unchanged(tmp_path):
     db = sk.create(tmp_path / "i.sqlite")
     assert sleep_config.load(db).config.enabled is False
     assert not any(n.startswith("nervous.") for n in names(cycle.plan(db)))

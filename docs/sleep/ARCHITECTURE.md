@@ -86,7 +86,7 @@ It is not:
 - **a source of change to itself.** Nothing it finds applies itself. A different way of choosing, ordering, stopping or
   allocating research is a *candidate policy*: it lives in the benchmark harness, is measured there, and could be
   switched on only by the owner. No candidate is switched on, and none has a verdict (all read `not_run`).
-- **on by default.** It ships off and setup has no step for it. With sleep off, a pass of the tick does nothing sleep
+- **enabled by a missing setting.** Setup explicitly saves an enabled row for new individuals. With sleep off, a pass of the tick does nothing sleep
   related, and the individual is the same with or without that pass
   (`tests/sleep/test_sleep_wiring.py::test_with_sleep_off_an_individual_is_the_same_with_or_without_advance`).
 - **a second scheduler.** It is driven by the passes that already run: the tick timer and `nsf start` (section 5).

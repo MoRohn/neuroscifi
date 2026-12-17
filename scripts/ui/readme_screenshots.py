@@ -9,7 +9,7 @@ local deterministic OpenAI-compatible stand-in for the model (tests/inference/fa
 paired phone and a linked tablet, the Voice view with in-process scripted speech engines (no speech services), and
 the console's "Made and kept" view (OMNIMIND) on a scratch individual whose artifact store is seeded with small synthetic
 files through the functions `nsf artifact add|relate|make` call (`--only artifacts`; artifact ids are masked too), and
-the Growth view's Sleep card on two scratch individuals, one with sleep off and one whose sleep ran last night's
+the Growth view's Sleep card on three scratch individuals, with Sleep off, on and after sleep ran last night's
 default window through the real phases with the sleep test kit's seams (`--only sleep`; the background gate and the
 scheduler answer are fixed in this process, as the card's browser tests fix them), and the release candidate's forms
 (a continuation's card, What changed?, a kept calculation, a phone marked as the owner's own; `--only continuity`) on
@@ -1427,9 +1427,9 @@ def sleep_finish(db, task_id, at, *, provisional, sources, requests, bytes):
                        (task_id, url, url, kind, at, at))
 
 
-def sleep_instance(path, night, *, slept, patch):
+def sleep_instance(path, night, *, enabled, slept, patch):
     """A scratch individual as `nsf setup` leaves it (web access and research on its own on, the owner's recorded
-    enable), with sleep at its defaults. With `slept`: sleep turned on and last night's scheduled cycle run through the
+    enable), with Sleep on unless explicitly disabled. With `slept`: last night's scheduled cycle run through the
     real phases (cycle.advance every 15 minutes from 23:00), as tests/e2e/test_console_sleep_e2e.py's full_cycle does
     with the sleep test kit: two stale knowledge items are researched (curiosity's ranking fixed to them, the worker's
     heartbeat fresh); the tasks end as SLEEP_ENDS says."""
@@ -1440,9 +1440,11 @@ def sleep_instance(path, night, *, slept, patch):
     with closing(store.create(path, on_at - 7 * 86400.0)) as db:
         state.set_config(db, {"enabled": True}, on_at)
         autonomy.enable(db, on_at)
+        config.save(db, config.SleepConfig(enabled=True), on_at, by="setup")
+        if not enabled:
+            config.save(db, config.SleepConfig(enabled=False), on_at + 1, by="owner:console")
         if not slept:
             return
-        config.save(db, config.SleepConfig(enabled=True), on_at, by="owner:console")
         for kid in SLEEP_KIDS:
             kit.knowledge(db, kid, at=on_at - 30 * 86400.0)
         ranked = kit.ranking(*SLEEP_KIDS)
@@ -1462,8 +1464,8 @@ def sleep_instance(path, night, *, slept, patch):
 
 
 def sleep_card(browser, tmp, raw):
-    """The console's Growth view, whose first card is Sleep, on two scratch individuals at 08:30 this morning: one with
-    sleep off (as every individual starts), one whose sleep ran last night's default window and closed, with its report
+    """The console's Growth view, whose first card is Sleep, on three scratch individuals at 08:30 this morning:
+    off by choice, on after setup, and one whose sleep ran last night's default window and closed, with its report
     folded (the three summary lines; every disclosure closed). The background gate is open and the scheduler answer is
     "something runs sleep's pass" (as with `nsf start` running): the capture reads neither this machine's memory and
     audio nor its timers and processes."""
@@ -1479,11 +1481,11 @@ def sleep_card(browser, tmp, raw):
         patch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
         patch.setattr(sleep_cli, "scheduler_running", lambda: True)
         patch.setattr(console_server, "SLEEP_SCHEDULER_SECONDS", 0.0)
-        for name, slept in (("off", False), ("report", True)):
+        for name, enabled, slept in (("off", False, False), ("on", True, False), ("report", True, True)):
             folder = tmp / f"sleep-{name}"
             folder.mkdir()
             path = folder / "owner.sqlite"
-            sleep_instance(path, night, slept=slept, patch=patch)
+            sleep_instance(path, night, enabled=enabled, slept=slept, patch=patch)
             server = ConsoleServer(path, 0, token=SLEEP_TOKEN, clock=lambda: morning)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
@@ -1496,7 +1498,7 @@ def sleep_card(browser, tmp, raw):
                 card = page.locator("#growth .card").first
                 expect(card.locator("h2")).to_have_text("Sleep")
                 expect(page.locator("#sleepCard p.sleepstate")).to_contain_text(
-                    "Sleep is off." if not slept else "Sleep is on.")
+                    "Sleep is off." if not enabled else "Sleep is on.")
                 if slept:
                     expect(page.locator("#sleepCard")).to_contain_text("Last report")
                 expect(page.locator("#sleepCard details[open]")).to_have_count(0)

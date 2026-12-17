@@ -974,6 +974,7 @@ EOF
     more "arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it"
     more "with --without autonomy (or later: nsf web autonomy disable). Nothing else leaves unless you turn it"
     more "on (a model elsewhere, phone notifications, an action you allow)"
+    row "Sleep" "on for new individuals (23:00 to 06:00 local time). Turn it off with nsf sleep config --off"
     row "Optional" "each service (--without NAME, or --core for none of them) and a Brave Search key"
     row "Works at once" "nsf check runs an example task on this computer, with no model, key, phone or service"
 }

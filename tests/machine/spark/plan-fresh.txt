@@ -19,6 +19,7 @@ This is what setup will do:
 
   On your machine: your individual and everything it remembers, the owner console, Pocket, and the services setup starts (the model included).
   What may leave it: only web research. Its searches go to search engines and public catalogues (such as Wikipedia, arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it with --no-autonomy (or later nsf web autonomy disable); nsf web config --disable turns web access off. Nothing else leaves unless you turn it on (a model elsewhere, phone notifications, an action you allow).
+  Sleep is on for new individuals (23:00 to 06:00 local time). Turn it off with nsf sleep config --off.
   Optional: each service (leave one out with --without NAME, or all with --core) and a Brave Search key.
   Works right away: nsf check runs an example task on your machine, with no model, key, phone or service.
 

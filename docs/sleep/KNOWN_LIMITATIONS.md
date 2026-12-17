@@ -1,6 +1,6 @@
 # Sleep: known limitations
 
-Status: 2026-12-08, wave S5. Built; ships off; the development run's results are in [RESULTS.md](RESULTS.md). This
+Status: 2026-12-08, wave S5. Sleep is now on for new installations; the development run's results are in [RESULTS.md](RESULTS.md). This
 file was written against branch `cognitive-sleep` at `1931f1b`, with the console card's fix round (commit `a8fd5fe`)
 read where it is named. It lists what is not built, built in a smaller form, not verified, or found and left.
 Nothing here is removed except by a measurement or a change that says so. Every number names its source and its
@@ -136,7 +136,7 @@ The matrix lists 49 rows `not built`, 8 of them core, each with its reason. The 
 | F-12 | A cap on owner questions per report | Sleep asks the owner nothing | - |
 | M-18 | A pinned model version | No model call anywhere in the first run | - |
 | R-11 | Network and credential isolation for experiments | No experiment runs in the product | D-S1 |
-| X-06 | On by default after setup | Ships off with no setup step | D-S2 |
+| X-06 | On by default after setup | Enabled for new individuals by setup | D-S2 |
 
 Also not built: finding retrieval deficiencies (A-05), model-weight adaptation and code changes (D-S4), anything on
 the phone (D-S6), echo recognition for sleep's research (D-S8: at the shipped default a copy or the system's own
@@ -309,7 +309,7 @@ Left by the final reviews:
 | Decision | Built now |
 |---|---|
 | D-S1 May anything apply itself? | Nothing applies itself |
-| D-S2 On after setup; may a Mac be kept awake? | Ships off; no setup step; a Mac asleep records `missed` |
+| D-S2 On after setup; may a Mac be kept awake? | Enabled by setup; a Mac asleep records `missed` |
 | D-S3 Breadth, depth, interests | The admission rule (depth at most one step from your records); no interests |
 | D-S4 Weights and code | Assessment only |
 | D-S5 Evidence from real use; a sealed look | Synthetic development runs only; the longitudinal report waits for data |

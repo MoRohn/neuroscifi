@@ -94,6 +94,7 @@ function teller({ stage, button, zones, step, restart, finish, first, ended }) {
     get playing() { return running; }, get paused() { return paused; }, get done() { return done; },
     get held() { return held(); }, get inView() { return inView; },
     skip() { stop(); done = true; finish(); label(); ended?.(); },
+    pause() { if (done || paused) return; paused = true; stop(); label(); },
     play() { if (done || reduce.matches) return; paused = false; label(); resume(); },
     restartFrom() { stop(); if (reduce.matches) return; done = false; label(); resume(); },   // reduced: it stays an end
   };
@@ -112,10 +113,11 @@ export async function startWork({ autoplay = false } = {}) {
   // is said once by the page (#work-status)
   for (const live of presence.root.querySelectorAll('[aria-live]')) live.setAttribute('aria-live', 'off');
   const steps = [...document.querySelectorAll('#work-steps li')];
-  const yours = $('work-yours'), last = readings.length - 1;
+  const last = readings.length - 1;
   let at = 0;
   function show(k) {
     at = Math.max(0, Math.min(last, k));
+    $('skip-work').textContent = at === last ? 'Review the decision' : 'Skip to the decision';
     presence.server = readings[at].state;
     presence.request();
     const current = steps.filter((li) => Number(li.dataset.reading) <= at).at(-1);
@@ -124,7 +126,6 @@ export async function startWork({ autoplay = false } = {}) {
       if (li === current) { li.setAttribute('aria-current', 'step'); li.removeAttribute('data-at'); before = false; }
       else { li.removeAttribute('aria-current'); if (before) li.dataset.at = 'done'; else li.removeAttribute('data-at'); }
     }
-    yours.classList.toggle('on', at === last);
   }
   // how long a reading stays: the recorded gap to the next one, four times faster, between 0.38 and 2.2 seconds; a
   // stage stays at least 1.5 seconds before the next one shows, so each can be read
@@ -133,26 +134,31 @@ export async function startWork({ autoplay = false } = {}) {
     const gap = Math.min(2200, Math.max(380, (readings[k + 1].now - readings[k].now) / 4));
     return steps.some((li) => Number(li.dataset.reading) === k + 1) ? Math.max(1500, gap) : gap;
   }
+  const result = $('example-result'), prompt = result.textContent;
+  const keep = $('example-keep'), pass = $('example-pass'), again = $('example-again');
+  function choice(message) {
+    result.textContent = message || prompt;
+    $('work-stage').classList.toggle('answered', Boolean(message));
+    $('choice-h').textContent = message ? 'Decision recorded in this example' : 'Keep it as knowledge?';
+    keep.hidden = pass.hidden = Boolean(message);
+    again.hidden = !message;
+  }
   const story = teller({
     stage: $('work-stage'), button: $('work-pause'), zones: [root.querySelector('.replay-figure'), root.querySelector('.rail-wrap')],
     step: () => { show(at + 1); return at >= last ? 0 : stay(at); },
-    restart: () => show(0), finish: () => show(last), first: () => (at === 0 ? Math.max(1500, stay(0)) : stay(at)),
+    restart: () => { choice(); $('work-status').textContent = ''; show(0); },
+    finish: () => show(last), first: () => (at === 0 ? Math.max(1500, stay(0)) : stay(at)),
     ended: () => { $('work-status').textContent = `The recording has ended: ${readings[last].state.primary.detail}.`; },
   });
-  $('skip-work').addEventListener('click', () => story.skip());
-  const result = $('example-result');
-  const prompt = result.textContent;
-  const keep = $('example-keep'), pass = $('example-pass'), again = $('example-again');
+  $('skip-work').addEventListener('click', () => { if (!story.done) story.skip(); (again.hidden ? keep : again).focus({ preventScroll: true }); });
   function decide(message) {
-    story.skip();
-    result.textContent = message || prompt;
-    keep.hidden = pass.hidden = Boolean(message);
-    again.hidden = !message;
+    if (!story.done) story.skip();
+    choice(message);
     (message ? again : keep).focus({ preventScroll: true });
   }
-  keep.onclick = () => decide('In this example, Neuro can now use this release version in later answers.');
-  pass.onclick = () => decide('The example report stays available. Nothing was added to saved knowledge.');
-  again.onclick = () => decide(null);
+  keep.onclick = () => decide('Accepted. Neuro can use this finding in later answers.');
+  pass.onclick = () => decide('Rejected. Nothing was added to saved knowledge.');
+  again.onclick = () => decide();
   $('example-actions').hidden = false;
   work = { presence, readings, show, story, play: () => story.play(), get at() { return at; }, get playing() { return story.playing; } };
   if (autoplay) story.play();
@@ -164,21 +170,32 @@ const CLASS_WORDS = { changes: 'Changes what is held', confirms: 'Confirms what 
   other_project: 'For another project', older_period: 'About an older period', new: 'New', irrelevant: 'Unrelated' };
 const STAY = [3600, 4200, 5600];          // before, the change arriving, after (milliseconds)
 
-// the details: the product's own answer forms for each journey's last state, and the updates as they were classed
+// The console normally displays a single report. Scope IDs when several share this page.
+function consoleReport(phase, nodes) {
+  const detail = $('change-view').querySelector(`[data-state="${phase}"] details`);
+  const report = el('details', { class: 'console-report' }, el('summary', {}, 'Full console report'), ...nodes);
+  for (const node of report.querySelectorAll('[id]')) node.id = `${phase}-${node.id}`;
+  detail.append(testAddresses(report));
+}
+
 function formsInDetails(a, b) {
   const out = [];
-  const accepted = a.states.find((s) => s.id === 'accepted');
-  const frame = drawWhatChanged(accepted.what_changed);
-  if (frame) out.push(el('div', {}, el('h4', {}, 'The correction, in the console\'s What changed? form'), testAddresses(frame)));
   const arrived = a.states.find((s) => s.id === 'arrives');
+  const frame = drawWhatChanged(arrived.what_changed);
+  if (frame) out.push(el('div', {}, el('h4', {}, 'The update before acceptance'), testAddresses(frame)));
   out.push(el('div', {}, el('h4', {}, `The ${arrived.updates.length} updates, as they were classed`),
     el('table', { class: 'change-updates' },
       el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Class'), el('th', { scope: 'col' }, 'What it said'), el('th', { scope: 'col' }, 'Where'))),
       el('tbody', {}, arrived.updates.map((u) => el('tr', {}, el('td', {}, CLASS_WORDS[u.class] ?? u.class), el('td', {}, u.statement),
         el('td', {}, `${new URL(u.url).hostname} (a test address)`)))))));
-  for (const s of b.states) {
-    const drawn = drawAnswer(s.task, 'console');
-    if (drawn) out.push(el('div', { 'data-state': s.id }, el('h4', {}, s.what), ...drawn.nodes));
+  // Put the console's own reports alongside the recorded result, without duplicate element IDs.
+  const accepted = drawWhatChanged(a.states.find((s) => s.id === 'accepted').what_changed);
+  if (accepted) consoleReport('accepted', [accepted]);
+  for (const state of b.states) {
+    const drawn = drawAnswer(state.task, 'console');
+    if (!drawn) continue;
+    const phase = state.id === 'withdrawn' ? 'withdrawn-after' : state.id;
+    consoleReport(phase, drawn.nodes);
   }
   return out;
 }
@@ -194,6 +211,8 @@ export async function startChange() {
   const tabs = [$('jtab-correction'), $('jtab-permission')];
   let j = 0, p = 2;
   function render() {
+    $('change-status').textContent = '';
+    for (const detail of $('change-view').querySelectorAll('details[open]')) detail.open = false;
     journeys.forEach((node, k) => {
       node.classList.toggle('on', k === j);
       node.inert = k !== j;
@@ -234,6 +253,10 @@ export async function startChange() {
       select((to + tabs.length) % tabs.length, true);
     });
   });
+  // Let touch users read the expanded report without the next phase replacing it.
+  $('change-view').addEventListener('toggle', (event) => {
+    if (event.target.open) story.pause();
+  }, true);
   // the written-out text and the dense lists belong to the details; with reduced motion the text stays in view
   const text = $('change-text'), more = $('change-more');
   if (!reduce.matches) { text.classList.add('in-tech'); more.before(text); }

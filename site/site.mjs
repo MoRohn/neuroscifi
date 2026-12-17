@@ -316,6 +316,8 @@ if (tablist) {
 // ---- screenshots follow the page's theme, not only the system's (the <picture> media query cannot see it) ----
 function themedShots() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const report = document.getElementById('work-report');
+  if (report) report.href = `img/console-research-${dark ? 'dark' : 'light'}.webp`;
   for (const img of document.querySelectorAll('img[data-themed]')) {
     const src = img.getAttribute('src').replace(/-(light|dark)\.webp$/, `-${dark ? 'dark' : 'light'}.webp`);
     const source = img.parentElement.querySelector('source');

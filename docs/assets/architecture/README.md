@@ -9,7 +9,7 @@ top-level README. Both files have the same geometry. Only the `<style>` block di
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/neuroscifi-architecture-dark.svg">
   <img src="docs/assets/architecture/neuroscifi-architecture-light.svg" width="100%"
-       alt="NeuroSciFi architecture, drawn over a faint NeuroSciFi brain icon. On the left, the clients where you ask: Pocket, every screen with the Presence entity and one ask box, the console, nsf and MCP, voice, and your files. In the middle, one host, your machine: the parts that receive each question, research on its own (on) and Sleep (off), one orchestrator, Web Cortex, the inference gateway and evidence guard, knowledge evolution, the individual with the resource scheduler and MCS beside it, Files in, results out, and the services that listen on loopback only. On the right, the external services, which receive only screened queries, page fetches and empty pushes">
+       alt="NeuroSciFi architecture, drawn over a faint NeuroSciFi brain icon. On the left, the clients where you ask: Pocket, every screen with the Presence entity and one ask box, the console, nsf and MCP, voice, and your files. In the middle, one host, your machine: the parts that receive each question, research on its own (on) and Sleep (on), one orchestrator, Web Cortex, the inference gateway and evidence guard, knowledge evolution, the individual with the resource scheduler and MCS beside it, Files in, results out, and the services that listen on loopback only. On the right, the external services, which receive only screened queries, page fetches and empty pushes">
 </picture>
 ```
 
@@ -34,8 +34,8 @@ use its words.
 - **Styling.** Styling uses classes only. Flow lines are `f-q` (question and research), `f-a` (guarded answer),
   `f-o` (owner review), `f-e` (traffic leaving the host), `f-l` (loopback call) and `f-n` (client link). Each flow has a
   matching arrowhead marker (`ah-q`, `ah-a`, and so on). Badges are `b-q`, `b-a`, `b-o`, `b-e` and `b-n` (step 7, files).
-  A part that is on in the standard install carries the `pill` tag "on" as a tab on the top edge of its card; a part
-  that ships off is drawn as `card-off` (muted, dashed) with the dashed `pill-off` tab "off" (Sleep). A part that is
+  A part that is on in the standard install carries the `pill` tag "on" as a tab on the top edge of its card (including Sleep); a part
+  that ships off is drawn as `card-off` (muted, dashed) with the dashed `pill-off` tab "off". A part that is
   built but whose main setting ships off keeps a solid card with the `pill-off` tab (MCS, whose observing and adapting
   are off). Brave's tab reads "keyed".
 - **Layout grid.** The viewBox is 1200 × 1264. There are four layers, from y 100 to 1132: clients at x 24–178 (cards

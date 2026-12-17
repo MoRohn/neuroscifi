@@ -49,14 +49,28 @@ The console, command line, voice interface and paired phones reach the same Neur
 - **Core.** Research checks sources and attaches evidence to claims. Without a conversational model, answers quote sources. Screened searches and page requests leave your computer. Background research is on by default with a budget of up to 20 searches a day.
 - **With local services.** The standard setup adds conversation, voice, local search infrastructure and memory by meaning. [See how conversation works](docs/guide/CONVERSATION.md).
 - **By permission.** Allow a folder, site or service and set the permitted risk. You can withdraw that access. A single approval applies to the decision shown. Pair a phone on your network through **Add a phone** in the menu. It stays paired until you unpair it. Optional push sends an empty notification.
-- **Experimental.** Sleep and foresight are off by default. See [capabilities and their status](docs/CAPABILITIES.md) for the limits of each feature.
+- **By night.** [Sleep](docs/guide/SLEEP.md) is **on by default** for new installs. It reviews the day, tidies records and follows up within a fixed budget. The morning report shows what changed and what needs your approval. Research findings stay provisional until you accept them.
+- **Experimental.** Foresight is off by default. See [capabilities and their status](docs/CAPABILITIES.md) for the limits of each feature.
+
+### Sleep
+
+Leave `nsf start` running and your computer awake. The default window is **23:00–06:00 local time**. The standard budget allows 90 minutes of work and up to eight research tasks per cycle. Follow-ups share the daily research allowance and respect your web settings.
+
+Choose a window or turn Sleep off under **Mind → Growth → Sleep**. Rerunning setup preserves your settings. On an older installation with Sleep off, run `nsf sleep config --on` to enable it.
+
+| To do this | Run |
+| --- | --- |
+| Check the next window | `nsf sleep status` |
+| Set a daily window, for example 22:00–05:00 | `nsf sleep schedule --daily 22:00-05:00` |
+| Read the morning report | `nsf sleep report` |
+| Turn Sleep off | `nsf sleep config --off` |
 
 ## Architecture
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/neuroscifi-architecture-dark.svg">
   <img src="docs/assets/architecture/neuroscifi-architecture-light.svg" width="100%"
-       alt="NeuroSciFi architecture, drawn over a faint NeuroSciFi brain icon. On the left, the clients where you ask: Pocket, every screen with the Presence entity and one ask box, the console, nsf and MCP, voice, and your files. In the middle, one host, your machine: the parts that receive each question, research on its own (on) and Sleep (off), one orchestrator, Web Cortex, the inference gateway and evidence guard, knowledge evolution, the individual with the resource scheduler and MCS beside it, Files in, results out, and the services that listen on loopback only. On the right, the external services, which receive only screened queries, page fetches and empty pushes">
+       alt="NeuroSciFi architecture, drawn over a faint NeuroSciFi brain icon. On the left, the clients where you ask: Pocket, every screen with the Presence entity and one ask box, the console, nsf and MCP, voice, and your files. In the middle, one host, your machine: the parts that receive each question, research on its own (on) and Sleep (on), one orchestrator, Web Cortex, the inference gateway and evidence guard, knowledge evolution, the individual with the resource scheduler and MCS beside it, Files in, results out, and the services that listen on loopback only. On the right, the external services, which receive only screened queries, page fetches and empty pushes">
 </picture>
 
 One orchestrator applies privacy checks and budgets. Web Cortex compares sources, and the evidence guard checks the local model's sentences. Actions run under grants. An independent read of the result is required before an action can be called checked.

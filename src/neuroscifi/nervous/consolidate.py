@@ -52,10 +52,10 @@ eligible, asked about, promoted, demoted, retired, and the stalled ones. Figures
 A background pass that found nothing to do writes no record (only its hourly counter).
 
 Where it runs:
-- Sleep (Sleep stays off by default; then none of this runs on its own): sub-steps registered in sleep/phases.py
+- Sleep (on for new installations): sub-steps registered in sleep/phases.py
   (SPEC 14.1 with F1), each in the plan only while `present` holds: `nervous.review` (pure, counts only),
   `nervous.induce` (probed: sweep, induce, routes), `nervous.trial.1-3` (probed: one proposed skill each, TRIAL_SECONDS),
-  `nervous.promote` (own, only under `validated`), `nervous.regress` (probed: retire, regress), `nervous.regulate`
+  `nervous.promote` (own, subject to the learning gate), `nervous.regress` (probed: retire, regress), `nervous.regulate`
   (own), and `nervous.explore` (probed, phase `discover`, only while night_operations is above 0: explore). A probed
   sub-step's probe is its own pass record (`sleep_probe`).
 - Sleep off: `background_pass`, called by the research worker when it idles (webcortex/scheduler.py), at most once per

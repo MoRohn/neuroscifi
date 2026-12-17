@@ -24,6 +24,7 @@ SETTING_WRITERS = {
     "neuroscifi.sleep.config.write_row": {("sleep/cli.py", "*"), ("sleep/cycle.py", "save_settings"),
                                           ("sleep/config.py", "save")},
     "neuroscifi.sleep.config.save": {("sleep/cli.py", "*"), ("sleep/cycle.py", "save_settings"),
+                                     ("setup_cli.py", "_individual"),  # creation only
                                      ("acceptance/learning/arms.py", "__init__")},
     "neuroscifi.sleep.cycle.save_settings": {("sleep/cli.py", "*"), ("console/server.py", "*"),
                                              ("acceptance/cognition/sleep_bench.py", "*")},
@@ -176,6 +177,8 @@ def test_the_json_scan_passes_json_reads():
      "cli.py"),
     ("from ..sleep import config\n\ndef f(db, cfg, now):\n    config.save(db, cfg, now, by='x')\n",
      "console/server.py"),
+    ("from .sleep import config\n\ndef configure(db, cfg, now):\n    config.save(db, cfg, now, by='setup')\n",
+     "setup_cli.py"),
     ("from . import config\n\ndef advance(db, cfg, now):\n    config.write_row(db, cfg, now, by='x')\n",
      "sleep/cycle.py"),
     ("from . import config\n\ndef f(db, cfg, now):\n    getattr(config, 'save')(db, cfg, now, by='x')\n",

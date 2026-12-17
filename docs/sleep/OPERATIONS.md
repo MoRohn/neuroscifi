@@ -1,6 +1,6 @@
 # Sleep: operations
 
-Status: 2026-12-08, wave S5. Built; ships off. Written against branch `cognitive-sleep` at `1931f1b`. How to turn
+How to turn
 sleep on and off, set its schedule and budget, tell what runs it, read what it did, and what to do when it says no.
 Everything here was read from the code (`src/neuroscifi/sleep/`, `start_cli.py`, `deploy/`); nothing here was run on
 macOS. What is not built or not verified is in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md); how it is built is in
@@ -21,7 +21,8 @@ it finds applies itself. With the defaults it is not expected to make your Neuro
 development run did not show that it does; see [RESULTS.md](RESULTS.md) and
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) section 1.
 
-Sleep ships **off**, and `nsf setup` does not ask about it.
+Sleep is **on by default** when `nsf setup` creates an individual. Rerunning setup preserves existing settings.
+For an older file with no setting or a bare `nsf init`, enable it with `nsf sleep config --on`.
 
 ## 2. On and off
 

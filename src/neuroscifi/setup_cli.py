@@ -6,7 +6,7 @@ that needs it starts it, and it stops once idle). In a terminal it asks at most 
 individual (only when nothing names it), whether to go ahead once it has shown what it will do, an optional Brave
 Search key, and (only while no place is allowed) an optional folder your Neuro agent may act in.
 
- 1 individual  create it: --db, else the setup record's, else $NSF_DB, else
+ 1 individual  create it with Sleep on: --db, else the setup record's, else $NSF_DB, else
                ${XDG_DATA_HOME:-~/.local/share}/neuroscifi/individual.sqlite
  2 web         turn on web access and Pocket research. Kept off when you turned it off
  3 pocket_tls  the private CA and a server certificate for this machine's names and every LAN address
@@ -224,8 +224,12 @@ def _individual(report, a, db_path):
         _step(report, "individual", "would do", f"create {db_path}")
         return
     db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = store.create(db_path, time.time())
+    from .sleep import config as sleep_config
+    now = time.time()
+    db = store.create(db_path, now)
     try:
+        # Seed only an individual we just created. A missing row on an older file still means off.
+        sleep_config.save(db, sleep_config.SleepConfig(enabled=True), now, by="setup")
         instance_id = store.inventory(db)["birth"]["instance_id"]
     finally:
         db.close()
@@ -1817,6 +1821,7 @@ WHAT_RUNS_WHERE = (
     "Wikipedia, arXiv and GitHub) and it reads the sites they find. Research on its own is on by default: decline it "
     "with --no-autonomy (or later nsf web autonomy disable); nsf web config --disable turns web access off. Nothing "
     "else leaves unless you turn it on (a model elsewhere, phone notifications, an action you allow).",
+    "  Sleep is on for new individuals (23:00 to 06:00 local time). Turn it off with nsf sleep config --off.",
     "  Optional: each service (leave one out with --without NAME, or all with --core) and a Brave Search key.",
     "  Works right away: nsf check runs an example task on your machine, with no model, key, phone or service.")
 

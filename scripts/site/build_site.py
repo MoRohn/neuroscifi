@@ -89,7 +89,7 @@ BRAND_FILES = {
 }
 # The README's pictures the site shows (webp: the smaller of the two encodings the screenshot script writes).
 SHOT_NAMES = ("hero", "console-talk", "console-research", "voice", "pocket-phone", "pocket-tablet", "setup-console",
-              "console-sleep-report", "console-sleep-off", "omnimind-chart", "console-continuation",
+              "console-sleep-report", "console-sleep-on", "omnimind-chart", "console-continuation",
               "console-approval-question", "omnimind-table", "omnimind-kept")
 # The downloads: (zip, the file inside it). One line of install.sh differs in each.
 DOWNLOADS = {"LINUX": ("NeuroSF-Installer-Linux.zip", "Install-NeuroSF.sh"),
@@ -261,13 +261,13 @@ def _files(files: list[str], marks: dict[str, str] | None = None, replaced: tupl
     return f'<ul class="files" aria-label="The folder">{"".join(out)}</ul>'
 
 
-PHASES = ("Before", "The change arrives", "After")
-
-
-def _phase(journey: str, n: int, state: str, what: str, board: str, on: bool) -> str:
+def _phase(journey: str, n: int, state: str, what: str, board: str, extra: str, on: bool = False) -> str:
+    label = ("Before", "Update received", "Correction accepted") if journey == "correction" else (
+        "Access granted", "Permission withdrawn", "Action stopped")
     return (f'<div class="jphase{" on" if on else ""}" data-journey="{journey}" data-phase="{n}" data-state="{state}"'
-            f'{"" if on else " inert"}><p class="phase-k"><span class="phase-n">{n + 1}</span> {PHASES[n]}</p>'
-            f'<p class="phase-what">{_e(what)}</p><div class="board">{board}</div></div>')
+            f'{"" if on else " inert"}><p class="report-context">{n + 1} of 3 · {label[n]}</p>'
+            f'{board}<details class="inspect"><summary>View details</summary>'
+            f'<p class="phase-what">{_e(what)}</p>{extra}</details></div>')
 
 
 def journeys_html(files: dict[str, bytes]) -> str:
@@ -284,7 +284,7 @@ def journeys_html(files: dict[str, bytes]) -> str:
     host = urlsplit(source["url"]).hostname
     prior, now = wc_done["prior_conclusion"]["value"], wc_done["current_recommendation"]["value"]
     held = {i["id"]: i for i in accepted["held"]}
-    ask = f'<p class="board-ask"><span class="board-k">The question</span> {_e(question)}</p>'
+    ask = f'<h3>{_e(question)}</h3>'
     facts_left = "".join(_fact(i) for i in left["held"])
     facts_in = "".join(_fact(i, "touched", "The answer used this") if i["id"] == prior["knowledge_id"] else _fact(i)
                        for i in arrives["held"])
@@ -298,43 +298,46 @@ def journeys_html(files: dict[str, bytes]) -> str:
                 f'<p class="incoming-n">{by["by_class"]["changes"]} of {by["sources"]} dated updates changes what is '
                 "held.</p></div>")
     rests = len(wc_done["affected"])
-    after_note = (f'<p class="board-note">{rests} earlier answer{" rests" if rests == 1 else "s rest"} on the replaced '
-                  f"version. The change came from {_e(host)} (a test address).</p>")
+
+    def dates(label: str) -> str:
+        return (f'<dl class="comparison"><div><dt>{"Before" if label == "Now" else "Current"}</dt>'
+                f'<dd>{_e(old.rstrip("."))}</dd></div><div><dt>{label}</dt><dd>{_e(new.rstrip("."))}</dd></div></dl>')
+
+    after_note = '<p>One earlier answer used the previous date.</p>' if rests == 1 else (
+        f'<p>{rests} earlier answers used the previous date.</p>')
     correction = [
-        _phase("correction", 0, "left", left["what"], f'{ask}<ul class="facts">{facts_left}</ul>', False),
-        _phase("correction", 1, "arrives", arrives["what"], f'{ask}{incoming}<ul class="facts">{facts_in}</ul>', False),
-        _phase("correction", 2, "accepted", accepted["what"], f'{ask}<ul class="facts">{facts_done}</ul>{after_note}', True),
+        _phase("correction", 0, "left", left["what"],
+               f'{ask}<p class="report-answer">{_e(prior["statement"])}</p>', f'<ul class="facts">{facts_left}</ul>'),
+        _phase("correction", 1, "arrives", arrives["what"],
+               f'{ask}{dates("Proposed")}<p>A new source gives a later date. The saved answer is unchanged.</p>',
+               f'{incoming}<ul class="facts">{facts_in}</ul>'),
+        _phase("correction", 2, "accepted", accepted["what"],
+               f'{ask}{dates("Now")}{after_note}',
+               f'<p>Update from {_e(host)} (a test address)</p><ul class="facts">{facts_done}</ul>', True),
     ]
     b = {s["id"]: s for s in json.loads(files["permission"])["states"]}
     done, stopped = b["permitted"], b["withdrawn"]
 
-    def asked(state: dict, again: bool = False) -> str:
-        return (f'<p class="board-ask"><span class="board-k">Asked in the console{" again" if again else ""}</span> '
-                f'{_e(state["task"]["objective"])}</p>')
-
-    def grant(state: dict, withdrawn: bool) -> str:
+    def request(state: dict, withdrawn: bool) -> str:
         place = f"<code>{_e(state['place'])}</code>"
-        if withdrawn:
-            return (f'<p class="grant" data-mark="changed"><span class="board-k">Allowed place</span> <del>{place}</del>'
-                    '<span class="fact-tag">Withdrawn</span></p>')
-        return f'<p class="grant"><span class="board-k">Allowed place</span> {place}</p>'
+        access = f"<del>{place}</del> · Withdrawn" if withdrawn else f"{place} · Allowed"
+        return (f'<h3>{_e(state["task"]["objective"])}</h3>'
+                f'<p class="grant">Folder access · {access}</p>')
 
-    def said(state: dict) -> str:
-        return state["task"]["result"]["answer"][0]["text"]
     gone = [f for f in done["files_before"] if f not in done["files_after"]]
     added = [f for f in done["files_after"] if f not in done["files_before"]]
     replaced = (gone[0], added[0]) if len(gone) == 1 and len(added) == 1 else None
     kept = {f: "remained" for f in stopped["files_after"] if f in stopped["files_before"]}
     permission = [
         _phase("permission", 0, "permitted", done["what"],
-               asked(done) + grant(done, False) + _files(done["files_before"], replaced=replaced)
-               + f'<p class="outcome" data-outcome="done">{_e(said(done))}</p>', False),
+               request(done, False) + '<p><strong>Checked.</strong> Neuro renamed the file and verified the result.</p>',
+               _files(done["files_before"], replaced=replaced)),
         _phase("permission", 1, "withdrawn", stopped["what"],
-               asked(stopped, True) + grant(stopped, True) + _files(stopped["files_before"]), False),
-        _phase("permission", 2, "withdrawn-after", said(stopped),
-               asked(stopped, True) + grant(stopped, True) + _files(stopped["files_after"], kept)
-               + f'<p class="board-note">The folder still holds {_e(", ".join(stopped["files_after"]))}: nothing was '
-               "changed.</p>", False),
+               request(stopped, True) + '<p>You repeat the request and revoke access before the file moves.</p>',
+               _files(stopped["files_before"])),
+        _phase("permission", 2, "withdrawn-after", stopped["task"]["result"]["answer"][0]["text"],
+               request(stopped, True) + '<p><strong>Not done.</strong> The file kept its name. No files changed.</p>',
+               _files(stopped["files_after"], kept)),
     ]
     return ('<div class="journey on" id="journey-correction" role="tabpanel" aria-labelledby="jtab-correction" '
             f'data-journey="correction">{"".join(correction)}</div>'

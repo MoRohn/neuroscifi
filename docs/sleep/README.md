@@ -1,13 +1,13 @@
 # Sleep
 
-Status: 2026-12-08, wave S5. **Built; ships off; see [RESULTS.md](RESULTS.md).** No held-out look was made. With its
+**On by default for new installations.** See the [evaluation results](RESULTS.md). No held-out look was made. With its
 defaults sleep is not expected to make your Neuro agent better at anything, and nothing here shows that it does: in
 the registered evaluation vehicle its research phase queued no task in 60 development instances, H1 reads
 `inconclusive` because sleep's own records put its file growth at the registered margin, and the candidate-gain
 hypothesis is not tested on held-out ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) section 1). Whether sleep should
 get a share of the daily allowance, or another place in the day, is the owner's pending decision D-S10. WebKit, macOS
-and the 7, 14 and 30-day observations are not run (same file, section 7). The owner turns sleep on with
-`nsf sleep config --on` or the console switch ([OPERATIONS.md](OPERATIONS.md)).
+and the 7, 14 and 30-day observations are not run (same file, section 7). Turn Sleep off with
+`nsf sleep config --off` or the console switch ([OPERATIONS.md](OPERATIONS.md)).
 
 Sleep is the owner's programme (directive of 2026-12-07) for a scheduled, resumable cycle that uses the night window
 for reflection, consolidation, research and checks, inside the existing individual and its rules. With its defaults

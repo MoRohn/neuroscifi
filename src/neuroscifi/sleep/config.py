@@ -1,6 +1,6 @@
 """Sleep settings: the one `meta` row "sleep" (JSON), and the fixed budget table.
 
-Sleep ships off. A missing row reads as the defaults (off). A row that cannot be read as a JSON object, carries an
+Setup saves an enabled row for a new individual. A missing row reads as off. A row that cannot be read as a JSON object, carries an
 unknown format version, lacks a field, holds a field this version does not know, or holds a value out of range
 reads as the defaults too (off): it is never used in part, and Loaded.problem names why with a fixed word (ERRORS)
 so that status can say so. Reading a row never raises.
@@ -14,7 +14,7 @@ The row, written in canonical JSON (sorted keys, no spaces):
 row, and when) are written by save() and write_row() and are absent from a dumped default. A repeated key anywhere
 in the row is damage ("unreadable"): the canonical text never holds one.
 
-load() only reads. save() and write_row() are the only writers of the row: they are called only from sleep/cli.py
+load() only reads. save() and write_row() are the only writers of the row: they are called from setup, sleep/cli.py
 and the console's config route, and nothing else in sleep/ writes a setting.
 
 BUDGETS is the fixed budget table of a cycle, one row per intensity. It is a read-only constant outside every
@@ -307,8 +307,8 @@ def load(db) -> Loaded:
 def write_row(db, cfg: SleepConfig, now: float, *, by: str) -> None:
     """Write `cfg` as the row, with who saved it (`by`, e.g. "owner:cli", "owner:console") and when (`now`), and bump
     the state version, INSIDE the caller's write transaction (store.write): so a caller can change the setting and
-    do what goes with it (request an open cycle's cancel when sleep is turned off) in one transaction. Called only
-    from sleep/cli.py and the console's config route. RuntimeError when no transaction is open;
+    do what goes with it (request an open cycle's cancel when sleep is turned off) in one transaction. Called
+    from setup, sleep/cli.py and the console's config route. RuntimeError when no transaction is open;
     ValidationError("bad_config") when `cfg` is not a SleepConfig, ("bad_record") for a bad `by` or `now`, raised
     before anything is written."""
     if not db.in_transaction:
@@ -327,7 +327,7 @@ def write_row(db, cfg: SleepConfig, now: float, *, by: str) -> None:
 
 def save(db, cfg: SleepConfig, now: float, *, by: str) -> Loaded:
     """write_row in a short transaction of its own (the caller holds none); returns what the row now reads as. Called
-    only from sleep/cli.py and the console's config route. On ValidationError nothing is written."""
+    from setup, sleep/cli.py and the console's config route. On ValidationError nothing is written."""
     with store.write(db):
         write_row(db, cfg, now, by=by)
     return load(db)
