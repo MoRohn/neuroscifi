@@ -326,7 +326,7 @@ def _pair(cfg: SemanticConfig, question: str, statements: list[str], instruction
     return question, statements
 
 
-def rank(db, topic: str, rows: list[dict], lexical: list[float], *, limit: int, gateways=None):
+def rank(db, topic: str, rows: list[dict], lexical: list[float], *, limit: int, gateways=None, ephemeral=False):
     """The rows of knowledge.query ranked by meaning -> ([(score, row)], info), or (None, info) when the lexical
     ranking must be used: off, no embedding endpoint, or a failed call (info["reason"] says which).
 
@@ -348,7 +348,7 @@ def rank(db, topic: str, rows: list[dict], lexical: list[float], *, limit: int, 
     if not rows:
         return [], {"mode": "semantic", "ranked_by": "embedding", "candidates": 0}
     statements = [r["statement"] for r in rows]
-    vectors = _vectors(db, embedder)
+    vectors = _Vectors() if ephemeral else _vectors(db, embedder)
     signature = (topic, limit, json.dumps(cfg.to_json(), sort_keys=True), reranker.cfg.model if reranker else None,
                  hashlib.sha256("\0".join(statements).encode()).hexdigest(), tuple(r["id"] for r in rows))
     hit = vectors.cached(signature)

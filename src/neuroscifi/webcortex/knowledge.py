@@ -285,7 +285,21 @@ def clear_index() -> None:
 ALL_PROJECTS = object()      # query()'s default: no project filter (the owner's views list everything)
 
 
-def query(db, topic, now, *, limit=10, cached=True, project=ALL_PROJECTS) -> dict:
+def dialogue_rows(db, project, now, *, kid=None):
+    """Current, accepted, uncontested and in scope before scoring and at each use."""
+    where = ("status='accepted' AND superseded_by IS NULL AND (valid_until IS NULL OR valid_until>?) "
+             "AND (valid_from IS NULL OR valid_from<=?) AND NOT EXISTS (SELECT 1 FROM web_projects p "
+             "WHERE p.kind='knowledge' AND p.ref=CAST(web_knowledge.id AS TEXT) AND p.project IS NOT ?)")
+    params = (now, now, project)
+    if kid is not None:
+        where += " AND id=?"
+        params += (kid,)
+    cfg = state.get_config(db)
+    return [r for r in rows(db, where, params) if not r["contradicting"]
+            and not staleness(r, now, cfg, db)[0]]
+
+
+def query(db, topic, now, *, limit=10, cached=True, project=ALL_PROJECTS, dialogue=False) -> dict:
     """What is known about `topic`: live items (provisional, accepted, stale) ranked by BM25 over statement and key.
     With semantic retrieval on and reachable (semantic.py) they are ranked by meaning instead, and a statement the
     reranker scores under the floor is not returned; `retrieval` says which ranking produced the items and, when
@@ -301,19 +315,35 @@ def query(db, topic, now, *, limit=10, cached=True, project=ALL_PROJECTS) -> dic
         raise ValidationError("limit must be a positive integer")
     cfg = state.get_config(db)
     terms = text.content_tokens(topic)
-    index = _index(db, cached=cached)
+    if dialogue:
+        eligible = dialogue_rows(db, project, now)
+        live = [(r["id"], r["statement"], r["key"]) for r in eligible]
+        index = _Index(live, lambda row: _doc_tokens(row[1], row[2]))
+    else:
+        index = _index(db, cached=cached)
     items, retrieval = [], {"mode": "lexical"}
     if index.n:
         scores = index.scores(terms) if terms else [0.0] * index.n
         ranked, candidates = None, index.rows
-        if project is not ALL_PROJECTS:
+        if not dialogue and project is not ALL_PROJECTS:
             other = {int(r[0]) for r in db.execute("SELECT ref FROM web_projects WHERE kind='knowledge' AND "
                                                    "project IS NOT ?", (project,))}
             if other:
                 kept = [n for n, row in enumerate(index.live) if row[0] not in other]
                 candidates, scores = [index.rows[n] for n in kept], [scores[n] for n in kept]
-        if semantic.get_config(db).enabled:     # rank() answers (None, lexical) at once when it is off: not asked
-            found, retrieval = semantic.rank(db, topic, candidates, scores, limit=min(100, limit))
+        # A private evaluation must never re-embed an unbounded corpus on the reply path.
+        if semantic.get_config(db).enabled and (not dialogue or len(candidates) <= 64):
+            if dialogue:
+                try:
+                    gateways = semantic._gateways(db)
+                    if any(g and g.locality()[0] != "loopback" for g in gateways):
+                        gateways = (None, None)
+                except Exception:  # optional model configuration failed, retain lexical scoring
+                    gateways = (None, None)
+                found, retrieval = semantic.rank(db, topic, candidates, scores, limit=min(100, limit),
+                                                 gateways=gateways, ephemeral=True)
+            else:
+                found, retrieval = semantic.rank(db, topic, candidates, scores, limit=min(100, limit))
             if found is not None:
                 ranked = [(score, item["id"]) for score, item in found]
         if ranked is None:          # off, not configured or unreachable: the lexical ranking, as before
@@ -322,6 +352,13 @@ def query(db, topic, now, *, limit=10, cached=True, project=ALL_PROJECTS) -> dic
         # Only what is returned is decoded, and it is read now: an item that stopped being live since the index
         # was read (forgotten, superseded, archived by another connection) is left out.
         ids = [kid for _, kid in ranked]
+        if dialogue:
+            versions_at_rank = {r["id"]: (r["version"], r["statement"]) for r in eligible}
+            for score, kid in ranked:
+                for r in dialogue_rows(db, project, now, kid=kid):
+                    if versions_at_rank.get(kid) == (r["version"], r["statement"]):
+                        items.append(r | {"score": score, "stale": False, "contested": False})
+            return {"items": items, "retrieval": retrieval}
         full = {}
         for start in range(0, len(ids), 500):
             part = ids[start:start + 500]

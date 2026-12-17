@@ -9,6 +9,8 @@ import sqlite3
 import time
 
 from .. import trouble
+from ..inference import context
+from . import long_context as memory
 from ..instance import store as instance_store
 from ..instance.errors import Conflict
 from . import clock, compose, config, cues, danger_help, facts, grace, judge, lately, learn, medicine, route, store, style
@@ -88,8 +90,7 @@ def _known(db, text, now, project=None) -> list:
         items = knowledge.query(db, text[:500], now, project=project)["items"]
     except Exception:  # noqa: BLE001 - memory is a help to a conversation, never a reason it fails
         return []
-    return [(k["id"], str(k["statement"])) for k in items if k.get("status") == "accepted" and not k.get("stale")
-            and not k.get("contested") and len(route.tokens(text) & route.tokens(k["statement"])) >= 2][:2]
+    return memory.lexical(text, items)
 
 
 def _speak(gateway, messages, tokens, temperature, timeout=REPLY_SECONDS, first_within=None, on_delta=None):
@@ -130,7 +131,7 @@ def _add(db, *, person, thread, surface, said, reply, situation, detail, now, lo
 
 
 def answer(db, text, now, *, person=store.OWNER, surface="console", voice_session=None, request=None, spoken=False,
-           gateway=None, options=None, routed=None, on_said=None) -> dict | None:
+           gateway=None, options=None, routed=None, on_said=None, authorized=None) -> dict | None:
     """_answer, with the message kept as soon as it is received (Day 1 package 7, DAY1-R05): a stop in mid-reply leaves
     it, and the next start names it. A message that is not answered here (research takes it, no model, an error) is
     not kept. Someone in danger still gets the help text first: it is the kept message's reply."""
@@ -145,7 +146,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
     token = _KEPT.set(kept)
     try:
         out = _answer(db, text, now, person=person, surface=surface, voice_session=voice_session, request=request,
-                      spoken=spoken, gateway=gateway, options=options, routed=routed, on_said=on_said)
+                      spoken=spoken, gateway=gateway, options=options, routed=routed, on_said=on_said, authorized=authorized)
     except Exception:
         if kept is not None:
             store.drop_pending(db, kept)
@@ -158,7 +159,7 @@ def answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessio
 
 
 def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_session=None, request=None, spoken=False,
-            gateway=None, options=None, routed=None, on_said=None) -> dict | None:
+            gateway=None, options=None, routed=None, on_said=None, authorized=None) -> dict | None:
     """Neuro's reply to `text`, or None when this is not conversation's to answer: the setting is off, no answer model is
     set up or it could not answer, or the message asks about the world (evidence-bound research then takes it, as before).
 
@@ -222,6 +223,13 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     text, started = text.strip(), time.monotonic()
     thread = store.thread_for(db, person, now)
     recent = store.turns(db, person, thread=thread, limit=8) if on["history"] else []
+    extended = on["history"] and context.enabled(gateway)
+    project = lately.active_project(db, person, surface) if on["history"] else None
+    if extended:
+        model_at_start, providers = gateway.cfg.model, context.providers(db)
+        tag, since = memory.scope(project), now - cfg["keep_days"] * 86400
+        omit = memory.excluded(db, person)
+        recent = [t for t in recent if memory.visible(t, tag, since, now, omit)]
     previous = recent[-1] if recent else None
     limit = SPOKEN_REPLY if spoken else REPLY_SECONDS
     watch = _watch(gateway, text, previous, limit)      # the model's danger reading, beside all that follows
@@ -238,6 +246,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     if asked is not None:
         previous = None            # the last thing said was a research question: a bare "why?" is about that
     earlier = store.turns(db, person, limit=400) if on["history"] else []
+    if extended:
+        earlier = [t for t in earlier if memory.visible(t, tag, since, now, omit)]
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
     if found.to == "research" and hit is not None:      # what was read as a joke is still never researched
         found = route.Route("talk", found.situation, found.length, found.by, found.claims, "words read as a joke are not looked up")
@@ -265,25 +275,38 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     # about them and is not reused in another conversation (MIND-03, MIND-06, CONN-03). A bare "are you sure?" recalls nothing.
     others = [{**t, "reply": ""} for t in earlier if t["id"] not in ids and "risk" not in t["detail"].get("cues", ())
               and "question" not in t["detail"].get("cues", ()) and (t["situation"] != "heavy" or situation == "heavy")]
-    recalled = [t for _, t in route.similar(text, others, least=RECALL_LEAST, limit=3)] if len(route.tokens(text)) >= 2 else []
-    project = lately.active_project(db, person, surface) if on["history"] else None
     looked_up = _research(db, person, recent[0]["at"] - 3600 if recent else now - 3600, project) if on["history"] else []
-    held = _known(db, text, now, project) if person == store.OWNER and on["history"] else []
-    remembered = compose.background(recalled=recalled, now=now, known=[k for _, k in held], research=looked_up)
+    if extended:
+        original = recent
+        recalled, method = memory.history(db, person, text, tag, since, now, omit | ids, earlier, RECALL_LEAST)
+        selected, reason = [], "personal"
+        if person == store.OWNER:
+            from ..webcortex import knowledge
+            try:
+                result = knowledge.query(db, text[:500], now, project=project, dialogue=True)
+                selected, reason = memory.select(db, text, now, project, gateway, result, spoken=spoken)
+            except (sqlite3.Error, InferenceError, ValueError):
+                reason = "unavailable"
+        held = [(i["id"], i["statement"]) for i in selected]
+    else:
+        recalled = [t for _, t in route.similar(text, others, least=RECALL_LEAST, limit=3)] if len(route.tokens(text)) >= 2 else []
+        held = _known(db, text, now, project) if person == store.OWNER and on["history"] else []
     told, asking = facts.known(db, person) if on["history"] else [], facts.asked(text)
     of_them, said_before = [facts.block(told, now, asking=asking)], False
     if on["history"]:
-        days, said_before = lately.context(db, person, now, thread=thread, surface=surface,
-                                           skip=[r["question"] for r in looked_up])
+        day_options = {}
+        if extended:
+            skipped = omit | {r["id"] for r in recalled}
+            day_options["include"] = lambda t: memory.eligible(t, tag, since, now, skipped) and len(t["said"]) <= lately.SAID_CHARS
+        def day_lines():
+            return lately.context(db, person, now, thread=thread, surface=surface,
+                                  skip=[r["question"] for r in looked_up], **day_options)
+        days, said_before = day_lines()
         of_them.append(days)
-    known = facts.Grounds(facts=tuple(told), words="\n".join([text, *(t["said"] for t in recent)]),
-                          earlier="\n".join(t["said"] for t in recalled),
-                          answer=facts.answer(told, asking, now), about=asking[0] if asking else "", message=text)
     answers_to = bool(reading.cues & {"pushback", "correction"})
     waiting = asked is not None and all(r["question"] != asked for r in looked_up)
     alone = answers_to and previous is None and (waiting or not looked_up)
-    if alone:
-        remembered = "\n\n".join(p for p in (compose.opening(asked if waiting else None), remembered) if p)
+    opening_text = compose.opening(asked if waiting else None) if alone else ""
     verdict = None
     nothing_to_weigh = alone and (len(text.split()) <= 4 or judge.bare(text))     # "no, it's 12", about nothing said here
     if on["judge"] and not nothing_to_weigh and (found.claims or "pushback" in reading.cues):
@@ -293,8 +316,37 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     system = compose.system(name=NAME, reading=plain, situation=situation if on["cues"] else "casual", levels=levels,
                             notes=kept, length=length, spoken=spoken,
                             verdict=verdict, can=_abilities(db, person, surface, now))
-    given = "\n\n".join(p for p in (*of_them, remembered) if p)        # who they are and their last days, then the recalled
-    messages = compose.messages(system_text=system, thread=recent, said=text, remembered=given, examples=not alone)
+    if extended:
+        room = gateway.cfg.max_context_tokens - min(TOKENS[length], gateway.cfg.max_output_tokens)
+        messages, given, remembered, recent, recalled, held, counts = compose.fit(
+            system_text=system, said=text, thread=recent, personal=of_them, recalled=recalled, held=held,
+            research=looked_up, opening_text=opening_text,
+            now=now, limit=room)
+        if "days" in counts["dropped"]:
+            said_before = False
+
+        def valid():
+            check = now + (time.monotonic() - started)
+            cut = check - cfg["keep_days"] * 86400
+            fresh = store.turns(db, person, thread=thread, limit=8, since=cut)
+            return (context.enabled(gateway) and gateway.cfg.model == model_at_start and (authorized is None or authorized())
+                    and context.providers(db) == providers
+                    and config.get(db, person) == cfg and lately.active_project(db, person, surface) == project
+                    and memory.live(db, person, tag, cut, check, recalled)
+                    and all(memory.current(db, i, project, check) for i in selected if (i["id"], i["statement"]) in held)
+                    and facts.known(db, person) == told
+                    and all(t in fresh for t in original)
+                    and ("days" in counts["dropped"] or day_lines()[0] == days)
+                    and (not looked_up or _research(db, person, original[0]["at"] - 3600 if original else now - 3600,
+                                                    project) == looked_up))
+    else:
+        data = compose.background(recalled=recalled, now=now, known=[k for _, k in held], research=looked_up)
+        remembered = "\n\n".join(p for p in (opening_text, data) if p)
+        given = "\n\n".join(p for p in (*of_them, remembered) if p)
+        messages = compose.messages(system_text=system, thread=recent, said=text, remembered=given, examples=not alone)
+    known = facts.Grounds(facts=tuple(told), words="\n".join([text, *(t["said"] for t in recent)]),
+                          earlier="\n".join(t["said"] for t in recalled),
+                          answer=facts.answer(told, asking, now), about=asking[0] if asking else "", message=text)
     steady = situation in ("technical", "task") or bool(reading.cues & {"pushback", "risk", "correction"})
     structure_ok = not spoken and (situation in ("technical", "task") or found.length == "full" or "make" in reading.cues) \
         and not (levels.get("formatting") and levels["formatting"].level < 0) or \
@@ -310,7 +362,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
                                      risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
         out, refused = grace.vet(out, grounds)
         return out, problems + refused
-    shown = {"text": "", "open": on_said is not None and "risk" not in reading.cues}
+    shown = {"text": "", "open": not extended and on_said is not None and "risk" not in reading.cues}
 
     def release(so_far):
         """The reply so far up to its last whole sentence, given to on_said once all of it passes every check."""
@@ -336,6 +388,10 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         on_said(out)
     try:
         # The first word within 15 s of the message, else the person is told the model is not answering (OPS-03)
+        if extended and counts["estimate"] > room:
+            raise InferenceError("context_overflow", "The required conversation exceeds the context window.")
+        if extended and not valid():
+            raise InferenceError("context_changed", "The conversation changed.")
         streamed = []
         said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE,
                       SPOKEN_REPLY if spoken else REPLY_SECONDS,
@@ -352,6 +408,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
             elif problems and time.monotonic() - started < PATIENCE[bool(spoken)]:
                 # Draw again rather than ask for a rewrite: told to "say it better", a small model embroiders what the
                 # person told it. The first draft stays in the running, so this never makes a reply worse.
+                if extended and not valid():
+                    raise InferenceError("context_changed", "The conversation changed.")
                 tried = [(len(problems), 0, said, problems, offer)]
                 for i, raw in enumerate(_again(gateway, messages, TOKENS[length], REDRAWS, SPOKEN_REPLY if spoken else REPLY_SECONDS), 1):
                     other, asked = grace.look_up(raw)
@@ -366,6 +424,9 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         seen = _seen(watch)
         if seen or "risk" in reading.cues:
             return _danger(db, person, text, surface, voice_session, request, now, kind=seen or "self")
+        if extended and error.code in ("context_overflow", "context_changed"):
+            raise Unanswered("The required context is too long. Please shorten the message." if error.code == "context_overflow"
+                             else "Memory changed while answering. Please try again.") from None
         if known.answer or asking:     # a question about what they told: their words (or that they told nothing), never research
             return _by_code(db, person, text, known.answer or facts.NOT_TOLD, situation, ["question"], surface,
                             voice_session, request, now)
@@ -393,7 +454,12 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
               "drafts": drafts, "shown_early": bool(shown["text"]), "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2),
               **({"left_out": left_out} if left_out else {})}
+    if extended:
+        detail["context"] = counts | {"history": method, "selection": reason, "knowledge": len(held)}
+        detail["project_scope"] = tag
     with instance_store.write(db):
+        if extended and not valid():
+            raise Unanswered("Memory changed while answering. Please try again.")
         turn_id = _add(db, person=person, thread=thread, surface=surface, said=text, reply=said, situation=situation,
                        detail=detail, look_up=offer, voice_session=voice_session, request=request, now=now)
         facts.remember(db, person, turn_id, text, now)           # what they told about themselves, in their words

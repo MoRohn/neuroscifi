@@ -74,7 +74,7 @@ def _tasks(db, person, now, project, skip) -> list:
     return out
 
 
-def context(db, person, now, *, thread, surface, skip=()) -> tuple:
+def context(db, person, now, *, thread, surface, skip=(), include=None) -> tuple:
     """(the lines talk is given about the time and the last DAYS days, whether they hold anything the person said).
     `thread`: the open conversation (its exchanges are given whole elsewhere); `skip`: research questions already given
     in full."""
@@ -85,6 +85,7 @@ def context(db, person, now, *, thread, surface, skip=()) -> tuple:
     if row is not None:
         lines.append(f"They last talked with you before this conversation {_since(now - row[0])}.")
     earlier = [t for t in store.turns(db, person, since=now - DAYS * 86400, limit=60) if t["thread"] != thread
+               and (include is None or include(t))
                and t["situation"] != "heavy" and "risk" not in t["detail"].get("cues", ())][-MAX_SAID:]
     said = [f"- {_day(t['at'], now)} they said: {json.dumps(' '.join(t['said'].split())[:SAID_CHARS], ensure_ascii=False)}"
             for t in earlier]

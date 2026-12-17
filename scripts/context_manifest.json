@@ -1,0 +1,19 @@
+{
+  "language": "en",
+  "size_per_class": 100,
+  "sha256": {
+    "pilot": "b06ab5c7e854eb9d9e0c2299808f35527a11c88d12c8a8e2c2ee36080fe88480",
+    "holdout": "410db2826b881037d78fd60c1598509fa22d198751e0cc8b704b526378124faa"
+  },
+  "unit": "paired subject",
+  "metrics": [
+    "retrieved",
+    "admitted",
+    "false_inclusion",
+    "intact_span",
+    "supported_answer",
+    "unsupported_answer",
+    "abstention"
+  ],
+  "bootstrap": 2000
+}

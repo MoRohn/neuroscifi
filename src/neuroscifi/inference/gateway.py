@@ -593,7 +593,11 @@ class Gateway:
         where = self.guard()
         self.screen(messages, authorization)
         max_tokens = min(int(max_tokens or self.cfg.max_output_tokens), self.cfg.max_output_tokens)
+        from . import context
         need = estimate_messages(messages) + max_tokens
+        if context.enabled(self):
+            need = max(need, context.estimate(messages, tools=tools, tool_choice=tool_choice,
+                                              response_format=response_format) + max_tokens)
         if need > self.cfg.max_context_tokens:
             raise InferenceError("context_overflow", f"prompt estimate {need - max_tokens} + output {max_tokens} "
                                  f"tokens exceeds max_context_tokens {self.cfg.max_context_tokens}")

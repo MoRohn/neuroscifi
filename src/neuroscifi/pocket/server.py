@@ -886,14 +886,14 @@ def talk_person(digest, follows):
     return dstore.OWNER if follows else digest
 
 
-def talked_reply(db, digest, follows, objective, tag):
+def talked_reply(db, digest, follows, objective, tag, *, authorized=None):
     """Conversation's answer to a question sent without a kind (dialogue/turn.py answer), or None: research as before.
     `tag` (request_tag) makes a retry of the same outbox key the same reply, without a second model call."""
     from ..dialogue import door, turn
     if door.kept(db, objective, None, time.time(), person=talk_person(digest, follows)):
         return None            # a resume, a project or its own history: the answers Pocket already had for them
     return turn.answer(db, objective, time.time(), person=talk_person(digest, follows),
-                       surface="pocket", request=tag)
+                       surface="pocket", request=tag, authorized=authorized)
 
 
 def forget_family(instance_db, family, *, keep_research=False) -> bool:
@@ -959,7 +959,9 @@ def research(server, token, route, data, raw=b"", headers=None):
 
                     def reply():
                         ran.append(1)
-                        return talked_reply(db, digest, follows, objective, tag)
+                        def authorized():
+                            return server.store.family(token) == family and server.store.is_own(family) == follows
+                        return talked_reply(db, digest, follows, objective, tag, authorized=authorized)
                     # a retry of a key conversation answered is that reply again: no model call, nothing counted
                     answered = tag is not None and dstore.by_request(db, talk_person(digest, follows), tag)
                     from ..dialogue import turn
@@ -970,6 +972,8 @@ def research(server, token, route, data, raw=b"", headers=None):
                     if talked is None:       # past the hourly limit someone in danger is still answered
                         talked = (turn.danger_reply if ran else turn.past_limit)(db, objective, time.time(), person=talk_person(digest, follows),
                                                    surface="pocket", request=tag)
+                    if talked is not None and (server.store.family(token) != family or server.store.is_own(family) != follows):
+                        return 403, {}
                     if talked is not None and talked["kind"] == "talk":
                         return 200, talked | ({"read_only": True} if follows else {})
                     if talked is not None:     # "yes" to an offered look-up: its question to check in the box (SEC-02)

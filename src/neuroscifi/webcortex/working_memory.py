@@ -82,7 +82,7 @@ def _knowledge(db, task, card):
 
 
 def assemble(db, task_id, now, *, limit) -> dict:
-    """The working memory of the turn on `task_id`, within `limit` tokens (module docstring)."""
+    """The working memory of the turn on `task_id`, within `limit` tokens. None delegates budgeting to the rendered prompt."""
     task = state.task(db, task_id)
     card = resume.card(db, task_id, now)
     constraints, contradictions = _knowledge(db, task, card)
@@ -97,10 +97,10 @@ def assemble(db, task_id, now, *, limit) -> dict:
     tokens = _cost(goal) + sum(_cost(i) for items in sections.values() for i in items)
     dropped = []
     for name in DROP_ORDER:
-        while tokens > limit and sections[name]:
+        while limit is not None and tokens > limit and sections[name]:
             item = sections[name].pop()
             tokens -= _cost(item)
             dropped.append({"section": name, "ref": _ref(item)})
     return {"task_id": task["id"], "project": task.get("project"), "limit": limit, "tokens": tokens, "goal": goal,
-            "sections": sections, "dropped": dropped, "over_limit": tokens > limit, "order": DROP_ORDER,
+            "sections": sections, "dropped": dropped, "over_limit": limit is not None and tokens > limit, "order": DROP_ORDER,
             "as_of": now}

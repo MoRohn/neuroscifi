@@ -866,7 +866,7 @@ sentence: if it asks for something the cited claims do not state (importance, im
 give only what the claims state, or say that the evidence does not establish it."""
 
 
-def messages(b: dict, presentation: str | None = None) -> list[dict]:
+def messages(b: dict, presentation: str | None = None, *, compact=False) -> list[dict]:
     """The answer request. `presentation`: the owner's instruction on how to write the answer ("summarize their
     importance"), added to the system prompt as a style instruction under the same rules; the guard is unchanged."""
     def keep(item, keys):
@@ -879,6 +879,11 @@ def messages(b: dict, presentation: str | None = None) -> list[dict]:
                 "sources": [keep(x, ("id", "title", "published", "search_engine_reported_date", "date_note"))
                             for x in b["sources"]],
                 "verdict": keep(b["verdict"], ("state", "statement")) if b.get("verdict") else None}
+    if compact:
+        # Only byte-equivalent records with the same source and version collapse.
+        for section in ("claims", "sources"):
+            evidence[section] = unique_records(evidence[section], b[section])
+    encoded = json.dumps(evidence, ensure_ascii=False, separators=(",", ":") if compact else None)
     system = SYSTEM
     if presentation and _clean(presentation, 200):
         system = SYSTEM.replace("\nReply with a JSON object only.", "") + \
@@ -887,7 +892,43 @@ def messages(b: dict, presentation: str | None = None) -> list[dict]:
     memory = _memory_block(b["working_memory"]) if b.get("working_memory") else ""
     return [{"role": "system", "content": system},
             {"role": "user", "content": f"Question: {b['question']}\n\n<evidence>\n"
-                                        f"{json.dumps(evidence, ensure_ascii=False)}\n</evidence>{memory}"}]
+                                        f"{encoded}\n</evidence>{memory}"}]
+
+
+def unique_records(rows, originals):
+    seen, kept = set(), []
+    for row, original in zip(rows, originals):
+        key = json.dumps(original, sort_keys=True, ensure_ascii=False)
+        if "id" not in original or key not in seen:
+            kept.append(row)
+            seen.add(key)
+    return kept
+
+
+def fit_messages(b, presentation, cfg):
+    """Reserve the schema, output and repair. Claims, citations and corrections are indivisible."""
+    from ..inference.context import estimate
+    from ..inference.gateway import InferenceError
+    from . import working_memory
+    fmt = {"type": "json_schema", "json_schema": {"name": "nsf_answer", "schema": answer_schema(b), "strict": True}}
+    reserve = 2 * min(ANSWER_TOKENS, cfg.max_output_tokens) + REPAIR_TOKENS
+    memory = b.get("working_memory", {})
+    sections = {k: unique_records(v, v) for k, v in memory.get("sections", {}).items()}
+    view = b | ({"working_memory": memory | {"sections": sections}} if memory else {})
+    dropped = {}
+    while True:
+        prompt = messages(view, presentation, compact=True)
+        cost = estimate(prompt, response_format=fmt)
+        if cost + reserve <= cfg.max_context_tokens:
+            if memory:
+                prompt[-1]["private"] = True
+            return prompt, {"estimate": cost, "reserve": reserve, "dropped": dropped}
+        section = next((k for k in working_memory.DROP_ORDER if sections.get(k)
+                        and k not in ("constraints", "contradictions", "open_work")), None)
+        if section is None:
+            raise InferenceError("context_overflow", "Required evidence and output exceed the context window.")
+        sections[section].pop()
+        dropped[section] = dropped.get(section, 0) + 1
 
 
 def _memory_block(memory: dict) -> str:
@@ -3407,6 +3448,10 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
             pass
     if not b["claims"]:
         return _degraded(report, "no_evidence", "no verified evidence claim to reason over")
+    from ..inference import context
+    extended = context.enabled(gw)
+    if extended:
+        model_at_start = gw.cfg.model
     if db is not None and task_id is not None and (gw.locality()[0] == "loopback" or gw.cfg.remote_private_memory):
         # V1 K13: the turn's working memory, cut to the room the call leaves (none when not even its goal fits); the
         # owner's records, so off this host only with remote_private_memory, as memory statements (gateway.screen)
@@ -3414,9 +3459,10 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
         from ..instance.errors import InstanceError
         from . import working_memory
         try:
-            room = memory_room(gw.cfg, messages(b, presentation))
-            memory = working_memory.assemble(db, task_id, now, limit=max(room, 0))
-            if room > 0 and not memory["over_limit"]:
+            # In the trial let fit_messages see every section before it decides what can be dropped.
+            room = None if extended else memory_room(gw.cfg, messages(b, presentation))
+            memory = working_memory.assemble(db, task_id, now, limit=None if extended else max(room, 0))
+            if extended or (room > 0 and not memory["over_limit"]):
                 b["working_memory"] = {"goal": memory["goal"], "sections": memory["sections"]}
         except (InstanceError, sqlite3.Error) as exc:   # a task its records cannot assemble: asked as before, without
             report.setdefault("limitations", []).append(   # it, and the report says so
@@ -3439,7 +3485,11 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
     results = []
     try:
         extra = ({"timeout": remaining()} if deadline is not None else {}) | urgency
-        value, results = gw.structured(messages(b, presentation), answer_schema(b), name="nsf_answer",
+        if extended:
+            prompt, report["context_budget"] = fit_messages(b, presentation, gw.cfg)
+        else:
+            prompt = messages(b, presentation)
+        value, results = gw.structured(prompt, answer_schema(b), name="nsf_answer",
                                        purpose="research_answer", stream=True, max_tokens=ANSWER_TOKENS,
                                        temperature=0.1, **extra)
     except InferenceError as err:
@@ -3501,6 +3551,14 @@ def apply(db, report: dict, services, *, question: str, now: float, task_id=None
             seen.add(g["text"].lower())
             merged.append(g)
     usage = _usage(results)
+    if extended and "working_memory" in b:
+        try:
+            latest = working_memory.assemble(db, task_id, now, limit=None)
+            if (not context.enabled(gw) or gw.cfg.model != model_at_start or
+                    any(latest[k] != memory[k] for k in ("goal", "sections", "project"))):
+                return _degraded(report, "degraded", "Working memory changed while answering.", usage=usage)
+        except (InstanceError, sqlite3.Error):
+            return _degraded(report, "degraded", "Working memory could not be rechecked.", usage=usage)
     if not accepted:
         removed = (critique or {}).get("removed") or 0
         # the model wrote no sentence at all: it abstained (live: "latest news this week" over undated facts, a

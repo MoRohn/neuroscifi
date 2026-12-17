@@ -214,6 +214,7 @@ class Endpoint:
                 out["text"] = "".join(parts)
             out["total"] = time.perf_counter() - start
             out["prompt_tokens"], out["completion_tokens"] = usage.get("prompt_tokens"), usage.get("completion_tokens")
+            out["cached_tokens"] = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
             out["ok"] = True
         except (OSError, ValueError, KeyError, IndexError) as exc:
             out["error"] = f"{type(exc).__name__}: {exc}"
@@ -498,6 +499,112 @@ def environment(ep):
             "note": "Other workloads on the host share the GPU and memory; they are listed above, not controlled."}
 
 
+class ViaGateway:
+    """The same public prompts through the actual gateway including its limits."""
+    def __init__(self, args, key):
+        from neuroscifi.inference.config import InferenceConfig
+        from neuroscifi.inference.gateway import Gateway
+        self.gateway = Gateway(InferenceConfig(base_url=args.url, model=args.model, max_retries=0,
+                                               read_timeout=args.timeout, max_context_tokens=args.context_limit), key=key)
+        if self.gateway.guard() != "loopback":
+            raise ValueError("Run the public fixture on the serving host")
+
+    def chat(self, messages, *, max_tokens):
+        from neuroscifi.inference.gateway import InferenceError
+        try:
+            r = self.gateway.chat(messages, purpose="context_benchmark", temperature=0, stream=True,
+                                  max_tokens=max_tokens)
+        except InferenceError as error:
+            return {"ok": False, "error": error.code}
+        return {"ok": True, "text": r.text, "total": r.latency_ms / 1000,
+                "ttft": None if r.first_token_ms is None else r.first_token_ms / 1000,
+                "prompt_tokens": r.prompt_tokens, "completion_tokens": r.completion_tokens,
+                "cached_tokens": r.cached_tokens}
+
+
+def profile(ep, args, key):
+    """Compare fresh and repeated prefixes. Never infer a cache hit from elapsed time."""
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from neuroscifi.inference import context
+    import hashlib
+    workload = hashlib.sha256()
+    gateway = ViaGateway(args, key)
+    rows, gpu = [], GpuSampler()
+    samples, stop = [], threading.Event()
+
+    def sample_server():
+        while not stop.is_set():
+            try:
+                samples.append(int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(args.server_pid)],
+                                                           text=True, timeout=2).strip()))
+            except (ValueError, OSError, subprocess.SubprocessError):
+                return
+            stop.wait(0.25)
+    sampler = threading.Thread(target=sample_server) if args.server_pid else None
+    if sampler:
+        sampler.start()
+    started = time.time()
+    gpu.start()
+    try:
+        for path, client in (("endpoint", ep), ("gateway", gateway)):
+            for users in (1, 4):
+                for phase in ("fresh", "repeat"):
+                    # Alternate new and warmed batches below, so a small cache need only hold one batch.
+                    rows.append({"path": path, "users": users, "phase": phase})
+                batches = [[], []]
+                before = server_counters(ep)
+                for n in range(args.runs):
+                    jobs, gold = [], []
+                    for i in range(users):
+                        seed = args.seed + 100000 * users + 10 * n + i
+                        text, answer = haystack(args.records, (0, 0.5, 1)[(n + i) % 3], seed)
+                        prompt = messages_for(text, f"Fixture {path} {seed}. Reply only with the four-digit value. No explanation.")
+                        workload.update(json.dumps([prompt, answer, 16], sort_keys=True).encode())
+                        jobs.append((prompt, {"max_tokens": 16}))
+                        gold.append(answer)
+                    for batch in batches:
+                        results, _ = parallel(client, jobs)
+                        for result, answer, (prompt, _) in zip(results, gold, jobs):
+                            if not result:
+                                raise RuntimeError("benchmark worker failed")
+                            reply = result.get("text", "").strip()
+                            result["correct"] = reply == answer
+                            result["contains_answer"] = bool(re.search(r"(?<![0-9])" + answer + r"(?![0-9])", reply))
+                            result["estimate"] = context.estimate(prompt)
+                            if not result["ok"] and path == "endpoint":
+                                result["error"] = "endpoint_error"
+                            batch.append(result)
+                counters = counter_delta(before, server_counters(ep))
+                for row, batch in zip(rows[-2:], batches):
+                    row.update(call_stats(batch), correct=sum(r["correct"] for r in batch),
+                               contains_answer=sum(r["contains_answer"] for r in batch),
+                               cache_read_tokens=summary([r.get("cached_tokens") for r in batch]),
+                               estimated_tokens=summary([r["estimate"] for r in batch]),
+                               underestimated=sum((r.get("prompt_tokens") or 0) > r["estimate"] for r in batch))
+                rows[-1]["both_phases_counters"] = counters
+    finally:
+        stop.set()
+        if sampler:
+            sampler.join()
+        gpu.stop()
+    device = gpu.window(started)
+    data = {"label": args.label, "model": args.model, "records": args.records, "runs": args.runs,
+            "workload_sha256": workload.hexdigest(),
+            "limit": args.context_limit, "seed": args.seed, "profiles": rows, "gpu": device,
+            "estimated_gpu_joules": sum(r[2] for r in gpu.rows) if gpu.rows else None,
+            "peak_kv_bytes": None, "cache_write_tokens": None, "server_peak_rss_kib": None}
+    if samples:
+        data["server_peak_rss_kib"] = max(samples)
+        data["rss_samples"] = len(samples)
+    encoded = json.dumps(data, indent=2)
+    if args.out:
+        Path(args.out).write_text(encoded + "\n")
+    else:
+        print(encoded)
+    return int(any(row["errors"] or row["underestimated"] for row in rows))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--url", required=True, help="OpenAI-compatible base, for example http://127.0.0.1:8811/v1")
@@ -511,6 +618,10 @@ def main(argv=None):
     ap.add_argument("--background-priority", type=int, help="mixed scenario: `priority` of the background requests "
                     "(needs a server with priority scheduling; default: not sent)")
     ap.add_argument("--out", help="write the JSON result here (default: stdout)")
+    ap.add_argument("--context-suite", action="store_true", help="public prefix trials on the local serving host")
+    ap.add_argument("--context-limit", type=int, default=24000)
+    ap.add_argument("--records", type=int, default=120)
+    ap.add_argument("--server-pid", type=int)
     args = ap.parse_args(argv)
     OPTIONS["background_priority"] = args.background_priority
     chosen = [s for s in args.scenarios.split(",") if s]
@@ -522,6 +633,10 @@ def main(argv=None):
         with open(os.path.expanduser(args.key_file)) as fh:
             key = fh.read().strip()
     ep = Endpoint(args.url, args.model, key, args.timeout)
+    if args.context_suite:
+        if min(args.records, args.runs, args.context_limit) < 1:
+            ap.error("records, runs and context limit must be positive")
+        return profile(ep, args, key)
     warm = ep.chat(messages_for("Reply with the word ready.", "You are concise."), max_tokens=8)
     if not warm["ok"]:
         print(f"endpoint not usable: {warm['error']}", file=sys.stderr)
