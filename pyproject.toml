@@ -55,7 +55,7 @@ where = ["src"]
 
 [tool.ruff]
 src = ["src", "tests"]
-extend-exclude = ["research", "mobile/native"]
+extend-exclude = ["research", "mobile/native", "docs/release/uat-2026-12-16/evidence"]      # recorded evidence stays as it was run
 
 [tool.ruff.lint]
 select = ["E9", "F"]
