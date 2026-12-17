@@ -4,6 +4,7 @@ record; the committed doc is the generated one; and the kinds that claim a remov
 forgotten partner, live and in a restored copy (the web side: tests/webcortex/test_forget_rules_web.py)."""
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -110,10 +111,14 @@ def test_every_test_a_rule_names_is_collected():
     folders = {}
     for node in named:
         folders.setdefault(str(Path(node.partition("::")[0]).parent), set()).add(node)
+    # The outer job selects this audit once. Its subprocess needs the whole list of named
+    # tests, including files run by the other jobs.
+    env = {k: v for k, v in os.environ.items() if k != "NSF_TEST_SLICE"}
     for folder, nodes in sorted(folders.items()):
         files = sorted({n.partition("::")[0] for n in nodes})
         out = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *files],
-                             cwd=ROOT, capture_output=True, text=True, timeout=300)
+                             cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+        assert out.returncode == 0, out.stderr or out.stdout[-2000:]
         collected = {line.strip().partition("[")[0] for line in out.stdout.splitlines()}
         assert nodes <= collected, f"{folder}: not collected: {sorted(nodes - collected)}\n{out.stdout[-2000:]}"
 
