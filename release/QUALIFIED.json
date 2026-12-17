@@ -1,6 +1,6 @@
 {
- "version": null,
- "commit": null,
- "archive_sha256": null,
- "qualified_on": null
+ "version": "1.1.0",
+ "commit": "48c6c2c7f9003045433a4e9b0248661b4aaeb516",
+ "archive_sha256": "277c01f33d159149e5cb03091e2d823f5e8faa7a4636e5a57ab9f1a79939bc87",
+ "qualified_on": "2026-12-17"
 }
