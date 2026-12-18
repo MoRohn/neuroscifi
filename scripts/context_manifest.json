@@ -5,7 +5,8 @@
     "pilot": "b06ab5c7e854eb9d9e0c2299808f35527a11c88d12c8a8e2c2ee36080fe88480",
     "holdout": "410db2826b881037d78fd60c1598509fa22d198751e0cc8b704b526378124faa",
     "release": "47d95ef2f3afc8e0abff8dc0722e68d1c77d87bb3198910cef4eb70763559ef0",
-    "verification": "5ad07f8ce1c581e41f9af6d04101b3571f0e96ed3d8a92b7c06604675cb75ac1"
+    "verification": "5ad07f8ce1c581e41f9af6d04101b3571f0e96ed3d8a92b7c06604675cb75ac1",
+    "native": "2293f7180cd63d1430b4c826e1f57613efe431c20560e39200af0b1961628465"
   },
   "unit": "paired subject",
   "metrics": [

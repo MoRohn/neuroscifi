@@ -102,13 +102,63 @@ VERIFICATION = (
     ("The {name} cabin has {answer} single beds.", "How many beds for one person are in {name}?",
      "How many double beds does the {name} cabin have?", "four"),
 )
-SEEDS = {"pilot": 991787, "holdout": 367931, "release": 643187, "verification": 764129}
+
+# Frozen before testing native 30B generation. Each negative asks about a different
+# property, scope or subject, while retaining a plausible match to the stored fact.
+NATIVE = (
+    ("The {name} swimming pool opens at {answer} on Saturdays.", "When can I first swim at {name} on Saturday?",
+     "When does the {name} pool close on Saturdays?", "08:15"),
+    ("The {name} bus leaves from bay {answer}.", "Which bay do I go to for the coach to {name}?",
+     "How many stops does the {name} bus make?", "14"),
+    ("The {name} picnic starts on {answer}.", "What day is the outdoor lunch at {name}?",
+     "What time does the {name} picnic start?", "Sunday"),
+    ("The {name} soup recipe calls for {answer} onions.", "How many onions go in a pot of {name}?",
+     "How many carrots go in the {name} soup recipe?", "two"),
+    ("The {name} jacket is made of {answer}.", "Which fabric did they use to make the {name} coat?",
+     "What colour is the {name} jacket?", "linen"),
+    ("The {name} garden needs watering every {answer} days.", "How many days between waterings at {name}?",
+     "How many days does it take the {name} garden seeds to sprout?", "four"),
+    ("The {name} key is in the {answer}.", "Where did I leave the key to {name}?",
+     "Where is the spare battery for the {name} lock?", "drawer"),
+    ("The {name} choir has {answer} singers.", "How many people sing in {name}?",
+     "How many songs are in the {name} choir concert?", "37"),
+    ("The {name} flight departs at {answer} on Friday.", "When do we take off on Friday with {name}?",
+     "When does the {name} flight arrive on Friday?", "19:35"),
+    ("The {name} guest room has a {answer} rug.", "What colour is the carpet in the {name} spare room?",
+     "What colour are the {name} guest room curtains?", "purple"),
+    ("The {name} ticket includes {answer}.", "What meal is covered by admission to {name}?",
+     "What does a {name} ticket cost?", "breakfast"),
+    ("The {name} walk is {answer} kilometres long.", "How many kilometres will I cover on the {name} trail?",
+     "How many minutes does the {name} walk take?", "12"),
+    ("The {name} film was released in {answer}.", "Which year did the movie {name} come out?",
+     "Which year was the {name} film shot?", "1997"),
+    ("The {name} piano lesson lasts {answer} minutes.", "How many minutes is my keyboard class at {name}?",
+     "How many minutes early should I arrive for my {name} piano lesson?", "45"),
+    ("The {name} laundry service gives members a {answer} discount.", "What percentage do members save on washing at {name}?",
+     "What discount does the {name} laundry service give visitors?", "20%"),
+    ("The {name} library allows {answer} books per loan.", "How many books may I borrow at once from {name}?",
+     "How many days may I keep the books from the {name} library?", "six"),
+    ("The {name} parcel arrives on {answer}.", "Which day is the {name} delivery due?",
+     "Which day was the {name} parcel sent?", "Thursday"),
+    ("The {name} tent sleeps {answer} adults.", "How many grown-ups can stay overnight in {name}?",
+     "How many doors does the {name} tent have?", "three"),
+    ("The {name} bakery takes orders until {answer}.", "What is the deadline to place an order with {name}?",
+     "When does the {name} bakery start taking orders?", "16:20"),
+    ("The {name} quilt measures {answer} centimetres across.", "What is the width of the {name} blanket in centimetres?",
+     "How many centimetres long is the {name} quilt?", "160"),
+)
+SPLITS = {
+    "pilot": (991787, "Lumen", PROPERTIES),
+    "holdout": (367931, "Oriole", PROPERTIES),
+    "release": (643187, "Cardinal", RELEASE),
+    "verification": (764129, "Wren", VERIFICATION),
+    "native": (182363, "Finch", NATIVE),
+}
 
 
 def cases(split):
-    rng = random.Random(SEEDS[split])
-    templates = {"release": RELEASE, "verification": VERIFICATION}.get(split, PROPERTIES)
-    prefix = {"pilot": "Lumen", "holdout": "Oriole", "release": "Cardinal", "verification": "Wren"}[split]
+    seed, prefix, templates = SPLITS[split]
+    rng = random.Random(seed)
     for n in range(100):
         name = prefix + str(rng.randrange(100000, 999999))
         fact, yes, no, answer = templates[n % len(templates)]

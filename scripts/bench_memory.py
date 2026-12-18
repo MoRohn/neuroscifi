@@ -362,7 +362,8 @@ def main(argv=None):
     ap.add_argument("--llm-model", default="qwen3-30b-a3b-instruct-2507-fp8")
     ap.add_argument("--llm-key-file")
     ap.add_argument("--out")
-    ap.add_argument("--context-suite", choices=("pilot", "holdout", "release", "verification"))
+    from context_cases import SPLITS
+    ap.add_argument("--context-suite", choices=tuple(SPLITS))
     ap.add_argument("--generate", action="store_true", help="also grade answers and source numbers")
     args = ap.parse_args(argv)
     if args.context_suite:
