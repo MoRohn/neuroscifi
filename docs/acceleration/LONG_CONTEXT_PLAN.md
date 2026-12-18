@@ -3,7 +3,7 @@
 **Decision for 1.1.0 · 17 December 2026**
 Keep the individual’s database authoritative. Fix the loss of relevant material between retrieval and the prompt first. Test native prefix reuse next. Reserve learned KV representations for a separate NVIDIA experiment with frequently reused, stable public documents.
 
-This review covers source `818c9d40` and release pin `73bd11a2`. The [implementation and measurements](LONG_CONTEXT_EVALUATION.md) follow that baseline. The candidate stays off by default. No memory migration, training job or new network destination is enabled.
+This review covers source `818c9d40` and release pin `73bd11a2`. The [implementation and measurements](LONG_CONTEXT_EVALUATION.md) follow that baseline. Following the answer-quality repair, automatic use is limited to text conversation on the verified DGX Spark configuration. Other configurations and the wider trial remain opt-in. No memory migration, training job or new network destination is enabled.
 
 ## What the review found
 

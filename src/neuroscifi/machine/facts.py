@@ -21,6 +21,15 @@ COMMAND_TIMEOUT = 10.0
 _ARCH = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x86_64", "amd64": "x86_64"}
 
 
+def is_dgx_spark() -> bool:
+    """Firmware product identity, independent of the host name. Never spawn a GPU probe on a turn."""
+    from . import current
+    if current().adapters != "linux":
+        return False
+    from .linux.facts import system
+    return system() == "NVIDIA_DGX_Spark"
+
+
 def normalise_arch(raw: str) -> str:
     """"aarch64" (Linux) and "arm64" (macOS) are one architecture; so are "x86_64" and "amd64"."""
     return _ARCH.get(str(raw).lower(), str(raw).lower())

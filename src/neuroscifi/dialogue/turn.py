@@ -223,7 +223,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     text, started = text.strip(), time.monotonic()
     thread = store.thread_for(db, person, now)
     recent = store.turns(db, person, thread=thread, limit=8) if on["history"] else []
-    extended = on["history"] and context.enabled(gateway)
+    extended = on["history"] and context.dialogue_enabled(gateway, spoken=spoken)
     project = lately.active_project(db, person, surface) if on["history"] else None
     if extended:
         model_at_start, providers = gateway.cfg.model, context.providers(db)
@@ -249,6 +249,11 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     if extended:
         earlier = [t for t in earlier if memory.visible(t, tag, since, now, omit)]
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
+    saved_only = (extended and not spoken and person == store.OWNER and memory.saved_only(text)
+                  and not reading.cues.intersection({"look_up", "risk", "heavy", "correction", "pushback", "make"})
+                  and not facts.asked(text))
+    if saved_only and found.to == "research":
+        found = replace(found, to="talk", why="asked about saved knowledge")
     if found.to == "research" and hit is not None:      # what was read as a joke is still never researched
         found = route.Route("talk", found.situation, found.length, found.by, found.claims, "words read as a joke are not looked up")
     if found.to == "research" and facts.asked(text) is None:     # what they told is read here, never by research
@@ -329,7 +334,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
             check = now + (time.monotonic() - started)
             cut = check - cfg["keep_days"] * 86400
             fresh = store.turns(db, person, thread=thread, limit=8, since=cut)
-            return (context.enabled(gateway) and gateway.cfg.model == model_at_start and (authorized is None or authorized())
+            return (context.dialogue_enabled(gateway, spoken=spoken) and gateway.cfg.model == model_at_start and (authorized is None or authorized())
                     and context.providers(db) == providers
                     and config.get(db, person) == cfg and lately.active_project(db, person, surface) == project
                     and memory.live(db, person, tag, cut, check, recalled)
@@ -392,34 +397,38 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
             raise InferenceError("context_overflow", "The required conversation exceeds the context window.")
         if extended and not valid():
             raise InferenceError("context_changed", "The conversation changed.")
-        streamed = []
-        said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE,
-                      SPOKEN_REPLY if spoken else REPLY_SECONDS,
-                      max(1.0, trouble.SILENT_SECONDS - 1.0 - (time.monotonic() - started)),    # 1 s to say so
-                      on_delta=(lambda piece: streamed.append(piece) or release("".join(streamed))) if shown["open"] else None)
-        said, offer = grace.look_up(said)
-        problems, drafts = [], 1
-        if on["guard"]:
-            said, problems = look(said)
-            if problems and shown["text"]:
-                # sentences are shown already: the reply ends with them, every one of them checked (no fresh draft
-                # could start the same way)
-                said = shown["text"]
-            elif problems and time.monotonic() - started < PATIENCE[bool(spoken)]:
-                # Draw again rather than ask for a rewrite: told to "say it better", a small model embroiders what the
-                # person told it. The first draft stays in the running, so this never makes a reply worse.
-                if extended and not valid():
-                    raise InferenceError("context_changed", "The conversation changed.")
-                tried = [(len(problems), 0, said, problems, offer)]
-                for i, raw in enumerate(_again(gateway, messages, TOKENS[length], REDRAWS, SPOKEN_REPLY if spoken else REPLY_SECONDS), 1):
-                    other, asked = grace.look_up(raw)
-                    other, left = look(other)
-                    if other:
-                        tried.append((len(left), i, other, left, asked))
-                drafts = len(tried)
-                _, _, said, problems, offer = min(tried, key=lambda t: t[:2])
-            if "structure" in problems:
-                said = grace.unstructured(said)
+        if saved_only and not held:
+            # No guess, redraft or search for an absent, expired, rejected or over-budget source.
+            said, offer, problems, drafts = memory.NO_MATCH, None, [], 0
+        else:
+            streamed = []
+            said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE,
+                          SPOKEN_REPLY if spoken else REPLY_SECONDS,
+                          max(1.0, trouble.SILENT_SECONDS - 1.0 - (time.monotonic() - started)),    # 1 s to say so
+                          on_delta=(lambda piece: streamed.append(piece) or release("".join(streamed))) if shown["open"] else None)
+            said, offer = grace.look_up(said)
+            problems, drafts = [], 1
+            if on["guard"]:
+                said, problems = look(said)
+                if problems and shown["text"]:
+                    # sentences are shown already: the reply ends with them, every one of them checked (no fresh draft
+                    # could start the same way)
+                    said = shown["text"]
+                elif problems and time.monotonic() - started < PATIENCE[bool(spoken)]:
+                    # Draw again rather than ask for a rewrite: told to "say it better", a small model embroiders what the
+                    # person told it. The first draft stays in the running, so this never makes a reply worse.
+                    if extended and not valid():
+                        raise InferenceError("context_changed", "The conversation changed.")
+                    tried = [(len(problems), 0, said, problems, offer)]
+                    for i, raw in enumerate(_again(gateway, messages, TOKENS[length], REDRAWS, SPOKEN_REPLY if spoken else REPLY_SECONDS), 1):
+                        other, asked = grace.look_up(raw)
+                        other, left = look(other)
+                        if other:
+                            tried.append((len(left), i, other, left, asked))
+                    drafts = len(tried)
+                    _, _, said, problems, offer = min(tried, key=lambda t: t[:2])
+                if "structure" in problems:
+                    said = grace.unstructured(said)
     except InferenceError as error:
         seen = _seen(watch)
         if seen or "risk" in reading.cues:
@@ -430,7 +439,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         if known.answer or asking:     # a question about what they told: their words (or that they told nothing), never research
             return _by_code(db, person, text, known.answer or facts.NOT_TOLD, situation, ["question"], surface,
                             voice_session, request, now)
-        if for_research_without_model(text) and "heavy" not in reading.cues:    # only a question about the world
+        if not saved_only and for_research_without_model(text) and "heavy" not in reading.cues:    # only a question about the world
             return None
         # "My dog died" must not become a web search because the model is down: it is said, and nothing is sent anywhere
         # and code cannot tell for certain that it is not about danger: the line of where to turn follows (text F)

@@ -1,9 +1,26 @@
-"""Local long-context evaluation. Never send a private prompt to a token-count service."""
+"""Local long-context policy and prompt budgeting. Never send a private prompt to a token-count service."""
 import json
 import os
 
 
+SPARK_MODEL = "qwen3-30b-a3b-instruct-2507-fp8"
+
+
+def dialogue_enabled(gateway, *, spoken=False):
+    """Automatic only for the verified text stack. An explicit setting takes precedence."""
+    if "NSF_LONG_CONTEXT" in os.environ:
+        return enabled(gateway)
+    cfg = getattr(gateway, "cfg", None)
+    if (spoken or getattr(cfg, "model", None) != SPARK_MODEL or not getattr(cfg, "reasoning", False)
+            or getattr(cfg, "base_url", "").rstrip("/") != "http://127.0.0.1:8811/v1"
+            or getattr(cfg, "max_context_tokens", 0) < 24000 or not hasattr(gateway, "locality")):
+        return False
+    from ..machine.facts import is_dgx_spark
+    return is_dgx_spark() and gateway.locality()[0] == "loopback"
+
+
 def enabled(gateway):
+    """Explicit opt-in to the full trial, including research and the general gateway budget."""
     return (os.environ.get("NSF_LONG_CONTEXT") == "1" and hasattr(gateway, "locality")
             and gateway.locality()[0] == "loopback")
 

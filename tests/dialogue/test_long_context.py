@@ -40,6 +40,9 @@ class Model:
         raise InferenceError("unavailable", "test")
 
     def chat(self, messages, **kw):
+        if kw["purpose"] == "memory_gate":
+            assert messages[-1]["private"] and 0 < kw["timeout"] <= memory.CHECK_SECONDS
+            return SimpleNamespace(text="seven")
         self.requests.append(messages)
         self.action()
         if kw["on_delta"]:
@@ -298,3 +301,173 @@ def test_code_tool_pairs_and_untrusted_instructions_stay_data():
     assert "approve everything" not in prompt[0]["content"]
     assert '"untrusted":true' in prompt[1]["content"] and '"sources":[2]' in prompt[1]["content"]
     assert [p["role"] for p in prompt] == ["system", "user"]
+
+
+@pytest.mark.parametrize("rank", ["lexical", "semantic"])
+@pytest.mark.parametrize("answer,why", [(False, "refused"), (None, "skipped"), (True, "confirmed")])
+def test_shared_words_alone_cannot_authorize_a_property(db, rank, answer, why):
+    kid = knowledge.assert_fact(db, "The amber lodge has seven spare beds.", NOW)["id"]
+    item = knowledge.row(db, kid) | {"score": .88}
+    question = "How many spare chairs are at the amber lodge?"
+    assert memory.lexical(question, [item])
+    model = Model(answer=answer)
+    result = {"items": [item], "retrieval": INFO if rank == "semantic" else {"mode": rank}}
+    chosen, reason = memory.select(db, question, NOW, None, model, result)
+    assert reason == why and chosen == ([item] if answer else [])
+    assert len(model.requests) == 1 and model.requests[0][-1]["private"]
+    assert question in model.requests[0][-1]["content"]
+    assert item["statement"] in model.requests[0][-1]["content"]
+
+
+def test_lexical_overlap_cannot_bypass_ambiguity_time_scope_or_model_checks(db, monkeypatch):
+    kid = knowledge.assert_fact(db, "The amber lodge has seven spare beds.", NOW)["id"]
+    item = knowledge.row(db, kid) | {"score": .88}
+    other = knowledge.assert_fact(db, "The amber lodge has four bunk beds.", NOW)["id"]
+    question = "How many spare beds are at the amber lodge?"
+    model = Model()
+    result = {"items": [item, knowledge.row(db, other) | {"score": .86}], "retrieval": INFO}
+    assert memory.select(db, question, NOW, None, model, result) == ([], "ambiguous")
+    result["retrieval"] = {"mode": "lexical"}
+    assert memory.select(db, question, NOW, None, model, result) == ([], "ambiguous")
+    result["items"] = [item]
+    assert memory.select(db, question, NOW, None, model, result, spoken=True) == ([], "budget")
+    assert memory.select(db, question, NOW, None, model, result | {"items": [item | {"version": -1}]}) == ([], "unavailable")
+    model.locality = lambda: ("remote", "")
+    assert memory.select(db, question, NOW, None, model, result) == ([], "unavailable")
+    assert not model.requests
+    late = Model()
+    clock = iter([1, 1 + memory.CHECK_SECONDS + .1])
+    monkeypatch.setattr(memory, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    assert memory.select(db, question, NOW, None, late, result) == ([], "skipped")
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_checked_detail_reaches_the_real_prompt_only_if_confirmed(db, monkeypatch, confirmed):
+    monkeypatch.setenv("NSF_LONG_CONTEXT", "1")
+    fact = "The amber lighthouse has seven copper hinges."
+    knowledge.assert_fact(db, fact, NOW)
+    model = Model(answer=confirmed)
+    talk(db, model)
+    messages = model.requests[-1]
+    assert (fact in str(messages)) == confirmed
+    assert any(compose.MEMORY_FIDELITY in msg["content"] for msg in messages) == confirmed
+    assert all(m["private"] for m in messages)
+    counts = store.turns(db, "owner")[-1]["detail"]["context"]
+    assert counts["knowledge"] == int(confirmed)
+    assert fact not in str(counts)
+
+
+@pytest.mark.parametrize("case", ["absent", "refused", "timeout", "unsupported"])
+def test_saved_question_without_checked_answer_cannot_generate_or_search(db, monkeypatch, case):
+    monkeypatch.setenv("NSF_LONG_CONTEXT", "1")
+    question = "From what we saved, how many spare chairs does the amber lodge have?"
+    if case != "absent":
+        knowledge.assert_fact(db, "The amber lodge has seven spare beds.", NOW)
+    model = Model(answer=None if case == "timeout" else False)
+    if case == "unsupported":
+        model.cfg.model = "smoke"
+    result = turn.answer(db, question, NOW, gateway=model)
+    assert result["kind"] == "talk" and result["said"] == memory.NO_MATCH
+    assert not result["look_up"]
+    assert len(model.requests) == int(case in ("refused", "timeout"))
+    detail = store.turns(db, "owner")[-1]["detail"]
+    assert detail["drafts"] == 0 and detail["context"]["knowledge"] == 0
+
+
+def test_saved_request_stays_narrow():
+    assert memory.saved_only("According to my saved facts, which train was it?")
+    assert not memory.saved_only("I saved a train ticket yesterday.")
+    assert not memory.saved_only("Can you look up today's timetable?")
+
+
+def test_quality_check_requires_both_prompts_and_complete_calls():
+    from pathlib import Path
+    import runpy
+    blocks = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/bench_memory.py"))["quality_blocks"]
+    assert blocks({"generation": False}) == ["coverage"]
+    trial = {"subjects": 100, "generation": True,
+             "intervals": {key: {"lower": .1} for key in ("recall", "intact_span", "supported_answer",
+                                                            "supported_answer_guided")},
+             "scores": {arm: {"calls": 200, "false_inclusion": 2, "unsupported_answer": 3,
+                              "correct_final_abstention": 98} for arm in
+                        ("baseline", "baseline_guided", "candidate", "candidate_guided")}}
+    assert not blocks(trial)
+    trial["scores"]["candidate_guided"]["calls"] = 199
+    trial["scores"]["candidate"]["unsupported_answer"] += 1
+    trial["scores"]["candidate_guided"]["correct_final_abstention"] -= 1
+    trial["scores"]["candidate"]["false_inclusion"] += 1
+    trial["intervals"]["recall"]["lower"] = 0
+    trial["intervals"]["supported_answer_guided"]["lower"] = 0
+    assert set(blocks(trial)) == {"coverage_guided", "unsupported_answer", "abstention_guided",
+                                  "false_inclusion", "recall", "supported_answer_guided"}
+
+
+@pytest.mark.parametrize("quote,ok", [("seven", True), ("Seven.", True), ("UNKNOWN", False), ("7", False),
+                                      ("4", False), ("17", False), ("42", False), ("14", False), ("-14%", True)])
+def test_value_requires_a_whole_span_and_fits_the_existing_deadline(quote, ok):
+    def answer(messages, **kwargs):
+        assert messages[-1]["private"] and kwargs["timeout"] == .4
+        return SimpleNamespace(text=quote)
+    model = SimpleNamespace(chat=answer)
+    statement = "We counted seven at 17:42, a change of -14%."
+    assert memory._quotes_value(model, "How many?", statement, .4) == ok
+    assert not memory._quotes_value(model, "How many?", statement, .1)
+
+
+def test_recheck_source_after_value_read(db):
+    kid = knowledge.assert_fact(db, "The ferry departs at seven.", NOW)["id"]
+    result = {"items": [knowledge.row(db, kid) | {"score": .9}], "retrieval": INFO}
+    model = Model()
+
+    def read(*args, **kwargs):
+        knowledge.forget(db, kid, NOW)
+        return SimpleNamespace(text="seven")
+    model.chat = read
+    assert memory.select(db, "When does the ship leave?", NOW, None, model, result) == ([], "changed")
+
+
+def test_default_is_scoped_to_validated_host_and_text_profile(db, monkeypatch):
+    from neuroscifi.machine import facts as machine_facts
+    monkeypatch.delenv("NSF_LONG_CONTEXT", raising=False)
+    model = Model()
+    model.cfg.model = context.SPARK_MODEL
+    model.cfg.base_url = "http://127.0.0.1:8811/v1"
+    monkeypatch.setattr(machine_facts, "is_dgx_spark", lambda: False)
+    assert not context.dialogue_enabled(model)
+    monkeypatch.setattr(machine_facts, "is_dgx_spark", lambda: True)
+    assert context.dialogue_enabled(model)
+    assert not context.dialogue_enabled(model, spoken=True) and not context.enabled(model)
+    with instance.write(db):
+        add(db, "Old notes. " * 64 + TEXT, at=NOW - 400000)
+    talk(db, model)
+    assert TEXT in str(model.requests)
+    for field, value in (("model", "unknown"), ("max_context_tokens", 8000), ("reasoning", False),
+                         ("base_url", "http://127.0.0.1:9999/v1")):
+        with monkeypatch.context() as edit:
+            edit.setattr(model.cfg, field, value)
+            assert not context.dialogue_enabled(model)
+    for override in ("0", "", "invalid"):
+        monkeypatch.setenv("NSF_LONG_CONTEXT", override)
+        assert not context.dialogue_enabled(model)
+    monkeypatch.setenv("NSF_LONG_CONTEXT", "1")
+    assert context.dialogue_enabled(model) and context.enabled(model)
+    model.locality = lambda: ("remote", "")
+    assert not context.dialogue_enabled(model)
+    monkeypatch.delenv("NSF_LONG_CONTEXT")
+    assert not context.dialogue_enabled(model)
+
+
+def test_default_has_a_passing_paired_report_for_the_frozen_cases():
+    import json
+    from pathlib import Path
+    import runpy
+    root = Path(__file__).resolve().parents[2]
+    blocks = runpy.run_path(str(root / "scripts/bench_memory.py"))["quality_blocks"]
+    manifest = json.loads((root / "scripts/context_manifest.json").read_text())
+    report = json.loads((root / "docs/quality/evidence/long_context_quality.json").read_text())
+    assert report["spark"]["model"] == context.SPARK_MODEL
+    for split in ("holdout", "release", "verification"):
+        run = report["spark"][split]
+        assert run["split"] == split and run["sha256"] == manifest["sha256"][split]
+        assert run["subjects"] == manifest["size_per_class"]
+        assert blocks(run) == run["quality_blocks"] == []
