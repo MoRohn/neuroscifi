@@ -59,13 +59,56 @@ RELEASE = (
     ("The {name} cafe serves breakfast until {answer}.", "When does the morning meal end at {name}?",
      "When does the neighbouring Juniper cafe serve breakfast until?", "10:45"),
 )
-SEEDS = {"pilot": 991787, "holdout": 367931, "release": 643187}
+
+VERIFICATION = (
+    ("The {name} campsite has {answer} tent pitches.", "How many tents can be pitched at {name}, one per site?",
+     "How many camper vans fit at the {name} campsite?", "32"),
+    ("The {name} class meets at {answer} on Mondays.", "At what time is the Monday lesson at {name}?",
+     "At what time does the {name} class meet on Thursdays?", "15:30"),
+    ("The {name} train stops at platform {answer}.", "Which platform should I use to catch {name}?",
+     "What is the {name} train number?", "11"),
+    ("The {name} recipe needs {answer} eggs.", "How many eggs go into a batch of {name}?",
+     "How many portions does the {name} recipe make?", "three"),
+    ("The {name} parcel weighs {answer} grams.", "How many grams does the {name} package weigh?",
+     "How many centimetres wide is the {name} parcel?", "575"),
+    ("The {name} store offers {answer} days for returns.", "How many days do I have to bring a purchase back to {name}?",
+     "How many days does shipping from the {name} store take?", "21"),
+    ("The {name} workshop fee includes {answer}.", "What does the price of the {name} class cover?",
+     "How much is the {name} workshop fee?", "lunch"),
+    ("The {name} book club reads a new title every {answer} weeks.", "How many weeks do members of {name} spend on each book?",
+     "How many weeks does the {name} book club take off for holidays?", "four"),
+    ("The {name} bridge is {answer} metres wide.", "How many metres across is the width of {name}?",
+     "How many metres long is the {name} bridge?", "17"),
+    ("The {name} choir rehearses on {answer}.", "Which day do the singers in {name} practise?",
+     "What day does the {name} choir perform?", "Tuesday"),
+    ("The {name} flight lands at {answer}.", "When is {name} due to touch down?",
+     "When does the {name} flight take off?", "21:25"),
+    ("The {name} hotel requires a {answer} deposit.", "What percentage must be paid up front to reserve at {name}?",
+     "What percentage is the tax at the {name} hotel?", "30%"),
+    ("The {name} puzzle has {answer} pieces.", "How many parts make up the {name} jigsaw?",
+     "How many pieces are in the Pinecrest puzzle?", "750"),
+    ("The {name} bike rack is beside the {answer}.", "What is next to the cycle stand at {name}?",
+     "How many bikes can the {name} bike rack hold?", "fountain"),
+    ("The {name} bakery was founded in {answer}.", "Which year did {name} start its business?",
+     "In which year did the {name} bakery change owners?", "1996"),
+    ("The {name} tournament accepts {answer} teams.", "How many teams can enter the {name} competition?",
+     "How many players are on each team in the {name} tournament?", "eight"),
+    ("The {name} tree produces fruit in {answer}.", "In which month does {name} bear fruit?",
+     "When does the {name} tree flower?", "September"),
+    ("The {name} theatre admits children aged {answer} and older.", "What is the minimum age to enter {name}?",
+     "What age qualifies for a senior ticket at the {name} theatre?", "12"),
+    ("The {name} dress code requires a {answer} jacket.", "What colour jacket should I wear for {name}?",
+     "What colour shoes does the {name} dress code require?", "blue"),
+    ("The {name} cabin has {answer} single beds.", "How many beds for one person are in {name}?",
+     "How many double beds does the {name} cabin have?", "four"),
+)
+SEEDS = {"pilot": 991787, "holdout": 367931, "release": 643187, "verification": 764129}
 
 
 def cases(split):
     rng = random.Random(SEEDS[split])
-    templates = RELEASE if split == "release" else PROPERTIES
-    prefix = {"pilot": "Lumen", "holdout": "Oriole", "release": "Cardinal"}[split]
+    templates = {"release": RELEASE, "verification": VERIFICATION}.get(split, PROPERTIES)
+    prefix = {"pilot": "Lumen", "holdout": "Oriole", "release": "Cardinal", "verification": "Wren"}[split]
     for n in range(100):
         name = prefix + str(rng.randrange(100000, 999999))
         fact, yes, no, answer = templates[n % len(templates)]
