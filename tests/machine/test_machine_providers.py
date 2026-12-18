@@ -235,8 +235,10 @@ def test_on_a_mac_a_service_not_built_is_refused_before_docker_is_asked(tmp_path
     assert fake.calls == []                                                # Docker was never asked
 
 
-def test_on_a_mac_that_cannot_run_a_virtual_machine_the_search_engine_says_so_and_docker_is_never_asked(tmp_path):
+def test_on_a_mac_that_cannot_run_a_virtual_machine_the_search_engine_says_so_and_docker_is_never_asked(tmp_path, monkeypatch):
     """MS-19: a Mac whose virtualization support cannot be read (here: no sysctl answer) refuses, never "ready"."""
+    from neuroscifi.machine.darwin import container_runtime
+    monkeypatch.setattr(container_runtime, "DESKTOP_APPS", ())
     fake = FakeDocker({}, set())
     with machine.use(DARWIN):
         host = make_host(tmp_path, fake)

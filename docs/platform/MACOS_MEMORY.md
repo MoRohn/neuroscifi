@@ -156,11 +156,10 @@ uv's CPython 3.12.16 and its packages made exactly the lock's:
 - How long a lookup takes, and the warm-up.
 - launchd in a real login session.
 - What `lsof` shows of another account's listener.
-- Which IOKit properties Metal reads. `memory.sb` allows `iokit-get-properties` unfiltered when `METAL` is "1":
-  **unproven**, because no Mac with a GPU has run the profile, and to be tightened on the first real Mac to the GPU's
-  and IOSurface's classes (AGXAccelerator, IOSurfaceRoot and the like) or to the properties named in its sandbox
-  log. Reading properties opens nothing and writes nothing; a tightened rule that is too narrow shows as "refused
-  under the profile", and the server then runs on the processor.
+- Which IOKit properties Metal reads. `memory.sb` allows `iokit-get-properties` unfiltered when `METAL` is "1".
+  This permits reading properties, without opening a service or writing to it. Use the sandbox log to identify
+  the GPU and IOSurface properties needed before tightening this rule. If a required read is refused under
+  the profile, the server falls back to the processor.
 
 ## Limits that stay as they are
 

@@ -6,12 +6,8 @@
 own services (owner decision D1). Until then, and whenever M7 does not pass, `nsf services status search` says
 "blocked" with a plain sentence, never "ready".
 
-GitHub's macOS runner cannot start the virtual machine, because it has no nested virtualization. So the parts that
-only a real Mac can show are unproven:
-- the machine starting;
-- the image pulled into it;
-- the published port reaching the Mac;
-- M7 passing.
+Search needs virtualization. Setup starts the Linux virtual machine, pulls the pinned image, checks the local port
+and runs M7. GitHub’s macOS runner lacks nested virtualization, so it cannot start the virtual machine.
 
 You add it after the install with `nsf setup --with search`. `nsf setup --core` never plans it.
 

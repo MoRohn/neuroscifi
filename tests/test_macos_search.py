@@ -183,7 +183,7 @@ def test_the_provider_is_built_with_its_terms_and_claims_nothing_equal_to_the_sp
     text = json.dumps(json.loads(DATA.read_text())["services"]["search"]).lower()
     for word in ("equal", "identical", "as good as", "same quality"):
         assert word not in text
-    assert "real mac studio" in text and "control m7" in text and "(decision d1)" in text
+    assert "Beta for Mac Studio" in p.limitations and "control m7" in text and "(decision d1)" in text
     pre = p.prerequisites[0]
     assert pre.pinned and not pre.admin and "no Homebrew" in pre.what
     for d in PINS["downloads"]:

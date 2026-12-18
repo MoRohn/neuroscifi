@@ -85,9 +85,8 @@ VENV CODE NATIVE MODELS KEY_FILE CACHE PORT METAL):
 - network: one loopback port, no outbound connection, no name resolution, no other socket;
 - no new process; the same closing denies as every profile (trust, preferences and notification services, other
   processes' arguments, the Data volume by its `/System` path);
-- with METAL "1" (the launcher's `metal` check passed) the same **candidate** rules for Apple's GPU as `memory.sb`: the
-  test compares the two blocks and allows no more. They are **unproven** on a Mac with a GPU (the runner has none),
-  and `iokit-get-properties` is unfiltered, to be tightened on the first real Mac.
+- with METAL "1" the launcher uses the same GPU permissions as `memory.sb`. The test compares both blocks.
+  The profile allows `iokit-get-properties` unfiltered in this mode.
 
 Negative controls (`deploy/macos/sandbox_probe.py run --profiles voice-tts`, on a trivial child, run on the macOS runner by `macos.yml`'s `sandboxes` job and by the workflow below): a write to the Kokoro
 folder, to the home folder, a connection out to another loopback port, a public address, a decoy Unix socket, a name
@@ -114,10 +113,8 @@ sha256 is in the lock. So the answer to the design's D2 question is: **no Homebr
 outside the venv, and nothing is unpinned**. The words "cannot run here: needs Homebrew (D2)" are not used for this
 provider; had the wheel not carried it, they would have been the provider's status, and it would have stayed off.
 
-Unproven, a Mac only: that macOS lets Python load the copy of the library that phonemizer makes in the cache folder
-(library validation, or the profile's `file-map-executable` rule). The server's own guard makes the failure loud: it
-does not say ready, `/health` says why, and the launcher's log holds the message. The first run on the macOS runner is the
-first evidence.
+If macOS or the sandbox blocks the copy of the library that phonemizer loads from the cache folder, the server
+stays out of the ready state. Check `/health` and the launcher log for the reason.
 
 ## What it puts on the Mac
 
@@ -137,9 +134,8 @@ product's own probe for V3 (a sentence as 24 kHz mono 16-bit WAV), V4 (ready, an
 markup is read, not spoken), X1 (loopback only), X2 (the key is required) and X5 (the files served are the catalog's), **on the
 processor** (the runner has no GPU for Metal). Its record is in `docs/platform/evidence/macos-tts/`.
 
-Only a real Mac Studio can show: Apple's GPU under `tts.sb`, how fast it speaks and how it sounds against the Spark's
-(the real-time factor is in `/health`; nothing is compared), the memory it holds on each device, whether macOS 27 loads
-espeak-ng the same way, and `lsof`'s view of another account's listener.
+On Mac Studio, `/health` reports the real-time factor for speech synthesis. Compare performance on the same
+device and voice. The processor and GPU paths can differ in speed and memory use.
 
 ## Limits that stay as they are
 

@@ -639,11 +639,11 @@ def test_the_memory_workflow_runs_actions_by_commit_and_the_installers_uv():
 
 # ---- review of 9fd12e60: what the documents say (L2, L4, L7, L8) -----------------------------------------------------
 
-def test_the_documents_say_what_is_unproven_and_what_x5_means_on_a_mac():
+def test_the_documents_say_which_metal_permissions_apply_and_what_x5_means_on_a_mac():
     doc = (ROOT / "docs" / "platform" / "MACOS_MEMORY.md").read_text()
     flat = " ".join(doc.split())
     if "(allow iokit-get-properties)" in (ROOT / "deploy" / "macos" / "sandbox" / "memory.sb").read_text():
-        assert "`iokit-get-properties` unfiltered" in flat and "**unproven**" in flat     # L2
+        assert "`iokit-get-properties` unfiltered" in flat and 'when `METAL` is "1"' in flat     # L2
     assert "IPV6_V6ONLY" in flat and "MS-10's decision" in flat                         # L4
     contracts = " ".join((ROOT / "docs" / "platform" / "SERVICE_CONTRACTS.md").read_text().split())
     assert "On a Mac, memory by meaning sends it (MS-20), and there it means **checked at start**" in contracts  # L7

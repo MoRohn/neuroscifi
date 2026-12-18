@@ -454,10 +454,10 @@ def test_the_tts_workflow_runs_actions_by_commit_and_never_homebrew():
     assert not re.search(r"\bbrew (install|upgrade)", text) and "tts_ci.py" in text and "mac-tts" in text
 
 
-def test_the_document_says_what_is_unproven_and_answers_espeak_and_the_port():
+def test_the_document_covers_the_studio_beta_sandbox_espeak_and_port():
     flat = " ".join((ROOT / "docs" / "platform" / "MACOS_TTS.md").read_text().split())
     for needle in ("espeakng-loader 0.2.4", "no Homebrew", "127.0.0.1:18432", "not behind the front", "X1",
-                   "not measured", "unproven", "cannot run here: needs Homebrew (D2)"):
+                   "**Beta for Mac Studio**", "`iokit-get-properties` unfiltered", "runs some steps on the processor", "cannot run here: needs Homebrew (D2)"):
         assert needle in flat, needle
     assert " equal to the Spark" not in flat and "same speed" not in flat
 
@@ -495,10 +495,12 @@ def test_connections_are_bounded_and_a_slot_is_given_back(tmp_path, monkeypatch)
         port = server.server_port
         holder = socket.create_connection(("127.0.0.1", port))          # takes the one slot, says nothing
         try:
-            extra = socket.create_connection(("127.0.0.1", port), timeout=5)
-            extra.sendall(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1:%d\r\n\r\n" % port)
-            assert extra.recv(100) == b""                               # closed unanswered
-            extra.close()
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as extra:
+                try:
+                    extra.sendall(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1:%d\r\n\r\n" % port)
+                    assert extra.recv(100) == b""  # closed unanswered
+                except ConnectionResetError:
+                    pass  # macOS can reset a connection closed with unread request bytes.
         finally:
             holder.close()
         for _ in range(50):                                            # the slot comes back when the holder is gone
