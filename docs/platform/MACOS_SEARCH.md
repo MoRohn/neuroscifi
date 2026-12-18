@@ -1,8 +1,6 @@
 # The search engine on a Mac (package MS-19)
 
-A beta, like the rest of the Mac: **Beta only on Mac Studio**. It is built for the Mac Studio, has not yet run on a
-real one, and comes with no guarantee. Nothing here claims equality with the DGX Spark (owner decision D10 is
-unsigned).
+**Beta for Mac Studio**
 
 **It turns on only once the control M7 passes on your Mac.** M7 checks that the search engine cannot reach your Mac's
 own services (owner decision D1). Until then, and whenever M7 does not pass, `nsf services status search` says

@@ -1,8 +1,8 @@
 # Memory by meaning on a Mac (package MS-20)
 
-A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
-guarantee. Where it runs on Apple's GPU, its scores are not yet measured against the Spark's. Nothing here claims equality with
-the DGX Spark (owner decision D10 is unsigned).
+**Beta for Mac Studio**
+
+Memory by meaning uses local embedding and reranking models.
 
 ## What runs
 

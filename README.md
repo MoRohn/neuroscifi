@@ -27,7 +27,9 @@ Ask Neuro a question, follow a sentence to its sources, and decide what to keep.
 
 ### Supported environments
 
-The core install runs on 64-bit Linux (x86 or ARM) without a GPU. Apple silicon is in beta. The standard install targets NVIDIA DGX Spark and downloads about 94 GB. Windows and Intel Macs are unsupported. See [requirements](docs/guide/REQUIREMENTS.md), [installation and removal](docs/guide/INSTALL.md) and [optional services](docs/guide/SERVICES.md).
+The core install runs on 64-bit Linux (x86 or ARM) without a GPU. The standard install targets NVIDIA DGX Spark and downloads about 94 GB. Windows and Intel Macs are unsupported. See [requirements](docs/guide/REQUIREMENTS.md), [installation and removal](docs/guide/INSTALL.md) and [optional services](docs/guide/SERVICES.md).
+
+**Beta for Mac Studio** · Start with the Apple silicon core install. With 96 GiB or more, you can add the [local 30B model](docs/platform/MACOS_MODEL.md) and [memory by meaning](docs/platform/MACOS_MEMORY.md). Text chat and paired Pocket devices use [longer conversation history](docs/guide/CONVERSATION.md#what-it-remembers-about-you) automatically with the default Metal server and history on.
 
 <details>
 <summary>Install from a checkout with Python 3.12 and uv</summary>

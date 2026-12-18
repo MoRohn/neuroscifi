@@ -1,8 +1,8 @@
 # Speech synthesis on a Mac (package MS-22)
 
-A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
-guarantee. Where it runs on Apple's GPU, some of its steps run on the processor, and its speed and its sound are not
-measured against the Spark's. Nothing here claims equality with the DGX Spark (owner decision D10 is unsigned).
+**Beta for Mac Studio**
+
+Speech synthesis uses Apple’s GPU and runs some steps on the processor.
 
 Run 49013269910 (head b4ed20e1, macOS 26 runner, processor): fetch, launchd start (ready after 21 s), V3 V4 V5 X1 X2 X5 pass, 28 of 28 sandbox controls, LAN address refused; the venv is 1.18 GB with 71 MB of CPython and the weights 335 MB. Record: `docs/platform/evidence/macos-tts/`.
 

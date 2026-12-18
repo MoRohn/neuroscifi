@@ -81,10 +81,9 @@ Usage: sh install.sh [options]        (or: curl -fsSL https://morohn.github.io/n
 
 Run from inside a NeuroSciFi folder (sh scripts/install/install.sh), it uses that folder as it is.
 Without --core or --standard the install is the one recommended for this computer: the standard install on an
-NVIDIA DGX Spark that can run its services (the only machine it is run and measured on), else the core install, with
-the reason. A Mac with Apple silicon gets the core install, beta: "Beta only on Mac Studio" (built for it, not yet
-verified on a real Mac Studio, no guarantee); nsf setup there uses a local model server you already run (Ollama or
-LM Studio) and installs none.
+NVIDIA DGX Spark that can run its services, else the core install, with
+the reason. Apple silicon gets the core install (Beta for Mac Studio). During setup you can connect a local
+model server you already run, such as Ollama or LM Studio.
 
 Exit codes: 0 ready; 3 installed and set up, but a part needs attention; 2 an error (the message names the stage, the
 reason, the fix and the log); 4 this computer cannot run NeuroSciFi yet (nothing was changed); 130 interrupted
@@ -892,8 +891,8 @@ prepare_report() {
         return 0
     fi
     if [ "$MACHINE" = mac ]; then
-        row "Beta" "Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee"
-        [ "$MAC_STUDIO" = 1 ] || more "(this Mac is not a Mac Studio: untested beyond the Mac Studio it is built for)"
+        row "Beta" "Beta for Mac Studio"
+        [ "$MAC_STUDIO" = 1 ] || more "(this Mac is not a Mac Studio. The installer will use the Apple silicon core setup.)"
         if [ -n "$MAC_MODEL" ]; then row "Local model" "$MAC_MODEL answers: setup uses it to write answers"
         else row "Local model" "none running (an Ollama or LM Studio you already run is used; nothing is installed for it)"; fi
     fi

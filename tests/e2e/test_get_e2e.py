@@ -180,11 +180,11 @@ def test_get_counter_line_says_the_counted_downloads_under_the_download(new_page
     assert page.problems == []
 
 
-def test_get_mac_shows_the_beta_disclaimer_once_and_the_mac_lane(new_page, site):
+def test_get_mac_shows_the_studio_beta_label_and_the_mac_lane(new_page, site):
     page = opened(new_page, site, platform="MacIntel")
     expect(page.locator("#beta-note")).to_be_visible()
-    expect(page.locator("#beta-note .badge")).to_have_text("Beta only on Mac Studio")
-    assert page.evaluate("t => document.body.innerText.split(t).length - 1", "no guarantee") == 1
+    expect(page.locator("#beta-note .badge")).to_have_text("Beta for Mac Studio")
+    expect(page.locator("#beta-note")).to_have_text("Beta for Mac Studio")
     steps = page.locator("#steps")
     expect(steps.get_by_text("Open Anyway", exact=False)).to_be_visible()
     expect(steps.get_by_text("System Settings › Privacy & Security", exact=False)).to_be_visible()

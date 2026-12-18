@@ -36,7 +36,7 @@ class Model:
         if kw["purpose"] == "memory_gate":
             self.requests.append(messages)
             self.action()
-            return {"answers": self.answer}, []
+            return {"answers": self.answer, "value": "seven"}, []
         raise InferenceError("unavailable", "test")
 
     def chat(self, messages, **kw):
@@ -457,17 +457,70 @@ def test_default_is_scoped_to_validated_host_and_text_profile(db, monkeypatch):
     assert not context.dialogue_enabled(model)
 
 
-def test_default_has_a_passing_paired_report_for_the_frozen_cases():
+@pytest.mark.parametrize("provider", ["spark", "mac"])
+def test_default_has_a_passing_paired_report_for_the_frozen_cases(provider):
     import json
     from pathlib import Path
     import runpy
     root = Path(__file__).resolve().parents[2]
     blocks = runpy.run_path(str(root / "scripts/bench_memory.py"))["quality_blocks"]
     manifest = json.loads((root / "scripts/context_manifest.json").read_text())
-    report = json.loads((root / "docs/quality/evidence/long_context_quality.json").read_text())
-    assert report["spark"]["model"] == context.SPARK_MODEL
-    for split in ("holdout", "release", "verification"):
-        run = report["spark"][split]
+    evidence = root / "docs/quality/evidence"
+    splits = ("holdout", "release", "verification")
+    if provider == "spark":
+        runs = json.loads((evidence / "long_context_quality.json").read_text())["spark"]
+        assert runs["model"] == context.SPARK_MODEL
+    else:
+        report = json.loads((evidence / "long_context_mac_30b.json").read_text())
+        assert report["inputs"]["model"] == context.MAC_MODEL
+        assert report["host"]["measured"]["metal"] is True
+        assert report["host"]["measured"]["max_len"] == report["host"]["studio_configuration"]["max_len"] == 32768
+        runs = report["comparisons"]
+        splits += ("native", "everyday")
+    for split in splits:
+        run = runs[split]
         assert run["split"] == split and run["sha256"] == manifest["sha256"][split]
         assert run["subjects"] == manifest["size_per_class"]
         assert blocks(run) == run["quality_blocks"] == []
+
+
+@pytest.mark.parametrize("response,reason", [
+    ({"value": "fourteen", "answers": True}, "confirmed"),
+    ({"value": "teen", "answers": True}, "unverified_value"),
+    ({"value": "14", "answers": True}, "unverified_value"),
+    ({"value": "", "answers": True}, "unverified_value"),
+    ({"value": "fourteen", "answers": False}, "refused"),
+    ({"value": "fourteen", "answers": 1}, "skipped"),
+    (None, "skipped"),
+])
+def test_mac_requires_a_supported_span_and_an_explicit_verdict(db, response, reason):
+    kid = knowledge.assert_fact(db, "The amber lodge has fourteen beds.", NOW)["id"]
+    item = knowledge.row(db, kid)
+    model = Model()
+
+    def reply(messages, schema, **kw):
+        assert list(schema["properties"]) == ["value", "answers"]
+        assert messages[-1]["private"] and item["statement"] in messages[-1]["content"]
+        assert kw["timeout"] == memory.CHECK_SECONDS
+        return response, []
+    model.structured = reply
+    model.chat = lambda *a, **kw: SimpleNamespace(text="fourteen")
+    result = {"items": [item | {"score": .92}], "retrieval": INFO}
+    selected, why = memory.select(db, "How many sleeping places are available?", NOW, None, model, result)
+    assert why == reason and selected == (result["items"] if reason == "confirmed" else [])
+    model.cfg.reasoning = False
+    assert memory.select(db, "How many sleeping places are available?", NOW, None, model, result) == ([], "skipped")
+
+
+@pytest.mark.parametrize("name", [context.SPARK_MODEL, context.MAC_MODEL])
+def test_shared_terms_keep_the_strict_property_check(db, name):
+    kid = knowledge.assert_fact(db, "The amber lodge has seven beds.", NOW)["id"]
+    model = Model()
+    model.cfg.model = name
+
+    def reply(messages, schema, **kw):
+        assert list(schema["properties"]) == ["answers"]
+        return {"answers": True}, []
+    model.structured = reply
+    result = {"items": [knowledge.row(db, kid)], "retrieval": {"mode": "lexical"}}
+    assert memory.select(db, "How many beds at the amber lodge?", NOW, None, model, result)[1] == "confirmed"

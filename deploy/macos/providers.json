@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b, MS-24a). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23); a later one is used only when the person chooses it at setup (`nsf setup --with model --model-provider vllm-metal`, recorded in ~/.config/neuroscifi/mac-providers.json). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22), the local model through llama.cpp (MS-24b, the default) and through vllm-metal (MS-24a) and the vision model through llama.cpp (mac-vision) are built; none is shown on a real Mac Studio yet. The search engine (MS-19) is built: it stays blocked on a Mac, whichever virtual machine runs it, until the control M7 (AM-6.11) passes on that Mac, at setup and after every start of its machine (owner decision D1); nothing of it is installed with Homebrew (D2). Nothing here claims equality with the DGX Spark (owner decision D10).",
+ "about": "The service providers of a Mac with Apple silicon (DESIGN 6.2-6.4; packages MS-18a, MS-19..MS-24b, MS-24a). Data, not code: each service's candidates in the order setup tries them; setup never moves to the next one on its own (owner decision D23); a later one is used only when the person chooses it at setup (`nsf setup --with model --model-provider vllm-metal`, recorded in ~/.config/neuroscifi/mac-providers.json). A Metal candidate is used only once its package has landed (built) and its contract rows pass on the Mac: memory by meaning (MS-20), speech recognition (MS-21), speech synthesis (MS-22), the local model through llama.cpp (MS-24b, the default) and through vllm-metal (MS-24a) and the vision model through llama.cpp (mac-vision) are built. Beta for Mac Studio. The search engine (MS-19) is built: it stays blocked on a Mac, whichever virtual machine runs it, until the control M7 (AM-6.11) passes on that Mac, at setup and after every start of its machine (owner decision D1); nothing of it is installed with Homebrew (D2). Nothing here claims equality with the DGX Spark (owner decision D10).",
  "services": {
   "model": [
    {
@@ -36,7 +36,7 @@
      "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's",
      "no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked",
      "background research is queued behind your questions by admission order only (llama-server reads no priority)",
-     "whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor)",
+     "Beta for Mac Studio. Metal is the default (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor)",
      "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
     ],
     "optional_rows": [
@@ -158,7 +158,7 @@
     "limitations": [
      "the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's",
      "no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked",
-     "vllm-metal is a community plugin (alpha by its own classifiers), and this release came out on 2026-12-12; whether it runs under its sandbox profile on Apple's GPU, and its speed, are not known yet: it has not run on a real Mac",
+     "Beta for Mac Studio. vllm-metal is an optional community plugin (alpha by its own classifiers)",
      "its sandbox cannot keep it from listening on TCP off the loopback address (0.0.0.0 or ::): PyTorch's gloo, vLLM's control plane between its processes, listens on a TCP port even for one process, and a sandbox rule cannot name the address. The launcher points gloo at the loopback interface, and its socket guard looks at the server's internet sockets about once a second and kills the server when one is anywhere else. That is a check, not a refusal: a listener opened and closed between two checks is not seen (and can be opened again), and a server that slows the checks down can delay the kill to about 55 seconds; meanwhile such a listener could be reached from your network",
      "its sandbox lets it fork (vLLM runs its engine as a second process): a process that leaves the server's process group is still found by its sandbox, which it cannot drop, whatever name it gives itself: counted in the memory cap, watched by the socket guard and killed before each start, after each stop and at removal",
      "it runs on Apple's GPU only: there is no processor fallback (llama.cpp, the default provider, has one)",
@@ -558,7 +558,7 @@
      "the search engine runs inside a small Linux virtual machine on this Mac (2 processors and 2 GB of memory while it runs)",
      "it is switched on only once a check on this Mac shows that its container cannot reach this Mac's own services (control M7); until then, and whenever that check does not pass, it is blocked (decision D1)",
      "with Docker Desktop that check is expected to fail: Docker Desktop opens this Mac's own services to every container (host.docker.internal), and NeuroSciFi cannot close that inside Docker Desktop",
-     "nothing of it has run on a real Mac Studio yet",
+     "Beta for Mac Studio",
      "it is not unloaded while idle on a Mac yet (the idle policy reads containers)"
     ],
     "optional_rows": [],
@@ -635,7 +635,7 @@
      "the Mac runs the same vision model with its language part as an 8-bit file (Q8_0) and its image part as a 16-bit file (F16), on llama.cpp, not the DGX Spark's 16-bit weights on vLLM; where it points on a screen is not measured against the Spark",
      "no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked",
      "it is not started on demand and not stopped while idle on a Mac yet (the idle policy reads containers): once added it runs while you are logged in and holds about 14 GB of memory (an estimate); nsf services stop vision stops it until the next login",
-     "whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vision.env runs it on the processor)",
+     "Beta for Mac Studio. Metal is the default (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vision.env runs it on the processor)",
      "at most 2 images a request, each a PNG of at most 4194304 pixels, held by NeuroSciFi's front (the Spark's limit and the product's); an image's size, 64 to 4096 image tokens, by llama-server (the Spark's figures); a grounding answer's schema by llama-server's grammar (the front passes the Spark's structured_outputs as llama-server's json_schema)"
     ],
     "installs": [

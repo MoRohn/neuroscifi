@@ -1,5 +1,5 @@
 name: mac install (beta, informational)
-# "Beta only on Mac Studio": the one-command install, run on GitHub's Apple-silicon macOS runner exactly as a person
+# "Beta for Mac Studio": the one-command install, run on GitHub's Apple-silicon macOS runner exactly as a person
 # runs it from a NeuroSciFi folder, then the first answer, the console and Pocket, and one question. It is not a real
 # Mac Studio (a virtual Mac on Apple silicon, no GPU for programs): docs/install/VALIDATION.md says what it shows.
 #
@@ -68,7 +68,7 @@ jobs:
           start=$(date +%s)
           sh scripts/install/install.sh --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/2-install.txt"
           echo "install took $(( $(date +%s) - start )) s" | tee -a "$RUNNER_TEMP/t/2-install.txt"
-          grep -q "Beta only on Mac Studio" "$RUNNER_TEMP/t/2-install.txt"
+          grep -q "Beta for Mac Studio" "$RUNNER_TEMP/t/2-install.txt"
       - name: the install again (every step checked again)
         run: sh scripts/install/install.sh --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/3-install-again.txt"
       - name: the Mac download (NeuroSF-Installer-Mac.zip), unzipped with ditto and run as its own program
@@ -82,7 +82,7 @@ jobs:
           test -x "$installer"                                    # Archive Utility's way kept the exec bit
           grep -qx 'FROM_DOWNLOAD=1' "$installer"
           "$installer" --source "$PWD" --yes --no-start < /dev/null 2>&1 | tee -a "$RUNNER_TEMP/t/3b-download.txt"
-          grep -q "Beta only on Mac Studio" "$RUNNER_TEMP/t/3b-download.txt"
+          grep -q "Beta for Mac Studio" "$RUNNER_TEMP/t/3b-download.txt"
       - name: nsf check
         run: ~/.local/bin/nsf check < /dev/null 2>&1 | tee "$RUNNER_TEMP/t/4-check.txt"
       - name: one question (nsf llm ask, through the model setup found)

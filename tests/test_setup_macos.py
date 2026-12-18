@@ -46,6 +46,8 @@ def mac_plan(capsys, monkeypatch, home, computer, containers, memory=128 * 1024 
 
 def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_engines_terms(
         capsys, monkeypatch, home, computer):
+    # A fresh-machine fixture must not discover Docker Desktop on the physical test host.
+    monkeypatch.setattr(container_runtime, "DESKTOP_APPS", ())
     text = mac_plan(capsys, monkeypatch, home, computer, {}, weights_of=(), images=set())
     if os.environ.get("NSF_FREEZE_RECORD") == "1":           # recorded on purpose, then reviewed (as the Spark's)
         (GOLDEN / "plan-fresh.txt").write_text(text, encoding="utf-8")
@@ -55,7 +57,7 @@ def test_the_plan_screen_of_a_fresh_mac_names_what_is_not_built_and_the_search_e
     search = text[text.index("  The search engine: "):text.index("  The local model: ")]      # built by MS-19
     assert "Runs on: SearXNG, the same pinned image with the same container settings" in search
     assert "no Homebrew and no administrator's password" in search and "sha256" in search
-    assert "control M7" in search and "(decision D1)" in search and "real Mac Studio" in search
+    assert "control M7" in search and "(decision D1)" in search and "Beta for Mac Studio" in search
     model = text[text.index("  The local model: "):text.index("  Memory by meaning: ")]   # built by MS-24b
     assert "Runs on: llama.cpp's llama-server (v1.1.1)" in model and "about 95 GB of free disk at the peak" in model
     assert "tensor identity to an independent conversion: not checked" in model and "1 to 3 hours" in model

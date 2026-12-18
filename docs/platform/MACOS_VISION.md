@@ -1,7 +1,8 @@
 # The vision model on a Mac (package mac-vision)
 
-A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
-guarantee. It is the same model as the DGX Spark's, Holo-3.1-9B, with its language part as an 8-bit file (Q8_0) and its
+**Beta for Mac Studio**
+
+It is the same model as the DGX Spark's, Holo-3.1-9B, with its language part as an 8-bit file (Q8_0) and its
 image part as a 16-bit file (F16), served by llama.cpp instead of the Spark's 16-bit weights on vLLM. Where it points
 on a screen, its speed and its memory use on a Mac are not measured, and nothing here claims them equal to the Spark's
 (owner decision D10 is unsigned).

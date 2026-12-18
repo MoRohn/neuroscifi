@@ -60,7 +60,7 @@ def test_vllm_metal_is_built_second_on_96_gib_and_says_what_it_cannot_promise():
     assert second.built and second.package == "MS-24a" and not second.containers and second.accelerator == "metal"
     assert second.min_memory_gb == 96 and second.memory_decision == "D6"
     said = " ".join((second.runtime, *second.limitations, *(n.what for n in second.prerequisites)))
-    for words in ("not the DGX Spark's FP8 file", "D3", "it has not run on a real Mac", "no processor fallback",
+    for words in ("not the DGX Spark's FP8 file", "D3", "Beta for Mac Studio", "no processor fallback",
                   "not measured on a Mac", "no compiler needed", "macOS 15 or later", "vLLM 0.35.0",
                   "vllm-metal 0.35.0", "MLX 0.32.5"):
         assert words in said, words

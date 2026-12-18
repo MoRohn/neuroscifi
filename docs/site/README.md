@@ -48,7 +48,7 @@ commands"). The six-stage wizard it replaced, with its two choices and personali
 itself recommends the install and asks for it.
 
 - **The download.** `get-boot.js` picks it before first paint from what the browser says (`userAgentData.platform`,
-  else `navigator.platform`): a Mac gets **Download for Mac (beta)** with "Beta only on Mac Studio" under it, Windows
+  else `navigator.platform`): a Mac gets **Download for Mac (beta)** with "Beta for Mac Studio" under it, Windows
   gets "Windows: not yet" and nothing to download, anything else **Download for Linux**; a phone or tablet gets the
   Linux download and a note to download on the computer instead. Each button names its file and size. "Not this
   computer?" (three radios) chooses another; nothing is kept between visits. Without script both downloads and both

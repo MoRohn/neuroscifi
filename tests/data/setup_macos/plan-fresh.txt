@@ -11,7 +11,7 @@ This is what setup will do:
       Limitation: the search engine runs inside a small Linux virtual machine on this Mac (2 processors and 2 GB of memory while it runs).
       Limitation: it is switched on only once a check on this Mac shows that its container cannot reach this Mac's own services (control M7); until then, and whenever that check does not pass, it is blocked (decision D1).
       Limitation: with Docker Desktop that check is expected to fail: Docker Desktop opens this Mac's own services to every container (host.docker.internal), and NeuroSciFi cannot close that inside Docker Desktop.
-      Limitation: nothing of it has run on a real Mac Studio yet.
+      Limitation: Beta for Mac Studio.
       Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
   The local model: answers and research are written on this computer.
       Now: not installed (missing the weights and the local model's program, llama.cpp (built here from source)). Setup: leaves it out for now; NeuroSciFi works without it.
@@ -22,7 +22,7 @@ This is what setup will do:
       Limitation: the Mac runs the same model as an 8-bit file (Q8_0), not the DGX Spark's FP8 file; its answers are not measured against the Spark's.
       Limitation: no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked.
       Limitation: background research is queued behind your questions by admission order only (llama-server reads no priority).
-      Limitation: whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor).
+      Limitation: Beta for Mac Studio. Metal is the default (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vllm.env runs it on the processor).
       Limitation: it is not unloaded while idle on a Mac yet (the idle policy reads containers).
       If it does not work here, setup says why and leaves it out; it never moves to another way of running it on its own.
       Another way to run it, only if you choose it: vLLM with its Metal plugin, beta (nsf setup --with model --model-provider vllm-metal).
@@ -64,7 +64,7 @@ This is what setup will do:
       Limitation: the Mac runs the same vision model with its language part as an 8-bit file (Q8_0) and its image part as a 16-bit file (F16), on llama.cpp, not the DGX Spark's 16-bit weights on vLLM; where it points on a screen is not measured against the Spark.
       Limitation: no reference conversion is pinned yet (owner decision D3): this Mac's first conversion is recorded and later ones must match it; tensor identity to an independent conversion: not checked.
       Limitation: it is not started on demand and not stopped while idle on a Mac yet (the idle policy reads containers): once added it runs while you are logged in and holds about 14 GB of memory (an estimate); nsf services stop vision stops it until the next login.
-      Limitation: whether Apple's GPU works under its sandbox profile, and its speed, are not known yet: it has not run on a real Mac (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vision.env runs it on the processor).
+      Limitation: Beta for Mac Studio. Metal is the default (NSF_LLAMA_METAL=0 in ~/.config/neuroscifi/inference/vision.env runs it on the processor).
       Limitation: at most 2 images a request, each a PNG of at most 4194304 pixels, held by NeuroSciFi's front (the Spark's limit and the product's); an image's size, 64 to 4096 image tokens, by llama-server (the Spark's figures); a grounding answer's schema by llama-server's grammar (the front passes the Spark's structured_outputs as llama-server's json_schema).
   Research on its own: when idle, your Neuro agent looks into open questions from your own records, at most 20 searches a day.
       Setup: will turn it on (you can turn it off at any time).

@@ -91,7 +91,7 @@ def release_notes(files: dict[str, bytes], base_url: str = build_site.DEFAULT_BA
     return (f"The installer the guided page hands out: {base_url}get/\n\n{installs}\n\n"
             "- `NeuroSF-Installer-Linux.zip` holds `Install-NeuroSF.sh`, for a 64-bit Linux computer.\n"
             "- `NeuroSF-Installer-Mac.zip` holds `Install-NeuroSF.command`, for a Mac with Apple silicon "
-            "(Beta only on Mac Studio: not yet verified on a real one, no guarantee).\n"
+            "(Beta for Mac Studio).\n"
             "- `install.sh` is the terminal way's installer, as the site serves it.\n\n"
             "Each zip holds `install.sh` with one line changed, `FROM_DOWNLOAD=1`. `SHA256SUMS` (`sha256sum -c "
             "SHA256SUMS`):\n\n"

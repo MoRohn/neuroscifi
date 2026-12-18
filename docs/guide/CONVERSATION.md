@@ -47,7 +47,9 @@ When you ask about yourself and you have not told it, it says so instead of gues
 in it about you that you did not say is taken out. It also knows the date and time from your machine's clock, and what you
 talked about and asked it to do over the last few days.
 
-On a standard DGX Spark with history on, text chat and Pocket can look further back. Try asking “What material
+With history on, text chat and Pocket can look further back on a standard DGX Spark or a Mac Studio
+running the local 30B model through llama.cpp with Metal. **Beta for Mac Studio**.
+A paired iPhone or iPad uses the same settings as its host. Try asking “What material
 did I use for the lighthouse hinge?” If you want to check a saved fact, try “From what we saved, what time does
 the community pool close?” Your agent can say when it couldn’t find that detail. It still forgets things on
 your schedule. [See which setups use this feature and how to turn it off](../acceleration/LONG_CONTEXT_EVALUATION.md).

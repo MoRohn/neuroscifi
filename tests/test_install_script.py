@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install" / "install.sh"
 TOOLS = ("awk", "sed", "grep", "cat", "mkdir", "rm", "mv", "ln", "chmod", "date", "tr", "head", "tail", "dirname",
          "basename", "id", "tar", "gzip", "mktemp", "cp", "touch", "readlink", "env", "ls", "sleep", "sh", "git",
-         "sha256sum", "du", "rmdir", "find")
+         "sha256sum", "du", "rmdir", "find", "ps")
 GIB_KB = 1024 * 1024
 SCHEMA = {"os", "arch", "machine", "machine_label", "memory_gib", "disk_free_gb", "gpu", "docker", "cdi", "python312",
           "uv", "git", "network", "recommend", "reasons", "fixes", "existing"}
@@ -461,7 +461,7 @@ def mac(m, name="Mac Studio", hw_model="Mac15,14", arch="arm64"):
     (m.sysroot / "proc" / "meminfo").unlink()
 
 
-BETA = "Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee"
+BETA = "Beta for Mac Studio"
 
 
 def test_a_mac_studio_gets_the_core_install_as_a_beta_without_docker_or_the_gpu_looked_for(machine):
@@ -500,13 +500,13 @@ def test_a_model_server_already_running_on_the_mac_is_named_and_left_to_setup(ma
     assert not any("ollama" in c.lower() and "install" in c for c in machine.calls())
 
 
-def test_another_apple_silicon_mac_is_the_same_beta_said_as_untested_beyond_the_mac_studio(machine):
+def test_another_apple_silicon_mac_gets_the_core_setup_note(machine):
     mac(machine, name="MacBook Pro", hw_model="Mac15,3")
     code, report = machine.check()
     assert code == 0 and report["machine"] == "mac" and report["machine_label"] == "a Mac with Apple silicon"
     assert report["recommend"] == "core"
     code, text = machine.run("--check")
-    assert BETA in text and "(this Mac is not a Mac Studio: untested beyond the Mac Studio it is built for)" in text
+    assert BETA in text and "(this Mac is not a Mac Studio. The installer will use the Apple silicon core setup.)" in text
 
 
 def test_without_a_model_name_the_model_identifier_names_a_mac_studio(machine):

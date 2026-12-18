@@ -1,9 +1,8 @@
 # Speech recognition on a Mac (package MS-21)
 
-A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
-guarantee. It is speech recognition only (what your microphone says, as text); speech synthesis is a separate package.
-It runs on the processor, not on Apple's GPU, and nothing here claims its speed or its accuracy equal to the DGX
-Spark's (owner decision D10 is unsigned).
+**Beta for Mac Studio**
+
+Speech recognition turns microphone audio into text on the processor. Speech synthesis is a separate package.
 
 Add it with `nsf setup --with voice`. The installer's core install on a Mac never plans it.
 

@@ -30,6 +30,36 @@ def is_dgx_spark() -> bool:
     return system() == "NVIDIA_DGX_Spark"
 
 
+def native_mac_chat(model, key_file) -> bool:
+    """Recognise the installed Metal provider. vLLM-Metal shares its alias and port.
+
+    Setup owns the hardware check. Consult the actual launcher and its settings on
+    each check so a provider switch during generation also invalidates the reply.
+    """
+    from pathlib import Path
+    from . import current
+    machine = current()
+    if machine.adapters != "darwin" or not key_file:
+        return False
+    home = Path.home()
+    try:
+        choices = machine.providers.for_service("model")
+        if not choices or choices[0].id != "llama-cpp":
+            return False
+        runner = machine.providers.runner(choices[0], home=home)
+        if not runner or not runner.installed(home):
+            return False
+        cfg = runner.read_config(home) or {}
+        return (cfg.get("service") == "model" and cfg.get("format") == 1 and cfg.get("metal") is True
+                and cfg.get("served_name") == model and cfg.get("file") == model + ".gguf"
+                and cfg.get("server") == str(runner.program(home))
+                and cfg.get("port") == 8811 and cfg.get("key_file") == str(key_file)
+                and cfg.get("max_len") == 32768 and cfg.get("slots") in (1, 4)
+                and cfg.get("ctx") == 32768 * cfg["slots"])
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
 def normalise_arch(raw: str) -> str:
     """"aarch64" (Linux) and "arm64" (macOS) are one architecture; so are "x86_64" and "amd64"."""
     return _ARCH.get(str(raw).lower(), str(raw).lower())

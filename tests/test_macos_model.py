@@ -60,7 +60,7 @@ def test_llama_cpp_is_built_first_and_vllm_metal_is_the_second_choice():
     said = " ".join((first.runtime, *first.limitations, *(n.what for n in first.prerequisites)))
     assert "not the DGX Spark's FP8 file" in said and "not measured against the Spark's" in said
     assert "tensor identity to an independent conversion: not checked" in said and "D3" in said
-    assert "has not run on a real Mac" in said and "NSF_LLAMA_METAL=0" in said
+    assert "Beta for Mac Studio" in said and "NSF_LLAMA_METAL=0" in said
     assert "95 GB of free disk at the peak" in said and "61 GB" in said and "1 to 3 hours" in said
     assert not re.search(r"\b(equal to|same as the Spark|as fast as|as accurate as)\b", said)
     assert all(n.pinned for n in first.prerequisites[1:]) and not any(n.admin for n in first.prerequisites)
@@ -1051,3 +1051,48 @@ def test_the_tiny_driver_records_cannot_start_rather_than_passed(tmp_path, monke
     a = type("A", (), {"evidence": tmp_path, "work": tmp_path, "port": 8811, "key": None})()
     assert driver.probe(a) == 3
     assert json.loads((tmp_path / "probe.json").read_text())["verdict"] == "cannot start on the runner"
+
+
+@pytest.mark.parametrize("slots", [1, 4])
+def test_native_chat_checks_the_installed_launcher_and_per_request_context(tmp_path, monkeypatch, slots):
+    """One-slot compatibility run and the Studio install use the same 32K per question."""
+    from neuroscifi.inference import context
+    from neuroscifi.inference.config import InferenceConfig
+    from neuroscifi.inference.gateway import Gateway
+    from neuroscifi.machine.darwin.providers import write_choice
+
+    monkeypatch.delenv("NSF_LONG_CONTEXT", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    mac = select.build("darwin")
+    srv = mac.providers.runner(provider(), home=tmp_path)
+    key = tmp_path / "inference" / "api_key"
+    where = {"model": tmp_path / "weights", "file": Q8 + ".gguf", "key_file": key, "port": 8811,
+             "served_name": Q8, "files": settings(tmp_path)["files"],
+             **model.kv_plan(13958643712, 32768, slots, 98304)}
+    gw = Gateway(InferenceConfig(base_url="http://127.0.0.1:8811/v1", model=Q8, key_file=str(key)))
+    assert context.MAC_MODEL == Q8
+    with machine.use(mac):
+        assert not context.dialogue_enabled(gw)
+        srv.configure(tmp_path, where)
+        assert context.dialogue_enabled(gw)
+        assert not context.enabled(gw) and not context.dialogue_enabled(gw, spoken=True)
+        monkeypatch.setenv("NSF_LONG_CONTEXT", "0")
+        assert not context.dialogue_enabled(gw)
+        monkeypatch.delenv("NSF_LONG_CONTEXT")
+        write_choice("model", "vllm-metal", tmp_path)
+        assert not context.dialogue_enabled(gw)
+        write_choice("model", "llama-cpp", tmp_path)
+        assert context.dialogue_enabled(gw)
+        path = srv.place("config", tmp_path)
+        good = json.loads(path.read_text())
+        for change in ({"metal": False}, {"served_name": "other"}, {"ctx": 16384}, {"slots": 8},
+                       {"max_len": 16384}, {"port": 9999}, {"key_file": "other"}, {"server": "other"}):
+            path.write_text(json.dumps(good | change))
+            assert not context.dialogue_enabled(gw)
+        path.write_text("{")
+        assert not context.dialogue_enabled(gw)
+        path.write_text(json.dumps(good))
+        srv.supervision.plist_path(srv.labels()["server"]).unlink()
+        assert not context.dialogue_enabled(gw)
+    with machine.use(select.build("linux")):
+        assert not context.dialogue_enabled(gw)

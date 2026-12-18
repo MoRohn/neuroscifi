@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
@@ -64,7 +65,7 @@ def test_the_vision_provider_is_llama_cpp_built_here_without_containers_and_says
     said = " ".join((p.runtime, *p.limitations, *(n.what for n in p.prerequisites)))
     assert "not the DGX Spark's 16-bit weights on vLLM" in said and "not measured against the Spark" in said
     assert "tensor identity to an independent conversion: not checked" in said and "D3" in said
-    assert "it has not run on a real Mac" in said and "NSF_LLAMA_METAL=0" in said
+    assert "Beta for Mac Studio" in said and "NSF_LLAMA_METAL=0" in said
     assert "18.8 GB" in said and "32 GB of free disk at the peak" in said and "30 to 60 minutes" in said
     assert "at most 2 images a request" in said and "not stopped while idle on a Mac" in said
     assert not re.search(r"\b(equal to|same as the Spark|as fast as|as accurate as)\b", said)
@@ -485,6 +486,17 @@ def test_the_fronts_image_limits_are_the_gateways():
     assert front.PNG_SIGNATURE == gateway.PNG_SIGNATURE
 
 
+def _after_requests(server):
+    # The client can receive the last byte before relay's finally releases its reservation.
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        with server.active_lock:
+            if server.active == 0:
+                return server.held
+        time.sleep(0.005)
+    pytest.fail("Mac front did not finish handling the request")
+
+
 def test_what_reading_requests_costs_at_once_is_capped_and_given_back(vision_front):
     server = vision_front.server
     assert server.config.budget == 480 << 20
@@ -492,18 +504,21 @@ def test_what_reading_requests_costs_at_once_is_capped_and_given_back(vision_fro
     for kind in ("model", "vision"):                  # the largest request fits alone, whatever its characters
         assert front.ASTRAL_FACTOR * front.KINDS[kind]["max_request"] <= front.KINDS[kind]["budget"]
     body = json.dumps({"model": "m", "messages": [{"role": "user", "content": [IMAGE]}]}).encode()
+    occupied = (480 << 20) - front.PARSE_FACTOR * len(body)
     with server.held_lock:
-        server.held = (480 << 20) - front.PARSE_FACTOR * len(body) + 1     # two large requests are being answered
+        server.held = occupied + 1     # two large requests are being answered
     status, answer = post(vision_front.port, body)
     assert status == 503 and b"holding other large requests" in answer and vision_front.raw == []
+    assert _after_requests(server) == occupied + 1
     with server.held_lock:
-        server.held = (480 << 20) - front.PARSE_FACTOR * len(body)        # room for the bytes, not for parsing them
+        server.held = occupied        # room for the bytes, not for parsing them
     status, answer = post(vision_front.port, body)
     assert status == 503 and vision_front.raw == []
+    assert _after_requests(server) == occupied
     with server.held_lock:
         server.held = 0
     assert post(vision_front.port, body)[0] == 200 and post(vision_front.port, b"[1]")[0] == 400
-    assert server.held == 0                                       # each request gave back what it held
+    assert _after_requests(server) == 0                                       # each request gave back what it held
 
 
 def test_a_model_request_of_millions_of_tiny_objects_is_refused_before_it_is_parsed(model_front):
@@ -513,7 +528,7 @@ def test_a_model_request_of_millions_of_tiny_objects_is_refused_before_it_is_par
     assert len(body) <= 8 << 20
     status, answer = post(model_front.port, body)
     assert status == 413 and b"more to read than it ever holds" in answer and model_front.raw == []
-    assert model_front.server.held == 0
+    assert _after_requests(model_front.server) == 0
 
 
 def _handler(kind):

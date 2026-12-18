@@ -646,7 +646,7 @@ def test_the_wer_of_a_known_pair_and_the_recordings_pin():
 def test_the_document_says_what_is_unproven_and_what_the_mac_does_not_claim():
     doc = (ROOT / "docs" / "platform" / "MACOS_ASR.md").read_text()
     flat = " ".join(doc.split())
-    for sentence in ("on the processor", "Beta only on Mac Studio", "Command Line Tools", "xcode-select --install",
+    for sentence in ("on the processor", "Beta for Mac Studio", "Command Line Tools", "xcode-select --install",
                      "never installs Homebrew", "ggml-large-v3-turbo.bin", "sha256", "nsf setup --with voice"):
         assert sentence in flat, sentence
     assert not re.search(r"\b(equal to the Spark|same accuracy|as accurate as)\b", flat)

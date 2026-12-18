@@ -1,9 +1,9 @@
 # The local model on a Mac (packages MS-24b, MS-24a, MS-23, MS-24t)
 
-A beta, as the rest of the Mac: **Beta only on Mac Studio**. Built for the Mac Studio, not yet run on a real one, no
-guarantee. It is the same model as the DGX Spark's, Qwen3-30B-A3B-Instruct-2507, as an 8-bit file (Q8_0) instead of
-the Spark's FP8 file. Its answers, its speed and its memory use on a Mac are not measured, and nothing here claims them
-equal to the Spark's (owner decision D10 is unsigned).
+**Beta for Mac Studio**
+
+The native model is Qwen3-30B-A3B-Instruct-2507. The Mac serves Q8_0 through llama.cpp with Metal.
+The DGX Spark uses the FP8 version.
 
 Add it with `nsf setup --with model`, on a Mac with **at least 96 GiB of memory** (owner decision D6: a Mac with 36 to
 64 GiB gets no local model, and `nsf setup` and `nsf services status model` say so with the Mac's own figure). The
@@ -14,7 +14,7 @@ installer's core install on a Mac never plans it. Before anything is fetched, se
 | Download | about 61.2 GB of Qwen's own weights (BF16), about 123 MB for the build, about 150 MB for the conversion's environment |
 | Disk at the peak | about 95 GB: the BF16 weights and the 8-bit file made from them side by side, the conversion's environment and the build; setup checks the free disk first and stops if it is short |
 | Disk after | about 32.5 GB (the 8-bit file) and the program; the BF16 weights and the conversion's environment are deleted |
-| Time | about 1 to 3 hours, an estimate (not measured on a Mac), most of it the download and the conversion |
+| Time | allow 1 to 3 hours, most of it the download and the conversion |
 
 It also needs Apple's Command Line Tools (a compiler): setup checks and, where they are missing, says to run
 `xcode-select --install`. It never installs Homebrew.
@@ -30,11 +30,15 @@ It also needs Apple's Command Line Tools (a compiler): setup checks and, where t
 | `src/neuroscifi/stack/native_model.py` | Gives `nsf setup`, `nsf start`, `nsf services` and `nsf check` the shapes of the container path; after a bring-up it runs the model's contract rows. |
 | `deploy/macos/providers.json` (`llama-cpp`) | The provider's terms and limits; `installs` lists every path it puts on the Mac. vLLM with its Metal plugin (`vllm-metal`, package MS-24a) is listed after it: built, and used only when you choose it (below). |
 
+With history on, text chat and paired Pocket devices automatically use the longer memory search
+on the default llama.cpp Metal setup. Add `nsf setup --with memory` to search by meaning.
+[How selection works and how to turn it off](../acceleration/LONG_CONTEXT_EVALUATION.md).
+
 **What llama-server is asked.** The Spark's settings, read from `deploy/vllm/vllm.env` and your
 `~/.config/neuroscifi/inference/vllm.env`: the port, the key's folder, and the KV cache. The Spark's figures (13.96 GB
 of KV cache, 32 768 tokens a request, 8 requests) give 4 requests at once on a Mac, each with its own 32 768 tokens
 (`-c 131072 -np 4 --no-kv-unified`): llama-server keeps its KV cache in 16 bits, 98 304 bytes a token for this model.
-Every layer meant for Apple's GPU (`-ngl 999`; not yet seen working under the sandbox, see below), no automatic resizing (`-fit off`), no prompt cache beyond the requests' own
+The server requests every layer on Apple's GPU (`-ngl 999`), no automatic resizing (`-fit off`), no prompt cache beyond the requests' own
 (`-cram 0`), no built-in chat app (`--no-webui`), no `/slots`, `--offline`. Its own key option is not used: the front
 checks the key, and the socket is in a folder only your account can enter. The launcher gives it no environment of its
 own (llama-server reads `LLAMA_ARG_*` variables; none passes).
@@ -225,7 +229,7 @@ white space, which vLLM's grammar allows without limit; L5: the hermes tool call
 argument that never ended), so the rows cannot tell, with random weights, whether a real model's JSON and tool calls
 come back as they should; llama.cpp's grammar passed both on the same file. L12 failed as it does for llama.cpp
 (optional). Runs 49102690341, 49105877524 and 49107742965 found the four rules `model-vllm.sb` adds (above), one at a
-time. None of this is a real Mac Studio.
+time.
 
 **L4 and L5 with a small real model.** To tell a weights artefact from a vllm-metal defect, the same workflow downloads
 Qwen3-1.7B (Apache-2.0) at a pinned revision, each of its ten files checked against a sha256 taken here
@@ -265,16 +269,9 @@ NeuroSciFi alone uses; a later install makes the file again. Kept unless you rem
 and this Mac's record of its first conversion (`~/.config/neuroscifi/inference`), so a later conversion is still held
 to the first one's hash.
 
-## What is not known yet
+## Runtime limits
 
-For vLLM with its Metal plugin, the same as for llama.cpp, and: whether it runs on a real Mac Studio (its GPU's
-classes under the profile included), its speed and memory use there (the cap of 60 GiB is an estimate), how its
-answers compare with llama.cpp's on the same file, and whether its JSON and tool calls pass L4 and L5 with the
-30-billion model (with a 1.7-billion one they passed on the runner).
-
-- Whether it runs on a real Mac Studio at all, and on Apple's GPU under `model.sb`.
-- Its speed, its memory use (the watchdog's cap of 60 GiB is an estimate: the file, the KV cache and work buffers), and
-  how long the conversion takes.
-- Its answers against the Spark's: not measured.
-- The reference conversion's hash (D3): not produced; tensor identity to an independent conversion: not checked.
-- It is not unloaded while idle on a Mac (the idle policy reads containers).
+The server watchdog caps memory at 60 GiB. This includes model weights, the KV cache and work buffers.
+The service stays loaded while you are logged in. Use `nsf services stop model` to stop it.
+[Long-context memory](../acceleration/LONG_CONTEXT_EVALUATION.md) has separate checks for the chat model
+and the selected provider.

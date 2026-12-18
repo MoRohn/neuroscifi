@@ -205,10 +205,8 @@ login shell (`su - pat`, so Ubuntu's umask 002 applies), against GitHub and the 
 
 On GitHub's Apple-silicon runner, 2026-12-11, branch `mac-beta`.
 
-**Beta only on Mac Studio: built for it, not yet verified on a real Mac Studio, no guarantee.** The runner is a virtual
-Mac (`VirtualMac2,1`, "Apple M1 (Virtual)", 7 GB of memory, macOS 26.7.2, `/bin/sh` = GNU bash 3.2.57), not a Mac
-Studio: the installer named it "a Mac with Apple silicon" and printed the line that it is untested beyond the Mac
-Studio. What the workflow `.github/workflows/mac-install.yml` does, as a person would from a NeuroSciFi folder:
+**Beta for Mac Studio.** The installer workflow uses an Apple silicon runner with 7 GB of memory
+(`VirtualMac2,1`, macOS 26.7.2). What the workflow `.github/workflows/mac-install.yml` does, as a person would from a NeuroSciFi folder:
 
 1. Ollama from Homebrew with `qwen2.5:0.5b`, started before the install: the "model server you already run" (CI
    installs it; the product never does).

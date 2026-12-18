@@ -137,7 +137,7 @@ def test_downloads_files_command_writes_the_release_and_names_it(tmp_path, capsy
     for name, data in expected.items():
         assert (tmp_path / name).read_bytes() == data, name
     notes = (tmp_path / "notes.md").read_text()
-    assert "never replaced" in notes and "Beta only on Mac Studio" in notes and sums in notes
+    assert "never replaced" in notes and "Beta for Mac Studio" in notes and sums in notes
     assert "development build" in notes and "installs `main` as it is" in notes
 
 

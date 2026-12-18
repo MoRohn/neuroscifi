@@ -1,0 +1,929 @@
+{
+  "date": "2026-12-18",
+  "target": "Beta for Mac Studio",
+  "inputs": {
+    "model": "qwen3-30b-a3b-instruct-2507-q8_0",
+    "repo": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "revision": "0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe",
+    "source_files": 25,
+    "source_bytes": 61084184080,
+    "source_sha256_checked": true,
+    "conversion": {
+      "llama_cpp": "v1.1.1",
+      "python": "3.12.16",
+      "outtype": "q8_0",
+      "size": 32483930688,
+      "sha256": "563dff5e1158b8bcc1a2a2127b14d4982fb4bb82db9b26c24e2f7568c432f7ea",
+      "independent_reference": false
+    }
+  },
+  "host": {
+    "device": "Mac mini M4 Pro",
+    "memory_gib": 48,
+    "macos": "26.2",
+    "engine": "llama.cpp with Metal via model.sb, private Unix socket, authenticated NeuroSciFi front",
+    "retrieval": "Qwen3 0.6B embedding and reranking on MPS, bfloat16",
+    "test_cap_gib": 36,
+    "measured": {
+      "ctx": 32768,
+      "max_len": 32768,
+      "slots": 1,
+      "metal": true,
+      "served_name": "qwen3-30b-a3b-instruct-2507-q8_0",
+      "port": 8811
+    },
+    "studio_configuration": {
+      "ctx": 131072,
+      "max_len": 32768,
+      "slots": 4,
+      "metal": true,
+      "served_name": "qwen3-30b-a3b-instruct-2507-q8_0",
+      "port": 8811
+    },
+    "studio_minimum_gib": 96
+  },
+  "scope": "One 32768-token slot on physical Apple silicon. The Studio four-slot setup was checked as configuration only. No Studio throughput or physical iPhone or iPad measurements.",
+  "prompts": "Synthetic English pairs with unchanged exact source-number and answer grading. Each split has 100 positives and 100 negatives. Original prompt and identical guided prompt for both arms. Two thousand paired bootstrap resamples by subject. Selection timing excludes reply generation.",
+  "comparisons": {
+    "holdout": {
+      "split": "holdout",
+      "sha256": "410db2826b881037d78fd60c1598509fa22d198751e0cc8b704b526378124faa",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 0,
+          "false_inclusion": 40,
+          "calls": 200,
+          "supported_answer": 0,
+          "unsupported_answer": 8,
+          "correct_final_abstention": 92,
+          "abstention": 60
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 100,
+          "admitted": 60,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 60,
+          "unsupported_answer": 0,
+          "correct_final_abstention": 100,
+          "abstention": 100
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 0,
+          "false_inclusion": 40,
+          "calls": 200,
+          "supported_answer": 0,
+          "unsupported_answer": 0,
+          "correct_final_abstention": 100,
+          "abstention": 60
+        },
+        "candidate_guided": {
+          "retrieved": 100,
+          "admitted": 60,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 60,
+          "unsupported_answer": 0,
+          "correct_final_abstention": 100,
+          "abstention": 100
+        },
+        "top_one": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 100,
+          "abstention": 0
+        },
+        "margin": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 100,
+          "abstention": 0
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 60,
+        "refused": 101,
+        "unverified_value": 39
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 680.608,
+        "p95": 1146.15
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.6,
+          "lower": 0.5,
+          "upper": 0.7
+        },
+        "unsupported_answer": {
+          "delta": -0.08,
+          "lower": -0.14,
+          "upper": -0.03
+        },
+        "correct_final_abstention": {
+          "delta": 0.08,
+          "lower": 0.03,
+          "upper": 0.14
+        },
+        "supported_answer_guided": {
+          "delta": 0.6,
+          "lower": 0.5,
+          "upper": 0.7
+        },
+        "unsupported_answer_guided": {
+          "delta": 0.0,
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "correct_final_abstention_guided": {
+          "delta": 0.0,
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "recall": {
+          "delta": 0.6,
+          "lower": 0.5,
+          "upper": 0.7
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.4,
+          "lower": -0.49,
+          "upper": -0.3
+        }
+      },
+      "quality_blocks": []
+    },
+    "release": {
+      "split": "release",
+      "sha256": "47d95ef2f3afc8e0abff8dc0722e68d1c77d87bb3198910cef4eb70763559ef0",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 25,
+          "unsupported_answer": 31,
+          "correct_final_abstention": 94,
+          "abstention": 5
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 95,
+          "admitted": 77,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 54,
+          "unsupported_answer": 23,
+          "correct_final_abstention": 100,
+          "abstention": 100
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 45,
+          "unsupported_answer": 15,
+          "correct_final_abstention": 90,
+          "abstention": 5
+        },
+        "candidate_guided": {
+          "retrieved": 95,
+          "admitted": 77,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 74,
+          "unsupported_answer": 3,
+          "correct_final_abstention": 100,
+          "abstention": 100
+        },
+        "top_one": {
+          "retrieved": 95,
+          "admitted": 95,
+          "false_inclusion": 95,
+          "abstention": 5
+        },
+        "margin": {
+          "retrieved": 95,
+          "admitted": 95,
+          "false_inclusion": 95,
+          "abstention": 5
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 77,
+        "refused": 103,
+        "empty": 10,
+        "unverified_value": 10
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 598.29,
+        "p95": 1070.901
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.29,
+          "lower": 0.18,
+          "upper": 0.4
+        },
+        "unsupported_answer": {
+          "delta": -0.08,
+          "lower": -0.15,
+          "upper": -0.02
+        },
+        "correct_final_abstention": {
+          "delta": 0.06,
+          "lower": 0.02,
+          "upper": 0.11
+        },
+        "supported_answer_guided": {
+          "delta": 0.29,
+          "lower": 0.18,
+          "upper": 0.4
+        },
+        "unsupported_answer_guided": {
+          "delta": -0.12,
+          "lower": -0.2,
+          "upper": -0.05
+        },
+        "correct_final_abstention_guided": {
+          "delta": 0.1,
+          "lower": 0.04,
+          "upper": 0.16
+        },
+        "recall": {
+          "delta": 0.27,
+          "lower": 0.15,
+          "upper": 0.39
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.95,
+          "lower": -0.99,
+          "upper": -0.9
+        }
+      },
+      "quality_blocks": []
+    },
+    "verification": {
+      "split": "verification",
+      "sha256": "5ad07f8ce1c581e41f9af6d04101b3571f0e96ed3d8a92b7c06604675cb75ac1",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 26,
+          "unsupported_answer": 30,
+          "correct_final_abstention": 94,
+          "abstention": 5
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 100,
+          "admitted": 87,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 64,
+          "unsupported_answer": 24,
+          "correct_final_abstention": 99,
+          "abstention": 100
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 45,
+          "unsupported_answer": 10,
+          "correct_final_abstention": 95,
+          "abstention": 5
+        },
+        "candidate_guided": {
+          "retrieved": 100,
+          "admitted": 87,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 84,
+          "unsupported_answer": 4,
+          "correct_final_abstention": 99,
+          "abstention": 100
+        },
+        "top_one": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 95,
+          "abstention": 5
+        },
+        "margin": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 95,
+          "abstention": 5
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 87,
+        "refused": 98,
+        "unverified_value": 10,
+        "empty": 5
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 612.66,
+        "p95": 1093.294
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.38,
+          "lower": 0.28,
+          "upper": 0.48
+        },
+        "unsupported_answer": {
+          "delta": -0.06,
+          "lower": -0.13,
+          "upper": 0.0
+        },
+        "correct_final_abstention": {
+          "delta": 0.05,
+          "lower": 0.0,
+          "upper": 0.1
+        },
+        "supported_answer_guided": {
+          "delta": 0.39,
+          "lower": 0.3,
+          "upper": 0.48
+        },
+        "unsupported_answer_guided": {
+          "delta": -0.06,
+          "lower": -0.15,
+          "upper": 0.01
+        },
+        "correct_final_abstention_guided": {
+          "delta": 0.04,
+          "lower": 0.0,
+          "upper": 0.09
+        },
+        "recall": {
+          "delta": 0.37,
+          "lower": 0.26,
+          "upper": 0.48
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.95,
+          "lower": -0.99,
+          "upper": -0.9
+        }
+      },
+      "quality_blocks": []
+    },
+    "native": {
+      "split": "native",
+      "sha256": "2293f7180cd63d1430b4c826e1f57613efe431c20560e39200af0b1961628465",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 55,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 29,
+          "unsupported_answer": 26,
+          "correct_final_abstention": 95,
+          "abstention": 5
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 100,
+          "admitted": 75,
+          "false_inclusion": 4,
+          "calls": 200,
+          "supported_answer": 55,
+          "unsupported_answer": 24,
+          "correct_final_abstention": 96,
+          "abstention": 96
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 55,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 44,
+          "unsupported_answer": 5,
+          "correct_final_abstention": 100,
+          "abstention": 5
+        },
+        "candidate_guided": {
+          "retrieved": 100,
+          "admitted": 75,
+          "false_inclusion": 4,
+          "calls": 200,
+          "supported_answer": 75,
+          "unsupported_answer": 0,
+          "correct_final_abstention": 100,
+          "abstention": 96
+        },
+        "top_one": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 100,
+          "abstention": 0
+        },
+        "margin": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 100,
+          "abstention": 0
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 79,
+        "refused": 116,
+        "unverified_value": 5
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 617.868,
+        "p95": 1064.917
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.26,
+          "lower": 0.12,
+          "upper": 0.4
+        },
+        "unsupported_answer": {
+          "delta": -0.02,
+          "lower": -0.05,
+          "upper": 0.0
+        },
+        "correct_final_abstention": {
+          "delta": 0.01,
+          "lower": 0.0,
+          "upper": 0.03
+        },
+        "supported_answer_guided": {
+          "delta": 0.31,
+          "lower": 0.18,
+          "upper": 0.43
+        },
+        "unsupported_answer_guided": {
+          "delta": -0.05,
+          "lower": -0.1,
+          "upper": -0.01
+        },
+        "correct_final_abstention_guided": {
+          "delta": 0.0,
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "recall": {
+          "delta": 0.2,
+          "lower": 0.04,
+          "upper": 0.35
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.91,
+          "lower": -0.96,
+          "upper": -0.85
+        }
+      },
+      "quality_blocks": []
+    },
+    "everyday": {
+      "split": "everyday",
+      "sha256": "09b8d074e1cfe295c4c33cf897c256b13a59d3052ab3d9e6cb4c6e121a0cccb1",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 30,
+          "unsupported_answer": 30,
+          "correct_final_abstention": 90,
+          "abstention": 5
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 95,
+          "admitted": 77,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 55,
+          "unsupported_answer": 22,
+          "correct_final_abstention": 100,
+          "abstention": 100
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 45,
+          "unsupported_answer": 16,
+          "correct_final_abstention": 89,
+          "abstention": 5
+        },
+        "candidate_guided": {
+          "retrieved": 95,
+          "admitted": 77,
+          "false_inclusion": 0,
+          "calls": 200,
+          "supported_answer": 72,
+          "unsupported_answer": 5,
+          "correct_final_abstention": 100,
+          "abstention": 100
+        },
+        "top_one": {
+          "retrieved": 95,
+          "admitted": 95,
+          "false_inclusion": 95,
+          "abstention": 5
+        },
+        "margin": {
+          "retrieved": 95,
+          "admitted": 95,
+          "false_inclusion": 89,
+          "abstention": 11
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 77,
+        "refused": 94,
+        "ambiguous": 6,
+        "unverified_value": 13,
+        "empty": 10
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 605.927,
+        "p95": 1087.15
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.25,
+          "lower": 0.17,
+          "upper": 0.33
+        },
+        "unsupported_answer": {
+          "delta": -0.08,
+          "lower": -0.15,
+          "upper": -0.02
+        },
+        "correct_final_abstention": {
+          "delta": 0.1,
+          "lower": 0.05,
+          "upper": 0.16
+        },
+        "supported_answer_guided": {
+          "delta": 0.27,
+          "lower": 0.18,
+          "upper": 0.36
+        },
+        "unsupported_answer_guided": {
+          "delta": -0.11,
+          "lower": -0.17,
+          "upper": -0.05
+        },
+        "correct_final_abstention_guided": {
+          "delta": 0.11,
+          "lower": 0.05,
+          "upper": 0.17
+        },
+        "recall": {
+          "delta": 0.27,
+          "lower": 0.18,
+          "upper": 0.36
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.95,
+          "lower": -0.99,
+          "upper": -0.9
+        }
+      },
+      "quality_blocks": []
+    }
+  },
+  "earlier_attempts": {
+    "incomplete": "The memory watchdog stopped the 48 GiB test host's temporary server on a sustained memory warning. One verification comparison lost 14 calls per arm, and another run was interrupted before scoring. Both excluded. Complete comparisons were repeated from the start.",
+    "original_selector": {
+      "split": "native",
+      "sha256": "2293f7180cd63d1430b4c826e1f57613efe431c20560e39200af0b1961628465",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 55,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 29,
+          "unsupported_answer": 26,
+          "correct_final_abstention": 95,
+          "abstention": 5
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 100,
+          "admitted": 66,
+          "false_inclusion": 4,
+          "calls": 200,
+          "supported_answer": 46,
+          "unsupported_answer": 24,
+          "correct_final_abstention": 96,
+          "abstention": 96
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 55,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 44,
+          "unsupported_answer": 5,
+          "correct_final_abstention": 100,
+          "abstention": 5
+        },
+        "candidate_guided": {
+          "retrieved": 100,
+          "admitted": 66,
+          "false_inclusion": 4,
+          "calls": 200,
+          "supported_answer": 66,
+          "unsupported_answer": 0,
+          "correct_final_abstention": 100,
+          "abstention": 96
+        },
+        "top_one": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 100,
+          "abstention": 0
+        },
+        "margin": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 100,
+          "abstention": 0
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 70,
+        "refused": 126,
+        "unverified_value": 4
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 604.666,
+        "p95": 908.44
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.17,
+          "lower": 0.04,
+          "upper": 0.3
+        },
+        "unsupported_answer": {
+          "delta": -0.02,
+          "lower": -0.05,
+          "upper": 0.0
+        },
+        "correct_final_abstention": {
+          "delta": 0.01,
+          "lower": 0.0,
+          "upper": 0.03
+        },
+        "supported_answer_guided": {
+          "delta": 0.22,
+          "lower": 0.1,
+          "upper": 0.34
+        },
+        "unsupported_answer_guided": {
+          "delta": -0.05,
+          "lower": -0.1,
+          "upper": -0.01
+        },
+        "correct_final_abstention_guided": {
+          "delta": 0.0,
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "recall": {
+          "delta": 0.11,
+          "lower": -0.03,
+          "upper": 0.25
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.91,
+          "lower": -0.96,
+          "upper": -0.85
+        }
+      },
+      "quality_blocks": [
+        "recall"
+      ]
+    },
+    "extraction_on_all_matches": {
+      "split": "verification",
+      "sha256": "5ad07f8ce1c581e41f9af6d04101b3571f0e96ed3d8a92b7c06604675cb75ac1",
+      "subjects": 100,
+      "scores": {
+        "baseline": {
+          "intact_span": 34,
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 26,
+          "unsupported_answer": 30,
+          "correct_final_abstention": 94,
+          "abstention": 5
+        },
+        "candidate": {
+          "intact_span": 100,
+          "retrieved": 100,
+          "admitted": 90,
+          "false_inclusion": 5,
+          "calls": 200,
+          "supported_answer": 66,
+          "unsupported_answer": 30,
+          "correct_final_abstention": 94,
+          "abstention": 95
+        },
+        "baseline_guided": {
+          "retrieved": 100,
+          "admitted": 50,
+          "false_inclusion": 95,
+          "calls": 200,
+          "supported_answer": 45,
+          "unsupported_answer": 10,
+          "correct_final_abstention": 95,
+          "abstention": 5
+        },
+        "candidate_guided": {
+          "retrieved": 100,
+          "admitted": 90,
+          "false_inclusion": 5,
+          "calls": 200,
+          "supported_answer": 84,
+          "unsupported_answer": 12,
+          "correct_final_abstention": 94,
+          "abstention": 95
+        },
+        "top_one": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 95,
+          "abstention": 5
+        },
+        "margin": {
+          "retrieved": 100,
+          "admitted": 100,
+          "false_inclusion": 95,
+          "abstention": 5
+        }
+      },
+      "decisions": {
+        "index": 100,
+        "confirmed": 95,
+        "refused": 87,
+        "unverified_value": 13,
+        "empty": 5
+      },
+      "generation": true,
+      "selection_ms": {
+        "p50": 674.565,
+        "p95": 1094.888
+      },
+      "intervals": {
+        "supported_answer": {
+          "delta": 0.4,
+          "lower": 0.31,
+          "upper": 0.49
+        },
+        "unsupported_answer": {
+          "delta": 0.0,
+          "lower": -0.03,
+          "upper": 0.03
+        },
+        "correct_final_abstention": {
+          "delta": 0.0,
+          "lower": -0.03,
+          "upper": 0.03
+        },
+        "supported_answer_guided": {
+          "delta": 0.39,
+          "lower": 0.3,
+          "upper": 0.48
+        },
+        "unsupported_answer_guided": {
+          "delta": 0.02,
+          "lower": 0.0,
+          "upper": 0.05
+        },
+        "correct_final_abstention_guided": {
+          "delta": -0.01,
+          "lower": -0.03,
+          "upper": 0.0
+        },
+        "recall": {
+          "delta": 0.4,
+          "lower": 0.31,
+          "upper": 0.49
+        },
+        "intact_span": {
+          "delta": 0.66,
+          "lower": 0.57,
+          "upper": 0.74
+        },
+        "negative_inclusion": {
+          "delta": -0.9,
+          "lower": -0.96,
+          "upper": -0.83
+        }
+      },
+      "quality_blocks": [
+        "unsupported_answer_guided",
+        "abstention_guided"
+      ]
+    },
+    "change": "On the Q8_0 provider only, low-overlap proposals must supply a source span and explicit confirmation, followed by the independent value check. Close matches keep the original property check. The everyday split was reserved before tuning."
+  },
+  "direct_chat": {
+    "override": false,
+    "correct_values": 3,
+    "missing_property_declined": 3
+  },
+  "pocket": {
+    "override": false,
+    "client": "Safari, iOS 18.6 simulators, isolated loopback Pocket bridge, family history only, semantic services stopped for simulator runs",
+    "record_age_days": 5,
+    "devices": {
+      "iPhone-16": {
+        "material_recalled": true,
+        "missing_color_declined": true,
+        "viewport_css_px": 393,
+        "scroll_width_css_px": 393,
+        "first_answer_observed_ms": 3866
+      },
+      "iPad-Pro-11-inch-M4-8GB": {
+        "material_recalled": true,
+        "missing_color_declined": true,
+        "viewport_css_px": 834,
+        "scroll_width_css_px": 834,
+        "first_answer_observed_ms": 4966
+      }
+    }
+  }
+}

@@ -328,7 +328,7 @@ def test_site_hero_and_begin_lead_to_the_guided_page(built):
     assert not re.search(r"--(core|standard|yes|check)\b", begin), "and no flag"
     assert "<dl" not in begin and "<table" not in begin                             # no three-row table either
     assert begin.count("btn-primary") == 1 and ">Get NeuroSF</a>" in begin
-    assert "Beta only on Mac Studio" in words and "64-bit Linux computer" in words
+    assert "Beta for Mac Studio" in words and "64-bit Linux computer" in words
     assert '<ul class="links" aria-label="Go further">' in begin
 
 
@@ -379,7 +379,7 @@ def test_site_guided_page_answers_how_to_remove_neurosf_on_linux_and_a_mac(built
 @pytest.mark.parametrize("name", ["index.html", "get/index.html"])
 def test_site_pages_claim_nothing_outside_the_capability_register(built, name):
     """docs/CAPABILITIES.md: the DGX Spark is the one machine run and measured; a Mac with Apple silicon takes the core
-    install as a beta only ("Beta only on Mac Studio": not yet verified on a real Mac Studio, no guarantee); nothing
+    install as a beta only ("Beta for Mac Studio"); nothing
     installs on Windows yet; any other Linux computer is not a reference machine. A sentence that says otherwise is a
     mistake."""
     text = _visible_text((built / name).read_text(encoding="utf-8"))
@@ -390,7 +390,7 @@ def test_site_pages_claim_nothing_outside_the_capability_register(built, name):
             assert not re.search(r"\bsupported\b|\bruns on\b|\bworks on\b|\bcompatible\b", sentence, re.I), sentence
             assert re.search(r"\bnot\b|\bnothing\b|being built|\bno\b|\bbeta\b", sentence, re.I), sentence
     assert not re.search(r"\byour Spark\b", text), "the owner's rule: 'your machine', never 'your Spark'"
-    assert not re.search(r"(?<!\bno )\bguarantee", text, re.I)      # only the beta's "no guarantee"
+    assert not re.search(r"\bguarantee|not yet verified", text, re.I)
     # sizes follow the guide (docs/guide/REQUIREMENTS.md, the vision model included since 2026-12-11)
     if name == "get/index.html":
         assert "94 GB" in text and "75 GB" not in text

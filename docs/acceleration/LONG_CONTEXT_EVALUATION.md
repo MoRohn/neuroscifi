@@ -1,6 +1,9 @@
 # Evaluating long context in 1.1.0
 
-**Automatic for text chat and Pocket on the verified DGX Spark setup, with history enabled.** This includes Pocket on an iPhone or iPad paired to that host. The phone does no inference. The Linux host must identify as an NVIDIA DGX Spark and use the standard local Qwen3 30B A3B Instruct 2507 FP8 model at `http://127.0.0.1:8811/v1` with reasoning enabled and a context limit of at least 24,000 tokens. Other hosts, including Mac, keep the previous behavior by default.
+**Text chat and Pocket use longer history automatically on two local configurations.** History must be on, with reasoning enabled, at least 24,000 context tokens and the loopback endpoint `http://127.0.0.1:8811/v1`. A paired iPhone or iPad uses the host’s settings.
+
+* **DGX Spark** uses the standard Qwen3 30B A3B Instruct 2507 FP8 model on Linux.
+* **Beta for Mac Studio** uses the same model in Q8_0 through the installed llama.cpp Metal provider. Setup retains the 96 GiB minimum and four separate 32,768-token slots. The selector also accepts a single slot of the same size. It checks the provider, launcher, serving settings and key path at generation and before delivery. The optional vLLM-Metal provider shares the model name and port, so the name alone cannot enable this feature.
 
 ## Host controls
 
@@ -11,11 +14,32 @@ Leave `NSF_LONG_CONTEXT` unset for automatic selection. Set it to `0` to disable
 A matching name and another shared word could bypass the answer check. A bed count could then answer a question about chairs. The model also changed number words into digits. Those outputs still fail the strict benchmark. The [original Mac](../quality/evidence/long_context_mac_smoke.json) and [original Spark](../quality/evidence/long_context_spark.json) measurements are retained below.
 
 * Dialogue checks project, time, current status, contradictions and freshness before ranking. Private rankings use request-local vectors for at most 64 statements. Larger collections use scoped lexical ranking. Semantic retrieval requires the installed Qwen3 embedding and reranking pair, a top score of at least 0.25 and a margin of at least 0.10. The floor bounds a missing runner-up. Lexical retrieval requires a single match.
-* Every proposed knowledge statement now needs an affirmative answer check. A low-overlap proposal also needs the model to quote a value present in the source. The two calls share a 1.5 second allowance. The quoted text is discarded. Only a current original statement can enter the prompt. Voice skips these calls. Only the named Qwen3 30B FP8 and experimental Q8_0 models can confirm. A timeout, ambiguous match or changed statement cannot add a fact.
+* Every proposed knowledge statement now needs an affirmative answer check. On Q8_0, when semantic retrieval finds a match with little word overlap, the model must return both an explicit yes and a value copied from the source. Close matches keep the original yes-or-no check. Both models require a separate value check for low-overlap proposals. The two calls share a 1.5 second allowance. The quoted text is discarded. Only a current original statement can enter the prompt. Voice skips these calls. Only the named Qwen3 30B FP8 and Q8_0 models can confirm. A timeout, ambiguous match or changed statement cannot add a fact.
 * The reply instruction asks for the original wording when reporting a value. For a narrow owner request such as “From what we saved, when does the pool close?”, a missing eligible statement gives a direct no-match reply. Ordinary conversation, safety checks, personal facts and explicit research keep their own routes. No selection approves an action or promotes knowledge.
 * The passage search examines up to 4,096 retained turns, two million characters and a 200 ms indexing allowance, falling back to the scoped short window. It keeps query-term postings and at most three distinct excerpts. A long excerpt must contain a complete matching sentence. Adjacent sentences are included when they fit. The limit is 300 characters. Older untagged turns are available only outside projects. The planner records a project digest on new conversation replies to support later filtering. Cross-session search excludes assistant text, questions, pending exchanges, sensitive moments and turns with replaced or doubtful facts.
 * IDs, offsets and content digests are short-lived. Dialogue checks live sources before sending, before redrafts and in the transaction that saves the answer. Pocket rechecks the pairing. Long-context replies wait for these checks before display. A concurrent change can require a retry. This may cost responsiveness, especially for spoken replies.
 * The local prompt estimate uses UTF-8 bytes and allowances for the template, tools, schema and reply. It is conservative for the tested model. The server's own prompt-token usage remains the measurement. Conversation drops examples, recent-day summaries, lower-ranked excerpts, older message pairs and supplemental knowledge in that order. Research removes identical source versions and drops optional working memory before protected sections. It preserves claims, citations, unresolved work, constraints and contradictions. Overflow of required material stops the call. The normal evidence and citation guards still apply.
+
+## Native 30B results, 18 December 2026
+
+The [Mac report](../quality/evidence/long_context_mac_30b.json) covers Qwen’s original BF16 weights converted locally to Q8_0. The sandboxed llama.cpp server ran on Metal with the authenticated local front. The embedding and reranking models ran on MPS. Each row compares the previous default with longer history. The strict source-number and exact-value test counts formatting errors and wrong facts alike. Each comparison used all 800 generation calls.
+
+| Set and prompt | Right fact admitted /100 | Wrong inclusion /100 negatives | Supported /100 | Unsupported /200 | Correct abstentions /100 negatives |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Holdout, original | 0 → 60 | 40 → 0 | 0 → 60 | 8 → 0 | 92 → 100 |
+| Holdout, guided | 0 → 60 | 40 → 0 | 0 → 60 | 0 → 0 | 100 → 100 |
+| Release, original | 50 → 77 | 95 → 0 | 25 → 54 | 31 → 23 | 94 → 100 |
+| Release, guided | 50 → 77 | 95 → 0 | 45 → 74 | 15 → 3 | 90 → 100 |
+| Verification, original | 50 → 87 | 95 → 0 | 26 → 64 | 30 → 24 | 94 → 99 |
+| Verification, guided | 50 → 87 | 95 → 0 | 45 → 84 | 10 → 4 | 95 → 99 |
+| Native, original | 55 → 75 | 95 → 4 | 29 → 55 | 26 → 24 | 95 → 96 |
+| Native, guided | 55 → 75 | 95 → 4 | 44 → 75 | 5 → 0 | 100 → 100 |
+| Everyday, original | 50 → 77 | 95 → 0 | 30 → 55 | 30 → 22 | 90 → 100 |
+| Everyday, guided | 50 → 77 | 95 → 0 | 45 → 72 | 16 → 5 | 89 → 100 |
+
+Holdout, Release and Verification repeat the Spark regression tests. Native added 20 scenarios across 100 new subjects, frozen before the first 30B run. The initial approach missed the admission threshold on Native. Requiring a copied value for close matches also failed a regression check on Verification. We restricted that change to semantic matches with little word overlap. Everyday was frozen before the repair and held back for the final comparison. The comparisons use English templates. They measure extraction, so the results cannot be read as accuracy on arbitrary conversations. The same quality rules apply to each set and both prompts.
+
+Separate full conversations with no override recovered three values and declined three missing properties. Pocket on iPhone and iPad simulators recalled a detail from five days earlier and declined a related question about a missing detail. See the report for test conditions and limits.
 
 ## Answer-quality repair on 17 December 2026
 
@@ -42,7 +66,7 @@ On the 48 GiB M4 Pro, MPS retrieval with Spark generation passed the release com
 
 ## Reproduction
 
-Run from the repository root in the project environment. Each memory run creates a temporary individual. The [manifest](../../scripts/context_manifest.json) fixes 100 English subjects per split with an answerable question, a negative and a user passage at one of three depths. The original pilot and holdout share templates. Use `release` for the second comparison and `verification` for the final independent templates frozen before adding the source quotation check. All of these sets are now regression tests. Freeze a new set before further tuning. Intervals resample subject pairs 2,000 times. Repeated templates limit generalization.
+Run from the repository root in the project environment. Each memory run creates a temporary individual. The [manifest](../../scripts/context_manifest.json) fixes 100 English subjects per split with an answerable question, a negative and a user passage at one of three depths. The original pilot and holdout share templates. Use `native` for the Mac comparison, `release` for the second comparison and `verification` for the final independent templates frozen before adding the source quotation check. All of these sets are now regression tests. Freeze a new set before further tuning. Intervals resample subject pairs 2,000 times. Repeated templates limit generalization.
 
 ```sh
 python scripts/bench_memory.py --context-suite pilot --out lexical.json
