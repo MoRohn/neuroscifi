@@ -28,6 +28,11 @@ export function between(before, after) {
   if (!b || (a && a.seq !== null && b.seq < a.seq)) return out;       // back at the exchange before: it has been told
   const same = a && a.seq === b.seq ? a : null;
   if (b.you?.text && (b.you.text !== same?.you?.text || b.you.final !== same?.you?.final)) out.push({ type: 'said', turn: b.seq, text: b.you.text, final: b.you.final });
+  // Final metadata may arrive after the exact same text streamed. Never re-feed words.
+  if (b.delivery && b.voice !== same?.voice) out.push({ type: 'delivery', turn: b.seq, delivery: b.delivery, voice: true });
+  if (b.talk?.delivery && b.talk.id !== same?.talk?.id && !b.talk.heavy) {
+    out.push({ type: 'delivery', turn: b.seq, delivery: b.talk.delivery });
+  }
   const was = replyOf(same)?.text ?? '', is = replyOf(b);
   // a spoken reply grows sentence by sentence; the fixed sentences of an answer that could not be given are no talk
   if (is && is.text !== was && (is.voice || b.talk || (b.response?.lead && b.response.form !== 'document'))) out.push({ type: 'reply', turn: b.seq, text: is.text, from: is.text.startsWith(was) ? was.length : 0, voice: is.voice, task: b.taskId, ...(b.talk?.heavy ? { calm: true } : {}) });

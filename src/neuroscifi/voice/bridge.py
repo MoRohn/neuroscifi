@@ -122,12 +122,14 @@ class Reply:
     # ("asks", the question asked), so a live session drops what a forget removed (hub.VoiceHub._prune).
     about: list = field(default_factory=list)
 
+    delivery: dict | None = None
+
     def public(self):
         return {"intent": self.intent, "speech": self.speech, "text": self.text, "source": self.source,
                 "label": self.label, "task_id": self.task_id, "sources": self.sources,
                 "confirm": None if self.confirm is None else {k: self.confirm[k] for k in
                                                               ("id", "action", "summary", "expires_at")},
-                "actions": self.actions}
+                "actions": self.actions, **({"delivery": self.delivery} if self.delivery else {})}
 
 
 def _say(intent, text, **kw):
@@ -594,11 +596,15 @@ class Bridge:
                                  f"Look up: {out['objective']}?{left}")
         said = " ".join(out["said"].split())
         # someone in danger hears all of it: the help text (dialogue/danger_help.py) is the whole reply
-        speech = [said] if out.get("risk") or len(said.split()) <= MAX_SPOKEN_WORDS else \
+        # A late caveat can reverse the meaning of an otherwise plausible opening.
+        qualified = (out.get("delivery") or {}).get("intent") == "uncertain" or re.search(
+            r"\b(?:however|except|unless|caution|warning|unconfirmed|uncertain|not verified|but|only if)\b", said, re.I)
+        speech = [said] if out.get("risk") or qualified or len(said.split()) <= MAX_SPOKEN_WORDS else \
             spoken(re.split(r"(?<=[.!?])\s+", said)) + ["The rest is on screen."]
         if out.get("no_model"):        # the fixed sentence: nothing was kept, so there is no exchange to link
             return Reply("talk", speech=speech, text=out["said"], label=out["label"])
         reply = Reply("talk", speech=speech, text=out["said"], source="model", label=out["label"])
+        reply.delivery = out.get("delivery")
         reply.record["turn"] = out["turn"]
         reply.about.append(("talk", out["turn"]))     # a forget of the exchange also leaves the open session (hub._prune)
         return reply

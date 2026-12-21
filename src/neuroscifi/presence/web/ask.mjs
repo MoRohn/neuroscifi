@@ -963,7 +963,7 @@ export function mountAsk(root, options = {}) {
     // the turn takes its task id, or is taken back when nothing was sent
     bubble = outKind[0] === 'accepted' ? B.accepted(bubble, outKind[1]) : vm.accepted ? bubble : B.withdraw(bubble, before);
     before = null;
-    if (outcome && outcome.kind === 'talk' && vm.accepted) bubble = B.talked(bubble, { said: vm.quote, turn: outcome.turn, heavy: outcome.situation === 'heavy' });
+    if (outcome && outcome.kind === 'talk' && vm.accepted) bubble = B.talked(bubble, { said: vm.quote, turn: outcome.turn, delivery: outcome.delivery, heavy: outcome.situation === 'heavy' });
     share(bubble);
     if (vm.accepted && field.value === text) field.value = '';
     if (vm.override && row) {

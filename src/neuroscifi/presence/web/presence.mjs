@@ -167,7 +167,8 @@ export class Presence {
     this.onInteract = () => { const now = Date.now(); if (now - this.local.interactedAt > 5000) { this.local.interactedAt = now; this.request(); } };
     document.addEventListener('pointerdown', this.onInteract, true);
     document.addEventListener('keydown', this.onInteract, true);
-    this.onVisibility = () => { if (document.hidden) this.living.keep(); this.player.setVisible(!document.hidden); };
+    this.living.background = document.hidden;
+    this.onVisibility = () => { this.living.background = document.hidden; if (document.hidden) { this.living.cancelDelivery(); this.living.keep(); } this.player.setVisible(!document.hidden); };
     this.onLeave = () => this.living.keep();
     addEventListener('pagehide', this.onLeave);
     this.onForget = () => this.living.forget();   // Pocket's pairing is erased: before its reload writes the body again
@@ -309,6 +310,7 @@ export class Presence {
   // Real voice activity from Lane V's page (event contract: docs/presence/VOICE_INTEGRATION.md).
   voice(d) {
     const now = Date.now(), prev = this.local.voice;
+    if (this.living.voiceDelivery && (!d.speaking || d.interrupted || d.output_muted)) this.living.cancelDelivery();
     const v = { mic_capturing: d.mic_capturing === true, speaking: d.speaking === true, output_muted: d.output_muted === true,
       mode: ['voice_text', 'voice_in_text_out', 'text_only'].includes(d.mode) ? d.mode : 'voice_text',
       level: Number.isFinite(d.level) ? Math.max(0, Math.min(1, d.level)) : null, at: now,

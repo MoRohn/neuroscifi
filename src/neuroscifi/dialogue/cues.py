@@ -709,7 +709,10 @@ def boundary(words):
 
 def directives(text: str, *, after_reply: bool) -> tuple:
     """The instructions about how to talk in `text`. Quoted text and code are not the person's own instruction."""
+    from . import delivery
     own = own_words(text)
+    if own == text.strip() and (changes := delivery.instructions(own, after_reply)):
+        return changes
     out = {}
     for rx, dimension, direction in _STYLE:
         m = rx.search(own)

@@ -25,7 +25,7 @@ import time
 from ..agent_words import words
 from ..instance import store as instance_store
 from ..instance.errors import InstanceError, NotFound, ValidationError
-from . import config, facts, learn, store, style
+from . import config, delivery, facts, learn, store, style
 
 CHOICES = {"less": -1, "natural": 0, "more": 1}
 CHOICE_WORDS = {-1: "less", 0: "natural", 1: "more"}
@@ -81,7 +81,7 @@ def view(db, person, now) -> dict:
     cfg, allowed = config.get(db, person), config.get(db)
     evidence = store.evidence(db, person)
     standing = [e for e in evidence if e["source"] in ("said", "set") and e["scope"] in ("always", "situation")]
-    choice = {}
+    choice = {k: CHOICE_WORDS[v] for k, v in delivery.overrides(standing, None).items()}
     for e in standing:
         if e["scope"] == "always" and e["dimension"] in style.DIMENSIONS:
             choice[e["dimension"]] = CHOICE_WORDS[e["direction"]]
@@ -93,7 +93,7 @@ def view(db, person, now) -> dict:
                                                                                          states=("adopted", "trial"))],
             "told": facts.shown(facts.known(db, person, replaced=False)),      # Day 1: each one forgotten on its own
             "dimensions": [{"dimension": d, "name": name, "less": less, "more": more,
-                            "choice": choice.get(d, "natural")} for d, (name, less, more) in style.DIMENSIONS.items()],
+                            "choice": choice.get(d, "natural")} for d, (name, less, more) in (style.DIMENSIONS | delivery.CONTROLS).items()],
             "conversations": db.execute("SELECT count(DISTINCT thread) FROM dialogue_turns WHERE person=?",
                                         (person,)).fetchone()[0],
             # SEC-04: the latest exchanges, newest first, each one to forget on its own from the page
@@ -292,7 +292,7 @@ def register(sub):
     what = p.add_mutually_exclusive_group()
     what.add_argument("--learned", action="store_true", help="what was learned about talking with you, why, how sure")
     what.add_argument("--set", nargs=2, metavar=("DIMENSION", "CHOICE"),
-                      help="less, natural or more of one dimension: " + ", ".join(style.DIMENSIONS))
+                      help="less, natural or more of one dimension: " + ", ".join(style.DIMENSIONS | delivery.CONTROLS))
     what.add_argument("--off", dest="switch", action="store_const", const=False, default=None,
                       help="conversation off: every surface answers as before it existed")
     what.add_argument("--on", dest="switch", action="store_const", const=True, help="conversation on")

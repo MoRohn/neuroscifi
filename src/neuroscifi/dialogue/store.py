@@ -104,7 +104,13 @@ def add_evidence(db, *, person, dimension, direction, scope, situation, source, 
     if scope in ("always", "situation") and source in ("said", "set"):
         # Keep the old provenance for restore, but removing the replacement must not revive it.
         if dimension == "note":
-            from . import cues
+            from . import cues, delivery
+            if channel := delivery.choice(said):
+                for old in evidence(db, person):
+                    if old["dimension"] == "note" and old["scope"] == scope:
+                        prior = delivery.choice(old["said"])
+                        if prior and prior[0] == channel[0]:
+                            db.execute("UPDATE dialogue_evidence SET state='withdrawn' WHERE id=?", (old["id"],))
             rule = cues.boundary(said or "")
             if rule:
                 for old in evidence(db, person):
@@ -247,8 +253,19 @@ def retire_habit(db, person, habit_id, now) -> None:
 
 def set_preference(db, person, dimension, direction, now, *, situation="any", said=None) -> str:
     """The person sets a preference themselves: the strongest standing evidence. direction 0 clears the dimension."""
-    from . import style
-    if dimension not in style.DIMENSIONS or direction not in (-1, 0, 1):
+    from . import delivery, style
+    if isinstance(dimension, str) and dimension in delivery.CONTROLS and direction in (-1, 0, 1):
+        with store.write(db):
+            if not direction:
+                ids = [r["id"] for r in evidence(db, person, active=False) if r["dimension"] == "note"
+                       and (pair := delivery.choice(r["said"])) and pair[0] == dimension]
+                logged(db, f"learned:{dimension}", _drop(db, (), ids, now), now)
+                return ""
+            eid = add_evidence(db, person=person, dimension="note", direction=0, source="set", weight=4,
+                               scope="always", situation="any", now=now, said=delivery.CONTROLS[dimension][1 if direction < 0 else 2])
+            store.bump_state_version(db)
+            return eid
+    if not isinstance(dimension, str) or dimension not in style.DIMENSIONS or direction not in (-1, 0, 1):
         raise ValidationError("choose one of: " + ", ".join(style.DIMENSIONS) + "; and less, more or natural")
     if direction == 0:
         forget_learned(db, person, now, dimension=dimension)

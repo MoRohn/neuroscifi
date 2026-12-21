@@ -13,7 +13,7 @@ from ..inference import context
 from . import long_context as memory
 from ..instance import store as instance_store
 from ..instance.errors import Conflict
-from . import clock, companion, compose, config, cues, danger_help, facts, grace, judge, lately, learn, medicine, route, store, style
+from . import clock, companion, compose, config, cues, danger_help, delivery, facts, grace, judge, lately, learn, medicine, route, store, style
 
 MAX_SAID = 8000
 REPLY_SECONDS = 45.0
@@ -292,7 +292,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     kept = style.notes(evidence, thread=thread)
     kept += [d.said for d in reading.directives if d.dimension == "note" and d.said not in kept]
     move = companion.choose(own, reading, situation, previous, levels, kept, recent, whole=own == text)
-    kept = [note for note in kept if not cues.boundary(note)]
+    selected_delivery = delivery.overrides(evidence, thread, reading.directives)
+    kept = [note for note in kept if not cues.boundary(note) and not delivery.choice(note)]
     length = _length(found.length, levels)
     if length == "line" and levels.get("length") and levels["length"].level == -2 and move.name in (
             "answer", "acknowledge", "suggest") and not reading.cues & {"heavy", "risk", "make", "look_up"} and not facts.asked(text):
@@ -499,6 +500,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         offer, left_out = screened(offer, text, privacy_history, "\n".join([remembered or "", *told_lines]))
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
               "drafts": drafts, "shown_early": bool(shown["text"]), "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
+              "delivery": delivery.plan("answer" if "sum" in reading.cues else move.name, situation, said, levels, selected_delivery),
               "move": move.name, "preference": bool(reading.directives),
               "habit_ids": {d: v.evidence[0] for d, v in levels.items() if v.source == "habit" and drafts},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2),
@@ -739,6 +741,7 @@ def _public(row, learned) -> dict:
                (row["detail"].get("style") or {}).items() if source == "habit" and d in style.DIMENSIONS]
     return {"kind": "talk", "said": row["reply"], "label": LABEL, "turn": row["id"], "thread": row["thread"],
             "situation": row["situation"], "look_up": row["look_up"], "learned": list(learned), "applied": applied,
+            **({"delivery": {**row["detail"]["delivery"], "turn": row["id"]}} if row["detail"].get("delivery") else {}),
             "risk": "risk" in row["detail"].get("cues", ()), "left_out": list(row["detail"].get("left_out") or ())}
 
 

@@ -49,7 +49,7 @@ export function outcomeOf(t) {
   if (t.kind === 'clarify') return { kind: 'clarify', clarify: t.clarify };
   if (t.kind === 'history') return { kind: 'history', topic: t.topic };
   // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
-  if (t.kind === 'talk') return { kind: 'talk', said: t.said, look_up: t.look_up, turn: t.turn, left_out: t.left_out };
+  if (t.kind === 'talk') return { kind: 'talk', said: t.said, look_up: t.look_up, turn: t.turn, left_out: t.left_out, ...(t.delivery ? { delivery: t.delivery, situation: t.situation } : {}) };
   // "yes" to an offered look-up: its exact question goes in the ask box first (SEC-02)
   if (t.kind === 'look_up') return { kind: 'look_up', question: t.question, left_out: t.left_out };
   if (CONTINUITY.includes(t.kind)) return { kind: 'continuity', answer: t };

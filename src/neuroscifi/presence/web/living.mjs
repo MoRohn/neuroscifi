@@ -40,7 +40,7 @@ export class Living {
   // budget asks for it too. name: whose body it
   // is (the same name, the same habits). ask(taskId, moment, deliberate) -> promise of the server's reply, or null.
   constructor(engine, { name = 'neuro', ask = null, store = null, now = () => Date.now(), may = () => true, without = [], meaning = null, calm = () => false } = {}) {
-    this.talk = without.includes('meaning') ? null : new Converse({ name, ask: meaning, may, learn: without.includes('stage') || without.includes('things') ? null : (list, now) => this.learn(list, now), heavy: () => this.quiet() });   // what is being talked about, as a form of the body
+    this.talk = without.includes('meaning') ? null : new Converse({ name, ask: meaning, may, learn: without.includes('stage') || without.includes('things') ? null : (list, now) => this.learn(list, now), heavy: () => this.settleQuietly() });   // what is being talked about, as a form of the body
     Object.assign(this, { engine, ask, store, now, may, without, name, calm });
     this.sketches = new Map();     // idea -> its shapes (objects.mjs), as the local model drew it; the last 16, in this page only
     this.scene = null; this.scened = 99; this.looked = 0; this.foundAt = -99; this.age = 0; this.blank = 0;
@@ -77,20 +77,42 @@ export class Living {
     // work nobody is waiting for keeps to its drop (nerve.apart): the body is not given over to it
     this.busy = !!id && !intent.subtle && intent.priority !== 'background' && !['idle', 'resting', 'waiting'].includes(intent.activity) && !s.hush;
   }
+  cancelDelivery() {
+    this.nerve.beat = null;
+    this.voiceDelivery = false;
+  }
+  deliver(plan, voice = false) {
+    if (!plan?.turn || plan.v !== 1 || this.lastDelivery === plan.turn) return;
+    this.cancelDelivery();
+    this.lastDelivery = plan.turn;
+    if (this.background || this.hush || this.without.includes('expression') || this.engine.budget?.mode === 'reduce') return;
+    this.voiceDelivery = voice;
+    this.nerve.gesture(plan);
+    // Let the current words shape the body. Do not add another unsolicited
+    // wording-based flourish during the same reply.
+    this.since = 0;
+  }
   // What was just said, by either side (shared.mjs): the words stay in this page.
   hear(event) {
+    if (Number.isInteger(event?.turn) && Number.isInteger(this.lastTurn) && event.turn < this.lastTurn) return;
+    if (event?.type === 'delivery') {
+      if (event.turn !== this.heavyTurn) this.deliver(event.delivery, !!event.voice);
+      return;
+    }
+    if (['said', 'unsaid', 'forget'].includes(event?.type)) this.cancelDelivery();
     if (event?.type === 'forget') { this.talk?.clear(); this.unshow(); return; }
     if (event?.turn !== undefined && event?.type !== 'draft') { if (event.turn === this.heavyTurn) return; this.lastTurn = event.turn; }
-    if (event?.calm) { this.quiet(); return; }
+    if (event?.calm) { this.settleQuietly(); return; }
     if (this.on) { try { this.talk?.hear(event); } catch { this.talk?.clear(); } }
   }
   // Words about danger or grief, or the fixed words said to someone in danger (the reply says so, or the server answers
   // "calm"): a calm presence only. Nothing of the exchange is shown, no thing is made of it, no figure taken from it, no
   // colour lit for it, and nothing more of it is heard or sent to be read or drawn.
-  quiet() { this.heavyTurn = this.lastTurn ?? null; this.talk?.clear(); this.unshow(); }
+  settleQuietly() { this.cancelDelivery(); this.heavyTurn = this.lastTurn ?? null; this.talk?.clear(); this.unshow(); }
   // Nothing of what was shown is kept: no idea, no drawing, no scene. The things go back into the body.
   unshow() { this.sketches.clear(); this.asked = null; this.scene = null; this.pastScenes = []; this.scened = 99; this.foundAt = -99; this.wasFound = false; this.stage?.clear(this.body); this.stage?.things.forEach((q) => { q.id = `~gone${q.n}`; q.next = null; }); this.body.figure?.release(); }
   events(list) {
+    if (list.some(e => e.type === 'speech.interrupted')) this.cancelDelivery();
     this.nerve.events(list, { without: this.without });
     for (const e of list) if (e.type === 'task.finished' && !this.quiet) this.foundAt = this.age;
     if (this.without.includes('expression')) return;
@@ -205,7 +227,11 @@ export class Living {
     try {
       try { this.talk?.tick(dt, this.nerve.now, { mute: !!this.hush || !!this.talk.hold }); } catch { this.talk = null; this.body.form = null; }   // a fault in the meaning costs the meaning, not the body
       if (this.stage) { try { if (!this.body.stage) throw new Error('the stage has failed'); this.direct(dt); } catch { this.drop(); } }   // a fault in what is shown costs that, not the body
-      this.body.advance(dt * (this.engine.budget?.pace ?? 1), this.nerve, this.engine);   // the figure's own time (Reduce Motion: slower)
+      if (this.background || this.hush || this.engine.budget?.mode === 'reduce') this.cancelDelivery();
+      const beat = this.nerve.beat;
+      const scale = beat ? .62 + .7 * beat.motion : 1;
+      this.deliveryScale = (this.deliveryScale ?? 1) + (scale - (this.deliveryScale ?? 1)) * (1 - Math.exp(-dt * 8));
+      this.body.advance(dt * (this.engine.budget?.pace ?? 1) * this.deliveryScale, this.nerve, this.engine);   // the figure's own time (Reduce Motion: slower)
       this.since += dt;
       // a talk has no task: how the body carries what is said now follows from the same measured meaning
       if (!this.lead && !this.hush && this.talk?.recent && this.since > PACE.between && this.talk.ctx.reading()) { const r = this.talk.ctx.reading(); this.show(compose(r, { dims: this.nerve.goal, seed: hash(`${this.name} ${this.talk.taken} ${++this.turn}`), recent: this.body.past, moment: this.talk.ctx.change.settle > 0.3 ? 'found' : 'asked' }), r.source, 'talk'); }
@@ -269,7 +295,7 @@ export class Living {
   }
   stats() {
     const b = this.body;
-    return { on: this.on, failures: this.failures, fault: this.fault ?? null, detail: this.compact ? 2 : this.detail, cost: this.cost, t: b.t, speed: b.speed, mass: b.mass,
+    return { delivery: this.nerve.beat?.intent ?? null, on: this.on, failures: this.failures, fault: this.fault ?? null, detail: this.compact ? 2 : this.detail, cost: this.cost, t: b.t, speed: b.speed, mass: b.mass,
       dims: { ...this.nerve.now }, apart: this.nerve.apart, level: this.nerve.level, worn: !!this.engine.skin, centre: [b.centre.x, b.centre.y], pieces: this.engine.skin?.loops?.filter((l) => l.area < 0).length ?? 0, talk: this.talk ? { ...this.talk.form.says(), ideas: this.talk.ctx.present.length, change: { ...this.talk.ctx.change }, taken: this.talk.taken, queued: this.talk.queue.length, source: this.talk.ctx.source } : null, stage: this.stage ? { ...this.stage.says(), kind: this.scene?.kind ?? null, why: this.scene?.why ?? null, others: this.scene?.others ?? [], sketches: this.sketches.size, figure: this.body.figure?.hold ?? 0 } : null, expressing: b.expressing ? { source: b.expressing.source, t: b.expressing.t, ...this.shown } : null };
   }
 }

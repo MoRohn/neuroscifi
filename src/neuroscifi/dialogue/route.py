@@ -167,6 +167,11 @@ def in_danger(gateway, text, previous=None, timeout=DANGER_TIMEOUT) -> str | Non
     tell: it failed, or did not answer within `timeout`."""
     from ..inference.gateway import InferenceError
     before = f"Just before, they said: {previous['said'][:400]}\n\n" if previous else ""
+    # The bare word "reaction" is ambiguous. Supply the missing context without
+    # suppressing the safety reading or treating the reply as user testimony.
+    if previous and (previous.get("detail", {}).get("delivery") or {}).get("intent") == "celebrate" and \
+            text.casefold().strip().rstrip(".!") == "that reaction was too much":
+        before += "Neuro responded with a celebratory animation. The person can give feedback on the animation.\n\n"
     try:
         value, _ = gateway.structured(
             [{"role": "system", "content": DANGER_SYSTEM},
