@@ -63,6 +63,24 @@ It reads what you tell it about yourself in English only. Said in another langua
 When you add a phone, the console asks **Is this your own phone?** Your own phone talks as you and knows what you told
 your Neuro agent here. Someone else's phone keeps its own private history.
 
+## Steering the conversation
+
+Try saying “I just want to vent.” Neuro will try to stay with what happened and leave out advice and follow-up questions.
+If you want a practical next step later, ask for one. “Not now” ends the offer. “Stop suggesting meditation” sets a
+boundary that can survive a restart. “You can suggest meditation again” lifts it. Name the topic for a lasting change.
+“Stop suggesting this” stays in the current conversation because the reference can be ambiguous.
+
+“Shorter” and “Less advice” adjust this conversation. “That sounded patronizing” tells Neuro to drop the tone without
+starting an argument about it. “Just this once, be brief” applies to one answer. Use “From now on, less advice” or
+“Always give me detailed answers” to carry a choice across conversations. A new instruction takes precedence over
+an older conflicting choice. These English phrases are examples of what it can recognize. It can miss a paraphrase
+or offer similar advice in different words.
+
+You can inspect standing instructions in **How we talk**, withdraw one with **Not right**, or clear a dimension by
+choosing **Natural**. **Start over** clears communication preferences while leaving the transcript available to you.
+To remove what you said as well, forget the exchange. Saved facts about you have separate controls.
+This changes what the agent selects and how it replies. The model weights stay the same.
+
 ## How it learns to talk with you
 
 It learns *how* you like to be talked to, never what you want to hear. There are thirteen things it can learn, such as
@@ -88,7 +106,9 @@ When your machine has nothing else to do, it looks back over recent conversation
 tried on what you said before, with and without the habit. Where the difference can be measured (length, formatting,
 follow-up questions, expressiveness, depth, focus) it is kept only if the replies move the right way without new faults;
 the other seven rest on what you showed alone. Then it is tried in half of your conversations for up to three weeks and
-kept only if your reactions in those conversations are not worse than in the others. At most one new habit a week, and
+kept only if enough conversations actually used that habit and the measured trouble stayed within the allowed margin.
+An answer shaped by an explicit instruction instead does not count as a trial of that habit. A trial can time out.
+Continuing the conversation does not tell Neuro that you liked a suggestion. At most one new habit a week, and
 at most three learned habits shape one reply, the most recent and best supported first; older signs count for less
 (half as much after 90 days).
 

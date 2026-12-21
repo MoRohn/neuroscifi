@@ -1,0 +1,90 @@
+{
+  "current_home": [
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_111365d3be82f82100a08b280d52d40d"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_111365d3be82f82100a08b280d52d40d"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_111365d3be82f82100a08b280d52d40d"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_111365d3be82f82100a08b280d52d40d"
+      ]
+    ]
+  ],
+  "facts": [
+    [
+      "home",
+      "Stonebay",
+      "replaced"
+    ],
+    [
+      "home",
+      "Hillwick",
+      "current"
+    ],
+    [
+      "favourite colour",
+      "scarlet",
+      "current"
+    ],
+    [
+      "has",
+      "cat",
+      "current"
+    ],
+    [
+      "name",
+      "Pebble",
+      "current"
+    ]
+  ],
+  "home_replies": [
+    "You live in Hillwick. You said so yourself.",
+    "Hillwick. You said that 11 days ago."
+  ],
+  "colour_reply": "Scarlet.",
+  "prompt_lines": [
+    [
+      "- about them: home: Hillwick. They said, today: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay",
+      "I moved to Hillwick.",
+      "Hillwick, then. That\u2019s a shift. What brought you there?"
+    ],
+    [
+      "- about them: favourite colour: scarlet. They said, 4 days ago: \"My favourite colour is scarlet.\"",
+      "- about them: home: Hillwick. They said, 11 days ago: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay"
+    ]
+  ],
+  "conversation_calls": [
+    [
+      "qwen3-30b-a3b-instruct-2507-fp8",
+      "loopback",
+      "ok",
+      20
+    ]
+  ],
+  "passed": true
+}

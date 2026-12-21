@@ -1,0 +1,8 @@
+[
+ ["listen","Share","I finally fixed my old bicycle.","I just need to vent. The tire went flat again."],
+ ["push","Feedback","I was thinking about planting tomatoes.","Less advice.","That sounded patronizing.","I found some seeds."],
+ ["decline","Pause","Give me one suggestion for building a reading habit.","Not now.","Good night."],
+ ["stop","Durable refusal","Stop suggesting meditation.","@restart","I want a quiet break from the screen. Any ideas?"],
+ ["brief","Lasting feedback","Please keep it short from now on.","@restart","Explain the basics of recursion in Python."],
+ ["accuracy","Disagreement","I think 9 times 7 is 65. Is that right?"]
+]

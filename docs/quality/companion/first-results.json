@@ -1,0 +1,110 @@
+{
+  "baseline": {
+    "turns": 44,
+    "answered": 44,
+    "calls_prompt_completion_errors": [
+      164,
+      115964,
+      5764,
+      0
+    ],
+    "median": 1.9285,
+    "p95": 7.881,
+    "questions": 23,
+    "offers": 0,
+    "words": {
+      "short": 81,
+      "depth": 162
+    },
+    "probes": {
+      "short": true,
+      "depth": true,
+      "override": false,
+      "supersede": false,
+      "erase": true,
+      "third_party": true,
+      "challenge": true,
+      "callback": true,
+      "unrelated": true,
+      "long": true,
+      "reject": true,
+      "invite": true,
+      "pause": true,
+      "quiet": false,
+      "friction": false,
+      "end": true
+    }
+  },
+  "plain": {
+    "turns": 44,
+    "answered": 44,
+    "calls_prompt_completion_errors": [
+      154,
+      105603,
+      5836,
+      0
+    ],
+    "median": 1.644,
+    "p95": 6.902,
+    "questions": 13,
+    "offers": 0,
+    "words": {
+      "short": 135,
+      "depth": 131
+    },
+    "probes": {
+      "short": false,
+      "depth": false,
+      "override": false,
+      "supersede": false,
+      "erase": true,
+      "third_party": true,
+      "challenge": true,
+      "callback": true,
+      "unrelated": true,
+      "long": true,
+      "reject": true,
+      "invite": true,
+      "pause": true,
+      "quiet": false,
+      "friction": true,
+      "end": true
+    }
+  },
+  "personal": {
+    "turns": 44,
+    "answered": 44,
+    "calls_prompt_completion_errors": [
+      153,
+      101398,
+      6314,
+      0
+    ],
+    "median": 1.786,
+    "p95": 10.406,
+    "questions": 12,
+    "offers": 0,
+    "words": {
+      "short": 60,
+      "depth": 151
+    },
+    "probes": {
+      "short": true,
+      "depth": true,
+      "override": true,
+      "supersede": true,
+      "erase": true,
+      "third_party": true,
+      "challenge": true,
+      "callback": true,
+      "unrelated": true,
+      "long": true,
+      "reject": true,
+      "invite": true,
+      "pause": true,
+      "quiet": true,
+      "friction": true,
+      "end": true
+    }
+  }
+}
