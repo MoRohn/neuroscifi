@@ -1,7 +1,8 @@
 """Invariant I1 (NERVOUS SPEC 1, AMENDMENTS E6): with no grant in force, or with the nervous settings stopped or
-unreadable, every submission is what it was before action tasks existed: prepare's answer and every stored row are
+unreadable, every research submission is what it was before action tasks existed: prepare's answer and every stored row are
 those of the path that never asks nervous.intake (nervous_offer=False), the model is never offered `act`, nothing is
-written to a nervous table, and the forget and the worker's claim behave as before."""
+written to a nervous table, and the forget and the worker's claim behave as before. Automatic owner requests for
+local file operations stop before research."""
 import json
 
 import pytest
@@ -20,6 +21,10 @@ ASKS = ("Rename notes.txt to old.txt in my workspace", "Send the report in works
 CALLS = [dict(origin="console"), dict(origin="cli"), dict(origin="voice"), dict(origin="console", mode="act"),
          dict(origin="cli", mode="quick_lookup"), dict(origin="pocket", family="f" * 64), dict(origin="mcp"),
          dict(origin="curiosity"), dict(origin="owner", mode="act")]
+
+
+def _blocked(ask, call):
+    return ask in (ASKS[0], ASKS[-1]) and "mode" not in call and call["origin"] in ("console", "cli", "voice")
 
 
 def _individual(tmp_path, name, *, setup=None):
@@ -91,6 +96,9 @@ def test_with_no_grant_in_force_prepare_is_the_path_without_nervous(tmp_path, se
         for ask in ASKS:
             for call in CALLS:
                 assert intake.offer(db, call["origin"], call.get("family"), T0 + 1) is None
+                if _blocked(ask, call):
+                    assert _prepared(db, ask, call, True)[0] == "Conflict"
+                    continue
                 assert _prepared(db, ask, call, True) == _prepared(db, ask, call, False), (ask, call)
                 if call.get("mode") == "act":
                     assert _prepared(db, ask, call, True)[0] == "ValidationError"
@@ -110,6 +118,10 @@ def test_with_no_grant_in_force_every_stored_row_is_the_path_without_nervous(tmp
                 if call.get("mode") == "act" or call["origin"] == "curiosity":
                     continue
                 one = _outcome(lambda: orchestrator.submit(product, ask, T0 + 1, **call))
+                if _blocked(ask, call):
+                    assert one[0] == "Conflict"
+                    assert _stored(product) == _stored(without)
+                    continue
                 two = _outcome(lambda: orchestrator.submit(without, ask, T0 + 1, nervous_offer=False, **call))
                 assert type(one) is type(two)
         assert _stored(product) == _stored(without)

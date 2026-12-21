@@ -154,8 +154,8 @@ def opens_as_action(text: str) -> bool:
 # Quotes can delimit actual operands. Do not treat these as evidence of
 # permission or broaden the action runner's classifier.
 _FILE_OPERATION = re.compile(
-    r"^(?:(?:please|can you|could you|would you)[,\s]+)*(?:rename|move|copy|delete|remove|edit|open|read)\s+"
-    r"(?:(?:the|my|our)\s+)?(?:files?\b|folders?\b|[^\s/]+\.[a-z0-9]{1,16}\b|[\"“'`][^\"”'`\n]+\.\w+)", re.I)
+    r"^(?:(?:please|can you|could you|would you)[,\s]+)*(?:rename|move|copy|delete|remove|edit)\s+"
+    r"(?:(?:the|my|our)\s+)?(?:(?:old |new )?(?:files?|folders?)\b|[^\s/]+\.[a-z0-9]{1,16}\b|[\"“'`][^\"”'`\n]+\.\w+)", re.I)
 
 
 def file_refusal(db, text, origin, now):
