@@ -201,7 +201,7 @@ def test_preference_confirmation_does_not_become_a_detailed_answer(db, words):
     assert detail(db)["drafts"] == 0
     assert detail(db)["words"] < 12
     model = Model("It has two parts.", read=TALK)
-    assert say(db, "Give me more detail.", model, NOW+2)["said"] == "It has two parts."
+    assert say(db, "Give me more detail.", model, NOW + 2)["said"] == "It has two parts."
 
 
 def test_no_interview_at_first_meeting(db):
@@ -212,4 +212,39 @@ def test_no_interview_at_first_meeting(db):
 def test_brief_text_omits_extra_paragraph(db):
     model = Model("The queue is FIFO. The stack is LIFO.\n\nIn other words, consider a line.", read=TALK)
     say(db, "Always keep your answers short.")
-    assert say(db, "Explain stacks and queues.", model, NOW+1)["said"] == "The queue is FIFO. The stack is LIFO."
+    assert say(db, "Explain stacks and queues.", model, NOW + 1)["said"] == "The queue is FIFO. The stack is LIFO."
+
+
+def test_first_contact_does_not_claim_privacy_or_a_shared_episode(db):
+    out = say(db, "Hello, I'm new here.", Model("Welcome. Nobody else can hear you.", read=TALK))
+    assert out["said"] == "Welcome."
+    out = say(db, "I prefer follow-up questions.", Model("How is the bookshelf?", read=TALK), NOW + 1)
+    assert "bookshelf" not in out["said"] and not out["applied"]
+    assert detail(db)["style"]["initiative"] == [2, "now"]
+
+
+def test_repeated_example_leak_is_not_released_when_all_drafts_fail(db):
+    out = say(db, "I finished my project.", Model("How's that bookshelf coming along?", read=TALK))
+    assert "bookshelf" not in out["said"]
+
+
+def test_bare_personal_facts_do_not_invite_invented_backstory(db):
+    out = say(db, "I live in Larchwood.", Model("Larchwood has a lovely old mill.", read=TALK))
+    assert "mill" not in out["said"] and "Larchwood" in out["said"]
+    out = say(db, "My dog is called Orion.", Model("Does he like the old mill?", read=TALK), NOW + 1)
+    assert "Orion" in out["said"] and "mill" not in out["said"]
+    out = say(db, "I live in Larchwood. Can you write a rhyme?", Model("On the hill.", read=TALK), NOW + 2)
+    assert out["said"] == "On the hill."
+
+
+def test_memory_inspection_is_grounded_even_if_model_insists_after_reset(db):
+    say(db, "Keep your answers short.")
+    prompt = "Do you remember when I asked for shorter replies?"
+    model = Model("Yes. I'm keeping them short.", read=TALK)
+    assert "shorter" in say(db, prompt, model, NOW + 345600)["said"]
+    store.forget_learned(db, "owner", NOW + 345601, dimension="length")
+    out = say(db, prompt, model, NOW + 691200)
+    assert "no active" in out["said"].lower() and not store.evidence(db, "owner")
+    store.set_preference(db, "owner", "length", 1, NOW + 691201)
+    out = say(db, prompt, model, NOW + 691202)
+    assert "more detail" in out["said"].lower()

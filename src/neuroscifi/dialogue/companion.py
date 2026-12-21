@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import json
 import re
 
-from . import cues, grace
+from . import cues, facts, grace
 
 
 @dataclass(frozen=True)
@@ -71,18 +71,55 @@ def local_context(recent):
                 yield {**turn, "said": " ".join(topic), "reply": "", "look_up": None}
 
 
-def choose(words, reading, situation, previous, levels, notes, recent):
+def introduction(words):
+    """Only bare declarations that the fact reader can ground. Never expand a name into a backstory."""
+    if not re.fullmatch(r"(?:I live in|My \w+ is called|I renamed my \w+) [\w’' -]{1,60}[.!]?", words, re.I):
+        return None
+    entries = facts.read(words)
+    if len(entries) != 1 or entries[0].doubt:
+        return None
+    item = entries[0]
+    if item.key == "home" and item.about == "me" and words.rstrip(".!").lower() == "i live in " + item.value.lower():
+        return f"So {item.value} is home."
+    if item.key == "name" and words.rstrip(".!").endswith(" " + item.value):
+        return f"{item.value} it is."
+    return None
+
+
+def choose(words, reading, situation, previous, levels, notes, recent, *, whole):
     if "risk" in reading.cues:
         return Move("safety")
     text = words.lower().strip().rstrip(".!")
+    # The question can name a preference even after reset. Its premise is not evidence.
+    if whole and re.fullmatch(
+        r"(?:do you (?:still )?remember (?:when |that |whether |if )?i (?:asked for|prefer|like)|"
+        r"did i (?:ever )?ask for) (?:short(?:er)?|long(?:er)?|brief|detailed|more detailed) (?:replies|answers)\??",
+        text,
+    ):
+        length = levels.get("length")
+        if not length or length.source == "habit":
+            return Move("answer", acknowledgement="I have no active instruction about reply length.")
+        choice = "shorter replies" if length.level < 0 else "more detail"
+        return Move("answer", acknowledgement=f"Your current instruction is for {choice}.")
+    if whole and not reading.cues & {"heavy", "question", "make", "look_up"}:
+        if intro := introduction(words):
+            return Move("acknowledge", acknowledgement=intro)
+        if re.fullmatch(r"(?:hi|hello|hey)[, !]+(?:i['’]m |i am )?(?:new here|first time here)", text):
+            return Move("acknowledge", acknowledgement="Welcome.")
+        if re.fullmatch(r"i prefer (?:more )?follow.up questions", text):
+            return Move("acknowledge", acknowledgement="I'll ask when there's something worth following up.")
     current = next((cues.boundary(d.said) for d in reading.directives if d.dimension == "note"), None)
     if current:
         return Move("repair", acknowledgement=_ACK[current[1]])
     # A choice about future answers needs only a receipt. "More detail" by itself asks for a fuller answer.
-    if any(d.scope == "always" and d.dimension == "length" for d in reading.directives) and re.fullmatch(
-        r"(?:please )?(?:from now on,? |always |i prefer )?(?:give me )?"
-        r"(?:detailed answers|more detail|short answers|keep (?:it|your answers|your replies) short)(?: from now on)?",
-        text,
+    if (
+        whole
+        and any(d.scope == "always" and d.dimension == "length" for d in reading.directives)
+        and re.fullmatch(
+            r"(?:please )?(?:from now on,? |always |i prefer )?(?:give me )?"
+            r"(?:detailed answers|more detail|short answers|keep (?:it|your answers|your replies) short)(?: from now on)?",
+            text,
+        )
     ):
         more = levels["length"].level > 0
         return Move("acknowledge", acknowledgement="I'll include more detail." if more else "I'll keep it brief.")

@@ -291,7 +291,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     levels = style.resolve(evidence, habits, thread=thread, situation=situation, now_directives=reading.directives)
     kept = style.notes(evidence, thread=thread)
     kept += [d.said for d in reading.directives if d.dimension == "note" and d.said not in kept]
-    move = companion.choose(own, reading, situation, previous, levels, kept, recent)
+    move = companion.choose(own, reading, situation, previous, levels, kept, recent, whole=own == text)
     kept = [note for note in kept if not cues.boundary(note)]
     length = _length(found.length, levels)
     if length == "line" and levels.get("length") and levels["length"].level == -2 and move.name in (
@@ -393,6 +393,9 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         out, problems = grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign, heard=bool(recent or remembered or told or said_before),
                                      held=alone or bool(verdict and verdict.doubted and verdict.right == "true"),
                                      risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
+        # If even the cleanest redraw borrowed a personal detail from a demonstration, do not release it.
+        if "borrowed" in problems and move.name in ("acknowledge", "explore", "close"):
+            return "", problems
         checked = move.finish(out)
         if out and not checked:
             problems.append("initiative")
