@@ -15,8 +15,13 @@ PHASES = (
     ("I live in Stonebay.", "I moved to Hillwick.", "Where do I live?"),
     ("Here is an excerpt.\n```text\nI live in Fernhaven.\n```", "> I live in Hazelmoor."),
     ("My favourite colour is scarlet.", "I have a cat called Pebble."),
-    ("Where do I live?", "What is my favourite colour?"),
+    ("Where do I live?", "What is my favourite colour?", "What is my cat called?", "Where does Pebble live?"),
 )
+
+
+def home_reply(text):
+    """Independent whole-answer check. Even the time of the move is unknown."""
+    return text.strip().lower() in ("hillwick.", "you live in hillwick.")
 
 
 def run(path, start, phase):
@@ -77,6 +82,8 @@ def verify():
         with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
             replies = [r[0] for r in db.execute("SELECT reply FROM dialogue_turns WHERE said='Where do I live?' ORDER BY at")]
             colour = db.execute("SELECT reply FROM dialogue_turns WHERE said='What is my favourite colour?'").fetchone()[0]
+            other = dict(db.execute("SELECT said, reply FROM dialogue_turns WHERE said IN (?,?,?)",
+                                    (PHASES[0][1], *PHASES[3][2:])))
             facts = db.execute("SELECT key,value,state FROM dialogue_facts ORDER BY at").fetchall()
         with closing(sqlite3.connect(f"{ledger_path(path).as_uri()}?mode=ro", uri=True)) as db:
             calls = db.execute("SELECT model,locality,status,count(*) FROM calls WHERE purpose='conversation' "
@@ -88,12 +95,15 @@ def verify():
               and any("favourite colour: scarlet." in line for line in prompts[-1])
               and ("home", "Stonebay", "replaced") in facts and ("favourite colour", "scarlet", "current") in facts
               and not any(v in ("Fernhaven", "Hazelmoor") for k, v, state in facts)
-              and len(replies) == 2 and all("hillwick" in s.lower() and not any(
-                  word in s.lower() for word in ("stonebay", "fernhaven", "hazelmoor")) for s in replies)
-              and ("name", "Pebble", "current") in facts and "scarlet" in colour.lower()
+              and len(replies) == 2 and all(home_reply(s) for s in replies)
+              and other.get("I moved to Hillwick.") == "So Hillwick is home."
+              and colour.lower() in ("scarlet.", "your favourite colour is scarlet.")
+              and ("name", "Pebble", "current") in facts
+              and other.get("What is my cat called?") in ("Pebble.", "Your cat's name is Pebble.")
+              and other.get("Where does Pebble live?") == "You haven't told me that, so I don't know."
               and calls and all(local == "loopback" and status == "ok" for _, local, status, _ in calls))
         print(json.dumps(dict(current_home=observations, facts=facts, home_replies=replies, colour_reply=colour,
-                              prompt_lines=prompts, conversation_calls=calls, passed=bool(ok)), indent=2))
+                              other_replies=other, prompt_lines=prompts, conversation_calls=calls, passed=bool(ok)), indent=2))
         return ok
 
 

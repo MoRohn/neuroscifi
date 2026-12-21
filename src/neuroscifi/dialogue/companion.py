@@ -73,16 +73,23 @@ def local_context(recent):
 
 def introduction(words):
     """Only bare declarations that the fact reader can ground. Never expand a name into a backstory."""
-    if not re.fullmatch(r"(?:I live in|My \w+ is called|I renamed my \w+) [\w’' -]{1,60}[.!]?", words, re.I):
+    if not re.fullmatch(r"(?:I live in|I moved to|My \w+ (?:is called|lives in)|I renamed my \w+|I have an? \w+ (?:called|named)|"
+                        r"My favou?rite colou?r is) [\w’' -]{1,60}[.!]?", words, re.I):
         return None
     entries = facts.read(words)
+    if len(entries) == 2 and entries[0].key == "has" and entries[1].about == "my " + entries[0].value:
+        entries = entries[1:]
     if len(entries) != 1 or entries[0].doubt:
         return None
     item = entries[0]
-    if item.key == "home" and item.about == "me" and words.rstrip(".!").lower() == "i live in " + item.value.lower():
+    if item.key == "home" and item.about == "me" and words.rstrip(".!").lower() in (
+            "i live in " + item.value.lower(), "i moved to " + item.value.lower()):
         return f"So {item.value} is home."
-    if item.key == "name" and words.rstrip(".!").endswith(" " + item.value):
-        return f"{item.value} it is."
+    if item.key == "home" and item.about.startswith("my ") and words.rstrip(".!").lower() == (
+            item.about + " lives in " + item.value.lower()):
+        return f"Your {item.about[3:]} lives in {item.value}."
+    if item.key in ("favourite colour", "favourite color", "name") and words.rstrip(".!").endswith(" " + item.value):
+        return f"{item.value[0].upper()}{item.value[1:]} it is."
     return None
 
 
