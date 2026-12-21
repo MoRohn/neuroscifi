@@ -4,6 +4,18 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## 1.1.1 (2026-12-21)
+
+- Personal memory distinguishes your statements from quoted or pasted material. Corrections survive restarts
+  and unrelated learning. For direct recall, a pet's name alone no longer supplies its address.
+- Feedback about reply length, follow-up questions, speech pace and animation is applied within its scope.
+  Resetting a preference clears the instruction.
+- Requests to change local files stay out of automatic web searches when permission is missing.
+  Spoken questions about software release dates can use the same research path as typed questions.
+
+The [qualified build](release/QUALIFIED.json) is `9d7e1cda`. See the [recall checks](docs/quality/grounded-recall/README.md)
+and [conversation and routing checks](docs/quality/expression-routing/README.md) for the tested cases and their limits.
+
 ## 1.1.0 (2026-12-17)
 
 - **One version, one build.** This build is 1.1.0 everywhere: `nsf --version`, the installer, the badge and the pages.
