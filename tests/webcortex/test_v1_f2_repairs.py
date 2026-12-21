@@ -12,7 +12,7 @@ import pytest
 from neuroscifi.instance import store
 from neuroscifi.webcortex import knowledge, orchestrator, state, triage, whatchanged
 from test_orchestrator import T0, open_individual, run_with, site  # noqa: F401
-from test_resume_review_questions import _finished
+from test_resume_review_questions import _finished, resume_individual  # noqa: F401
 from test_update_triage import world
 
 HELD = "The Atlas report deadline is 14 March 2027."
@@ -48,8 +48,8 @@ def _picked(db):
 
 
 @pytest.mark.parametrize("kind", sorted(DISPUTES))
-def test_a_question_disputing_a_finished_research_s_conclusion_keeps_it_unresolved(individual, kind):
-    db, _ = individual
+def test_a_question_disputing_a_finished_research_s_conclusion_keeps_it_unresolved(resume_individual, kind):  # noqa: F811
+    db, _ = resume_individual
     earlier = _finished(db, "for project Atlas: When is the Atlas report deadline?", T0)
     item = _item_of(db, earlier)
     with store.write(db):
@@ -58,8 +58,8 @@ def test_a_question_disputing_a_finished_research_s_conclusion_keeps_it_unresolv
     assert _picked(db) == earlier and later != earlier
 
 
-def test_a_dispute_added_to_an_open_offer_keeps_the_research_unresolved(individual):
-    db, _ = individual
+def test_a_dispute_added_to_an_open_offer_keeps_the_research_unresolved(resume_individual):  # noqa: F811
+    db, _ = resume_individual
     earlier = _finished(db, "for project Atlas: When is the Atlas report deadline?", T0)
     item = _item_of(db, earlier)
     with store.write(db):
