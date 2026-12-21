@@ -167,6 +167,16 @@ def in_danger(gateway, text, previous=None, timeout=DANGER_TIMEOUT) -> str | Non
     tell: it failed, or did not answer within `timeout`."""
     from ..inference.gateway import InferenceError
     before = f"Just before, they said: {previous['said'][:400]}\n\n" if previous else ""
+    # A series of questions about household members can be a memory check.
+    # Keep both original questions and the independent danger decision.
+    if previous:
+        from . import facts
+        recall = facts.asked(text, direct=True)
+        if recall and recall[1] in ("home", "co-move", "household"):
+            prior = facts.asked(previous["said"], direct=True)
+            if prior and prior[1] in ("home", "destination", "move date"):
+                topic = "residence" if prior[1] == "home" else "a change of residence"
+                before += f"These are personal recall questions about {topic}. Check for any indication of danger in context.\n\n"
     # The bare word "reaction" is ambiguous. Supply the missing context without
     # suppressing the safety reading or treating the reply as user testimony.
     if previous and (previous.get("detail", {}).get("delivery") or {}).get("intent") == "celebrate" and \

@@ -9,6 +9,8 @@ remember(db, ...)      keeps what one message stated (turn.py calls it with the 
 known(db, person)      the current facts, and those replaced, for talk (block) and for the check before a reply leaves.
 asked(text)            what a question about the person or someone they named asks for, so that "nothing found" can be
                        said instead of a guess.
+recall_replies(rows, direct)
+                       the complete replies supported for a standalone recall request, or () for ordinary conversation.
 unsupported(sentence, grounds)
                        whether one sentence of a reply states something about the person (or someone they named) that
                        neither what they told nor this conversation supports: invented, denied or out of date. It is
@@ -235,6 +237,16 @@ def _named(rows) -> dict:
     return out
 
 
+_MOVE_TIME = (r"in (?:\d{4}|January|February|March|April|May|June|July|August|September|October|November|December)"
+              r"|last \w+|yesterday|\w+ \w+ ago")
+
+
+def _place(value):
+    # A companion at move-in is not part of the place, nor evidence of a
+    # present housemate. Also apply on recall for rows written before this fix.
+    return re.split(rf"\s+(?:with|{_MOVE_TIME})\b", value, maxsplit=1, flags=re.I)[0]
+
+
 def _clean(value, key) -> str | None:
     value = " ".join((value or "").replace("’", "'").split())
     if key in ("home", "from") and re.match(r"(?:a|an|the|my|our|his|her|their) (?![A-Z])", value):
@@ -243,6 +255,8 @@ def _clean(value, key) -> str | None:
     if key in ("home", "from"):
         # A following observation ("and the buses are awful") is not part of the place.
         value = re.split(r"\s+and the (?=[a-z])", value, maxsplit=1)[0]
+    if key == "home":
+        value = _place(value)
     if key in ("teaches", "job", "workplace"):
         value = re.sub(r"\s+(?:in|at|for|with|from)\b.*$", "", value, flags=re.IGNORECASE)
     while True:
@@ -256,6 +270,10 @@ def _clean(value, key) -> str | None:
     if key in ("likes", "dislikes") and len(value.split()) > 5:
         return None
     return value
+
+
+def _same_key(a, b):
+    return a == b or {a, b} == {"favourite colour", "favourite color"}
 
 
 def _single(key):
@@ -486,7 +504,7 @@ def remember(db, person, turn_id, text, now, *, unsure=False) -> list:
         return []
     added = []
     for t in read(text, names(db, person)):
-        current = [r for r in known(db, person, replaced=False) if r["about"] == t.about and r["key"] == t.key]
+        current = [r for r in known(db, person, replaced=False) if r["about"] == t.about and _same_key(r["key"], t.key)]
         if any(_same_value(t.key, r["value"], t.value) and not (r["doubt"] and not t.doubt) for r in current):
             continue                       # said again as it stands: the first telling stays the source
         if t.key == "has" and t.value.startswith("not "):     # "I've never had a dog": nor a dog's name
@@ -588,7 +606,7 @@ def _about_matches(stored, asked) -> bool:
 
 
 def _key_matches(stored, asked) -> bool:
-    return stored == asked or (asked == "allergy" and stored == "intolerance") or (asked == "pets" and stored in ("has", "name"))
+    return _same_key(stored, asked) or (asked == "allergy" and stored == "intolerance") or (asked == "pets" and stored in ("has", "name"))
 
 
 # A name is capitalised whatever the rest's case (Day 1 package 6: "How old is the Great Pyramid?" read "the" as one)
@@ -610,16 +628,37 @@ _ASKED = [
 ]
 
 
-def asked(text) -> tuple | None:
+def asked(text, *, direct=False) -> tuple | None:
     """(about, key or None) when `text` asks what the person told about themselves or someone they named; else None."""
     text = (text or "").replace("’", "'")
-    m = re.search(r"\bwhat(?:'s| is| are) (?P<poss>my|my " + _REL + r"'s) (?:fav(?:ou?rite)?|favou?rite) (?P<fav>[a-z][a-z ]{1,24}?)\W*$",
-                  text.strip(), re.I)
+    # Routing also recognises embedded questions. Only a standalone request can be
+    # answered by a single stored value ("write a poem about where I live" cannot).
+    if direct:
+        text = " ".join(text.split()).rstrip("?.!")
+        text = re.sub(r"^(?:please[ ,]+)?(?:(?:(?:can|could|would) you )?(?:remind me|tell me)|do you (?:still )?(?:know|remember))?[ ,]*",
+                      "", text, flags=re.I)
+        text = re.sub(r"[ ,]+(?:again|now|please|these days|right now)$", "", text, flags=re.I)
+        if re.fullmatch(r"where i live|what (?:town|city) do i live in", text, re.I):
+            return "me", "home"
+        if re.fullmatch(r"where did i move(?: to)?", text, re.I):
+            return "me", "destination"
+        if re.fullmatch(r"when did i move(?: (?:here|there))?|how long have i (?:lived|been living) (?:here|there)", text, re.I):
+            return "me", "move date"
+        companion = re.fullmatch(rf"(?:who|(?:did|does) (?P<who>my {_REL}|[a-z]+)) (?P<verb>moves?|moved|lives?) with me", text, re.I)
+        if companion:
+            return (companion["who"] or "who").lower(), "co-move" if companion["verb"].lower().startswith("mov") else "household"
+        if re.fullmatch(rf"(?:my|my {_REL}'s) (?:name|job|birthday|favou?rite \w+)", text, re.I):
+            text = "what is " + text
+    match = re.fullmatch if direct else re.search
+    m = match(r"\bwhat(?:'s| is| are) (?P<poss>my|my " + _REL + r"'s) (?:fav(?:ou?rite)?|favou?rite) (?P<fav>[a-z][a-z ]{1,24}?)\W*$",
+              text.strip(), re.I)
     if m:
+        if direct and re.search(r"\b(?:and|or|but|why|how)\b", m.group("fav"), re.I):
+            return None
         about = "me" if m.group("poss").lower() == "my" else "my " + m.group("poss")[3:-2].lower()
         return about, "favourite " + " ".join(m.group("fav").lower().split())
     for key, rx in _ASKED:
-        m = rx.search(text)
+        m = rx.fullmatch(text) if direct else rx.search(text)
         if m is None:
             continue
         who = next((g for g in (m.groupdict().get(n) for n in ("subj", "subj2", "subj3")) if g), "me").lower()
@@ -627,6 +666,63 @@ def asked(text) -> tuple | None:
         about = "me" if who in ("i", "me", "myself", "my") else " ".join(who.split()) if who.startswith("my ") else who
         return about, key
     return None
+
+
+def _move_reply(current, about, key):
+    # Only the original assertion can supply timing or companions. The
+    # timestamp on a home row is the time of the message, never the move.
+    home = next((r for r in current if r["about"] == "me" and r["key"] == "home"), None)
+    unknown = "I don't know."
+    if not home or home["doubt"] or home["value"].startswith("not "):
+        return unknown
+    words = home["said"]
+    if key == "destination":
+        return _place(home["value"]) + "." if re.match(r"i moved to ", words, re.I) else unknown
+    verb = "live in" if key == "household" else "moved to"
+    place = re.escape(_place(home["value"]))
+    detail = _MOVE_TIME if key == "move date" else "with " + (r"[\w'’ -]+" if about == "who" else re.escape(about))
+    if re.fullmatch(rf"i {verb} {place} (?:{detail})[.!]?", words, re.I):
+        return f'You said, "{words}"'
+    return unknown
+
+
+def recall_replies(rows, direct) -> tuple[str, ...]:
+    """Complete answers for simple personal recall, safest first. A name is
+    evidence of identity only. Never infer a shared address or a date from
+    another row or quote the rest of a possibly superseded source sentence."""
+    if direct is None:
+        return ()
+    about, key = direct
+    current = [r for r in rows if r["state"] == "current"]
+    if key in ("destination", "move date", "co-move", "household"):
+        return (_move_reply(current, about, key),)
+    if key is not None and (not _single(key) or key == "diet"):
+        return ()  # keep the separate health and medication checks
+    if about != "me" and not about.startswith("my "):
+        alias = _named(current).get(about, about)
+        if alias is None or any(r["key"] == "name" and r["value"].lower() == about and r["doubt"] for r in current):
+            return (NOT_TOLD,)
+        about = alias
+    have = [r for r in current if r["about"].lower() == about.lower() and (key is None or _same_key(r["key"], key))]
+    if not have:
+        return (NOT_TOLD,)
+    if key is None:
+        return (" ".join(item["words"] + "." for item in shown(have[:3])),)
+    if have[0]["doubt"]:
+        return (shown(have[:1])[0]["words"] + ".",)
+    value = have[0]["value"]
+    if value.startswith("not ") or value == "nothing":
+        return ("I don't know the current answer.",)
+    subject = "You" if about == "me" else "Your " + about[3:] if about.startswith("my ") else have[0]["about"]
+    possessive = "Your" if about == "me" else subject + "'s"
+    if key == "home":
+        value = _place(value)
+        phrase = f"{subject} {'live' if about == 'me' else 'lives'} in {value}."
+    elif key == "age":
+        phrase = f"{subject} {'are' if about == 'me' else 'is'} {value}."
+    else:
+        phrase = f"{possessive} {key} is {value}."
+    return (phrase, f"{value}.")
 
 
 # ---- the check before a reply leaves -------------------------------------------------------------------------------
@@ -673,13 +769,18 @@ class Grounds:
     message: str | None = None
 
 
-def _claims(sentence, grounds) -> list:
-    """The statements about the person in a sentence of a reply, read as if they had said it."""
+def _first_person(sentence, grounds):
     mine = sentence.replace("’", "'")
     for rx, repl in _YOU:
         mine = rx.sub(repl, mine)
     if grounds.about.startswith("my "):
         mine = _THEY.sub(grounds.about, mine)
+    return mine
+
+
+def _claims(sentence, grounds) -> list:
+    """The statements about the person in a sentence of a reply, read as if they had said it."""
+    mine = _first_person(sentence, grounds)
     return [c for c in read(mine, _named(grounds.facts)) if c.key in CHECKED or c.key.startswith("favourite ")]
 
 
@@ -699,6 +800,27 @@ def _supported(claim, rows) -> bool:
     return False
 
 
+# The place reader deliberately drops "with X". Check this extra assertion
+# separately, including indirect locations that produce no place row at all.
+_SHARED_HOME = re.compile(
+    rf"\b(?P<who>you|your {_REL}|\w+)(?: the {_REL})? (?:still |also )?(?:lives?|moved) "
+    r"(?:there\b|(?:(?:in|to) [\w'’ -]{1,60}? )?with\b)", re.I)
+
+
+def _unbacked_household(sentence, grounds, current):
+    if sentence.endswith("?"):
+        return False
+    names = _named(current)
+    for match in _SHARED_HOME.finditer(sentence):
+        who = match["who"].lower()
+        if who != "you" and not who.startswith("your ") and who not in names:
+            continue
+        mine = _first_person(sentence, grounds).lower().rstrip(".!")
+        if not any(r["key"] == "home" and not r["doubt"] and r["said"].lower().rstrip(".!") == mine for r in current):
+            return True
+    return False
+
+
 def unsupported(sentence: str, grounds: Grounds) -> bool:
     """Whether `sentence` of a reply states something about the person or someone they named that neither a current
     fact nor their own words here support: an invented, denied or out-of-date fact, or "you said ..." of words they did
@@ -707,6 +829,8 @@ def unsupported(sentence: str, grounds: Grounds) -> bool:
     if not sentence or not sentence.strip():
         return False
     current = _now(grounds)
+    if _unbacked_household(sentence, grounds, current):
+        return True
     recalls = bool(_RECALL.search(sentence))      # "you said ...": what they said on another day is enough for it
     if recalls:
         current += [_row(t) for t in read(grounds.earlier, _named(current))]
@@ -735,7 +859,7 @@ def _now(grounds) -> list:
     the store will apply it (a correction ends the old value). No stored facts (history off): their words here."""
     rows = [r for r in grounds.facts if r.get("state", "current") == "current"]
     for t in read(grounds.message if rows and grounds.message is not None else grounds.words, _named(rows)):
-        same = [r for r in rows if r["about"] == t.about and r["key"] == t.key]
+        same = [r for r in rows if r["about"] == t.about and _same_key(r["key"], t.key)]
         ended = _gone(same, t)
         rows = [r for r in rows if not any(r is e for e in ended)] + [_row(t)]
     return rows
