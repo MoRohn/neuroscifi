@@ -266,7 +266,9 @@ def test_nothing_is_offered_while_the_settings_stop_or_cannot_be_read(db, tmp_pa
         else:
             db.execute("INSERT INTO meta(key, value) VALUES('nervous', '{bad')")
     assert intake.offer(db, "console", None, NOW) is None
-    assert orchestrator.submit(db, "Rename notes.txt in my workspace", NOW, origin="console")["mode"] != "act"
+    with pytest.raises(Conflict, match="paused or unavailable"):
+        orchestrator.submit(db, "Rename notes.txt in my workspace", NOW, origin="console")
+    assert db.execute("SELECT count(*) FROM web_tasks").fetchone() == (0,)
 
 
 # ---- forget (AMENDMENTS E2) and the action questions (E3) ------------------------------------------------------------
