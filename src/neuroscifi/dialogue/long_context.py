@@ -12,7 +12,7 @@ import unicodedata
 
 from ..inference.context import MAC_MODEL, SPARK_MODEL
 from ..webcortex import knowledge, memory_gate
-from . import route
+from . import cues, route
 
 MAX_ROWS, MAX_CHARS = 4096, 2_000_000
 INDEX_SECONDS, CHECK_SECONDS = 0.20, 1.5
@@ -193,7 +193,7 @@ def visible(t, tag, since, now, omit):
 def eligible(t, tag, since, now, omit):
     return (visible(t, tag, since, now, omit) and t["situation"] != "heavy"
             and not {"question", "risk", "heavy"}.intersection(t["detail"].get("cues", ()))
-            and not t["said"].rstrip().endswith(("?", "？")))
+            and not t["said"].rstrip().endswith(("?", "？")) and cues.attributable(t["said"]))
 
 
 def terms(text):

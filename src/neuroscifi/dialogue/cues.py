@@ -680,7 +680,7 @@ def _addressed(text, start, clause) -> bool:
 
 def directives(text: str, *, after_reply: bool) -> tuple:
     """The instructions about how to talk in `text`. Quoted text and code are not the person's own instruction."""
-    own = re.sub(r"```.*?(?:```|$)|\"[^\"]{12,}\"|“[^”]{12,}”", " ", text or "", flags=re.DOTALL)
+    own = own_words(text)
     out = {}
     for rx, dimension, direction in _STYLE:
         m = rx.search(own)
@@ -795,27 +795,53 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
     return Reading(frozenset(found), situation, told, words)
 
 
-_FENCE = re.compile(r"```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)", re.DOTALL)
-PASTE_LINES = 3          # a run of more lines than this in one message, without a blank line, reads as pasted
+_FENCE = re.compile(r"(?P<marker>`{3,}|~{3,}).*?(?:(?P=marker)|\Z)", re.DOTALL)
+_INLINE = re.compile(r'"[^"]*"|“[^”]*”|‘.*?’(?!\w)|(?<!\w)\'.+?\'(?!\w)|`[^`]+`', re.DOTALL)
+_LABEL = re.compile(r"^\s*(?:tool(?: output| result)?|assistant|model(?: output| response)?|system|user|"
+                    r"pasted text|excerpt|transcript|document|quote)\s*:|"
+                    r"\b(?:said|says|wrote|writes|asked|asks|texted|posted|tweeted|yelled|shouted)\s*:", re.I)
+PASTE_LINES = 3
 
 
 def own_words(text: str, *, pasted: bool = False) -> str:
-    """What of a message is the person's own typed words, for learning (Day 1 package 8): fenced blocks, quoted lines
-    (">") and pasted blocks (a run of more than PASTE_LINES lines; the whole message when the surface says it was
-    pasted) are left out, so a page, a file or a tool's output pasted into a message never becomes a learning."""
+    """Conservatively select attributable passages before parsing sentences or instructions.
+    Keep breaks between passages so removing an excerpt cannot splice two claims together.
+    A labelled speaker or tool owns the rest of its paragraph. Short unmarked pastes
+    require a signal from the surface.
+    """
     if pasted or not text:
         return ""
-    text = _FENCE.sub("\n", text)
+    text = text.strip()
+    if "`" in text or "~~~" in text:
+        # Keep a boundary even after a label waiting for its first line.
+        text = _FENCE.sub("\n>\n", text)
     kept, run = [], []
+    external = waiting = False
     for line in text.splitlines() + [""]:
-        if line.strip():
-            if not line.lstrip().startswith(">"):
+        if line.lstrip().startswith(">"):
+            external = waiting = False
+        elif line.strip():
+            if external:
+                waiting = False
+                continue
+            if label := _LABEL.search(line):
+                external, waiting = True, not line[label.end():].strip()
+            else:
                 run.append(line)
-            continue
-        if run and len(run) <= PASTE_LINES:
-            kept += run
+                continue
+        elif not waiting:
+            external = False
+        if len(run) <= PASTE_LINES:
+            kept.extend(run)
+        kept.append("")
         run = []
-    return "\n".join(kept).strip()
+    # A quotation can span sentences, including the end of a line.
+    return _INLINE.sub("\n", "\n".join(kept)).strip()
 
 
-__all__ = ["Danger", "Directive", "Reading", "SITUATIONS", "danger", "directives", "own_words", "read"]
+def attributable(text: str) -> bool:
+    """Raw recall includes the whole exchange, so mixed turns must stay out of it."""
+    return own_words(text) == text.strip()
+
+
+__all__ = ["attributable", "Danger", "Directive", "Reading", "SITUATIONS", "danger", "directives", "own_words", "read"]

@@ -28,6 +28,7 @@ import re
 import secrets
 
 from ..instance import forgetting
+from . import cues
 
 MAX_SHOWN, MAX_REPLACED = 40, 6
 
@@ -239,6 +240,9 @@ def _clean(value, key) -> str | None:
     if key in ("home", "from") and re.match(r"(?:a|an|the|my|our|his|her|their) (?![A-Z])", value):
         return None                      # "a small flat" is not where: a place is named
     value = _CUT.sub("", value).strip(" -'\"")
+    if key in ("home", "from"):
+        # A following observation ("and the buses are awful") is not part of the place.
+        value = re.split(r"\s+and the (?=[a-z])", value, maxsplit=1)[0]
     if key in ("teaches", "job", "workplace"):
         value = re.sub(r"\s+(?:in|at|for|with|from)\b.*$", "", value, flags=re.IGNORECASE)
     while True:
@@ -254,22 +258,24 @@ def _clean(value, key) -> str | None:
     return value
 
 
+def _single(key):
+    # Each named favourite has its own slot. A title can contain "and".
+    return key in SINGLE or key.startswith("favourite ")
+
+
 def _values(value, key) -> list:
     """One value, or several for a list ("penicillin and nuts") where a key can hold several."""
-    if key in SINGLE:
+    if _single(key):
         return [value]
     parts = [p.strip() for p in re.split(r",|\band\b|&|\bor\b", value) if p.strip()]
     return [p for p in (_clean(p, key) for p in parts) if p] or [value]
 
 
-def read(text: str, names=None) -> list:
-    """The statements about the person and the people they name in `text` (the person's own words only). `names`:
-    {lowercase name: "my <relation>"} the person gave before, so "Mira lives in Leeds" is about "my sister"."""
-    names = dict(names or {})
-    text = (text or "").replace("’", "'").replace("‘", "'")
-    if not text.strip() or _SKIP_MESSAGE.search(text):
-        return []
-    out = []
+def _statements(text):
+    """Candidate source sentences, including the assertion before a tag question."""
+    text = text.replace("’", "'").replace("‘", "'")
+    if _SKIP_MESSAGE.search(text):
+        return
     for sentence in _SENTENCES.split(text):
         sentence = sentence.strip()
         if sentence.endswith("?"):
@@ -277,9 +283,22 @@ def read(text: str, names=None) -> list:
             sentence = "" if head == sentence or _ASKING.match(head) else head
         if not sentence or _SKIP_SENTENCE.search(sentence) or _THEIR_VIEW.search(sentence):
             continue
+        yield sentence
+
+
+def _said(sentence):
+    return " ".join(sentence.split())[:300]
+
+
+def read(text: str, names=None) -> list:
+    """The statements about the person and the people they name in `text` (the person's own words only). `names`:
+    {lowercase name: "my <relation>"} the person gave before, so "Mira lives in Leeds" is about "my sister"."""
+    names = dict(names or {})
+    out = []
+    for sentence in _statements(text or ""):
         own = _QUOTED.sub(" ", sentence)
         corrects = bool(_MEANT.search(own))
-        said = " ".join(sentence.split())[:300]
+        said = _said(sentence)
         doubt = bool(_DOUBT.search(own))
         for m in _NAMED.finditer(own):
             value = own[m.start("val"):m.end("val")]
@@ -320,7 +339,7 @@ def read(text: str, names=None) -> list:
                         continue
                     if key == "name" and not v[:1].isupper() and how != "+":
                         continue
-                    vals = ["nothing"] if _NOTHING.match(v) else _values(v, key)
+                    vals = ["nothing"] if _NOTHING.match(v) else _values(v, k)
                 if neg and vals == ["nothing"]:
                     vals, neg = ["nothing"], False
                 elif neg:
@@ -356,8 +375,19 @@ def _rows(db, sql, params=()) -> list:
 def known(db, person, *, replaced=True) -> list:
     """The person's facts, current first and newest first; with `replaced` the corrected ones too (as history)."""
     states = ("current", "replaced") if replaced else ("current",)
-    return _rows(db, f"SELECT * FROM dialogue_facts WHERE person=? AND state IN ({','.join('?' * len(states))}) "
-                     "ORDER BY state='replaced', at DESC, rowid DESC", (person, *states))
+    rows = _rows(db, f"""SELECT f.*, t.said AS source_text FROM dialogue_facts f
+                          JOIN dialogue_turns t ON t.id=f.turn_id AND t.person=f.person
+                          WHERE f.person=? AND f.state IN ({','.join('?' * len(states))})
+                          ORDER BY f.state='replaced', f.at DESC, f.rowid DESC""", (person, *states))
+    trusted = []
+    for row in rows:
+        # Before attribution checks, another speaker's words could replace a real fact.
+        # Check the source without rewriting history or reactivating an older value.
+        source = row.pop("source_text").strip()
+        own = cues.own_words(source)
+        if own == source or any(row["said"] == _said(sentence) for sentence in _statements(own)):
+            trusted.append(row)
+    return trusted
 
 
 def names(db, person) -> dict:
@@ -373,9 +403,17 @@ def _same(a, b) -> bool:
     return a == b or (len(a) > 3 and len(b) > 3 and (a in b or b in a))
 
 
+def _same_value(key, a, b):
+    # Partial matches help with allergens ("nuts", "tree nuts"), but York and
+    # New York are different homes, even when one contains the other's name.
+    if _single(key):
+        return a.casefold() == b.casefold()
+    return _same(a, b)
+
+
 def _gone(current, t) -> list:
     """Which of `current` (the current facts of t's subject and key, newest first) the statement `t` ends."""
-    if t.key in SINGLE or t.value == "nothing":
+    if _single(t.key) or t.value == "nothing":
         return list(current)
     if t.value.startswith("not "):
         return [r for r in current if _same(r["value"], t.value[4:]) or _same(r["value"], t.value) or r["value"] == "nothing"]
@@ -413,7 +451,7 @@ def _touched(text, items, rows) -> list:
 
 def unsure(text, rows) -> bool:
     """Whether `text` corrects itself or a stored fact (`rows`: current) in a way the code cannot settle for certain."""
-    text = (text or "").replace("’", "'")
+    text = cues.own_words(text).replace("’", "'")
     repair, amend = _REPAIR.search(text), _AMEND.search(text)
     if not (repair or amend):
         return False
@@ -423,21 +461,24 @@ def unsure(text, rows) -> bool:
         if not hit or not repair and not ("i meant" in low and any(
                 re.search(rf"\b{re.escape(re.sub(r'^not ', '', r['value'].lower()))}\b", low) for r in hit)):
             return False
-    if items and all(any(r["about"] == t.about and r["key"] == t.key and _same(r["value"], t.value) for r in rows)
+    if items and all(any(r["about"] == t.about and r["key"] == t.key and _same_value(t.key, r["value"], t.value) for r in rows)
                      for t in items):
         return False                                    # it says again what is stored ("No, I'm 41, as I said.")
     seen = {}
     for t in items:
         seen.setdefault((t.about, t.key), set()).add(t.value.lower())
-    clashing = any(len(v) > 1 for (a, k), v in seen.items() if k in SINGLE) or \
+    clashing = any(len(v) > 1 for (a, k), v in seen.items() if _single(k)) or \
         any(("not " + v) in vs for vs in seen.values() for v in vs)
-    settled = items and not clashing and not _OPEN.search(text) and all(t.replaces or t.corrects or (not repair and t.key in SINGLE) for t in items)
+    settled = items and not clashing and not _OPEN.search(text) and all(t.replaces or t.corrects or (not repair and _single(t.key)) for t in items)
     return not settled
 
 
 def remember(db, person, turn_id, text, now, *, unsure=False) -> list:
     """Keep what `text` (the person's own message of exchange `turn_id`) states. Caller owns the transaction. Returns
     the ids added. `unsure` (unsure()): nothing of it is kept, and what it speaks of is kept as a doubt."""
+    text = cues.own_words(text)
+    if not text:
+        return []
     if unsure:
         current = known(db, person, replaced=False)
         touched = _touched(text, read(text, _named(current)), current)
@@ -446,7 +487,7 @@ def remember(db, person, turn_id, text, now, *, unsure=False) -> list:
     added = []
     for t in read(text, names(db, person)):
         current = [r for r in known(db, person, replaced=False) if r["about"] == t.about and r["key"] == t.key]
-        if any(_same(r["value"], t.value) and not (r["doubt"] and not t.doubt) for r in current):
+        if any(_same_value(t.key, r["value"], t.value) and not (r["doubt"] and not t.doubt) for r in current):
             continue                       # said again as it stands: the first telling stays the source
         if t.key == "has" and t.value.startswith("not "):     # "I've never had a dog": nor a dog's name
             noun = t.value[4:].rstrip("s")
@@ -629,7 +670,7 @@ class Grounds:
     earlier: str = ""
     answer: str = ""
     about: str = ""
-    message: str = ""
+    message: str | None = None
 
 
 def _claims(sentence, grounds) -> list:
@@ -650,9 +691,9 @@ def _supported(claim, rows) -> bool:
             if r["value"] == "nothing":
                 return True
             continue
-        if _same(r["value"], claim.value) or (claim.value.startswith("not ") and r["value"] == "nothing"):
+        if _same_value(claim.key, r["value"], claim.value) or (claim.value.startswith("not ") and r["value"] == "nothing"):
             return True
-        if not claim.value.startswith("not ") and not r["value"].startswith("not ") and r["value"] != "nothing" \
+        if not _single(claim.key) and not claim.value.startswith("not ") and not r["value"].startswith("not ") and r["value"] != "nothing" \
                 and set(re.findall(r"\w+", claim.value.lower())) <= set(re.findall(r"\w+", r["value"].lower())):
             return True
     return False
@@ -693,7 +734,7 @@ def _now(grounds) -> list:
     """The facts that hold as this reply is written: the stored current ones, with what this message states applied as
     the store will apply it (a correction ends the old value). No stored facts (history off): their words here."""
     rows = [r for r in grounds.facts if r.get("state", "current") == "current"]
-    for t in read(grounds.message or grounds.words if rows else grounds.words, _named(rows)):
+    for t in read(grounds.message if rows and grounds.message is not None else grounds.words, _named(rows)):
         same = [r for r in rows if r["about"] == t.about and r["key"] == t.key]
         ended = _gone(same, t)
         rows = [r for r in rows if not any(r is e for e in ended)] + [_row(t)]
