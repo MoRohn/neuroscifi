@@ -5,17 +5,27 @@ owner's later work. A question the task itself asked to go on (which place, an a
 import pytest
 
 from neuroscifi.instance import store
+from neuroscifi.nervous import grants
 from neuroscifi.webcortex import knowledge, orchestrator, resume
 from test_orchestrator import T0, open_individual
 
 
 @pytest.fixture
-def individual(tmp_path):
-    yield from open_individual(tmp_path)
+def resume_individual(tmp_path):
+    """The completed file counts in the resume history must be eligible local actions."""
+    folder = tmp_path / "fruit"
+    folder.mkdir()
+    (folder / "fruit.txt").write_text("fig\nplum\n")
+    for db, path in open_individual(tmp_path):
+        grants.grant(db, {"environment": "files", "scope_value": str(folder), "risk_max": "observe"},
+                     T0, by="owner_cli")
+        yield db, path
 
 
 def _finished(db, objective, at):
     task = orchestrator.submit(db, objective, at, surface="console", origin="console")
+    if "fruit.txt" in objective:
+        assert task["mode"] == "act"
     with store.write(db):
         db.execute("UPDATE web_tasks SET status='completed', finished_at=?, updated_at=? WHERE id=?",
                    (at + 1, at + 1, task["id"]))
@@ -23,8 +33,8 @@ def _finished(db, objective, at):
 
 
 @pytest.mark.parametrize("scope", ["knowledge", "review"])
-def test_a_review_offer_does_not_keep_a_finished_research_ahead_of_later_work(individual, scope):
-    db, _ = individual
+def test_a_review_offer_does_not_keep_a_finished_research_ahead_of_later_work(resume_individual, scope):
+    db, _ = resume_individual
     earlier = _finished(db, "for project Atlas: When is the Atlas report deadline?", T0)
     with store.write(db):
         item = db.execute("INSERT INTO web_knowledge(key,version,statement,status,confidence,uncertainty,"
@@ -44,8 +54,8 @@ def test_a_review_offer_does_not_keep_a_finished_research_ahead_of_later_work(in
                                                              else f"web:review:{earlier}"]
 
 
-def test_a_question_the_task_asked_to_go_on_still_comes_first(individual):
-    db, _ = individual
+def test_a_question_the_task_asked_to_go_on_still_comes_first(resume_individual):
+    db, _ = resume_individual
     earlier = _finished(db, "for project Atlas: Count the lines that contain fig in fruit.txt or notes.txt", T0)
     with store.write(db):                                        # control: the task's own question (which place)
         knowledge.open_question(db, f"web:action:{earlier}", "Which place do you mean: shop or ledger?", T0 + 2)
