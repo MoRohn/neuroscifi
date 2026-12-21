@@ -1,0 +1,247 @@
+{
+  "before": {
+    "samples": 6180,
+    "visible": 6180,
+    "errors": [
+      "this.quiet is not a function"
+    ],
+    "page_error_count": 9,
+    "render_failures": 0,
+    "raf_interval_p95_ms": 19.4,
+    "smoothed_cost_p95_ms": 2.9,
+    "reply_to_audio_median_ms": 100.5,
+    "reply_to_audio_p95_ms": 136.4,
+    "identical_sentence": [
+      {
+        "index": 2,
+        "duration_ms": 1900,
+        "sha256": "d7135fc6de2bf777f625a39bc1487767a9c37b6a3980f5a027a71bf8db4b1459"
+      },
+      {
+        "index": 10,
+        "duration_ms": 1900,
+        "sha256": "bd061ab571ef861746cc929a98030a37977749eeb57d69a2269a5ffd19cca404"
+      }
+    ],
+    "audio_starts": [
+      {
+        "sentence": "Sure.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 17.8
+      },
+      {
+        "sentence": "So Stonebay is home.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 2.3
+      },
+      {
+        "sentence": "Understood.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 17.0
+      },
+      {
+        "sentence": "Got it.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 4.8
+      },
+      {
+        "sentence": "Good.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 15.1
+      },
+      {
+        "sentence": "Done.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 10.2
+      },
+      {
+        "sentence": "So Stonebay is home.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 10.6
+      },
+      {
+        "sentence": "Nice.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 7.1
+      },
+      {
+        "sentence": "Good.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 5.8
+      },
+      {
+        "sentence": "Das ist wichtig, und du musst das nicht allein durchstehen.",
+        "motion": null,
+        "intent": null,
+        "frame": null,
+        "onset_to_sample_ms": 19.7
+      }
+    ],
+    "muted_audio": false,
+    "text": [
+      "I finally finished my painting!",
+      "What\u2019s the subject? And did you keep the brushstrokes loose, or go for tight?"
+    ]
+  },
+  "after": {
+    "samples": 2401,
+    "visible": 2401,
+    "errors": [],
+    "page_error_count": 0,
+    "render_failures": 0,
+    "raf_interval_p95_ms": 19.5,
+    "smoothed_cost_p95_ms": 3.9,
+    "reply_to_audio_median_ms": 76.0,
+    "reply_to_audio_p95_ms": 95.7,
+    "identical_sentence": [
+      {
+        "index": 1,
+        "duration_ms": 2200,
+        "sha256": "2c618ba38551bb123de1c8aef73e6dbcb955cb613570093fe2b1b998ffd00cde"
+      },
+      {
+        "index": 7,
+        "duration_ms": 1750,
+        "sha256": "55c17c284a5b759ba18a33bd78775ee1871cedcfc3ca213f3288dd2758719725"
+      }
+    ],
+    "audio_starts": [
+      {
+        "sentence": "I'll slow down.",
+        "motion": 0.35,
+        "intent": "repair",
+        "frame": "repair",
+        "onset_to_sample_ms": 12.5
+      },
+      {
+        "sentence": "So Stonebay is home.",
+        "motion": 0.5,
+        "intent": "acknowledge",
+        "frame": "acknowledge",
+        "onset_to_sample_ms": 6.9
+      },
+      {
+        "sentence": "I'll move less.",
+        "motion": 0.098,
+        "intent": "repair",
+        "frame": "repair",
+        "onset_to_sample_ms": 3.9
+      },
+      {
+        "sentence": "I'll get to the point and keep the humor.",
+        "motion": 0.098,
+        "intent": "repair",
+        "frame": "repair",
+        "onset_to_sample_ms": 16.8
+      },
+      {
+        "sentence": "Your painting is finished.",
+        "motion": 0.264,
+        "intent": "celebrate",
+        "frame": "celebrate",
+        "onset_to_sample_ms": 20.0
+      },
+      {
+        "sentence": "I'll speak a little faster.",
+        "motion": 0.098,
+        "intent": "repair",
+        "frame": "repair",
+        "onset_to_sample_ms": 10.4
+      },
+      {
+        "sentence": "So Stonebay is home.",
+        "motion": 0.161,
+        "intent": "acknowledge",
+        "frame": "acknowledge",
+        "onset_to_sample_ms": 24.5
+      },
+      {
+        "sentence": "I'll use a little more movement.",
+        "motion": 0.45,
+        "intent": "repair",
+        "frame": "repair",
+        "onset_to_sample_ms": 18.8
+      },
+      {
+        "sentence": "Your painting is finished.",
+        "motion": 1,
+        "intent": "celebrate",
+        "frame": "celebrate",
+        "onset_to_sample_ms": 10.5
+      },
+      {
+        "sentence": "I'll tone it down.",
+        "motion": 0.227,
+        "intent": "repair",
+        "frame": "repair",
+        "onset_to_sample_ms": 11.3
+      }
+    ],
+    "muted_audio": false,
+    "text": [
+      "I finally finished my painting!",
+      "Congratulations on your painting."
+    ]
+  },
+  "research": {
+    "task": [
+      "593be465-f1cd-4a6f-8705-066179443f4c",
+      "When was the Python programming language first released?",
+      "technical",
+      "completed",
+      "voice"
+    ],
+    "transcript": [
+      [
+        "user",
+        null,
+        "When was the Python programming language first released?"
+      ],
+      [
+        "neuroscifi",
+        "593be465-f1cd-4a6f-8705-066179443f4c",
+        "I'm researching that now. I'll tell you what I find. Task: When was the Python programming language first released?"
+      ],
+      [
+        "neuroscifi",
+        "593be465-f1cd-4a6f-8705-066179443f4c",
+        "Van Rossum first released it in 1991 as Python 0.9.0, according to one source. [1] (only one source or too little evidence; n"
+      ],
+      [
+        "user",
+        null,
+        "show the evidence"
+      ],
+      [
+        "neuroscifi",
+        "593be465-f1cd-4a6f-8705-066179443f4c",
+        "Evidence for: When was the Python programming language first released?\n[1] Python (programming language) (wikipedia.org)\n[2] "
+      ]
+    ],
+    "sources": [
+      [
+        "wikipedia.org",
+        4
+      ]
+    ],
+    "claims_with_source": 32
+  }
+}

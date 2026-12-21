@@ -1,0 +1,71 @@
+{
+  "When was the Python programming language first released?": {
+    "cues": [
+      "fact_form",
+      "look_up",
+      "question",
+      "technical"
+    ],
+    "route": "research"
+  },
+  "Research when the Python programming language was first released.": {
+    "cues": [
+      "look_up",
+      "technical"
+    ],
+    "route": "research"
+  },
+  "When was Python first released?": {
+    "cues": [
+      "fact_form",
+      "look_up",
+      "question",
+      "technical"
+    ],
+    "route": "research"
+  },
+  "When was Python 3.12 released?": {
+    "cues": [
+      "fact_form",
+      "look_up",
+      "question",
+      "technical"
+    ],
+    "route": "research"
+  },
+  "When was the latest version of Python released?": {
+    "cues": [
+      "fact_form",
+      "look_up",
+      "question",
+      "technical"
+    ],
+    "route": "research"
+  },
+  "How do I sort a list in Python?": {
+    "cues": [
+      "personal",
+      "question",
+      "technical"
+    ],
+    "route": "talk"
+  },
+  "When was the Eiffel Tower built?": {
+    "cues": [
+      "fact_form",
+      "question"
+    ],
+    "route": "research"
+  },
+  "enabled_without_grant": {
+    "exit": 2,
+    "is_action_request": true,
+    "is_own_file": true,
+    "queue": []
+  },
+  "fixture_only": {
+    "exit": 2,
+    "tasks": [],
+    "search_queries": []
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "research_turn": {
+    "question": "When was the Python programming language first released?",
+    "heard": "When was the Python programming language first released?",
+    "wer": 0.0,
+    "eou_to_final_transcript_ms": 321,
+    "eou_to_ack_first_audio_ms": 1945,
+    "eou_to_answer_first_audio_ms": 21367,
+    "answer_source": "model",
+    "answer_label": "Model-written summary by qwen3-30b-a3b-instruct-2507-fp8 from the collected evidence; each sentence was checked against its cited sources, and a sentence that independent sources do not support is marked",
+    "answer_text": "Your Neuro agent\n02:09:17 PM\nModel-written summary by qwen3-30b-a3b-instruct-2507-fp8 from the collected evidence; each sentence was checked against its cited sources, and a sentence that independent sources do not support is marked\n\nVan Rossum first released it in 1991 as Python 0.9.0, according to one source. [1] (only one source or too little evidence; not independently confirmed)\nPython was created by Guido van Rossum and first released in 1991, according to one source. [2] (only one source or too little evidence; not independently confirmed)\nCaution: Only one source says this.\n\nPython (pr",
+    "note": "eou = client VAD end-of-utterance (700 ms after the last voiced frame)"
+  },
+  "updated": "2026-12-21T19:09:17Z",
+  "barge_in": {
+    "onset_to_stop_ms": 245.5,
+    "brief_overlaps_ignored": 1,
+    "detect_to_stop_ms": 0.1,
+    "hold_before_detect_ms": 300,
+    "server": {
+      "utterances": 2,
+      "asr_ms_avg": 211.2,
+      "reply_ms_avg": 463.7,
+      "first_sentence_ms_avg": 745.6,
+      "barge_ins": 1,
+      "overlaps": 1,
+      "refused_audio": 0,
+      "stop_latency_ms_avg": 246
+    },
+    "heard": [
+      "What can you do?",
+      "Please stop."
+    ],
+    "note": "onset = first frame above the barge threshold; includes the 300 ms hold"
+  },
+  "presence_interruption": {
+    "client_interrupted_events": 1,
+    "barge_stop_to_event_ms": 0.3,
+    "barge_stop_to_presence_user_interruption_ms": 75.3,
+    "presence_user_interruption_shown_ms": 4034,
+    "presence_interrupted_before_barge_in": false,
+    "server_interrupted_at_set": true,
+    "note": "fake-device audio; Presence intent sampled every 50 ms"
+  }
+}
