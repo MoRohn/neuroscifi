@@ -110,3 +110,10 @@ def test_explicit_research_still_reaches_the_fixture_provider(local, question):
     db, path, _, queries = local
     assert ask(path, question, "--web") == 0
     assert queries and db.execute("SELECT count(*) FROM web_tasks WHERE mode != 'act'").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("command", ['Rename "notes.txt" to "ideas.txt"', "Move snapshot.sqlite to backup.sqlite",
+                                     "Please rename the file notes.xyz to ideas.xyz in my workspace"])
+def test_local_operands_are_not_search_terms(local, command):
+    assert ask(local[1], command, "--queue") == 2
+    untouched(local)

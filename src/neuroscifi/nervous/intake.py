@@ -151,15 +151,24 @@ def opens_as_action(text: str) -> bool:
     return intent.opens_as_action(text)
 
 
+# Quotes can delimit actual operands. Do not treat these as evidence of
+# permission or broaden the action runner's classifier.
+_FILE_OPERATION = re.compile(
+    r"^(?:(?:please|can you|could you|would you)[,\s]+)*(?:rename|move|copy|delete|remove|edit|open|read)\s+"
+    r"(?:(?:the|my|our)\s+)?(?:files?\b|folders?\b|[^\s/]+\.[a-z0-9]{1,16}\b|[\"“'`][^\"”'`\n]+\.\w+)", re.I)
+
+
 def file_refusal(db, text, origin, now):
     """Keep a local instruction local even when kind choice cannot offer actions."""
-    if not names_own_files(text) or not asks_to_act(text):
+    if not (names_own_files(text) and asks_to_act(text)) and not _FILE_OPERATION.match(text.strip()):
         return None
     if config.load(db).inert:
         return "Actions are paused or unavailable. Check action settings and Allowed places before asking again."
     roots = [p for p in offer(db, origin, None, now) or () if p["kind"] in ("files", "terminal")]
     if act_cue(text, roots):
         return None
+    if roots:
+        return "I couldn't match that file to an action. Name the allowed folder and the file, and ask again."
     if any_place(db, now):
         return "No eligible folder is allowed here. Check this device and folder in Allowed places and ask again."
     return "Allow a folder first: open Allowed places in the Menu, choose the folder, and ask again."

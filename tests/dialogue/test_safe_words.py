@@ -486,7 +486,8 @@ def test_the_prompt_says_what_it_can_and_cannot_do(db, monkeypatch):  # noqa: F8
     assert "cannot set reminders, timers or alarms" in said and "research questions on the web" in said
     assert "have not allowed you to work in any folder" in said
     state.set_config(db, {"enabled": False}, time.time())
-    monkeypatch.setattr(orchestrator, "granted_places", lambda _db, now, *, origin: ["notes", "photos"])
+    from neuroscifi.nervous import intake
+    monkeypatch.setattr(intake, "offer", lambda *_: [{"kind": "files", "name": n} for n in ("notes", "photos")])
     turn.answer(db, "and could you sort my photos?", time.time() + 60, gateway=m)
     said = [x for x in m.seen[-1] if x["role"] == "system"][-1]["content"]
     assert "Web research is switched off" in said and '"notes", "photos"' in said
