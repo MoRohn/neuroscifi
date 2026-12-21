@@ -724,7 +724,7 @@ export class VoiceClient extends EventTarget {
       if (m) m.reply_event = rec.reply_event;
       if (e.reply.confirm) { this.pending = e.reply.confirm; this._report(); }
       this.emit("reply", e.reply);
-      if (e.turn && this.mode === "voice_text" && !this.outputMuted) this._play(e.turn, m, rec, e.reply.task_id);
+      if (e.turn && this.mode === "voice_text" && !this.outputMuted) this._play(e.turn, m, rec, e.reply.task_id, e.reply.delivery);
     } else if (e.type === "mode") { this._applyMode(e.mode); }
     else if (e.type === "stop_speaking") { this.stopSpeaking("stop"); }
     else if (e.type === "confirm") { this.pending = e.confirm; this._report(); }
@@ -736,12 +736,14 @@ export class VoiceClient extends EventTarget {
   }
 
   // ---- playback ---------------------------------------------------------------------------------------------------------
-  async _play(turn, metric, rec, task = null) {
-    const ctx = this._ensureContext();
-    await ctx.resume().catch(() => {});
+  async _play(turn, metric, rec, task = null, delivery = null) {
+    // A late tool result stays in the transcript while a conversation is playing.
+    if (task && this.playback.conversation) return;
     this.stopSpeaking("superseded");
+    const ctx = this._ensureContext();
     const pb = this.playback = { turn: turn.id, n: 0, total: turn.sentences, sources: [], nextStart: 0, playing: 0,
-                                 metric, timers: new Map() };
+                                 metric, conversation: Boolean(delivery), timers: new Map() };
+    await ctx.resume().catch(() => {});
     const said = Array.isArray(turn.sentence_text) ? turn.sentence_text : [];
     for (let n = 0; n < turn.sentences; n++) {
       if (this.playback !== pb) return;
@@ -751,6 +753,10 @@ export class VoiceClient extends EventTarget {
         buf = await ctx.decodeAudioData(data);
       } catch (err) {
         if (this.playback === pb && err.status !== 409) this.emit("notice", "Speech output failed; the reply is shown as text.");
+        if (this.playback === pb) {
+          pb.total = n;
+          if (!pb.playing) this.stopSpeaking("failure");
+        }
         break;
       }
       if (this.playback !== pb || this.outputMuted || this.mode !== "voice_text") return;
@@ -773,7 +779,10 @@ export class VoiceClient extends EventTarget {
                        utterance: (rec && rec.responding_to) || null };
       const timer = setTimeout(() => {
         pb.timers.delete(timer);
-        if (this.playback === pb) this.emit("spoken", spoken);
+        if (this.playback !== pb) return;
+        if (index === 0 && delivery && ctx.state === "running" && this.volume > 0
+            && !this.outputMuted && performance.now() - startsAt < 250) spoken.delivery = delivery;
+        this.emit("spoken", spoken);
       }, Math.max(0, startsAt - performance.now()));
       pb.timers.set(timer, spoken);
       pb.sources.push(src);

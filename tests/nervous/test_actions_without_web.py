@@ -182,7 +182,7 @@ def test_web_off_and_no_grant_an_action_ask_is_refused_as_before_and_the_worker_
     _no_model_choice(monkeypatch)
     assert server._web_status(p.console(), (), {}, None)["actions"] is False
     assert p.submit(RENAME)["said"] == danger_help.where_to_turn(RENAME, turn.NO_MODEL_NO_WEB)
-    with pytest.raises(Conflict, match=re.escape(_web_off_message(p.db))):
+    with pytest.raises(Conflict, match="Allow a folder"):
         orchestrator.submit(p.db, RENAME, p.clock(), origin="cli")
     assert intake.actions_open(p.db, p.clock()) is False
     assert p.work() == {"processed": []}

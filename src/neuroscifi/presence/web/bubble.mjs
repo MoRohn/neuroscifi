@@ -180,7 +180,8 @@ function spokenTo(state, event) {
   if (!text || n === null) return state;
   const t = state.turn;
   const u = idOf(event.utterance);
-  const add = (x) => { const s = (x.spoken || []).slice(); s[n] = text; return { ...x, voice, utterance: x.utterance ?? u, spoken: s }; };
+  const add = (x) => { const s = (x.spoken || []).slice(); s[n] = text; return { ...x, voice, utterance: x.utterance ?? u, spoken: s,
+    ...(n === 0 && voice && event.delivery ? { delivery: event.delivery } : {}) }; };
   // no reply of its own yet: a first sentence may still be for it
   const open = (x) => x.voice === null && !x.typed && !(x.spoken || []).some(Boolean);
   const exact = (x) => (voice !== null && x.voice === voice) || (u !== null && x.utterance === u && open(x));
@@ -234,7 +235,8 @@ export function talked(state, event) {
   const text = str(said, 20000);
   const t = state.turn;
   if (!text || !t || !t.typed || t.taskId) return state;
-  return freeze({ ...state, turn: { ...t, talk: { text, said, id: idOf(event.turn), ...(event.heavy ? { heavy: true } : {}) } } });   // heavy: about danger or grief (dialogue/turn.py situation)
+  return freeze({ ...state, turn: { ...t, talk: { text, said, id: idOf(event.turn),
+    ...(event.turn && event.delivery?.turn === event.turn ? { delivery: event.delivery } : {}), ...(event.heavy ? { heavy: true } : {}) } } });   // heavy: about danger or grief (dialogue/turn.py situation)
 }
 function without(state, is) {
   const keep = (list) => (list.some(is) ? list.filter((e) => !is(e)) : list);

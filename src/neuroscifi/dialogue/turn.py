@@ -13,7 +13,7 @@ from ..inference import context
 from . import long_context as memory
 from ..instance import store as instance_store
 from ..instance.errors import Conflict
-from . import clock, companion, compose, config, cues, danger_help, facts, grace, judge, lately, learn, medicine, route, store, style
+from . import clock, companion, compose, config, cues, danger_help, delivery, facts, grace, judge, lately, learn, medicine, route, store, style
 
 MAX_SAID = 8000
 REPLY_SECONDS = 45.0
@@ -292,7 +292,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     kept = style.notes(evidence, thread=thread)
     kept += [d.said for d in reading.directives if d.dimension == "note" and d.said not in kept]
     move = companion.choose(own, reading, situation, previous, levels, kept, recent, whole=own == text)
-    kept = [note for note in kept if not cues.boundary(note)]
+    selected_delivery = delivery.overrides(evidence, thread, reading.directives)
+    kept = [note for note in kept if not cues.boundary(note) and not delivery.choice(note)]
     length = _length(found.length, levels)
     if length == "line" and levels.get("length") and levels["length"].level == -2 and move.name in (
             "answer", "acknowledge", "suggest") and not reading.cues & {"heavy", "risk", "make", "look_up"} and not facts.asked(text):
@@ -499,6 +500,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         offer, left_out = screened(offer, text, privacy_history, "\n".join([remembered or "", *told_lines]))
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
               "drafts": drafts, "shown_early": bool(shown["text"]), "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
+              "delivery": delivery.plan("answer" if "sum" in reading.cues else move.name, situation, said, levels, selected_delivery),
               "move": move.name, "preference": bool(reading.directives),
               "habit_ids": {d: v.evidence[0] for d, v in levels.items() if v.source == "habit" and drafts},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2),
@@ -622,15 +624,15 @@ def _first(db, text, now, *, person, surface, voice_session, request, gateway) -
 
 def _allow_first(db, person, text, surface, voice_session, request, now) -> dict | None:
     """Day 1 package 5 (UAT-08): the owner asks to do something with their own files (a request, with words that name
-    them) and no place is allowed at all: where to allow a folder, by code, with the page's link. Without a model the
+    them) and no eligible action is available: explain the folder or settings issue with the page's link. Without a model the
     no-model sentence comes first (an action needs the model too); a request about anything else is the model's."""
     if person != store.OWNER or surface not in ("console", "voice", "cli") or cues.danger(text) is not None:
         return None
     from ..webcortex import orchestrator
-    if not (orchestrator.names_own_files(text) and orchestrator.asks_to_act(text)) \
-            or orchestrator.granted_places(db, now, origin=surface) or orchestrator.any_place(db, now):
-        return None              # a place offered here, or one allowed while actions are paused: not this sentence
-    return _by_code(db, person, text.strip(), ALLOW_FIRST, "casual", ["allow_first"], surface, voice_session, request,
+    reason = orchestrator.file_refusal(db, text, now, surface=surface)
+    if not reason:
+        return None
+    return _by_code(db, person, text.strip(), reason, "casual", ["allow_first"], surface, voice_session, request,
                     now) | {"link": dict(ALLOW_FIRST_LINK)}
 
 
@@ -739,6 +741,7 @@ def _public(row, learned) -> dict:
                (row["detail"].get("style") or {}).items() if source == "habit" and d in style.DIMENSIONS]
     return {"kind": "talk", "said": row["reply"], "label": LABEL, "turn": row["id"], "thread": row["thread"],
             "situation": row["situation"], "look_up": row["look_up"], "learned": list(learned), "applied": applied,
+            **({"delivery": {**row["detail"]["delivery"], "turn": row["id"]}} if row["detail"].get("delivery") else {}),
             "risk": "risk" in row["detail"].get("cues", ()), "left_out": list(row["detail"].get("left_out") or ())}
 
 

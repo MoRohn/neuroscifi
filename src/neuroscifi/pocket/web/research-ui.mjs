@@ -1087,7 +1087,7 @@ async function submitQuestion(data){
   try{
     const reply=await call("research_submit",outbox.request(item)), id=reply?.id;
     // RELATIONAL: conversation answered (dialogue/turn.py); nothing was looked up or queued
-    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,read_only:reply.read_only===true,asked:data.objective,left_out:reply.left_out};
+    if(reply?.kind==="talk")return {kind:"talk",said:reply.said,look_up:reply.look_up,turn:reply.turn,delivery:reply.delivery,situation:reply.situation,read_only:reply.read_only===true,asked:data.objective,left_out:reply.left_out};
     // "yes" to an offered look-up: its question goes in the ask box to be checked first (SEC-02)
     if(reply?.kind==="look_up")return {kind:"look_up",question:reply.question,left_out:reply.left_out};
     // a typed "pick up where we stopped": the resolver's answer, nothing queued (V1 P-b)

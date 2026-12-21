@@ -1,0 +1,198 @@
+[
+  {
+    "phase": "before",
+    "concurrent": {},
+    "status": "cancelled",
+    "console": "cancelled",
+    "disk": {
+      "notes.txt": "hello"
+    },
+    "action": {
+      "outcome": "cancelled",
+      "channel": "none",
+      "reason": "cancelled",
+      "steps": 0,
+      "operations": null
+    },
+    "answer": [
+      {
+        "citations": [],
+        "confidence": null,
+        "status": "summary",
+        "text": "Stopped as you asked: Rename notes.txt to ideas.txt in my workspace.",
+        "type": "template"
+      }
+    ],
+    "limitations": [],
+    "events": [
+      "submitted",
+      "decision",
+      "started",
+      "stage",
+      "decision",
+      "cancel_requested",
+      "cancelled"
+    ],
+    "lease": null,
+    "rows": []
+  },
+  {
+    "phase": "after",
+    "concurrent": {},
+    "status": "cancelled",
+    "console": "cancelled",
+    "disk": {
+      "ideas.txt": "hello"
+    },
+    "action": {
+      "outcome": "cancelled",
+      "channel": "none",
+      "reason": "cancelled",
+      "steps": 1,
+      "operations": [
+        "moved notes.txt to ideas.txt"
+      ]
+    },
+    "answer": [
+      {
+        "citations": [],
+        "confidence": null,
+        "status": "summary",
+        "text": "Stopped as you asked: Rename notes.txt to ideas.txt in my workspace.",
+        "type": "template"
+      }
+    ],
+    "limitations": [
+      "What was done: moved notes.txt to ideas.txt.",
+      "How to undo it: move ideas.txt back to notes.txt."
+    ],
+    "events": [
+      "submitted",
+      "decision",
+      "started",
+      "stage",
+      "decision",
+      "decision",
+      "stage",
+      "cancel_requested",
+      "stage",
+      "stage",
+      "decision",
+      "cancelled"
+    ],
+    "lease": null,
+    "rows": [
+      "performed"
+    ]
+  },
+  {
+    "phase": "voice",
+    "concurrent": {
+      "text": "That was an action, and it is still in progress. Nothing was started again.",
+      "intent": "continue_research",
+      "count": 1
+    },
+    "status": "completed",
+    "console": "completed",
+    "disk": {
+      "ideas.txt": "hello"
+    },
+    "action": {
+      "outcome": "verified",
+      "channel": "independent",
+      "reason": null,
+      "steps": 1,
+      "operations": [
+        "moved notes.txt to ideas.txt"
+      ]
+    },
+    "answer": [
+      {
+        "citations": [],
+        "confidence": null,
+        "status": "summary",
+        "text": "Your Neuro agent did what was asked and checked the result another way: Rename notes.txt to ideas.txt in my workspace.",
+        "type": "template"
+      }
+    ],
+    "limitations": [
+      "What the final check read: the file ideas.txt holds what notes.txt held at the first look and notes.txt is gone when read back after the action.",
+      "What was done: moved notes.txt to ideas.txt.",
+      "Nothing else in the place changed beyond what was done: it was listed before and after and compared.",
+      "How to undo it: move ideas.txt back to notes.txt."
+    ],
+    "events": [
+      "submitted",
+      "decision",
+      "started",
+      "stage",
+      "decision",
+      "decision",
+      "stage",
+      "stage",
+      "stage",
+      "decision",
+      "decision",
+      "decision",
+      "decision",
+      "completed"
+    ],
+    "lease": null,
+    "rows": [
+      "performed"
+    ]
+  },
+  {
+    "phase": "control",
+    "concurrent": {},
+    "status": "completed",
+    "console": "completed",
+    "disk": {
+      "ideas.txt": "hello"
+    },
+    "action": {
+      "outcome": "verified",
+      "channel": "independent",
+      "reason": null,
+      "steps": 1,
+      "operations": [
+        "moved notes.txt to ideas.txt"
+      ]
+    },
+    "answer": [
+      {
+        "citations": [],
+        "confidence": null,
+        "status": "summary",
+        "text": "Your Neuro agent did what was asked and checked the result another way: Rename notes.txt to ideas.txt in my workspace.",
+        "type": "template"
+      }
+    ],
+    "limitations": [
+      "What the final check read: the file ideas.txt holds what notes.txt held at the first look and notes.txt is gone when read back after the action.",
+      "What was done: moved notes.txt to ideas.txt.",
+      "Nothing else in the place changed beyond what was done: it was listed before and after and compared.",
+      "How to undo it: move ideas.txt back to notes.txt."
+    ],
+    "events": [
+      "submitted",
+      "decision",
+      "started",
+      "stage",
+      "decision",
+      "decision",
+      "stage",
+      "stage",
+      "stage",
+      "decision",
+      "decision",
+      "decision",
+      "decision",
+      "completed"
+    ],
+    "lease": null,
+    "rows": [
+      "performed"
+    ]
+  }
+]

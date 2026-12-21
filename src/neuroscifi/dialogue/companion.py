@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import json
 import re
 
-from . import cues, facts, grace
+from . import cues, delivery, facts, grace
 
 
 @dataclass(frozen=True)
@@ -108,6 +108,25 @@ def choose(words, reading, situation, previous, levels, notes, recent, *, whole)
             return Move("acknowledge", acknowledgement="Welcome.")
         if re.fullmatch(r"i prefer (?:more )?follow.up questions", text):
             return Move("acknowledge", acknowledgement="I'll ask when there's something worth following up.")
+    if whole and reading.directives and (ack := delivery.receipt(words)):
+        return Move("repair", acknowledgement=ack)
+    achievement = re.fullmatch(
+        r"i (?:finally|just) (finished|completed|won|passed) (?:my|the) "
+        r"(painting|novel|degree|race|marathon|exam|test|competition|thesis|project|first draft|song|puzzle)", text
+    )
+    if achievement and whole and not reading.cues & {"heavy", "question", "make", "correction", "pushback"}:
+        # Ground recognition in their verb and object. A home, a name or a
+        # place recalled elsewhere is not evidence of where this happened.
+        verb, thing = achievement.groups()
+        level = levels.get("expressiveness")
+        playful = levels.get("humour")
+        plain = level and level.level < 0
+        end = "!" if level and level.level > 0 else "."
+        line = f"You {verb} your {thing}." if plain else f"Congratulations on your {thing}{end}"
+        if not plain and playful and playful.level > 0 and verb in ("finished", "completed") and thing in (
+                "painting", "song", "novel", "first draft"):
+            line = f"Your {thing} is finished. Take a bow{end}"
+        return Move("celebrate", acknowledgement=line)
     current = next((cues.boundary(d.said) for d in reading.directives if d.dimension == "note"), None)
     if current:
         return Move("repair", acknowledgement=_ACK[current[1]])

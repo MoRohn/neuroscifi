@@ -625,3 +625,14 @@ def test_a_restarted_server_ends_the_voice_sessions_of_the_one_that_died(instanc
         assert tx.session(db, phone)["status"] == "active"       # the Pocket bridge's own, ended by its restart
         assert tx.end_orphans(db, "pocket:", 300.0) == 1 and tx.session(db, phone)["status"] == "ended"
         assert tx.end_orphans(db, "pocket:", 301.0) == 0
+
+
+def test_standing_pace_applies_to_spoken_controls_without_changing_status(hub, instance):
+    from neuroscifi.dialogue import store as dialogue
+    with closing(store.connect(instance)) as db:
+        dialogue.set_preference(db, OWNER.person, "pace", -1, time.time())
+    sid = start(hub)
+    hub.text(sid, OWNER, "What can you do?")
+    event = wait_for(lambda: events(hub, sid, kind="reply"))[0]
+    assert event["reply"]["intent"] == "help"
+    assert hub.sessions[sid].turns[event["turn"]["id"]].speed < 1

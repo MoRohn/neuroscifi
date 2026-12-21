@@ -6,6 +6,16 @@
 // off the kind of work that is running). No dimension is a claim about a feeling or about a model's thoughts.
 import { clamp, ease, finite } from './morphology.mjs';
 
+// A single, time-bounded modulation of the existing springs. Never touch task
+// completion, listening, audio level, or any measured state.
+const GESTURES = Object.freeze({
+  acknowledge: { receptive: .65, coherence: .55 }, clarify: { focus: .9, receptive: .9 },
+  celebrate: { growth: .93, breadth: .9, energy: .7, flexibility: .55 },
+  uncertain: { inward: .8, uncertainty: .65 }, repair: { coherence: .9, focus: .8 },
+  disagree: { focus: .7, coherence: .9 }, suggest: { breadth: .7, receptive: .45 },
+  answer: { coherence: .5, focus: .4 },
+});
+
 export const DIMS = Object.freeze(['activation', 'focus', 'breadth', 'uncertainty', 'conflict', 'complexity', 'energy',
   'inward', 'receptive', 'output', 'growth', 'coherence', 'flexibility', 'vitality']);
 export const ACCENTS = Object.freeze(['purple', 'blue', 'mint', 'yellow', 'pink']);
@@ -109,9 +119,24 @@ export class Nerve {
     }
   }
 
+  gesture({ intent, motion, pace }) {
+    if (!Object.hasOwn(GESTURES, intent) || !Number.isFinite(motion) || !Number.isFinite(pace)) return;
+    this.beat = { intent, motion: clamp(motion, 0, 1), elapsed: 0, duration: (intent === 'celebrate' ? 1.15 : .88) / clamp(pace, .75, 1.25) };
+  }
+
   // Advance by dt seconds. Extra keys: resolve (a task ended: the matter gathers), hush (all motion held back).
   step(dt, level = null) {
     const extra = {};
+    const beat = this.beat;
+    if (beat) {
+      beat.elapsed += dt;
+      const phase = beat.elapsed / beat.duration;
+      if (phase >= 1 || this.dim) this.beat = null;
+      else {
+        const weight = beat.motion * Math.sin(Math.PI * phase);
+        for (const [key, amount] of Object.entries(GESTURES[beat.intent])) extra[key] = amount * weight;
+      }
+    }
     for (const m of this.marks) { m.left *= Math.exp((-1.1 * dt) / m.for); for (const [k, v] of Object.entries(m.add)) extra[k] = 1 - (1 - (extra[k] ?? 0)) * (1 - v * m.left); }
     this.marks = this.marks.filter((m) => m.left > 0.02);
     for (const d of DIMS) {

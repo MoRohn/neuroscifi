@@ -512,6 +512,10 @@ _BUYING = _rx(r"^\W*(?:(?:what|which)(?:'?s| is| are)? (?:the )?|the )?(?:best|c
 _CHECKABLE = _rx(r"^\W*(?:(?:hey|hi|ok|okay|so|and|but|neuro)\W+)*is it (?:really |actually |still )?true\b|"
                  r"\b(?:latest|newest|current|most recent) (?:stable |lts )?(?:version|release)\b")
 _RELEASED = _rx(r"\b(?:(?:was|were|been|got) (?:(?:[^.?!\n]|\.(?=\d)){1,40} )?released|release date|came out|come out|end of life)\b")
+# A date for a public technology, including its unnumbered debut. Avoid runtime events and pasted questions.
+_DEBUT = _rx(r"^(?:when|(?:in )?what year) (?:was|did) (?:the )?[\w+#.-]+"
+             r"(?: programming language| language| kernel| framework| compiler| database)?"
+             r" (?:(?:first|originally) )?(?:released|launched|come out)[.?!]*$")
 _VERSIONED = _rx(r"\d|\b(?:yet|new|next|latest|newest)\b")
 _POLITE = _rx(r"\b(?:can|could|would) you (?:please )?(?:tell me|say)\b|\bdo you know\b|\btell me\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
@@ -705,7 +709,10 @@ def boundary(words):
 
 def directives(text: str, *, after_reply: bool) -> tuple:
     """The instructions about how to talk in `text`. Quoted text and code are not the person's own instruction."""
+    from . import delivery
     own = own_words(text)
+    if own == text.strip() and (changes := delivery.instructions(own, after_reply)):
+        return changes
     out = {}
     for rx, dimension, direction in _STYLE:
         m = rx.search(own)
@@ -811,7 +818,8 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
                 or _SOURCED.search(text) and _FACTUAL.match(text) and not _FEELING.search(text))):
         found.add("look_up")
     if {"question", "technical"} <= found and not _SELF.search(_POLITE.sub("", text)) and (
-            _CHECKABLE.search(text) or _RELEASED.search(text) and _VERSIONED.search(text)) and not found & {"opinion", "make", "about_neuro", "heavy", "risk"}:
+            _CHECKABLE.search(text) or _RELEASED.search(text) and _VERSIONED.search(text)
+            or _DEBUT.fullmatch(_POLITE.sub("", text).strip())) and not found & {"opinion", "make", "about_neuro", "heavy", "risk"}:
         found.add("look_up")
     if _FACT_FORM.match(text) and not _SELF.search(text):
         found.add("fact_form")

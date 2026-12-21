@@ -1179,9 +1179,19 @@ class VoiceHub:
             self._link_events(s, refs, responding_to, confirmed)
         turn = None
         if speak:
+            from ..dialogue import delivery, store as conversation
+            plan = reply.delivery
             with self.db() as db:
                 cfg = vconfig.get(db)
-            turn = Turn(rid, rid, sentences(reply.speech), cfg["voice"], cfg["speed"], task_id=reply.task_id,
+                if not plan and resumed is None:
+                    # Commands and evidence retain their own wording and status.
+                    # Respect explicit speech preferences without replaying a gesture.
+                    person = s.principal.person
+                    chosen = delivery.overrides(conversation.evidence(db, person), conversation.thread_for(db, person, self.clock()))
+                    if chosen:
+                        plan = delivery.plan("answer", "casual", "", {}, chosen)
+            rate = resumed.speed if resumed is not None else delivery.speed(cfg["speed"], plan)
+            turn = Turn(rid, rid, sentences(reply.speech), cfg["voice"], rate, task_id=reply.task_id,
                         kind=resumed.kind if resumed is not None else reply.intent, refs=refs)
             with s.lock:
                 if gen is not None and gen < s.floor:      # a newer reply or an interruption got here meanwhile

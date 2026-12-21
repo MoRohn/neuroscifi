@@ -151,6 +151,29 @@ def opens_as_action(text: str) -> bool:
     return intent.opens_as_action(text)
 
 
+# Quotes can delimit actual operands. Do not treat these as evidence of
+# permission or broaden the action runner's classifier.
+_FILE_OPERATION = re.compile(
+    r"^(?:(?:please|can you|could you|would you)[,\s]+)*(?:rename|move|copy|delete|remove|edit)\s+"
+    r"(?:(?:the|my|our)\s+)?(?:(?:old |new )?(?:files?|folders?)\b|[^\s/]+\.[a-z0-9]{1,16}\b|[\"“'`][^\"”'`\n]+\.\w+)", re.I)
+
+
+def file_refusal(db, text, origin, now):
+    """Keep a local instruction local even when kind choice cannot offer actions."""
+    if not (names_own_files(text) and asks_to_act(text)) and not _FILE_OPERATION.match(text.strip()):
+        return None
+    if config.load(db).inert:
+        return "Actions are paused or unavailable. Check action settings and Allowed places before asking again."
+    roots = [p for p in offer(db, origin, None, now) or () if p["kind"] in ("files", "terminal")]
+    if act_cue(text, roots):
+        return None
+    if roots:
+        return "I couldn't match that file to an action. Name the allowed folder and the file, and ask again."
+    if any_place(db, now):
+        return "No eligible folder is allowed here. Check this device and folder in Allowed places and ask again."
+    return "Allow a folder first: open Allowed places in the Menu, choose the folder, and ask again."
+
+
 def budget(db) -> dict:
     """An action task's budget: the settings' max_* values now (the defaults when the row cannot be read)."""
     cfg = config.load(db).config
@@ -185,5 +208,5 @@ def open_action_question(db, task_id: str, question: str, now: float) -> int | N
     return knowledge.open_question(db, scope, question, now)
 
 
-__all__ = ["ACTION_SCOPE", "BUDGET_FIELDS", "MAX_PLACES", "act_cue", "actions_open", "budget", "ceiling", "offer", "any_place", "asks_to_act", "inside_place", "names_own_files", "opens_as_action",
+__all__ = ["ACTION_SCOPE", "BUDGET_FIELDS", "MAX_PLACES", "act_cue", "actions_open", "budget", "ceiling", "offer", "any_place", "file_refusal", "asks_to_act", "inside_place", "names_own_files", "opens_as_action",
            "open_action_question", "place_name", "remote"]
