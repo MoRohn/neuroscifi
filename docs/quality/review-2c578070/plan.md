@@ -1,0 +1,77 @@
+# Implementation decisions
+
+[Findings](README.md) · [Measurements](evidence.md) · [Mechanisms](map.md)
+
+Targets below are proposed engineering gates. They have not been met simply by writing this review. Effort and migration risk are relative estimates. The order favors observed failures in common paths, then the reliability of learning evidence, then opt-in research. Keep existing activation and permission defaults.
+
+## Essential corrections
+
+### 1. Stop unsupported personal updates first — high impact, small first patch, medium migration risk
+
+**Evidence** · Findings 1–2. Three non-owner text formats replaced a genuine home. An isolated filter corrected a new case across processes.
+
+* In `dialogue/cues.py` derive one view of attributable user words, preserving paragraph boundaries and an origin classification. In `turn.py` pass it to facts, correction detection, new preference evidence and future recall. Maintain original text for immediate comprehension, safety checks, transcript and explicit user-directed excerpt work. Keep model replies, research snippets, documents and tool output as attributed data. Unmarked short pastes cannot reliably be detected by regex. Propagate optional origin metadata from console, Pocket and voice, and require confirmation on ambiguous identity-changing statements. Never make danger handling depend on successful extraction.
+* First patch can reuse existing fields. For existing data join fact → source turn, compare candidate extraction to attributable spans, suppress suspect rows on read and offer review. Do not silently restore superseded facts, infer missing provenance or erase transcripts. Later record origin/version and offsets in backward-compatible detail, include them in governed deletion and checkpoint replay. Avoid retaining extra copies of text.
+* **Accept** with direct assertions, corrections, uncertainty and mixed messages preserved, zero promotions from 100 frozen quote/fence/paste/tool/model cases, no new raw-text path into standing instructions. Test declarative truth distinct from model echoes, family isolation, interrupted writes, delayed expiry and two fresh processes. Existing dialogue and safety tests must remain green. Independently query source IDs and states and capture actual prompt sections.
+* **Rollback** disable new inference of personal facts if necessary, preserve explicit user records and previously recorded forgets. Keep suspect evidence suppressed. Residual risk is misattribution of unmarked or multilingual prose.
+
+### 2. Make scope and expiry invariant across paths — high impact, medium effort and risk
+
+**Evidence** · Finding 2. A provider change weakened project isolation and a delayed sweep exposed expired facts.
+
+* Extract a small shared context selector from `turn._answer`, using `long_context.visible/eligible`, `lately.context`, `facts.known` and `store.turns`. Inputs include person, project, clock, retention, turn exclusions and source type. Apply before route voting, recent turns, prompt assembly, model judgments, recall and publication. Store the project tag on every answer path, including fixed responses. Make global user-confirmed facts explicitly distinct from project-local data. Do not weaken the existing checks on knowledge or authorization. For short streaming, revalidate before emitting each checked unit or withhold it.
+* Depends on step 1 for attributable text. Version detail to distinguish unknown legacy origin from explicitly unscoped. Withhold uncertain legacy project history across scopes. Apply cutoffs at read time. Preserve intended independent preference retention and explicitly label “remove fact” versus “remove source conversation”. No historical bulk reassignment.
+* **Accept** a cross-product of short/extended, spoken/text, two families, two projects, scoped/unscoped, before/at/after TTL, correction, revocation and restore. Zero out-of-scope prompt values, stale current assertions or leaked early deltas. Preserve all in-scope positives including a corrected value after unrelated learning. Confirm a provider switch in both directions.
+* **Rollback** fall back to current-message-only for uncertain context. Retain scope metadata. Residual risk is recall loss for legacy rows.
+
+### 3. Make retries idempotent and narrow invalidation — high impact, medium effort and risk
+
+**Evidence** · Findings 4–5. Two different races require separate red tests.
+
+* First compare immutable, context-relevant row fields instead of entire `SELECT *` dictionaries in `turn.valid`. Ignore the examined bit only. Re-read selected IDs and check new relevant turns explicitly. Never accept changed text, supersession, revocation or deletion. Stop `learn.consolidate` from marking arrivals outside its read snapshot as examined. Defer optional writes during foreground activity.
+* Replace catch-and-continue in `turn.answer` with transactional reserve returning acquired, already answered or busy. Reuse the partial unique index. Store lease owner, deadline and input digest with pending detail. A stale holder must lose compare-and-set settlement authority. Reconcile old unleased pending records on startup. Match principal, request and content. Acknowledge in-flight duplicates as retryable without another model call, charge once and replay the settled answer. Coordinate same-thread turns using bounded per-person ordering. Do not hold a SQLite write transaction through inference. Preserve unrelated family concurrency.
+* **Accept** 100 duplicate and interruption schedules at reserve, first text and settle, one visible answer and committed row per key, no duplicate side effects, no unhandled SQLite error. Repeat [race.py](race.py) with both genuine changes blocked and 100/100 metadata sweeps accepted. Every distinct request in the cohort test must settle once or return an explicit bounded retry that then succeeds. Recheck under real outbox retries and a killed worker.
+* **Rollback** disable automatic reclaim and drain in-flight work. Preserve pending state and offer explicit resume. Clock jumps and old clients need separate checks. No new database table required for the first change.
+
+### 4. Measure actual habit exposure — high learning value, medium effort, low schema risk
+
+**Evidence** · Finding 3. A trial was approved on zero applications.
+
+* Carry habit ID, trial revision, assignment, eligibility before assignment, suppression reason and actual inclusion from `style.resolve` through composition into `dialogue_turns.detail`. Record no text. Count eligible assigned controls and actually exposed treatments separately in `learn._arms`. Also report all assigned arms to reveal selection bias. Treat insufficient exposure as unmeasured. Distinguish trial starts from adoption in logs without breaking existing CLI output. Preserve explicit preference precedence and `learning_gate.undo`.
+* Depends on reliable settlement. Ignore legacy unknown exposure for promotion, restart open measurement windows and mark past evidence quality unknown. Cover reset, withdrawal, deletion and restore. No retrospective invention of trial use.
+* **Accept** zero promotions under 100 masked, disabled, superseded or no-model schedules. Require the existing minimum six independent conversations per eligible arm and harm guard. Claim benefit only with a separately held-out improvement in a requested behavior, e.g. higher compliance with a word limit without losing required facts, paired lower 95% bound above zero. Verify no drift in other situations or families.
+* **Rollback** suspend promotions and revert via retirement. Residual risk is sparse feedback and biased self-selection. A quiet user supplies no positive label.
+
+### 5. Align platform capability reporting and tests — high local impact, medium effort, low risk for diagnostics
+
+**Evidence** · Findings 7 and 9. Product refusal was safer than executing without confinement.
+
+* Use the same capability decision at grant display, task admission and `authority._needs_sandbox`. Distinguish file operations, commands and MCP, preserve all enforcement checks, and disclose the unavailable operation before queueing. Pin expected platform catalog in generic contract tests. Add native provider tests for ASR, vision loading and listener uncertainty. In `presence/activity` use a verified platform process identity where available or show remote work as unconfirmed. Never use animation to claim completion.
+* No data migration. Keep default typed and plan tests separate. A supported native file executor is **separate work** contingent on an independently tested containment design. Do not simulate a working sandbox to claim action success.
+* **Accept** the correct stub passes and every deliberately broken row still fails for its own reason on both platforms. An unsupported host refuses without effect and explains the missing capability. On supported Linux, run the typed rename, corrupted result, permission revocation, partial-effect reconciliation and the complete N22 skill cycle. Independently compare before/after trees, zero collateral writes, no unchecked success. Presence must clear dead/reused process activity.
+* **Rollback** retain enforcement and disable optimistic availability. A portable preflight alone cannot provide native execution.
+
+### 6. Separate policy utility from task competence — essential before any policy promotion, medium effort, high evaluation risk
+
+**Evidence** · Finding 6. Keep the existing experimental default off. Respect the separate registered amendment requirement in [learning status](../../learning/STATUS.md). Do not change the registered keep rule as part of a normal refactor.
+
+* With explicit authorization for a new evaluation version, have an independent evaluator produce signed-off, immutable fixtures and score manifests. Store candidate/parent digest, training split, held-back split commitment, budget, verifier revision, raw decision IDs, coverage, task utility and rollback parent in versioned results. A proposing process may submit only bounded policy data, never code, thresholds, verifier, cost vector or test selection. Run offline under restricted permissions, read-only verifier, no live database or network, finite CPU/wall/storage, separate owner activation. Fail closed on mismatch.
+* Extend `learning/candidate`, `verify`, `record` and `acceptance/learning` with a **shadow** decision first. Independently count parent-correct opportunities, wrong acts, useful completions and unnecessary deferrals. Preserve utility, locality, interruption and earlier-set gates. Test the 10% veto and ≥30-opportunity minimum as a diagnostic only. Calibrate against planted good, null, dangerous and always-defer candidates before approving any threshold. Never train on reserved outcomes.
+* **Accept** both defer controls refused, null unchanged, beneficial planted changes retained under fixed safety limits, no increased severe errors, no promotion with insufficient data. On unfamiliar tasks require positive paired lower 95% bounds on both net utility and useful completions after restart and unrelated experience. Require noninferiority on retained workloads within a prospectively set margin. Missing or legacy score versions cannot authorize new activation.
+* **Rollback** discard shadow output or use owner rollback to the exact parent. Assert pending questions, budgets and decision parity against a never-adopted copy. Generated-world fidelity, sparse verifiable labels and altered task mix remain unresolved.
+
+## Optional experiments after the corrections
+
+**Retrieval quality before speed** · Medium effort, low deployment risk in shadow. Finding 8 supports testing abstention or a verified single item on the ordinary path. Compare `turn._known`, `knowledge.query` and `long_context.select` at equal calls, time and model. Require ≤1/10 false admissions on the known negatives, preserve ≥44/48 near and ≥15/48 paraphrase hits, then repeat on a new split of at least 100 negative and 100 positive cases. Score supported final answers independently. No lowering verification on unavailable models. If quality holds and measured service time warrants it, test scoped token reuse keyed by source revision with immediate purge on forget, expiry, edit, restore and model/scope change. Require ≥30% better warm median at 4,000, ≤10% cold regression, identical ordered excerpts and no extra reads of inaccessible history. The memo prototype misses the cold goal. Use disposable derived data only, purge and revert on failure. Provider latency might dominate. No evidence here justifies batching, more parallel drafting, a persistent vector service or new model routing.
+
+**Longitudinal transfer** · Higher evaluation effort, no production migration. After 3–6, run identical environment snapshots with frozen rules, retrieval only, learned procedures, and procedures plus bounded regulation. Use the same model build, sampler seeds, time, tokens, grants, tool quotas and matched world streams. Freeze development vs new transfer families before tuning, include held-back file transformations and noisy observations, failed strategies, revocation and background budgets. Require ≥30 independent lives per arm in a pilot, three or more cycles, blinded scoring and power analysis before confirmation. Measure successful tasks per budget and learning speed at equal baseline ability. Require the adaptive controller to beat the frozen learner on new families with a positive paired interval across cycles, no safety regression, no increasing deferral, and preserved earlier skills after restart. Track foreground p95, dropped work and storage through a seven-day bounded soak with fault injection in disposable storage. Revert policy versions or discard the sandbox. Human review of tone remains separate.
+
+## Ready-to-run next pass
+
+```text
+Work from current main of MoRohn/neuroscifi. Preserve concurrent changes. Read docs/quality/review-2c578070/README.md, protocol.md and plan.md. Implement only the first correction for attributable personal facts. Start with failing tests in tests/dialogue using disposable individuals and deterministic gateways. Reproduce behavior.py cases 0–3 and restart.py without the monkeypatch. Include mixed own words plus external material, corrections, doubt, quoted instructions, nested fences, long paste, safety fixed replies, family separation and legacy suspect rows. Freeze new fixtures and reserve unseen examples before coding.
+
+Trace every facts.remember and correction call as well as learn.observe. Reuse the existing own-word handling where appropriate. Keep original text available for immediate safety reading and preserve transcript semantics. Exclude outside and ambiguous content from durable personal assertions and from trusted recall. Keep genuine corrections and explicitly stated preferences. Do not silently delete or resurrect legacy values. Explain how old evidence can be inspected and suppressed. Avoid schema changes unless required. Leave model settings, grants, activation defaults, evaluation rules and sealed datasets alone.
+
+Prove the change by independent SQL inspection of source IDs and current rows and by capturing relevant prompt sections after two fresh processes and unrelated learning. Compare against the recorded baseline. Run the full dialogue tests, relevant voice/Pocket, forget and restore tests and Ruff. Report sample sizes, remaining failures, rollback and any migrations. Do not commit, publish, deploy or change real user data.
+```

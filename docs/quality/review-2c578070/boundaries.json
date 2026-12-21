@@ -1,0 +1,93 @@
+{
+  "masked": {
+    "turns": 16,
+    "applied": 0,
+    "state": "adopted",
+    "basis": {
+      "auto_at": 1800345600,
+      "conversations": 3,
+      "held_out_against": 0,
+      "held_out_for": 1.0,
+      "support": 3.0,
+      "trial": {
+        "with": {
+          "conversations": 6,
+          "exchanges": 6,
+          "trouble": 0
+        },
+        "without": {
+          "conversations": 10,
+          "exchanges": 10,
+          "trouble": 0
+        }
+      },
+      "trial_at": 1800345600
+    }
+  },
+  "control": {
+    "turns": 17,
+    "applied": 6,
+    "state": "adopted",
+    "basis": {
+      "auto_at": 1800345600,
+      "conversations": 3,
+      "held_out_against": 0,
+      "held_out_for": 1.0,
+      "support": 3.0,
+      "trial": {
+        "with": {
+          "conversations": 6,
+          "exchanges": 6,
+          "trouble": 0
+        },
+        "without": {
+          "conversations": 11,
+          "exchanges": 11,
+          "trouble": 0
+        }
+      },
+      "trial_at": 1800345600
+    }
+  },
+  "off": {
+    "feedback": [],
+    "result": {
+      "expired": 0,
+      "adopted": 0,
+      "retired": 0,
+      "refused": 0
+    },
+    "applied": 0,
+    "state": []
+  },
+  "on": {
+    "feedback": [
+      "feedback",
+      "feedback",
+      "feedback"
+    ],
+    "result": {
+      "expired": 0,
+      "adopted": 1,
+      "retired": 0,
+      "refused": 0
+    },
+    "applied": 36,
+    "state": [
+      "adopted"
+    ]
+  },
+  "duplicate": {
+    "simultaneous": [
+      "talk",
+      "UNIQUE constraint failed: dialogue_turns.person, dialogue_turns.request"
+    ],
+    "later": true,
+    "rows": 1
+  },
+  "interrupted": {
+    "pending": 1,
+    "retry": "UNIQUE constraint failed: dialogue_turns.person, dialogue_turns.request",
+    "answered": 0
+  }
+}

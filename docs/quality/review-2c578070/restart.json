@@ -1,0 +1,38 @@
+{
+  "base": [
+    [
+      "scarlet",
+      "Hazelmoor"
+    ],
+    {
+      "current": [
+        "scarlet",
+        "Hazelmoor"
+      ],
+      "in_prompt": [
+        "Hillwick",
+        "Stonebay",
+        "Fernhaven",
+        "Hazelmoor",
+        "scarlet"
+      ]
+    }
+  ],
+  "filtered": [
+    [
+      "scarlet",
+      "Hillwick"
+    ],
+    {
+      "current": [
+        "scarlet",
+        "Hillwick"
+      ],
+      "in_prompt": [
+        "Hillwick",
+        "Stonebay",
+        "scarlet"
+      ]
+    }
+  ]
+}

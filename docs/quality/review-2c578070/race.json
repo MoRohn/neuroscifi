@@ -1,0 +1,14 @@
+{
+  "False": {
+    "none": "answered",
+    "sweep": "Memory changed while answering. Please try again.",
+    "forget": "Memory changed while answering. Please try again.",
+    "edit": "Memory changed while answering. Please try again."
+  },
+  "True": {
+    "none": "answered",
+    "sweep": "answered",
+    "forget": "Memory changed while answering. Please try again.",
+    "edit": "Memory changed while answering. Please try again."
+  }
+}
