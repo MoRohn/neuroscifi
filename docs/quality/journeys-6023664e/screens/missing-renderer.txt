@@ -1,0 +1,10 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+- main:
+  - region "Owner console":
+    - heading "Owner console" [level=1]
+    - paragraph: This page did not load completely. Reload it.
+- contentinfo: Owner console · loopback only

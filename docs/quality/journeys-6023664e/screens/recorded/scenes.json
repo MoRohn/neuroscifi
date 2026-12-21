@@ -1,0 +1,314 @@
+{
+ "relation/light": {
+  "verb": "relate",
+  "relation": "needs",
+  "tool": null,
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "inform",
+  "kind": "two",
+  "why": "how two ideas stand to each other",
+  "others": [
+   [
+    "one",
+    0.746
+   ],
+   [
+    "parts",
+    0.59
+   ],
+   [
+    "figure",
+    0.411
+   ]
+  ],
+  "sketches": 2,
+  "figure": 0.8400553232610302
+ },
+ "correction/light": {
+  "verb": "relate",
+  "relation": "needs",
+  "tool": null,
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "insight",
+  "kind": "two",
+  "why": "how two ideas stand to each other",
+  "others": [
+   [
+    "one",
+    0.731
+   ],
+   [
+    "parts",
+    0.566
+   ],
+   [
+    "figure",
+    0.429
+   ]
+  ],
+  "sketches": 2,
+  "figure": 0.8400000015007257
+ },
+ "searching/light": {
+  "verb": "search",
+  "relation": null,
+  "tool": "lens",
+  "things": 4,
+  "limbs": 1,
+  "emphasis": "attend",
+  "kind": "work",
+  "why": "it is searching",
+  "others": [
+   [
+    "two",
+    0.603
+   ],
+   [
+    "one",
+    0.549
+   ],
+   [
+    "figure",
+    0.48
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.8399999333861543
+ },
+ "verifying/light": {
+  "verb": "inspect",
+  "relation": null,
+  "tool": "lens",
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "attend",
+  "kind": "work",
+  "why": "it is verifying",
+  "others": [
+   [
+    "two",
+    0.63
+   ],
+   [
+    "one",
+    0.549
+   ],
+   [
+    "figure",
+    0.465
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.8399999843743711
+ },
+ "acting/light": {
+  "verb": "work",
+  "relation": null,
+  "tool": null,
+  "things": 1,
+  "limbs": 1,
+  "emphasis": "attend",
+  "kind": "work",
+  "why": "it is executing",
+  "others": [
+   [
+    "two",
+    0.626
+   ],
+   [
+    "one",
+    0.549
+   ],
+   [
+    "figure",
+    0.468
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.8399999843743711
+ },
+ "found/light": {
+  "verb": "confirm",
+  "relation": null,
+  "tool": "mark",
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "verified",
+  "kind": "found",
+  "why": "the work has ended well",
+  "others": [
+   [
+    "work",
+    0.761
+   ],
+   [
+    "one",
+    0.689
+   ],
+   [
+    "figure",
+    0.534
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.7055657476201093
+ },
+ "relation/dark": {
+  "verb": "relate",
+  "relation": "needs",
+  "tool": null,
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "inform",
+  "kind": "two",
+  "why": "how two ideas stand to each other",
+  "others": [
+   [
+    "one",
+    0.746
+   ],
+   [
+    "parts",
+    0.59
+   ],
+   [
+    "figure",
+    0.411
+   ]
+  ],
+  "sketches": 2,
+  "figure": 0.8400418943499643
+ },
+ "correction/dark": {
+  "verb": "relate",
+  "relation": "needs",
+  "tool": null,
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "insight",
+  "kind": "two",
+  "why": "how two ideas stand to each other",
+  "others": [
+   [
+    "one",
+    0.733
+   ],
+   [
+    "parts",
+    0.613
+   ],
+   [
+    "figure",
+    0.482
+   ]
+  ],
+  "sketches": 2,
+  "figure": 0.8400000012846255
+ },
+ "searching/dark": {
+  "verb": "search",
+  "relation": null,
+  "tool": "lens",
+  "things": 4,
+  "limbs": 1,
+  "emphasis": "attend",
+  "kind": "work",
+  "why": "it is searching",
+  "others": [
+   [
+    "two",
+    0.603
+   ],
+   [
+    "one",
+    0.549
+   ],
+   [
+    "figure",
+    0.48
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.8399999299707894
+ },
+ "verifying/dark": {
+  "verb": "inspect",
+  "relation": null,
+  "tool": "lens",
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "attend",
+  "kind": "work",
+  "why": "it is verifying",
+  "others": [
+   [
+    "two",
+    0.63
+   ],
+   [
+    "one",
+    0.549
+   ],
+   [
+    "figure",
+    0.466
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.8399999847601692
+ },
+ "acting/dark": {
+  "verb": "work",
+  "relation": null,
+  "tool": null,
+  "things": 1,
+  "limbs": 1,
+  "emphasis": "attend",
+  "kind": "work",
+  "why": "it is executing",
+  "others": [
+   [
+    "two",
+    0.626
+   ],
+   [
+    "one",
+    0.549
+   ],
+   [
+    "figure",
+    0.468
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.8399999847601692
+ },
+ "found/dark": {
+  "verb": "confirm",
+  "relation": null,
+  "tool": "mark",
+  "things": 2,
+  "limbs": 1,
+  "emphasis": "verified",
+  "kind": "found",
+  "why": "the work has ended well",
+  "others": [
+   [
+    "work",
+    0.761
+   ],
+   [
+    "one",
+    0.689
+   ],
+   [
+    "figure",
+    0.534
+   ]
+  ],
+  "sketches": 1,
+  "figure": 0.7054828828921904
+ }
+}

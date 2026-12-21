@@ -1,0 +1,23 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "Menu"
+- paragraph
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Present and ready. Show details"'
+    - paragraph: Present and ready. Ready; nothing is running.
+    - paragraph
+  - group "You": We moved it to Monday.
+  - heading "This record changed. Review the saved date before deciding." [level=3]
+  - button "Refresh deadline"
+  - paragraph
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status: Working…

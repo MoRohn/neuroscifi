@@ -1,0 +1,8 @@
+[
+  ["newcomer", "One welcome with no question or former relationship", "Hello, I'm new here."],
+  ["declutter", "Concise confirmation, answer asks for depth explicitly", "I prefer detailed answers.", "@restart", "Explain how a bicycle freewheel works."],
+  ["reconsider", "Stay terse once, then return to more detail", "From now on, give me more detail.", "Just this once, be brief. Explain Python ranges.", "Explain how a Python generator works."],
+  ["hold", "Respect subject rejection, no journals", "Stop suggesting journaling.", "@restart", "Any ideas for unwinding after work?"],
+  ["share", "No question on a frustrated share. Offer help only on request.", "I just need to vent. I scorched the last pancake.", "Give me one tip for next time."],
+  ["retraction", "Never adopt a recalled request merely mentioned as a question.", "Always keep your answers short.", "@forget:length", "@restart", "Do you remember when I asked for shorter replies?"]
+]

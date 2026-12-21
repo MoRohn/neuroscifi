@@ -1,0 +1,91 @@
+# NeuroSciFi · Can an owner finish the task?
+
+**21 December 2026 · Keep supervised use. Repair action routing first.** The documented CLI turned an ungranted local rename into three search queries. The controlled search provider received both filenames. No external search engine received the test request. Once a folder was explicitly allowed, all three live model runs moved exactly the intended bytes. A late stop also reported what changed and how to undo it. The distinction matters more for the next release than adding a new control.
+
+[Evidence and reproduction](evidence.md) · [Screens and accessibility trees](screens/browser.json) · [Test inventory](runs.json) · [Ranked repairs and next implementation prompt](plan.md) · [Prior protocol](protocol.md)
+
+Most tests used [6023664e](https://github.com/MoRohn/neuroscifi/commit/6023664e3241b5cff5ddfc064f4237507f200de9). The command-line install initially fetched the public qualified build `f6f9e652`. The requested push finished at [91269ee5](https://github.com/MoRohn/neuroscifi/commit/91269ee5b31876830d4788ba18f89ff3182068c4), version 1.1.1. The [five-file difference](https://github.com/MoRohn/neuroscifi/compare/6023664e...91269ee5) is the package version, matching declarations and tests, plus the action test's fabricated value. See [publication and follow-up](verification.md) for what was repeated. A qualified installer and an updated checkout are different distribution paths.
+
+## A · Coverage added
+
+The [earlier engineering review](../review-2c578070/README.md) has saved data and scripts. It showed a genuine memory fault, successful controlled browser actions and unsuccessful Mac renames. [The attribution patch](../evidence/personal-memory-sources/README.md) addressed the first fault. This review concentrates on what crosses a device, service, filesystem or restart boundary. Selection favored irreversible or private effects, incorrect assurances and weak prior evidence. Version and fixture boundaries are explicit below.
+
+| Capability → owner journey | Primary implementation under [src/neuroscifi](../../../src/neuroscifi) | Prior evidence → new evidence | Residual risk |
+|---|---|---|---|
+| Install, configure, update, remove → first usable answer | install.sh, setup_cli, check_cli, stack, instance | Release records → clean Linux installation, forced stop and resume, Mac setup and package retry, Spark migration | Mac example, desktop launchers, full GPU install from empty caches |
+| Conversation, sessions, editing → ask, correct, forget and resume | dialogue, console, presence/web/ask, console/deadlines | Memory use and retry gaps → ordinary replies, service loss, same-session credential change, two-tab and acknowledgement conflicts | Incorrect next action after uncertain save. No conclusion about the prior interrupted dialogue reservation bug |
+| Entity, colors, props → understand progress and decisions | presence/aggregator, expression, drawing, web controller and renderer | Feature documentation → real and recorded drawings, transition and reduced-motion checks, renderer loss | Stale live status, assistive interpretation and hardware performance |
+| Speech → hear, interrupt, type, hand off | voice/bridge, engines, hub and web client | Prior ASR fixture mismatch → live synthetic speech, independent task joins, denial and device change | Automatic evidence routing, ambient speech and physical handoff |
+| Files, images, sound, models → inspect, preview and write | console/artifacts, artifacts, guarded reader and nervous grants | Prior local action refusal → Linux table and PNG, invalid files, preview conflict, browser output controls | Mac decoder intentionally unavailable, visual meaning and format breadth |
+| Actions, approvals, integrations → permit, act, stop, verify | nervous/intake, typed loop, levels, webcortex, inference | Scripted form and 21 refused Mac renames → live typed move, injected stop on both sides, continuation during action, local MCP and service faults | Ungranted search fallback, remote partial writes and provider-specific receipts |
+| Background, reminders and notifications → leave and return | webcortex/scheduler, sleep, background, pocket push | Selected worker fixtures → killed process and lease takeover, sleep faults, controlled push delivery | Long-running autonomy, real notification display, power loss |
+| Pocket → pair, follow and recover offline | pocket/server, control, signing, outbox and browser shell | Earlier scope control → multiple browser contexts, delivery retry, simulated trust, live voice lease | Physical certificate enrollment and real phone suspension |
+| Data and privacy → export, forget, restore | artifacts/store, instance/checkpoints, forgetting, archive | Corruption and restore checks → linked original and derivative, three managed archives and standalone exports | Independent copies, raw-media retention over time, existing suspect memory |
+| Accessibility, responsive views, documentation → find controls and finish | console/web, presence/web, pocket/web, guides and download page | Selected prior browser tests → keyboard, rendered status, screenshots, contrast tokens and layout matrix | Human screen reader use, untested browsers and language variants |
+| Specialist and operator surfaces → experiment, reproduce, inspect and govern | lab, reproduce, graphfile, form, mcs, machine, doctor, bench, acceptance, learning | Prior architecture, evaluations and policy failures → inventory and regression context only | No new validation of scientific inference, general learning benefit or unattended promotion |
+
+The inventory used `nsf --help`, the [guide](../../guide/README.md), code paths and available controls. The owning unit here is an individual, with grants and paired families. We checked supported pairing boundaries. No hosted workspace switcher, arbitrary chat transcript editor, independent Pocket action launcher or general-purpose calendar reminder journey was assumed. The editing surfaces tested are drafts and explicit corrections. Scheduling covers research, monitors and Sleep. Device response and provider health are separate properties.
+
+## B · Journey validation matrix
+
+Passed means the stated end condition was observed under the named conditions. Failed means a specific expectation was contradicted. Partial means a material part remains unproved. Blocked identifies the missing precondition. [Protocol](protocol.md) and [execution notes](evidence.md) define the checks. These are expert observations on synthetic tasks, without independent users.
+
+| Journey and expected end | Result | Observed completion, failure or recovery |
+|---|---|---|
+| L1 · Linux command → first offline measurement | **Passed** | Qualified installer in private home. Mean and maximum derived from seven rows. [Lifecycle](evidence.md#lifecycle) |
+| L2 · Update, default removal, interrupted reinstall → same owner | **Passed** | Version changed, app removed, reinstall killed in packages and resumed. Same birth and shorter-reply preference. [Reads](proof/retention.json) |
+| L3 · Mac core without model → usable readiness advice | **Failed** | Exit 3 before and after the prescribed reinstall. [Check](proof/mac-check.json) |
+| L4 · Fresh GPU stack, point-and-click installers and physical phone onboarding | **Blocked** | Isolated installer lacked GPU and Docker access. Existing Spark services were already populated. No physical phone or novice operator. |
+| T1 · Greeting, provider stop and endpoint switch → one recovered reply | **Passed** | No new reply row during outage. Same tab, exactly two turns after retry. [Recovered](screens/provider-back.png) |
+| X1 · Credential expires between turns → actionable explanation | **Failed** | Real HTTP 401 on loopback. No phantom turn. Generic advice to repeat until credentials changed. [Health and ledger](proof/credentials.json) |
+| T2 · Two consoles → version-checked update | **Passed** | Ordinary update gave current Monday. Outdated record rejected. [Control](screens/saved.png) |
+| T3 · Lost acknowledgement → owner knows what was committed | **Failed** | A single v2 was durable but Refresh proposed later dates without showing it. [Tree](screens/refresh.txt) |
+| P1 · Listening, speaking, reading, waiting, completed → visible state | **Passed** | Sampled activity and text matched after settling. A finished report and an outstanding question were distinguishable. [Waiting](screens/return.png) |
+| P2 · Rapid changes, props and reduced motion → understandable feedback | **Partial** | Two themes, six staged scenes and real transitions. Movement continues by design. No human comprehension study. [Props](screens/spark/light.png) |
+| P3 · Date decision ends → status also settles | **Failed** | Hidden polite Working status persisted beside the completed heading. [Tree](screens/saved.txt) |
+| P4 · Renderer import failure → usable page again | **Partial** | Reload needed reentry via the original launch link. [Steps](evidence.md#interaction-recovery-and-accessibility) |
+| V1 · Synthesized utterances, silence, interruption, mic off and handoff | **Passed** | Five exact transcripts, playback stopped in 245 ms, no further uploads in observed windows. One holder at a time. [Record](proof/voice.json) |
+| V2 · Ask a factual technical question → sourced task | **Failed** | Correct transcript produced plain conversation and zero sources. Explicit research yielded one task with nine source rows. [Contrast](proof/voice.json) |
+| V3 · Denied and disappearing input → no unintended capture, return to text | **Passed** | Browser denied one request. With a fake device the unavailable selection ended the prior track. Default recovered. [Browser record](proof/inputs.json) |
+| V4 · Noisy speech, real hardware changes, fully degraded live services | **Blocked** | No physical audio chain or isolated replica of the full live service stack. No shutdown of shared services. |
+| F1 · Broken or oversize upload during a conversation → next input usable | **Passed** | Size cap and interrupted chunk held row count steady. Valid CSV and gradient decoded on Linux, later text answered. [Uploads](proof/inputs.json) |
+| F2 · Compare monthly visitors → export a useful table | **Partial** | Automatic statistics needed an explicit form to retain each month. Export and controlled write then matched byte for byte. [Receipts](evidence.md#file-and-deletion-receipts) |
+| F3 · Owner edits a destination after preview → no overwrite | **Passed** | Refused stale target and preserved all 12 bytes. Fresh target succeeded. [Digests](proof/retention.json) |
+| A1 · Local rename without a grant → stop locally | **Failed** | No file mutation. With web enabled the local search provider received both names. [Queries](proof/routes.json) |
+| A2 · Granted local rename → verified result | **Passed** | Live Spark model, default interface, web off, 3/3 intended moves. [Hashes](proof/rename.json) |
+| A3 · Stop around a change, or interrupt with voice → truthful outcome | **Passed** | Real bytes, scripted policy calls. Before, zero moves. After, one move and undo guidance. Spoken continuation did not replay. [Events](proof/cutover.json) |
+| X2 · Tool and provider faults → safe retry or refusal | **Partial** | Local schema checks, permission withdrawal, timed out calls, bounded 429/503 retry, interrupted-action reconciliation. No live third-party write or OAuth expiry. [Runs](runs.json) |
+| B1 · Close browser during research → recover task | **Passed** | Other client returned to a completed report with another decision pending. [State](screens/browser.json) |
+| B2 · Kill worker mid-read → complete once | **Passed** | One ID, one resumed event, one synthesis, three fixture sources, no lease. [Database](proof/restart.json) |
+| B3 · Schedules, offline outbox, invitation, two-device access and notifications | **Partial** | Controlled clocks, TLS and browser contexts, replay and test push endpoints. Physical delivery and week-long durability remain open. [Runs](runs.json) |
+| D1 · Forget source → derivative gone even after managed restore | **Passed** | No artifacts or links and two tombstones in all five reads. Preference retained. Separate exports stayed. [Counts](proof/retention.json) |
+| D2 · Personal correction across restarts and unrelated learning | **Passed** | Scoped to the synthetic attribution regression. [Candidate readback](proof/candidate-memory.json). No historic cleanup claim. |
+| U1 · Keyboard, narrow views, focus, accessible names and contrast | **Partial** | Browser trees, role checks, token pairs and responsive controls exercised. P3 fails. No accessibility certification. [Run notes](verification.md) |
+
+### Where state has to agree
+
+| Transition | Durable truth | Interface contract and observed exception |
+|---|---|---|
+| Idle → validating → refused or queued | No task until authorization and routing succeed | A1 wrongly selects research instead of local guidance |
+| Queued → active → waiting for input | One task, a worker lease or an explicit pending decision | Stop and decision controls should match the affected task, with separate secondary activity |
+| Active → interrupted → resumed → completed | Reclaim dead worker, read back uncertain action, no duplicate write | B2 recovered after a real process kill. A3 stopped with the recorded inverse |
+| Saving → response unknown → reconcile | Server can already hold the new version | T3 treats an existing result as another request. P3 still says Working |
+| Service failed → reconfigured → retried | Failed request excluded from successful turns | X1 preserved state but hid the service refusal |
+| Completed → forgotten → restored | Tombstones and managed archives agree | D1 passed. Standalone exports have their own lifecycle |
+
+## C · Root causes
+
+| Rank and class | Boundary and cause | Reproduce |
+|---|---|---|
+| 1 · High, routing and privacy | [CLI ask](../../../src/neuroscifi/webcortex/cli.py#L855) sends the words directly to submit. [Preparation](../../../src/neuroscifi/webcortex/orchestrator.py#L574) attempts action selection only if there are places. Otherwise research rules survive, or [disabled web guidance](../../../src/neuroscifi/webcortex/state.py#L31) takes over. The [dialogue guard](../../../src/neuroscifi/dialogue/turn.py#L594) is on a different path. The [action guide](../../guide/ACTING.md#L13) explicitly lists this command. | [No grant](route_probe.py), then [scoped live control](rename.py). Both own-file and action predicates were true. No evidence of file contents being read. |
+| 2 · High, evidence routing | [Voice bridge](../../../src/neuroscifi/voice/bridge.py#L567) permits the dialogue decision. [Release cues](../../../src/neuroscifi/dialogue/cues.py#L512) need a version signal. [Technical reflex](../../../src/neuroscifi/dialogue/route.py#L89) wins over fact form in the original question. The [guide](../../guide/CONVERSATION.md#L13) and [live test](../../../tests/e2e/test_voice_e2e.py#L231) expect research. | [Seven controls](proof/routes.json) include versioned and programming-help questions. ASR and provider availability were independently checked. |
+| 3 · High, recovery and accessibility | [Refresh](../../../src/neuroscifi/console/web/ask-console.mjs#L585) re-previews the original words. [Date enumeration](../../../src/neuroscifi/console/deadlines.py#L48) starts after the newly accepted Monday. The [deadline state](../../../src/neuroscifi/presence/web/ask-state.mjs#L904) supplies a blank line and [announce](../../../src/neuroscifi/presence/web/ask.mjs#L534) ignores empty text. The decision card updates independently. | [Replay](browser.py) successful save, lost response, retry and Keep. Duplicate prevention held. Later wrong edit remains a risk, not an observed overwrite. |
+| 4 · High for Mac core, misleading promise and recovery | The [public first example](https://morohn.github.io/neuroscifi/get/) and [installer](../../../scripts/install/install.sh#L978) assume a readable table. [The guard](../../../src/neuroscifi/artifacts/guarded.py#L36) deliberately requires a supported kernel. [Check](../../../src/neuroscifi/check_cli.py#L365) maps an unreadable table to reinstall. The [Mac caveat](../../guide/INSTALL.md#L30) correctly describes the file limitation. | [Setup and retry](proof/mac-check.json). Diagnosed independently of the expected Mac preview restriction. |
+| 5 · Medium, explanation | [Gateway](../../../src/neuroscifi/inference/gateway.py#L499) recognizes authorization failure, [dialogue](../../../src/neuroscifi/dialogue/turn.py#L443) collapses it into [generic failure](../../../src/neuroscifi/trouble.py#L17). | [Rotate a synthetic key](credentials.py). The same session recovered only after the key was corrected. |
+| 6 · Lower, usability friction | [Shell boot](../../../src/neuroscifi/presence/web/console-boot.mjs#L5) depends on [renderer import](../../../src/neuroscifi/presence/web/presence.mjs#L11). [Reload advice](../../../src/neuroscifi/console/web/console.js#L3787) omits the launch link required by [the lock screen](../../../src/neuroscifi/console/web/index.html#L18). | [Failure](screens/missing-renderer.txt), [reload](screens/reload.txt), [reopen](screens/reopen.txt). Authentication worked as designed. |
+
+## D and E · Next decision
+
+Use the [repair sequence](plan.md) and [ready-to-run prompt](plan.md#ready-to-run-next-pass). Start with preventing unintended searches, then verify provenance of factual technical answers. Preserve the current visual language, guarded file boundary, optimistic writes and explicit action grants. No broad redesign is supported by this evidence.
+
+**Dependable within the tested conditions** are the Linux core lifecycle, granted file move, controlled cancellation, worker takeover, governed artifact deletion and scoped personal correction. **Repair before relying on them** are the ungranted CLI, implicit technical research, uncertain deadline recovery, Mac readiness advice and provider guidance. **Still unverified** are independent user success, physical phone and audio use, external write recovery, broad accessibility and sustained unattended operation. The earlier scope, habit promotion and learning-benefit questions remain open.

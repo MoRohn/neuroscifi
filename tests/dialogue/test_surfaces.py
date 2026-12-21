@@ -656,3 +656,35 @@ def test_pocket_forgets_its_own_research_once_it_has_ended(spark, devices):
     assert status == 200 and done["status"] == "forgotten" and done["said"].startswith("Forgotten: that research")
     with spark.owner() as db:
         assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
+
+
+def test_advice_boundary_is_visible_and_withdrawable_only_in_the_linked_family(spark, devices, model):
+    a, b, c = devices
+    status, out = ask(spark, a, "Stop suggesting meditation.")
+    assert status == 200 and out["kind"] == "talk" and not out["look_up"]
+    [item] = spark.req("talk_state", {}, b)[1]["learned"]
+    assert "meditation" in item["words"]
+    assert not spark.req("talk_state", {}, c)[1]["learned"]
+    assert spark.req("talk_change", {"withdraw": item["id"]}, c)[0] == 404
+    assert not spark.req("talk_change", {"withdraw": item["id"]}, b)[1]["learned"]
+    assert not spark.req("talk_state", {}, a)[1]["learned"]
+
+
+def test_console_repair_and_pause_do_not_queue_actions(console, model):
+    for words in ["I found my trowel.", "Less advice.", "That sounded patronizing.", "Not now."]:
+        out = console.ok("POST", "/api/web/tasks", {"objective": words})
+        assert out["kind"] == "talk" and not out["look_up"]
+    with owner_db(console) as db:
+        assert tasks(db) == 0
+        assert [t["detail"]["move"] for t in dstore.turns(db, dstore.OWNER)][-3:] == ["repair", "repair", "close"]
+
+
+def test_spoken_reply_about_length_follows_reset(db, model):
+    prompt = "Do you remember when I asked for shorter replies?"
+    dstore.set_preference(db, dstore.OWNER, "length", -1, time.time())
+    before = handle(db, prompt)
+    assert before.speech == [before.text] and "shorter replies" in before.text
+    dstore.forget_learned(db, dstore.OWNER, time.time())
+    after = handle(db, prompt)
+    assert after.speech == [after.text] and "no active instruction" in after.text
+    assert tasks(db) == 0 and not dstore.evidence(db, dstore.OWNER)

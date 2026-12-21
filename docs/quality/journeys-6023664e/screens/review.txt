@@ -1,0 +1,32 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "Menu"
+- paragraph
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Present and ready. Show details"'
+    - paragraph: Present. Connecting….
+    - paragraph
+  - group "You": We moved it to Monday.
+  - group: Atlas · Launch deadline
+  - heading "Should I update the launch deadline?" [level=3]
+  - term: Current
+  - definition: Friday, Dec 18, 2026
+  - term: Proposed
+  - definition: Monday, Dec 21, 2026
+  - paragraph: This changes the date saved for Atlas. It applies once.
+  - group: View original source
+  - button "Update deadline"
+  - button "Keep Friday"
+  - button "Change date"
+  - paragraph
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status: Working…

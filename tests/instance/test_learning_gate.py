@@ -53,10 +53,15 @@ def said(db, text, *, person=OWNER, at, thread=None, cues_seen=(), drafts=1):
     thread = thread or store.thread_for(db, person, at)
     previous = store.turns(db, person, thread=thread, limit=1)
     reading = cues.read(text, after_reply=bool(previous))
+    levels = style.resolve(store.evidence(db, person), habits(db, person), thread=thread,
+                           situation=reading.situation, now_directives=reading.directives)
     with instance_store.write(db):
         tid = store.add_turn(db, person=person, thread=thread, surface="console", said=text, reply="All right.",
                              situation=reading.situation,
-                             detail={"cues": sorted(set(reading.cues) | set(cues_seen)), "drafts": drafts}, now=at)
+                             detail={"cues": sorted(set(reading.cues) | set(cues_seen)), "drafts": drafts,
+                                     "style": {d: [v.level, v.source] for d, v in levels.items()},
+                                     "habit_ids": {d: v.evidence[0] for d, v in levels.items() if v.source == "habit"}},
+                             now=at)
         learn.observe(db, person=person, thread=thread, turn_id=tid, reading=reading, text=text,
                       after_reply=bool(previous), now=at)
         learn.recheck(db, at)

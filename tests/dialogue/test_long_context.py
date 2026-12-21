@@ -524,3 +524,21 @@ def test_shared_terms_keep_the_strict_property_check(db, name):
     model.structured = reply
     result = {"items": [knowledge.row(db, kid)], "retrieval": {"mode": "lexical"}}
     assert memory.select(db, "How many beds at the amber lodge?", NOW, None, model, result)[1] == "confirmed"
+
+
+def test_missing_knowledge_service_keeps_explicit_style_but_reset_drops_raw_source(db, monkeypatch):
+    monkeypatch.setenv("NSF_LONG_CONTEXT", "1")
+
+    def offline(*args, **kwargs):
+        raise InferenceError("unavailable", "test")
+
+    monkeypatch.setattr(knowledge, "query", offline)
+    model = Model()
+    turn.answer(db, "Always keep your answers short.", NOW, gateway=model)
+    turn.answer(db, "Hello.", NOW+25000, gateway=model)
+    row = store.turns(db, "owner")[-1]["detail"]
+    assert row["context"]["selection"] == "unavailable" and row["style"]["length"] == [-2, "said"]
+    store.forget_learned(db, "owner", NOW+25001, dimension="length")
+    turn.answer(db, "Do you remember my short answers?", NOW+50000, gateway=model)
+    assert "always keep your answers short" not in str(model.requests[-1]).lower()
+    assert "length" not in store.turns(db, "owner")[-1]["detail"]["style"]

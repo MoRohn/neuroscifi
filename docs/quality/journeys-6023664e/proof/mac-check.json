@@ -1,0 +1,26 @@
+{
+  "setup": 0,
+  "check": 3,
+  "after_package_install": 3,
+  "identical": true,
+  "components": {
+    "setup": "ready",
+    "individual": "ready",
+    "console": "ready",
+    "pocket": "ready",
+    "search": "left out",
+    "model": "left out",
+    "memory": "left out",
+    "voice": "left out",
+    "vision": "left out",
+    "first answer": "left out",
+    "example": "needs attention"
+  },
+  "example": {
+    "check": "example",
+    "detail": "the example file could not be read as a table ({'reason': 'refused', 'rule': 'guard_unavailable', 'message': 'this file was not read: on this computer no memory limit is known to work for the separate process that reads files safely, and without one a file could use all of its memory; the file is kept, not read', 'needs': []})",
+    "fix": "install NeuroSciFi's packages again: uv pip install -e '.[web,crypto]' in its folder",
+    "status": "needs attention"
+  },
+  "dry_run": 0
+}

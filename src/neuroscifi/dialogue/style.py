@@ -50,7 +50,7 @@ class Level:
 
 
 def _latest(rows):
-    return max(rows, key=lambda r: (r["at"], r["id"])) if rows else None
+    return max(reversed(rows), key=lambda r: r["at"]) if rows else None
 
 
 def resolve(evidence, habits, *, thread, situation, now_directives=()) -> dict:
@@ -67,12 +67,12 @@ def resolve(evidence, habits, *, thread, situation, now_directives=()) -> dict:
             continue
         here = _latest([e for e in mine if e["scope"] == "thread" and e["thread"] == thread
                         and e["source"] in ("said", "feedback")])
-        if here is not None:
-            out[dimension] = Level(dimension, 2 * here["direction"], "thread", (here["id"],))
-            continue
         # the newest standing instruction that holds here, for every situation or for this one
         told = _latest([e for e in mine if e["source"] in ("said", "set") and (
             e["scope"] == "always" or e["scope"] == "situation" and e["situation"] == situation)])
+        if here is not None and (told is None or mine.index(here) > mine.index(told)):
+            out[dimension] = Level(dimension, 2 * here["direction"], "thread", (here["id"],))
+            continue
         if told is not None:
             against = [e for e in mine if e["source"] == "feedback" and e["at"] > told["at"]
                        and e["direction"] == -told["direction"] and e["situation"] in (situation, "any")]

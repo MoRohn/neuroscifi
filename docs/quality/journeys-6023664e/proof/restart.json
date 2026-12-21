@@ -1,0 +1,100 @@
+{
+  "submitted": [
+    [
+      "720ff1f2-c17b-4ba3-8e02-776410de3109",
+      "queued",
+      0,
+      null,
+      null
+    ]
+  ],
+  "at_interrupt": [
+    [
+      "720ff1f2-c17b-4ba3-8e02-776410de3109",
+      "reading",
+      1,
+      4288,
+      null
+    ]
+  ],
+  "exit": -9,
+  "after_exit": [
+    [
+      "720ff1f2-c17b-4ba3-8e02-776410de3109",
+      "reading",
+      1,
+      4288,
+      null
+    ]
+  ],
+  "recovery_exit": 0,
+  "reopened": [
+    [
+      "720ff1f2-c17b-4ba3-8e02-776410de3109",
+      "completed",
+      0,
+      6865,
+      11759
+    ]
+  ],
+  "integrity": "ok",
+  "sources": 3,
+  "events": [
+    [
+      "claim",
+      1
+    ],
+    [
+      "completed",
+      1
+    ],
+    [
+      "consolidated",
+      1
+    ],
+    [
+      "decision",
+      3
+    ],
+    [
+      "extract",
+      3
+    ],
+    [
+      "fetch",
+      3
+    ],
+    [
+      "prediction",
+      3
+    ],
+    [
+      "query",
+      6
+    ],
+    [
+      "resumed",
+      1
+    ],
+    [
+      "search",
+      1
+    ],
+    [
+      "stage",
+      5
+    ],
+    [
+      "started",
+      1
+    ],
+    [
+      "submitted",
+      1
+    ],
+    [
+      "synthesized",
+      1
+    ]
+  ]
+}

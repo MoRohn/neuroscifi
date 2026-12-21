@@ -1,0 +1,18 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - 'button "Your Neuro agent: Not connected. Show details"'
+  - paragraph: Not connected. Not signed in or not paired; activity unknown.
+  - paragraph
+- paragraph
+- main:
+  - region "Owner console":
+    - heading "Owner console" [level=1]
+    - paragraph:
+      - text: Open the link that
+      - code: nsf start
+      - text: printed (it is also in the file it names). It works until nsf start is stopped; this page keeps it in memory only, so reloading or opening a new tab needs that link again.
+    - paragraph: The console listens on 127.0.0.1 only. Each nsf start makes a new link, and the old one stops working.
+- contentinfo: Owner console · loopback only

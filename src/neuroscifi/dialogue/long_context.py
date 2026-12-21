@@ -191,7 +191,7 @@ def visible(t, tag, since, now, omit):
 
 
 def eligible(t, tag, since, now, omit):
-    return (visible(t, tag, since, now, omit) and t["situation"] != "heavy"
+    return (visible(t, tag, since, now, omit) and not t["detail"].get("preference") and t["situation"] != "heavy"
             and not {"question", "risk", "heavy"}.intersection(t["detail"].get("cues", ()))
             and not t["said"].rstrip().endswith(("?", "？")) and cues.attributable(t["said"]))
 

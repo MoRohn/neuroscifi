@@ -1,0 +1,188 @@
+{
+  "voice": {
+    "transcript": "When was the Python programming language first released?",
+    "segments": [
+      [
+        "user",
+        "asr",
+        56,
+        false
+      ],
+      [
+        "neuroscifi",
+        "model",
+        34,
+        false
+      ]
+    ],
+    "tasks": 0,
+    "sources": 0,
+    "answer": "Python was first released in 1991.",
+    "routing": {
+      "by": "reflex",
+      "claims": false,
+      "length": "few",
+      "situation": "technical",
+      "to": "talk",
+      "why": "a technical question or task"
+    }
+  },
+  "explicit": {
+    "transcript": "Research when the Python programming language was first released.",
+    "segments": [
+      [
+        "user",
+        "asr",
+        65,
+        false
+      ],
+      [
+        "neuroscifi",
+        "template",
+        115,
+        true
+      ],
+      [
+        "neuroscifi",
+        "model",
+        594,
+        true
+      ],
+      [
+        "user",
+        "typed",
+        17,
+        false
+      ],
+      [
+        "neuroscifi",
+        "template",
+        581,
+        true
+      ]
+    ],
+    "tasks": 1,
+    "sources": 9,
+    "objective": "when the Python programming language was first released.",
+    "status": "completed",
+    "answer_mentions_february_1991": true,
+    "qualifier": true,
+    "evidence_for_objective": true,
+    "source_count": 9
+  },
+  "mic_off": {
+    "uploads_before_off": 43,
+    "uploads_within_1s_after_off": 0,
+    "uploads_in_next_8s": 0,
+    "live_tracks_after_off": 0,
+    "stream_released": true,
+    "note": "mic turned off while an utterance was being uploaded; the fake device kept playing speech for the next 8 s"
+  },
+  "multi_device": {
+    "pocket_https": true,
+    "pocket_heard": "Show me the evidence, please.",
+    "console_refused_while_phone_held": true,
+    "handoff_needed_confirmation": true,
+    "phone_stopped_after_handoff": true
+  },
+  "presence_interruption": {
+    "client_interrupted_events": 1,
+    "barge_stop_to_event_ms": 0.2,
+    "barge_stop_to_presence_user_interruption_ms": 157.4,
+    "presence_user_interruption_shown_ms": 4000,
+    "presence_interrupted_before_barge_in": false,
+    "server_interrupted_at_set": true,
+    "note": "fake-device audio; Presence intent sampled every 50 ms"
+  },
+  "transcript_ms": [
+    335,
+    313,
+    245,
+    256,
+    272
+  ],
+  "wer": 0.0,
+  "sentences": [
+    {
+      "ref": "Research the latest findings on sleep and memory consolidation.",
+      "hyp": "Research the latest findings on sleep and memory consolidation.",
+      "wer": 0.0
+    },
+    {
+      "ref": "What is the boiling point of water at the top of Mount Everest?",
+      "hyp": "What is the boiling point of water at the top of Mount Everest?",
+      "wer": 0.0
+    },
+    {
+      "ref": "Show me the evidence for the previous answer.",
+      "hyp": "Show me the evidence for the previous answer.",
+      "wer": 0.0
+    },
+    {
+      "ref": "Explain the difference between weather and climate in simple terms.",
+      "hyp": "Explain the difference between weather and climate in simple terms.",
+      "wer": 0.0
+    },
+    {
+      "ref": "How many moons does the planet Jupiter have according to recent sources?",
+      "hyp": "How many moons does the planet Jupiter have according to recent sources?",
+      "wer": 0.0
+    }
+  ],
+  "barge_ms": 244.9,
+  "explicit_timings": {
+    "eou_to_final_transcript_ms": 257,
+    "eou_to_ack_first_audio_ms": 1463,
+    "eou_to_answer_first_audio_ms": 19502
+  },
+  "voice_check_fake_device": {
+    "wer": [
+      0.0833,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "verdict": {
+      "steps": {
+        "mic": true,
+        "read": true,
+        "silence": true,
+        "playback": true,
+        "barge": true,
+        "echo": true,
+        "micoff": true
+      },
+      "passed": 7,
+      "ran": 7,
+      "all_passed": true
+    },
+    "browser": "Chromium 156",
+    "screen": "1280x900@1"
+  },
+  "voice_check_fake_device_pocket": {
+    "wer": [
+      0.0833,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "verdict": {
+      "steps": {
+        "mic": true,
+        "read": true,
+        "silence": true,
+        "playback": true,
+        "barge": true,
+        "echo": true,
+        "micoff": true
+      },
+      "passed": 7,
+      "ran": 7,
+      "all_passed": true
+    },
+    "browser": "Chromium 156",
+    "screen": "390x844@1"
+  }
+}

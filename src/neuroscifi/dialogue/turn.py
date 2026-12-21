@@ -13,7 +13,7 @@ from ..inference import context
 from . import long_context as memory
 from ..instance import store as instance_store
 from ..instance.errors import Conflict
-from . import clock, compose, config, cues, danger_help, facts, grace, judge, lately, learn, medicine, route, store, style
+from . import clock, companion, compose, config, cues, danger_help, facts, grace, judge, lately, learn, medicine, route, store, style
 
 MAX_SAID = 8000
 REPLY_SECONDS = 45.0
@@ -235,9 +235,13 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     watch = _watch(gateway, text, previous, limit)      # the model's danger reading, beside all that follows
     # Safety and the immediate request see the original. Do not treat a quoted
     # exchange (including our reply to it) as testimony or feedback on an older turn.
-    recent = [t for t in recent if cues.attributable(t["said"])]
-    if previous and previous not in recent:
+    original = [t for t in recent if cues.attributable(t["said"])]
+    recent = list(companion.local_context(original))
+    if previous and not cues.attributable(previous["said"]):
         previous = None
+    elif previous and previous["detail"].get("preference"):
+        previous = recent[-1] if recent and recent[-1]["id"] == previous["id"] else {
+            **previous, "said": "", "reply": "", "look_up": None}
     own = cues.own_words(text)
     reading, hit = cues.read(text, after_reply=previous is not None), cues.danger(text)
     if own != text:
@@ -258,7 +262,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     if extended:
         earlier = [t for t in earlier if memory.visible(t, tag, since, now, omit)]
     privacy_history = earlier
-    earlier = [t for t in earlier if cues.attributable(t["said"])]
+    earlier = [t for t in earlier if not t["detail"].get("preference") and cues.attributable(t["said"])]
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
     saved_only = (extended and not spoken and person == store.OWNER and memory.saved_only(text)
                   and not reading.cues.intersection({"look_up", "risk", "heavy", "correction", "pushback", "make"})
@@ -280,20 +284,26 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
             return {"kind": "look_up", "objective": held[0], "left_out": held[1], "held": True}
         # nothing of it can go without what they told: conversation answers it
     situation = found.situation
-    levels = style.resolve(store.evidence(db, person), store.habits(db, person, states=("adopted", "trial"))
-                           if cfg["learn"] else [], thread=thread,
-                           situation=situation, now_directives=reading.directives) if on["learned"] else {}
-    kept = style.notes(store.evidence(db, person), thread=thread) if on["learned"] else []
+    evidence = store.evidence(db, person) if on["learned"] else []
+    if not cfg["learn"]:
+        evidence = [e for e in evidence if e["source"] in ("said", "set")]
+    habits = store.habits(db, person, states=("adopted", "trial")) if cfg["learn"] and on["learned"] else []
+    levels = style.resolve(evidence, habits, thread=thread, situation=situation, now_directives=reading.directives)
+    kept = style.notes(evidence, thread=thread)
     kept += [d.said for d in reading.directives if d.dimension == "note" and d.said not in kept]
+    move = companion.choose(own, reading, situation, previous, levels, kept, recent, whole=own == text)
+    kept = [note for note in kept if not cues.boundary(note)]
     length = _length(found.length, levels)
+    if length == "line" and levels.get("length") and levels["length"].level == -2 and move.name in (
+            "answer", "acknowledge", "suggest") and not reading.cues & {"heavy", "risk", "make", "look_up"} and not facts.asked(text):
+        move = replace(move, brief=True)
     ids = {t["id"] for t in recent}
     # Recalled for the topic only: what they said, not questions they asked, and never Neuro's reply, which is no source
     # about them and is not reused in another conversation (MIND-03, MIND-06, CONN-03). A bare "are you sure?" recalls nothing.
     others = [{**t, "reply": ""} for t in earlier if t["id"] not in ids and "risk" not in t["detail"].get("cues", ())
               and "question" not in t["detail"].get("cues", ()) and (t["situation"] != "heavy" or situation == "heavy")]
-    looked_up = _research(db, person, recent[0]["at"] - 3600 if recent else now - 3600, project) if on["history"] else []
+    looked_up = _research(db, person, original[0]["at"] - 3600 if original else now - 3600, project) if on["history"] else []
     if extended:
-        original = recent
         recalled, method = memory.history(db, person, text, tag, since, now, omit | ids, earlier, RECALL_LEAST)
         selected, reason = [], "personal"
         if person == store.OWNER:
@@ -308,13 +318,17 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         recalled = [t for _, t in route.similar(text, others, least=RECALL_LEAST, limit=3)] if len(route.tokens(text)) >= 2 else []
         held = _known(db, text, now, project) if person == store.OWNER and on["history"] else []
     told, asking = facts.known(db, person) if on["history"] else [], facts.asked(text)
-    of_them, said_before = [facts.block(told, now, asking=asking)], False
+    standalone = (not asking and (situation in ("technical", "task") or "make" in reading.cues)
+                  and not re.search(r"\b(?:my|me|mine|our|remember|earlier|before)\b", own, re.I))
+    of_them, said_before = [facts.block([] if standalone else told, now, asking=asking)], False
     if on["history"]:
-        day_options = {}
+        day_options = {"include": lambda t: not t["detail"].get("preference") and cues.attributable(t["said"])}
         if extended:
             skipped = omit | {r["id"] for r in recalled}
             day_options["include"] = lambda t: memory.eligible(t, tag, since, now, skipped) and len(t["said"]) <= lately.SAID_CHARS
         def day_lines():
+            if standalone:
+                return "", False
             return lately.context(db, person, now, thread=thread, surface=surface,
                                   skip=[r["question"] for r in looked_up], **day_options)
         days, said_before = day_lines()
@@ -332,12 +346,15 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     system = compose.system(name=NAME, reading=plain, situation=situation if on["cues"] else "casual", levels=levels,
                             notes=kept, length=length, spoken=spoken,
                             verdict=verdict, can=_abilities(db, person, surface, now))
+    if move.guidance:
+        system += "\n\n" + move.guidance
+    examples = not move.quiet and "sum" not in reading.cues and not move.brief
     if extended:
         room = gateway.cfg.max_context_tokens - min(TOKENS[length], gateway.cfg.max_output_tokens)
         messages, given, remembered, recent, recalled, held, counts = compose.fit(
             system_text=system, said=text, thread=recent, personal=of_them, recalled=recalled, held=held,
             research=looked_up, opening_text=opening_text,
-            now=now, limit=room)
+            now=now, limit=room, examples=examples)
         if "days" in counts["dropped"]:
             said_before = False
 
@@ -359,7 +376,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         data = compose.background(recalled=recalled, now=now, known=[k for _, k in held], research=looked_up)
         remembered = "\n\n".join(p for p in (opening_text, data) if p)
         given = "\n\n".join(p for p in (*of_them, remembered) if p)
-        messages = compose.messages(system_text=system, thread=recent, said=text, remembered=given, examples=not alone)
+        messages = compose.messages(system_text=system, thread=recent, said=text, remembered=given, examples=not alone and examples)
     known = facts.Grounds(facts=tuple(told), words="\n".join([own, *(t["said"] for t in recent)]),
                           earlier="\n".join(t["said"] for t in recalled),
                           answer=facts.answer(told, asking, now), about=asking[0] if asking else "", message=own)
@@ -376,7 +393,13 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         out, problems = grace.review(reply, words=compose.LENGTH[length], structure_ok=structure_ok, quoted=text, foreign=foreign, heard=bool(recent or remembered or told or said_before),
                                      held=alone or bool(verdict and verdict.doubted and verdict.right == "true"),
                                      risk="risk" in reading.cues, previous=previous["reply"] if previous else None)
-        out, refused = grace.vet(out, grounds)
+        # If even the cleanest redraw borrowed a personal detail from a demonstration, do not release it.
+        if "borrowed" in problems and move.name in ("acknowledge", "explore", "close"):
+            return "", problems
+        checked = move.finish(out)
+        if out and not checked:
+            problems.append("initiative")
+        out, refused = grace.vet(checked, grounds)
         return out, problems + refused
     shown = {"text": "", "open": not extended and on_said is not None and "risk" not in reading.cues}
 
@@ -411,6 +434,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         if saved_only and not held:
             # No guess, redraft or search for an absent, expired, rejected or over-budget source.
             said, offer, problems, drafts = memory.NO_MATCH, None, [], 0
+        elif move.acknowledgement:
+            said, offer, problems, drafts = move.acknowledgement, None, [], 0
         else:
             streamed = []
             said = _speak(gateway, messages, TOKENS[length], 0.2 if steady else TEMPERATURE,
@@ -466,12 +491,16 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         return _danger(db, person, text, surface, voice_session, request, now)
     said = said or grace.NOTHING_LEFT         # every draft refused: never a web search in its place
     left_out = []
+    if move.quiet or move.blocked:
+        offer = None
     if offer:          # SEC-02: words only earlier talk holds, and a self-disclosure's names, never leave unseen
         # what they told and the last days' lines too: a fact or a file may be older than `earlier` or not be in it
         told_lines = [f"{r['value']} {r['said']}" for r in told] + [l for l in "\n".join(of_them[1:]).splitlines() if l.startswith("- ")]
         offer, left_out = screened(offer, text, privacy_history, "\n".join([remembered or "", *told_lines]))
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
               "drafts": drafts, "shown_early": bool(shown["text"]), "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
+              "move": move.name, "preference": bool(reading.directives),
+              "habit_ids": {d: v.evidence[0] for d, v in levels.items() if v.source == "habit" and drafts},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2),
               **({"left_out": left_out} if left_out else {})}
     if extended:

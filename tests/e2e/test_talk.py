@@ -459,3 +459,26 @@ def test_pocket_on_the_owner_s_own_device_changes_nothing(spark, new_page):
     expect(body.get_by_role("button")).to_have_count(0)
     assert len(turns(spark.instance)) == 1                           # the owner's conversation, kept
     looks_right(page, "#talkcard")
+
+
+def test_console_reports_length_after_start_over(tmp_path, model, new_page):
+    u = console(tmp_path, model)
+    try:
+        page = new_page(390, 844)
+        page.goto(u.url)
+        ask(page, "Always keep your answers short.")
+        said(page, "Always keep your answers short.", "I'll keep it brief.")
+        go(page, "privacy")
+        card = page.locator("#talkCard")
+        expect(card.locator(".talk-learned li")).to_have_count(1)
+        card.get_by_role("button", name="Start over").click()
+        page.locator("#confirmOk").click()
+        expect(card_status(page)).to_have_text("Started over: what was learned is forgotten.")
+        page.goto(u.url)
+        prompt = "Do you remember when I asked for shorter replies?"
+        ask(page, prompt)
+        said(page, prompt, "I have no active instruction about reply length.")
+        whole(page)
+        assert not tasks(u.path)
+    finally:
+        u.close()

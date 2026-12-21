@@ -530,7 +530,7 @@ _STYLE = tuple((_rx(p), d, s) for p, d, s in (
      r"(?:words?|sentences?|lines?)|less (?:verbose|wordy|"
      r"text)|tl;?dr|get to the point|too (?:wordy|verbose|much text)|(?:don'?t|stop) rambl\w+|fewer words|write less|you ramble|to (?:one|two|three|a few|\d+) (?:words?|sentences?|lines?)|"
      r"(?:one|two|three|\d+) (?:words?|sentences?|lines?) (?:max|at most|or less))\b", "length", -1),
-    (r"\b(?:too short|longer (?:answers|replies)|more detail(?:ed|s)?|go (?:into )?(?:more )?(?:detail|depth)|elaborate|"
+    (r"\b(?:too short|detailed (?:answers|replies)|longer (?:answers|replies)|more detail(?:ed|s)?|go (?:into )?(?:more )?(?:detail|depth)|elaborate|"
      r"expand on|fuller answers?|don'?t be so (?:brief|terse))\b", "length", 1),
     (r"\b(?:(?:no|without|skip|drop|no more|stop (?:using|with|giving me)|don'?t (?:like|want)(?: any)?|enough(?: with| of)?|don'?t (?:use|give me|send)|hate|fewer|less) "
      r"(?:the |those |these |all the |so many |your )?(?:bullet(?:s| points?)?(?: lists?)?|lists?|headings?|headers?|markdown|bold|formatting|"
@@ -550,9 +550,9 @@ _STYLE = tuple((_rx(p), d, s) for p, d, s in (
      r"being (?:funny|cute))|be serious|not funny|this isn'?t funny)\b", "humour", -1),
     (r"\b(?:more (?:jokes|humou?r|playful)|(?<!to )(?<!not )be (?:funnier|funny|playful|witty)|lighten up|(?:love|like) (?:your|the) "
      r"(?:jokes|humou?r|wit))\b", "humour", 1),
-    (r"\b(?:(?:stop|don'?t|quit|no more|fewer|too many|less) (?:ask(?:ing)? (?:me )?)?(?:so many |all these |the |follow.?up )*"
+    (r"\b(?:(?:stop|don'?t|quit|no more|no|fewer|too many|less) (?:ask(?:ing)? (?:me )?)?(?:so many |all these |the |follow.?up )*"
      r"questions?|stop asking)\b", "initiative", -1),
-    (r"\b(?:ask me (?:more )?(?:questions|things|about)|more (?:follow.?up )?questions|keep (?:me|the conversation) going)\b",
+    (r"\b(?:ask me (?:more )?(?:questions|things|about)|(?:more )?follow.?up questions|more questions|keep (?:me|the conversation) going)\b",
      "initiative", 1),
     (r"\b(?:simpler (?:words|terms|language)|plain(?:er)? (?:english|words|language)|less jargon|no jargon|without jargon|too "
      r"(?:technical|complicated|academic)|big words|eli5|dumb it down)\b", "vocabulary", -1),
@@ -596,7 +596,7 @@ _SITUATED = ((_rx(r"\b(?:when(?:ever)?|if|for|about|on|with) [^.]{0,30}\b(?:code
 _LEAD = _rx(r"^\W*(?:(?:when(?:ever)?|if|for|about|on|with)\b[^,]{2,60},\s*)?(?:(?:ok(?:ay)?|hey|hi|well|so|and|but|also|please|pls|just|maybe|"
             r"actually|honestly|oh|ah|right|no|yes|yeah|hmm|neuro|thanks|thank you|sorry|can we|could we|(?:can|could|would) you|let'?s|you can|stop|don'?t|do not|didn'?t|don'?t like(?: it)?(?: when)?|"
             r"i(?:'d| would)? (?:really |much )?(?:prefer|like|love|want|need|hate|rather)(?: it| you)?(?: when| if)?(?: you (?:to )?)?|i can'?t stand(?: it)?(?: when)?|(?:that|it|this)(?:'s| is| "
-            r"was| feels| felt| sounds| sounded)|you(?:'re| are| were)?|not|way|much|far|still|bit|a (?:bit|little|lot|touch)|really|very|always|never|from now on|"
+            r"was| feels| felt| sounds| sounded)|you(?:'re| are| were)?|not|way|much|far|still|bit|a (?:bit|little|lot|touch)|really|very|always|never|from now on|this once|"
             r"in general|generally|going forward|in (?:the )?future|every time|make (?:it|them|that)|keep (?:it|them|that)|be|give me|use|with|"
             r"in|as|for|something|more|less|the|too|some|all|talk|speak|answer|reply|write)\b[\s,:;.\u2013\u2014-]*)*$")
 # What someone else says or does, whatever "you" it holds.
@@ -675,7 +675,32 @@ def _before(text, start):
 def _addressed(text, start, clause) -> bool:
     """Whether the words at `start` are said to Neuro: they open the sentence, or it speaks to "you"; never when it tells what
     someone else says or does."""
+    if re.match(r"^(?:do you (?:still )?remember|did i (?:ever )?(?:ask|say|tell|prefer)|"
+                r"have i (?:ever )?(?:asked|said|told))\b", clause, re.I):
+        return False
     return not _REPORTED.search(clause) and not _SAID_BY.search(clause) and bool(_LEAD.match(_before(text, start)) or _TO_NEURO.search(clause))
+
+
+# Whole utterances only. A topic is data, never an arbitrary instruction passed on to the model.
+_ADVICE = _rx(r"(?:from now on,? |i prefer )?(?:please )?(?:give me )?(less advice|no advice|more advice)"
+              r"(?: from now on| for now| today)?(?: and no follow.up questions)?")
+_SUGGEST = _rx(r"(stop suggesting|never suggest|you can suggest) ((?:[\w-]+ ){0,3}?[\w-]+)( again)?")
+
+
+def boundary(words):
+    """(key, reply policy). Only an explicit invitation can cancel the same named refusal."""
+    words = words.strip().rstrip(".!").lower()
+    advice = _ADVICE.fullmatch(words)
+    if advice:
+        return "advice", "invite" if advice[1] == "more advice" else "hold"
+    if words in ("that sounded patronizing", "that sounded patronising", "that was condescending"):
+        return "tone", "repair"
+    topic = _SUGGEST.fullmatch(words)
+    if topic and len(topic[2]) <= 48:
+        if topic[1] == "you can suggest":
+            return (topic[2], "resume") if topic[3] else None
+        return topic[2], "stop"
+    return None
 
 
 def directives(text: str, *, after_reply: bool) -> tuple:
@@ -710,6 +735,13 @@ def directives(text: str, *, after_reply: bool) -> tuple:
         scope = ("situation" if situation != "any" else "always") if standing else "thread"
         out[dimension] = Directive(dimension, direction, scope, situation if standing else "any",
                                    "said" if standing or not after_reply else "feedback", clause)
+    rule = boundary(own) if own == text.strip() else None
+    if rule:
+        key, action = rule
+        if action != "repair" or after_reply:
+            lasting = (action in ("stop", "resume") and key not in ("it", "that", "this")) or (
+                action in ("invite", "hold") and _STANDING.search(own) and not _FOR_NOW.search(own))
+            out["note"] = Directive("note", 0, "always" if lasting else "thread", "any", "said", own)
     m = _CALL.search(own)
     if m is not None and _LEAD.match(_before(own, m.start())) and not _SAID_BY.search(_clause(own, m.start())):
         out["note"] = Directive("note", 0, "thread" if _FOR_NOW.search(m.group(0)) else "always", "any", "said",
