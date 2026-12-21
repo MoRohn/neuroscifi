@@ -1,0 +1,20 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "Menu"
+- paragraph
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Listening. Show details"'
+    - paragraph: Listening. Listening (microphone on).
+    - paragraph
+    - paragraph: Listening (microphone on)
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status

@@ -1,0 +1,24 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "Menu"
+- paragraph
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Reading sources. Show details"'
+    - paragraph: Present. Connecting….
+    - paragraph
+  - group "You": Was the Zephyr compiler version 4.2.0 released?
+  - paragraph: "Research queued (Technical (packages, releases, advisories)): “Was the Zephyr compiler version 4.2.0 released?”. Its progress and report appear under Report."
+  - button "Show details"
+  - button "Cancel"
+  - paragraph
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status: Working…

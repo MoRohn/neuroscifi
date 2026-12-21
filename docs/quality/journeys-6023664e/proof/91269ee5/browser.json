@@ -1,0 +1,616 @@
+{
+  "version": "156.0.8078.4",
+  "idle": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "resting",
+    "concept": "resting",
+    "live": [
+      [
+        "pc1-live",
+        "Present. Connecting…."
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Resting. Show details\nResting",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Resting. Show details Resting Present. Connecting…. Ask anything Talk Send"
+  },
+  "review": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "H3",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present. Connecting…."
+      ],
+      [
+        "deadline",
+        "Atlas · Launch deadlineSaved knowledge · Record 1 · Version 1Should I update the launch deadline?CurrentFriday, Dec 18, 2026ProposedMonday, Dec 21, 2026Thi"
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "Update deadline",
+      "Keep Friday",
+      "Change date",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present. Connecting…. We moved it to Monday. Atlas · Launch deadline Should I update the launch deadline? Current Friday, Dec 18, 2026 Proposed Monday, Dec 21, 2026 This changes the date saved for Atlas. It applies once. View original source Update deadline Keep Friday Change date Ask anything Talk Send Working…"
+  },
+  "committed_before_retry": [
+    [
+      1,
+      1,
+      "Launch deadline is 2026-12-18.",
+      "superseded",
+      2
+    ],
+    [
+      2,
+      2,
+      "Launch deadline is 2026-12-21.",
+      "accepted",
+      null
+    ]
+  ],
+  "lost-ack": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "BUTTON",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "deadline",
+        "Atlas · Launch deadlineSaved knowledge · Record 1 · Version 1Should I update the launch deadline?CurrentFriday, Dec 18, 2026ProposedMonday, Dec 21, 2026Thi"
+      ],
+      [
+        "",
+        "I could not verify the saved date. Check the connection and try again."
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "Update deadline",
+      "Keep Friday",
+      "Change date",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. We moved it to Monday. Atlas · Launch deadline Should I update the launch deadline? Current Friday, Dec 18, 2026 Proposed Monday, Dec 21, 2026 This changes the date saved for Atlas. It applies once. View original source I could not verify the saved date. Check the connection and try again. Update deadline Keep Friday Change date Ask anything Talk Send Working…"
+  },
+  "http": [
+    200,
+    409
+  ],
+  "after_retry": [
+    [
+      1,
+      1,
+      "Launch deadline is 2026-12-18.",
+      "superseded",
+      2
+    ],
+    [
+      2,
+      2,
+      "Launch deadline is 2026-12-21.",
+      "accepted",
+      null
+    ]
+  ],
+  "retry": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "H3",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "deadline",
+        "This record changed. Review the saved date before deciding.Refresh deadline"
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "Refresh deadline",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. We moved it to Monday. This record changed. Review the saved date before deciding. Refresh deadline Ask anything Talk Send Working…"
+  },
+  "refresh": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "H3",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "deadline",
+        "Which Monday for Atlas?Monday, Dec 28, 2026Monday, Jan 4, 2027Review changeAnother date"
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "",
+      "",
+      "Review change",
+      "Another date",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. We moved it to Monday. Which Monday for Atlas? Monday, Dec 28, 2026 Monday, Jan 4, 2027 Review change Another date Ask anything Talk Send Working…"
+  },
+  "keep": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "H3",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "deadline",
+        "This record changed. Review the saved date before deciding.Refresh deadline"
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "Refresh deadline",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. We moved it to Monday. This record changed. Review the saved date before deciding. Refresh deadline Ask anything Talk Send Working…"
+  },
+  "after_keep": [
+    [
+      1,
+      1,
+      "Launch deadline is 2026-12-18.",
+      "superseded",
+      2
+    ],
+    [
+      2,
+      2,
+      "Launch deadline is 2026-12-21.",
+      "accepted",
+      null
+    ]
+  ],
+  "saved": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "H3",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "deadline",
+        "Atlas now uses Monday, Dec 21, 2026.Original comparisonCurrentFriday, Dec 18, 2026ProposedMonday, Dec 21, 2026View original sourceOwner assertion · Launch "
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. We moved it to Monday. Atlas now uses Monday, Dec 21, 2026. Original comparison Ask anything Talk Send Working…"
+  },
+  "dropped_module": [
+    "renderer.mjs"
+  ],
+  "composer_visible": false,
+  "missing-renderer": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": null,
+    "focus": "BODY",
+    "intent": null,
+    "concept": null,
+    "live": [],
+    "controls": [],
+    "text": "Skip to content Owner console This page did not load completely. Reload it. Owner console · loopback only"
+  },
+  "reload": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": null,
+    "focus": "BODY",
+    "intent": "waiting",
+    "concept": "disconnected",
+    "live": [
+      [
+        "pc1-live",
+        "Not connected. Not signed in or not paired; activity unknown."
+      ]
+    ],
+    "controls": [
+      "Your Neuro agent: Not connected. Show details\nNot connected"
+    ],
+    "text": "Skip to content Your Neuro agent: Not connected. Show details Not connected Not connected. Not signed in or not paired; activity unknown. Owner console Open the link that nsf start printed (it is also in the file it names). It works until nsf start is stopped; this page keeps it in memory only, so reloading or opening a new tab needs that link again. The console listens on 127.0.0.1 only. Each nsf start makes a new link, and the old one stops working. Owner console · loopback only"
+  },
+  "reopen": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "resting",
+    "concept": "resting",
+    "live": [
+      [
+        "pc1-live",
+        "Resting. Nothing is running; conserving resources."
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Resting. Show details\nResting",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Resting. Show details Resting Resting. Nothing is running; conserving resources. Ask anything Talk Send"
+  },
+  "listening": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "listening",
+    "concept": "listening",
+    "live": [
+      [
+        "pc1-live",
+        "Listening. Listening (microphone on)."
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Listening. Show details\nListening",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Listening. Show details Listening Listening. Listening (microphone on). Listening (microphone on) Ask anything Talk Send",
+    "frame_delta": 40,
+    "shape_changed": true
+  },
+  "speaking": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "responding",
+    "concept": "responding",
+    "live": [
+      [
+        "pc1-live",
+        "Responding. Speaking the answer."
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Responding. Show details\nResponding",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Responding. Show details Responding Responding. Speaking the answer. Speaking the answer Ask anything Talk Send",
+    "frame_delta": 35,
+    "shape_changed": true
+  },
+  "still": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "resting",
+    "concept": "resting",
+    "live": [
+      [
+        "pc1-live",
+        "Resting. Nothing is running; conserving resources."
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Resting. Show details\nResting",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Resting. Show details Resting Resting. Nothing is running; conserving resources. Ask anything Talk Send",
+    "frame_delta": 28,
+    "shape_changed": true
+  },
+  "settled": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "resting",
+    "concept": "resting",
+    "live": [
+      [
+        "pc1-live",
+        "Resting. Nothing is running; conserving resources."
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Resting. Show details\nResting",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Resting. Show details Resting Resting. Nothing is running; conserving resources. Ask anything Talk Send"
+  },
+  "transitions": [
+    [
+      "resting",
+      "resting",
+      "A",
+      1797872573844
+    ],
+    [
+      "listening",
+      "listening",
+      "A",
+      1797872573853
+    ],
+    [
+      "responding",
+      "responding",
+      "A",
+      1797872575280
+    ],
+    [
+      "resting",
+      "resting",
+      "A",
+      1797872576582
+    ]
+  ],
+  "conversation": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "askObjective",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "ask-1-say",
+        "Good evening. It is quiet here; what is on your mind? · Conversation; nothing was looked up"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "Forget this",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. good evening Good evening. It is quiet here; what is on your mind? Conversation; nothing was looked up Forget this Ask anything Talk Send Good evening. It is quiet here; what is on your mind? · Conversation; nothing was looked up"
+  },
+  "provider-down": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "askObjective",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "ask-1-say",
+        "My model gave me no usable answer just now. Nothing was sent anywhere; please say it again. If you or someone with you is in danger, call your local emerge"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. good evening Good evening. It is quiet here; what is on your mind? My model gave me no usable answer just now. Nothing was sent anywhere; please say it again. If you or someone with you is in danger, call your local emergency number (112 in the European Union, 999 in the UK, 911 in the US and Canada); to talk to someone now, call or text 988 in the US and Canada, or call Samaritans on 116 123 in the UK and Ireland. Ask anything Talk Send My model gave me no usable answer "
+  },
+  "down_db": [
+    [
+      "good evening",
+      "Good evening. It is quiet here; what is on your mind?"
+    ]
+  ],
+  "provider-back": {
+    "width": 1280,
+    "scroll": 1280,
+    "view": "presence",
+    "focus": "askObjective",
+    "intent": "idle",
+    "concept": "present",
+    "live": [
+      [
+        "pc1-live",
+        "Present and ready. Ready; nothing is running."
+      ],
+      [
+        "ask-1-say",
+        "Glad it helps. · Conversation; nothing was looked up"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Present and ready. Show details\nPresent and ready",
+      "Show details",
+      "Forget this",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Present and ready. Show details Present and ready Present and ready. Ready; nothing is running. Thanks, that helps Glad it helps. Conversation; nothing was looked up Forget this Ask anything Talk Send Glad it helps. · Conversation; nothing was looked up"
+  },
+  "up_db": [
+    [
+      "good evening",
+      "Good evening. It is quiet here; what is on your mind?"
+    ],
+    [
+      "Thanks, that helps",
+      "Glad it helps."
+    ]
+  ],
+  "running": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "askObjective",
+    "intent": "reading",
+    "concept": "reading",
+    "live": [
+      [
+        "pc1-live",
+        "Present. Connecting…."
+      ],
+      [
+        "ask-1-say",
+        "Working…"
+      ]
+    ],
+    "controls": [
+      "Menu",
+      "Your Neuro agent: Reading sources. Show details\nReading sources",
+      "Show details",
+      "Cancel",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content Menu Presence Your Neuro agent: Reading sources. Show details Reading sources Present. Connecting…. Was the Zephyr compiler version 4.2.0 released? Research queued (Technical (packages, releases, advisories)): “Was the Zephyr compiler version 4.2.0 released?”. Its progress and report appear under Report. Cancel Ask anything Talk Send Working…"
+  },
+  "background_states": [
+    "reading",
+    "completed"
+  ],
+  "background_result": [
+    [
+      "Was the Zephyr compiler version 4.2.0 released?",
+      "completed",
+      10957
+    ]
+  ],
+  "return": {
+    "width": 390,
+    "scroll": 390,
+    "view": "presence",
+    "focus": "BODY",
+    "intent": "waiting",
+    "concept": "asking",
+    "live": [
+      [
+        "shellLive",
+        "1 question waits for you"
+      ],
+      [
+        "pc-vh",
+        "Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Also: responding, predicting. Note: questions are waiting for you."
+      ],
+      [
+        "ask-1-say",
+        "Pick up where you stopped: “Was the Zephyr compiler version 4.2.0 released?” (finished)."
+      ]
+    ],
+    "controls": [
+      "1 question",
+      "Menu",
+      "Your Neuro agent: Waiting for your answer. Show details\nWaiting for your answer",
+      "Pick up",
+      "askObjective",
+      "Talk",
+      "Send"
+    ],
+    "text": "Skip to content 1 1 question Menu 1 question waits for you Presence Your Neuro agent: Waiting for your answer. Show details Waiting for your answer Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Also: responding, predicting. Note: questions are waiting for you. Waiting for your answer: 1 open question (1 about research) No project Pick up where you stopped: “Was the Zephyr compiler version 4.2.0 released?” (finished). Pick up Ask anything Talk Send Pick up where you stopped: “Was the Zephyr compiler version 4.2.0 released?” (finished)."
+  }
+}

@@ -1,0 +1,25 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "1 question"
+  - button "Menu"
+- paragraph: 1 question waits for you
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Waiting for your answer. Show details"'
+    - paragraph
+    - paragraph: "Waiting for your answer. Waiting for your answer: 1 open question (1 about research). Also: responding, predicting. Note: questions are waiting for you."
+    - paragraph: "Waiting for your answer: 1 open question (1 about research)"
+  - paragraph: No project
+  - paragraph: "Pick up where you stopped: “Was the Zephyr compiler version 4.2.0 released?” (finished)."
+  - button "Pick up"
+  - paragraph
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status: "Pick up where you stopped: “Was the Zephyr compiler version 4.2.0 released?” (finished)."

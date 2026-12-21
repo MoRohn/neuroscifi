@@ -1,0 +1,60 @@
+{
+  "individual.sqlite": {
+    "artifacts": 0,
+    "artifact_links": 0,
+    "artifact_forgotten": 2,
+    "dialogue_evidence": 1,
+    "integrity": "ok",
+    "csv_payload": false
+  },
+  "restored.sqlite": {
+    "artifacts": 0,
+    "artifact_links": 0,
+    "artifact_forgotten": 2,
+    "dialogue_evidence": 1,
+    "integrity": "ok",
+    "csv_payload": false
+  },
+  "checkpoint-20261221T163811Z-7.nsfa.sqlite": {
+    "artifacts": 0,
+    "artifact_links": 0,
+    "artifact_forgotten": 2,
+    "dialogue_evidence": 0,
+    "integrity": "ok",
+    "csv_payload": false
+  },
+  "checkpoint-20261221T163835Z-10.nsfa.sqlite": {
+    "artifacts": 0,
+    "artifact_links": 0,
+    "artifact_forgotten": 2,
+    "dialogue_evidence": 1,
+    "integrity": "ok",
+    "csv_payload": false
+  },
+  "checkpoint-20261221T163846Z-12.nsfa.sqlite": {
+    "artifacts": 0,
+    "artifact_links": 0,
+    "artifact_forgotten": 2,
+    "dialogue_evidence": 1,
+    "integrity": "ok",
+    "csv_payload": false
+  },
+  "visitors.csv": [
+    47,
+    "bd02ebb6cb9ea81882b9c91bd07b955216e02edc63eb23f5cf6940548fe52c37"
+  ],
+  "table.html": [
+    12,
+    "7b585fd8f62853e36af4f71a9b46f8b1f0a7991b5a1bd74bb1f7f120e2037451"
+  ],
+  "fresh.html": [
+    498,
+    "6d27932f0afc773845e6368021c2f20478bbdb36e5481c73d2fb6d41daea6655"
+  ],
+  "exported.html": [
+    498,
+    "6d27932f0afc773845e6368021c2f20478bbdb36e5481c73d2fb6d41daea6655"
+  ],
+  "cli_restored": true,
+  "birth_retained": true
+}

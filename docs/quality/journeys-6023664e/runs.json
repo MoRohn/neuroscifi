@@ -1,0 +1,900 @@
+{
+  "ui": {
+    "revision": "6023664e",
+    "machine": "Mac",
+    "targets": "tests/e2e/test_{deadline_e2e,continuity_e2e,continuity_records_e2e,answer_frame_e2e,allowed_places_e2e,console_approvals_e2e,console_artifacts_e2e,console_composer_e2e,console_sleep_e2e,console_shell_e2e,pocket_composer_e2e,pocket_handoff_e2e,pocket_outbox_e2e,pocket_push_e2e,pocket_shell_e2e,voice_check_e2e,focus_kept,a11y_tree,presence,network_noise,thread_e2e,talk,phone_setup_e2e,history_list}.py",
+    "seconds": 1883.406,
+    "results": {
+      "passed": 571,
+      "failure": 3,
+      "error": 14,
+      "skipped": 2
+    },
+    "modules": {
+      "tests/e2e/test_deadline_e2e.py": {
+        "passed": 2
+      },
+      "tests/e2e/test_continuity_e2e.py": {
+        "passed": 10,
+        "failure": [
+          "test_a_made_item_shows_its_kept_preview_and_says_when_it_is_stale[chromium]"
+        ]
+      },
+      "tests/e2e/test_continuity_records_e2e.py": {
+        "passed": 3,
+        "failure": [
+          "test_an_action_cut_off_midway_offers_continue_or_discard_and_discard_starts_nothing[chromium]"
+        ]
+      },
+      "tests/e2e/test_answer_frame_e2e.py": {
+        "passed": 21
+      },
+      "tests/e2e/test_allowed_places_e2e.py": {
+        "passed": 2
+      },
+      "tests/e2e/test_console_approvals_e2e.py": {
+        "passed": 3
+      },
+      "tests/e2e/test_console_artifacts_e2e.py": {
+        "passed": 0,
+        "error": [
+          "test_the_view_in_both_themes_and_at_phone_width_with_axe[chromium-wide-light]",
+          "test_the_view_in_both_themes_and_at_phone_width_with_axe[chromium-wide-dark]",
+          "test_the_view_in_both_themes_and_at_phone_width_with_axe[chromium-phone-light]",
+          "test_the_view_in_both_themes_and_at_phone_width_with_axe[chromium-phone-dark]",
+          "test_under_the_real_policy_nothing_is_refused_and_no_markup_is_written[chromium]",
+          "test_the_keyboard_walk_reaches_everything_and_an_explorable_model_is_operated_by_keys[chromium]",
+          "test_a_sound_plays_through_web_audio[chromium]",
+          "test_make_from_the_console_a_picture_and_words[chromium]",
+          "test_upload_is_off_by_default_and_works_when_turned_on[chromium]",
+          "test_a_busy_chunk_is_sent_again_and_a_failed_or_abandoned_upload_is_cancelled[chromium]",
+          "test_a_finish_answered_busy_is_sent_again_without_sending_the_file_again[chromium]",
+          "test_relations_read_from_both_ends_detail_is_in_words_and_a_workbook_is_shown_as_its_sheet[chromium]",
+          "test_forget_asks_first[chromium]",
+          "test_the_importer_drops_everything_active_in_a_hostile_picture[chromium]"
+        ]
+      },
+      "tests/e2e/test_console_composer_e2e.py": {
+        "passed": 102
+      },
+      "tests/e2e/test_console_sleep_e2e.py": {
+        "passed": 45
+      },
+      "tests/e2e/test_console_shell_e2e.py": {
+        "passed": 104,
+        "failure": [
+          "test_the_entity_s_panel_ends_inside_the_screen_whatever_the_text_size[chromium-voice-1440x900-135%]"
+        ]
+      },
+      "tests/e2e/test_pocket_composer_e2e.py": {
+        "passed": 80
+      },
+      "tests/e2e/test_pocket_handoff_e2e.py": {
+        "passed": 8
+      },
+      "tests/e2e/test_pocket_outbox_e2e.py": {
+        "passed": 6
+      },
+      "tests/e2e/test_pocket_push_e2e.py": {
+        "passed": 8
+      },
+      "tests/e2e/test_pocket_shell_e2e.py": {
+        "passed": 72
+      },
+      "tests/e2e/test_voice_check_e2e.py": {
+        "passed": 0,
+        "skipped": [
+          "test_voice_check_flow_on_a_fake_device[chromium]",
+          "test_voice_check_in_pocket_on_a_fake_device[chromium]"
+        ]
+      },
+      "tests/e2e/test_focus_kept.py": {
+        "passed": 3
+      },
+      "tests/e2e/test_a11y_tree.py": {
+        "passed": 6
+      },
+      "tests/e2e/test_presence.py": {
+        "passed": 27
+      },
+      "tests/e2e/test_thread_e2e.py": {
+        "passed": 21
+      },
+      "tests/e2e/test_talk.py": {
+        "passed": 20
+      },
+      "tests/e2e/test_phone_setup_e2e.py": {
+        "passed": 3
+      },
+      "tests/e2e/test_history_list.py": {
+        "passed": 11
+      },
+      "tests/e2e/test_network_noise.py": {
+        "passed": 14
+      }
+    }
+  },
+  "lifecycle": {
+    "revision": "6023664e",
+    "machine": "Mac",
+    "targets": "tests/test_{install_script,uninstall_cli,setup_files,setup_cli,start_stack,check_cli,day1_p7_start,phone_setup}.py tests/instance/test_{checkpoint_rewrite,checkpoints,forget_rules,restore_id_counters}.py tests/console/test_console_artifacts.py tests/artifacts/test_{artifact_forget,f4_forget_hold,b2_png,b1_documents}.py tests/test_{files_cli,input_files}.py",
+    "seconds": 763.372,
+    "results": {
+      "passed": 724,
+      "failure": 25
+    },
+    "modules": {
+      "tests/test_install_script.py": {
+        "passed": 290
+      },
+      "tests/test_uninstall_cli.py": {
+        "passed": 91,
+        "failure": [
+          "test_the_running_nsf_start_and_its_parts_are_stopped_first"
+        ]
+      },
+      "tests/test_setup_files.py": {
+        "passed": 77
+      },
+      "tests/test_setup_cli.py": {
+        "passed": 26,
+        "failure": [
+          "test_a_vllm_endpoint_gets_the_background_priority_and_setup_says_so",
+          "test_without_the_memory_models_setup_says_how_to_add_them_and_contacts_nothing",
+          "test_with_the_embedding_model_alone_memory_is_on_without_the_cut_and_the_reranker_is_added_later",
+          "test_setup_does_not_send_the_memory_key_to_a_port_held_by_another_account"
+        ]
+      },
+      "tests/test_start_stack.py": {
+        "passed": 7,
+        "failure": [
+          "test_the_watcher_starts_what_is_stopped_and_says_when_it_is_ready",
+          "test_the_watcher_never_downloads_and_names_the_setup_command",
+          "test_the_watcher_says_what_is_wrong_when_a_service_stops_while_starting",
+          "test_the_watch_is_bounded",
+          "test_ctrl_c_stops_the_python_services_and_leaves_the_containers"
+        ]
+      },
+      "tests/test_check_cli.py": {
+        "passed": 11,
+        "failure": [
+          "test_a_core_setup_is_ready_and_says_answers_are_extractive",
+          "test_a_port_held_by_another_account_needs_attention",
+          "test_a_standard_install_whose_services_cannot_run_says_why",
+          "test_the_example_runs_offline_and_writes_nothing_of_the_owners",
+          "test_without_a_model_check_shows_one_example_with_its_evidence",
+          "test_the_example_answer_is_measured_not_written_in"
+        ]
+      },
+      "tests/test_day1_p7_start.py": {
+        "passed": 20
+      },
+      "tests/test_phone_setup.py": {
+        "passed": 18
+      },
+      "tests/instance/test_checkpoint_rewrite.py": {
+        "passed": 12
+      },
+      "tests/instance/test_checkpoints.py": {
+        "passed": 47
+      },
+      "tests/instance/test_forget_rules.py": {
+        "passed": 11
+      },
+      "tests/instance/test_restore_id_counters.py": {
+        "passed": 2
+      },
+      "tests/console/test_console_artifacts.py": {
+        "passed": 14,
+        "failure": [
+          "test_the_list_is_paged_newest_first_in_plain_words_and_says_what_is_made",
+          "test_a_made_chart_is_shown_with_its_why_and_its_sources",
+          "test_words_suffice_says_so_and_stores_nothing",
+          "test_a_raster_picture_gets_a_short_lived_address_this_session_only",
+          "test_a_sound_and_an_unreadable_file_are_described",
+          "test_a_workbook_is_called_a_workbook_and_its_first_sheet_is_shown_as_a_table",
+          "test_a_stored_relation_reads_from_its_source_on_both_pages_and_notes_carry_their_kind",
+          "test_upload_is_off_by_default_and_chunked_bounded_and_stored_through_the_store_when_on",
+          "test_forget_and_feedback"
+        ]
+      },
+      "tests/artifacts/test_artifact_forget.py": {
+        "passed": 13
+      },
+      "tests/artifacts/test_f4_forget_hold.py": {
+        "passed": 7
+      },
+      "tests/artifacts/test_b2_png.py": {
+        "passed": 43
+      },
+      "tests/artifacts/test_b1_documents.py": {
+        "passed": 6
+      },
+      "tests/test_files_cli.py": {
+        "passed": 7
+      },
+      "tests/test_input_files.py": {
+        "passed": 22
+      }
+    }
+  },
+  "async": {
+    "revision": "6023664e",
+    "machine": "Mac",
+    "targets": "tests/voice tests/sleep/test_{sleep_race,sleep_cycle,sleep_wiring,sleep_admit,sleep_window,sleep_report}.py tests/webcortex/test_{day1_p6_cancel_while_writing,day1_p7_resume_order,projects_resume,resume_review_questions}.py tests/test_{pocket_push,pocket_outbox,resume_pocket_outbox,pocket_voice_nodes,pocket_autonomy,pocket_signing}.py tests/uat/test_{uat_rollback,uat_voice_follow_faults}.py",
+    "seconds": 229.867,
+    "results": {
+      "passed": 760
+    },
+    "modules": {
+      "tests/voice/test_beacon.py": {
+        "passed": 3
+      },
+      "tests/voice/test_commands_bridge.py": {
+        "passed": 88
+      },
+      "tests/voice/test_commands_robust.py": {
+        "passed": 27
+      },
+      "tests/voice/test_follow_restart.py": {
+        "passed": 23
+      },
+      "tests/voice/test_forget_research_context.py": {
+        "passed": 2
+      },
+      "tests/voice/test_forget_transcript_reach.py": {
+        "passed": 54
+      },
+      "tests/voice/test_http_engines.py": {
+        "passed": 19
+      },
+      "tests/voice/test_hub_checkpoint_rewrite.py": {
+        "passed": 1
+      },
+      "tests/voice/test_hub_close.py": {
+        "passed": 6
+      },
+      "tests/voice/test_hub_idle.py": {
+        "passed": 1
+      },
+      "tests/voice/test_hub_readings.py": {
+        "passed": 13
+      },
+      "tests/voice/test_hub_responsiveness.py": {
+        "passed": 7
+      },
+      "tests/voice/test_hub_transcripts.py": {
+        "passed": 34
+      },
+      "tests/voice/test_resume_voice.py": {
+        "passed": 4
+      },
+      "tests/voice/test_selftest.py": {
+        "passed": 8
+      },
+      "tests/voice/test_session_quiet.py": {
+        "passed": 16
+      },
+      "tests/voice/test_v1_f3_voice_continue.py": {
+        "passed": 11
+      },
+      "tests/voice/test_v1_f3_what_changed_forget.py": {
+        "passed": 3
+      },
+      "tests/voice/test_validation_harness.py": {
+        "passed": 1
+      },
+      "tests/voice/test_voice_approvals.py": {
+        "passed": 6
+      },
+      "tests/voice/test_voice_capture_js.py": {
+        "passed": 1
+      },
+      "tests/voice/test_voice_heard_js.py": {
+        "passed": 1
+      },
+      "tests/voice/test_voice_ui_js.py": {
+        "passed": 4
+      },
+      "tests/sleep/test_sleep_race.py": {
+        "passed": 8
+      },
+      "tests/sleep/test_sleep_cycle.py": {
+        "passed": 161
+      },
+      "tests/sleep/test_sleep_wiring.py": {
+        "passed": 8
+      },
+      "tests/sleep/test_sleep_admit.py": {
+        "passed": 16
+      },
+      "tests/sleep/test_sleep_window.py": {
+        "passed": 66
+      },
+      "tests/sleep/test_sleep_report.py": {
+        "passed": 8
+      },
+      "tests/webcortex/test_day1_p6_cancel_while_writing.py": {
+        "passed": 1
+      },
+      "tests/webcortex/test_day1_p7_resume_order.py": {
+        "passed": 3
+      },
+      "tests/webcortex/test_projects_resume.py": {
+        "passed": 9
+      },
+      "tests/webcortex/test_resume_review_questions.py": {
+        "passed": 3
+      },
+      "tests/test_pocket_push.py": {
+        "passed": 37
+      },
+      "tests/test_pocket_outbox.py": {
+        "passed": 17
+      },
+      "tests/test_resume_pocket_outbox.py": {
+        "passed": 1
+      },
+      "tests/test_pocket_voice_nodes.py": {
+        "passed": 4
+      },
+      "tests/test_pocket_autonomy.py": {
+        "passed": 9
+      },
+      "tests/test_pocket_signing.py": {
+        "passed": 9
+      },
+      "tests/uat/test_uat_rollback.py": {
+        "passed": 48
+      },
+      "tests/uat/test_uat_voice_follow_faults.py": {
+        "passed": 19
+      }
+    }
+  },
+  "actions": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/nervous/test_{end_to_end,day1_p4_actions,api_mcp,v1_f1_interrupted_action_surfaces,v1_f3_card_permissions,verify,actions_without_web,vision_level,mobile_level,cli_level}.py tests/test_{install_script,uninstall_cli,setup_files,check_cli}.py tests/nervous/test_migration_41.py",
+    "seconds": 521.155,
+    "results": {
+      "passed": 594
+    },
+    "modules": {
+      "tests/nervous/test_end_to_end.py": {
+        "passed": 15
+      },
+      "tests/nervous/test_day1_p4_actions.py": {
+        "passed": 19
+      },
+      "tests/nervous/test_api_mcp.py": {
+        "passed": 23
+      },
+      "tests/nervous/test_v1_f1_interrupted_action_surfaces.py": {
+        "passed": 5
+      },
+      "tests/nervous/test_v1_f3_card_permissions.py": {
+        "passed": 4
+      },
+      "tests/nervous/test_verify.py": {
+        "passed": 26
+      },
+      "tests/nervous/test_actions_without_web.py": {
+        "passed": 16
+      },
+      "tests/nervous/test_vision_level.py": {
+        "passed": 88
+      },
+      "tests/nervous/test_mobile_level.py": {
+        "passed": 31
+      },
+      "tests/nervous/test_cli_level.py": {
+        "passed": 33
+      },
+      "tests/test_install_script.py": {
+        "passed": 145
+      },
+      "tests/test_uninstall_cli.py": {
+        "passed": 92
+      },
+      "tests/test_setup_files.py": {
+        "passed": 77
+      },
+      "tests/test_check_cli.py": {
+        "passed": 17
+      },
+      "tests/nervous/test_migration_41.py": {
+        "passed": 3
+      }
+    }
+  },
+  "linuxui": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/e2e/test_{continuity_e2e,continuity_records_e2e,console_artifacts_e2e,voice_check_e2e,pocket_handoff_e2e,allowed_places_e2e,deadline_e2e}.py",
+    "seconds": 378.973,
+    "results": {
+      "passed": 31,
+      "failure": 6,
+      "error": 12
+    },
+    "modules": {
+      "tests/e2e/test_continuity_e2e.py": {
+        "passed": 9,
+        "failure": [
+          "test_pocket_follows_the_owners_console_task_read_only_once_marked_as_the_owners_own[chromium]"
+        ],
+        "error": [
+          "test_pocket_follows_the_owners_console_task_read_only_once_marked_as_the_owners_own[chromium]",
+          "test_pocket_says_no_project_beside_the_continuation_and_not_beside_the_report_opened_next[chromium]"
+        ]
+      },
+      "tests/e2e/test_continuity_records_e2e.py": {
+        "passed": 3,
+        "failure": [
+          "test_a_voice_answer_links_to_its_report[chromium]"
+        ],
+        "error": [
+          "test_a_voice_answer_links_to_its_report[chromium]"
+        ]
+      },
+      "tests/e2e/test_console_artifacts_e2e.py": {
+        "passed": 13,
+        "error": [
+          "test_the_view_in_both_themes_and_at_phone_width_with_axe[chromium-wide-light]"
+        ]
+      },
+      "tests/e2e/test_voice_check_e2e.py": {
+        "passed": 2
+      },
+      "tests/e2e/test_pocket_handoff_e2e.py": {
+        "passed": 0,
+        "failure": [
+          "test_handoff_between_two_devices_of_one_family_and_refused_across_families[chromium]",
+          "test_evidence_review_and_session_axe[chromium-phone-light]",
+          "test_evidence_review_and_session_axe[chromium-desktop-light]",
+          "test_an_offer_surfaces_by_itself_with_the_keyboard_open[chromium-phone]"
+        ],
+        "error": [
+          "test_handoff_between_two_devices_of_one_family_and_refused_across_families[chromium]",
+          "test_a_device_that_is_not_a_node_is_told_why[chromium]",
+          "test_evidence_review_and_session_axe[chromium-phone-light]",
+          "test_evidence_review_and_session_axe[chromium-phone-dark]",
+          "test_evidence_review_and_session_axe[chromium-desktop-light]",
+          "test_evidence_review_and_session_axe[chromium-desktop-dark]",
+          "test_an_offer_surfaces_by_itself_with_the_keyboard_open[chromium-phone]",
+          "test_an_offer_surfaces_by_itself_with_the_keyboard_open[chromium-w320]"
+        ]
+      },
+      "tests/e2e/test_allowed_places_e2e.py": {
+        "passed": 2
+      },
+      "tests/e2e/test_deadline_e2e.py": {
+        "passed": 2
+      }
+    }
+  },
+  "boundaries": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/nervous/test_{v1_n2_reconcile,n20_loop_readback,typed_loop,kill_switch,nervous_schema_32}.py tests/nervous/mesh/test_two_instances.py tests/nervous/host/test_bwrap_live.py tests/inference/test_inference_gateway.py",
+    "seconds": 141.474,
+    "results": {
+      "passed": 225,
+      "failure": 1
+    },
+    "modules": {
+      "tests/nervous/test_v1_n2_reconcile.py": {
+        "passed": 9
+      },
+      "tests/nervous/test_n20_loop_readback.py": {
+        "passed": 9
+      },
+      "tests/nervous/test_typed_loop.py": {
+        "passed": 52
+      },
+      "tests/nervous/test_kill_switch.py": {
+        "passed": 6
+      },
+      "tests/nervous/test_nervous_schema_32.py": {
+        "passed": 57
+      },
+      "tests/nervous/mesh/test_two_instances.py": {
+        "passed": 14
+      },
+      "tests/nervous/host/test_bwrap_live.py": {
+        "passed": 24,
+        "failure": [
+          "test_child_cannot_read_home"
+        ]
+      },
+      "tests/inference/test_inference_gateway.py": {
+        "passed": 54
+      }
+    }
+  },
+  "nokey": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/e2e/test_{continuity_e2e,continuity_records_e2e,pocket_handoff_e2e}.py",
+    "seconds": 162.896,
+    "results": {
+      "passed": 23
+    },
+    "modules": {
+      "tests/e2e/test_continuity_e2e.py": {
+        "passed": 11
+      },
+      "tests/e2e/test_continuity_records_e2e.py": {
+        "passed": 4
+      },
+      "tests/e2e/test_pocket_handoff_e2e.py": {
+        "passed": 8
+      }
+    }
+  },
+  "outside": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/nervous/host/test_bwrap_live.py",
+    "seconds": 8.503,
+    "results": {
+      "passed": 25
+    },
+    "modules": {
+      "tests/nervous/host/test_bwrap_live.py": {
+        "passed": 25
+      }
+    }
+  },
+  "paired": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/test_pocket_{approvals,control_resilience,f1_boundaries,following,invitation,research,shell_cache,tls}.py tests/e2e/test_pocket_{uat,signing_e2e,autonomy_e2e,research_e2e}.py tests/uat/test_uat_fault_injection.py",
+    "seconds": 1288.434,
+    "results": {
+      "passed": 304
+    },
+    "modules": {
+      "tests/test_pocket_approvals.py": {
+        "passed": 2
+      },
+      "tests/test_pocket_control_resilience.py": {
+        "passed": 9
+      },
+      "tests/test_pocket_f1_boundaries.py": {
+        "passed": 4
+      },
+      "tests/test_pocket_following.py": {
+        "passed": 11
+      },
+      "tests/test_pocket_invitation.py": {
+        "passed": 13
+      },
+      "tests/test_pocket_research.py": {
+        "passed": 31
+      },
+      "tests/test_pocket_shell_cache.py": {
+        "passed": 4
+      },
+      "tests/test_pocket_tls.py": {
+        "passed": 9
+      },
+      "tests/e2e/test_pocket_uat.py": {
+        "passed": 42
+      },
+      "tests/e2e/test_pocket_signing_e2e.py": {
+        "passed": 2
+      },
+      "tests/e2e/test_pocket_autonomy_e2e.py": {
+        "passed": 1
+      },
+      "tests/e2e/test_pocket_research_e2e.py": {
+        "passed": 12
+      },
+      "tests/uat/test_uat_fault_injection.py": {
+        "passed": 164
+      }
+    }
+  },
+  "recovery": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/instance/test_forgetting.py tests/sleep/test_sleep_phases.py tests/webcortex/test_{autonomy,read_ahead,mcp}.py tests/presence/test_routes.py",
+    "seconds": 828.074,
+    "results": {
+      "passed": 146
+    },
+    "modules": {
+      "tests/instance/test_forgetting.py": {
+        "passed": 19
+      },
+      "tests/sleep/test_sleep_phases.py": {
+        "passed": 34
+      },
+      "tests/webcortex/test_autonomy.py": {
+        "passed": 26
+      },
+      "tests/webcortex/test_read_ahead.py": {
+        "passed": 36
+      },
+      "tests/webcortex/test_mcp.py": {
+        "passed": 11
+      },
+      "tests/presence/test_routes.py": {
+        "passed": 20
+      }
+    }
+  },
+  "lifecycle_linux": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/test_{start_stack,day1_p7_start,phone_setup}.py tests/instance/test_{checkpoint_rewrite,checkpoints,forget_rules,restore_id_counters}.py tests/console/test_console_artifacts.py tests/artifacts/test_{artifact_forget,f4_forget_hold,b2_png,b1_documents}.py tests/test_{files_cli,input_files}.py",
+    "seconds": 197.496,
+    "results": {
+      "passed": 243
+    },
+    "modules": {
+      "tests/test_start_stack.py": {
+        "passed": 12
+      },
+      "tests/test_day1_p7_start.py": {
+        "passed": 20
+      },
+      "tests/test_phone_setup.py": {
+        "passed": 18
+      },
+      "tests/instance/test_checkpoint_rewrite.py": {
+        "passed": 12
+      },
+      "tests/instance/test_checkpoints.py": {
+        "passed": 47
+      },
+      "tests/instance/test_forget_rules.py": {
+        "passed": 11
+      },
+      "tests/instance/test_restore_id_counters.py": {
+        "passed": 2
+      },
+      "tests/console/test_console_artifacts.py": {
+        "passed": 23
+      },
+      "tests/artifacts/test_artifact_forget.py": {
+        "passed": 13
+      },
+      "tests/artifacts/test_f4_forget_hold.py": {
+        "passed": 7
+      },
+      "tests/artifacts/test_b2_png.py": {
+        "passed": 43
+      },
+      "tests/artifacts/test_b1_documents.py": {
+        "passed": 6
+      },
+      "tests/test_files_cli.py": {
+        "passed": 7
+      },
+      "tests/test_input_files.py": {
+        "passed": 22
+      }
+    }
+  },
+  "render": {
+    "revision": "6023664e",
+    "machine": "Mac",
+    "targets": "tests/presence tests/e2e/test_ui_matrix.py",
+    "seconds": 413.835,
+    "results": {
+      "passed": 307,
+      "failure": 1
+    },
+    "modules": {
+      "tests/presence/test_agent_words_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_aggregator.py": {
+        "passed": 32
+      },
+      "tests/presence/test_aggregator_sleep.py": {
+        "passed": 52
+      },
+      "tests/presence/test_answer_forms.py": {
+        "passed": 4
+      },
+      "tests/presence/test_answer_frame.py": {
+        "passed": 4
+      },
+      "tests/presence/test_answer_model.py": {
+        "passed": 7
+      },
+      "tests/presence/test_ask_js.py": {
+        "passed": 2
+      },
+      "tests/presence/test_ask_pocket_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_behavior_js.py": {
+        "passed": 4
+      },
+      "tests/presence/test_bubble.py": {
+        "passed": 2
+      },
+      "tests/presence/test_channel_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_character_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_client_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_cognitive_states.py": {
+        "passed": 3
+      },
+      "tests/presence/test_day1_p6_hedged_answer.py": {
+        "passed": 2
+      },
+      "tests/presence/test_drawing.py": {
+        "passed": 15
+      },
+      "tests/presence/test_expression.py": {
+        "passed": 32
+      },
+      "tests/presence/test_expressive_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_heavy_words.py": {
+        "passed": 27
+      },
+      "tests/presence/test_meaning.py": {
+        "passed": 21
+      },
+      "tests/presence/test_morph_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_motion_budget.py": {
+        "passed": 2
+      },
+      "tests/presence/test_motion_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_nervous_presence.py": {
+        "passed": 15
+      },
+      "tests/presence/test_ordering_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_routes.py": {
+        "passed": 20
+      },
+      "tests/presence/test_semantic_js.py": {
+        "passed": 1
+      },
+      "tests/presence/test_shell_js.py": {
+        "passed": 2
+      },
+      "tests/presence/test_visual_rules.py": {
+        "passed": 7
+      },
+      "tests/presence/test_words.py": {
+        "passed": 25
+      },
+      "tests/presence/test_workspace_states.py": {
+        "passed": 12,
+        "failure": [
+          "test_a_forged_or_foreign_activity_file_is_not_shown_and_ranks_at_most_as_a_tool"
+        ]
+      },
+      "tests/e2e/test_ui_matrix.py": {
+        "passed": 7
+      }
+    }
+  },
+  "owner": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "tests/presence/test_workspace_states.py",
+    "seconds": 8.215,
+    "results": {
+      "passed": 13
+    },
+    "modules": {
+      "tests/presence/test_workspace_states.py": {
+        "passed": 13
+      }
+    }
+  },
+  "final_views": {
+    "revision": "91269ee5",
+    "machine": "Omarchy",
+    "targets": "tests/e2e/test_{semantic_form,answer_forms_e2e,console_uat,phone_setup_e2e,deadline_e2e}.py",
+    "seconds": 390.876,
+    "results": {
+      "passed": 60
+    },
+    "modules": {
+      "tests/e2e/test_semantic_form.py": {
+        "passed": 2
+      },
+      "tests/e2e/test_answer_forms_e2e.py": {
+        "passed": 25
+      },
+      "tests/e2e/test_console_uat.py": {
+        "passed": 28
+      },
+      "tests/e2e/test_phone_setup_e2e.py": {
+        "passed": 3
+      },
+      "tests/e2e/test_deadline_e2e.py": {
+        "passed": 2
+      }
+    }
+  },
+  "voice": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "-m live_services tests/e2e/test_voice_e2e.py",
+    "seconds": 146.187,
+    "results": {
+      "passed": 6,
+      "failure": 1,
+      "skipped": 1
+    },
+    "modules": {
+      "tests/e2e/test_voice_e2e.py": {
+        "passed": 6,
+        "failure": [
+          "test_voice_research_question_real_asr_llm_tts_latency[chromium]"
+        ],
+        "skipped": [
+          "test_voice_degraded_text_only_still_works[chromium]"
+        ]
+      }
+    }
+  },
+  "explicit": {
+    "revision": "6023664e",
+    "machine": "Omarchy",
+    "targets": "-m live_services tests/e2e/explicit_probe.py -k research_question",
+    "seconds": 32.162,
+    "results": {
+      "passed": 1
+    },
+    "modules": {
+      "tests/e2e/explicit_probe.py": {
+        "passed": 1
+      }
+    }
+  },
+  "final_voice": {
+    "revision": "91269ee5",
+    "machine": "Omarchy",
+    "targets": "-m live_services tests/e2e/test_voice_e2e.py -k research_question",
+    "seconds": 24.404,
+    "results": {
+      "failure": 1
+    },
+    "modules": {
+      "tests/e2e/test_voice_e2e.py": {
+        "passed": 0,
+        "failure": [
+          "test_voice_research_question_real_asr_llm_tts_latency[chromium]"
+        ]
+      }
+    }
+  },
+  "panel": {
+    "revision": "6023664e",
+    "machine": "Mac",
+    "targets": "'tests/e2e/test_console_shell_e2e.py::test_the_entity_s_panel_ends_inside_the_screen_whatever_the_text_size[chromium-voice-1440x900-135%]'",
+    "seconds": 1.785,
+    "results": {
+      "passed": 1
+    },
+    "modules": {
+      "tests/e2e/test_console_shell_e2e.py": {
+        "passed": 1
+      }
+    }
+  }
+}

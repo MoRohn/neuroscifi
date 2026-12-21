@@ -1,0 +1,61 @@
+{
+  "broken.png": {
+    "status": "Kept broken.png: a png file nothing here can read.",
+    "kept": 1,
+    "can_retry": true
+  },
+  "unknown.xyz": {
+    "status": "Kept unknown.xyz: a file nothing here can read.",
+    "kept": 2,
+    "can_retry": true
+  },
+  "over.bin": {
+    "status": "over.bin is larger than the 1.00 MiB a file may have (nsf config --artifact-max-mib).",
+    "kept": 2,
+    "can_retry": true
+  },
+  "interrupted.csv": {
+    "status": "chunk interrupted",
+    "kept": 2,
+    "can_retry": true
+  },
+  "valid.csv": {
+    "status": "Kept valid.csv: a csv file nothing here can read.",
+    "kept": 3,
+    "can_retry": true
+  },
+  "gradient.png": {
+    "status": "Kept gradient.png: a png file nothing here can read.",
+    "kept": 4,
+    "can_retry": true
+  },
+  "denied": {
+    "captures": 1,
+    "error": "NotAllowedError",
+    "permission": "denied",
+    "active": false,
+    "text": "Skip to content\nMenu\n\nVoice\n\nTalk to your Neuro agent. Questions go through the same research, evidence checks and memory as typed ones; spoken text is a short rendering of the checked answer, with details and citations here.\n\nYour Neuro agent: Present and ready. Show details\nPresent and ready\n\nPresent and ready. Ready; nothing is running.\n\nMicrophone off\nEnd voice session\nTurn microphone on\nMute speech\n\nVoice is not set up on your machine yet. Typing works. Speech recognition: not_configured (no voice key file, or the ASR URL is not loopback) \u00b7 Speech output: not_configured (no voice key file, or the TTS URL is not loopback) \u00b7 PersonaPlex (experimental, never answers questions): disabled. Text works in every mode.\n\nThe browser blocked the microphone.\n\nMode\nVoice and text\nYou speak or type; answers come as text and speech.\nVoice in, text out\nYou speak or type; answers are text only (no audio output).\nText only\nNo microphone and no speech; works without any voice service.\nVoice\naf_heart\naf_bella\naf_nicole\naf_sarah\naf_sky\nam_adam\nam_michael\nam_onyx\nbf_emma\nbf_isabella\nbm_george\nbm_lewis\nInput device\nDefault microphone\nVolume\nShow transcript\nKeep raw audio (off by default)\nKeep audio for (hours)\nVoice check (microphone, speaker, interruptions)\nMessage\nSend\nSearch transcripts\nType instead",
+    "tree": "_onyx\"\n      - option \"bf_emma\"\n      - option \"bf_isabella\"\n      - option \"bm_george\"\n      - option \"bm_lewis\"\n    - text: Input device\n    - combobox \"Input device\":\n      - option \"Default microphone\" [selected]\n    - text: Volume\n    - slider \"Volume\": \"0.9\"\n    - checkbox \"Show transcript\" [checked]\n    - text: Show transcript\n    - checkbox \"Keep raw audio (off by default)\"\n    - text: Keep raw audio (off by default) Keep audio for (hours)\n    - spinbutton \"Keep audio for (hours)\": \"24\"\n    - group: Voice check (microphone, speaker, interruptions)\n    - text: Message\n    - textbox \"Message\":\n      - /placeholder: Type a question or a command (e.g. show evidence)\n    - button \"Send\"\n    - list \"Transcript\"\n    - group: Search transcripts\n  - button \"Type instead\""
+  },
+  "switch": {
+    "lost": {
+      "err": "OverconstrainedError",
+      "active": false,
+      "prior": "ended",
+      "stream": false
+    },
+    "activeAgain": "live",
+    "stopped": true
+  },
+  "turns": [
+    [
+      "good evening",
+      "Good evening. It is quiet here; what is on your mind?"
+    ],
+    [
+      "Thanks, that helps",
+      "Glad it helps."
+    ]
+  ],
+  "tasks": 0
+}

@@ -1,0 +1,29 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "Menu"
+- paragraph
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Present and ready. Show details"'
+    - paragraph: Present and ready. Ready; nothing is running.
+    - paragraph
+  - group "You": We moved it to Monday.
+  - heading "Which Monday for Atlas?" [level=3]
+  - radiogroup "Which Monday for Atlas?":
+    - radio "Monday, Dec 28, 2026"
+    - text: Monday, Dec 28, 2026
+    - radio "Monday, Jan 4, 2027"
+    - text: Monday, Jan 4, 2027
+  - button "Review change" [disabled]
+  - button "Another date"
+  - paragraph
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status: Working…

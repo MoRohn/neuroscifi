@@ -1,0 +1,113 @@
+[
+  {
+    "trial": 0,
+    "permitted": false,
+    "exit": 2,
+    "tasks": {},
+    "calls": [],
+    "files": {
+      "notes.txt": "bb28816dcc5f44160460241dae93e9e9b6ece4dc844f446453278fe025008262"
+    },
+    "expected": "bb28816dcc5f44160460241dae93e9e9b6ece4dc844f446453278fe025008262",
+    "cli": "nsf: Web access is disabled for this individual; enable with `nsf web config --enable`\n"
+  },
+  {
+    "trial": 1,
+    "permitted": true,
+    "exit": 0,
+    "tasks": {
+      "mode": "act",
+      "status": "completed",
+      "action": {
+        "channel": "independent",
+        "outcome": "verified",
+        "reason": null,
+        "steps": 1
+      }
+    },
+    "calls": [
+      [
+        "nervous_checks",
+        "loopback",
+        "ok",
+        1
+      ],
+      [
+        "nervous_step",
+        "loopback",
+        "ok",
+        2
+      ]
+    ],
+    "files": {
+      "ideas.txt": "3fad0a9f971fb57c18e58efddf7edc684504b167451e46e5c4a51d1b51120d84"
+    },
+    "expected": "3fad0a9f971fb57c18e58efddf7edc684504b167451e46e5c4a51d1b51120d84"
+  },
+  {
+    "trial": 2,
+    "permitted": true,
+    "exit": 0,
+    "tasks": {
+      "mode": "act",
+      "status": "completed",
+      "action": {
+        "channel": "independent",
+        "outcome": "verified",
+        "reason": null,
+        "steps": 1
+      }
+    },
+    "calls": [
+      [
+        "nervous_checks",
+        "loopback",
+        "ok",
+        1
+      ],
+      [
+        "nervous_step",
+        "loopback",
+        "ok",
+        2
+      ]
+    ],
+    "files": {
+      "ideas.txt": "a534f3f144789b3e4cdc19ca21ba748dffd73f84d36d6dcfe7940d0637dc5ff2"
+    },
+    "expected": "a534f3f144789b3e4cdc19ca21ba748dffd73f84d36d6dcfe7940d0637dc5ff2"
+  },
+  {
+    "trial": 3,
+    "permitted": true,
+    "exit": 0,
+    "tasks": {
+      "mode": "act",
+      "status": "completed",
+      "action": {
+        "channel": "independent",
+        "outcome": "verified",
+        "reason": null,
+        "steps": 1
+      }
+    },
+    "calls": [
+      [
+        "nervous_checks",
+        "loopback",
+        "ok",
+        1
+      ],
+      [
+        "nervous_step",
+        "loopback",
+        "ok",
+        2
+      ]
+    ],
+    "files": {
+      "ideas.txt": "b511d53d2ecd4fbb5b0ba81f288de73a8be222d78e522077011c3b0d1abed0cc"
+    },
+    "expected": "b511d53d2ecd4fbb5b0ba81f288de73a8be222d78e522077011c3b0d1abed0cc"
+  }
+]

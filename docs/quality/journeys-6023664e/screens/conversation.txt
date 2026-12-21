@@ -1,0 +1,24 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "NeuroSciFi":
+    - /url: "#presence"
+  - button "Menu"
+- paragraph
+- main:
+  - region "Presence":
+    - heading "Presence" [level=1]
+    - 'button "Your Neuro agent: Present and ready. Show details"'
+    - paragraph: Present and ready. Ready; nothing is running.
+    - paragraph
+  - group "You": good evening
+  - group "Neuro": Good evening. It is quiet here; what is on your mind?
+  - paragraph: Conversation; nothing was looked up
+  - button "Forget this"
+  - paragraph
+  - text: Ask anything
+  - textbox "Ask anything":
+    - /placeholder: Ask anything…
+  - button "Talk"
+  - button "Send" [disabled]
+  - status: Good evening. It is quiet here; what is on your mind? · Conversation; nothing was looked up
