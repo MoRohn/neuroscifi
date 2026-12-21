@@ -530,6 +530,10 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     places offered, and an explicit `act` or the rules' action cue); every other one is refused with web access's
     own Conflict, before anything else, as before, and the model is never asked for a kind."""
     started = time.monotonic()
+    if nervous_offer and mode is None and family is None and origin in ("console", "cli", "voice", "owner") \
+            and isinstance(objective, str) and len(" ".join(objective.split())) <= MAX_OBJECTIVE and not _in_danger(objective):
+        if refusal := file_refusal(db, objective, now, origin=origin):
+            raise Conflict(refusal)
     try:
         cfg, web_off = state.require_enabled(db), None
     except Conflict as off:
@@ -646,6 +650,11 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
             "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice, "action": action,
             "sleep_reserve": cfg.sleep_reserve} | ({"project": project} if project is not None else {})  # V1 K3     # R1-C: read with the rest, so submit asks nothing more at 0
+
+
+def file_refusal(db, objective, now, *, origin):
+    from ..nervous import intake
+    return intake.file_refusal(db, objective, origin, now)
 
 
 def asks_for_action(db, objective, now, *, origin) -> bool:

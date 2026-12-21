@@ -1,4 +1,4 @@
-"""Kind choice and actions (NERVOUS SPEC 10.4-10.5 with AMENDMENTS E6): without a grant nothing changes, byte for
+"""Kind choice and actions (NERVOUS SPEC 10.4-10.5 with AMENDMENTS E6): without a grant ordinary research stays the same, byte for
 byte; with one, the rules path makes a question an action when it starts with an act opener and names a granted
 place, whatever the `kind_choice` setting; the model is never offered `act` until a measurement is recorded; a family,
 MCP, an autonomous origin and a model tool never start an action. The model here is tests/inference/fake_openai on
@@ -16,7 +16,7 @@ from fake_openai import FakeOpenAI, make_gateway                                
 
 from neuroscifi.inference import config as iconfig                                  # noqa: E402
 from neuroscifi.instance import store                                               # noqa: E402
-from neuroscifi.instance.errors import ValidationError                              # noqa: E402
+from neuroscifi.instance.errors import Conflict, ValidationError                              # noqa: E402
 from neuroscifi.nervous import config as nconfig, grants, intake                    # noqa: E402
 from neuroscifi.webcortex import intent, kind_choice, orchestrator, state           # noqa: E402
 
@@ -73,7 +73,10 @@ def test_act_not_offered_without_grant(individual, fake):
     assert hashlib.sha256(json.dumps(kind_choice.SCHEMA, sort_keys=True).encode()).hexdigest() == SCHEMA_470
     assert intake.offer(db, "console", None, T0) is None
     fake.kind_replies.append(kind("quick_lookup", "short"))
-    task = orchestrator.submit(db, ACT, T0, origin="console")
+    with pytest.raises(Conflict, match="Allow a folder"):
+        orchestrator.submit(db, ACT, T0, origin="console")
+    assert not fake.kind_requests
+    task = orchestrator.submit(db, "When was Python released?", T0, origin="console")
     assert task["mode"] != "act" and task["choice"]["by"] == "model"
     request = fake.kind_requests[0]
     assert system_of(request) == kind_choice.SYSTEM

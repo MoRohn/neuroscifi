@@ -627,10 +627,10 @@ def _allow_first(db, person, text, surface, voice_session, request, now) -> dict
     if person != store.OWNER or surface not in ("console", "voice", "cli") or cues.danger(text) is not None:
         return None
     from ..webcortex import orchestrator
-    if not (orchestrator.names_own_files(text) and orchestrator.asks_to_act(text)) \
-            or orchestrator.granted_places(db, now, origin=surface) or orchestrator.any_place(db, now):
-        return None              # a place offered here, or one allowed while actions are paused: not this sentence
-    return _by_code(db, person, text.strip(), ALLOW_FIRST, "casual", ["allow_first"], surface, voice_session, request,
+    reason = orchestrator.file_refusal(db, text, now, origin=surface)
+    if not reason:
+        return None
+    return _by_code(db, person, text.strip(), reason, "casual", ["allow_first"], surface, voice_session, request,
                     now) | {"link": dict(ALLOW_FIRST_LINK)}
 
 
