@@ -677,3 +677,14 @@ def test_console_repair_and_pause_do_not_queue_actions(console, model):
     with owner_db(console) as db:
         assert tasks(db) == 0
         assert [t["detail"]["move"] for t in dstore.turns(db, dstore.OWNER)][-3:] == ["repair", "repair", "close"]
+
+
+def test_spoken_reply_about_length_follows_reset(db, model):
+    prompt = "Do you remember when I asked for shorter replies?"
+    dstore.set_preference(db, dstore.OWNER, "length", -1, time.time())
+    before = handle(db, prompt)
+    assert before.speech == [before.text] and "shorter replies" in before.text
+    dstore.forget_learned(db, dstore.OWNER, time.time())
+    after = handle(db, prompt)
+    assert after.speech == [after.text] and "no active instruction" in after.text
+    assert tasks(db) == 0 and not dstore.evidence(db, dstore.OWNER)
