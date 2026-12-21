@@ -22,7 +22,7 @@ import json
 import re
 
 from ..instance import store as instance_store
-from . import compose, grace, style
+from . import compose, cues, grace, style
 from . import store
 
 WEIGHT = {"set": 4.0, "said": 3.0, "feedback": 1.0, "manner": 0.2}
@@ -41,8 +41,9 @@ def observe(db, *, person, thread, turn_id, reading, text, after_reply, now, tol
     """Write what this message showed (`told_only`: learning is off, so only a standing instruction is kept). Only the
     person's own typed words count (cues.own_words): a page, a file or a tool's output pasted into the message, quoted or
     fenced, never becomes a learning. Caller owns the transaction. Returns the evidence ids."""
-    from . import cues
     own = cues.own_words(text, pasted=pasted)
+    if not own:
+        return []
     if own != (text or "").strip():
         text, reading = own, replace(cues.read(own, after_reply=after_reply), situation=reading.situation)
     if reading.cues & {"heavy", "risk"} and not any(d.source == "said" for d in reading.directives):
@@ -134,12 +135,11 @@ def replay(gateway, db, person, dimension, situation, direction, *, name, limit=
     written. {"measured": bool, "n", "moved", "problems_with", "problems_without"}; None when it was cut short (the person
     came back, the model failed): then nothing is known, and the candidate waits for the next pass."""
     rows = [t for t in store.turns(db, person, limit=60) if (situation in ("any", t["situation"])) and t["situation"] != "heavy"
-            and len(t["said"].split()) >= 4][-limit:]
+            and len(t["said"].split()) >= 4 and cues.attributable(t["said"])][-limit:]
     out = {"measured": False, "n": 0, "moved": 0.0, "problems_with": 0, "problems_without": 0}
     if dimension not in MEASURE or len(rows) < 2:
         return out
     from ..inference.gateway import InferenceError
-    from . import cues
     key, sign = MEASURE[dimension]
     moved = []
     for t in rows:

@@ -1,0 +1,317 @@
+{
+  "0": {
+    "create_ms": 53.932,
+    "bytes": 2203648,
+    "dialogue": {
+      "first": 4.322,
+      "n": 30,
+      "p50": 1.428,
+      "p95": 1.516,
+      "max": 1.657,
+      "cpu_per_ms": 1.506,
+      "first_text": {
+        "n": 30,
+        "p50": 1.4,
+        "p95": 1.493,
+        "max": 1.63
+      },
+      "failures": {},
+      "drafts": 31,
+      "early": 0,
+      "median_json_chars": 7664
+    },
+    "after_bytes": 2220032
+  },
+  "100": {
+    "create_ms": 63.535,
+    "bytes": 2240512,
+    "history": {
+      "baseline": {
+        "first": 0.562,
+        "n": 30,
+        "p50": 0.478,
+        "p95": 0.578,
+        "max": 0.592,
+        "cpu_per_ms": 0.492,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 11,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      },
+      "memo": {
+        "first": 0.519,
+        "n": 30,
+        "p50": 0.152,
+        "p95": 0.19,
+        "max": 0.2,
+        "cpu_per_ms": 0.167,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 11,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      }
+    }
+  },
+  "1000": {
+    "create_ms": 53.071,
+    "bytes": 2531328,
+    "history": {
+      "baseline": {
+        "first": 4.961,
+        "n": 30,
+        "p50": 4.77,
+        "p95": 5.098,
+        "max": 5.131,
+        "cpu_per_ms": 4.792,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 11,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      },
+      "memo": {
+        "first": 5.274,
+        "n": 30,
+        "p50": 1.46,
+        "p95": 1.493,
+        "max": 1.518,
+        "cpu_per_ms": 1.588,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 11,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      }
+    },
+    "dialogue": {
+      "first": 8.473,
+      "n": 30,
+      "p50": 8.305,
+      "p95": 11.131,
+      "max": 18.128,
+      "cpu_per_ms": 8.761,
+      "first_text": {
+        "n": 30,
+        "p50": 8.28,
+        "p95": 11.095,
+        "max": 18.095
+      },
+      "failures": {},
+      "drafts": 31,
+      "early": 0,
+      "median_json_chars": 9023
+    },
+    "after_bytes": 2555904
+  },
+  "4000": {
+    "create_ms": 52.738,
+    "bytes": 3506176,
+    "history": {
+      "baseline": {
+        "first": 19.398,
+        "n": 30,
+        "p50": 19.272,
+        "p95": 21.312,
+        "max": 21.436,
+        "cpu_per_ms": 19.478,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 11,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      },
+      "memo": {
+        "first": 22.539,
+        "n": 30,
+        "p50": 6.131,
+        "p95": 6.616,
+        "max": 6.739,
+        "cpu_per_ms": 6.656,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 11,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      }
+    },
+    "dialogue": {
+      "first": 23.471,
+      "n": 30,
+      "p50": 23.276,
+      "p95": 24.166,
+      "max": 24.494,
+      "cpu_per_ms": 23.209,
+      "first_text": {
+        "n": 30,
+        "p50": 23.242,
+        "p95": 24.139,
+        "max": 24.459
+      },
+      "failures": {},
+      "drafts": 31,
+      "early": 0,
+      "median_json_chars": 9030
+    },
+    "after_bytes": 3534848
+  },
+  "5000": {
+    "create_ms": 53.659,
+    "bytes": 3833856,
+    "history": {
+      "baseline": {
+        "first": 20.2,
+        "n": 30,
+        "p50": 19.841,
+        "p95": 20.359,
+        "max": 20.501,
+        "cpu_per_ms": 19.855,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 0,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      },
+      "memo": {
+        "first": 22.686,
+        "n": 30,
+        "p50": 6.242,
+        "p95": 6.75,
+        "max": 7.004,
+        "cpu_per_ms": 6.818,
+        "modes": {
+          "index": 31
+        },
+        "hits": {
+          "amber lighthouse": 0,
+          "cobalt orchard": 10
+        },
+        "false": 0
+      }
+    }
+  },
+  "parallel": {
+    "n": 80,
+    "p50": 54.128,
+    "p95": 71.154,
+    "max": 75.076,
+    "errors": {
+      "Unanswered": 53
+    },
+    "stored": 27
+  },
+  "solo": {
+    "first": 8.709,
+    "n": 60,
+    "p50": 8.648,
+    "p95": 9.192,
+    "max": 15.212,
+    "cpu_per_ms": 8.742,
+    "first_text": {
+      "n": 60,
+      "p50": 8.625,
+      "p95": 9.165,
+      "max": 15.184
+    },
+    "failures": {},
+    "drafts": 61,
+    "early": 0,
+    "median_json_chars": 9023
+  },
+  "mixed": {
+    "first": 8.578,
+    "n": 60,
+    "p50": 8.745,
+    "p95": 9.627,
+    "max": 10.806,
+    "cpu_per_ms": 9.608,
+    "first_text": {
+      "n": 31,
+      "p50": 8.775,
+      "p95": 9.94,
+      "max": 10.743
+    },
+    "failures": {
+      "Memory changed while answering. Please try again.": 29
+    },
+    "drafts": 32,
+    "early": 0,
+    "median_json_chars": 9023.0,
+    "passes": {
+      "n": 33,
+      "p50": 2.367,
+      "p95": 6.918,
+      "max": 8.457
+    }
+  },
+  "files": {
+    "first": [
+      13.412582920864224,
+      31.366958050057292,
+      0,
+      0,
+      "refused"
+    ],
+    "queue": {
+      "n": 20,
+      "p50": 2.796,
+      "p95": 2.889,
+      "max": 3.115
+    },
+    "complete": {
+      "n": 20,
+      "p50": 14.104,
+      "p95": 15.108,
+      "max": 15.473
+    },
+    "requests_steps": [
+      [
+        0,
+        0,
+        "refused"
+      ]
+    ]
+  },
+  "web": {
+    "first": [
+      2499.7038750443608,
+      5,
+      "verified"
+    ],
+    "work": {
+      "n": 10,
+      "p50": 2506.251,
+      "p95": 2554.406,
+      "max": 2554.406
+    },
+    "calls_outcome": [
+      [
+        5,
+        "verified"
+      ]
+    ]
+  },
+  "peak_rss": 142999552
+}

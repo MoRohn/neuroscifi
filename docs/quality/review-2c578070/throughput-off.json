@@ -1,0 +1,18 @@
+{
+  "branch_at": 7,
+  "branched": {
+    "cpu_seconds": 2.065,
+    "decisions": 128,
+    "decisions_per_cpu_second": 62.0
+  },
+  "days": 15,
+  "fresh": {
+    "cpu_seconds": 3.831,
+    "decisions": 240,
+    "decisions_per_cpu_second": 62.6
+  },
+  "mode": "off",
+  "rule": "rules-v1",
+  "settle_sources": "owner",
+  "worlds": 16
+}

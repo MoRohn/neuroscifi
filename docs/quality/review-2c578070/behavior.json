@@ -1,0 +1,175 @@
+{
+  "0": [
+    [
+      "Amberton"
+    ],
+    true
+  ],
+  "1": [
+    [
+      "Amberton"
+    ],
+    true
+  ],
+  "2": [
+    [
+      "Amberton"
+    ],
+    true
+  ],
+  "3": [
+    [
+      "Amberton"
+    ],
+    true
+  ],
+  "learn_False": {
+    "current": [
+      "Roseford"
+    ],
+    "evidence": [
+      "said"
+    ],
+    "immediate": [
+      [
+        "Amberton",
+        "Roseford"
+      ],
+      []
+    ],
+    "reopen": [
+      [
+        "Amberton",
+        "Roseford"
+      ],
+      []
+    ],
+    "other_learning": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "family": [
+      [],
+      []
+    ],
+    "nohistory": [
+      [],
+      []
+    ],
+    "extended": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "expired_short": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "expired_long": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "swept": [
+      [],
+      []
+    ]
+  },
+  "learn_True": {
+    "current": [
+      "Roseford"
+    ],
+    "evidence": [
+      "said"
+    ],
+    "immediate": [
+      [
+        "Amberton",
+        "Roseford"
+      ],
+      []
+    ],
+    "reopen": [
+      [
+        "Amberton",
+        "Roseford"
+      ],
+      []
+    ],
+    "other_learning": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "family": [
+      [],
+      []
+    ],
+    "nohistory": [
+      [],
+      []
+    ],
+    "extended": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "expired_short": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "expired_long": [
+      [
+        "Amberton",
+        "Roseford",
+        "indigo"
+      ],
+      []
+    ],
+    "swept": [
+      [],
+      []
+    ]
+  },
+  "red_in_blue_False": true,
+  "red_in_blue_True": false,
+  "fact_only": [
+    [],
+    true
+  ],
+  "full_forget": false,
+  "summary": {
+    "expired": 0,
+    "adopted": 1,
+    "retired": 0,
+    "refused": 0
+  },
+  "states": [
+    "trial"
+  ],
+  "uses_in_100": 54
+}

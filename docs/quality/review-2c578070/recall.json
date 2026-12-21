@@ -1,0 +1,867 @@
+{
+  "history": {
+    "after_forgetting_newest": {
+      "in_excerpt": false,
+      "retrieved": false
+    },
+    "scan_1024": {
+      "1": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "100": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "1024": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "20": {
+        "in_excerpt": false,
+        "retrieved": true
+      },
+      "30": {
+        "in_excerpt": false,
+        "retrieved": false
+      },
+      "399": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "400": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "401": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "512": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "8": {
+        "in_excerpt": true,
+        "retrieved": true
+      }
+    },
+    "window_400": {
+      "1": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "100": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "1024": {
+        "in_excerpt": false,
+        "retrieved": false
+      },
+      "20": {
+        "in_excerpt": false,
+        "retrieved": true
+      },
+      "30": {
+        "in_excerpt": false,
+        "retrieved": false
+      },
+      "399": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "400": {
+        "in_excerpt": true,
+        "retrieved": true
+      },
+      "401": {
+        "in_excerpt": false,
+        "retrieved": false
+      },
+      "512": {
+        "in_excerpt": false,
+        "retrieved": false
+      },
+      "8": {
+        "in_excerpt": true,
+        "retrieved": true
+      }
+    }
+  },
+  "knowledge": {
+    "by_split": {
+      "combined": {
+        "near": {
+          "dialogue": {
+            "any_gold": 44,
+            "any_other": 24,
+            "empty": 4,
+            "queries": 48
+          },
+          "probe_0.25": {
+            "any_gold": 48,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 48
+          },
+          "probe_0.50": {
+            "any_gold": 48,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 48
+          },
+          "probe_0.75": {
+            "any_gold": 48,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 48
+          },
+          "probe_0.90": {
+            "any_gold": 47,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 48
+          },
+          "rank1": {
+            "any_gold": 48,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 48
+          },
+          "rank2": {
+            "any_gold": 48,
+            "any_other": 42,
+            "empty": 0,
+            "queries": 48
+          }
+        },
+        "noname": {
+          "dialogue": {
+            "any_gold": 2,
+            "any_other": 0,
+            "empty": 10,
+            "queries": 12
+          },
+          "probe_0.25": {
+            "any_gold": 8,
+            "any_other": 0,
+            "empty": 4,
+            "queries": 12
+          },
+          "probe_0.50": {
+            "any_gold": 7,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 12
+          },
+          "probe_0.75": {
+            "any_gold": 5,
+            "any_other": 0,
+            "empty": 7,
+            "queries": 12
+          },
+          "probe_0.90": {
+            "any_gold": 4,
+            "any_other": 0,
+            "empty": 8,
+            "queries": 12
+          },
+          "rank1": {
+            "any_gold": 11,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 12
+          },
+          "rank2": {
+            "any_gold": 11,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 12
+          }
+        },
+        "none": {
+          "dialogue": {
+            "any_gold": 0,
+            "any_other": 3,
+            "empty": 7,
+            "queries": 10
+          },
+          "probe_0.25": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 9,
+            "queries": 10
+          },
+          "probe_0.50": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 9,
+            "queries": 10
+          },
+          "probe_0.75": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 9,
+            "queries": 10
+          },
+          "probe_0.90": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 9,
+            "queries": 10
+          },
+          "rank1": {
+            "any_gold": 0,
+            "any_other": 3,
+            "empty": 7,
+            "queries": 10
+          },
+          "rank2": {
+            "any_gold": 0,
+            "any_other": 3,
+            "empty": 7,
+            "queries": 10
+          }
+        },
+        "para": {
+          "dialogue": {
+            "any_gold": 29,
+            "any_other": 26,
+            "empty": 19,
+            "queries": 48
+          },
+          "probe_0.25": {
+            "any_gold": 47,
+            "any_other": 1,
+            "empty": 0,
+            "queries": 48
+          },
+          "probe_0.50": {
+            "any_gold": 47,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 48
+          },
+          "probe_0.75": {
+            "any_gold": 47,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 48
+          },
+          "probe_0.90": {
+            "any_gold": 45,
+            "any_other": 0,
+            "empty": 3,
+            "queries": 48
+          },
+          "rank1": {
+            "any_gold": 47,
+            "any_other": 1,
+            "empty": 0,
+            "queries": 48
+          },
+          "rank2": {
+            "any_gold": 48,
+            "any_other": 43,
+            "empty": 0,
+            "queries": 48
+          }
+        },
+        "topic": {
+          "dialogue": {
+            "any_gold": 7,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 12
+          },
+          "probe_0.25": {
+            "any_gold": 12,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 12
+          },
+          "probe_0.50": {
+            "any_gold": 12,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 12
+          },
+          "probe_0.75": {
+            "any_gold": 12,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 12
+          },
+          "probe_0.90": {
+            "any_gold": 12,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 12
+          },
+          "rank1": {
+            "any_gold": 12,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 12
+          },
+          "rank2": {
+            "any_gold": 12,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 12
+          }
+        }
+      },
+      "development": {
+        "near": {
+          "dialogue": {
+            "any_gold": 21,
+            "any_other": 9,
+            "empty": 3,
+            "queries": 24
+          },
+          "probe_0.25": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.50": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.75": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.90": {
+            "any_gold": 23,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 24
+          },
+          "rank1": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "rank2": {
+            "any_gold": 24,
+            "any_other": 20,
+            "empty": 0,
+            "queries": 24
+          }
+        },
+        "noname": {
+          "dialogue": {
+            "any_gold": 1,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 6
+          },
+          "probe_0.25": {
+            "any_gold": 4,
+            "any_other": 0,
+            "empty": 2,
+            "queries": 6
+          },
+          "probe_0.50": {
+            "any_gold": 3,
+            "any_other": 0,
+            "empty": 3,
+            "queries": 6
+          },
+          "probe_0.75": {
+            "any_gold": 3,
+            "any_other": 0,
+            "empty": 3,
+            "queries": 6
+          },
+          "probe_0.90": {
+            "any_gold": 2,
+            "any_other": 0,
+            "empty": 4,
+            "queries": 6
+          },
+          "rank1": {
+            "any_gold": 5,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 6
+          },
+          "rank2": {
+            "any_gold": 5,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 6
+          }
+        },
+        "none": {
+          "dialogue": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          },
+          "probe_0.25": {
+            "any_gold": 0,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 5
+          },
+          "probe_0.50": {
+            "any_gold": 0,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 5
+          },
+          "probe_0.75": {
+            "any_gold": 0,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 5
+          },
+          "probe_0.90": {
+            "any_gold": 0,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 5
+          },
+          "rank1": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          },
+          "rank2": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          }
+        },
+        "para": {
+          "dialogue": {
+            "any_gold": 13,
+            "any_other": 10,
+            "empty": 11,
+            "queries": 24
+          },
+          "probe_0.25": {
+            "any_gold": 23,
+            "any_other": 1,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.50": {
+            "any_gold": 23,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 24
+          },
+          "probe_0.75": {
+            "any_gold": 23,
+            "any_other": 0,
+            "empty": 1,
+            "queries": 24
+          },
+          "probe_0.90": {
+            "any_gold": 21,
+            "any_other": 0,
+            "empty": 3,
+            "queries": 24
+          },
+          "rank1": {
+            "any_gold": 23,
+            "any_other": 1,
+            "empty": 0,
+            "queries": 24
+          },
+          "rank2": {
+            "any_gold": 24,
+            "any_other": 21,
+            "empty": 0,
+            "queries": 24
+          }
+        },
+        "topic": {
+          "dialogue": {
+            "any_gold": 3,
+            "any_other": 0,
+            "empty": 3,
+            "queries": 6
+          },
+          "probe_0.25": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "probe_0.50": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "probe_0.75": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "probe_0.90": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "rank1": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "rank2": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          }
+        }
+      },
+      "held_out": {
+        "near": {
+          "dialogue": {
+            "any_gold": 23,
+            "any_other": 15,
+            "empty": 1,
+            "queries": 24
+          },
+          "probe_0.25": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.50": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.75": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.90": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "rank1": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "rank2": {
+            "any_gold": 24,
+            "any_other": 22,
+            "empty": 0,
+            "queries": 24
+          }
+        },
+        "noname": {
+          "dialogue": {
+            "any_gold": 1,
+            "any_other": 0,
+            "empty": 5,
+            "queries": 6
+          },
+          "probe_0.25": {
+            "any_gold": 4,
+            "any_other": 0,
+            "empty": 2,
+            "queries": 6
+          },
+          "probe_0.50": {
+            "any_gold": 4,
+            "any_other": 0,
+            "empty": 2,
+            "queries": 6
+          },
+          "probe_0.75": {
+            "any_gold": 2,
+            "any_other": 0,
+            "empty": 4,
+            "queries": 6
+          },
+          "probe_0.90": {
+            "any_gold": 2,
+            "any_other": 0,
+            "empty": 4,
+            "queries": 6
+          },
+          "rank1": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "rank2": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          }
+        },
+        "none": {
+          "dialogue": {
+            "any_gold": 0,
+            "any_other": 2,
+            "empty": 3,
+            "queries": 5
+          },
+          "probe_0.25": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          },
+          "probe_0.50": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          },
+          "probe_0.75": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          },
+          "probe_0.90": {
+            "any_gold": 0,
+            "any_other": 1,
+            "empty": 4,
+            "queries": 5
+          },
+          "rank1": {
+            "any_gold": 0,
+            "any_other": 2,
+            "empty": 3,
+            "queries": 5
+          },
+          "rank2": {
+            "any_gold": 0,
+            "any_other": 2,
+            "empty": 3,
+            "queries": 5
+          }
+        },
+        "para": {
+          "dialogue": {
+            "any_gold": 16,
+            "any_other": 16,
+            "empty": 8,
+            "queries": 24
+          },
+          "probe_0.25": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.50": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.75": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "probe_0.90": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "rank1": {
+            "any_gold": 24,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 24
+          },
+          "rank2": {
+            "any_gold": 24,
+            "any_other": 22,
+            "empty": 0,
+            "queries": 24
+          }
+        },
+        "topic": {
+          "dialogue": {
+            "any_gold": 4,
+            "any_other": 0,
+            "empty": 2,
+            "queries": 6
+          },
+          "probe_0.25": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "probe_0.50": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "probe_0.75": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "probe_0.90": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "rank1": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          },
+          "rank2": {
+            "any_gold": 6,
+            "any_other": 0,
+            "empty": 0,
+            "queries": 6
+          }
+        }
+      }
+    },
+    "rankings_replayed": 130,
+    "recorded_at": "2026-11-23T17:02:06Z",
+    "recording": "docs/quality/evidence/accel_after_memory_semantic.json"
+  },
+  "lexical": {
+    "near": {
+      "dialogue": {
+        "any_gold": 44,
+        "any_other": 29,
+        "empty": 4,
+        "queries": 48
+      },
+      "rank1": {
+        "any_gold": 44,
+        "any_other": 4,
+        "empty": 0,
+        "queries": 48
+      },
+      "rank2": {
+        "any_gold": 46,
+        "any_other": 48,
+        "empty": 0,
+        "queries": 48
+      }
+    },
+    "noname": {
+      "dialogue": {
+        "any_gold": 3,
+        "any_other": 0,
+        "empty": 9,
+        "queries": 12
+      },
+      "rank1": {
+        "any_gold": 6,
+        "any_other": 2,
+        "empty": 4,
+        "queries": 12
+      },
+      "rank2": {
+        "any_gold": 6,
+        "any_other": 4,
+        "empty": 4,
+        "queries": 12
+      }
+    },
+    "none": {
+      "dialogue": {
+        "any_gold": 0,
+        "any_other": 8,
+        "empty": 2,
+        "queries": 10
+      },
+      "rank1": {
+        "any_gold": 0,
+        "any_other": 10,
+        "empty": 0,
+        "queries": 10
+      },
+      "rank2": {
+        "any_gold": 0,
+        "any_other": 10,
+        "empty": 0,
+        "queries": 10
+      }
+    },
+    "para": {
+      "dialogue": {
+        "any_gold": 15,
+        "any_other": 28,
+        "empty": 19,
+        "queries": 48
+      },
+      "rank1": {
+        "any_gold": 13,
+        "any_other": 35,
+        "empty": 0,
+        "queries": 48
+      },
+      "rank2": {
+        "any_gold": 24,
+        "any_other": 48,
+        "empty": 0,
+        "queries": 48
+      }
+    },
+    "topic": {
+      "dialogue": {
+        "any_gold": 7,
+        "any_other": 0,
+        "empty": 5,
+        "queries": 12
+      },
+      "rank1": {
+        "any_gold": 12,
+        "any_other": 0,
+        "empty": 0,
+        "queries": 12
+      },
+      "rank2": {
+        "any_gold": 12,
+        "any_other": 0,
+        "empty": 0,
+        "queries": 12
+      }
+    }
+  }
+}

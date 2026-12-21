@@ -233,7 +233,16 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     previous = recent[-1] if recent else None
     limit = SPOKEN_REPLY if spoken else REPLY_SECONDS
     watch = _watch(gateway, text, previous, limit)      # the model's danger reading, beside all that follows
+    # Safety and the immediate request see the original. Do not treat a quoted
+    # exchange (including our reply to it) as testimony or feedback on an older turn.
+    recent = [t for t in recent if cues.attributable(t["said"])]
+    if previous and previous not in recent:
+        previous = None
+    own = cues.own_words(text)
     reading, hit = cues.read(text, after_reply=previous is not None), cues.danger(text)
+    if own != text:
+        personal = cues.read(own, after_reply=previous is not None)
+        reading = replace(reading, cues=reading.cues - ({"correction", "pushback"} - personal.cues))
     if hit is not None:         # unsure words (a joke, a story, "my mum's going to kill me"): the model settles them first
         seen = _seen(watch)
         if seen is None or seen:                    # it could not tell, or it reads danger: the safe side
@@ -248,6 +257,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     earlier = store.turns(db, person, limit=400) if on["history"] else []
     if extended:
         earlier = [t for t in earlier if memory.visible(t, tag, since, now, omit)]
+    privacy_history = earlier
+    earlier = [t for t in earlier if cues.attributable(t["said"])]
     found = route.decide(gateway, text, reading, previous=previous, earlier=earlier, use_intuition=on["intuition"])
     saved_only = (extended and not spoken and person == store.OWNER and memory.saved_only(text)
                   and not reading.cues.intersection({"look_up", "risk", "heavy", "correction", "pushback", "make"})
@@ -349,9 +360,9 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         remembered = "\n\n".join(p for p in (opening_text, data) if p)
         given = "\n\n".join(p for p in (*of_them, remembered) if p)
         messages = compose.messages(system_text=system, thread=recent, said=text, remembered=given, examples=not alone)
-    known = facts.Grounds(facts=tuple(told), words="\n".join([text, *(t["said"] for t in recent)]),
+    known = facts.Grounds(facts=tuple(told), words="\n".join([own, *(t["said"] for t in recent)]),
                           earlier="\n".join(t["said"] for t in recalled),
-                          answer=facts.answer(told, asking, now), about=asking[0] if asking else "", message=text)
+                          answer=facts.answer(told, asking, now), about=asking[0] if asking else "", message=own)
     steady = situation in ("technical", "task") or bool(reading.cues & {"pushback", "risk", "correction"})
     structure_ok = not spoken and (situation in ("technical", "task") or found.length == "full" or "make" in reading.cues) \
         and not (levels.get("formatting") and levels["formatting"].level < 0) or \
@@ -458,7 +469,7 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     if offer:          # SEC-02: words only earlier talk holds, and a self-disclosure's names, never leave unseen
         # what they told and the last days' lines too: a fact or a file may be older than `earlier` or not be in it
         told_lines = [f"{r['value']} {r['said']}" for r in told] + [l for l in "\n".join(of_them[1:]).splitlines() if l.startswith("- ")]
-        offer, left_out = screened(offer, text, earlier, "\n".join([remembered or "", *told_lines]))
+        offer, left_out = screened(offer, text, privacy_history, "\n".join([remembered or "", *told_lines]))
     detail = {"cues": sorted(reading.cues), "read": asdict(found), "words": len(said.split()), "problems": problems,
               "drafts": drafts, "shown_early": bool(shown["text"]), "judged": verdict and verdict.right, "style": {k: [v.level, v.source] for k, v in levels.items() if v.level},
               "recalled": len(recalled), "seconds": round(time.monotonic() - started, 2),

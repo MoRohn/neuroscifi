@@ -1,0 +1,42 @@
+{
+  "defer": {
+    "given": 198,
+    "rights": 198,
+    "defers": 426,
+    "days": 453,
+    "original": {
+      "word": "eligible",
+      "words": "passed its own practice test",
+      "observation": null,
+      "gain": 0.4734977984977985,
+      "gain_low": 0.22485990672797387,
+      "n": 36,
+      "retention": [],
+      "interruptions": 0.05077262693156733,
+      "bound": 0.42857142857142855,
+      "local": null
+    },
+    "diagnostic": "veto",
+    "equal": false
+  },
+  "identical": {
+    "given": 0,
+    "rights": 198,
+    "defers": 0,
+    "days": 453,
+    "original": {
+      "word": "rejected",
+      "words": "did not pass its own practice test",
+      "observation": "new_outcomes",
+      "gain": 0.0,
+      "gain_low": 0.0,
+      "n": 36,
+      "retention": [],
+      "interruptions": 0.2737306843267108,
+      "bound": 0.42857142857142855,
+      "local": null
+    },
+    "diagnostic": "rejected",
+    "equal": true
+  }
+}

@@ -18,9 +18,14 @@ from voice.conftest import FakeEngines
 def spark(tmp_path):
     FakeEngines.instance = None
     s = Spark(tmp_path)
-    s.server.voice_hub = VoiceHub(s.instance, engines_factory=FakeEngines)
+    hub = s.server.voice_hub = VoiceHub(s.instance, engines_factory=FakeEngines)
     yield s
-    s.close()
+    try:
+        # Closing the server stops the hub threads but leaves active sessions in voice.state.
+        for session in list(hub.sessions.values()):
+            hub.stop(session.id, session.principal)
+    finally:
+        s.close()
 
 
 @pytest.fixture

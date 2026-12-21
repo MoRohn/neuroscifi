@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 
-from . import store
+from . import cues, store
 
 DAYS = 3                    # how far back
 MAX_SAID, MAX_TASKS = 8, 4  # at most so many lines of each: a short list, the reply's wait grows with every line
@@ -85,7 +85,7 @@ def context(db, person, now, *, thread, surface, skip=(), include=None) -> tuple
     if row is not None:
         lines.append(f"They last talked with you before this conversation {_since(now - row[0])}.")
     earlier = [t for t in store.turns(db, person, since=now - DAYS * 86400, limit=60) if t["thread"] != thread
-               and (include is None or include(t))
+               and (include(t) if include else cues.attributable(t["said"]))
                and t["situation"] != "heavy" and "risk" not in t["detail"].get("cues", ())][-MAX_SAID:]
     said = [f"- {_day(t['at'], now)} they said: {json.dumps(' '.join(t['said'].split())[:SAID_CHARS], ensure_ascii=False)}"
             for t in earlier]

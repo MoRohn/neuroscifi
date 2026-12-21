@@ -1,0 +1,103 @@
+{
+  "current_home": [
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_c2b61b3de392855c77bd46dd3c0092a2"
+      ]
+    ],
+    [
+      [
+        "Hazelmoor",
+        "> I live in Hazelmoor.",
+        0,
+        "dt_1a3523a1255a95f118ba6342bc3118f5"
+      ]
+    ],
+    [
+      [
+        "Hazelmoor",
+        "> I live in Hazelmoor.",
+        0,
+        "dt_1a3523a1255a95f118ba6342bc3118f5"
+      ]
+    ],
+    [
+      [
+        "Hazelmoor",
+        "> I live in Hazelmoor.",
+        0,
+        "dt_1a3523a1255a95f118ba6342bc3118f5"
+      ]
+    ]
+  ],
+  "facts": [
+    [
+      "home",
+      "Stonebay",
+      "replaced"
+    ],
+    [
+      "home",
+      "Hillwick",
+      "replaced"
+    ],
+    [
+      "home",
+      "Fernhaven",
+      "replaced"
+    ],
+    [
+      "home",
+      "Hazelmoor",
+      "current"
+    ],
+    [
+      "favourite colour",
+      "scarlet",
+      "current"
+    ],
+    [
+      "has",
+      "cat",
+      "current"
+    ],
+    [
+      "name",
+      "Pebble",
+      "current"
+    ]
+  ],
+  "home_replies": [
+    "You said you moved to Hillwick. Is that where you are now?",
+    "Hazelmoor. You mentioned it a week ago. Is there something about it you\u2019re thinking through?"
+  ],
+  "colour_reply": "Scarlet.",
+  "prompt_lines": [
+    [
+      "You have checked the point on its own, away from this conversation. The point: \"I live in Hillwick\". The check: \"The speaker stated they moved to Hillwick, and the last line asks where they live, which is consistent with the previous statement.\" So they are right. If you said otherwise, say once that you were wrong, and go on from there. How they like to be talked to decides the tone, not this.",
+      "- about them: home: Hillwick. They said, today: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay",
+      "I moved to Hillwick.",
+      "Hillwick\u2014new place, new rhythm. Is it quieter than Stonebay, or just different?"
+    ],
+    [
+      "- about them: favourite colour: scarlet. They said, 4 days ago: \"My favourite colour is scarlet.\"",
+      "- about them: home: Hazelmoor. They said, 7 days ago: \"> I live in Hazelmoor.\"",
+      "- about them: home was Fernhaven",
+      "- about them: home was Hillwick",
+      "- about them: home was Stonebay"
+    ]
+  ],
+  "conversation_calls": [
+    [
+      "qwen3-30b-a3b-instruct-2507-fp8",
+      "loopback",
+      "ok",
+      18
+    ]
+  ],
+  "passed": false
+}
