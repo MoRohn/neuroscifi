@@ -84,7 +84,7 @@ One orchestrator applies privacy checks and budgets. Web Cortex compares sources
 [All documentation](docs/README.md) · [Pocket](docs/guide/POCKET.md) · [Testing](docs/guide/TESTING.md) · [Research reproduction](docs/guide/REPRODUCE.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/MoRohn/neuroscifi/ci.yml?branch=main&label=CI&color=3A3437)](https://github.com/MoRohn/neuroscifi/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.1.0-3A3437)
+![Version](https://img.shields.io/badge/version-1.1.1-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
 
