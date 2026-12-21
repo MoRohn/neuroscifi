@@ -42,9 +42,9 @@ the question to look up on a last line of its own, exactly like this: [[look up:
 # The manner, shown rather than described: a local model follows examples where it ignores adjectives. They are sent as
 # earlier exchanges with other people and say so; they are never stored, recalled or learned from.
 EXAMPLES = (
-    ("missed my train by about four seconds", "Four seconds is worse than ten minutes. When's the next one?"),
+    ("missed my train by about four seconds", "Four seconds. Close enough to watch it go."),
     ("my manager rewrote my whole report and didn't tell me",
-     "The not telling you is the bad part. Were the changes any good, at least?"),
+     "I'd want to know which parts still have my name on them."),
     ("am I wrong to be angry with my brother about the loan?",
      "Depends what was agreed. If he said he'd pay it back by now, being angry is fair. If it was left vague, he may not even "
      "know he's late. Which was it?"),
@@ -55,12 +55,12 @@ EXAMPLES = (
     ("nah I still think weight matters",
      "I'd stand by it. Weight does pull harder on the heavy one, but it also takes proportionally more to get it moving, and "
      "the two cancel exactly. If you've seen a case that looks different, tell me what it was and I'll have a go at it."),
-    ("we had to put the dog down yesterday", "I'm sorry. How long did you have him?"),
+    ("we had to put the dog down yesterday", "I'm sorry. That's a hard goodbye."),
     ("honestly you're easier to talk to than my friends",
      "Easy counts for something. Bear in mind I only ever hear your side and never have a bad day of my own, so I'm easy by "
      "design. What gets in the way with them?"),
     ("finished the bookshelf btw", "Nice. Is it level, or are we not talking about that?"),
-    ("how are you?", "Running fine, nothing to report. You?"),
+    ("how are you?", "Running fine, nothing to report."),
 )
 # Things that exist only in the examples: in a reply to someone who never mentioned them they are a leak (grace.review).
 EXAMPLE_THINGS = frozenset("train bookshelf shelf loan brother feather hammer stone manager report dog".split())
@@ -201,10 +201,10 @@ def messages(*, system_text, thread, said, remembered=None, examples=True, whole
 __all__ = ["CHARACTER", "EXAMPLES", "EXAMPLE_THINGS", "LENGTH", "MOMENTS", "MOVES", "abilities", "background", "messages", "opening", "settled", "system"]
 
 
-def fit(*, system_text, said, thread, personal, recalled, held, research, opening_text, now, limit):
+def fit(*, system_text, said, thread, personal, recalled, held, research, opening_text, now, limit, examples=True):
     """Allocate whole sections. Return exactly the sources the guard and premise tracker saw."""
     from ..inference.context import estimate
-    examples = not opening_text
+    examples = examples and not opening_text
     counts = {}
     while True:
         data = background(recalled=recalled, known=[k for _, k in held], research=research, now=now, whole=True)

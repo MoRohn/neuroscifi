@@ -101,6 +101,21 @@ def drop_pending(db, turn_id) -> None:
 def add_evidence(db, *, person, dimension, direction, scope, situation, source, weight, now, turn_id=None, thread=None,
                  said=None) -> str:
     """Caller owns the transaction."""
+    if scope in ("always", "situation") and source in ("said", "set"):
+        # Keep the old provenance for restore, but removing the replacement must not revive it.
+        if dimension == "note":
+            from . import cues
+            rule = cues.boundary(said or "")
+            if rule:
+                for old in evidence(db, person):
+                    if old["dimension"] == "note" and old["scope"] == scope:
+                        prior = cues.boundary(old["said"])
+                        if prior and prior[0] == rule[0] and (prior[1] in ("stop", "resume")) == (rule[1] in ("stop", "resume")):
+                            db.execute("UPDATE dialogue_evidence SET state='withdrawn' WHERE id=?", (old["id"],))
+        else:
+            db.execute("UPDATE dialogue_evidence SET state='withdrawn' WHERE person=? AND dimension=? AND scope=? "
+                       "AND situation=? AND direction<>? AND source IN ('said','set') AND state='active'",
+                       (person, dimension, scope, situation, direction))
     eid = new_id("de_")
     db.execute("INSERT INTO dialogue_evidence(id,person,turn_id,thread,dimension,direction,scope,situation,source,weight,"
                "said,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (eid, person, turn_id, thread, dimension, direction, scope,
@@ -137,6 +152,13 @@ def expire(db, now, keep_days) -> int:
     return n
 
 
+def _exclude_sources(db, ids):
+    """Pre-upgrade exchanges lack the marker that prevents raw style instructions entering recall."""
+    db.executemany("UPDATE dialogue_turns SET detail=json_set(detail, '$.preference', json('true')) "
+                   "WHERE id=(SELECT turn_id FROM dialogue_evidence WHERE id=? AND source IN ('said','feedback')) "
+                   "AND json_extract(detail, '$.preference') IS NULL", [(i,) for i in ids])
+
+
 def _drop(db, turn_ids, evidence_ids, now) -> dict:
     """Delete turns with their evidence and their voice transcript lines, and `evidence_ids`. Caller owns the write."""
     turn_ids, evidence_ids = list(turn_ids), set(evidence_ids)
@@ -147,6 +169,7 @@ def _drop(db, turn_ids, evidence_ids, now) -> dict:
                 "speaker='neuroscifi' AND json_valid(detail) AND json_extract(detail,'$.turn')=?", (tid,)).fetchall():
             db.execute("DELETE FROM voice_segments WHERE id=? OR (session_id=? AND speaker='user' AND utterance=?)",
                        (seg, session, asked))
+    _exclude_sources(db, evidence_ids)
     n = sum(db.execute("DELETE FROM dialogue_turns WHERE id=?", (t,)).rowcount for t in turn_ids)
     e = sum(db.execute("DELETE FROM dialogue_evidence WHERE id=?", (i,)).rowcount for i in evidence_ids)
     db.executemany("INSERT OR IGNORE INTO dialogue_forgotten(id,at) VALUES(?,?)",
@@ -204,6 +227,7 @@ def forget_learned(db, person, now, *, dimension=None) -> dict:
 def withdraw(db, person, evidence_id, now) -> None:
     """Switch one learned item off (it stays listed)."""
     with store.write(db):
+        _exclude_sources(db, [evidence_id])
         if not db.execute("UPDATE dialogue_evidence SET state='withdrawn' WHERE id=? AND person=?",
                           (evidence_id, person)).rowcount:
             raise NotFound("no such learned item")
@@ -270,6 +294,7 @@ def carry(live: dict | None, copy, now=None) -> dict:
     gone = {i for i, _ in live["forgotten"]}
     ids = [i for (i,) in copy.execute("SELECT id FROM dialogue_turns") if i in gone]
     learned = [i for (i,) in copy.execute("SELECT id FROM dialogue_evidence") if i in gone]
+    _exclude_sources(copy, live["withdrawn"])
     copy.executemany("UPDATE dialogue_evidence SET state='withdrawn' WHERE id=?", [(i,) for i in live["withdrawn"]])
     copy.executemany("UPDATE dialogue_habits SET state='retired', reason=?, changed_at=? WHERE id=?",
                      [(reason, at, i) for i, reason, at in live["retired"]])

@@ -50,6 +50,8 @@ def observe(db, *, person, thread, turn_id, reading, text, after_reply, now, tol
         return []
     out = []
     for d in reading.directives:
+        if re.search(r"\b(?:this once|just this time|on this one)\b", d.said or "", re.I):
+            continue
         if told_only and d.source != "said":
             continue
         out.append(store.add_evidence(
@@ -201,7 +203,19 @@ def _arms(db, habit, since) -> dict:
     for t in store.turns(db, habit["person"], limit=100_000, since=since):
         if habit["situation"] not in ("any", t["situation"]):
             continue
-        arm = out[learning_gate_arm(habit["id"], t["thread"])]
+        treated = learning_gate_arm(habit["id"], t["thread"])
+        # Assignment is not exposure. The style may have been masked by a direct instruction,
+        # another habit or the per-reply cap. Old turns without provenance cannot qualify a trial.
+        detail = t["detail"]
+        if "style" not in detail or not detail.get("drafts", 1):
+            continue
+        dimension = habit["dimension"]
+        if treated:
+            if detail.get("habit_ids", {}).get(dimension) != habit["id"]:
+                continue
+        elif dimension in detail["style"]:
+            continue
+        arm = out[treated]
         cues_seen = set(t["detail"].get("cues", ()))
         arm["threads"].add(t["thread"])
         arm["exchanges"] += 1
@@ -281,7 +295,8 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
             refused = {(h["dimension"], h["situation"], h["direction"])
                        for h in retired if h["reason"] in ("withdrawn", "not_learnable")}
             kept = []
-            for dimension, situation, direction, basis in candidates(store.evidence(db, person), now):
+            evidence = store.evidence(db, person)
+            for dimension, situation, direction, basis in candidates(evidence, now):
                 current = held.get((dimension, situation))
                 if (current and current["direction"] == direction) or \
                         (dimension, situation, direction) in refused or \
@@ -299,6 +314,13 @@ def consolidate(db, now, *, gateway=None, name="Neuro", stop=None) -> dict:
                     test["moved"] > 0 and test["problems_with"] <= test["problems_without"])
                 kept.append((dimension, situation, direction, basis | ({"replay": test} if test else {}), ok))
             with instance_store.write(db):
+                # Replay can take seconds. A new decision or withdrawal invalidates its inputs.
+                if kept and (not config.get(db, person)["learn"] or store.evidence(db, person) != evidence
+                             or store.habits(db, person, states=("retired",)) != retired
+                             or {(h["dimension"], h["situation"]): h for h in
+                                 store.habits(db, person, states=("adopted", "trial"))} != held):
+                    cut = True
+                    continue
                 for dimension, situation, direction, basis, ok in kept:
                     said = _learn_one(db, person, dimension, situation, direction, basis, ok, held, now)
                     out[said] = out.get(said, 0) + 1
