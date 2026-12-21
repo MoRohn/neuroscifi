@@ -291,10 +291,12 @@ def test_a_question_about_a_file_is_answered_by_what_was_read(world):
     shown, so the answer quotes what the read itself returned, and says nothing was changed."""
     db, path, ws = world
     (ws / "budget.txt").write_text("1200")
+    # A plain run of digits could appear in the random hexadecimal episode ID.
+    invented = "9999.75"
     task, _ = go(db, path, "What number is in budget.txt?", [],
-                 [[call("read_file", path="budget.txt")], [call("done", outcome="completed", say="It is 9999.")]])
+                 [[call("read_file", path="budget.txt")], [call("done", outcome="completed", say=f"It is {invented}.")]])
     result = task["result"]
-    assert "changed nothing" in result["answer"][0]["text"] and "9999" not in json.dumps(result)
+    assert "changed nothing" in result["answer"][0]["text"] and invented not in json.dumps(result)
     assert "What was read from budget.txt: “1200”." in result["limitations"]
     assert (ws / "budget.txt").read_text() == "1200" and "operations" not in result["action"]
 
