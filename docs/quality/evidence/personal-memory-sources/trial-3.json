@@ -1,0 +1,91 @@
+{
+  "current_home": [
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_62db301d3dce0225c7bc805e88f2c4bd"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_62db301d3dce0225c7bc805e88f2c4bd"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_62db301d3dce0225c7bc805e88f2c4bd"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_62db301d3dce0225c7bc805e88f2c4bd"
+      ]
+    ]
+  ],
+  "facts": [
+    [
+      "home",
+      "Stonebay",
+      "replaced"
+    ],
+    [
+      "home",
+      "Hillwick",
+      "current"
+    ],
+    [
+      "favourite colour",
+      "scarlet",
+      "current"
+    ],
+    [
+      "has",
+      "cat",
+      "current"
+    ],
+    [
+      "name",
+      "Pebble",
+      "current"
+    ]
+  ],
+  "home_replies": [
+    "You said you moved to Hillwick. That\u2019s where you live now.",
+    "Hillwick, if you haven\u2019t moved since you said so. Pebble the cat still lives there, I assume. Is it still your favourite place?"
+  ],
+  "colour_reply": "Scarlet. Still true?",
+  "prompt_lines": [
+    [
+      "You have checked the point on its own, away from this conversation. The point: \"Hillwick is new to me and it is the one with the old mill by the river.\". The check: \"The speaker states they are new to Hillwick and asks if it is the place with the old mill by the river, indicating uncertainty about the location.\" So it holds in one sense and not in another. Say which. How they like to be talked to decides the tone, not this.",
+      "- about them: home: Hillwick. They said, today: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay",
+      "I moved to Hillwick.",
+      "Hillwick\u2014new to me. Is it the one with the old mill by the river?"
+    ],
+    [
+      "- about them: favourite colour: scarlet. They said, 4 days ago: \"My favourite colour is scarlet.\"",
+      "- about them: home: Hillwick. They said, 11 days ago: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay"
+    ]
+  ],
+  "conversation_calls": [
+    [
+      "qwen3-30b-a3b-instruct-2507-fp8",
+      "loopback",
+      "ok",
+      18
+    ]
+  ],
+  "passed": true
+}
