@@ -527,12 +527,12 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     nervous settings' (intake.budget), no research allowance is clamped, and its objective's ceiling and the reason
     for it (intake.ceiling, computed here once) are kept in its checkpoint and its 'submitted' event.
     With web access off (owner decision D-N7): only a submission that becomes an action goes on (_acts_without_web:
-    places offered, and an explicit `act` or the rules' action cue); every other one is refused with web access's
-    own Conflict, before anything else, as before, and the model is never asked for a kind."""
+    places offered, and an explicit `act` or the rules' action cue). An ineligible local file request gets
+    folder guidance first. Other requests get the web conflict. Neither calls a model to choose a kind."""
     started = time.monotonic()
     if nervous_offer and mode is None and family is None and origin in ("console", "cli", "voice", "owner") \
             and isinstance(objective, str) and len(" ".join(objective.split())) <= MAX_OBJECTIVE and not _in_danger(objective):
-        if refusal := file_refusal(db, objective, now, origin=origin):
+        if refusal := file_refusal(db, objective, now, surface=origin):
             raise Conflict(refusal)
     try:
         cfg, web_off = state.require_enabled(db), None
@@ -652,9 +652,10 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             "sleep_reserve": cfg.sleep_reserve} | ({"project": project} if project is not None else {})  # V1 K3     # R1-C: read with the rest, so submit asks nothing more at 0
 
 
-def file_refusal(db, objective, now, *, origin):
+def file_refusal(db, objective, now, *, surface):
+    """Read owner eligibility only. No task is submitted or forwarded."""
     from ..nervous import intake
-    return intake.file_refusal(db, objective, origin, now)
+    return intake.file_refusal(db, objective, surface, now)
 
 
 def asks_for_action(db, objective, now, *, origin) -> bool:

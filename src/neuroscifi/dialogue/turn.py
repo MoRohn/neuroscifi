@@ -624,12 +624,12 @@ def _first(db, text, now, *, person, surface, voice_session, request, gateway) -
 
 def _allow_first(db, person, text, surface, voice_session, request, now) -> dict | None:
     """Day 1 package 5 (UAT-08): the owner asks to do something with their own files (a request, with words that name
-    them) and no place is allowed at all: where to allow a folder, by code, with the page's link. Without a model the
+    them) and no eligible action is available: explain the folder or settings issue with the page's link. Without a model the
     no-model sentence comes first (an action needs the model too); a request about anything else is the model's."""
     if person != store.OWNER or surface not in ("console", "voice", "cli") or cues.danger(text) is not None:
         return None
     from ..webcortex import orchestrator
-    reason = orchestrator.file_refusal(db, text, now, origin=surface)
+    reason = orchestrator.file_refusal(db, text, now, surface=surface)
     if not reason:
         return None
     return _by_code(db, person, text.strip(), reason, "casual", ["allow_first"], surface, voice_session, request,
