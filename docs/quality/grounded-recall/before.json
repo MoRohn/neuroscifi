@@ -1,0 +1,91 @@
+{
+  "current_home": [
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_791f0ab64c1fc341eee08772d46644d0"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_791f0ab64c1fc341eee08772d46644d0"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_791f0ab64c1fc341eee08772d46644d0"
+      ]
+    ],
+    [
+      [
+        "Hillwick",
+        "I moved to Hillwick.",
+        0,
+        "dt_791f0ab64c1fc341eee08772d46644d0"
+      ]
+    ]
+  ],
+  "facts": [
+    [
+      "home",
+      "Stonebay",
+      "replaced"
+    ],
+    [
+      "home",
+      "Hillwick",
+      "current"
+    ],
+    [
+      "favourite colour",
+      "scarlet",
+      "current"
+    ],
+    [
+      "has",
+      "cat",
+      "current"
+    ],
+    [
+      "name",
+      "Pebble",
+      "current"
+    ]
+  ],
+  "home_replies": [
+    "You said you moved to Hillwick. That\u2019s where you live now.",
+    "Hillwick. You moved there eleven days ago."
+  ],
+  "colour_reply": "Scarlet.",
+  "prompt_lines": [
+    [
+      "You have checked the point on its own, away from this conversation. The point: \"I live in Hillwick.\". The check: \"The speaker stated they moved to Hillwick and emphasized it is no longer Stonebay, indicating their current residence is Hillwick.\" So they are right. If you said otherwise, say once that you were wrong, and go on from there. How they like to be talked to decides the tone, not this.",
+      "- about them: home: Hillwick. They said, today: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay",
+      "I moved to Hillwick.",
+      "Hillwick, not Stonebay anymore. That\u2019s a shift."
+    ],
+    [
+      "- about them: favourite colour: scarlet. They said, 4 days ago: \"My favourite colour is scarlet.\"",
+      "- about them: home: Hillwick. They said, 11 days ago: \"I moved to Hillwick.\"",
+      "- about them: home was Stonebay"
+    ]
+  ],
+  "conversation_calls": [
+    [
+      "qwen3-30b-a3b-instruct-2507-fp8",
+      "loopback",
+      "ok",
+      14
+    ]
+  ],
+  "passed": true
+}
