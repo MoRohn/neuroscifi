@@ -6,11 +6,9 @@ import { MotionEngine } from './app/motion.mjs';
 import { Renderer, Player, createSvg } from './app/renderer.mjs';
 import { Living } from './app/living.mjs';
 import { DRAWN } from './drawings.mjs';
-import { initTheme, setThemePref, themePref, THEME_PREFS } from './app/theme.mjs';
 import { startHero } from './hero-gl.mjs';
 
 document.documentElement.classList.add('js');
-initTheme();
 
 const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const INTENT = { condition: [], others: [], secondary: [], priority: 'foreground', interaction: [] };
@@ -329,13 +327,6 @@ function themedShots() {
 }
 themedShots();
 new MutationObserver(themedShots).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-// ---- theme choice (the product's own preference: follow system, light or dark) ----
-const pref = document.getElementById('theme-pref');
-if (pref) {
-  pref.value = themePref();
-  pref.addEventListener('change', () => { if (THEME_PREFS.includes(pref.value)) setThemePref(pref.value); });
-}
 
 // read by the site's browser tests
 window.__site = { figures, moments: MOMENTS.map((m) => m[0]), heroGl, signal: null, walk: () => walk };

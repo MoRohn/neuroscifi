@@ -1,6 +1,16 @@
-/* NeuroSciFi product site. Layout and composition only: colours, type, controls and the entity come from the
-   product's own design system (app/ui.css, app/theme.css), copied unchanged by scripts/site/build_site.py.
-   Grayscale surfaces; the only hue on the page is the entity's own flairs. */
+/* GitHub's light and dark surfaces, scoped to Pages. Keep the product typography, emblem and Presence colours. */
+:root {
+  --bg: #ffffff; --surface: #ffffff; --surface-muted: #f6f8fa; --surface-sunken: #eff2f5;
+  --ink: #1f2328; --ink-muted: #59636e; --line: #d1d9e0; --line-strong: #818b98;
+  --primary: #1f2328; --primary-hover: #393f46; --on-primary: #ffffff;
+  --link: #0969da; --focus: #0969da;
+}
+:root[data-theme="dark"] {
+  --bg: #0d1117; --surface: #151b23; --surface-muted: #212830; --surface-sunken: #010409;
+  --ink: #f0f6fc; --ink-muted: #a6b1bd; --line: #3d444d; --line-strong: #7d8590;
+  --primary: #f0f6fc; --primary-hover: #d1d9e0; --on-primary: #0d1117;
+  --link: #58a6ff; --focus: #58a6ff;
+}
 
 :root {
   --wrap: 1120px;
@@ -50,6 +60,7 @@ section { position: relative; }
   color: var(--ink); }
 .top-mark { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; }
 .top-mark img { width: 32px; height: 32px; }
+.top-nav, .g-q, .top > .theme-picker:only-child { margin-left: auto; }
 .top-nav { display: flex; align-items: center; gap: 4px; }
 .top-nav a { display: none; min-height: 44px; align-items: center; padding: 0 12px; color: var(--ink-muted);
   text-decoration: none; font-size: .9rem; border-radius: var(--r-pill); }
@@ -57,14 +68,39 @@ section { position: relative; }
 .top-nav .top-gh, .top-nav .top-begin { display: inline-flex; }
 .top-nav .top-begin { color: var(--ink); border: 1px solid var(--line-strong); padding: 0 16px; margin-left: 4px; }
 @media (min-width: 900px) { .top-nav a { display: inline-flex; } }
+/* A native radio group keeps arrow navigation and a single tab stop. */
+.theme-picker { display: flex; flex: none; background: var(--surface-muted); border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line); }
+.theme-picker:empty { visibility: hidden; width: 132px; }
+.theme-picker label { position: relative; display: grid; place-items: center; margin: 0; width: 44px; height: 44px; }
+.theme-picker input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.theme-picker svg { width: 38px; height: 38px; padding: 9px; border-radius: 9px; pointer-events: none;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--ink-muted); }
+.theme-picker label:hover svg { color: var(--ink); }
+.theme-picker input:checked + svg { color: var(--bg); background: var(--link); }
+.theme-picker :focus-visible + svg { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (forced-colors: active) { .theme-picker :checked + svg { border: 2px solid Highlight; } }
+@media (max-width: 420px) {
+  .top, .top-nav { gap: 4px; }
+  .top-nav a, .top-nav .top-begin { padding-inline: 7px; margin-left: 0; }
+}
+@media (max-width: 359px) {
+  .top { padding-inline: 6px; }
+  .top-nav a, .top-nav .top-begin { padding-inline: 4px; }
+}
 .mark-dark { display: none; }
 [data-theme="dark"] .mark-light, [data-theme="dark"].mark-light { display: none; }
 [data-theme="dark"] .mark-dark { display: inline; }
 
 /* ---- hero: the connectome image, alive (hero-gl.mjs draws it in WebGL over the still picture) ---- */
 .hero { min-height: 100vh; min-height: 100svh; display: grid; align-items: end; overflow: hidden; isolation: isolate;
-  background: #050505; color: var(--ink); }
+  background: var(--bg); color: var(--ink); }
 .hero-media, .hero-media img, .hero-gl { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Blend the still and the live canvas identically, including the fade between them. */
+.hero-media, .hero-gl { mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+[data-theme="light"] :is(.hero-media, .hero-gl) { filter: invert(1); mix-blend-mode: multiply; }
 .hero-media img { object-fit: cover; object-position: 55% 40%; }
 .hero-gl { opacity: 0; transition: opacity 1.2s var(--ease-soft); }
 /* portrait: the picture is a band sized to hold the whole brain, faded into the ground, with the words beneath */
@@ -83,15 +119,12 @@ section { position: relative; }
 @keyframes drift { 0% { translate: 0 0; } 33% { translate: -1.2% .6%; } 66% { translate: .8% -.5%; } 100% { translate: -.4% .9%; } }
 @keyframes breathe { 0%, 100% { scale: 1.03; } 50% { scale: 1.065; } }
 @media (prefers-reduced-motion: reduce) { .hero.gl-off .hero-media img { animation: none; } }
-/* type sits on the dark lower edge; a scrim keeps it at contrast over any frame */
-.hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 58%; z-index: 0; pointer-events: none;
-  background: linear-gradient(to top, rgba(5, 5, 5, .92), rgba(5, 5, 5, .55) 55%, rgba(5, 5, 5, 0)); }
+.hero::after { content: ""; position: absolute; pointer-events: none; }
 .hero-text { position: relative; z-index: 1; width: min(100% - 2 * var(--gutter), var(--wrap)); margin: 0 auto;
   padding: 36svh 0 clamp(40px, 6vh, 80px); }
 @media (max-height: 640px) and (min-aspect-ratio: 1/1) { .hero-text { padding-top: 38vh; } }
-.hero-text h1 { max-width: 19ch; font-size: clamp(1.875rem, 1.1rem + 3vw, 3.75rem); color: #F2F2F2; }
-.hero-lead { max-width: 40ch; margin: 0; font-size: clamp(1.0625rem, 1rem + .45vw, 1.3125rem); color: #D7D7D7; line-height: 1.55; }
-.hero .eyebrow { color: #B7B7B7; }
+.hero-text h1 { max-width: 19ch; font-size: clamp(1.875rem, 1.1rem + 3vw, 3.75rem); color: var(--ink); }
+.hero-lead { max-width: 40ch; margin: 0; font-size: clamp(1.0625rem, 1rem + .45vw, 1.3125rem); color: var(--ink-muted); line-height: 1.55; }
 
 /* ---- the walkthrough (site/walk.mjs): recorded work, drawn by the product's own Presence and answer forms ----
    Each part is one stage card that tells itself while in view: no step buttons, one quiet pause control, a hold while
@@ -457,7 +490,7 @@ a.frame { display: block; cursor: zoom-in; }
 
 /* ---- 404 ---- */
 .lost { width: min(100% - 2 * var(--gutter), var(--narrow)); margin: 0 auto; padding: 22vh 0 12vh; }
-.lost-mark { display: block; width: 40px; height: 40px; margin-bottom: 28px; }
+.lost-mark { width: 40px; height: 40px; margin-bottom: 28px; }
 
 /* Keep the brain on the same side as the live replay. Text occupies the
    quiet side of the illustration and falls below it on a phone. */
@@ -469,14 +502,14 @@ a.frame { display: block; cursor: zoom-in; }
 @media (aspect-ratio > 1/1) and (min-width: 540px) {
   .hero { align-items: center; }
   .hero-media, .hero-gl { width: 73%; left: -7%; height: min(100%, 54vw); top: 50%; transform: translateY(-50%); }
-  .hero::after { inset: 0; height: auto; background: linear-gradient(90deg, transparent 36%, #050505 61%); }
+  .hero::after { inset: 0; height: auto; background: linear-gradient(90deg, transparent 36%, var(--bg) 55%); }
   .hero-text { padding: 100px 0 60px; width: min(40%, 540px); margin: 0 max(5vw, (100vw - 1340px) / 2) 0 auto; }
   .hero-lead { max-width: 36ch; }
 }
 /* A phone on its side or a zoomed desktop needs room for both the picture and the promise. */
 @media (aspect-ratio > 1/1) and (min-width: 540px) and (max-width: 899px) {
   .hero-media, .hero-gl { width: 59%; left: -5%; height: min(100%, 43vw); top: 50%; transform: translateY(-50%); }
-  .hero::after { background: linear-gradient(90deg, transparent 32%, #050505 53%); }
+  .hero::after { background: linear-gradient(90deg, transparent 32%, var(--bg) 49%); }
   .hero-text { padding: 82px 0 24px; width: 47%; margin-right: 4%; }
   .hero-text h1 { max-width: 18ch; text-wrap: balance; font-size: 2rem; margin-bottom: 12px; }
   .hero-lead { font-size: 1rem; line-height: 1.45; }
@@ -492,7 +525,7 @@ a.frame { display: block; cursor: zoom-in; }
   .hero-text .btn { font-size: .9375rem; }
   .hero-text .btn-primary { padding-inline: 12px; }
   .hero-media, .hero-gl { width: 53%; height: 39vw; }
-  .hero::after { background: linear-gradient(90deg, transparent 28%, #050505 48%); }
+  .hero::after { background: linear-gradient(90deg, transparent 28%, var(--bg) 46%); }
 }
 @media (max-aspect-ratio: 1/1), (max-width: 539px) {
   .hero { align-items: center; }

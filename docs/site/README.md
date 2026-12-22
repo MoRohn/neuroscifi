@@ -19,8 +19,9 @@ sandbox. The installer and the published page must still pass the qualification 
 | Path | What it is |
 |---|---|
 | [`site/index.html`](../../site/index.html) | the page: hero, then the walkthrough's `#work` and `#change`, the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` ("Download, open, say hello.": one Get NeuroSF button to `get/`, where it runs, no command), with the walkthrough's `#rest` before `#experience` |
-| [`site/site.css`](../../site/site.css) | layout and composition only; colours, type and controls come from the product's design files |
-| [`site/site.mjs`](../../site/site.mjs) | the choreography: the entity figures, the hero tour, the tabs, the theme choice |
+| [`site/site.css`](../../site/site.css) | GitHub light and dark palettes, layout and controls over the product design files |
+| [`site/site.mjs`](../../site/site.mjs) | the choreography: the entity figures, the hero tour, the tabs and themed screenshots |
+| [`site/appearance.mjs`](../../site/appearance.mjs) | Light, Dark and Follow system in each header. The default follows the device. The app theme adapter keeps the footer, other tabs and future visits in sync using `nsf.theme` on the Pages origin. |
 | [`site/hero-gl.mjs`](../../site/hero-gl.mjs) | the hero's brain picture, kept moving by a small WebGL shader (pinned byte for byte with the three pictures by `tests/test_site_replays.py`) |
 | [`site/walk.mjs`](../../site/walk.mjs) | the walkthrough, told by itself while in view: the recorded replays, drawn by the product's Presence and answer forms, and the screens of Discover the rest; loaded only on request |
 | [`tests/site_replays.py`](../../tests/site_replays.py), [`docs/release/evidence/site/replays/`](../release/evidence/site/replays) | the recorder of the two journeys and its recordings |

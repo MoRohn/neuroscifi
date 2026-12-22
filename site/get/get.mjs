@@ -1,7 +1,7 @@
 // The guided setup page (get/): one download for the computer this browser says it is on (get-boot.js picked it before
 // first paint), a switch to choose another, and the steps in plain words. The page never talks to the machine (the
 // GitHub Pages boundary): the installer's own window is the truthful progress surface, so nothing here pretends to
-// follow it. Nothing is kept between visits.
+// follow it. Only the theme choice is saved.
 // The figure is the product's own planner, motion engine, renderer and gestures (../app/, copied unchanged by
 // scripts/site/build_site.py); here it is an illustration that answers the person's own clicks, and nothing else.
 import { plan } from '../app/planner.mjs';
@@ -9,10 +9,8 @@ import { MotionEngine } from '../app/motion.mjs';
 import { Renderer, Player, createSvg } from '../app/renderer.mjs';
 import { Living } from '../app/living.mjs';
 import { Performer, eyeLimiter } from '../app/behavior.mjs';
-import { initTheme, setThemePref, themePref, THEME_PREFS } from '../app/theme.mjs';
 
 document.documentElement.classList.add('js');   // get-boot.js has already done so before first paint
-initTheme();
 
 export const SYSTEMS = Object.freeze(['linux', 'mac', 'windows']);
 const root = document.documentElement;
@@ -93,11 +91,6 @@ for (const b of $$('button.copy')) {
     b.timer = setTimeout(() => { status.textContent = ''; b.textContent = 'Copy'; }, 3200);
   });
 }
-
-// ---- theme choice (the product's own preference: follow system, light or dark) -------------------------------------------
-const pref = document.getElementById('theme-pref');
-pref.value = themePref();
-pref.addEventListener('change', () => { if (THEME_PREFS.includes(pref.value)) setThemePref(pref.value); });
 
 root.dataset.ready = 'true';   // read by the browser tests
 

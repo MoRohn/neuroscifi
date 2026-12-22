@@ -310,6 +310,37 @@ def test_site_has_no_serious_axe_violations(new_page, site, scheme, width, heigh
     assert serious_axe_violations(page) == []
 
 
+@pytest.mark.parametrize("width", [320, 1440])
+def test_site_header_theme_controls_follow_system_and_persist_across_pages(new_page, site, width):
+    page = opened(new_page, site, width, 844, color_scheme="dark", reduced_motion="reduce")
+    picker = page.get_by_role("radiogroup", name="Theme")
+    expect(picker).to_be_in_viewport(ratio=1)
+    expect(picker.get_by_role("radio", name="Follow system")).to_be_checked()
+    expect(page.locator("#hero")).to_have_css("background-color", "rgb(13, 17, 23)")
+    page.emulate_media(color_scheme="light")
+    expect(page.locator("#hero")).to_have_css("background-color", "rgb(255, 255, 255)")
+    expect(page.locator("#top .mark-light")).to_be_visible()
+
+    picker.get_by_role("radio", name="Dark").check()
+    expect(page.locator("#top .mark-dark")).to_be_visible()
+    expect(page.locator("#theme-pref")).to_have_value("dark")
+    expect(page.locator("#hero")).to_have_css("background-color", "rgb(13, 17, 23)")
+    page.reload()
+    expect(picker.get_by_role("radio", name="Dark")).to_be_checked()
+    page.locator("#hero .btn-primary").click()
+    expect(picker.get_by_role("radio", name="Dark")).to_be_checked()
+    expect(page.locator("body")).to_have_css("background-color", "rgb(13, 17, 23)")
+    page.locator("#theme-pref").select_option("light")
+    expect(picker.get_by_role("radio", name="Light")).to_be_checked()
+    page.emulate_media(color_scheme="dark")
+    expect(page.locator("html")).to_have_attribute("data-theme-pref", "light")
+    expect(page.locator("body")).to_have_css("background-color", "rgb(255, 255, 255)")
+    picker.get_by_role("radio", name="Light").press("ArrowLeft")
+    expect(page.locator("#theme-pref")).to_have_value("system")
+    expect(page.locator("body")).to_have_css("background-color", "rgb(13, 17, 23)")
+    assert page.problems == []
+
+
 def test_site_404_page_renders_at_a_deep_address(new_page, site):
     page = new_page(1440, 900)
     failed = []
@@ -317,6 +348,8 @@ def test_site_404_page_renders_at_a_deep_address(new_page, site):
     address = site + "no/such/page"
     response = page.goto(address)
     assert response.status == 404
+    page.get_by_role("radio", name="Dark").check()
+    expect(page.locator("html")).to_have_attribute("data-theme-pref", "dark")
     expect(page.locator("h1")).to_have_text("Nothing lives at this address.")
     expect(page.locator("a.btn-primary")).to_have_attribute("href", site)
     # its stylesheet arrived from the site root: the primary button is styled as a pill

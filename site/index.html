@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F6F4F3">
+<meta name="theme-color" content="#ffffff">
 <title>NeuroSciFi · Meet your Neuro agent</title>
 <meta name="description" content="Plan a picnic, pick up a question you left unfinished or make sense of your grocery spending. Neuro runs on your computer and remembers what you choose to save.">
 <link rel="canonical" href="{{BASE_URL}}">
@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="app/ui.css">
 <link rel="stylesheet" href="app/theme.css">
 <link rel="stylesheet" href="site.css">
+<script type="module" src="appearance.mjs"></script>
 <link rel="modulepreload" href="app/planner.mjs">
 <link rel="modulepreload" href="app/motion.mjs">
 <link rel="modulepreload" href="app/renderer.mjs">
@@ -40,7 +41,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top" id="top" data-theme="dark">
+<header class="top" id="top">
   <a class="top-mark" href="#hero" aria-label="NeuroSciFi, back to the top"><img src="brand/emblem-light.svg" class="mark-light" width="32" height="32" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="32" height="32" alt=""></a>
   <nav class="top-nav" aria-label="Site">
     <a href="#work">At work</a>
@@ -51,12 +52,13 @@
     <a class="top-gh" href="https://github.com/MoRohn/neuroscifi">GitHub</a>
     <a class="top-begin" href="#begin">Begin</a>
   </nav>
+  <div class="theme-picker" role="radiogroup" aria-label="Theme"></div>
 </header>
 
 <main id="main">
 
 <!-- 0. The connectome: the central visual -->
-<section class="hero" id="hero" aria-labelledby="hero-h" data-theme="dark">
+<section class="hero" id="hero" aria-labelledby="hero-h">
   <picture class="hero-media">
     <source type="image/webp" srcset="img/connectome-768.webp 768w, img/connectome-1280.webp 1280w, img/connectome-1920.webp 1920w" sizes="100vw">
     <img src="img/connectome-1280.webp" width="1920" height="1080" alt="" fetchpriority="high" decoding="async" id="hero-img">
@@ -476,7 +478,7 @@
   <div class="wrap foot-in">
     <p class="foot-mark"><img src="brand/emblem-light.svg" class="mark-light" width="28" height="28" alt=""><img src="brand/emblem-dark.svg" class="mark-dark" width="28" height="28" alt=""><span>NeuroSciFi · free software under the <a href="https://github.com/MoRohn/neuroscifi/blob/main/LICENSE"><span class="nowrap">AGPL-3.0-or-later</span></a></span></p>
     <p class="foot-note">The figures use the app’s own drawing code to illustrate what Neuro does. The screenshots show the real console and Pocket with example conversations and files.</p>
-    <p class="foot-theme"><label for="theme-pref">Theme</label> <select id="theme-pref"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></p>
+    <p class="foot-theme" hidden><label for="theme-pref">Theme</label> <select id="theme-pref"><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></p>
   </div>
 </footer>
 </body>
