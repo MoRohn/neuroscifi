@@ -495,8 +495,8 @@ a.frame { display: block; cursor: zoom-in; }
 /* Keep the brain on the same side as the live replay. Text occupies the
    quiet side of the illustration and falls below it on a phone. */
 .hero-text h1 { max-width: 13ch; letter-spacing: -.04em; font-size: clamp(2.25rem, 5.2vw, 5rem); }
-.hero-text .cta { align-items: center; gap: 8px 16px; }
-.hero-text .btn:not(.btn-primary) { padding-inline: 0; border: 0; text-decoration: underline; text-underline-offset: 5px; }
+.hero-text .cta { align-items: center; gap: 8px; }
+.hero-text .btn:not(.btn-primary) { padding-inline: 12px; border: 0; text-decoration: underline; text-underline-offset: 5px; }
 .hero-text .cta a:last-child { font-size: .875rem; color: var(--ink-muted); }
 .btn, .stage-pause { border-radius: 12px; }
 @media (aspect-ratio > 1/1) and (min-width: 540px) {
@@ -521,9 +521,8 @@ a.frame { display: block; cursor: zoom-in; }
   .hero-text .eyebrow { display: none; }
   .hero-text h1 { font-size: 1.625rem; margin-bottom: 8px; }
   .hero-lead { line-height: 1.35; }
-  .hero-text .cta { gap: 4px 12px; margin-top: 10px; }
+  .hero-text .cta { margin-top: 10px; }
   .hero-text .btn { font-size: .9375rem; }
-  .hero-text .btn-primary { padding-inline: 12px; }
   .hero-media, .hero-gl { width: 53%; height: 39vw; }
   .hero::after { background: linear-gradient(90deg, transparent 28%, var(--bg) 46%); }
 }
@@ -535,8 +534,9 @@ a.frame { display: block; cursor: zoom-in; }
   .hero-text h1 { max-width: 18ch; text-wrap: balance; }
   .hero-text .cta a:last-child { display: none; } /* GitHub stays in the header. */
 }
-@media (max-width: 420px) {
-  .hero-text .cta { gap: 4px 12px; }
+@media (max-width: 1099px) {
+  .hero-text .cta { gap: 4px 6px; }
+  .hero-text .btn:not(.btn-primary) { padding-inline: 8px; }
   .hero-text .btn-primary { padding-inline: 12px; }
 }
 @media (min-width: 860px) {
