@@ -9,7 +9,7 @@
   </header>
   <section id="closed" class="card notice" hidden>
     <h2>Certificate download unavailable</h2>
-    <p>In <b>Add a device</b> on your computer, choose <b>Show new codes</b>. The download stays open for 15 minutes. This page will check again.</p>
+    <p>On the computer running NeuroSF, open <b>Menu → Add a device</b> and choose <b>Show new codes</b>. The download stays open for 15 minutes. This page checks again automatically.</p>
   </section>
   <ol id="steps" class="steps">
     <li class="step" id="step-download">
@@ -17,7 +17,7 @@
       <p>This file identifies your computer. It is not an app and holds no secrets. Only continue on a private network you trust.</p>
       <a class="button primary" id="download" aria-disabled="true" download="neuroscifi-ca.crt">Download certificate</a>
       <p class="hint" data-os="ios">Open in Safari. Tap <b>Allow</b> if prompted, then <b>Close</b>.</p>
-      <p class="hint">Compare the certificate’s SHA-256 fingerprint with <b>Check the certificate fingerprint</b> on your computer before trusting it. Stop if they differ.</p>
+      <p class="hint">On the computer running NeuroSF, open <b>Add a device → Check the certificate fingerprint</b>. Before trusting the file, compare every group of its SHA-256 fingerprint with the one there. Stop if you can’t verify a match.</p>
     </li>
     <li class="step" data-os="ios">
       <h2>Install the profile</h2>
@@ -46,8 +46,9 @@
     <li class="step final" id="step-check">
       <h2>Connect to Pocket</h2>
       <p id="trust" class="trust" role="status" aria-live="polite">Checking the secure connection…</p>
+      <p class="hint secure-help" hidden>Already installed the certificate? Setup and pairing use different ports. On the computer running NeuroSF, open <b>Add a device → Can’t connect?</b> and check the firewall for <b class="secure-port"></b>. Never bypass a certificate warning.</p>
       <div id="next" hidden>
-        <p>Enter the code shown on your computer, or scan its pairing QR. Choose <b>Pair</b> to finish.</p>
+        <p>Choose <b>Continue to pairing</b> and enter the eight characters shown in <b>Add a device</b> on your computer. Scanning the pairing QR fills the code for you. Choose <b>Pair</b> to finish.</p>
         <a class="button primary">Continue to pairing</a>
       </div>
     </li>

@@ -13,6 +13,7 @@ let lost = 0;
 // a linked device's handoff code (a link cannot put this device into someone else's family). The address becomes
 // #spark, so the router (presence/pocket-boot.mjs) opens Your Spark; the code never reaches the router or the history.
 const INVITED = "This device was invited to pair with your machine. Tap Pair to finish.";
+const manualPairHelp = el("pairhelp").textContent;
 function readInvite(hash) {   // undefined: no invitation in this address; null: one that holds no valid code
   const direct = globalThis.location?.pathname === "/neurosf/pair";
   if (!direct && !/^#pair=/.test(hash)) return undefined;
@@ -571,7 +572,7 @@ window.pocketSetPair=(token,pin=null,from="vault")=>{
  key=token; spark=key&&pin?.alg?pin:null; shared.clear(); refused=false; reach=key?"checking":""; stopProbing(); showPin();
  el("pairform").hidden=!!key;el("paired").hidden=!key;
  linkText();
- el("pairhelp").textContent=key?"Checking the pairing "+where+" with your machine…":invited?INVITED:"Enter the code from your machine or a linked device.";
+ el("pairhelp").textContent=key?"Checking the pairing "+where+" with your machine…":invited?INVITED:manualPairHelp;
  if(!key){el("history").replaceChildren();el("forecast").textContent="";el("handoff").textContent="";askKeep(false);}
  pairing(false);
  buttons();

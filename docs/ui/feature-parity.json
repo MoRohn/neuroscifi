@@ -258,7 +258,7 @@
     {
       "id": "PAIRING-2026-12-23",
       "date": "2026-12-23",
-      "summary": "The owner requested a more intuitive, clean pairing process for a phone, tablet or computer and a branded URL. This covers the device-neutral labels and pairing instructions only. The exact wording is an implementation choice. No permission, limit, privacy control or authentication rule is waived.",
+      "summary": "The owner requested a more intuitive, clean pairing process for a phone, tablet or computer and a branded URL. This covers the device-neutral labels and pairing instructions only. The exact wording is an implementation choice. No permission, limit, privacy control or authentication rule is waived. The owner also requested pointers and explanations on the pairing pages after a firewall timeout. The setup message explains that a failed secure connection check alone cannot identify a certificate problem.",
       "fields": [
         "words",
         "scripted",
@@ -275,7 +275,8 @@
         "console.recover.codes-replaced",
         "pocket.disclose.unpair-all",
         "setup.disclose.certificate",
-        "setup.disclose.private"
+        "setup.disclose.private",
+        "setup.recover.not-trusted"
       ]
     }
   ],
@@ -287,16 +288,16 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "ab0100a7b8f3c24ba9832fe53e374b512542b5db3a1d6f47de3314a595160bb1",
-      "words": 2620
+      "words_sha256": "97917a43902d5d4c0a7bdc5464ffcfe108554fd4260432091508ea696432e37d",
+      "words": 2780
     },
     "src/neuroscifi/pocket/web/index.html": {
-      "words_sha256": "8a6e8f14ed366a2eb2fcfa6490b263a070f4218fd0071f75bcea6301ae591ff3",
-      "words": 772
+      "words_sha256": "f46bf3fc6b3cf2aca52aecdde92dbdd3fdfca86d3063b268a02ecf2f9bb4b4b5",
+      "words": 808
     },
     "src/neuroscifi/pocket/web/setup.html": {
-      "words_sha256": "faf64eab86f4bd138070cab09d513221301a6f45e3eaf016d87155387fb34561",
-      "words": 368
+      "words_sha256": "c2c261b78a347c91f196cb66a5d861be345a1e7e2d14339f6f5517ba59c88a31",
+      "words": 436
     },
     "src/neuroscifi/presence/web/gallery.html": {
       "words_sha256": "93bb1254cd1824c99cbcdeb8a457281b7c79c4426370355d186a0daacadc055f",
@@ -1343,6 +1344,14 @@
       "field": "words",
       "item": null,
       "reason": "Device pairing redesign. This invitation is no longer active. Choose Show new codes to start again.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "setup.recover.not-trusted",
+      "field": "words",
+      "item": null,
+      "reason": "Requested pairing guidance. Explain how to finish setup without misdiagnosing a firewall timeout as missing trust.",
       "decision": "PAIRING-2026-12-23",
       "approved_by_owner_on": "2026-12-23"
     },
@@ -14519,7 +14528,7 @@
         "view": "sensor",
         "section": "session",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 185,
+        "line": 186,
         "match": "timed ? 300000"
       },
       "label": "Listening session length",
@@ -14608,7 +14617,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3752,
+        "line": 3769,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -14724,7 +14733,7 @@
         "view": null,
         "section": "linkstate",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 77,
+        "line": 78,
         "match": "Math.min(30000"
       },
       "label": "Pocket checks an unreachable Spark again",
@@ -14782,7 +14791,7 @@
         "view": null,
         "section": "trust",
         "file": "src/neuroscifi/pocket/web/setup.mjs",
-        "line": 53,
+        "line": 57,
         "match": "setTimeout(check, 2500)"
       },
       "label": "The setup page checks the certificate",
@@ -16918,11 +16927,11 @@
         "view": null,
         "section": "trust",
         "file": "src/neuroscifi/pocket/web/setup.mjs",
-        "line": 49
+        "line": 55
       },
-      "label": "Phone does not trust the Spark yet",
+      "label": "Setup opens but the secure connection is not ready",
       "capability": "Told, while the phone does not trust the Spark's certificate yet, to follow the steps and come back.",
-      "note": "",
+      "note": "When setup responds but the HTTPS check fails, the browser cannot distinguish a blocked port from a trust failure. Show the pairing port and direct the owner to the firewall guidance.",
       "controls": [],
       "scripted": [],
       "api": [],
@@ -16935,7 +16944,7 @@
         "route": null
       },
       "check": null,
-      "words": "Not yet trusted. Follow the steps above, then come back here.",
+      "words": "Setup is reachable. The secure connection isn’t ready yet. Follow the certificate steps above, then return here.",
       "focus_after": null
     },
     {
