@@ -1,4 +1,4 @@
-"""The console's "Add a phone" (ADR-043): two QR codes for the owner's phone camera, made from what the running Pocket
+"""The console's "Add a device" (ADR-043): two QR codes for the owner's phone camera, made from what the running Pocket
 bridge reports over its owner-only control socket (pocket/server.py `request_invitation`).
 
 Code 1 opens the phone setup page (plain HTTP on the LAN: the CA certificate and the steps, nothing secret). Code 2 is
@@ -45,10 +45,12 @@ def invite(server, renew=False) -> dict:
     except OSError:
         return {"running": False, "pocket_db": db.name}
     return {"running": True, "id": reply.get("id"), "expires_in": reply.get("expires_in"),
+            "local_only": reply.get("local_only", False),
+            "manual_code": grouped(reply.get("manual_code") or reply["code"]),
             "pair_url": reply["pair_url"], "app_url": reply.get("app_url"), "setup_url": reply.get("setup_url"),
             "setup_seconds": reply.get("setup_seconds"), "code": grouped(reply["code"]),
             "fingerprint": fingerprint_groups(reply.get("ca_sha256")),
-            "qr": {"pair": qr_rows(reply["pair_url"]),
+            "qr": {"pair": qr_rows(reply["pair_url"]) if reply["pair_url"] else None,
                    "setup": qr_rows(reply["setup_url"]) if reply.get("setup_url") else None}}
 
 
@@ -56,7 +58,7 @@ def status(server, ident: str) -> dict:
     """{"state": "used" | "pending" | "expired" | "replaced" | "unknown" | "stopped"} of an id from invite()."""
     from ..pocket import server as bridge
     try:
-        return {"state": bridge.invitation_status(pocket_db(server), ident)}
+        return bridge.invitation_result(pocket_db(server), ident)
     except OSError:
         return {"state": "stopped"}
 

@@ -601,7 +601,7 @@ def test_a_fresh_core_install_runs_every_stage_and_keeps_its_state_private(machi
         assert f"\n{heading}\n" in text
     assert "done: uv 0.9.9" in text and "done: Python 3.12.9" in text and "linked: ~/.local/bin/nsf" in text
     assert "Your Neuro agent: Hello." in text and "To start it: ~/.local/bin/nsf start" in text
-    assert "Add a phone" in text
+    assert "Add a device" in text
     assert (machine.app / "pyproject.toml").is_file() and (machine.app / ".venv" / "bin" / "nsf").is_file()
     assert os.readlink(machine.home / ".local" / "bin" / "nsf") == str(machine.app / ".venv" / "bin" / "nsf")
     db = machine.home / ".local" / "share" / "neuroscifi" / "individual.sqlite"

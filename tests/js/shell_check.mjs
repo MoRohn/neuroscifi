@@ -293,7 +293,7 @@ for (const [q, id] of [['web settings', 'privacy'], ['monitors', 'monitors'], ['
 eq(D.byId('console', 'privacy').hint, 'What a question sends to search providers', "Privacy and web keeps its hint");
 // the four pages keep today's names until the owner decides otherwise (open decision O28); search still finds the
 // words a rename would have given them
-eq(['Overview', 'Teach & beliefs', 'Memory log', 'Add a phone'], ['overview', 'teach', 'memory', 'phones'].map((id) => D.byId('console', id).label), "today's four names");
+eq(['Overview', 'Teach & beliefs', 'Memory log', 'Add a device'], ['overview', 'teach', 'memory', 'phones'].map((id) => D.byId('console', id).label), "today's four names");
 // Pocket's Memory keeps the words of today's link too (O28 also proposes "Memory on this device"); the machine's page is
 // "Your machine" since package W (MACHINE-WORDS-2026-12-05, a label that is only the word); search finds them by
 // either; Sense has no entry (PRESENCE-NAV-POCKET), a search for it finds the Field session

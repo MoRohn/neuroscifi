@@ -34,3 +34,9 @@
 [hidden] { display: none !important; }
 @media (forced-colors: active) { .step, .step::before { border: 1px solid CanvasText; } }
 .step.done::before { content: "✓"; }
+.steps:has(.final[data-trusted="true"]) .step:not(.final) { display: none; }
+.step { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 400px) {
+  .step { padding: var(--sp-4) var(--sp-4) var(--sp-4) 56px; }
+  .step::before { top: var(--sp-4); left: var(--sp-3); }
+}

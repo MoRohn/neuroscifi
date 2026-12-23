@@ -24,7 +24,7 @@ vm.runInContext(readFileSync(new URL("../../src/neuroscifi/pocket/web/sw.js",imp
 async function lifecycle(name){let work;callbacks[name]({waitUntil:p=>work=p});await work;}
 async function read(path,method="GET"){let answer;callbacks.fetch({request:{url:"https://example.test"+path,method},respondWith:p=>answer=p});return answer;}
 await lifecycle("install");await lifecycle("activate");
-const installed=[...stores.get("neuroscifi-pocket-shell-83").keys()];
+const installed=[...stores.get("neuroscifi-pocket-shell-84").keys()];
 // The outbox module makes eleven app assets (ENGINEERING_PLAN.md §6 item 12). Plan p.20 names six shell assets; the manifest and its icon make eight (ADR-015) and the Research module nine
 // (ADR-028: saved findings must reopen offline), its node-key module ten (ADR-042 draft: the research module imports
 // it), plus the 16 Presence Cortex/theme files (docs/presence/) and the 7 Voice Cortex files (docs/voice/; vad.mjs and
@@ -69,6 +69,7 @@ const manifest=JSON.parse(await read("/manifest.webmanifest"));
 assert.equal(manifest.shortcuts.length,3);assert.deepEqual(manifest.share_target,{action:"/",method:"GET",params:{title:"share_title",text:"share_text",url:"share_url"}});
 assert.equal(await read("/?share_url=https%3A%2F%2Fexample.org%2Fa"),undefined);assert(callbacks.push,"push handler (ADR-040)");assert.match(await read("/icon.svg"),/<svg/);
 assert(stores.has("unrelated"));assert(!stores.has("neuroscifi-pocket-shell-old"));
+assert.match(await read("/neurosf/pair"),/Pairing code/);assert.match(await read("/neurosf"),/Field session/);
 assert.match(await read("/"),/Field session/);assert.match(await read("/field-ui.mjs"),/restore|restored/i);
 assert.equal(await read("/api/episodes","POST"),undefined);assert.equal(await read("/?code=example"),undefined);
 // An empty Web Push (ADR-040) shows the same generic text whatever arrives, and tells open pages to refresh.

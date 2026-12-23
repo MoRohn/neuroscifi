@@ -4,6 +4,7 @@ import errno
 import fcntl
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -60,6 +61,8 @@ RESEARCH_BODY_LIMIT = 1024
 # on top of the question's 1 KiB, so a question that fits the page's counter (research-ui.mjs) always fits with both.
 SUBMIT_BODY_LIMIT = RESEARCH_BODY_LIMIT + 96
 INVITATION_SECONDS = 300
+MANUAL_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+MANUAL_ATTEMPTS = 5
 INVITATION_FORMAT = re.compile(r"[A-Za-z0-9_-]{32}\n?")
 ROUTES = {"pair","save","forget","state","unpair","episode","episodes","forget_episode","link","mute","unmute"}
 # Web Cortex research (ADR-028): exist only with --instance-db and the individual's pocket_research switch on.
@@ -1139,6 +1142,15 @@ class Handler(BaseHTTPRequestHandler):
         if spark is not None:
             from ..webcortex.signing import b64, canonical_response
             extra["X-NSF-Spark-Signature"] = b64(spark.sign(canonical_response(code, self.path, nonce, body)))
+        # Only the public icon is readable by the matching setup page. An opaque
+        # no-cors response would look successful even for a 404 or rejected Host.
+        setup = getattr(self.server, "setup_httpd", None)
+        if setup and self.path == "/icon.svg" and code == 200:
+            from .setup_page import split_host
+            host, _ = split_host(self.headers.get("Host", ""))
+            origin = f"http://{host}" + (f":{setup.server_port}" if setup.server_port != 80 else "")
+            if host and self.headers.get("Origin") == origin:
+                extra["Access-Control-Allow-Origin"] = origin
         self.replied = True
         getattr(self.server, "replying", lambda: None)()  # the request is complete: its deadline no longer applies
         self.send_response(code)
@@ -1166,7 +1178,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(421)
         # The page alone accepts a query: the share target (manifest.webmanifest) opens /?share_url=…; the page
         # reads it locally and nothing here looks at it.
-        asset = ASSETS.get("/" if self.path.startswith("/?") else self.path)
+        home = self.path in ("/neurosf", "/neurosf/pair") or self.path.startswith("/?")
+        asset = ASSETS.get("/" if home else self.path)
         if not asset:
             return self.reply(404)
         name, mime = asset
@@ -1231,7 +1244,7 @@ class Handler(BaseHTTPRequestHandler):
                     if set(data)-{"via"}!={"code"} or via not in (None,"invitation") or not isinstance(code,str) or not code.isascii():
                         return self.reply(403)
                     now=time.monotonic()
-                    if self.server.invitation and now<self.server.invitation_deadline and hmac.compare_digest(self.server.invitation,code):
+                    if matches_invitation(self.server, code, via, now):
                         key=self.server.store.pair()
                         used=getattr(self.server,"invitations_used",None)
                         if used is not None and getattr(self.server,"invitation_id",None):
@@ -1241,9 +1254,13 @@ class Handler(BaseHTTPRequestHandler):
                             paired[self.server.invitation_id]=self.server.store.label(key)
                             while len(paired)>32: paired.pop(next(iter(paired)))
                         self.server.invitation=None
+                        self.server.manual_code = None
                         remove_invitation_file(self.server)
                     elif via=="invitation":
                         return self.reply(403)
+                    elif (len(code) == 8 and getattr(self.server, "manual_code", None)
+                          and now < self.server.invitation_deadline and self.server.manual_tries >= MANUAL_ATTEMPTS):
+                        return self.reply(429)
                     else:
                         link=getattr(self.server,"handoffs",{}).pop(fingerprint(code),None)
                         if not link or now>=link[1]: return self.reply(403)
@@ -1508,10 +1525,23 @@ def remove_invitation_file(server):
 def control_path(db) -> Path:
     """The control socket of the bridge serving Pocket database `db` (short: AF_UNIX paths are limited)."""
     base = os.environ.get("XDG_RUNTIME_DIR")
-    folder = Path(os.environ["NSF_POCKET_CONTROL_DIR"]) if os.environ.get("NSF_POCKET_CONTROL_DIR") else \
-        Path(base) / "neuroscifi" if base and Path(base).is_dir() else Path(f"/tmp/neuroscifi-{os.getuid()}")
+    override = os.environ.get("NSF_POCKET_CONTROL_DIR")
+    fallback = Path(f"/tmp/neuroscifi-{os.getuid()}")
+    folder = Path(override) if override else Path(base) / "neuroscifi" if base and Path(base).is_dir() else fallback
     digest = hashlib.sha256(os.path.realpath(db).encode()).hexdigest()[:16]
-    return folder / f"pocket-{digest}.sock"
+    path = folder / f"pocket-{digest}.sock"
+    # macOS allows 103 bytes. A long runtime directory can otherwise leave a
+    # healthy bridge unreachable from the console. Preserve the private directory
+    # and full database identifier, shortening just the decorative part.
+    if len(os.fsencode(path)) <= 103:
+        return path
+    short = folder / f"p-{digest}"
+    if override or len(os.fsencode(short)) <= 103:
+        return short
+    # Keep separate runtime sessions isolated even when XDG_RUNTIME_DIR alone
+    # is too long. Never relocate an explicitly configured control directory.
+    session = hashlib.sha256(os.fsencode(folder)).hexdigest()[:16]
+    return fallback.with_name(f"{fallback.name}-{session}") / path.name
 
 
 def _private_folder(folder: Path):
@@ -1533,11 +1563,28 @@ def new_invitation(server, open_setup=False) -> str:
         while len(replaced) > 32:
             replaced.pop(next(iter(replaced)))
     server.invitation = secrets.token_urlsafe(24)
+    server.manual_code = None
+    server.manual_tries = 0
     server.invitation_deadline = time.monotonic() + INVITATION_SECONDS
     server.invitation_id = secrets.token_hex(8)
     if open_setup:
         server.setup_until = time.monotonic() + SETUP_WINDOW
     return server.invitation
+
+
+def matches_invitation(server, code, via, now):
+    """Both methods consume one invitation under pair_lock. Only a typed code
+    may use the shorter alternative, with five attempts across all clients."""
+    if not server.invitation or now >= server.invitation_deadline:
+        return False
+    if hmac.compare_digest(server.invitation, code):
+        return True
+    if via is not None or not getattr(server, "manual_code", None) or len(code) != 8:
+        return False
+    if server.manual_tries >= MANUAL_ATTEMPTS:
+        return False
+    server.manual_tries += 1
+    return hmac.compare_digest(server.manual_code, code.upper())
 
 
 def invitation_state(server, ident) -> str:
@@ -1550,37 +1597,54 @@ def invitation_state(server, ident) -> str:
     return "replaced" if ident in getattr(server, "invitations_replaced", {}) else "unknown"
 
 
-def public_host(server) -> str:
-    """The address phones on the LAN use in a QR code: the bound address when it is a LAN address, else the first
-    LAN IP address on the certificate, else this host's name. IP addresses, not .local names: Android resolves
-    .local unreliably, and browsers never apply HSTS to an IP address (the setup page is plain HTTP)."""
-    import ipaddress
-    bind = server.server_address[0]
-
-    def lan(text):
-        try:
-            ip = ipaddress.ip_address(text.strip("[]"))
-        except ValueError:
-            return False
-        return not (ip.is_loopback or ip.is_unspecified or ip.is_multicast or ip.is_link_local)
-    if lan(bind):
-        return f"[{bind}]" if ":" in bind else bind
+def public_host(server) -> str | None:
+    """Use a certificate address the listener actually serves. In particular a
+    loopback listener is never reachable through the computer's LAN address."""
+    from .setup_page import split_host
+    bind = ipaddress.ip_address(server.server_address[0])
     names = getattr(server, "certificate_names", []) or []
-    ip = next((n for n in names if lan(n) and ":" not in n), None) or next((n for n in names if lan(n)), None)
-    if ip:
-        return f"[{ip}]" if ":" in ip else ip
-    return next((n for n in names if n not in ("localhost",) and not lan(n) and "." in n), socket.gethostname())
+    allowed = getattr(server, "allowed_hosts", None)
+
+    def accepted(host):
+        return not allowed or host in allowed or f"{host}:{server.server_port}" in allowed
+
+    addresses, hosts = [], []
+    for name in names:
+        try:
+            addr = ipaddress.ip_address(name)
+        except ValueError:
+            host = name.lower().rstrip(".")
+            if split_host(host) == (host, "") and host != "localhost" and not host.endswith(".local.local"):
+                hosts.append(host)
+        else:
+            addresses.append(addr)
+    if not bind.is_unspecified:
+        candidates = [bind] if bind in addresses or not names else []
+    else:
+        from .tls import lan_addresses
+        current = lan_addresses()
+        candidates = [a for a in addresses if str(a) in current and a.version == bind.version]
+    for addr in candidates:
+        host = f"[{addr}]" if addr.version == 6 else str(addr)
+        if accepted(host):
+            return host
+    if bind.is_loopback:
+        return "localhost" if "localhost" in names and accepted("localhost") else None
+    # A custom DNS-only certificate needs its real name, never an uncertified IP.
+    return next((h for h in hosts if accepted(h)), None)
 
 
 def invitation_reply(server, code) -> dict:
-    """What the owner's tools need for the two QR codes: the pairing URL (code in the fragment, which browsers never
-    send) and the setup page URL; the CA fingerprint for an optional check."""
+    """The setup link never contains a secret. The full QR token is fragment-only."""
     host = public_host(server)
     setup = getattr(server, "setup_httpd", None)
-    return {"code": code, "expires_in": INVITATION_SECONDS, "id": server.invitation_id,
-            "pair_url": f"https://{host}:{server.server_port}/#pair={code}",
-            "app_url": f"https://{host}:{server.server_port}/",
-            "setup_url": f"http://{host}:{setup.server_port}/" if setup is not None else None,
+    local = ipaddress.ip_address(server.server_address[0]).is_loopback
+    tls = getattr(server, "tls", None) is not None
+    app = f"{'https' if tls else 'http'}://{host}:{server.server_port}/neurosf/pair" if host else None
+    return {"code": code, "manual_code": server.manual_code, "expires_in": INVITATION_SECONDS,
+            "id": server.invitation_id, "local_only": local,
+            "pair_url": f"{app}#pair={code}" if app else None, "app_url": app,
+            "setup_url": f"http://{host}:{setup.server_port}/neurosf/setup" if host and setup else None,
             "setup_seconds": int(max(0.0, getattr(server, "setup_until", 0.0) - time.monotonic())),
             "ca_sha256": getattr(server, "ca_sha256", None)}
 
@@ -1589,6 +1653,7 @@ def issue_invitation(server, open_setup=True) -> str:
     """A new one-use terminal pairing code for `server`, valid INVITATION_SECONDS; it replaces any earlier one."""
     with server.pair_lock:
         new_invitation(server, open_setup)
+        server.manual_code = "".join(secrets.choice(MANUAL_ALPHABET) for _ in range(8))
         remove_invitation_file(server)       # the file's earlier code is no longer valid
         return server.invitation
 
@@ -1670,8 +1735,11 @@ def open_control(server, db):
                         conn.sendall(json.dumps({"own": done}).encode() + b"\n")
                     elif re.fullmatch(rb"status [0-9a-f]{16}", request):
                         with server.pair_lock:
-                            state = invitation_state(server, request[7:].decode())
-                        conn.sendall(json.dumps({"state": state}).encode() + b"\n")
+                            ident = request[7:].decode()
+                            result = {"state": invitation_state(server, ident)}
+                            if result["state"] == "used":
+                                result["label"] = getattr(server, "invitation_devices", {}).get(ident)
+                        conn.sendall(json.dumps(result).encode() + b"\n")
                     else:
                         conn.sendall(b'{"error": "unknown request"}\n')
                 except OSError:
@@ -1682,13 +1750,19 @@ def open_control(server, db):
     return sock, path
 
 
+def stop_accepting(sock):
+    """Wake accept before cleanup. Linux needs shutdown, while a macOS
+    listening socket reports ENOTCONN and wakes on close."""
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        sock.close()
+
+
 def close_control(control):
     if control is not None:
         sock, path = control
-        try:
-            sock.shutdown(socket.SHUT_RDWR)   # wakes the thread waiting in accept(); close() alone leaves it there
-        except OSError:
-            pass
+        stop_accepting(sock)
         sock.close()
         try:
             os.unlink(path)
@@ -1727,13 +1801,21 @@ def request_invitation(db, timeout=5.0, renew=False) -> dict:
     return reply
 
 
+def invitation_result(db, ident: str, timeout=5.0) -> dict:
+    """Include the paired device's display label so the console can recognize its revocation."""
+    if not re.fullmatch(r"[0-9a-f]{16}", ident or ""):
+        return {"state": "unknown"}
+    reply = _control(db, b"status " + ident.encode(), timeout)
+    state = reply.get("state")
+    if state == "used" and isinstance(reply.get("label"), str):
+        return {"state": state, "label": reply["label"]}
+    return {"state": state if state in ("used", "pending", "expired", "replaced") else "unknown"}
+
+
 def invitation_status(db, ident: str, timeout=5.0) -> str:
     """'used', 'pending', 'expired', 'replaced' or 'unknown' for an id from request_invitation; OSError when no
     bridge answers."""
-    if not re.fullmatch(r"[0-9a-f]{16}", ident or ""):
-        return "unknown"
-    state = _control(db, b"status " + ident.encode(), timeout).get("state")
-    return state if state in ("used", "pending", "expired", "replaced", "unknown") else "unknown"
+    return invitation_result(db, ident, timeout)["state"]
 
 
 def mark_own(db, ident: str, on=True, timeout=5.0) -> bool:
@@ -1760,7 +1842,7 @@ def listen_lines(bind, port, cert) -> list[str]:
     scheme = "https" if cert else "http"
     host = f"[{bind}]" if ":" in bind else bind
     lines = [f"Listening on {scheme}://{host}:{port}"]
-    if cert:
+    if cert and bind not in ("localhost", "127.0.0.1", "::1"):
         names = [n for n in certificate_names(cert) if n not in ("localhost", "127.0.0.1", "::1")
                  and not n.startswith("::1")]
         urls = [f"https://{'[' + n + ']' if ':' in n else n}:{port}" for n in names]
@@ -1972,12 +2054,12 @@ def main(argv=None, *, started=None):
         print(announcement, flush=True)  # inside the try: a stop signal right after this line still cleans up
         for line in listen_lines(a.bind, server.server_port, a.cert):
             print(line, flush=True)
-        if server.setup_httpd is not None:
-            print(f"Phone setup page (plain HTTP, the CA certificate only): http://{public_host(server)}:"
-                  f"{server.setup_httpd.server_port}/", flush=True)
+        if server.setup_httpd is not None and (host := public_host(server)):
+            print(f"Device setup (certificate only): http://{host}:{server.setup_httpd.server_port}/neurosf/setup",
+                  flush=True)
         if control is not None:
             print(f"Pair another family later without a restart: nsf pocket invite --db {a.db}", flush=True)
-            print(f"Add a phone with QR codes: nsf add-phone --pocket-db {a.db}  (or the console's Add a phone)",
+            print(f"Add a device with QR codes: nsf add-phone --pocket-db {a.db}  (or the console's Add a device)",
                   flush=True)
         if started is not None:
             started(server)

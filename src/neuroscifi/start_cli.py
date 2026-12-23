@@ -10,7 +10,7 @@ nsf start       run everything `nsf setup` configured (research worker, owner co
                 research timer pass (`nsf web tick --queue`, every 15 minutes) and, while an idle timeout is set, the
                 idle-unloading pass (`nsf resources tick`, every minute); and always the sleep pass (`nsf sleep
                 tick`, every 15 minutes), which reads the sleep setting each time and does nothing while it is off
-nsf add-phone   print the two QR codes of the console's "Add a phone" in the terminal and wait until the phone pairs
+nsf add-phone   print the two QR codes of the console's "Add a device" in the terminal and wait until the phone pairs
 
 Both read the setup record `nsf setup` writes (~/.config/neuroscifi/setup.json); `--record PATH` names another. A
 record of version 1 (written before the stack services were part of setup) is read as a core install.
@@ -39,7 +39,7 @@ WATCH_LIMIT = 1800.0      # the longest a stack service is watched (the local mo
 WATCH_GRACE = 60.0        # a unit's container may not exist yet this long after `systemctl start` (stack.START_GRACE)
 OLD_RECORD = ("this setup is from an earlier version, without the search engine, the local model, memory by meaning "
               "and voice: run `nsf setup` to add them")
-# The bridge's start-up code line: in this terminal the QR codes of Add a phone replace it.
+# The bridge's start-up code line: in this terminal the QR codes of Add a device replace it.
 _CODE_LINE = re.compile(r"^One-use pairing code \(5 minutes\): \S+$")
 
 
@@ -445,7 +445,7 @@ def _pump(name, stream, lock):
     for line in iter(stream.readline, ""):   # the pipe decodes with errors="replace": one odd byte never stalls it
         line = line.rstrip("\n")
         if _CODE_LINE.match(line):
-            line = 'Pairing: in the console choose "Add a phone", or run: nsf add-phone'
+            line = 'Pairing: in the console choose "Add a device", or run: nsf add-phone'
         with lock:
             print(f"[{name}] {line}", flush=True)
 
@@ -479,7 +479,7 @@ def _wait_for_url(url_file: Path, procs, since: float, seconds=20.0) -> str | No
             info = os.stat(url_file, follow_symlinks=False)
             if stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_mtime >= since - 1:
                 text = url_file.read_text().strip()
-                if re.fullmatch(r"http://127\.0\.0\.1:\d{1,5}/#token=[A-Za-z0-9_-]{16,128}", text):
+                if re.fullmatch(r"http://(?:127\.0\.0\.1|neurosf\.localhost):\d{1,5}/#token=[A-Za-z0-9_-]{16,128}", text):
                     return text
         except OSError:
             pass
@@ -522,6 +522,25 @@ def _stop(procs):
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
+
+
+def _pocket_start_args(argv, say):
+    """A lost LAN address must not bring down the owner console. A setup-created
+    bridge can still serve its certified loopback address for this run only."""
+    from .check_cli import _bindable
+    from .pocket.server import certificate_names
+    if argv[:2] != ["pocket", "serve"] or "--bind" not in argv or "--cert" not in argv:
+        return argv
+    pos = argv.index("--bind") + 1
+    cert = argv.index("--cert") + 1
+    if max(pos, cert) >= len(argv) or _bindable(argv[pos]):
+        return argv
+    allowed = [v for k, v in zip(argv, argv[1:]) if k == "--allowed-host"]
+    if "127.0.0.1" not in allowed or "127.0.0.1" not in certificate_names(argv[cert]):
+        return argv
+    say("pocket", f"The saved address {argv[pos]} is unavailable. Pocket is local only for this run. "
+                  "Reconnect to the original network and restart, or run nsf setup to check this network.")
+    return [*argv[:pos], "127.0.0.1", *argv[pos + 1:]]
 
 
 def _start(a):
@@ -592,7 +611,8 @@ def _start(a):
         def spawn(s):
             # -P: never import from the current folder. Own session: Ctrl-C reaches this supervisor only, which then
             # stops every service in order; _orphan_guard ends a service if the supervisor dies.
-            return subprocess.Popen([sys.executable, "-P", "-m", "neuroscifi.cli", *s["argv"]], stdout=subprocess.PIPE,
+            argv = _pocket_start_args(s["argv"], say) if s["name"] == "pocket" else s["argv"]
+            return subprocess.Popen([sys.executable, "-P", "-m", "neuroscifi.cli", *argv], stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, encoding="utf-8",
                                     errors="replace", bufsize=1, preexec_fn=guard)
         for s in services:
@@ -620,7 +640,7 @@ def _start(a):
                     opened = webbrowser.open(opener.as_uri())
                 print("  Owner console:  " + ("opened in your browser. " if opened else "")
                       + f"Its link (with the session token) is in {url_file}")
-            print('  Add a phone:    in the console choose "Add a phone", or run: nsf add-phone')
+            print('  Add a device:    in the console choose "Add a device", or run: nsf add-phone')
             print("  Stop:           press Ctrl-C here\n", flush=True)
         from . import trouble
         stops: dict[str, list] = {}
@@ -697,7 +717,7 @@ def _ask_own(db, ident):
     if not sys.stdin.isatty():
         return
     try:
-        answer = input("Is this your own phone? Your own phone talks as you: it knows what you told your Neuro agent and "
+        answer = input("Is this your own device? Your own device talks as you: it knows what you told your Neuro agent and "
                        "follows your work. Someone else's keeps its own history. [y/N] ").strip().lower()
     except EOFError:
         return
@@ -706,7 +726,7 @@ def _ask_own(db, ident):
         done = bridge.mark_own(db, ident, mine)
     except OSError:
         done = False
-    print(("Set: this phone talks as you." if mine else "Set: this phone keeps its own private history.") if done else
+    print(("Set: this device talks as you." if mine else "Set: this device keeps its own private history.") if done else
           "That could not be set now; `nsf pocket own` sets it later.")
 
 
@@ -731,24 +751,29 @@ def _add_phone(a):
               "again.", file=sys.stderr)
         return 2
     color = _color()
-    print("Add a phone. Use the phone's camera; nothing to install from a store and nothing to type.\n")
+    if not reply.get("app_url"):
+        print("No address matches the Pocket certificate and allowed hosts. Run nsf check.", file=sys.stderr)
+        return 2
+    if reply.get("local_only"):
+        print("These addresses work only on this computer. To connect other devices, check the LAN with nsf check.")
+    print("Add a device on your private network. Scan or open the addresses in a browser.\n")
     if reply.get("setup_url"):
-        rows = qr_rows(reply["setup_url"])
-        print("1  Trust your machine (once per phone): scan, then follow the steps on the phone.")
+        rows = None if reply.get("local_only") else qr_rows(reply["setup_url"])
+        print("1  Trust your machine (once per device). Follow the steps in the browser.")
         if rows:
             print(qr_text(rows, color))
-        print(f"   No camera? Open {reply['setup_url']} on the phone.\n")
-    rows = qr_rows(reply["pair_url"])
-    print(("2  " if reply.get("setup_url") else "") + "Pair this phone: scan, then tap Pair on the phone.")
+        print(f"   Open {reply['setup_url']} on the device.\n")
+    rows = None if reply.get("local_only") else qr_rows(reply["pair_url"])
+    print(("2  " if reply.get("setup_url") else "") + "Pair this device. Choose Pair in the browser.")
     if rows:
         print(qr_text(rows, color))
-    print(f"   No camera? Open {reply['app_url']} and enter: {grouped(reply['code'])}")
+    print(f"   Open {reply['app_url']} and enter: {grouped(reply.get('manual_code') or reply['code'])}")
     if reply.get("ca_sha256"):
-        print(f"\nOptional check: the certificate on the phone shows this fingerprint: "
+        print(f"\nCheck the certificate’s SHA-256 fingerprint before trusting it: "
               f"{fingerprint_groups(reply['ca_sha256'])}")
     if a.no_wait:
         return 0
-    print("\nThe codes work once, for 5 minutes. Waiting for your phone… (Ctrl-C to stop waiting)", flush=True)
+    print("\nThe pairing code works once for 5 minutes. Waiting for your device… (Ctrl-C to stop waiting)", flush=True)
     try:
         while True:
             time.sleep(2)
@@ -760,7 +785,7 @@ def _add_phone(a):
             if state == "used":
                 print("Paired.")
                 _ask_own(db, reply.get("id", ""))
-                print("Open Pocket on the phone to ask your first question.")
+                print("Open Pocket on the device to ask your first question.")
                 return 0
             if state != "pending":
                 print("These codes expired or were replaced. Run `nsf add-phone` again when the phone is ready.")
@@ -778,8 +803,7 @@ def register(sub):
     p.add_argument("--dry-run", action="store_true", help="print the services it would run (the stack services and "
                                                           "timer passes too), and exit")
     p.set_defaults(handler=_start)
-    q = sub.add_parser("add-phone", help="show the two QR codes that set up and pair a phone (the console's Add a "
-                                         "phone, in this terminal), and wait until it has paired")
+    q = sub.add_parser("add-phone", help="pair a phone, tablet or computer and wait for it to connect")
     q.add_argument("--record", type=Path, help="the setup record (default ~/.config/neuroscifi/setup.json)")
     q.add_argument("--pocket-db", type=Path, help="the Pocket database the running bridge serves (default: from the "
                                                   "setup record)")

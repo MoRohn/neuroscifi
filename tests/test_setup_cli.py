@@ -95,7 +95,7 @@ def test_a_fresh_run_does_every_step_and_names_every_lan_address(capsys, home):
     assert (pocket / "neuroscifi-ca.pem").read_bytes().startswith(b"-----BEGIN CERTIFICATE-----")
     fingerprint = tls.export_ca(None, ca_dir=home / "ca")["fingerprints"]["sha256"]
     assert report["next"]["phone"]["ca_sha256"] == fingerprint
-    assert report["next"]["phone"]["urls"] == ["https://spark.local:8765", f"https://{LAN}:8765"]
+    assert report["next"]["phone"]["urls"] == [f"https://{LAN}:8765/neurosf"]
 
 
 def test_a_second_run_changes_nothing_and_says_already_done(capsys, home):
@@ -290,7 +290,7 @@ def test_the_printed_commands_parse_with_the_real_nsf_parser(capsys, home):
     human = setup(capsys, home, "--push", "--port", "9443", json_out=False)[1]
     for item in report["next"]["commands"]:
         assert item["command"] in human
-    assert "nsf start" in human and 'choose "Add a phone"' in human and "nsf add-phone" in human   # ADR-043
+    assert "nsf start" in human and 'choose "Add a device"' in human and "nsf add-phone" in human   # ADR-043
     assert (console.pocket_db is not None and str(console.pocket_db) == paths["pocket_db"])
     assert (serve.setup_port, serve.ca_file) == (9442, paths["ca_der"])
 

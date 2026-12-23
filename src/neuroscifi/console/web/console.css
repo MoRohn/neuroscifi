@@ -425,30 +425,39 @@ code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
   label.switch input:checked + .switchtrack { background: Highlight; }
 }
 
-/* ---- Add a phone (ADR-043): two QR codes side by side from 720 px, stacked on narrow screens ------------------- */
-.phonestatus { min-height: 1.5em; margin: 0 0 var(--sp-3); font-weight: 600; }
+/* One scannable target at a time. A keyboard user can follow the same steps alongside it. */
+#phones { max-width: 960px; margin-inline: auto; }
+#phones .lede { max-width: 76ch; margin-bottom: var(--sp-3); }
+.phonestatus { margin: 0 0 var(--sp-3); font-weight: 600; }
 .phonedevices { list-style: none; padding: 0; margin: 0; }
-.phonedevices li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .35rem 0; }
-.phonecodes { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: var(--sp-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); max-width: 760px; }
-.qrcard { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.qrcard h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
-.qrcard p { margin: 0 0 var(--sp-3); max-width: 32ch; }
-.stepno { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--primary);
-  color: var(--on-primary); font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
-.qrbox { display: grid; place-items: center; width: 100%; margin: 0 0 var(--sp-3); }
-/* dark modules on white in both themes: phone cameras read that reliably; the quiet zone is part of the image */
-svg.qr { width: min(240px, 72vw); height: auto; border-radius: var(--r-sm); box-shadow: 0 0 0 1px var(--line); }
-svg.qr { forced-color-adjust: none; }
+.phonedevices li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .5rem; }
+#phones .phonecodes { padding: 0; display: grid; grid-template-columns: minmax(280px, 38%) minmax(0, 1fr); }
+#phones .phonecodes.local-only { grid-template-columns: minmax(0, 1fr); }
+.scanpane { display: grid; place-items: center; text-align: center; background: var(--surface-muted);
+  border-radius: var(--r-lg); padding: var(--sp-5); }
+.phonecodes h2 { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-lg); }
+.scanpane h2 { justify-content: center; margin-bottom: var(--sp-4); }
+.pairguide { padding: var(--sp-6); min-width: 0; }
+.pairguide p { margin: 0 0 var(--sp-3); }
+.pairguide > div + div { padding-top: var(--sp-4); margin-top: var(--sp-3); border-top: 1px solid var(--line); }
+.stepno { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary);
+  color: var(--on-primary); font-size: var(--fs-sm); font-weight: 700; }
+.qrbox { display: grid; place-items: center; margin-bottom: var(--sp-4); }
+svg.qr { width: min(240px, 65vw); max-width: 100%; height: auto; border-radius: var(--r-md); forced-color-adjust: none; }
 svg.qr .qr-bg { fill: var(--qr-light); }
 svg.qr .qr-fg { fill: var(--qr-dark); }
-.phonecodes.expired svg.qr, .qrcard.expired svg.qr { opacity: .25; }
-.qrcard .check { width: 100%; text-align: start; margin-top: var(--sp-2); }
-.qrcard .check summary { justify-content: center; font-weight: 600; font-size: var(--fs-sm); }
-.qrcard .check code { overflow-wrap: anywhere; font-size: var(--fs-sm); }
-.phonedone { max-width: 760px; margin-bottom: var(--sp-4); }
-.manual { max-width: 760px; margin-top: var(--sp-3); }
-.manual code { overflow-wrap: anywhere; }
+.pairaddress, .pairkey { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.pairaddress code, .pairkey code { padding: 0; background: transparent; user-select: all; }
+.pairaddress button { font-size: var(--fs-sm); padding-inline: var(--sp-3); }
+.pairkey { margin-top: var(--sp-3); background: var(--surface-muted); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); }
+#pairCode { font: 650 var(--fs-xl)/1.4 var(--font-mono); letter-spacing: .1em; }
+#pairExpiry, .phonecodes summary { font-size: var(--fs-sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+#phones code, .phonedevices span { overflow-wrap: anywhere; }
+#phones .manual { margin-block: var(--sp-3); padding-block: var(--sp-2); }
+@media (max-width: 780px) {
+  #phones .phonecodes { grid-template-columns: minmax(0, 1fr); }
+  .pairguide, .scanpane { padding: var(--sp-4); }
+}
 
 /* ---- Made and kept (OMNIMIND lane U, ADR-079): grays from the theme tokens; a hue only on a warning line ---- */
 .art-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

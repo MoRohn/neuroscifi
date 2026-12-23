@@ -1,7 +1,7 @@
 """The phone setup page (ADR-043): plain HTTP on the LAN, so a phone that does not trust the Spark's private CA yet can
 reach it from a QR code. It serves a few static files, the CA certificate (public data, never a key) and a small
 JSON description, and nothing else: no Pocket app, no API, no pairing code. The certificate is offered only for
-SETUP_WINDOW after the owner asks for codes (Add a phone, `nsf add-phone`; not at bridge start-up and not on the
+SETUP_WINDOW after the owner asks for codes (Add a device, `nsf add-phone`; not at bridge start-up and not on the
 console's automatic renewals); outside that window the page says how to open it again. The pairing code itself never
 travels over this port: it is in the second QR code, an https:// URL whose fragment the browser never sends to any
 server. Plain HTTP is unauthenticated, so this page shows no fingerprint (an impostor would show its own): the check
@@ -89,6 +89,8 @@ class SetupHandler(BaseHTTPRequestHandler):
                 (allowed and hostname.lower() not in allowed):
             return self.reply(421)
         path = self.path.split("?", 1)[0]
+        if path == "/neurosf/setup":
+            path = "/"
         if path in FILES:
             file, mime = FILES[path]
             try:

@@ -1003,7 +1003,7 @@ def test_keep_this_phone_paired_says_who_can_read_it_and_takes_an_optional_code(
     bridge.invite("again")
     pair(page, "again")
     page.locator("#keepcode").fill("4711")
-    page.get_by_role("button", name="Keep this phone paired", exact=True).click()
+    page.get_by_role("button", name="Keep this device paired", exact=True).click()
     expect(page.locator("#pairhelp")).to_contain_text("behind your code")
     token = page.evaluate("window.pocketToken()")
     page.reload()
@@ -1032,9 +1032,9 @@ def test_a_phone_stays_paired_until_your_machine_unpairs_it(bridge, new_page):
     page = new_page()
     page.goto(bridge.url)
     pair(page)
-    expect(page.locator("#keepq")).to_have_text("Keep this phone paired?")           # O-8: asked, nothing kept yet
-    page.get_by_role("button", name="Keep this phone paired", exact=True).click()
-    expect(page.locator("#pairhelp")).to_contain_text("This phone stays paired.")
+    expect(page.locator("#keepq")).to_have_text("Keep this device paired?")           # O-8: asked, nothing kept yet
+    page.get_by_role("button", name="Keep this device paired", exact=True).click()
+    expect(page.locator("#pairhelp")).to_contain_text("This device stays paired.")
     token = page.evaluate("window.pocketToken()")
     page.reload()
     expect(page.locator("#linkstate")).to_have_text("Paired with your machine")

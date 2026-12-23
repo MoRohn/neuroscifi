@@ -15,12 +15,12 @@ from neuroscifi.webcortex import mcp
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_every_version_declaration_is_1_1_1():
+def test_every_version_declaration_is_1_1_2():
     pyproject = (ROOT / "pyproject.toml").read_text()
     assert not re.search(r'(?m)^version = "', pyproject), "pyproject.toml repeats the version"
     assert 'dynamic = ["version"]' in pyproject and 'version = {attr = "neuroscifi.__version__"}' in pyproject
     badge = re.search(r"badge/version-([0-9a-z.]+)-", (ROOT / "README.md").read_text()).group(1)
-    assert neuroscifi.__version__ == mcp.SERVER_INFO["version"] == badge == "1.1.1"
+    assert neuroscifi.__version__ == mcp.SERVER_INFO["version"] == badge == "1.1.2"
     assert str(Version(neuroscifi.__version__)) == neuroscifi.__version__        # Python packaging's own spelling
 
 
@@ -35,7 +35,7 @@ def test_the_web_user_agent_names_the_release():
     assert net._product_token(config.USER_AGENT) == "neuroscifi-webcortex"
     script = (ROOT / "deploy" / "open-websearch" / "apply-honest-ua.mjs").read_text()
     assert f'export const USER_AGENT = "{config.USER_AGENT}";' in script
-    assert gateway.USER_AGENT == "NeuroSciFi-Inference/1.1" and weights.USER_AGENT == "neuroscifi/1.1.1"
+    assert gateway.USER_AGENT == "NeuroSciFi-Inference/1.1" and weights.USER_AGENT == "neuroscifi/1.1.2"
 
 
 def _git(*args, cwd):
@@ -53,7 +53,7 @@ def test_the_app_identity_is_the_checkouts_commit_else_the_archive_marker_else_u
     _git("commit", "-qm", "one", cwd=checkout)
     head = _git("rev-parse", "HEAD", cwd=checkout)
     (checkout / ".neuroscifi-archive").write_text("f" * 40 + "\n")          # git wins over a marker
-    assert setup_record.app_identity(checkout) == {"version": "1.1.1", "commit": head}
+    assert setup_record.app_identity(checkout) == {"version": "1.1.2", "commit": head}
     unpacked = tmp_path / "unpacked"
     unpacked.mkdir()
     (unpacked / ".neuroscifi-archive").write_text("0123456789abcdef0123456789abcdef01234567\n")
@@ -64,18 +64,18 @@ def test_the_app_identity_is_the_checkouts_commit_else_the_archive_marker_else_u
 
 
 def test_nsf_version_prints_the_version_and_the_installed_commit(capsys, monkeypatch):
-    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.1", "commit": "a" * 40})
+    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.2", "commit": "a" * 40})
     try:
         cli.build_parser().parse_args(["--version"])
     except SystemExit as stop:
         assert stop.code == 0
-    assert capsys.readouterr().out == f"nsf 1.1.1 (commit {'a' * 40})\n"
-    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.1", "commit": None})
+    assert capsys.readouterr().out == f"nsf 1.1.2 (commit {'a' * 40})\n"
+    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.2", "commit": None})
     try:
         cli.build_parser().parse_args(["--version"])
     except SystemExit as stop:
         assert stop.code == 0
-    assert capsys.readouterr().out == "nsf 1.1.1 (unknown commit)\n"
+    assert capsys.readouterr().out == "nsf 1.1.2 (unknown commit)\n"
 
 
 def test_nsf_version_of_this_checkout_names_its_head():
@@ -85,13 +85,13 @@ def test_nsf_version_of_this_checkout_names_its_head():
 
 
 def test_the_setup_record_keeps_the_version_and_commit_of_the_app_that_ran_setup(tmp_path, monkeypatch):
-    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.1", "commit": "b" * 40})
+    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.2", "commit": "b" * 40})
     path = tmp_path / "config" / "setup.json"
     setup_cli._write_record(path, {"version": 2, "db": "/x.sqlite", "profile": "core"})
     record = json.loads(path.read_text())
-    assert record["app"] == {"version": "1.1.1", "commit": "b" * 40}
+    assert record["app"] == {"version": "1.1.2", "commit": "b" * 40}
     assert {k: v for k, v in record.items() if k != "app"} == {"version": 2, "db": "/x.sqlite", "profile": "core"}
-    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.1", "commit": "c" * 40})
+    monkeypatch.setattr(setup_record, "app_identity", lambda root=None: {"version": "1.1.2", "commit": "c" * 40})
     setup_cli._write_record(path, {"version": 2, "db": "/x.sqlite", "profile": "core"})     # a later app's setup
     assert json.loads(path.read_text())["app"]["commit"] == "c" * 40
 

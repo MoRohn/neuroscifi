@@ -28,7 +28,7 @@ while the person speaks are a "heard" event dispatched on the Voice panel's real
 recognise nothing), so they reach the bubble through the page's own wiring. Before each
 capture the console's instance id, Pocket's hand-off code and key fingerprints are masked (text only), and a capture
 whose visible text shows a host path, the host name, a loopback address, an e-mail address or a long hex id fails.
-The two codes of Add a phone encode the scratch bridge's addresses: that capture also fails when one of them names
+The two codes of Add a device encode the scratch bridge's addresses: that capture also fails when one of them names
 this computer or is not the helper's example name or a loopback address.
 
 Chromium: NSF_CHROMIUM, else /usr/bin/chromium, else Playwright's bundled Chromium. Captures are taken at
@@ -293,7 +293,7 @@ def leak_check(page, name):
 
 
 def code_hosts_check(page, name, example):
-    """Refuse an Add a phone capture whose codes encode an address that names this computer (socket.gethostname(), a
+    """Refuse an Add a device capture whose codes encode an address that names this computer (socket.gethostname(), a
     local call) or is not `example` (the helper's example name) or loopback. The codes are not decoded: the page writes
     out the same addresses from the same reply (#setupUrl is code 1; code 2 is #appUrl with the one-use code in its
     fragment), and those are read."""
@@ -943,7 +943,7 @@ def encode_clip(clip, out_dir, name, width):
     return [out]
 
 
-# ---- Add a phone (ADR-043): the console's two codes and the phone setup page ---------------------------------------
+# ---- Add a device (ADR-043): the console's two codes and the phone setup page ---------------------------------------
 IPHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
              "Version/18.1 Mobile/15E148 Safari/604.1")
 
@@ -962,6 +962,8 @@ def add_a_phone(browser, tmp, raw):
     folder = tmp / "phones"
     folder.mkdir()
     spark = tps.Spark(folder, _Env())
+    # Show the DNS-only example on the LAN screen. The socket stays on loopback.
+    spark.bridges[0].server_address = ("192.0.2.10", spark.port)
     shots = {}
     try:
         for theme in THEMES:
@@ -971,7 +973,7 @@ def add_a_phone(browser, tmp, raw):
             tcr.go(page, "phones")
             expect(page.locator("#qrPair svg.qr")).to_have_count(1)
             code_hosts_check(page, f"setup-console-{theme}", tps.EXAMPLE_HOST)
-            mask(page, [["#instanceId", "demo"]])
+            mask(page, [["#instanceId", "demo"], ["#pairCode", "DEMO CODE"]])
             settle(page, 400)
             path = raw / f"setup-console-{theme}.png"
             snap(page, path, path.stem)
@@ -979,7 +981,7 @@ def add_a_phone(browser, tmp, raw):
             ctx.close()
             ctx = context(browser, 390, 844, theme, touch=True, user_agent=IPHONE_UA)
             page = ctx.new_page()
-            page.goto(f"http://127.0.0.1:{spark.setup_port}/")
+            page.goto(f"http://127.0.0.1:{spark.setup_port}/neurosf/setup")
             expect(page.locator("#trust")).to_have_text(re.compile("Not yet trusted"))
             path = raw / f"setup-phone-{theme}.png"
             leak_check(page, path.stem)

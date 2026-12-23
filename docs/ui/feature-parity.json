@@ -254,6 +254,29 @@
         "pocket.spark.keep",
         "pocket.spark.code"
       ]
+    },
+    {
+      "id": "PAIRING-2026-12-23",
+      "date": "2026-12-23",
+      "summary": "The owner requested a more intuitive, clean pairing process for a phone, tablet or computer and a branded URL. This covers the device-neutral labels and pairing instructions only. The exact wording is an implementation choice. No permission, limit, privacy control or authentication rule is waived.",
+      "fields": [
+        "words",
+        "scripted",
+        "shows"
+      ],
+      "rows": [
+        "console.disclose.linked-share",
+        "console.disclose.phone-fingerprint",
+        "console.disclose.phones",
+        "console.nav",
+        "console.phones",
+        "console.phones.manual",
+        "console.recover.codes-expired",
+        "console.recover.codes-replaced",
+        "pocket.disclose.unpair-all",
+        "setup.disclose.certificate",
+        "setup.disclose.private"
+      ]
     }
   ],
   "pages": {
@@ -264,16 +287,16 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "48f969f7c5a91b884b9c856e8e568858ba2778b8895fbdee97167e9eefe2710d",
-      "words": 2624
+      "words_sha256": "ab0100a7b8f3c24ba9832fe53e374b512542b5db3a1d6f47de3314a595160bb1",
+      "words": 2620
     },
     "src/neuroscifi/pocket/web/index.html": {
-      "words_sha256": "30d5152dddcb09058b0ccfaa3c5d0841477490c80be1fa532b631aad72394076",
-      "words": 785
+      "words_sha256": "8a6e8f14ed366a2eb2fcfa6490b263a070f4218fd0071f75bcea6301ae591ff3",
+      "words": 772
     },
     "src/neuroscifi/pocket/web/setup.html": {
-      "words_sha256": "e06997b3a4f9ed16dc1d3ca314d404b391f88eed1185c5dcbb36cd571482d0b0",
-      "words": 377
+      "words_sha256": "faf64eab86f4bd138070cab09d513221301a6f45e3eaf016d87155387fb34561",
+      "words": 368
     },
     "src/neuroscifi/presence/web/gallery.html": {
       "words_sha256": "93bb1254cd1824c99cbcdeb8a457281b7c79c4426370355d186a0daacadc055f",
@@ -676,14 +699,6 @@
       "approved_by_owner_on": "2026-12-04"
     },
     {
-      "row": "console.phones",
-      "field": "scripted",
-      "item": "Check it is really your Spark (optional)",
-      "reason": "MACHINE-WORDS-2026-12-05: the disclosure the page builds is named 'Check it is really your machine (optional)' instead of 'Check it is really your Spark (optional)'; the computer's new word, nothing else.",
-      "decision": "MACHINE-WORDS-2026-12-05",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
       "row": "pocket.pair-nudge",
       "field": "scripted",
       "item": "Enter it under Your Spark",
@@ -745,14 +760,6 @@
       "item": null,
       "reason": "AGENT-NAME: the sentence names the one you talk to through the agent's token, shown as 'your Neuro agent' until a name is chosen; what it tells a person is unchanged.",
       "decision": "AGENT-NAME",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
-      "row": "console.disclose.phone-fingerprint",
-      "field": "words",
-      "item": null,
-      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
-      "decision": "MACHINE-WORDS-2026-12-05",
       "approved_by_owner_on": "2026-12-05"
     },
     {
@@ -836,22 +843,6 @@
       "approved_by_owner_on": "2026-12-05"
     },
     {
-      "row": "pocket.disclose.unpair-all",
-      "field": "words",
-      "item": null,
-      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
-      "decision": "MACHINE-WORDS-2026-12-05",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
-      "row": "pocket.disclose.unpair-all",
-      "field": "scripted",
-      "item": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.",
-      "reason": "MACHINE-WORDS-2026-12-05: the dialog the page builds is named 'Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine.' instead of 'Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.'; the computer's new word, nothing else.",
-      "decision": "MACHINE-WORDS-2026-12-05",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
       "row": "pocket.disclose.outbox-remove",
       "field": "words",
       "item": null,
@@ -896,22 +887,6 @@
       "field": "scripted",
       "item": "Erase this browser's encrypted vault and session memory? Spark copies have separate controls.",
       "reason": "MACHINE-WORDS-2026-12-05: the dialog the page builds is named 'Erase this browser's encrypted vault and session memory? Copies on your machine have separate controls.' instead of 'Erase this browser's encrypted vault and session memory? Spark copies have separate controls.'; the computer's new word, nothing else.",
-      "decision": "MACHINE-WORDS-2026-12-05",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
-      "row": "setup.disclose.private",
-      "field": "words",
-      "item": null,
-      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
-      "decision": "MACHINE-WORDS-2026-12-05",
-      "approved_by_owner_on": "2026-12-05"
-    },
-    {
-      "row": "setup.disclose.certificate",
-      "field": "words",
-      "item": null,
-      "reason": "MACHINE-WORDS-2026-12-05: the computer is named 'your machine' where the sentence said 'Spark'; what it tells a person is unchanged.",
       "decision": "MACHINE-WORDS-2026-12-05",
       "approved_by_owner_on": "2026-12-05"
     },
@@ -1282,6 +1257,134 @@
       "reason": "DAY1-RUN-2026-12-16, DAY1-L12: Said the session token was rejected and named `nsf console`; it now says the link is no longer valid because NeuroSciFi was started again, and to open the link `nsf start` printed.",
       "decision": "DAY1-RUN-2026-12-16",
       "approved_by_owner_on": "2026-12-16"
+    },
+    {
+      "row": "console.nav",
+      "field": "scripted",
+      "item": "Add a phone",
+      "reason": "Device pairing redesign. Add a device",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.phones",
+      "field": "scripted",
+      "item": "Check it is really your Spark (optional)",
+      "reason": "Device pairing redesign. Check the certificate fingerprint",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.phones.manual",
+      "field": "scripted",
+      "item": "Can't scan the codes?",
+      "reason": "Device pairing redesign. Can’t connect?",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.phones.manual",
+      "field": "scripted",
+      "item": "Adding a tablet or a second phone to the same family?",
+      "reason": "Device pairing redesign. Link another device to a shared history",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.disclose.phone-fingerprint",
+      "field": "shows",
+      "item": null,
+      "reason": "Device pairing redesign. inside the fold 'Can’t connect?'",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.disclose.linked-share",
+      "field": "shows",
+      "item": null,
+      "reason": "Device pairing redesign. inside the fold 'Link another device to a shared history'",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.disclose.phones",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. Connect a phone, tablet or computer to the same private network. Each device starts with its own history. To share history, see the linking instructions below.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.disclose.phone-fingerprint",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. Compare the SHA-256 fingerprint in the device’s certificate details with this one. Stop if they differ.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.disclose.linked-share",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. Complete setup on the new device. In Pocket on an already paired device, choose Link another device. Enter that code on the new device instead of the one above. Linked devices share their questions and answers.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.recover.codes-expired",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. Invitation expired. Choose Show new codes when ready.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "console.recover.codes-replaced",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. This invitation is no longer active. Choose Show new codes to start again.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "setup.disclose.private",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. Trust your computer once so Pocket can connect over HTTPS.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "setup.disclose.certificate",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. This file identifies your computer. It is not an app and holds no secrets. Only continue on a private network you trust.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "setup.disclose.certificate",
+      "field": "shows",
+      "item": null,
+      "reason": "Device pairing redesign. while the secure connection is not yet ready",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "pocket.disclose.unpair-all",
+      "field": "scripted",
+      "item": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.",
+      "reason": "Device pairing redesign. Erase this pairing and every device linked with it? Each loses access and its records on your machine.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
+    },
+    {
+      "row": "pocket.disclose.unpair-all",
+      "field": "words",
+      "item": null,
+      "reason": "Device pairing redesign. Erase this pairing and every device linked with it? Each loses access and its records on your machine.",
+      "decision": "PAIRING-2026-12-23",
+      "approved_by_owner_on": "2026-12-23"
     }
   ],
   "structural_ids": {
@@ -1638,7 +1741,7 @@
         },
         {
           "role": "link",
-          "name": "Add a phone",
+          "name": "Add a device",
           "in": "src/neuroscifi/presence/web/destinations.mjs"
         },
         {
@@ -5535,11 +5638,11 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 391
+        "line": 468
       },
-      "label": "Add a phone or tablet",
+      "label": "Add a device",
       "capability": "Add a phone or tablet by scanning two codes: the first makes it trust your Spark, the second pairs it; new codes appear by themselves and the page says when the phone has paired.",
-      "note": "Codes expire after 5 minutes (the setup page after 15); the page says when Pocket is not running.",
+      "note": "A phone, tablet or computer can use a QR code or enter the one-use code. The certificate download lasts 15 minutes. A loopback listener shows a local-only warning.",
       "controls": [
         "phones",
         "phoneStatus",
@@ -5560,7 +5663,12 @@
         "pairExpiry",
         "phoneNew",
         "h-phoneDevices",
-        "phoneDevices"
+        "phoneDevices",
+        "showPair",
+        "showSetup",
+        "qrPairCard",
+        "setupStep",
+        "pairNumber"
       ],
       "api": [
         "POST /api/phones/invite",
@@ -5581,7 +5689,7 @@
       "scripted": [
         {
           "role": "disclosure",
-          "name": "Check it is really your machine (optional)",
+          "name": "Check the certificate fingerprint",
           "in": "src/neuroscifi/console/web/index.html"
         }
       ],
@@ -5804,16 +5912,19 @@
         "view": "phones",
         "section": "setupUrl",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 433
+        "line": 505
       },
-      "label": "Can't scan the codes?",
+      "label": "Pair in a browser",
       "capability": "Set up and pair a phone by typing two addresses and a pairing code, and compare the certificate fingerprint to be sure it is your own Spark.",
-      "note": "Folded away under 'Can't scan the codes?'; the tablet-in-the-same-family advice sits below it.",
+      "note": "Both addresses and the manual code are visible. The copy buttons copy only the addresses.",
       "controls": [
         "setupUrl",
         "appUrl",
         "pairCode",
-        "caPrint"
+        "caPrint",
+        "copyApp",
+        "copySetup",
+        "certHelp"
       ],
       "api": [
         "POST /api/phones/invite"
@@ -5830,12 +5941,12 @@
       "scripted": [
         {
           "role": "disclosure",
-          "name": "Can't scan the codes?",
+          "name": "Can’t connect?",
           "in": "src/neuroscifi/console/web/index.html"
         },
         {
           "role": "disclosure",
-          "name": "Adding a tablet or a second phone to the same family?",
+          "name": "Link another device to a shared history",
           "in": "src/neuroscifi/console/web/index.html"
         }
       ],
@@ -8106,11 +8217,11 @@
         "view": null,
         "section": "steps",
         "file": "src/neuroscifi/pocket/web/setup.html",
-        "line": 16
+        "line": 14
       },
-      "label": "Set up Pocket on this phone",
+      "label": "Set up Pocket",
       "capability": "Download the certificate that lets this phone trust your Spark, with install steps written for iPhone, Android or other devices.",
-      "note": "Served over plain HTTP by the setup page while the Spark's 15-minute setup window is open.",
+      "note": "Offers the public certificate, with iOS, iPadOS, Android, macOS, Windows and browser instructions.",
       "controls": [
         "steps",
         "step-download",
@@ -8139,7 +8250,7 @@
         "view": null,
         "section": "closed",
         "file": "src/neuroscifi/pocket/web/setup.html",
-        "line": 11
+        "line": 10
       },
       "label": "This setup page is resting",
       "capability": "Says that the setup window has closed and how to open it again (Add a phone on the console, or nsf add-phone).",
@@ -8169,11 +8280,11 @@
         "view": null,
         "section": "step-check",
         "file": "src/neuroscifi/pocket/web/setup.html",
-        "line": 41
+        "line": 46
       },
-      "label": "Pair with your Spark",
+      "label": "Connect to Pocket",
       "capability": "Checks every few seconds whether this phone already trusts your Spark, then says to scan the second code.",
-      "note": "The check asks for the Spark's icon over HTTPS; it succeeds only once the certificate is trusted.",
+      "note": "A successful HTTPS icon response enables the link to the pairing form. The setup page never handles the code.",
       "controls": [
         "step-check",
         "trust",
@@ -8191,7 +8302,13 @@
         "route": null
       },
       "kind": "destination",
-      "scripted": [],
+      "scripted": [
+        {
+          "role": "link",
+          "name": "Continue to pairing",
+          "in": "src/neuroscifi/pocket/web/setup.html"
+        }
+      ],
       "check": null,
       "announces": [
         {
@@ -12276,7 +12393,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 393
+        "line": 470
       },
       "label": "Each phone has its own history",
       "capability": "Told that each phone added gets its own private history, and how to put a tablet in the same family.",
@@ -12293,7 +12410,7 @@
         "route": "#phones"
       },
       "check": null,
-      "words": "Point the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.",
+      "words": "Connect a phone, tablet or computer to the same private network. Each device starts with its own history. To share history, see the linking instructions below.",
       "beside": {
         "id": "phoneCodes"
       },
@@ -12307,7 +12424,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 436
+        "line": 507
       },
       "label": "Compare the fingerprint",
       "capability": "Told to compare the certificate fingerprint on the phone with the one shown here.",
@@ -12324,11 +12441,11 @@
         "route": "#phones"
       },
       "check": null,
-      "words": "To check you are talking to your own machine, compare this fingerprint with the certificate details on the phone:",
+      "words": "Compare the SHA-256 fingerprint in the device’s certificate details with this one. Stop if they differ.",
       "beside": {
         "id": "caPrint"
       },
-      "shows": "inside the fold 'Can't scan the codes?'"
+      "shows": "inside the fold 'Can’t connect?'"
     },
     {
       "id": "console.disclose.linked-share",
@@ -12338,7 +12455,7 @@
         "view": "phones",
         "section": "phones",
         "file": "src/neuroscifi/console/web/index.html",
-        "line": 440
+        "line": 528
       },
       "label": "Linked devices share",
       "capability": "Told that linked devices share their questions and answers.",
@@ -12355,12 +12472,12 @@
         "route": "#phones"
       },
       "check": null,
-      "words": "Do step 1 on the new device. Then, on a device that is already paired, open Pocket and choose Link my phone or tablet, and enter the code it shows on the new device. Linked devices share their questions and answers.",
+      "words": "Complete setup on the new device. In Pocket on an already paired device, choose Link another device. Enter that code on the new device instead of the one above. Linked devices share their questions and answers.",
       "beside": {
         "role": "disclosure",
-        "name": "Adding a tablet or a second phone to the same family?"
+        "name": "Link another device to a shared history"
       },
-      "shows": "inside the fold 'Adding a tablet or a second phone to the same family?'"
+      "shows": "inside the fold 'Link another device to a shared history'"
     },
     {
       "id": "console.disclose.voice-consent",
@@ -13139,7 +13256,7 @@
         "view": "spark",
         "section": null,
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 459
+        "line": 484
       },
       "label": "Forgetting all linked devices",
       "capability": "Told, before forgetting all linked devices, that each loses access and its records.",
@@ -13148,7 +13265,7 @@
       "scripted": [
         {
           "role": "dialog",
-          "name": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine.",
+          "name": "Erase this pairing and every device linked with it? Each loses access and its records on your machine.",
           "in": "src/neuroscifi/pocket/web/mobile.js"
         }
       ],
@@ -13164,7 +13281,7 @@
         "route": "#spark"
       },
       "check": null,
-      "words": "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine.",
+      "words": "Erase this pairing and every device linked with it? Each loses access and its records on your machine.",
       "beside": {
         "id": "unpairall"
       },
@@ -13391,7 +13508,7 @@
         "route": null
       },
       "check": null,
-      "words": "About two minutes, once per phone. Your phone learns to trust your machine, so everything between them stays private.",
+      "words": "Trust your computer once so Pocket can connect over HTTPS.",
       "beside": {
         "id": "steps"
       },
@@ -13405,7 +13522,7 @@
         "view": null,
         "section": "step-download",
         "file": "src/neuroscifi/pocket/web/setup.html",
-        "line": 19
+        "line": 17
       },
       "label": "The certificate holds no secrets",
       "capability": "Told, beside the download, that the certificate is not an app and holds no secrets.",
@@ -13422,11 +13539,11 @@
         "route": null
       },
       "check": null,
-      "words": "It is a small file that tells this phone your machine is genuine. It is not an app and holds no secrets.",
+      "words": "This file identifies your computer. It is not an app and holds no secrets. Only continue on a private network you trust.",
       "beside": {
         "id": "download"
       },
-      "shows": "always"
+      "shows": "while the secure connection is not yet ready"
     },
     {
       "id": "setup.disclose.impostor",
@@ -13436,7 +13553,7 @@
         "view": null,
         "section": null,
         "file": "src/neuroscifi/pocket/web/setup.html",
-        "line": 53
+        "line": 60
       },
       "label": "Check on a trusted network",
       "capability": "Told why this page cannot show the fingerprint and to check it on a home network you trust.",
@@ -13497,7 +13614,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/console/server.py",
-        "line": 37,
+        "line": 38,
         "match": "MAX_TEXT_BODY = 8192"
       },
       "label": "Question size in bytes (console)",
@@ -13526,7 +13643,7 @@
         "view": "monitors",
         "section": "monHours",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3461,
+        "line": 3478,
         "match": "hours < 1"
       },
       "label": "Monitor interval",
@@ -13671,7 +13788,7 @@
         "view": "phones",
         "section": "pairExpiry",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 62,
+        "line": 63,
         "match": "INVITATION_SECONDS = 300"
       },
       "label": "How long a pairing code works",
@@ -13700,7 +13817,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3546,
+        "line": 3566,
         "match": "PHONE_RENEWALS = 6"
       },
       "label": "New codes by themselves",
@@ -13903,7 +14020,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 77,
+        "line": 80,
         "match": "SUBMISSIONS_PER_HOUR = 10"
       },
       "label": "Questions an hour",
@@ -13932,7 +14049,7 @@
         "view": "research",
         "section": "researchmsg",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 78,
+        "line": 81,
         "match": "REFUSALS_PER_HOUR = 20"
       },
       "label": "Refused questions an hour",
@@ -14253,7 +14370,7 @@
         "view": "spark",
         "section": "paired",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 54,
+        "line": 55,
         "match": "FAMILY_DEVICES = 6"
       },
       "label": "Devices in one family",
@@ -14282,7 +14399,7 @@
         "view": "spark",
         "section": "handoff",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 1268,
+        "line": 1285,
         "match": "now+300"
       },
       "label": "How long a link code works",
@@ -14311,7 +14428,7 @@
         "view": "spark",
         "section": "pairhelp",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 49,
+        "line": 50,
         "match": "DAY = 86400"
       },
       "label": "How long your Spark keeps what you share",
@@ -14402,7 +14519,7 @@
         "view": "sensor",
         "section": "session",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 181,
+        "line": 185,
         "match": "timed ? 300000"
       },
       "label": "Listening session length",
@@ -14491,7 +14608,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3680,
+        "line": 3752,
         "match": "}, 2000)"
       },
       "label": "Add a phone checks for the phone",
@@ -14607,7 +14724,7 @@
         "view": null,
         "section": "linkstate",
         "file": "src/neuroscifi/pocket/web/mobile.js",
-        "line": 74,
+        "line": 77,
         "match": "Math.min(30000"
       },
       "label": "Pocket checks an unreachable Spark again",
@@ -14665,7 +14782,7 @@
         "view": null,
         "section": "trust",
         "file": "src/neuroscifi/pocket/web/setup.mjs",
-        "line": 37,
+        "line": 53,
         "match": "setTimeout(check, 2500)"
       },
       "label": "The setup page checks the certificate",
@@ -15019,7 +15136,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3452
+        "line": 3733
       },
       "label": "Phone codes expired",
       "capability": "Told, after the codes renewed themselves 6 times, that they expired and how to get new ones.",
@@ -15036,7 +15153,7 @@
         "route": "#phones"
       },
       "check": null,
-      "words": "These codes expired. Choose Show new codes when the phone is ready.",
+      "words": "Invitation expired. Choose Show new codes when ready.",
       "focus_after": null
     },
     {
@@ -15047,7 +15164,7 @@
         "view": "phones",
         "section": "phoneStatus",
         "file": "src/neuroscifi/console/web/console.js",
-        "line": 3449
+        "line": 3730
       },
       "label": "Phone codes replaced",
       "capability": "Told that newer codes were made elsewhere and how to use this page again.",
@@ -15064,7 +15181,7 @@
         "route": "#phones"
       },
       "check": null,
-      "words": "Newer codes were made elsewhere (another console tab, or nsf add-phone). Choose Show new codes to use this page.",
+      "words": "This invitation is no longer active. Choose Show new codes to start again.",
       "focus_after": null
     },
     {
@@ -16801,7 +16918,7 @@
         "view": null,
         "section": "trust",
         "file": "src/neuroscifi/pocket/web/setup.mjs",
-        "line": 36
+        "line": 49
       },
       "label": "Phone does not trust the Spark yet",
       "capability": "Told, while the phone does not trust the Spark's certificate yet, to follow the steps and come back.",

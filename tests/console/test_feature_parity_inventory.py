@@ -128,9 +128,43 @@ MACHINE_WORDS_WORDS = ("The product's own interface should change too with these
 # ASK_SIMPLE_NOW does for ASK-SIMPLE): the row's words, the new name of the scripted control the approval names (the
 # old name is its item), or the disclosure's `shows` (one fold, renamed). An approval counts only while the row holds
 # that value, so it never excuses a later change of the same field. Regenerate a line only with the change it excuses.
+# The cross-device pairing request covers only these specific instruction and label changes.
+PAIRING = "PAIRING-2026-12-23"
+PAIRING_NOW = {
+    ('console.nav', 'scripted', 'Add a phone'):
+        "5469d968624a7e5d1dc6e7c114917a4a8d0409d7a4f7d9b211740395422a0fdc",
+    ('console.phones', 'scripted', 'Check it is really your Spark (optional)'):
+        "a3274f64029ba9b7f6cfb44b32194eebce74d0f1a54a592bfb490522f7d4b58c",
+    ('console.phones.manual', 'scripted', "Can't scan the codes?"):
+        "1668a5d3243e8d7da475485ae6b1cb66478977a0ea6f76e1fcf868b06f6aff1e",
+    ('console.phones.manual', 'scripted', 'Adding a tablet or a second phone to the same family?'):
+        "381448a2b6bd6687918f3242f8c6c305d42ba9148623fc6306525b92ad452dc2",
+    ('console.disclose.phone-fingerprint', 'shows', None):
+        "9823cfea5f15e2a39d5bb0fd16e3c06952c9b6328414b048511adc2db794c11b",
+    ('console.disclose.linked-share', 'shows', None):
+        "d3aba6267c0863e4e564f827658f570b47bf26b9b2b96d2cbd3e06d6d4142a61",
+    ('console.disclose.phones', 'words', None):
+        "60ec2333b0ad77e8db65b184bdbe299af55dacd7b13a24052415499d8ac50f0f",
+    ('console.disclose.phone-fingerprint', 'words', None):
+        "5faeb6b39c37c87c02f8c7a1eb838ef4ba295b3aab41757cae1962a0beca0943",
+    ('console.disclose.linked-share', 'words', None):
+        "b6cdb0c9b7f08f942639ba867c8b413e52c373ad71942c26bf8d53494e825dc4",
+    ('console.recover.codes-expired', 'words', None):
+        "df18d86dd8d7ae21e51a3da1a19f829e4844af10be1717b0f24a6876697fdde5",
+    ('console.recover.codes-replaced', 'words', None):
+        "0acce7c02d233b59f5a28ad0e539edcea0761b42721e22fe5957a85a32ac4667",
+    ('setup.disclose.private', 'words', None):
+        "da4dd4469b336bdeb6ecffd042f77579b6a97076a532b07a1ecaca7922c25c50",
+    ('setup.disclose.certificate', 'words', None):
+        "4188e1c91648513bb7e8f50da7a80bb669e4ddeed9db56a10d8733a09df95196",
+    ('setup.disclose.certificate', 'shows', None):
+        "fb2fde83545555a40d3112ebb9b99c66ffcac1d77406099d4cff428919cf1ee8",
+    ('pocket.disclose.unpair-all', 'scripted', 'Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark.'):
+        "af446b28e8f883c092e833a19f2a8e6e37a598d5003cddc2bdacc29f8af478ec",
+    ('pocket.disclose.unpair-all', 'words', None):
+        "af446b28e8f883c092e833a19f2a8e6e37a598d5003cddc2bdacc29f8af478ec",
+}
 W_NOW = {
-    ("console.phones", "scripted", "Check it is really your Spark (optional)"):
-        "7a671be523f6eb71bcf7663af3923518c42d518a789328290ae80d3838ba5b0e",
     ("pocket.pair-nudge", "scripted", "Enter it under Your Spark"):
         "27c9702fa7e241d26f9ab6a49fdefb8c411d27a7afd775e83bf70784b13c3e66",
     ("pocket.nav", "scripted", "Spark"):
@@ -147,8 +181,6 @@ W_NOW = {
         "8cab57c7e370d0eeb1ddeae3e3ca5f2b0eecf962c68433053049148057e82a1a",
     ("console.disclose.voice", "words", None):
         "254c28e4950bd46c92fc6adddd5e7d97a55400dd009544815a2745f5cd556dd2",
-    ("console.disclose.phone-fingerprint", "words", None):
-        "1c31d6ea8741ec9172db02133b05bed398437300088730f7cd793e75c83ee410",
     ("console.disclose.voice-consent", "words", None):
         "dde7b18a753a6f30ddb6dcc7568b9b988ed85b0ec4f9efa9877cb197070c9ce2",
     ("console.disclose.voice-check", "words", None):
@@ -169,10 +201,6 @@ W_NOW = {
         "fa6f89b345ff22caeb524de07f817ebbf7d5448651e84e69a18aa15b120e23d1",
     ("pocket.disclose.voice", "words", None):
         "0a11859ea1a6d38c3b930af0f7db3ea036d429bc70c69c6a62f93b58bad79e69",
-    ("pocket.disclose.unpair-all", "words", None):
-        "b5883a60042142e6c5d85e053027df5adb60cce142984bdc50dbbd18238bd9c5",
-    ("pocket.disclose.unpair-all", "scripted", "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your Spark."):
-        "b5883a60042142e6c5d85e053027df5adb60cce142984bdc50dbbd18238bd9c5",
     ("pocket.disclose.outbox-remove", "words", None):
         "2afd63bbc8fa2a432202b26ce7e14f5485ff6bd011f062b5a1388eab460cc188",
     ("pocket.disclose.outbox-remove", "scripted", "Remove this waiting question from this device? If an earlier try already reached your Spark, it stays there."):
@@ -185,10 +213,6 @@ W_NOW = {
         "8f66b68c61c057cbdca2dd6ab5a6ca04364ca0367164239b43fefd7c387bb589",
     ("pocket.disclose.wipe", "scripted", "Erase this browser's encrypted vault and session memory? Spark copies have separate controls."):
         "8f66b68c61c057cbdca2dd6ab5a6ca04364ca0367164239b43fefd7c387bb589",
-    ("setup.disclose.private", "words", None):
-        "37de082b7adf3c7426c8f88cd35b299b805037d615b7986ebe479d071b9ce621",
-    ("setup.disclose.certificate", "words", None):
-        "38b4162e25c935db57a3298edd798b97d350cf2de99e2aad485cbcebc442d399",
     ("setup.disclose.impostor", "shows", None):
         "ca7b3dd68975c4fcc213b3eb92c37bb6507c738e5ead8ee23e15d0112a185043",
     ("console.recover.web-off", "words", None):
@@ -283,7 +307,7 @@ DAY1_RUN_NOW = {
         "48f51368f209e85a5cff9bd958d5841d2ca0bb883d5b85c64ef4afad5a5f3eab",
 }
 # The owner's decisions O-3 and O-8 of 2026-12-16 (docs/release/day1-2026-12-16/DECISIONS.md) built on Pocket by Day 1
-# package 7: two new rows, "Keep this phone paired?" and the code asked before a kept pairing is used. New rows are
+# package 7: two new rows, "Keep this device paired?" and the code asked before a kept pairing is used. New rows are
 # compared with no baseline, so each value is pinned here (the capability by its digest); the words are package 7's,
 # not the owner's, and no approval cites this decision, as no existing row changed.
 DAY1_O8 = "DAY1-O8-2026-12-17"
@@ -416,6 +440,7 @@ DECISION_KEYS = {"id", "date", "summary", "fields", "rows"}
 # widening a decision in feature-parity.json fails until this line changes too, in the same commit, where a reviewer
 # sees it. Only add an answer the owner really gave (.omc/handoffs/presence/OWNER_DECISIONS.md, not committed).
 OWNER_DECISIONS_PINNED = {
+    PAIRING: "168870e86fdf78b1b69de42c00391091eba0a76cdb2c1a6e597f2810d7d9f509",
     "IDENTITY-2026-12-02": "a9fe091cbb2009b4ee08887e9920d312edad50a27d0de7970bd86195fb8894db",
     "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
     "PRESENCE-NAV": "2c573c39f1895601eac078ee6b5bf28ad115cf90a2054951e841d48f9bf99dc1",
@@ -837,6 +862,8 @@ def approval_problems(inventory, baseline):
             if decision["id"] == D_N7 and not w_holds(inventory, entry, D_N7_NOW):
                 problems.append(f"{what}: decision {D_N7} lets in only the new value this test pins (D_N7_NOW); the "
                                 "row holds another, so the approval does not count.")
+            if decision["id"] == PAIRING and not w_holds(inventory, entry, PAIRING_NOW):
+                problems.append(f"{what}: the pairing text differs from its pinned replacement.")
             if decision["id"] == DAY1_RUN and not w_holds(inventory, entry, DAY1_RUN_NOW):
                 problems.append(f"{what}: decision {DAY1_RUN} lets in only the new value this test pins (DAY1_RUN_NOW); "
                                 "the row holds another, so the approval does not count.")
@@ -1384,6 +1411,9 @@ def test_the_two_wording_decisions_let_in_only_the_values_they_pin():
     is not excused by it."""
     mine = {(a["row"], a["field"], a["item"]) for a in INVENTORY["owner_approved_changes"]
             if a["decision"] in (AGENT_NAME, MACHINE_WORDS)}
+    pairing = {(a["row"], a["field"], a["item"]) for a in INVENTORY["owner_approved_changes"]
+               if a["decision"] == PAIRING}
+    assert pairing == set(PAIRING_NOW)
     assert mine == set(W_NOW), sorted(mine ^ set(W_NOW), key=str)
     for rid, field, change, words in (
             ("pocket.disclose.voice", "words", lambda r: r.__setitem__("words", "Talk to {agent}."),
@@ -1436,7 +1466,7 @@ def test_the_day1_run_decision_lets_in_only_the_four_stale_texts_it_pins():
 
 def test_the_day1_o8_decision_covers_only_its_two_new_pocket_rows():
     """DAY1-O8-2026-12-17 cites O-3 and O-8 and says the wording is not the owner's; it covers only Pocket's two new rows
-    (Keep this phone paired?, and the code), which hold the values DAY1_O8_NEW_ROWS pins, with the statement O-8 asks
+    (Keep this device paired?, and the code), which hold the values DAY1_O8_NEW_ROWS pins, with the statement O-8 asks
     for on the page; no approval cites it, because no existing row changed."""
     x = next(x for x in INVENTORY["owner_decisions"] if x["id"] == DAY1_O8)
     assert (x["date"], sorted(x["rows"])) == ("2026-12-17", sorted(DAY1_O8_NEW_ROWS))
@@ -1452,7 +1482,7 @@ def test_the_day1_o8_decision_covers_only_its_two_new_pocket_rows():
     page = (ROOT / POCKET_PAGE).read_text()
     for words in ("whoever holds it unlocked can read what you told your Neuro agent and your last exchanges",
                   "talk to your Neuro agent as you", "Everyone who uses this browser could then read this pairing",
-                  "Keep this phone paired?", ">Keep this phone paired</button>", ">Only for now</button>",
+                  "Keep this device paired?", ">Keep this device paired</button>", ">Only for now</button>",
                   "Add a code (optional)", ">Forget this pairing</button>"):
         assert words in page, words
 

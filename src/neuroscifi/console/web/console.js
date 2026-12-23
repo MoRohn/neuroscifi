@@ -3047,6 +3047,23 @@ function wire() {
   $('phoneOwnYes').addEventListener('click', () => answerOwn(true));
   $('phoneOwnNo').addEventListener('click', () => answerOwn(false));
   $('phoneNew').addEventListener('click', () => loadPhones());
+  $('showPair').addEventListener('click', () => showPairQr(true));
+  $('showSetup').addEventListener('click', () => showPairQr(false));
+  for (const [button, address] of [['copySetup', 'setupUrl'], ['copyApp', 'appUrl']]) {
+    $(button).addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($(address).textContent);
+        $('phoneStatus').textContent = 'Address copied. Open it on the other device.';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents($(address));
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        $('phoneStatus').textContent = 'Address selected. Use Copy on your keyboard or in the browser menu.';
+      }
+    });
+  }
   $('confirmDialog').addEventListener('keydown', trapFocus); new ResizeObserver(([e]) => { if (e.target.scrollHeight > e.target.clientHeight + 1) e.target.setAttribute('tabindex', '0'); else { if (document.activeElement === e.target) $('confirmCancel').focus(); e.target.removeAttribute('tabindex'); } }).observe($('confirmText'));   // the confirmation's text is a stop for the keyboard only while it scrolls: the keys can then scroll it; when it stops scrolling while it holds the focus, Cancel takes it
   $('memKind').replaceChildren(...MEMORY_KINDS.map((k) => option(k, k)));
   $('memKind').value = 'research';
@@ -3484,6 +3501,9 @@ function renderRecall(r) {
 function lock(text) {
   state.token = null;
   state.ready = false;
+  clearTimeout(phone.timer);
+  phone.paired = null;
+  phoneView('locked');
   $('askBar').hidden = true;
   askBox?.lock();   // the microphone off and its control held until the console runs again
   // presence (presence/web/console-boot.mjs) stops polling and the entity goes back to the header
@@ -3523,7 +3543,7 @@ window.nsfConsoleToken = () => state.token;
 
 const LOADERS = { overview: loadOverview, teach: loadTeach, evidence: loadEvidence, questions: loadQuestions,
                   research: loadResearch, autonomy: loadAutonomy, knowledge: loadKnowledge, graphs: loadGraphs, checkpoints: loadCheckpoints,
-                  memory: loadMemory, voice: loadVoice, phones: () => loadPhones(), artifacts: loadArtifacts, growth: loadGrowth,
+                  memory: loadMemory, voice: loadVoice, phones: resumePhones, artifacts: loadArtifacts, growth: loadGrowth,
                   appearance: loadAppearance, privacy: loadPrivacy, monitors: loadMonitors, places: () => loadPlaces(),
                   trash: () => loadTrash(), install: () => loadInstall(),
                   learned: () => loadLearned() };
@@ -3538,7 +3558,7 @@ function loadArtifacts() {
     .catch((error) => { fill($('artifactList'), h('p', { class: 'msg error', text: `This view could not load: ${errorText(error)}` })); });
 }
 
-// ---- Add a phone (ADR-043) -------------------------------------------------------------------------------------
+// ---- Add a device (ADR-043) -------------------------------------------------------------------------------------
 // Two QR codes from the running Pocket bridge (console/phones.py): 1 opens the phone setup page (the CA certificate
 // and the steps), 2 is the Pocket app with a one-use pairing code in the URL fragment. While this view is open the
 // invitation is checked every 2 s; expired codes are renewed by themselves (at most PHONE_RENEWALS times without a
@@ -3560,41 +3580,83 @@ function phoneView(which) {
   $('phoneStopped').hidden = which !== 'stopped';
   $('phoneDone').hidden = which !== 'done';
   $('phoneCodes').hidden = which !== 'codes';
+  $('phoneNew').hidden = which !== 'codes' && which !== 'retry';
+  if (which !== 'codes') {
+    phone.id = null;
+    fill($('qrPair'));
+    $('pairCode').textContent = '';
+  }
+}
+
+function resumePhones() {
+  // Coming back from another view or a network interruption must not revoke a code mid-entry.
+  if (phone.id) { loadDevices(); pollPhone(); }
+  else if (phone.paired) loadDevices();
+  else loadPhones();
+}
+
+function showPairQr(pair, focus = true) {
+  $('qrSetupCard').hidden = pair;
+  $('qrPairCard').hidden = !pair;
+  if (focus) $(pair ? 'showSetup' : 'showPair').focus();
+}
+
+function showExpiry() {
+  const left = Math.max(0, Math.ceil((phone.deadline - Date.now()) / 1000));
+  $('pairExpiry').textContent = left ? `One use · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : 'Expired';
+  $('pairCode').hidden = $('qrPair').hidden = !left;
+  const closed = Date.now() >= phone.setupDeadline;
+  $('qrSetup').hidden = $('copySetup').hidden = closed;
+  $('setupClosed').hidden = !closed;
 }
 
 async function loadPhones(renewal = false) {
   if (phone.busy) return;
   phone.busy = true;
   clearTimeout(phone.timer);
-  if (!renewal) phone.renewals = 0;
+  const pairStep = !$('qrPairCard').hidden && !$('phoneCodes').hidden;
+  phone.paired = null;
+  phoneView('loading');
+  $('phoneStatus').textContent = 'Preparing your invitation…';
+  if (!renewal) { phone.renewals = 0; loadDevices(); }
   try {
     const r = await api('POST', '/api/phones/invite', renewal ? { renew: true } : {});
-    if (state.view !== 'phones') return;
-    if (!renewal) loadDevices();
+    if (!state.token) return;
     if (!r.running) {
       phoneView('stopped');
       $('phoneStatus').textContent = '';
       return;
     }
+    if (!r.app_url) {
+      phoneView('retry');
+      $('phoneStatus').textContent = 'No address matches the Pocket certificate and allowed hosts. Run nsf check on this computer.';
+      return;
+    }
     phone.id = r.id;
     phone.deadline = Date.now() + (r.expires_in ?? 300) * 1000;
     phone.setupDeadline = Date.now() + (r.setup_seconds ?? 0) * 1000;
-    const missing = (what) => h('p', { class: 'empty', text: `${what} Use the links under "Can't scan the codes?".` });
-    fill($('qrSetup'), r.qr?.setup ? qrSvg(r.qr.setup, 'Code 1: opens the phone setup page')
-      : missing(r.setup_url ? 'This code needs the segno package.' : 'Pocket runs without its setup page.'));
-    fill($('qrPair'), r.qr?.pair ? qrSvg(r.qr.pair, 'Code 2: pairs the phone') : missing('This code needs the segno package.'));
-    $('setupUrl').textContent = r.setup_url ?? 'not available (start Pocket with nsf start)';
+    const missing = () => h('p', { text: 'QR unavailable. Use the address instead.' });
+    fill($('qrSetup'), r.qr?.setup ? qrSvg(r.qr.setup, 'Open Pocket setup') : missing());
+    fill($('qrPair'), r.qr?.pair ? qrSvg(r.qr.pair, 'Pair with this computer') : missing());
+    $('setupStep').hidden = $('showSetup').hidden = !r.setup_url;
+    $('pairNumber').textContent = r.setup_url ? '2' : '1';
+    $('setupUrl').textContent = r.setup_url || '';
     $('appUrl').textContent = r.app_url;
-    $('pairCode').textContent = r.code;
-    $('caPrint').textContent = $('caCheck').textContent = r.fingerprint ?? 'not available';
+    $('pairCode').textContent = r.manual_code || r.code;
+    $('certHelp').hidden = !r.fingerprint;
+    $('caPrint').textContent = $('caCheck').textContent = r.fingerprint || '';
+    $('phoneCodes').querySelector('.scanpane').hidden = !!r.local_only;
+    $('phoneCodes').classList.toggle('local-only', !!r.local_only);
     phoneView('codes');
-    $('phoneCodes').classList.remove('expired');
-    $('qrSetupCard').classList.toggle('expired', !r.setup_seconds);
-    $('setupClosed').hidden = !!r.setup_seconds;
-    $('phoneStatus').textContent = renewal ? 'New codes: the earlier ones expired.' : 'Waiting for your phone…';
+    showPairQr(pairStep || !r.setup_url, false);
+    showExpiry();
+    $('phoneStatus').textContent = r.local_only
+      ? 'This computer only. To pair another device, connect to your private network, run nsf setup and restart with nsf start. These addresses work only here.'
+      : renewal ? 'The previous code expired. Use the new code below.' : 'Waiting for your device…';
     pollPhone();
   } catch (error) {
-    $('phoneStatus').textContent = `Could not ask Pocket for codes: ${errorText(error)}`;
+    phoneView('retry');
+    $('phoneStatus').textContent = `Could not get a pairing code. ${errorText(error)}`;
   } finally {
     phone.busy = false;
   }
@@ -3602,17 +3664,23 @@ async function loadPhones(renewal = false) {
 
 // "Is this your own phone?" (Day 1 package 2): yes sets what `nsf pocket own` sets, so the phone talks as you.
 async function answerOwn(mine) {
-  if (!phone.paired) return;
+  const id = phone.paired;
+  if (!id || phone.saving) return;
+  phone.saving = true;
   try {
-    const r = await api('POST', '/api/phones/own', { id: phone.paired, own: mine });
+    const r = await api('POST', '/api/phones/own', { id, own: mine });
+    if (id !== phone.paired) return;
     if (r.state === 'stopped') { $('phoneStatus').textContent = 'Pocket stopped before this could be set. Start it with nsf start, then use nsf pocket own.'; return; }
-    if (!r.own) { $('phoneStatus').textContent = 'This could not be set for that phone. Use nsf pocket own with its name.'; return; }
+    if (!r.own) { $('phoneStatus').textContent = 'This could not be set for that device. Use nsf pocket own with its name.'; return; }
     $('phoneOwnAsk').hidden = true;
     $('phoneOwnSaid').hidden = false;
-    $('phoneOwnSaid').textContent = mine ? 'Set: this phone talks as you.' : 'Set: this phone keeps its own private history.';
+    $('phoneOwnSaid').textContent = mine ? 'This device now shares your history.' : 'This device keeps its own private history.';
+    loadDevices();
     $('phoneAnother').focus();
   } catch (error) {
-    $('phoneStatus').textContent = `Could not set it: ${errorText(error)}`;
+    if (id === phone.paired) $('phoneStatus').textContent = `Could not set it: ${errorText(error)}`;
+  } finally {
+    phone.saving = false;
   }
 }
 
@@ -3621,17 +3689,21 @@ async function answerOwn(mine) {
 async function loadDevices() {
   let r;
   try { r = await api('GET', '/api/phones/devices'); } catch (error) { fill($('phoneDevices'), h('li', { class: 'empty', text: `Could not list them: ${errorText(error)}` })); return; }
-  if (!r.devices.length) { fill($('phoneDevices'), h('li', { class: 'empty', text: 'No phone or tablet is paired.' })); return; }
+  if (!r.devices.length) { fill($('phoneDevices'), h('li', { class: 'empty', text: 'No devices paired yet.' })); return; }
   fill($('phoneDevices'), ...r.devices.map((d) => {
     const when = d.paired_at ? new Date(d.paired_at * 1000).toLocaleDateString() : null;
     const button = h('button', { type: 'button', text: 'Unpair' });
     button.addEventListener('click', async () => {
       // K-1: what Unpair takes with it is said before the press
       const takes = d.takes.length ? ` The ${d.takes.length === 1 ? 'device' : `${d.takes.length} devices`} it linked go${d.takes.length === 1 ? 'es' : ''} too: ${d.takes.map((x) => `“${x}”`).join(', ')}.` : '';
-      if (!await confirmAction(`Unpair “${d.label}”?`, `It can no longer reach your machine, at once.${takes} If it was the last phone of its pairing, what it said and asked here is forgotten too. To use it again, pair it again.`, 'Unpair', 'phone.unpair')) return;
+      if (!await confirmAction(`Unpair “${d.label}”?`, `It can no longer reach your machine, at once.${takes} If it was the last device of its pairing, what it said and asked here is forgotten too. To use it again, pair it again.`, 'Unpair', 'phone.unpair')) return;
       button.disabled = true;
       try {
         const out = await api('POST', '/api/phones/unpair', { label: d.label });
+        if (out.unpaired && phone.paired && (!phone.label || d.label === phone.label || d.takes.includes(phone.label))) {
+          phone.paired = null;
+          phoneView('retry');
+        }
         $('phoneStatus').textContent = out.unpaired ? `Unpaired “${d.label}”.${out.forgotten ? ' What it said and asked here is forgotten.' : ''}` : `“${d.label}” was not paired any more.`;
       } catch (error) {
         $('phoneStatus').textContent = `Could not unpair it: ${errorText(error)}`;
@@ -3648,14 +3720,15 @@ async function loadDevices() {
 function pollPhone() {
   clearTimeout(phone.timer);
   phone.timer = setTimeout(async () => {
-    if (state.view !== 'phones' || !phone.id) return;
-    const left = Math.max(0, Math.round((phone.deadline - Date.now()) / 1000));
-    $('pairExpiry').textContent = `Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} more. New codes appear by themselves while this page is open.`;
-    if (Date.now() > phone.setupDeadline) { $('qrSetupCard').classList.add('expired'); $('setupClosed').hidden = false; }
-    let st;
-    try { st = (await request('GET', `/api/phones/invite?id=${encodeURIComponent(phone.id)}`)).state; } catch { st = 'error'; }
-    if (state.view !== 'phones') return;
+    if (!state.token || state.view !== 'phones' || !phone.id) return;
+    const id = phone.id;
+    showExpiry();
+    let st, label;
+    try { ({state: st, label} = await request('GET', `/api/phones/invite?id=${encodeURIComponent(id)}`)); }
+    catch { st = 'error'; }
+    if (state.view !== 'phones' || phone.id !== id) return;
     if (st === 'used') {
+      phone.label = label;
       phone.paired = phone.id;
       phone.id = null;
       phoneView('done');
@@ -3667,13 +3740,12 @@ function pollPhone() {
     } else if (st === 'stopped') {
       phoneView('stopped');
       $('phoneStatus').textContent = '';
-    } else if (st === 'replaced') {
-      phone.id = null;
-      $('phoneCodes').classList.add('expired');
-      $('phoneStatus').textContent = 'Newer codes were made elsewhere (another console tab, or nsf add-phone). Choose Show new codes to use this page.';
-    } else if (st === 'expired' || st === 'unknown') {
+    } else if (st === 'replaced' || st === 'unknown') {
+      phoneView('retry');
+      $('phoneStatus').textContent = 'This invitation is no longer active. Choose Show new codes to start again.';
+    } else if (st === 'expired') {
       if (phone.renewals++ < PHONE_RENEWALS) loadPhones(true);
-      else { $('phoneStatus').textContent = 'These codes expired. Choose Show new codes when the phone is ready.'; $('phoneCodes').classList.add('expired'); }
+      else { phoneView('retry'); $('phoneStatus').textContent = 'Invitation expired. Choose Show new codes when ready.'; }
     } else {
       pollPhone();
     }

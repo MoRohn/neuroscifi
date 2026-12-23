@@ -76,8 +76,15 @@ def test_without_a_peer_credential_reader_a_request_is_refused_at_once(opened, m
     channel, thread = opened
     monkeypatch.setattr(server_module, "issue_invitation", lambda server, open_setup=True: "code-2")
     monkeypatch.setattr(server_module, "invitation_reply", lambda server, code: {"code": code})
-    saved = socket.SO_PEERCRED
-    monkeypatch.delattr(socket, "SO_PEERCRED")     # the macOS shape
+    # Neither the Linux nor the macOS reader can obtain a peer uid.
+    saved = socket.socket.getsockopt
+
+    def unavailable(sock, level, option, *args):
+        if sock.family == socket.AF_UNIX:
+            raise OSError(errno.ENOPROTOOPT, "no peer credential reader")
+        return saved(sock, level, option, *args)
+
+    monkeypatch.setattr(socket.socket, "getsockopt", unavailable)
     started = time.monotonic()
     with pytest.raises(OSError) as caught:
         server_module.request_invitation(channel, timeout=1.0)
@@ -89,7 +96,7 @@ def test_without_a_peer_credential_reader_a_request_is_refused_at_once(opened, m
     assert not isinstance(caught.value, TimeoutError) and time.monotonic() - started < 2.0
     thread.join(0.2)                               # a thread that is ending has ended by now
     assert thread.is_alive()
-    monkeypatch.setattr(socket, "SO_PEERCRED", saved, raising=False)    # the fault removed
+    monkeypatch.setattr(socket.socket, "getsockopt", saved)    # the fault removed
     assert server_module.request_invitation(channel, timeout=1.0) == {"code": "code-2"}
 
 
@@ -156,7 +163,7 @@ def test_closing_the_socket_ends_the_thread_promptly_and_silently(tmp_path, caps
 def test_a_close_slower_than_the_wait_prints_nothing(tmp_path, capsys):
     control, thread = open_channel(tmp_path / "p.sqlite")
     sock, _ = control
-    sock.shutdown(socket.SHUT_RDWR)                 # close_control's first step wakes the thread ...
+    server_module.stop_accepting(sock)            # close_control's first step wakes the thread ...
     time.sleep(0.15)                                # ... and its close comes later than the thread's 0.1 s wait
     server_module.close_control(control)
     thread.join(1.0)
@@ -167,7 +174,7 @@ def test_a_close_slower_than_the_wait_prints_nothing(tmp_path, capsys):
 def test_a_shutdown_ends_the_thread_at_once_even_when_the_close_comes_late(tmp_path, capsys):
     control, thread = open_channel(tmp_path / "p.sqlite")
     sock, _ = control
-    sock.shutdown(socket.SHUT_RDWR)
+    server_module.stop_accepting(sock)
     thread.join(0.2)
     assert not thread.is_alive()                    # ended before the close: a shut-down listener never accepts
     time.sleep(0.15)                                # the close comes 0.35 s after the shutdown

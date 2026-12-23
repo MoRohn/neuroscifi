@@ -131,9 +131,14 @@ def _lan_warning(dns, ips, created) -> str | None:
             + ("" if created else " --new-ca") + ".")
 
 
+def host_names() -> list[str]:
+    # macOS often returns the full Bonjour name already.
+    host = socket.gethostname().lower().rstrip(".")
+    return [host] if "." in host else [host, f"{host}.local"]
+
+
 def default_names() -> list[str]:
-    host = socket.gethostname()
-    return [host, f"{host}.local", "localhost", "127.0.0.1", "::1"]
+    return [*host_names(), "localhost", "127.0.0.1", "::1"]
 
 
 def fingerprints(cert) -> dict:

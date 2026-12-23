@@ -716,7 +716,7 @@ def test_url_file_is_private_and_token_stays_off_stdout(tmp_path):
             time.sleep(0.05)
         url = url_file.read_text().strip()
         assert stat.S_IMODE(url_file.stat().st_mode) == 0o600
-        assert url.startswith("http://127.0.0.1:") and "/#token=" in url
+        assert url.startswith("http://neurosf.localhost:") and "/#token=" in url
         token = url.split("#token=", 1)[1]
         assert len(token) >= 43
         port = int(url.split(":")[2].split("/")[0])
@@ -798,7 +798,7 @@ def test_stdout_url_and_missing_instance(tmp_path):
     finally:
         proc.send_signal(signal.SIGINT)
         proc.communicate(timeout=20)
-    assert "http://127.0.0.1:" in line and "/#token=" in line
+    assert "http://neurosf.localhost:" in line and "/#token=" in line
     missing = subprocess.run([sys.executable, "-m", "neuroscifi.cli", "console", "--db", str(tmp_path / "none.sqlite")],
                              capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     # Day 1 package 7: a missing file is said as `nsf start` says it, never "create one with nsf init"

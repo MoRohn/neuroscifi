@@ -412,7 +412,7 @@ def _url(url):
 # runs at (its `<stem>.console.url` beside the database, written by setup). A loopback URL at one of them is refused
 # whatever a grant allows.
 CONSOLE_PORT = 8766
-_CONSOLE_URL = re.compile(r"http://127\.0\.0\.1:(\d{1,5})/")
+_CONSOLE_URL = re.compile(r"http://(?:127\.0\.0\.1|neurosf\.localhost):(\d{1,5})/")
 
 
 def console_ports(db) -> set:

@@ -11,7 +11,7 @@ from ..instance.errors import InstanceError
 from . import server
 
 
-STALE_PREFIX = "http://127.0.0.1:"
+STALE_PREFIXES = ("http://127.0.0.1:", f"http://{server.CONSOLE_HOST}:")
 
 
 def _is_stale_url_file(path):
@@ -24,7 +24,7 @@ def _is_stale_url_file(path):
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
             return False
-        return os.read(fd, len(STALE_PREFIX)).decode("ascii", "replace") == STALE_PREFIX
+        return os.read(fd, max(map(len, STALE_PREFIXES))).decode("ascii", "replace").startswith(STALE_PREFIXES)
     finally:
         os.close(fd)
 
@@ -111,7 +111,7 @@ def register(sub):
                    help="write the URL with its session token to this file (mode 0600) instead of stdout; removed at shutdown; "
                         "only a stale console URL file is replaced")
     p.add_argument("--pocket-db", type=Path, default=None,
-                   help="the Pocket pairing database the bridge serves, for Add a phone (default: <db name>.pocket.sqlite "
+                   help="the Pocket pairing database the bridge serves, for Add a device (default: <db name>.pocket.sqlite "
                         "next to the individual, as `nsf setup` creates it)")
     worker = p.add_mutually_exclusive_group()
     worker.add_argument("--web-worker", action="store_true",
