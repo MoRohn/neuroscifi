@@ -21,7 +21,7 @@ PRIV_WORDS = {"mic": "microphone", "camera": "camera", "sensing": "sensors", "ne
 VIEW_WORDS = {"overview": "Overview", "teach": "Teach & beliefs", "evidence": "Evidence", "questions": "Questions",
               "research": "Research", "autonomy": "Autonomy", "knowledge": "Knowledge", "artifacts": "Made and kept",
               "graphs": "Graphs", "checkpoints": "Checkpoints", "memory": "Memory log", "voice": "Voice",
-              "phones": "Add a phone", "workspace": "Field session", "localmem": "Memory", "sensor": "Sense",
+              "phones": "Add a device", "workspace": "Field session", "localmem": "Memory", "sensor": "Sense",
               "evening": "Evening review", "spark": "Your machine", "presence": "Presence", "growth": "Growth",
               "privacy": "Privacy and web", "appearance": "Appearance", "monitors": "Monitors"}
 MODE_WORDS = {"control": "Control mode", "workspace": "Workspace mode", "presence": "Presence mode", "all": "every mode"}
@@ -30,15 +30,15 @@ ROLE_WORDS = {"button": "button", "link": "link", "checkbox": "tick box", "radio
               "textbox": "text field", "searchbox": "search field", "slider": "slider", "spinbutton": "number field",
               "disclosure": "fold", "dialog": "dialog", "alertdialog": "dialog", "key": "key",
               "notification": "notification", "shortcut": "app shortcut"}
-TITLES = {"console": "Owner console", "pocket": "Pocket (phones and tablets)", "setup": "Phone setup page",
+TITLES = {"console": "Owner console", "pocket": "Pocket (phones, tablets and computers)", "setup": "Device setup page",
           "gallery": "Presence gallery (development page)"}
 INTRO = {
-    "console": "The owner's console on the machine (`nsf console`, address 127.0.0.1 only). Thirteen sections behind one "
+    "console": "The owner's console on the machine (`nsf console`, neurosf.localhost on loopback only). Thirteen sections behind one "
                "menu, plus the header and dialogs that every section shares.",
-    "pocket": "The phone and tablet app, served by the machine over HTTPS on the home network. One long page: the links "
+    "pocket": "The app for phones, tablets and computers, served by the machine over HTTPS on the home network. One long page: the links "
               "scroll to sections rather than open pages. 'Anyone' rows work on the device before pairing.",
-    "setup": "The page the first code on Add a phone opens. It only offers the certificate that makes the phone trust "
-             "the machine; pairing happens in Pocket.",
+    "setup": "The setup link in Add a device opens a guide to trusting the computer’s certificate. "
+             "Pairing happens in Pocket.",
     "gallery": "A page for developers, opened from the console with its session key. It shows the Presence drawings; it "
                "is not part of everyday use.",
 }

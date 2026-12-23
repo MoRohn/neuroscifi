@@ -1,5 +1,5 @@
 """ADR-043 guided phone setup: the plain-HTTP setup page, invitation ids and their status over the bridge's control
-socket, the console's Add a phone API, the record `nsf setup` writes, `nsf start` and `nsf add-phone`."""
+socket, the console's Add a device API, the record `nsf setup` writes, `nsf start` and `nsf add-phone`."""
 import http.client
 import json
 import os
@@ -154,8 +154,8 @@ def test_setup_dry_run_writes_no_record_and_setup_port_zero_turns_the_page_off(h
 def test_setup_says_what_to_do_next_in_plain_words(home, capsys):
     cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--no-model"])
     out = capsys.readouterr().out
-    assert "1. Start it:     nsf start" in out and 'choose "Add a phone"' in out and "nsf add-phone" in out
-    assert "No typing" in out
+    assert "1. Start it:     nsf start" in out and 'choose "Add a device"' in out and "nsf add-phone" in out
+    assert "open the addresses" in out
     assert "install the CA first" not in out and "fingerprint" not in out.split("To run the services")[0]
 
 
@@ -165,7 +165,7 @@ def test_the_setup_page_serves_its_files_and_the_certificate_only(running):
     assert running.get("/neuroscifi-ca.crt")[0] == 404
     bridge.request_invitation(running.db)
     status, headers, body = running.get("/")
-    assert status == 200 and b"Set up Pocket on this phone" in body
+    assert status == 200 and b"Set up Pocket" in body
     csp = headers["Content-Security-Policy"]
     assert f"connect-src 'self' https://127.0.0.1:{running.port}" in csp and "script-src 'self'" in csp
     assert "unsafe" not in csp and "Strict-Transport-Security" not in headers
@@ -203,9 +203,8 @@ def test_the_certificate_is_offered_only_in_the_window_after_an_invitation(runni
 
 def test_an_invitation_has_an_id_two_urls_and_a_status_that_turns_used(running):
     reply = bridge.request_invitation(running.db)
-    assert reply["pair_url"] == f"https://127.0.0.1:{running.port}/#pair={reply['code']}" or \
-        reply["pair_url"].endswith(f":{running.port}/#pair={reply['code']}")
-    assert reply["setup_url"].startswith("http://") and reply["setup_url"].endswith(f":{running.setup_port}/")
+    assert reply["pair_url"] == f"https://127.0.0.1:{running.port}/neurosf/pair#pair={reply['code']}"
+    assert reply["setup_url"].startswith("http://") and reply["setup_url"].endswith(f":{running.setup_port}/neurosf/setup")
     assert reply["code"] not in reply["setup_url"] and reply["code"] not in reply["app_url"]
     assert len(reply["ca_sha256"]) == 64 and reply["setup_seconds"] > 800
     assert bridge.invitation_status(running.db, reply["id"]) == "pending"
@@ -234,15 +233,58 @@ def test_a_link_can_carry_only_the_sparks_own_invitation(running):
     assert running.pair(bridge.request_invitation(running.db)["code"], via="invitation") == 201
 
 
-def test_qr_urls_use_a_lan_address_not_a_local_name():
+def test_qr_urls_match_listener_certificate_and_allowed_hosts(monkeypatch):
     class S:
         server_address = ("0.0.0.0", 8765)
-        certificate_names = ["spark", "spark.local", "localhost", "127.0.0.1", "192.168.1.20", "fe80::1"]
+        server_port = 8765
+        certificate_names = ["spark.local", "localhost", "127.0.0.1", "192.168.1.20", "192.168.1.23"]
+    monkeypatch.setattr(tls, "lan_addresses", lambda: ["192.168.1.23"])
+    assert bridge.public_host(S) == "192.168.1.23"
+    S.server_address = ("192.168.1.20", 8765)
     assert bridge.public_host(S) == "192.168.1.20"
-    S.server_address = ("192.168.7.7", 8765)
-    assert bridge.public_host(S) == "192.168.7.7"
-    S.server_address, S.certificate_names = ("127.0.0.1", 8765), ["spark.local", "localhost", "127.0.0.1"]
+    S.allowed_hosts = {"spark.local"}
     assert bridge.public_host(S) == "spark.local"
+    S.allowed_hosts = {"mismatch.local"}
+    assert bridge.public_host(S) is None
+    S.server_address, S.allowed_hosts = ("127.0.0.1", 8765), set()
+    assert bridge.public_host(S) == "127.0.0.1"
+
+
+def test_bonjour_name_and_stale_lan_address(home, capsys, monkeypatch):
+    monkeypatch.setattr(socket, "gethostname", lambda: "My-Mac.local")
+    assert tls.default_names()[0] == "my-mac.local"
+    assert "my-mac.local.local" not in tls.default_names()
+    first = setup(home, capsys, "--ip", LAN)
+    monkeypatch.setattr(tls, "lan_addresses", lambda: ["192.0.2.20"])
+    assert cli.main(["setup", "--core", "--db", str(home / "ind.sqlite"), "--no-model", "--json"]) == 0
+    second = json.loads(capsys.readouterr().out)
+    assert second["next"]["phone"]["ca_sha256"] == first["next"]["phone"]["ca_sha256"]
+    assert "local only" in second["next"]["note"]
+    assert second["next"]["phone"]["urls"] == ["https://127.0.0.1:8765/neurosf"]
+
+
+def test_manual_code_and_qr_share_one_expiry_and_one_use(running):
+    first = bridge.request_invitation(running.db)
+    short = first["manual_code"]
+    assert len(short) == 8 and short not in first["setup_url"] + first["app_url"]
+    assert running.pair(short, via="invitation") == 403
+    assert running.pair(short.lower()) == 201
+    assert running.pair(first["code"]) == running.pair(short) == 403
+    assert bridge.invitation_status(running.db, first["id"]) == "used"
+    old = bridge.request_invitation(running.db)
+    new = bridge.request_invitation(running.db, renew=True)
+    assert running.pair(old["manual_code"]) == 403
+    running.servers[0].invitation_deadline = time.monotonic() - 1
+    assert running.pair(new["manual_code"]) == 403
+
+
+def test_manual_code_has_an_attempt_limit_but_qr_still_works(running):
+    r = bridge.request_invitation(running.db)
+    for _ in range(4):
+        assert running.pair("00000000") == 403
+    assert running.pair("00000000") == running.pair(r["manual_code"]) == 429
+    assert running.pair(r["code"], via="invitation") == 201
+    assert running.pair(bridge.request_invitation(running.db)["manual_code"]) == 201
 
 
 def test_load_ca_reads_der_and_pem_and_refuses_other_files(tmp_path):
@@ -258,7 +300,28 @@ def test_load_ca_reads_der_and_pem_and_refuses_other_files(tmp_path):
         setup_page.load_ca(tmp_path / "x")
 
 
-# ---- the console's Add a phone --------------------------------------------------------------------------------------
+# ---- the console's Add a device --------------------------------------------------------------------------------------
+def test_long_runtime_path_keeps_control_socket_in_private_directory(monkeypatch):
+    # The standard name would occupy 104 bytes, one too many on macOS.
+    folder = Path("/tmp/" + "d" * 70)
+    monkeypatch.setenv("NSF_POCKET_CONTROL_DIR", str(folder))
+    path = bridge.control_path("a.sqlite")
+    assert path.parent == folder and len(os.fsencode(path)) <= 103
+    assert path != bridge.control_path("b.sqlite")
+
+
+def test_long_automatic_runtime_fallback_is_session_specific(tmp_path, monkeypatch):
+    paths = []
+    for name in ("a", "b"):
+        folder = tmp_path / (name * 110)
+        folder.mkdir()
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(folder))
+        path = bridge.control_path("a.sqlite")
+        assert len(os.fsencode(path)) <= 103
+        paths.append(path)
+    assert paths[0].parent != paths[1].parent
+
+
 def test_console_invite_returns_both_codes_as_module_rows(running):
     class Console:
         db_path = Path(running.db).with_name("ind.sqlite")
@@ -273,11 +336,11 @@ def test_console_invite_returns_both_codes_as_module_rows(running):
     code = r["code"].replace(" ", "")
     assert r["pair_url"].endswith("#pair=" + code)
     assert running.pair(code) == 201
-    assert phones.status(Console, r["id"]) == {"state": "used"}
+    assert phones.status(Console, r["id"]) == {"state": "used", "label": phones.devices(Console)["devices"][0]["label"]}
 
 
 def test_pairing_asks_whether_it_is_your_own_phone_and_sets_what_nsf_pocket_own_sets(running):
-    """DAY1-R02: a phone talked as its own family unless `nsf pocket own` was typed; Add a phone now asks."""
+    """DAY1-R02: a phone talked as its own family unless `nsf pocket own` was typed; Add a device now asks."""
     class Console:
         db_path = Path(running.db).with_name("ind.sqlite")
         pocket_db = Path(running.db)
@@ -292,7 +355,7 @@ def test_pairing_asks_whether_it_is_your_own_phone_and_sets_what_nsf_pocket_own_
     assert phones.own(Console, r["id"], False) == {"own": True} and not store.is_own(family)
     assert phones.own(Console, "f" * 16, True) == {"own": False} and phones.own(Console, "not-an-id", True) == {"own": False}
     html = (Path(__file__).resolve().parents[1] / "src/neuroscifi/console/web/index.html").read_text()
-    assert "Is this your own phone?" in html and 'id="phoneOwnYes"' in html
+    assert "Is this your own device?" in html and 'id="phoneOwnYes"' in html
     # review finding 6: one Enter must not give a phone the owner's memory, so the question opens on the safer answer
     js = (Path(__file__).resolve().parents[1] / "src/neuroscifi/console/web/console.js").read_text()
     shown = js[js.index("$('phoneOwnAsk').hidden = false;"):]
@@ -317,7 +380,7 @@ def test_add_phone_prints_both_codes_and_waits_until_the_phone_pairs(running, ca
     monkeypatch.setattr(bridge, "invitation_status", lambda db, ident: next(states))
     assert cli.main(["add-phone"]) == 0
     out = capsys.readouterr().out
-    assert out.count("▀") > 50 and "1  Trust your machine" in out and "2  Pair this phone" in out
+    assert "only on this computer" in out and "1  Trust your machine" in out and "2  Pair this device" in out
     assert f":{running.setup_port}/" in out and "Paired." in out
 
 
@@ -352,11 +415,14 @@ def test_start_without_setup_and_dry_run(home, capsys):
     assert out.startswith("research: nsf web work --db") and "console: nsf console" in out and "pocket: nsf pocket serve" in out
 
 
-def test_start_runs_the_services_and_stops_them_all_on_sigterm(home, capsys):
-    report = setup(home, capsys, "--port", str(free_port()))
+@pytest.mark.parametrize("stale", [False, True])
+def test_start_runs_the_services_and_stops_them_all_on_sigterm(home, capsys, stale):
+    report = setup(home, capsys, "--port", str(free_port()), "--ip", LAN)
     record_path = Path(report["record"])
     record = json.loads(record_path.read_text())
     pocket = next(s for s in record["services"] if s["name"] == "pocket")
+    if stale:
+        pocket["argv"][pocket["argv"].index("--bind") + 1] = LAN
     pocket["argv"][pocket["argv"].index("--setup-port") + 1] = str(free_port())
     record["services"] = [s for s in record["services"] if s["name"] != "research"]   # no network worker here
     next(s for s in record["services"] if s["name"] == "console")["argv"] += ["--port", "0"]
@@ -373,15 +439,19 @@ def test_start_runs_the_services_and_stops_them_all_on_sigterm(home, capsys):
         reader = threading.Thread(target=lambda: lines.extend(iter(proc.stdout.readline, "")), daemon=True)
         reader.start()
         deadline = time.monotonic() + 30
-        wanted = ("NeuroSciFi is running.", '[pocket] Pairing: in the console choose "Add a phone"')
+        wanted = ("NeuroSciFi is running.", '[pocket] Pairing: in the console choose "Add a device"')
         # The services print independently: Pocket's line may come just after the summary, so wait for both.
         while time.monotonic() < deadline and not all(any(w in line for line in lines) for w in wanted):
             assert proc.poll() is None, "".join(lines)
             time.sleep(0.1)
         text = "".join(lines)
-        assert "NeuroSciFi is running." in text and '[pocket] Pairing: in the console choose "Add a phone"' in text
+        assert "NeuroSciFi is running." in text and '[pocket] Pairing: in the console choose "Add a device"' in text
         assert "One-use pairing code" not in text                                       # the QR codes replace it
+        assert ("local only for this run" in text) is stale
+        assert json.loads(record_path.read_text()) == record
+        assert bridge.request_invitation(record["pocket_db"])["local_only"]
         url_file = Path(record["console_url_file"])
+        assert url_file.read_text().startswith("http://neurosf.localhost:")
         assert url_file.exists() and stat.S_IMODE(url_file.stat().st_mode) == 0o600
         assert url_file.read_text().strip() not in text                                 # the token never in the terminal
         proc.send_signal(signal.SIGTERM)

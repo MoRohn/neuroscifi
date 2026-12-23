@@ -4,6 +4,15 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## 1.1.2 (2026-12-23)
+
+- **Add a device** guides phones, tablets and computers through private network setup. Scan the pairing QR
+  or type an eight-character code. The invitation works once and expires after five minutes.
+- Pocket checks the secure connection before continuing and keeps a scanned invitation available after a
+  network error. The console explains how to reconnect when the saved network address is unavailable.
+- The owner console opens at `neurosf.localhost`. Device links use the computer’s network address with
+  `/neurosf/setup` and `/neurosf/pair`. Existing Pocket links still work.
+
 ## 1.1.1 (2026-12-21)
 
 - Personal memory distinguishes your statements from quoted or pasted material. Corrections survive restarts

@@ -67,7 +67,7 @@ At a terminal prompt that offers it (`nsf sleep now`, `nsf nervous trash empty`)
 | `monitor.stop` | Stop a monitor | the console's confirmation before Stop on a monitor | a monitor stops at once and cannot be restarted (add a new one instead) | no |
 | `checkpoint.prune` | Prune or rebuild checkpoints | the console's confirmation before pruning or rebuilding checkpoints | older or stale checkpoint archives are deleted at once | no |
 | `node.revoke` | Revoke a research node | the console's confirmation before Revoke on a research node | a node loses its sessions and its key at once; it must enrol again | no |
-| `phone.unpair` | Unpair a phone | the console's confirmation before Unpair on a paired phone or tablet (Add a phone) | a phone is unpaired at once; when it was the last of its pairing, what it said and asked is forgotten | no |
+| `phone.unpair` | Unpair a device | the console's confirmation before Unpair on a paired device (Add a device) | access ends immediately. Removing the last device in a pairing also erases what it said and asked | no |
 | `autonomy.on` | Turn on research without being asked | the console's confirmation when you switch autonomous research on; voice's Turn on autonomy | autonomous research switches on at once; you can switch it off | yes |
 | `sleep.start` | Start a sleep cycle now | the console's confirmation before Sleep now; `nsf sleep now` at the terminal | a sleep cycle starts at once; you can wake it or cancel it | yes |
 | `sleep.on` | Turn sleep on | the console's confirmation when you turn sleep on | sleep is turned on at once; you can turn it off | yes |

@@ -199,8 +199,8 @@ def test_get_linux_steps_say_how_to_open_it_and_how_long_it_takes(new_page, site
     page = opened(new_page, site)
     steps = page.locator("#steps")
     assert steps.locator(".steps-list > li h3").all_inner_texts() == [
-        "Download", "Open it", "The window sets everything up", "Say hello", "Add your phone"]
-    for words in ("Run as a Program", "Launch", "Go ahead?", "about 94", "no large downloads", "Add a phone",
+        "Download", "Open it", "The window sets everything up", "Say hello", "Pair another device"]
+    for words in ("Run as a Program", "Launch", "Go ahead?", "about 94", "no large downloads", "Add a device",
                   "closing it stops your Neuro agent"):
         expect(steps.get_by_text(words, exact=False).first).to_be_visible()
     expect(page.locator("#beta-note")).to_be_hidden()

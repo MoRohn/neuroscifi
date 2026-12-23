@@ -33,6 +33,7 @@ from ..webcortex.types import MODES, TASK_STATES, TERMINAL_STATES
 
 BIND = "127.0.0.1"
 DEFAULT_PORT = 8766
+CONSOLE_HOST = "neurosf.localhost"
 MAX_BODY = 4096
 MAX_TEXT_BODY = 8192          # POST /api/web/tasks and /api/web/monitors: objective or topic of 2000 characters
 TEXT_ROUTES = ("/api/web/tasks", "/api/web/monitors", "/api/artifacts/make")   # the last: lane U, ADR-079
@@ -1036,7 +1037,7 @@ def _sleep_config(c, p, q, b):
 
 
 def _phones_invite(c, p, q, b):
-    """Add a phone (ADR-043): a new one-use invitation from the running Pocket bridge, with its two QR codes.
+    """Add a device (ADR-043): a new one-use invitation from the running Pocket bridge, with its two QR codes.
     {"renew": true}: the view's automatic renewal, which does not reopen the setup page's certificate window."""
     _fields(b, (), ("renew",))
     if not isinstance(b.get("renew", False), bool):
@@ -1298,7 +1299,7 @@ class Handler(BaseHTTPRequestHandler):
         """Host must name this loopback server; a present Origin must be exactly http://<Host>."""
         port = self.server.server_port
         host = self.headers.get("Host", "")
-        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}", f"{CONSOLE_HOST}:{port}"):
             return False
         origin = self.headers.get("Origin")
         return origin is None or origin == "http://" + host
@@ -1464,7 +1465,7 @@ class ConsoleServer(NoLookupBind, ThreadingHTTPServer):
         Task leases keep two workers from running one task. worker_options: extra scheduler.work arguments, e.g.
         {"fixture": FixtureWeb, "providers": [...]} for offline tests."""
         self.db_path = Path(db_path).resolve()
-        self.pocket_db = Path(pocket_db).expanduser().resolve() if pocket_db else None   # "Add a phone" (phones.py)
+        self.pocket_db = Path(pocket_db).expanduser().resolve() if pocket_db else None   # "Add a device" (phones.py)
         db = store.open_existing(self.db_path)  # refuse to start without an instance
         try:
             checkpoints.sweep(db, self.db_path)   # working copies a killed checkpoint/restore left (T5-03)
@@ -1532,5 +1533,5 @@ class ConsoleServer(NoLookupBind, ThreadingHTTPServer):
 
     @property
     def url(self):
-        return f"http://{BIND}:{self.server_port}/#token={self.token}"
+        return f"http://{CONSOLE_HOST}:{self.server_port}/#token={self.token}"
 

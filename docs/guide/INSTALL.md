@@ -123,9 +123,8 @@ nsf setup: ~/.local/share/neuroscifi/individual.sqlite
 NeuroSciFi is set up. Next:
   1. Start it:     nsf start
                    (runs the research worker, the owner console and Pocket, and opens the console)
-  2. Add a phone:  in the console choose "Add a phone" (or run: nsf add-phone) and scan its two codes
-                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;
-                   code 2 pairs it. No typing, no files to copy.
+  2. Pair a phone, tablet or computer. In the console choose "Add a device" (or run nsf add-phone).
+     Scan the QR codes or open the addresses in a browser on the same private network.
 ```
 
 On a terminal, each service shows one line while it is checked and started, updated in place; the three lines above are the last state each one leaves; the search engine has no files to check and leaves none. Measured on the DGX Spark, 2026-11-29: this run took 31 seconds, with the weights on disk and three of the four services already running; a second `nsf setup --yes` took under a second and changed nothing; `nsf start` then reported all four services ready, and Ctrl-C left them running; a research question asked through that individual completed in 15 s, with the answer written by the local model.
@@ -193,57 +192,56 @@ One terminal runs the research worker, the owner console and Pocket, and opens t
 
 Ctrl-C stops the worker, the console and Pocket; paired devices stay paired. The four services keep running, because a cold start of the local model takes minutes; the last line says so, and `nsf services stop` stops them. The console listens on your machine only: from another machine, use `ssh -L 8766:127.0.0.1:8766 HOST` and open the link in `NAME.console.url`. To run as system services, see [Run as system services](SERVICES.md#run-as-system-services).
 
-## Step 4: Add your phone (scan two codes)
+## Step 4: Add a device
 
-In the console, open the menu (top right, or `Ctrl K`) and choose **Add a phone** (or run `nsf add-phone`). Then, on the phone:
+Run `nsf start` on the computer hosting NeuroSF. Open the console menu (or press `Ctrl K`) and choose **Add a device**. The terminal alternative is `nsf add-phone`. Keep both devices on the same private network.
+
+The owner console opens at `http://neurosf.localhost:8766` by default. Keep its sign-in link private. On the other device, use the **addresses shown in the console**. They include your computer’s network address and the correct port. The screenshot shows an example.
 
 <table>
 <tr>
 <td width="64%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/setup-console-dark.png">
-  <img src="../assets/screenshots/setup-console-light.png" alt="Console, Add a phone: the brain emblem, the small Presence entity and the menu button in the header; below, code 1 Trust your machine and code 2 Pair this phone, side by side, waiting for the phone">
+  <img src="../assets/screenshots/setup-console-light.png" alt="Add a device shows a setup QR, two browser addresses and a timed pairing code">
 </picture>
-<br><sub><b>Console · Add a phone.</b> Two codes; the page says by itself when the phone has paired.</sub>
+<br><sub><b>Console · Add a device.</b> Scan or type the address. The console confirms when the device pairs.</sub>
 </td>
 <td width="36%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/setup-phone-dark.png">
   <img src="../assets/screenshots/setup-phone-light.png" alt="Phone setup page on an iPhone: download the certificate, install it, switch on trust, then pair">
 </picture>
-<br><sub><b>Code 1 on an iPhone.</b> The steps for this phone; it notices by itself when trust is on.</sub>
+<br><sub><b>Setup on an iPhone.</b> The page checks the secure connection automatically.</sub>
 </td>
 </tr>
 </table>
 
-1. **Scan code 1** with the camera. A page opens with the steps for your phone (once per phone, about a minute):
-   - **iPhone or iPad:** **Download certificate** → **Allow**. **Settings** → **Profile Downloaded** → **Install**. Then **Settings → General → About → Certificate Trust Settings** → switch on **NeuroSciFi**.
-   - **Android:** **Download certificate**. **Settings**, search **CA certificate** → **Install a certificate → CA certificate → Install anyway** → pick `neuroscifi-ca.crt`.
+1. **Set up Pocket once on each device.** Scan the setup QR or type the full `http://…/neurosf/setup` address. Follow the instructions for your phone, tablet, Mac or Windows computer. Before trusting the downloaded certificate, open **Check the certificate fingerprint** on the console and compare the complete SHA-256 fingerprint with the certificate details on the other device. Stop if they differ or you cannot verify the file. Never skip a browser certificate warning.
+2. **Pair in the other browser.** When setup says **Secure connection ready**, choose **Continue to pairing** and enter the eight characters from the console. With a camera, you can instead choose **Ready? Show pairing QR** on the console and scan it. Already set up? Go directly to the `https://…/neurosf/pair` address. Choose **Pair**.
+3. **Choose who has access.** On the console, choose **Keep history separate** unless this is your own device and you want it to see your history and speak as you. On the new device, choose **Only for now** on shared equipment or **Keep this device paired** in a private browser. You can add a lock code. **Unpair** in the console revokes access.
 
-   The page says **This phone trusts your machine** when it works.
-2. **Scan code 2.** Pocket opens with the pairing filled in. Tap **Pair**: the phone shows **Paired with your machine**, the console **Your phone is paired**.
-
-Optional: add Pocket to the home screen to open it like an app (on an iPhone that will use push, pair from that icon). The phone stays paired until you unpair it, on the phone or on the console's **Add a phone** page.
+The invitation works once for five minutes. After five unsuccessful short-code attempts, use **Show new codes**. This also reopens the 15-minute certificate download. If the connection drops, reconnect and retry with the current invitation.
 
 <details>
-<summary><b>Why the certificate, what the codes contain, and if you can't scan</b></summary>
+<summary><b>Certificate and network help</b></summary>
 
-- **Why:** Pocket talks to your machine over HTTPS with your own certificate authority, so no outside service is involved. A phone must be told once to trust it; code 1 does that. The certificate is public data and vouches only for your machine's names and addresses.
-- **Code 1** opens a plain-HTTP page that offers only that certificate, for 15 minutes. **Code 2** is Pocket's HTTPS address with a one-use pairing code (5 minutes) in the part of the link a browser never sends; Pocket removes it at once.
-- **Use a home network you trust.** Plain HTTP cannot prove where the certificate came from. To check, compare the fingerprint under **Check it is really your machine** with the installed certificate on the phone. On a shared network, copy `neuroscifi-ca.crt` over a channel you trust and scan only code 2 ([TLS for Pocket](../operations/TLS.md)).
-- **Can't scan:** "Can't scan the codes?" in the console lists both addresses and the code to type.
-- **Remove the certificate:** Android, Settings → Trusted credentials → User; iPhone, Settings → General → VPN & Device Management. Design: ADR-043 in [Architectural decisions](../architecture/ARCHITECTURAL_DECISIONS.md).
+- Only download the certificate on a network you trust. The setup page uses HTTP and cannot authenticate itself. On a shared network, transfer the certificate through a trusted channel instead. See [TLS for Pocket](../operations/TLS.md).
+- The pairing QR carries a private invitation in the URL fragment. Pocket removes it from the address bar. **Copy address** copies just the address. Keep the QR and the short code private.
+- On [iPhone and iPad](https://support.apple.com/en-us/102390), enable trust in **Settings → General → About → Certificate Trust Settings** after installing the profile. On [Mac](https://support.apple.com/en-euro/guide/keychain-access/kyca11871/mac), use Keychain Access. Managed devices may restrict certificate installation.
+- If Pocket says it is local only, run `nsf check`. When the saved network address is unavailable, the standard setup can start on this computer alone. Reconnect to the original network and restart, or run `nsf setup` and review its certificate guidance for the new address.
+- For iPhone push notifications, add Pocket to the Home Screen and pair from that icon.
 
 </details>
 
 ## Step 5: Add a tablet or another person
 
-Every new device does code 1 once. Then:
+Complete certificate setup on each new device, then choose the history it should use.
 
 | To add | How |
 |---|---|
-| **Your own tablet** (same family: it sees, follows and cancels the same questions) | On the paired phone: menu → **Your machine** → **Link my phone or tablet**. On the tablet: menu → **Your machine**, enter the code → **Pair** (5 minutes) |
-| **Another person** (their own family: they see none of your questions) | Console → **Add a phone** again; they scan both codes |
+| **Another device with the same questions** | On the paired device choose **Your machine → Link another device**. Enter that temporary code on the new device under **Your machine** and choose **Pair** within five minutes. Linked devices can follow and cancel the same questions. |
+| **Another person with a separate history** | On the console choose **Add a device** again. Follow step 4 and choose **Keep history separate**. |
 
 A family holds at most 6 devices. `nsf pocket list-pairings` shows them and `nsf pocket erase-pairing LABEL [--family]` removes one or a whole family.
 
@@ -327,8 +325,8 @@ nsf web autonomy enable                       # research on its own, recorded as
 | No Research panel on the device | Run `nsf setup` again and start the bridge with the printed command (it needs `--instance-db`) |
 | Certificate warning or `ERR_CERT_AUTHORITY_INVALID` | Step 4; on iOS, Certificate Trust Settings is the required second step |
 | `ERR_CERT_COMMON_NAME_INVALID`, or setup warns "… not on the certificate" | Use a URL the bridge printed, or run the `--new-ca` command in the warning and reinstall the CA on every device |
-| "That code was not accepted…" | The code expired, was used or was replaced: `nsf pocket invite --db …` |
-| After a reload, Pocket shows "Not paired" | The browser cleared its storage (a private window, or Safari after 7 days without a visit): pair again, and add Pocket to the Home Screen |
+| "That code was not accepted…" | Choose **Show new codes** and use the newest invitation |
+| After a reload, Pocket shows "Not paired" | **Only for now** ends on reload. Private browsing or clearing browser storage can also remove a saved pairing. Pair again and choose **Keep this device paired** on a private device |
 | The console tab shows no session after a reload | Open the URL in the URL file again |
 | `Address already in use` | Stop the other process, or `nsf setup --port N` |
 | No test push; the bridge prints `answered 410` | The push service had not finished registering (up to about 20 s); your machine retries. On iOS, use the Home Screen app |

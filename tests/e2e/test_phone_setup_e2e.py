@@ -111,31 +111,22 @@ def problems(page):
 
 
 def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
+    SHOTS.mkdir(exist_ok=True)
     desk = new_page(1280, 900)
     desk.goto(spark.console.url)
     nav.go(desk, "phones")
-    expect(desk.locator("#h-phones")).to_have_text("Add a phone or tablet")
-    expect(desk.locator("#qrSetup svg.qr")).to_have_count(1)
-    expect(desk.locator("#qrPair svg.qr")).to_have_count(1)
-    expect(desk.locator("#phoneStatus")).to_have_text("Waiting for your phone…")
-    for slot in ("#qrSetup", "#qrPair"):
-        box = desk.locator(f"{slot} svg.qr").bounding_box()
-        assert box["width"] >= 200 and abs(box["width"] - box["height"]) < 1, box
-        fill = desk.evaluate(f"getComputedStyle(document.querySelector('{slot} .qr-fg')).fill")
-        assert fill == "rgb(0, 0, 0)"
-    SHOTS.mkdir(exist_ok=True)
-    desk.screenshot(path=str(SHOTS / "phones-console.png"), full_page=True)
-    desk.locator("details.manual summary").first.click()
+    assert desk.url.startswith("http://neurosf.localhost:")
+    expect(desk.locator("#h-phones")).to_have_text("Add a device")
+    expect(desk.locator("#phoneStatus")).to_contain_text("This computer only")
+    expect(desk.locator("#qrSetup")).to_be_hidden()
     setup_url = desk.locator("#setupUrl").inner_text()
-    app_url = desk.locator("#appUrl").inner_text()
-    assert re.fullmatch(rf"http://[^/]+:{spark.setup_port}/", setup_url) and app_url.endswith(f":{spark.port}/")
+    app = desk.locator("#appUrl").inner_text()
+    assert setup_url == f"http://127.0.0.1:{spark.setup_port}/neurosf/setup"
+    assert app == f"https://127.0.0.1:{spark.port}/neurosf/pair"
     expect(desk.locator("#caPrint")).to_have_text(re.compile(r"^([0-9A-F]{4} ){15}[0-9A-F]{4}$"))
     assert desk.locator("#caCheck").text_content() == desk.locator("#caPrint").text_content()
-    # a phone that trusts the Spark scans code 2: the Pocket app URL with the code in its fragment (what the code
-    # encodes; a camera would read it from the image)
-    app = app_url.replace(EXAMPLE_HOST, "127.0.0.1")
     page = phone(new_page, IPHONE, trusted=True)
-    page.goto(app + "#pair=" + desk.locator("#pairCode").inner_text().replace(" ", ""))
+    page.goto(app + "#pair=" + spark.bridges[0].invitation)
     # The page's first statement removes it (mobile.js). Wait for that instead of reading the address at one instant:
     # on a loaded runner `goto` can return a moment before the module has run. It must be gone within two seconds.
     # Since package 3C the address keeps a page, Your machine (#spark), where the invitation is finished; never the code.
@@ -153,11 +144,11 @@ def test_add_a_phone_from_the_console_to_a_paired_phone(spark, new_page):
     expect(desk.locator("#phoneCodes")).to_be_hidden()
     # another phone, without a camera: the code typed by hand, in its groups of four
     desk.locator("#phoneAnother").click()
-    expect(desk.locator("#phoneStatus")).to_have_text("Waiting for your phone…")
+    expect(desk.locator("#phoneStatus")).to_contain_text("This computer only")
     code = desk.locator("#pairCode").inner_text()
     assert " " in code
     second = phone(new_page, ANDROID, trusted=True)
-    second.goto(app)
+    second.goto(app.split("/neurosf")[0])
     expect(second.locator("#pairnudge")).to_be_visible()                     # unpaired: where pairing starts
     second.locator("#pairnudge a").click()                                   # the nudge's link opens Your machine (3C)
     expect(second.locator("html[data-view='spark']")).to_have_count(1)
@@ -173,7 +164,7 @@ def test_the_setup_page_guides_an_iphone_until_it_trusts_the_spark(spark, new_pa
     bridge.request_invitation(spark.pocket_db)                # what the console's Add a phone does
     untrusted = phone(new_page, IPHONE, trusted=False)
     untrusted.goto(f"http://127.0.0.1:{spark.setup_port}/")
-    expect(untrusted.locator("h1")).to_have_text("Set up Pocket on this phone")
+    expect(untrusted.locator("h1")).to_have_text("Set up Pocket")
     expect(untrusted.locator("li[data-os=ios]")).to_have_count(2)
     for step in untrusted.locator("li[data-os=ios]").all():
         expect(step).to_be_visible()
@@ -193,9 +184,9 @@ def test_the_setup_page_guides_an_iphone_until_it_trusts_the_spark(spark, new_pa
     assert saved.read_bytes()[:1] == b"\x30"
     trusted = phone(new_page, ANDROID, trusted=True, bypass_csp=True)   # bypass only so axe can be injected
     trusted.goto(f"http://127.0.0.1:{spark.setup_port}/")
-    expect(trusted.locator("li[data-os=android]")).to_be_visible()
+    expect(trusted.locator("li[data-os=android]")).to_be_hidden()
     expect(trusted.locator("li[data-os=ios]")).to_have_count(2)
-    expect(trusted.locator("#trust")).to_have_text("This phone trusts your machine.")
+    expect(trusted.locator("#trust")).to_have_text("Secure connection ready.")
     expect(trusted.locator("#next")).to_be_visible()
     expect(trusted.locator("#step-check")).to_have_attribute("data-trusted", "true")
     trusted.screenshot(path=str(SHOTS / "phones-setup-android-trusted.png"), full_page=True)
@@ -227,3 +218,95 @@ def test_console_add_a_phone_when_pocket_is_not_running(tmp_path, new_page):
     finally:
         console.shutdown()
         console.server_close()
+
+
+def test_qr_switch_and_retry_after_network_failure(spark, new_page, monkeypatch):
+    # Keep all network traffic on loopback. Exercise the LAN presentation with the
+    # actual code, addresses, certificate, expiry and status from the live service.
+    original = bridge.invitation_reply
+    monkeypatch.setattr(bridge, "invitation_reply", lambda *a: {**original(*a), "local_only": False})
+    desk = new_page(1280, 900)
+    desk.goto(spark.console.url)
+    nav.go(desk, "phones")
+    expect(desk.locator("#qrSetup svg.qr")).to_be_visible()
+    expect(desk.locator("#qrPair svg.qr")).to_be_hidden()
+    expect(desk.locator("#phoneStatus")).to_have_text("Waiting for your device…")
+    SHOTS.mkdir(exist_ok=True)
+    desk.screenshot(path=str(SHOTS / "phones-console.png"), full_page=True)
+    app = desk.locator("#appUrl").inner_text()
+    code = spark.bridges[0].invitation
+    from neuroscifi.console.phones import qr_rows
+    for slot, link in (("#qrSetup", desk.locator("#setupUrl").inner_text()), ("#qrPair", app + "#pair=" + code)):
+        if slot == "#qrPair":
+            desk.locator("#showPair").click()
+            expect(desk.locator("#qrSetup svg.qr")).to_be_hidden()
+        box = desk.locator(f"{slot} svg.qr").bounding_box()
+        assert box["width"] >= 200 and abs(box["width"] - box["height"]) < 1, box
+        assert desk.locator(f"{slot} .qr-fg").evaluate("e => getComputedStyle(e).fill") == "rgb(0, 0, 0)"
+        # Verify the actual rendered modules and four-module quiet zone.
+        assert desk.locator(f"{slot} .qr-fg").get_attribute("d") == "".join(
+            f"M{x + 4} {y + 4}h1v1h-1z" for y, row in enumerate(qr_rows(link))
+            for x, bit in enumerate(row) if bit == "1")
+    desk.set_viewport_size({"width": 320, "height": 760})
+    assert desk.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    desk.locator("#showSetup").click()
+    expect(desk.locator("#qrSetup svg.qr")).to_be_visible()
+    nav.go(desk, "overview")
+    nav.go(desk, "phones")
+    assert spark.bridges[0].invitation == code
+    page = phone(new_page, IPHONE, trusted=True)
+    page.goto(app + "#pair=" + code)
+    expect(page.locator("#code")).to_have_value(code)
+    page.route("**/api/pair", lambda route: route.abort(), times=1)
+    page.locator("#pairform button").click()
+    expect(page.locator("#message")).to_contain_text("Could not reach")
+    expect(page.locator("#code")).to_have_value(code)
+    with page.expect_request("**/api/pair") as sent:
+        page.locator("#pairform button").click()
+    assert sent.value.post_data_json == {"code": code, "via": "invitation"}
+    expect(page.locator("#linkstate")).to_have_text("Paired with your machine")
+    expect(desk.locator("#phoneDone")).to_be_visible()
+    expect(desk.locator("#pairCode")).to_be_empty()
+    expect(desk.locator("#phoneOwnNo")).to_be_focused()
+
+
+def test_computer_setup_to_kept_pairing_and_revocation(spark, new_page):
+    desk = new_page(1180, 800)
+    desk.goto(spark.console.url)
+    nav.go(desk, "phones")
+    expect(desk.locator("#pairCode")).to_have_text(re.compile(r"[A-Z2-9]{4} [A-Z2-9]{4}"))
+    other = new_page(1024, 768, ignore_https_errors=True)
+    other.goto(desk.locator("#setupUrl").inner_text())
+    other.locator("#next a").click()
+    expect(other.locator("#code")).to_be_visible()
+    assert other.url.endswith("/neurosf#spark")
+    other.locator("#code").fill(desk.locator("#pairCode").inner_text().lower())
+    other.locator("#pairform button").click()
+    other.locator("#keepyes").click()
+    expect(other.locator("#pairhelp")).to_contain_text("This device stays paired")
+    desk.locator("#phoneOwnNo").click()
+    expect(desk.locator("#phoneOwnSaid")).to_contain_text("private history")
+    other.reload()
+    expect(other.locator("#linkstate")).to_have_text("Paired with your machine")
+    desk.locator("#phoneDevices button").click()
+    desk.get_by_role("dialog").get_by_role("button", name="Unpair", exact=True).click()
+    expect(desk.locator("#phoneDevices")).to_contain_text("No devices paired")
+    expect(desk.locator("#phoneDone")).to_be_hidden()
+    other.locator("#refresh").click()
+    expect(other.locator("#linkstate")).to_contain_text("pair again")
+
+
+def test_setup_recovers_after_window_reopens_and_checks_http_status(spark, new_page):
+    page = new_page(820, 1180, user_agent=IPHONE.replace("iPhone", "Macintosh"), has_touch=True,
+                    is_mobile=True, ignore_https_errors=True)
+    page.route("**/icon.svg", lambda route: route.fulfill(status=404, content_type="image/svg+xml",
+                                                             headers={"Access-Control-Allow-Origin": "*"}))
+    page.goto(f"http://127.0.0.1:{spark.setup_port}/neurosf/setup")
+    expect(page.locator("#closed")).to_be_visible()
+    expect(page.locator("#download")).not_to_have_attribute("href", "/neuroscifi-ca.crt")
+    assert page.locator("html").get_attribute("data-os") == "ios"
+    bridge.request_invitation(spark.pocket_db)
+    expect(page.locator("#download")).to_have_attribute("href", "/neuroscifi-ca.crt")
+    expect(page.locator("#next")).to_be_hidden()
+    page.unroute("**/icon.svg")
+    expect(page.locator("#next")).to_be_visible()

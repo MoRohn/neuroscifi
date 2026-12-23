@@ -142,8 +142,8 @@ def test_enrol_on_the_console_then_claim_and_hand_off_with_signatures(spark, new
     # A reload keeps the pairing (Day 1 O-3: sealed on the phone) and the non-extractable node key in IndexedDB;
     # a browser that cleared the pairing still keeps the node key.
     nav.go(phone, "spark")                          # Day 1 O-8: kept only when asked to
-    phone.get_by_role("button", name="Keep this phone paired", exact=True).click()
-    expect(phone.locator("#pairhelp")).to_contain_text("This phone stays paired.")  # seal committed before reload
+    phone.get_by_role("button", name="Keep this device paired", exact=True).click()
+    expect(phone.locator("#pairhelp")).to_contain_text("This device stays paired.")  # seal committed before reload
     token = phone.evaluate("window.pocketToken()")
     phone.reload()
     expect(phone.locator("#linkstate")).to_have_text("Paired with your machine")

@@ -466,61 +466,72 @@
 </section>
 
 <section id="phones" class="view" aria-labelledby="h-phones" hidden>
-  <div class="viewhead"><h1 id="h-phones" tabindex="-1">Add a phone or tablet</h1></div>
-  <p class="lede">Point the phone's camera at the codes below. Nothing to install from a store and nothing to type. Each phone added here gets its own private history; to put your tablet in the same family as your phone, see the last section.</p>
+  <div class="viewhead"><h1 id="h-phones" tabindex="-1">Add a device</h1></div>
+  <p class="lede">Connect a phone, tablet or computer to the same private network. Each device starts with its own history. To share history, see the linking instructions below.</p>
   <p id="phoneStatus" class="phonestatus" role="status" aria-live="polite"></p>
   <div id="phoneStopped" class="card" hidden>
     <h2>Pocket is not running</h2>
-    <p>Run <code>nsf start</code> (it runs Pocket for you), then try again.</p>
-    <div class="buttons"><button type="button" id="phoneRetry" class="primary">Try again</button></div>
+    <p>Run <code>nsf start</code> on this computer, then try again. If Pocket still won’t start, run <code>nsf check</code> to check the network address, certificate and ports.</p>
+    <div class="buttons"><button type="button" id="phoneRetry" data-keep class="primary">Try again</button></div>
   </div>
   <div id="phoneDone" class="card phonedone" hidden>
-    <h2>Your phone is paired</h2>
+    <h2>Device paired</h2>
     <div id="phoneOwnAsk">
-      <p><b>Is this your own phone?</b> Your own phone talks as you: it knows what you told your Neuro agent here and follows your work. Someone else's phone keeps its own private history.</p>
-      <div class="buttons"><button type="button" id="phoneOwnYes" class="primary">Yes, it's mine</button><button type="button" id="phoneOwnNo">No, someone else's</button></div>
+      <p><b>Is this your own device?</b> Only share your history if you recognize the device that just connected. It will be able to talk as you and follow your work.</p>
+      <div class="buttons"><button type="button" id="phoneOwnNo" class="primary">Keep history separate</button><button type="button" id="phoneOwnYes">Yes, share my history</button></div>
     </div>
     <p id="phoneOwnSaid" hidden></p>
-    <p>Open Pocket on it to ask your first question. Add it to the home screen from the browser's share or menu button to open it like an app.</p>
-    <div class="buttons"><button type="button" id="phoneAnother">Add another phone</button></div>
+    <p>Choose whether to stay paired in the other browser. For a shared computer, choose <b>Only for now</b>.</p>
+    <div class="buttons"><button type="button" id="phoneAnother">Add another device</button></div>
   </div>
-  <ol id="phoneCodes" class="phonecodes" hidden>
-    <li class="card qrcard" id="qrSetupCard">
-      <h2><span class="stepno" aria-hidden="true">1</span>Trust your machine</h2>
-      <p>Once per phone. Scan it, then follow the steps on the phone; about a minute.</p>
-      <div id="qrSetup" class="qrbox"></div>
-      <p id="setupClosed" class="counter" hidden>Closed for safety after 15 minutes. Choose <b>Show new codes</b> to open it again.</p>
-      <p class="counter">Already done on this phone? Go straight to 2.</p>
-      <details class="check"><summary>Check it is really your machine (optional)</summary>
-        <p class="counter">After installing, the certificate's details on the phone show a SHA-256 fingerprint (iPhone: Settings › General › VPN &amp; Device Management › NeuroSciFi › More Details; Android: Settings › Trusted credentials › User). It must equal this one:</p>
-        <p><code id="caCheck">…</code></p>
-      </details>
-    </li>
-    <li class="card qrcard">
-      <h2><span class="stepno" aria-hidden="true">2</span>Pair this phone</h2>
-      <p>Scan it, then tap <b>Pair</b> on the phone.</p>
-      <div id="qrPair" class="qrbox"></div>
-      <p id="pairExpiry" class="counter">Works once, for 5 minutes. New codes appear by themselves while this page is open.</p>
-    </li>
-  </ol>
-  <div class="buttons"><button type="button" id="phoneNew">Show new codes</button></div>
+  <div id="phoneCodes" class="card phonecodes" hidden>
+    <div class="scanpane">
+      <div id="qrSetupCard">
+        <h2>Scan to set up</h2>
+        <div id="qrSetup" class="qrbox"></div>
+        <p id="setupClosed" hidden>Setup closed after 15 minutes. Choose <b>Show new codes</b> to reopen it.</p>
+        <button type="button" id="showPair">Ready? Show pairing QR</button>
+      </div>
+      <div id="qrPairCard" hidden>
+        <h2>Scan to pair</h2>
+        <div id="qrPair" class="qrbox"></div>
+        <button type="button" id="showSetup">Back to setup</button>
+      </div>
+    </div>
+    <div class="pairguide">
+      <div id="setupStep">
+        <h2><span class="stepno">1</span> Set up Pocket</h2>
+        <p>Scan the setup QR or open this address in the other browser. Follow the certificate steps once per device.</p>
+        <div class="pairaddress"><code id="setupUrl"></code><button type="button" id="copySetup" aria-label="Copy address for setup">Copy address</button></div>
+        <details class="check"><summary>Check the certificate fingerprint</summary>
+          <p>Compare the SHA-256 fingerprint in the device’s certificate details with this one. Stop if they differ.</p>
+          <code id="caCheck"></code>
+        </details>
+      </div>
+      <div>
+        <h2><span class="stepno" id="pairNumber">2</span> Pair this device</h2>
+        <p>When the device trusts this computer, scan the pairing QR or open this address and enter the code. Choose <b>Pair</b>.</p>
+        <div class="pairaddress"><code id="appUrl"></code><button type="button" id="copyApp" aria-label="Copy address for pairing">Copy address</button></div>
+        <div class="pairkey"><code id="pairCode"></code><span id="pairExpiry"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="buttons"><button type="button" id="phoneNew" data-keep hidden>Show new codes</button></div>
+  <details class="card manual">
+    <summary>Can’t connect?</summary>
+    <p>Use the addresses above on the other device. The owner console works only on this computer. Check that both devices are on the same private network, outside guest Wi-Fi, and that this computer is awake. Allow local network access if prompted.</p>
+    <p>For a certificate warning, return to setup. Never bypass the warning. If your network changed, run <code>nsf check</code> on this computer.</p>
+    <p id="certHelp" hidden>Compare the SHA-256 fingerprint in the device’s certificate details with this one. Stop if they differ. <code id="caPrint"></code></p>
+  </details>
+  <details class="card manual">
+    <summary>Link another device to a shared history</summary>
+    <p>Complete setup on the new device. In Pocket on an already paired device, choose <b>Link another device</b>. Enter that code on the new device instead of the one above. Linked devices share their questions and answers.</p>
+  </details>
   <section class="card" aria-labelledby="h-phoneDevices">
-    <h2 id="h-phoneDevices">Your phones and tablets</h2>
-    <p class="counter">A paired phone stays paired until you unpair it, here or on the phone.</p>
+    <h2 id="h-phoneDevices">Paired devices</h2>
+    <p class="counter">Unpair a lost or shared device to end its access immediately.</p>
     <ul id="phoneDevices" class="phonedevices"></ul>
   </section>
-  <details class="card manual">
-    <summary>Can't scan the codes?</summary>
-    <ol>
-      <li>On the phone, open <code id="setupUrl">…</code> and follow the steps there.</li>
-      <li>Then open <code id="appUrl">…</code> and enter the pairing code <code id="pairCode">…</code></li>
-    </ol>
-    <p class="counter">To check you are talking to your own machine, compare this fingerprint with the certificate details on the phone: <code id="caPrint">…</code></p>
-  </details>
-  <details class="card manual">
-    <summary>Adding a tablet or a second phone to the same family?</summary>
-    <p>Do step 1 on the new device. Then, on a device that is already paired, open Pocket and choose <b>Link my phone or tablet</b>, and enter the code it shows on the new device. Linked devices share their questions and answers.</p>
-  </details>
 </section>
 
 <section id="growth" class="view" aria-labelledby="h-growth" hidden>

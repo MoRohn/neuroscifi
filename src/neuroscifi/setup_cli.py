@@ -65,7 +65,6 @@ import json
 import os
 from pathlib import Path
 import shlex
-import socket
 import sqlite3
 import sys
 import time
@@ -587,8 +586,7 @@ def _reads_priority(cfg) -> bool:
 def _names(a):
     """(names for the certificate, detected or given LAN addresses). Host names, localhost and 127.0.0.1 always."""
     from .pocket import tls
-    host = socket.gethostname()
-    hosts = a.name or [host, f"{host}.local"]
+    hosts = a.name or tls.host_names()
     lan = a.ip if a.ip else tls.lan_addresses()
     dns, ips = tls._split([*hosts, "localhost", *lan, "127.0.0.1"])
     return dns + [str(ip) for ip in ips], lan
@@ -2009,7 +2007,9 @@ def _q(path) -> str:
 
 
 def _next(report, a, paths, cert_names, fingerprint):
-    ips = [n for n in cert_names if _is_ip(n) and n not in ("127.0.0.1", "::1")]
+    # A still-valid certificate can list last week's address. Never bind to a stale SAN.
+    lan = next(step["lan_addresses"] for step in report["steps"] if step["step"] == "pocket_tls")
+    ips = [n for n in lan if n in cert_names and _is_ip(n) and n not in ("127.0.0.1", "::1")]
     bind = a.bind or next((n for n in ips if ":" not in n), ips[0] if ips else "127.0.0.1")
     setup_port = a.port - 1 if a.setup_port is None else a.setup_port
     db = str(paths["db"])
@@ -2027,17 +2027,16 @@ def _next(report, a, paths, cert_names, fingerprint):
                           "--pocket-db", str(paths["pocket_db"])]},
                 {"name": "pocket", "what": "Pocket bridge", "argv": serve}]
     commands = [{"what": s["what"], "command": "nsf " + shlex.join(s["argv"])} for s in services]
-    hosts = [n for n in cert_names if not _is_ip(n) and n != "localhost"]
-    host = next((n for n in hosts if n.endswith(".local")), hosts[0] if hosts else bind)
-    urls = [f"https://{host}:{a.port}"] + ([f"https://{bind}:{a.port}"] if bind not in (host, "127.0.0.1") else [])
+    host = f"[{bind}]" if ":" in bind else bind
+    urls = [f"https://{host}:{a.port}/neurosf"]
     report["next"] = {"start": "nsf start", "add_phone": "nsf add-phone", "commands": commands, "phone": {
-        "urls": urls, "setup_url": f"http://{bind}:{setup_port}/" if setup_port else None,
+        "urls": urls, "setup_url": f"http://{host}:{setup_port}/neurosf/setup" if setup_port else None,
         "ca_file": str(paths["ca_der"]), "ca_file_pem": str(paths["ca_pem"]), "ca_sha256": fingerprint,
-        "text": "in the console choose Add a phone (or run nsf add-phone) and scan its two codes with the phone's "
-                "camera: the first installs trust in your machine once per phone, the second pairs it"}}
+        "text": "Choose Add a device in the console. Scan the QR code or open the setup address in a browser."}}
     if bind == "127.0.0.1" and not a.bind:
-        report["next"]["note"] = ("no LAN address was found, so the bridge listens on this computer only; give the "
-                                  "address phones use with --ip ADDR")
+        report["next"]["note"] = ("Pocket is local only. The current network address is outside the saved "
+                                  "certificate. Reconnect to the original network and run nsf setup again." if lan else
+                                  "No LAN address was found. Connect to your private network and run nsf setup again.")
     record = {"version": 2, "db": db, "pocket_db": str(paths["pocket_db"]),
               "console_url_file": str(paths["console_url"]), "services": services, "profile": report["profile"],
               "stack": list(report["stack"]), "on_demand": list(report["on_demand"]), "without": list(report["without"])}
@@ -2323,9 +2322,8 @@ def _print_human(report):
     print(" Next:" if not attention and not report["dry_run"] else "Next:")
     print("  1. Start it:     nsf start")
     print("                   (runs the research worker, the owner console and Pocket, and opens the console)")
-    print("  2. Add a phone:  in the console choose \"Add a phone\" (or run: nsf add-phone) and scan its two codes")
-    print("                   with the phone's camera. Code 1 makes the phone trust your machine, once per phone;")
-    print("                   code 2 pairs it. No typing, no files to copy.")
+    print('  2. Pair a phone, tablet or computer. In the console choose "Add a device" (or run nsf add-phone).')
+    print("     Scan the QR codes or open the addresses in a browser on the same private network.")
     if nxt.get("note"):
         print(f"  Note: {nxt['note']}.")
     if report.get("idle_hint"):

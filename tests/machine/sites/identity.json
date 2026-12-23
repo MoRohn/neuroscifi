@@ -5,16 +5,10 @@
   "neuroscifi.acceptance.mcs.seal:_private": {
    "identity": 1
   },
-  "neuroscifi.pocket.server:public_host": {
-   "identity": 1
-  },
-  "neuroscifi.pocket.tls:default_names": {
+  "neuroscifi.pocket.tls:host_names": {
    "identity": 1
   },
   "neuroscifi.pocket.tls:init": {
-   "identity": 1
-  },
-  "neuroscifi.setup_cli:_names": {
    "identity": 1
   },
   "neuroscifi.webcortex.bench:environment": {

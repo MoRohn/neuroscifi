@@ -50,10 +50,11 @@ def test_a_service_grant_on_loopback_with_or_without_the_port_reaches_no_console
         assert not found.allowed and found.reason == "out_of_scope", target
 
 
-def test_the_console_at_another_port_is_its_own_address_too(tmp_path):
+@pytest.mark.parametrize("host", ["127.0.0.1", "neurosf.localhost"])
+def test_the_console_at_another_port_is_its_own_address_too(tmp_path, host):
     db, path = individual(tmp_path)
     try:
-        path.with_name(path.stem + ".console.url").write_text("http://127.0.0.1:9123/#token=" + "k" * 43)
+        path.with_name(path.stem + ".console.url").write_text(f"http://{host}:9123/#token=" + "k" * 43)
         assert authority.console_ports(db) == {8766, 9123}
         web(db, "127.0.0.1:9123")
         web(db, "127.0.0.1:8080")

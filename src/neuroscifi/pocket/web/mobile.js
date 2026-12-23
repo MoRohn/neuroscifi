@@ -6,7 +6,7 @@ let probeTimer = 0, probeDelay = 0, restoring = false;
 // Requests to the Spark that failed, from any part of Pocket (reached(false)). A reply to a request sent before the
 // latest failure says nothing about reaching the Spark now (research-ui.mjs reads it through window.pocketLost).
 let lost = 0;
-// A pairing invitation from a QR code (ADR-043): https://<spark>/#pair=<code> from the Spark's "Add a phone" screen.
+// A pairing invitation from a QR code (ADR-043): https://<host>/neurosf/pair#pair=<code> from "Add a device".
 // The fragment never reaches a server. It is read once and removed from the address bar and this tab's history at
 // once (the browser's own history may still list the visited link; the code works once, for 5 minutes), and used only
 // when the person taps Pair, with "via": "invitation" so the Spark accepts only its own invitation from a link, never
@@ -14,9 +14,12 @@ let lost = 0;
 // #spark, so the router (presence/pocket-boot.mjs) opens Your Spark; the code never reaches the router or the history.
 const INVITED = "This device was invited to pair with your machine. Tap Pair to finish.";
 function readInvite(hash) {   // undefined: no invitation in this address; null: one that holds no valid code
-  if (!/^#pair=/.test(hash)) return undefined;
+  const direct = globalThis.location?.pathname === "/neurosf/pair";
+  if (!direct && !/^#pair=/.test(hash)) return undefined;
   const m = /^#pair=([A-Za-z0-9_-]{16,64})$/.exec(hash);
-  globalThis.history?.replaceState?.(null, "", location.pathname + location.search + "#spark");
+  // Both scans and typed addresses open Your machine. Drop the invitation in one history update.
+  const path = direct ? "/neurosf" : location.pathname + location.search;
+  globalThis.history?.replaceState?.(null, "", path + "#spark");
   return m ? m[1] : null;
 }
 let invited = readInvite(globalThis.location?.hash ?? "") ?? null;
@@ -99,7 +102,8 @@ async function api(route, data) {
   if (key) headers.Authorization = "Bearer " + key;
   let response;
   try {
-    response = await fetch("/api/" + route, {method:"POST", headers, body:JSON.stringify(data), cache:"no-store", credentials:"omit"});
+    const signal = route === "pair" ? globalThis.AbortSignal?.timeout?.(15000) : undefined;
+    response = await fetch("/api/" + route, {method:"POST", headers, signal, body:JSON.stringify(data), cache:"no-store", credentials:"omit"});
   } catch {
     if (sent && sent === key) reached(false);
     throw Object.assign(Error("Machine unreachable"), {status: 0});
@@ -381,6 +385,7 @@ document.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>review(item("ac
 // Wrong, expired or reused codes are told apart from a Spark that cannot be reached (UX 1, U-20).
 function pairFailure(e) {
   return e.status === 0 ? "Could not reach your machine. Check that this device is on the same network as your machine and that Pocket is running there, then try again."
+    : e.status === 429 ? "Too many code attempts. Choose Show new codes on your computer or scan the pairing QR."
     : e.status === 409 && e.code === "family_full" ? "That pairing already has 6 devices. Forget one of them (on that device, or on your machine), then ask for a new code."
     : e.status === 403 || e.status === 400 ? "That code was not accepted. Codes work once and expire after 5 minutes. Check it, or get a new code from your machine or a linked device."
     : "Your machine could not pair right now (error " + e.status + "). Try again in a moment.";
@@ -389,19 +394,37 @@ el("pairform").onsubmit=async e=>{
   e.preventDefault();
   if (pairingNow) return;
   pairingNow=true;
+  const submit = el("pairform").querySelector?.("button");
+  if (submit) { submit.disabled = true; submit.textContent = "Pairing…"; }
   try {
     let reply;
     const code=el("code").value.replace(/\s+/g,"");   // codes have no spaces; typed groups may
     try { reply=await api("pair",invited&&code===invited?{code,via:"invitation"}:{code}); }
-    catch (err) { statusText(pairFailure(err), false, "pair"); if (invited) { invited=null; el("code").value=""; el("spark").classList?.remove("invited"); el("pairhelp").textContent="That invitation did not work. Scan the newest code on your machine's screen, or enter a code."; } el("code").focus?.(); return; }
+    catch (err) {
+      statusText(pairFailure(err), false, "pair");
+      // A transport failure does not mean the invitation was refused. Keep
+      // the scanned code and its invitation-only provenance for a retry.
+      if (invited && [400, 403].includes(err.status)) {
+        invited=null;
+        el("code").value="";
+        el("spark").classList?.remove("invited");
+        el("pairhelp").textContent="Scan the current pairing QR or enter the latest code from Add a device.";
+        buttons();
+      }
+      el("code").focus?.();
+      return;
+    }
     key=reply.key; spark=reply.spark||null; refused=false; reach="ok"; stopProbing(); shared.clear(); el("code").value=""; el("pairform").hidden=true; el("paired").hidden=false; showPin();
     invited=null; el("spark").classList?.remove("invited");
     el("pairhelp").textContent="This tab is paired. Shared observations expire after 24 hours.";
     coded=false; window.pocketDropKept?.(); askKeep(true);   // nothing is kept until "Keep this phone paired" (O-8)
-    linkText(); buttons(); el("refresh").focus();
+    linkText(); buttons(); el("keepno").focus?.({preventScroll:true});
     try { await historyView(); statusText("Paired.", true, "pair"); }
     catch (err) { failure(err, "Paired, but history is unavailable right now. Use Refresh history.", "pair"); }
-  } finally { pairingNow=false; }
+  } finally {
+    pairingNow=false;
+    if (submit) { submit.disabled = false; submit.textContent = "Pair"; }
+  }
 };
 el("save").onclick=async ()=>{
   if (!draft || sharing) return;
@@ -427,7 +450,7 @@ el("keepyes").onclick = async () => {
   el("keepyes").disabled = el("keepno").disabled = false;
   if (key !== mine) return;
   askKeep(false); coded = !!(kept && code);
-  el("pairhelp").textContent = kept ? (code ? "This phone stays paired, behind your code." : "This phone stays paired.") + " Shared observations expire after 24 hours. To unpair it: Forget this pairing, here or on your machine's Add a phone page."
+  el("pairhelp").textContent = kept ? (code ? "This device stays paired, behind your code." : "This device stays paired.") + " Shared observations expire after 24 hours. To unpair it: Forget this pairing, here or on your machine's Add a device page."
     : "This browser cannot keep the pairing, so it lasts while this tab is open. Shared observations expire after 24 hours.";
   el("refresh").focus?.();
 };
@@ -436,7 +459,7 @@ el("keepno").onclick = () => { askKeep(false); coded = false; window.pocketDropK
 window.pocketCodeAsk = () => {
   if (key) return;
   coded = true; el("pairform").hidden = true; el("codeask").hidden = false; el("codemsg").textContent = "";
-  el("pairhelp").textContent = "This phone's pairing waits for your code.";
+  el("pairhelp").textContent = "This device’s pairing waits for your code.";
 };
 el("codeask").onsubmit = async e => {
   e.preventDefault();
@@ -448,7 +471,7 @@ el("codeask").onsubmit = async e => {
 };
 el("codeforget").onclick = async () => {
   await window.pocketDropKept?.(); coded = false; el("codeask").hidden = true; window.pocketSetPair("");
-  el("pairhelp").textContent = "Forgotten on this phone. Pair again with a new code. To end the old pairing on your machine too, Unpair it on its Add a phone page.";
+  el("pairhelp").textContent = "Forgotten on this device. Pair again with a new code. To end the old pairing on your machine too, Unpair it on its Add a device page.";
 };
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
@@ -456,7 +479,7 @@ document.addEventListener("visibilitychange", () => {
 });
 el("refresh").onclick=()=>historyView().catch(e=>failure(e, "History will load when it answers."));
 async function forgetPairing(family) {
-  if (!confirm(family ? "Erase this pairing and every phone or tablet linked with it? Each loses access and its records on your machine."
+  if (!confirm(family ? "Erase this pairing and every device linked with it? Each loses access and its records on your machine."
     : "Erase this pairing, its observations, and its learned counts?")) return;
   stop(); review(null);
   try {
@@ -544,7 +567,7 @@ window.pocketSpark=()=>key?spark:null;
 window.pocketReach=reached; window.pocketRefused=revoked; window.pocketLost=()=>lost;
 // A credential restored from the vault is checked with the Spark before the header says "Paired" (P-02).
 window.pocketSetPair=(token,pin=null,from="vault")=>{
- const where=from==="device"?"kept on this phone":"kept in your vault";
+ const where=from==="device"?"kept on this device":"kept in your vault";
  key=token; spark=key&&pin?.alg?pin:null; shared.clear(); refused=false; reach=key?"checking":""; stopProbing(); showPin();
  el("pairform").hidden=!!key;el("paired").hidden=!key;
  linkText();
@@ -553,7 +576,18 @@ window.pocketSetPair=(token,pin=null,from="vault")=>{
  pairing(false);
  buttons();
  if(!key)return Promise.resolve(false);
- return historyView().then(()=>{el("pairhelp").textContent=(from==="device"?"This phone stays paired.":"This tab is paired from your vault.")+" Shared observations expire after 24 hours.";return true;},
+ return historyView().then(()=>{
+   if (token !== key) return false;
+   if (invited) {
+     invited=null;
+     el("spark").classList?.remove("invited");
+     el("code").value="";
+     el("pairhelp").textContent="This browser is already paired. You can return to Presence without using another code.";
+   } else {
+     el("pairhelp").textContent=(from==="device"?"This device stays paired.":"This tab is paired from your vault.")+" Shared observations expire after 24 hours.";
+   }
+   return true;
+ },
    e=>{if(e.revoked)return false;el("pairhelp").textContent="Your machine did not answer, so this pairing is not confirmed yet. Use Refresh history when it is reachable.";return null;});
 };
 // The invitation (see INVITED): fill the code, bring the pairing card into view and wait for a tap.
@@ -570,6 +604,7 @@ invite();
 window.pocketInvite = hash => {
   const code = readInvite(hash);
   if (code === undefined) return false;
+  if (pairingNow || key) return true;
   invited = code; invite(); buttons();
   return true;
 };

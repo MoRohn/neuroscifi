@@ -1559,12 +1559,12 @@ awaken() {
     if [ "$NO_START" = 1 ]; then
         out "  NeuroSciFi is installed. To start it: $NSF_SAY start"
         out "    It opens the owner console in your browser: ask your Neuro agent a first question there."
-        out "    To add a phone: in the console's menu choose \"Add a phone\" and scan its two codes."
+        out "    Choose \"Add a device\" in the console to pair a phone, tablet or computer."
         return 0
     fi
     out "  Starting NeuroSciFi ($NSF_SAY start). The owner console opens in your browser:"
     out "    1. Ask your Neuro agent a first question in the console."
-    out "    2. To add a phone: in the console's menu choose \"Add a phone\" and scan its two codes."
+    out "    2. Choose \"Add a device\" in the console to pair a phone, tablet or computer."
     out "    3. Keep this window open while you use it: closing it, or Ctrl-C here, stops your Neuro agent."
     out "       To start it again later: $NSF_SAY start"
     [ "$DRY_RUN" = 1 ] && { more "(would run: nsf start)"; return 0; }

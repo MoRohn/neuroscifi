@@ -1,40 +1,56 @@
-// The phone setup page (pocket/setup_page.py, ADR-043). It shows the steps for this phone's system, offers the CA
-// certificate while the Spark's setup window is open, and checks every few seconds whether this phone already trusts
-// the Spark: a no-cors request to the Spark's HTTPS port succeeds only once the certificate is trusted. Nothing here
-// handles a pairing code; that comes in the second QR code, straight to the HTTPS app.
+// The HTTP page never accepts an invitation or handles a pairing credential.
 const $ = (id) => document.getElementById(id);
 const ua = navigator.userAgent;
-const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-const os = ios ? 'ios' : /Android/.test(ua) ? 'android' : 'other';
+const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints > 1 || /Mobile\//.test(ua)));
+const os = ios ? 'ios' : /Android/.test(ua) ? 'android' : /Macintosh/.test(ua) ? 'mac'
+  : /Windows/.test(ua) ? 'windows' : 'other';
 document.documentElement.dataset.os = os;
-for (const el of document.querySelectorAll('[data-os]')) el.hidden = !el.dataset.os.split(' ').includes(os);
+// Safari handles an installed profile via navigation, not a forced file download.
+if (ios) $('download').removeAttribute('download');
+for (const el of document.querySelectorAll('main [data-os]')) el.hidden = el.dataset.os !== os;
 
-const info = await fetch('/setup.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const app = info ? `https://${location.hostname}:${info.https_port}/` : null;
-if (!info?.open || !info?.certificate) {
-  $('closed').hidden = false;
-  $('download').setAttribute('aria-disabled', 'true');
-  $('download').removeAttribute('href');
+let timer, checking = false;
+function download(open) {
+  $('closed').hidden = open;
+  const link = $('download');
+  link.setAttribute('aria-disabled', String(!open));
+  if (open) link.href = '/neuroscifi-ca.crt';
+  else link.removeAttribute('href');
 }
 
-async function trusted() {
-  if (!app) return false;
-  try { await fetch(`${app}icon.svg`, { mode: 'no-cors', cache: 'no-store' }); return true; } catch { return false; }
-}
-
-let timer = 0;
 async function check() {
+  if (checking || document.hidden) return;
+  checking = true;
   clearTimeout(timer);
-  if (await trusted()) {
-    $('step-check').dataset.trusted = 'true';
-    $('trust').textContent = 'This phone trusts your machine.';
-    $('next').hidden = false;
-    $('closed').hidden = true;
-    for (const step of document.querySelectorAll('.step:not(.final)')) step.classList.add('done');
-    return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  const options = { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal };
+  let info, ready = false;
+  try {
+    const response = await fetch('/setup.json', options);
+    if (!response.ok) throw Error();
+    info = await response.json();
+    download(info.open && info.certificate);
+    const app = new URL(`https://${location.hostname}:${info.https_port}`);
+    const icon = await fetch(new URL('/icon.svg', app), options);
+    if (icon.ok && icon.headers.get('Content-Type')?.startsWith('image/svg+xml')) {
+      ready = true;
+      $('next').querySelector('a').href = new URL('/neurosf/pair', app);
+    }
+  } catch {
+    if (!info) download(false);
+  } finally {
+    checking = false;
+    clearTimeout(timeout);
   }
-  $('trust').textContent = 'Not yet trusted. Follow the steps above, then come back here.';
-  if (!document.hidden) timer = setTimeout(check, 2500);
+  $('step-check').dataset.trusted = String(ready);
+  $('next').hidden = !ready;
+  if (ready) $('closed').hidden = true;
+  const message = ready ? 'Secure connection ready.' : !info
+    ? 'Can’t reach your computer. Check your network and keep Pocket running.'
+    : 'Not yet trusted. Follow the steps above, then come back here.';
+  if ($('trust').textContent !== message) $('trust').textContent = message;
+  if (!ready && !document.hidden) timer = setTimeout(check, 2500);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+document.addEventListener('visibilitychange', check);
 check();

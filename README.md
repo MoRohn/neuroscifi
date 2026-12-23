@@ -50,7 +50,7 @@ The console, command line, voice interface and paired phones reach the same Neur
 
 - **Core.** Research checks sources and attaches evidence to claims. Without a conversational model, answers quote sources. Screened searches and page requests leave your computer. Background research is on by default with a budget of up to 20 searches a day.
 - **With local services.** The standard setup adds conversation, voice, local search infrastructure and memory by meaning. [See how conversation works](docs/guide/CONVERSATION.md).
-- **By permission.** Allow a folder, site or service and set the permitted risk. You can withdraw that access. A single approval applies to the decision shown. Pair a phone on your network through **Add a phone** in the menu. It stays paired until you unpair it. Optional push sends an empty notification.
+- **By permission.** Allow a folder, site or service and set the permitted risk. You can withdraw that access. A single approval applies to the decision shown. Choose **Add a device** to [pair a phone, tablet or another computer](docs/guide/INSTALL.md#step-4-add-a-device) on your private network. Scan a QR or enter the one-time code, then decide whether to stay paired. Optional push sends an empty notification.
 - **By night.** [Sleep](docs/guide/SLEEP.md) is **on by default** for new installs. It reviews the day, tidies records and follows up within a fixed budget. The morning report shows what changed and what needs your approval. Research findings stay provisional until you accept them.
 - **Experimental.** Foresight is off by default. See [capabilities and their status](docs/CAPABILITIES.md) for the limits of each feature.
 
@@ -84,7 +84,7 @@ One orchestrator applies privacy checks and budgets. Web Cortex compares sources
 [All documentation](docs/README.md) · [Pocket](docs/guide/POCKET.md) · [Testing](docs/guide/TESTING.md) · [Research reproduction](docs/guide/REPRODUCE.md)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/MoRohn/neuroscifi/ci.yml?branch=main&label=CI&color=3A3437)](https://github.com/MoRohn/neuroscifi/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.1.1-3A3437)
+![Version](https://img.shields.io/badge/version-1.1.2-3A3437)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0--or--later-3A3437)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3A3437?logo=python&logoColor=white)
 
