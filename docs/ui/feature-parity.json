@@ -288,16 +288,16 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "97917a43902d5d4c0a7bdc5464ffcfe108554fd4260432091508ea696432e37d",
-      "words": 2780
+      "words_sha256": "5d844164f54c518d2796dace3178b8d915dc051545e009ef5f1d0dc60c5e387b",
+      "words": 2781
     },
     "src/neuroscifi/pocket/web/index.html": {
-      "words_sha256": "f46bf3fc6b3cf2aca52aecdde92dbdd3fdfca86d3063b268a02ecf2f9bb4b4b5",
-      "words": 808
+      "words_sha256": "eb9c8fb611c6eeb0c3d293b11d02ee053b513832b36dd0e55449f9de1a35dce4",
+      "words": 809
     },
     "src/neuroscifi/pocket/web/setup.html": {
-      "words_sha256": "c2c261b78a347c91f196cb66a5d861be345a1e7e2d14339f6f5517ba59c88a31",
-      "words": 436
+      "words_sha256": "b9f100d7e706addc86fcf595234bd97f9c402fc800d9372ffcdad999004d8a7b",
+      "words": 439
     },
     "src/neuroscifi/presence/web/gallery.html": {
       "words_sha256": "93bb1254cd1824c99cbcdeb8a457281b7c79c4426370355d186a0daacadc055f",

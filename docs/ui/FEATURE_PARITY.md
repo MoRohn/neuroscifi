@@ -748,9 +748,9 @@ The visible words of each application page, pinned as a digest in `page_words` (
 
 | Page | Words | Digest (first 16 characters) |
 |---|---|---|
-| `console/web/index.html` | 2780 | `97917a43902d5d4c` |
-| `pocket/web/index.html` | 808 | `f46bf3fc6b3cf2ac` |
-| `pocket/web/setup.html` | 436 | `c2c261b78a347c91` |
+| `console/web/index.html` | 2781 | `5d844164f54c518d` |
+| `pocket/web/index.html` | 809 | `eb9c8fb611c6eeb0` |
+| `pocket/web/setup.html` | 439 | `b9f100d7e706addc` |
 | `presence/web/gallery.html` | 130 | `93bb1254cd1824c9` |
 
 ## Server addresses that no page uses
