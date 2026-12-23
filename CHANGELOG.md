@@ -4,6 +4,16 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## 1.1.4 (2026-12-23)
+
+- NeuroSF recognizes more ways to ask for a story. If the model alone flags a short, ordinary request,
+  a second check reads your words without seeing the first verdict or the draft. Explicit warnings
+  still take priority. If the second check is uncertain, the safety response stays in place.
+- **Add a device → Can’t connect?** shows the actual setup and pairing ports and explains how to
+  troubleshoot timeouts on a private network, including Linux firewall and guest Wi-Fi checks.
+- Pocket guides you through certificate verification, entering a code and replacing an expired invitation.
+  It distinguishes connection failures from an expired certificate download.
+
 ## 1.1.3 (2026-12-23)
 
 This is the first published pairing update after 1.1.1. The 1.1.2 candidate failed the import check before deployment.
