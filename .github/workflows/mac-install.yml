@@ -106,10 +106,16 @@ jobs:
           while time.time() < deadline and not url_file.exists():
               time.sleep(1)
           url = url_file.read_text().strip()
-          port = re.match(r"http://127\.0\.0\.1:(\d+)/", url).group(1)
-          with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as resp:
+          # Connect over IPv4 loopback even when the runner's system resolver
+          # does not implement the browser's .localhost handling.
+          match = re.fullmatch(r"http://(neurosf\.localhost|127\.0\.0\.1):(\d{1,5})/#token=[A-Za-z0-9_-]{16,128}", url)
+          if not match:
+              raise SystemExit("unexpected console URL format")
+          name, port = match.groups()
+          req = urllib.request.Request(f"http://127.0.0.1:{port}/", headers={"Host": f"{name}:{port}"})
+          with urllib.request.urlopen(req, timeout=10) as resp:
               page = resp.read()
-              say(f"console http://127.0.0.1:{port}/ -> HTTP {resp.status}, {len(page)} bytes")
+              say(f"console http://{name}:{port}/ -> HTTP {resp.status}, {len(page)} bytes")
               assert resp.status == 200 and b"<html" in page.lower()
           argv = next(s["argv"] for s in record["services"] if s["name"] == "pocket")
           bind = argv[argv.index("--bind") + 1] if "--bind" in argv else "127.0.0.1"
