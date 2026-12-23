@@ -84,40 +84,93 @@
           <label><input type="radio" name="os" value="windows"> Windows</label>
         </div>
       </fieldset>
+      <a class="steps-link" href="#steps">Already downloaded? See install steps <span aria-hidden="true">↓</span></a>
     </div>
   </section>
 
-  <!-- the steps, in plain words -->
+  <!-- The selected download and the instructions always use the same platform. -->
   <section class="g-steps" id="steps" aria-labelledby="steps-h">
-    <p class="eyebrow">Getting started</p>
-    <h2 id="steps-h">From download to first answer.</h2>
+    <p class="eyebrow">After the download</p>
+    <h2 id="steps-h" tabindex="-1">Install Neuro<span class="for-linux"> on Linux</span><span class="for-mac"> on macOS</span>.</h2>
     <ol class="steps-list">
       <li>
-        <h3>Download</h3>
-        <p>The button above saves the installer, a small zip (<span class="for-linux">{{LINUX_ZIP_SIZE}}</span><span class="for-mac">{{MAC_ZIP_SIZE}}</span>), in your Downloads folder. Everything else comes later, once you say yes.</p>
+        <h3>Find and extract the ZIP</h3>
+        <p>Open <b>Downloads</b> on the computer where you’ll use Neuro. The installer arrives as a small zip (<span class="for-linux">{{LINUX_ZIP_SIZE}}</span><span class="for-mac">{{MAC_ZIP_SIZE}}</span>). The app downloads later, after you approve the plan.</p>
+        <div class="file-path">
+          <div>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5zM15 2v6h5M10 3h2m-4 3h2m0 3h2m-4 3h2m-1 3h3v4H9z"/></svg>
+            <span>Downloaded ZIP</span>
+            <code class="for-linux">NeuroSF-Installer-Linux.zip</code>
+            <code class="for-mac">NeuroSF-Installer-Mac.zip</code>
+          </div>
+          <span aria-hidden="true" class="path-arrow">→</span>
+          <div>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h10l5 5v15H5zM15 2v6h5M8 12l3 3-3 3m5 0h3"/></svg>
+            <span>File to open</span>
+            <code class="for-linux">Install-NeuroSF.sh</code>
+            <code class="for-mac">Install-NeuroSF.command</code>
+          </div>
+        </div>
+        <p class="for-linux">Right-click the ZIP and choose <b>Extract Here</b> or <b>Extract</b>. Open the extracted folder if one was created.</p>
+        <p class="for-mac">In Finder, double-click the ZIP to unpack it. Safari may have done this already. If you see the <b>.command</b> file, you’re ready for step 2.</p>
       </li>
       <li>
-        <h3>Open it</h3>
-        <p class="for-linux">Open the downloaded zip and extract <b>Install-NeuroSF</b>. Then, in GNOME's Files, right-click it and choose <b>Run as a Program</b>; in KDE's Dolphin, double-click it and choose <b>Launch</b> (<b>Execute</b> in older versions). A terminal window opens. If none can, nothing is changed, and the installer's log (<code>~/.local/state/neuroscifi/install.log</code>) says what to do instead, as does a message on the desktop where one can be shown.</p>
-        <p class="for-mac">Open the downloaded zip (Safari may have opened it already), then double-click <b>Install-NeuroSF</b>. Terminal opens it in a window.</p>
-        <p class="for-mac aside-s">The first time, macOS may refuse to open it, because the installer is not notarized by Apple (“Apple could not verify…”). Then close the message, open <b>System Settings › Privacy &amp; Security</b>, scroll down to Security and choose <b>Open Anyway</b> beside “Install-NeuroSF”, then confirm with your login password. Or use the terminal way, below: the same installer, nothing to allow.</p>
+        <h3>Run the extracted installer</h3>
+        <div class="for-linux">
+          <p>In <b>GNOME Files</b>, right-click the extracted <b>.sh</b> file and choose <b>Run as a Program</b>. In <b>KDE Dolphin</b>, double-click it and choose <b>Launch</b> or <b>Execute</b>. A terminal window should open.</p>
+          <details class="step-help">
+            <summary>The file opens as text or won’t run</summary>
+            <p>Close the editor. Check that you extracted the file and trust its source. Right-click the extracted file, open <b>Properties › Permissions</b> and enable permission to execute it. Then try again.</p>
+            <p>If the file manager has no run option, open a terminal in the extracted folder and run <code>sh ./Install-NeuroSF.sh</code> as your usual user.</p>
+          </details>
+        </div>
+        <div class="for-mac">
+          <p>Double-click <b>Install-NeuroSF.command</b> in Finder. If Finder hides extensions, look for <b>Install-NeuroSF</b>. Terminal should open and show the installer’s plan.</p>
+          <details class="step-help">
+            <summary>macOS says it can’t verify the developer</summary>
+            <p>This beta installer isn’t notarized by Apple. If you’re unsure of its origin, stop. To verify the original ZIP, open Terminal in its folder and run <code>shasum -a 256 NeuroSF-Installer-Mac.zip</code>. Compare the full result with the <a href="#verify">published SHA-256</a>. Stop if they differ.</p>
+            <p>Only if you trust the file, dismiss the verification alert and go to <b>System Settings › Privacy &amp; Security</b>. Under Security, choose <b>Open Anyway</b> for this installer and confirm. Stop if macOS reports malware or damage. <a href="https://support.apple.com/en-us/102445">Apple’s security guidance</a></p>
+          </details>
+        </div>
       </li>
       <li>
-        <h3>The window sets everything up</h3>
-        <p>It checks your machine, recommends an install and says why, then asks <b>Go ahead?</b> before it changes anything. Answer yes and it gets NeuroSciFi and its own Python for your account only: no administrator password, no system packages. Setup then asks two optional questions (a Brave Search key, and a folder your Neuro agent may work in); Enter skips either.</p>
-        <p class="for-linux">How long: the core install takes a few minutes and has no large downloads (about 180&nbsp;MB). The standard install, recommended on an NVIDIA DGX&nbsp;Spark, adds the local model, search, memory by meaning, voice and vision: about 94&nbsp;GB to download, and setup shows the size and asks before it starts.</p>
-        <p class="for-mac">On a Mac it is the core install: a few minutes, no large downloads (about 180&nbsp;MB). If you already run Ollama or LM&nbsp;Studio with a model, setup finds it and lets it write your Neuro agent's answers; nothing is installed for it. Without one, answers quote your own sources. Memory by meaning, which finds a fact asked in other words, can be added afterwards as a beta: run <code class="nowrap">nsf setup --with memory</code> (about 2.6&nbsp;GB to download, and setup asks first). So can voice, as a beta: run <code class="nowrap">nsf setup --with voice</code> for speech recognition, which turns what you say into text, and speech synthesis, which says the answers aloud (about 2.3&nbsp;GB to download in all, the recognition program built on your Mac in about ten minutes; it needs Apple's Command Line Tools, and setup tells you if they are missing). The search engine can be added too, as a beta: run <code class="nowrap">nsf setup --with search</code> (about 0.8&nbsp;GB to download; it runs in a small Linux virtual machine on your Mac, with no Homebrew and no administrator's password). It turns on once a check on your Mac has passed; until then setup says why not. On a Mac with at least 96&nbsp;GB of memory, the local model can be added too, as a beta: run <code class="nowrap">nsf setup --with model</code>. For this beta, your Mac downloads about 61&nbsp;GB of the model's own weights and turns them into a 32.5&nbsp;GB file itself, which needs about 95&nbsp;GB of free disk while it works and may take 1 to 3 hours (an estimate); setup says so and checks the disk before it starts. If you prefer, the same file can run on vLLM with its Metal plugin instead, also a beta: run <code>nsf setup --with model --model-provider vllm-metal</code>. On a Mac with at least 36&nbsp;GB of memory, the vision model, which finds a control on a screen by its look, can be added too, as a beta: run <code class="nowrap">nsf setup --with vision</code>. For this beta, your Mac downloads about 19&nbsp;GB of the model's own weights and turns them into two files of 10.4&nbsp;GB itself, which needs about 32&nbsp;GB of free disk while it works and may take 30 to 60 minutes (an estimate). It runs while you are logged in.</p>
+        <h3>Review the plan in Terminal</h3>
+        <p class="for-linux">The core install takes a few minutes with no large downloads (about 180&nbsp;MB). The standard install recommended for NVIDIA DGX&nbsp;Spark downloads about 94&nbsp;GB. Check the size and available disk space before continuing.</p>
+        <p class="for-mac">The Apple silicon beta starts with the core install (about 180&nbsp;MB, typically a few minutes). If you already run a model with Ollama or LM&nbsp;Studio, setup can use it. Otherwise, answers quote your sources.</p>
+        <dl class="prompts">
+          <div><dt><code>Go ahead? [Y/n]</code></dt><dd>Press <kbd>Enter</kbd> to install for your account, or type <kbd>n</kbd> and press <kbd>Enter</kbd> to stop.</dd></div>
+          <div><dt><code>Continue? [Y/n]</code></dt><dd>Review the setup choices and download sizes. Press <kbd>Enter</kbd> to accept, or type <kbd>n</kbd> and press <kbd>Enter</kbd> to pause setup.</dd></div>
+          <div><dt>Optional prompts</dt><dd>You can press <kbd>Enter</kbd> to skip the Brave Search key and again to skip folder access. Only choose a folder where you want Neuro to be able to change files.</dd></div>
+        </dl>
+        <p>Stay connected to the internet and leave the window open while the files download. The installer runs a check before starting Neuro.</p>
       </li>
       <li>
-        <h3>Say hello</h3>
-        <p>When everything is ready, the window asks your Neuro agent a first question and shows its answer, then opens the console in your browser. Ask it anything there. Keep the window open while you use it: closing it stops your Neuro agent.</p>
+        <h3>Confirm that Neuro is running</h3>
+        <p>In Terminal, look for <b>NeuroSciFi is running.</b> The owner console opens in your browser on this computer at <code>neurosf.localhost</code>. Try asking “What can you help me with?”</p>
+        <p><b>Keep Terminal open.</b> Closing it stops your Neuro agent. To start it again, open a terminal and run <code>nsf start</code>. If the command isn’t on your path, use the start command the installer printed.</p>
+        <details class="step-help">
+          <summary>The browser didn’t open or setup stopped</summary>
+          <p><b>Running, but no browser?</b> Find the <b>Owner console</b> line in Terminal. Open the file it names and paste the full link into a browser on this computer. It contains your session token. Keep it private.</p>
+          <p><b>Setup interrupted?</b> Follow any fix shown in the window, then run the extracted installer again. It checks completed steps before continuing. For details, see <code>~/.local/state/neuroscifi/install.log</code>.</p>
+        </details>
       </li>
       <li>
         <h3>Pair another device</h3>
-        <p>Choose <b>Add a device</b> in the console. On the same private network, scan the QR code or open the setup address on a phone, tablet or computer. Follow the certificate steps, then pair using the QR or one-time code.</p>
+        <p>Optional. On the same private network, choose <b>Menu → Add a device</b> in the console. Scan the setup QR or open its address on your phone, tablet or computer. Compare the certificate fingerprint with the one in the console before trusting it.</p>
+        <p>When the secure connection is ready, scan the pairing QR or enter the eight-character code. Choose <b>Pair</b> within five minutes. The console confirms the connection.</p>
       </li>
     </ol>
-    <p class="reassure">Opening the installer again is always safe: it checks each step, keeps what is done and continues where it stopped. Its record is in <code>~/.local/state/neuroscifi/install.log</code>.</p>
+    <details class="step-help for-mac extras">
+      <summary>Optional downloads for the Apple silicon beta</summary>
+      <p>To add a service later, run its command in Terminal. Setup checks the requirements and asks before downloading.</p>
+      <dl class="opts-list">
+        <div><dt>Memory by meaning</dt><dd><code>nsf setup --with memory</code><br>About 2.6&nbsp;GB to find facts phrased in other words.</dd></div>
+        <div><dt>Voice</dt><dd><code>nsf setup --with voice</code><br>About 2.3&nbsp;GB for speech recognition and synthesis. Building recognition takes about ten minutes and needs Apple’s Command Line Tools.</dd></div>
+        <div><dt>Search</dt><dd><code>nsf setup --with search</code><br>About 0.8&nbsp;GB. Runs in a small Linux virtual machine after setup checks it.</dd></div>
+        <div><dt>Local model</dt><dd><code>nsf setup --with model</code><br>Requires at least 96&nbsp;GB of memory. Allow about 95&nbsp;GB of free disk and 1–3 hours to convert a 61&nbsp;GB download into a 32.5&nbsp;GB file. To use vLLM with Metal, add <code>--model-provider vllm-metal</code>.</dd></div>
+        <div><dt>Vision</dt><dd><code>nsf setup --with vision</code><br>Requires at least 36&nbsp;GB of memory. Allow about 32&nbsp;GB of free disk and 30–60 minutes to convert a 19&nbsp;GB download into 10.4&nbsp;GB of files. Runs while you’re logged in.</dd></div>
+      </dl>
+    </details>
   </section>
 
   <!-- after setup: an example first, then your own work (the walkthrough's part 5) -->
@@ -168,6 +221,7 @@
           <li><span>Run it</span><code>sh install.sh</code></li>
         </ol>
         <div class="verify" id="verify">
+          <p><a href="#steps">Return to the installation steps</a></p>
           <p>To check a file is the one this page describes, <code>sha256sum FILE</code> (macOS: <code>shasum -a 256 FILE</code>) prints:</p>
           <dl class="shas">
             <div><dt><code>install.sh</code></dt><dd><code id="sha">{{INSTALL_SHA256}}</code></dd></div>

@@ -149,6 +149,11 @@ def test_get_download_links_reach_the_zips_and_say_their_size(new_page, site, os
     with page.expect_download() as info:
         link.click()
     assert info.value.suggested_filename == ZIPS[os_]
+    expect(page.locator("#steps-h")).to_be_in_viewport()
+    files = page.locator(".file-path code:visible")
+    program = "Install-NeuroSF.command" if os_ == "mac" else "Install-NeuroSF.sh"
+    expect(files).to_have_text([ZIPS[os_], program])
+    expect(page.locator(".prompts dt")).to_have_text(["Go ahead? [Y/n]", "Continue? [Y/n]", "Optional prompts"])
     assert page.release_requests == [href]                    # answered here, from the site's copy: not by GitHub
     with urllib.request.urlopen(f"{site}{ZIPS[os_]}.sha256") as resp:
         assert hashlib.sha256(Path(info.value.path()).read_bytes()).hexdigest() == resp.read().decode().split()[0]
@@ -186,10 +191,14 @@ def test_get_mac_shows_the_studio_beta_label_and_the_mac_lane(new_page, site):
     expect(page.locator("#beta-note .badge")).to_have_text("Beta for Mac Studio")
     expect(page.locator("#beta-note")).to_have_text("Beta for Mac Studio")
     steps = page.locator("#steps")
+    page.locator(".steps-link").click()
+    expect(page.locator("#steps-h")).to_be_in_viewport()
+    steps.locator(".for-mac summary").first.click()
     expect(steps.get_by_text("Open Anyway", exact=False)).to_be_visible()
     expect(steps.get_by_text("System Settings › Privacy & Security", exact=False)).to_be_visible()
-    expect(steps.get_by_text("On a Mac it is the core install", exact=False)).to_be_visible()
-    expect(steps.get_by_text("nothing is installed for it", exact=False)).to_be_visible()
+    expect(steps.get_by_text("beta starts with the core install", exact=False)).to_be_visible()
+    steps.locator('a[href="#verify"]').click()
+    expect(page.locator("#sha-mac")).to_be_in_viewport()
     expect(steps.get_by_text("Run as a Program", exact=False)).to_be_hidden()        # the Linux words are not shown
     expect(steps.get_by_text("about 94", exact=False)).to_be_hidden()               # no standard install on a Mac
     assert page.problems == []
@@ -199,13 +208,18 @@ def test_get_linux_steps_say_how_to_open_it_and_how_long_it_takes(new_page, site
     page = opened(new_page, site)
     steps = page.locator("#steps")
     assert steps.locator(".steps-list > li h3").all_inner_texts() == [
-        "Download", "Open it", "The window sets everything up", "Say hello", "Pair another device"]
+        "Find and extract the ZIP", "Run the extracted installer", "Review the plan in Terminal",
+        "Confirm that Neuro is running", "Pair another device"]
     for words in ("Run as a Program", "Launch", "Go ahead?", "about 94", "no large downloads", "Add a device",
-                  "closing it stops your Neuro agent"):
+                  "Closing it stops your Neuro agent"):
         expect(steps.get_by_text(words, exact=False).first).to_be_visible()
     expect(page.locator("#beta-note")).to_be_hidden()
     expect(steps.get_by_text("Open Anyway", exact=False)).to_be_hidden()
-    assert steps.locator("pre").count() == 0                                       # no command on the main path
+    steps.get_by_text("The file opens as text", exact=False).click()
+    expect(steps.get_by_text("sh ./Install-NeuroSF.sh", exact=True)).to_be_visible()
+    steps.get_by_text("The browser didn’t open or setup stopped").click()
+    expect(steps.get_by_text("It contains your session token", exact=False)).to_be_visible()
+    assert steps.locator("pre").count() == 0                                       # no command block on the main path
     assert page.problems == []
 
 
@@ -216,7 +230,8 @@ def test_get_windows_is_not_yet_with_no_download_and_the_switch_brings_one_back(
     expect(page.locator("#notyet")).to_contain_text("nothing to download")
     assert page.locator(".btn-dl:visible").count() == 0
     expect(page.locator("#steps")).to_be_hidden()
-    page.get_by_label("Linux").check()                                              # "Not this computer?"
+    expect(page.locator(".steps-link")).to_be_hidden()
+    page.get_by_role("radio", name="Linux", exact=True).check()                       # "Not this computer?"
     assert shown_os(page) == "linux"
     expect(page.locator("#dl-linux")).to_be_visible()
     expect(page.locator("#notyet")).to_be_hidden()
@@ -326,7 +341,8 @@ def test_get_figure_moves_and_reduced_motion_runs_no_other_animation(new_page, s
     assert page.problems == [] and calm.problems == []
 
 
-@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)], ids=["phone-390", "desktop-1440"])
+@pytest.mark.parametrize("width,height", [(320, 700), (390, 844), (1440, 900)],
+                         ids=["phone-320", "phone-390", "desktop-1440"])
 @pytest.mark.parametrize("os_", ["linux", "mac", "windows"])
 def test_get_layout_has_no_horizontal_overflow(new_page, site, width, height, os_):
     page = opened(new_page, site, width, height, platform=PLATFORMS[os_])

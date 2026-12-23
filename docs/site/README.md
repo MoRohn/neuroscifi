@@ -55,14 +55,15 @@ itself recommends the install and asks for it.
   computer?" (three radios) chooses another; nothing is kept between visits. Without script both downloads and both
   ways of opening them show. The buttons download from the installer's GitHub release, which counts them; under the
   download one quiet line says how often (below, [The downloads counter](#the-downloads-counter)).
-- **Five steps** in plain words, each following the computer chosen: Download; Open it (GNOME's "Run as a Program",
-  Dolphin's "Launch"; on a Mac, a double-click, and "Open Anyway" if macOS refuses it); the window sets everything
-  up (what it asks, how long, about 94 GB only for the standard install); Say hello (keep the window open: closing it
-  stops your Neuro agent); Add your phone.
+- **After the download**, the button brings the selected computer’s instructions into view. The same steps are
+  available through **Already downloaded? See install steps**. Match the ZIP to the extracted file, open it, review
+  both approval prompts, confirm the console is running and optionally pair another device. Expand the relevant help
+  if the file opens as text, macOS cannot verify it or the console does not appear. The installer window reports
+  progress. The page cannot tell whether the download finished.
 - **The terminal way**, one closed `<details>` ("Prefer a terminal, or setting up over SSH?"): the curl command with
   Copy, the options `--check`, `--core`, `--standard`, `--without NAME`, `--dir DIR`, `--yes`, the exit codes, the
   review path, the sha256 of `install.sh` and of both zips, and `nsf check`, `nsf start`, `nsf add-phone`.
-- **The questions**: the same ten, closed.
+- **Common questions** has eleven answers, collapsed until opened.
 - **The figure** is the product's own planner, motion engine, living body, renderer and gestures (`behavior.mjs`), present, as an
   illustration: it nods when another computer is chosen and lifts when a download is clicked. The page never talks
   to the machine and shows no progress: the installer's window does. It moves under reduced motion too, as in the

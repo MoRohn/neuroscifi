@@ -345,7 +345,8 @@ def test_site_guided_page_is_one_screen_with_two_downloads_steps_the_terminal_wa
     assert radios == ["linux", "mac", "windows"]
     steps = html[html.index('<ol class="steps-list">'):html.index("</ol>", html.index('<ol class="steps-list">'))]
     assert [h for h in re.findall(r"<h3>(.*?)</h3>", steps)] == [
-        "Download", "Open it", "The window sets everything up", "Say hello", "Pair another device"]
+        "Find and extract the ZIP", "Run the extracted installer", "Review the plan in Terminal",
+        "Confirm that Neuro is running", "Pair another device"]
     assert "Run as a Program" in steps and "Open Anyway" in steps and "Add a device" in steps
     assert "<pre" not in steps and "curl" not in steps, "the steps hold no command"
     adv = html[html.index('<details class="adv"'):html.index("</details>", html.index('<details class="adv"'))]

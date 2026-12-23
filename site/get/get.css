@@ -77,7 +77,49 @@ html:not(.js) .os-switch { display: none; }   /* without script every download a
 .steps-list > li + li::before { top: 20px; }
 .steps-list p { margin: 6px 0 0; color: var(--ink-muted); max-width: 62ch; }
 .steps-list b { color: var(--ink); font-weight: 650; }
-.aside-s { font-size: .92rem; }
+.steps-link { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px;
+  font-size: var(--fs-sm); font-weight: 600; color: var(--ink); text-underline-offset: 4px; }
+.steps-link span { font-size: 1.2rem; }
+html:not(.js) #steps-h span, .js[data-os="windows"] .steps-link, .js[data-os="windows"] #verify a[href="#steps"] { display: none; }
+#steps, #verify, #adv { scroll-margin-top: calc(var(--g-top) + 20px); }
+#steps-h:focus { outline-offset: 5px; }
+#steps .steps-list > li { padding-bottom: 28px; }
+#steps .steps-list > li + li { padding-top: 28px; }
+#steps .steps-list > li + li::before { top: 26px; }
+#steps .steps-list p + p { margin-top: 12px; }
+#steps code { overflow-wrap: anywhere; color: var(--ink); }
+.file-path { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center;
+  gap: 18px; margin: 18px 0; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-lg); }
+.file-path > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.file-path svg { grid-row: 1 / 3; width: 26px; height: 26px; fill: none; stroke: var(--ink);
+  stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.4; }
+.file-path span { color: var(--ink-muted); font-size: var(--fs-sm); }
+.file-path code { grid-column: 2; font-weight: 550; font-size: .84rem; }
+.file-path .path-arrow { font-size: 1.3rem; }
+.step-help { margin-top: 12px; }
+.step-help summary { min-height: 44px; padding: 10px 0; width: fit-content; font-size: .95rem; font-weight: 600; }
+.step-help summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.step-help[open] > p { font-size: .95rem; border-left: 2px solid var(--line-strong); padding-left: 16px; }
+.extras { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 0; }
+.prompts { margin: 18px 0; border-block: 1px solid var(--line); font-size: .96rem; }
+.prompts div { display: grid; grid-template-columns: 11em 1fr; gap: 4px 16px; padding: 14px 0; }
+.prompts div + div { border-top: 1px solid var(--line); }
+.prompts dt { font-weight: 600; }
+.prompts dd { margin: 0; color: var(--ink-muted); }
+.prompts kbd { font-family: var(--font-mono); font-size: .86em; color: var(--ink); padding: .05em .35em;
+  border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; white-space: nowrap; }
+@media (max-width: 739px) {
+  .file-path, .prompts div { grid-template-columns: minmax(0, 1fr); }
+  .file-path { gap: 12px; padding: 14px; }
+  .file-path > div + .path-arrow { display: none; }
+  .file-path > div:last-child { border-top: 1px solid var(--line); padding-top: 12px; }
+}
+@media (max-width: 520px) {
+  .get .steps-list code.nowrap { white-space: normal; overflow-wrap: anywhere; }
+  #steps .steps-list > li { padding-left: 0; }
+  #steps .steps-list h3 { padding-left: 44px; min-height: 34px; }
+}
 .reassure { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
 .g-try { margin-top: clamp(40px, 6vw, 72px); }
 .reassure code { overflow-wrap: anywhere; }
