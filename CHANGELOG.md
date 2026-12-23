@@ -4,7 +4,9 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
-## 1.1.2 (2026-12-23)
+## 1.1.3 (2026-12-23)
+
+This is the first published pairing update after 1.1.1. The 1.1.2 candidate failed the import check before deployment.
 
 - **Add a device** guides phones, tablets and computers through private network setup. Scan the pairing QR
   or type an eight-character code. The invitation works once and expires after five minutes.

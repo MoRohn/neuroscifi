@@ -527,13 +527,13 @@ def _stop(procs):
 def _pocket_start_args(argv, say):
     """A lost LAN address must not bring down the owner console. A setup-created
     bridge can still serve its certified loopback address for this run only."""
-    from .check_cli import _bindable
     from .pocket.server import certificate_names
+    from .pocket.tls import bindable
     if argv[:2] != ["pocket", "serve"] or "--bind" not in argv or "--cert" not in argv:
         return argv
     pos = argv.index("--bind") + 1
     cert = argv.index("--cert") + 1
-    if max(pos, cert) >= len(argv) or _bindable(argv[pos]):
+    if max(pos, cert) >= len(argv) or bindable(argv[pos]):
         return argv
     allowed = [v for k, v in zip(argv, argv[1:]) if k == "--allowed-host"]
     if "127.0.0.1" not in allowed or "127.0.0.1" not in certificate_names(argv[cert]):

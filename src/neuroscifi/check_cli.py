@@ -30,7 +30,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import socket
 import sqlite3
 import sys
 import unicodedata
@@ -180,19 +179,6 @@ def _console(services) -> dict:
                  None if status == READY else f"stop the program on port {port}")
 
 
-def _bindable(address) -> bool:
-    """Whether `address` is one of this machine's (a socket can be bound to it). Nothing listens, nothing is sent."""
-    if address in ("0.0.0.0", "::", ""):
-        return True
-    family = socket.AF_INET6 if ":" in address else socket.AF_INET
-    try:
-        with socket.socket(family, socket.SOCK_STREAM) as probe:
-            probe.bind((address, 0))
-    except OSError:
-        return False
-    return True
-
-
 def _pocket(services) -> dict:
     from importlib import import_module
     argv = services.get("pocket")
@@ -223,7 +209,7 @@ def _pocket(services) -> dict:
     if bind not in ("0.0.0.0", "::") and bind not in server["names"]:
         return _item("pocket", ATTENTION, f"Pocket's certificate does not cover {bind}, the address it listens on",
                      "nsf setup")
-    if not _bindable(bind):
+    if not tls.bindable(bind):
         return _item("pocket", ATTENTION, f"this machine no longer has the address {bind} Pocket was set up for "
                      "(the network may have given it another one)", "nsf setup")
     said, running = [], False

@@ -89,6 +89,19 @@ def _split(names) -> tuple[list[str], list]:
 _VIRTUAL = ("docker", "br-", "veth", "virbr", "cni", "flannel", "podman", "lxc", "vmnet")
 
 
+def bindable(address) -> bool:
+    """Whether `address` is one of this machine's (a socket can be bound to it). Nothing listens, nothing is sent."""
+    if address in ("0.0.0.0", "::", ""):
+        return True
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    try:
+        with socket.socket(family, socket.SOCK_STREAM) as probe:
+            probe.bind((address, 0))
+    except OSError:
+        return False
+    return True
+
+
 def lan_addresses() -> list[str]:
     """This machine's LAN addresses, best effort, for a suggestion only: IPv4 first, from `ip -o addr show scope
     global` (container and virtual bridges left out), else the address a UDP socket would leave by (no packet is
