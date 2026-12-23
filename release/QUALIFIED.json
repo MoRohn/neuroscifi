@@ -1,6 +1,6 @@
 {
- "version": "1.1.1",
- "commit": "ecd9dac02a549abb9b21449594f31290314e2c1f",
- "archive_sha256": "91894310ba0f8720c2710f1660f327b5e7cd583f9393739571c6dfd26ac20a13",
- "qualified_on": "2026-12-22"
+ "version": "1.1.2",
+ "commit": "e1523bd6e78f2003ceb526e36744f7725ff8649a",
+ "archive_sha256": "d4a189e3f067d37d5c662714fb518c5161acdd7ec11727e2d6c40a22540059ba",
+ "qualified_on": "2026-12-23"
 }
