@@ -69,7 +69,16 @@ $('#os-switch').addEventListener('change', (e) => {
   choose(e.target.value);
   performer.play('nod');                       // the person's choice was taken on
 });
-for (const a of $$('.btn-dl')) a.addEventListener('click', () => performer.play('perk'));
+// Leave the browser's download alone. Show the next steps without claiming the ZIP was saved.
+for (const a of $$('.btn-dl')) a.addEventListener('click', (e) => {
+  performer.play('perk');
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+  requestAnimationFrame(() => {
+    $('#steps-h').focus({ preventScroll: true });
+    $('#steps').scrollIntoView({ block: 'start' });
+  });
+});
+for (const link of $$('a[href="#verify"]')) link.addEventListener('click', () => { $('#adv').open = true; });
 
 // ---- copy -------------------------------------------------------------------------------------------------------------
 for (const b of $$('button.copy')) {
