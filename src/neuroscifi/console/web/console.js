@@ -3582,10 +3582,25 @@ function phoneView(which) {
   $('phoneCodes').hidden = which !== 'codes';
   $('phoneNew').hidden = which !== 'codes' && which !== 'retry';
   if (which !== 'codes') {
+    $('phones').querySelector('.network-help').hidden = true;
     phone.id = null;
     fill($('qrPair'));
     $('pairCode').textContent = '';
   }
+}
+
+// Report the running bridge's actual ports, including custom ports. A local
+// listener cannot be made reachable by opening a firewall.
+function showPairingPorts(r) {
+  const help = $('phones').querySelector('.network-help');
+  if (r.local_only) return;
+  const app = new URL(r.app_url);
+  const setup = r.setup_url && new URL(r.setup_url);
+  const port = url => 'TCP ' + (url.port || (url.protocol === 'https:' ? '443' : '80'));
+  help.querySelector('.setup-port').hidden = !setup;
+  help.querySelector('.setup-port dd').textContent = setup ? port(setup) : '';
+  help.querySelector('.app-port dd').textContent = port(app);
+  help.hidden = false;
 }
 
 function resumePhones() {
@@ -3639,6 +3654,8 @@ async function loadPhones(renewal = false) {
     fill($('qrSetup'), r.qr?.setup ? qrSvg(r.qr.setup, 'Open Pocket setup') : missing());
     fill($('qrPair'), r.qr?.pair ? qrSvg(r.qr.pair, 'Pair with this computer') : missing());
     $('setupStep').hidden = $('showSetup').hidden = !r.setup_url;
+    $('phoneCodes').querySelector('.after-setup').hidden = !r.setup_url;
+    showPairingPorts(r);
     $('pairNumber').textContent = r.setup_url ? '2' : '1';
     $('setupUrl').textContent = r.setup_url || '';
     $('appUrl').textContent = r.app_url;

@@ -131,6 +131,8 @@ MACHINE_WORDS_WORDS = ("The product's own interface should change too with these
 # The cross-device pairing request covers only these specific instruction and label changes.
 PAIRING = "PAIRING-2026-12-23"
 PAIRING_NOW = {
+    ('setup.recover.not-trusted', 'words', None):
+        "2e4e46412a0bbb515052bde7d84952e437068532b60ec8407d3addd489a6bdf5",
     ('console.nav', 'scripted', 'Add a phone'):
         "5469d968624a7e5d1dc6e7c114917a4a8d0409d7a4f7d9b211740395422a0fdc",
     ('console.phones', 'scripted', 'Check it is really your Spark (optional)'):
@@ -440,7 +442,7 @@ DECISION_KEYS = {"id", "date", "summary", "fields", "rows"}
 # widening a decision in feature-parity.json fails until this line changes too, in the same commit, where a reviewer
 # sees it. Only add an answer the owner really gave (.omc/handoffs/presence/OWNER_DECISIONS.md, not committed).
 OWNER_DECISIONS_PINNED = {
-    PAIRING: "168870e86fdf78b1b69de42c00391091eba0a76cdb2c1a6e597f2810d7d9f509",
+    PAIRING: "28a92f9a44426c8ce01ed7ceae80b522a24590d24354bf901e6e78bb9380bfcd",
     "IDENTITY-2026-12-02": "a9fe091cbb2009b4ee08887e9920d312edad50a27d0de7970bd86195fb8894db",
     "O27": "e9c2edffd245e3edfa3043c8bbae0ce97b6f870f1b28ef4feee1228202afde2b",
     "PRESENCE-NAV": "2c573c39f1895601eac078ee6b5bf28ad115cf90a2054951e841d48f9bf99dc1",

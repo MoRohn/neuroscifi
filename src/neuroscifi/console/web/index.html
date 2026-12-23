@@ -501,7 +501,7 @@
     <div class="pairguide">
       <div id="setupStep">
         <h2><span class="stepno">1</span> Set up Pocket</h2>
-        <p>Scan the setup QR or open this address in the other browser. Follow the certificate steps once per device.</p>
+        <p><b>First time on this device?</b> Scan the setup QR or type this full address, including <b>http://</b>, in the other browser. Follow the certificate steps there.</p>
         <div class="pairaddress"><code id="setupUrl"></code><button type="button" id="copySetup" aria-label="Copy address for setup">Copy address</button></div>
         <details class="check"><summary>Check the certificate fingerprint</summary>
           <p>Compare the SHA-256 fingerprint in the device’s certificate details with this one. Stop if they differ.</p>
@@ -510,18 +510,30 @@
       </div>
       <div>
         <h2><span class="stepno" id="pairNumber">2</span> Pair this device</h2>
-        <p>When the device trusts this computer, scan the pairing QR or open this address and enter the code. Choose <b>Pair</b>.</p>
+        <p><span class="after-setup">Once you see <b>Secure connection ready</b>, choose <b>Continue to pairing</b>. </span>Enter the code below or scan the pairing QR, then choose <b>Pair</b>. Keep both private.</p>
         <div class="pairaddress"><code id="appUrl"></code><button type="button" id="copyApp" aria-label="Copy address for pairing">Copy address</button></div>
         <div class="pairkey"><code id="pairCode"></code><span id="pairExpiry"></span></div>
       </div>
+      <p class="timeout-tip">Page taking too long to load? Open <b>Can’t connect?</b> below to check the network and firewall.</p>
     </div>
   </div>
   <div class="buttons"><button type="button" id="phoneNew" data-keep hidden>Show new codes</button></div>
-  <details class="card manual">
+  <details class="card manual connection-help">
     <summary>Can’t connect?</summary>
-    <p>Use the addresses above on the other device. The owner console works only on this computer. Check that both devices are on the same private network, outside guest Wi-Fi, and that this computer is awake. Allow local network access if prompted.</p>
-    <p>For a certificate warning, return to setup. Never bypass the warning. If your network changed, run <code>nsf check</code> on this computer.</p>
+    <p><b>Page won’t load or times out?</b> The browser needs to reach this computer before a code can work. Keep NeuroSF running and this computer awake. Use the same private network, avoid guest Wi-Fi and allow local network access if prompted.</p>
+    <div class="network-help" hidden>
+      <p>Try the same address on this computer. If it only opens here, check whether your router isolates devices or this computer’s firewall blocks incoming connections.</p>
+      <dl class="pair-ports">
+        <div class="setup-port"><dt>Setup · HTTP</dt><dd></dd></div>
+        <div class="app-port"><dt>Pairing and Pocket</dt><dd></dd></div>
+      </dl>
+      <p>Allow only the ports shown here on the private network interface, from your device or trusted subnet. Keep the owner console local. Never forward these ports on your router.</p>
+      <p class="sub">On Linux with UFW, run <code>sudo ufw status verbose</code> on this computer to review the rules. If incoming traffic is blocked, ask the administrator to allow the listed TCP ports. Leave the firewall on.</p>
+    </div>
+    <p><b>Network changed?</b> Run <code>nsf check</code> here and use the current addresses. The owner console at <code>neurosf.localhost</code> only works on this computer.</p>
+    <p><b>Certificate warning?</b> Stop and check the certificate on the other device. Never bypass the warning.</p>
     <p id="certHelp" hidden>Compare the SHA-256 fingerprint in the device’s certificate details with this one. Stop if they differ. <code id="caPrint"></code></p>
+    <p><b>Code expired?</b> Choose <b>Show new codes</b> and use the newest invitation. Each works once for five minutes. The certificate download stays open for 15 minutes.</p>
   </details>
   <details class="card manual">
     <summary>Link another device to a shared history</summary>

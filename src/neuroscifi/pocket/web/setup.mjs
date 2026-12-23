@@ -45,10 +45,14 @@ async function check() {
   }
   $('step-check').dataset.trusted = String(ready);
   $('next').hidden = !ready;
-  if (ready) $('closed').hidden = true;
+  // A failed status request tells us nothing about the certificate window.
+  if (ready || !info) $('closed').hidden = true;
+  const help = document.querySelector('.secure-help');
+  help.hidden = ready || !info;
+  if (!help.hidden) help.querySelector('.secure-port').textContent = 'TCP ' + info.https_port;
   const message = ready ? 'Secure connection ready.' : !info
     ? 'Can’t reach your computer. Check your network and keep Pocket running.'
-    : 'Not yet trusted. Follow the steps above, then come back here.';
+    : 'Setup is reachable. The secure connection isn’t ready yet. Follow the certificate steps above, then return here.';
   if ($('trust').textContent !== message) $('trust').textContent = message;
   if (!ready && !document.hidden) timer = setTimeout(check, 2500);
 }

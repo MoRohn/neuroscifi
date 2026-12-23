@@ -226,6 +226,14 @@ The invitation works once for five minutes. After five unsuccessful short-code a
 <details>
 <summary><b>Certificate and network help</b></summary>
 
+- **The address times out.** Keep NeuroSF running. Try the setup address on the host computer and then on the other device. If it only opens on the host, check guest Wi-Fi, device isolation and the host firewall. A new code won’t fix a blocked connection.
+- **Setup loads but pairing stalls.** First check the certificate steps. In **Add a device → Can’t connect?**, check both TCP ports. Setup uses HTTP (usually 8764) and Pocket uses HTTPS (usually 8765). A firewall can allow one and block the other.
+- **Linux with UFW.** On the computer running NeuroSF, review `sudo ufw status verbose`. If an administrator needs to permit the connection, use the following template with the actual interface, device address, host address and ports. For multiple devices, use a trusted private subnet in place of `DEVICE_IP` only if all its devices should have access. Leave the firewall enabled and the owner console local. Never forward these ports on the router.
+
+  ```sh
+  sudo ufw allow in on INTERFACE proto tcp from DEVICE_IP to HOST_IP port SETUP_PORT,PAIRING_PORT
+  ```
+
 - Only download the certificate on a network you trust. The setup page uses HTTP and cannot authenticate itself. On a shared network, transfer the certificate through a trusted channel instead. See [TLS for Pocket](../operations/TLS.md).
 - The pairing QR carries a private invitation in the URL fragment. Pocket removes it from the address bar. **Copy address** copies just the address. Keep the QR and the short code private.
 - On [iPhone and iPad](https://support.apple.com/en-us/102390), enable trust in **Settings → General → About → Certificate Trust Settings** after installing the profile. On [Mac](https://support.apple.com/en-euro/guide/keychain-access/kyca11871/mac), use Keychain Access. Managed devices may restrict certificate installation.

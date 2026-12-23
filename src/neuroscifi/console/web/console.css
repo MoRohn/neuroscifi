@@ -439,6 +439,8 @@ code.fp { font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
 .scanpane h2 { justify-content: center; margin-bottom: var(--sp-4); }
 .pairguide { padding: var(--sp-6); min-width: 0; }
 .pairguide p { margin: 0 0 var(--sp-3); }
+.pairguide .timeout-tip { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); color: var(--ink-muted); }
+.local-only .timeout-tip { display: none; }
 .pairguide > div + div { padding-top: var(--sp-4); margin-top: var(--sp-3); border-top: 1px solid var(--line); }
 .stepno { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary);
   color: var(--on-primary); font-size: var(--fs-sm); font-weight: 700; }
@@ -454,6 +456,11 @@ svg.qr .qr-fg { fill: var(--qr-dark); }
 #pairExpiry, .phonecodes summary { font-size: var(--fs-sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 #phones code, .phonedevices span { overflow-wrap: anywhere; }
 #phones .manual { margin-block: var(--sp-3); padding-block: var(--sp-2); }
+.connection-help p { max-width: 72ch; }
+.pair-ports { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pair-ports > div { padding: var(--sp-3) var(--sp-4); background: var(--surface-muted); border-radius: var(--r-md); }
+.pair-ports dt { font-size: var(--fs-sm); color: var(--ink-muted); }
+.pair-ports dd { margin: var(--sp-1) 0 0; font: 650 var(--fs-md)/1.4 var(--font-mono); }
 @media (max-width: 780px) {
   #phones .phonecodes { grid-template-columns: minmax(0, 1fr); }
   .pairguide, .scanpane { padding: var(--sp-4); }
