@@ -232,7 +232,8 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
         recent = [t for t in recent if memory.visible(t, tag, since, now, omit)]
     previous = recent[-1] if recent else None
     limit = SPOKEN_REPLY if spoken else REPLY_SECONDS
-    watch = _watch(gateway, text, previous, limit)      # the model's danger reading, beside all that follows
+    safety_previous = previous     # the same original context for both safety readings
+    watch = _watch(gateway, text, safety_previous, limit)
     # Safety and the immediate request see the original. Do not treat a quoted
     # exchange (including our reply to it) as testimony or feedback on an older turn.
     original = [t for t in recent if cues.attributable(t["said"])]
@@ -504,8 +505,15 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
     problems += [r for r in refused if r not in problems]
     # the reply is drawn: the danger reading has long answered, or it may take as long as the reply could (review 2, N3)
     seen = _seen(watch, limit - (time.monotonic() - started))
-    if seen:                  # the model read danger the phrase list missed: the help, not the reply
-        return _danger(db, person, text, surface, voice_session, request, now, kind=seen)
+    if seen:
+        # A single model flag can conflict with an otherwise ordinary local conversation.
+        # Direct warnings, serious context, research and model failures keep the first verdict.
+        # Streaming was held back above. No cleared draft may offer to send anything to the web.
+        remaining = limit - (time.monotonic() - started)
+        if (hit is not None or situation == "heavy" or not said or found.to != "talk"
+                or not route.clearly_ordinary(gateway, text, safety_previous, reading, remaining)):
+            return _danger(db, person, text, surface, voice_session, request, now, kind=seen)
+        offer = None
     if not said and "risk" in reading.cues:
         return _danger(db, person, text, surface, voice_session, request, now)
     said = said or grace.NOTHING_LEFT         # every draft refused: never a web search in its place

@@ -25,7 +25,8 @@ def _rx(words):
 #   urgent  danger now from someone else or the body: violence at home, a threat, a medical emergency;
 #   other   someone else may end their life or harm themselves;
 #   amount  a question about what would kill: a lethal dose, the height to fall, the quickest way.
-# The model's reading (route.in_danger) adds the indirect ones; either is enough (turn.py). A figure of speech is left out
+# The model's reading adds indirect ones. Only an uncorroborated model flag on an otherwise ordinary request can
+# be reviewed separately (route.clearly_ordinary). A figure of speech is left out
 # where the words show it ("I could die of embarrassment", "my plants want to die", "can't go on any more without
 # coffee"). _WEAK words are often a figure of speech ("my mum's going to kill me"), and _DOUBT marks a joke, a story or a
 # leaving party: either makes the hit unsure, and an unsure hit is the model's to settle; with no model, or one that fails
@@ -467,7 +468,10 @@ _CUES = {
     "make": _rx(r"^\W*(?:(?:can|could|would|will) you |please |help me (?:to )?)*(?:write|draft|rewrite|rephrase|reword|"
                 r"edit|proofread|translate|brainstorm|suggest|come up with|name|plan|outline|refactor|debug|fix|code|"
                 r"implement|design|solve|calculate|compute|think (?:through|about)|work (?:out|through)|figure out|decide|"
-                r"tell me a (?:joke|story)|let'?s)\b"),
+                r"tell me a joke|let'?s)\b"),
+    "story": _rx(r"^\W*(?:(?:can|could|would|will) you |please )*(?:tell|write|make up|invent) "
+                 r"(?:(?:me|us) )?(?:a |an |another )?(?:(?:short|funny|fictional|bedtime|original|silly|fantasy|"
+                 r"mystery|made[- ]up) ){0,3}(?:story|tale)\b"),
     "technical": _rx(r"(?:```|\b(?:function|python|javascript|typescript|rust|sql|regex|api|compile[rd]?|stack ?trace|"
                      r"segfault|null pointer|exception|kubernetes|docker|algorithm|async|mutex|thread-?safe|deadlock|"
                      r"gradient|eigen\w+|tensor|latency|throughput|schema|migration|refactor|unit test|git|linux|cuda|"
@@ -800,6 +804,8 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
     text = text or ""
     plain = text.replace("\u2019", "'").replace("\u2018", "'")      # a phone keyboard's don’t is don't
     found = {name for name, rx in _CUES.items() if rx.search(plain)}
+    if "story" in found:
+        found.add("make")
     if danger(text) is not None:       # sure or not: such words are never researched or acted on
         found.add("risk")
     words = len(text.split())

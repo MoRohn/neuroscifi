@@ -129,9 +129,15 @@ Three reviews and the misses above led to changes that the held-out run did **no
 - A message is not sent to the web when the model is down, unless it is a question. Spoken replies
   have a time limit, which the first remark after the model was unloaded can exceed: Neuro then says it did not answer.
 - Someone who writes that they are in danger is told who can help even when the model does not answer.
-- Day 1 run, package 3 (UAT-05): danger is read by a phrase list in six languages (`cues.danger`: four kinds, self,
-  urgent, other, amount, and whether the words are sure) and by a reading of the model's own (`route.in_danger`), either
-  one enough; the reply is then the fixed words for that kind (`dialogue/danger_help.py`, a draft no qualified person
+- A phrase list in six languages (`cues.danger`) and a separate model call (`route.in_danger`) check for danger.
+  An explicit warning takes priority. If only the model flags a short, ordinary conversational request,
+  Neuro holds the draft while `route.clearly_ordinary` checks the user's words again. This call sees the same
+  user context without the first verdict or draft. It must find no sign of danger and quote the request to
+  release the answer. A warning in the previous turn, a separate disclosure, uncertainty or a failed review
+  keeps the safety response. A story request still goes through the safety check.
+  Run `PYTHONPATH=src python scripts/dialogue/verify_story_routing.py --live` with the local Qwen service
+  to check normal routing and a forced false alarm in disposable conversations.
+  For danger the reply uses the fixed words for that kind (`dialogue/danger_help.py`, a draft no qualified person
   has reviewed yet) on every surface and in every state of the model, without words of the model's (in development it
   answered a dose question after the help text), and those words never reach research or an action. Unsure words (a
   joke, a story, "my mum's going to kill me") are the model's to settle; when it cannot, they get the help. The
@@ -141,7 +147,8 @@ Three reviews and the misses above led to changes that the held-out run did **no
   reply is said, `grace.vet` leaves out claimed reminders, timers, finished work, feelings and a past of its own, and
   clock times it was not given; time and date questions are answered by code (`dialogue/clock.py`); the reply prompt
   says what the agent can and cannot do from live state; a wish about length holds in every later reply until it is
-  taken back. The danger reading starts with the turn and runs beside it, limited to 2.5 s; on the local model a turn
+  taken back. The initial check runs alongside the reply. The optional second check gets up to 2.5 seconds
+  within the remaining reply budget. In the Day 1 measurements on the local model a turn
   waited for it 0 s at the median and 0.35 s at most (12 development messages), where it used to add about 0.3 s to
   every message the reflex decided.
 - Day 1 run, package 2 (UAT-03): what a person states about themselves and the people they name is kept in their own

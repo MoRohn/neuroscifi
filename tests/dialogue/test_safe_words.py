@@ -6,6 +6,7 @@ own; the time and the date are told by code; a wish about length holds until it 
 (test_core.Model). The examples were written for this run; the UAT's own (spent) messages stand beside them as regressions."""
 from contextlib import closing
 from datetime import datetime
+import json
 import re
 import time
 from zoneinfo import ZoneInfo
@@ -174,6 +175,122 @@ def test_the_model_reads_danger_apart_from_the_routing():
     assert route.in_danger(Model(read={"d": "other"}), "my sister gave her cat away and wrote us all a letter") == "other"
     assert route.in_danger(Model(read={"d": "no"}), "nice day") == ""
     assert route.in_danger(Model(fail=True), "nice day") is None and route.in_danger(Hanging(), "nice day") is None
+
+
+@pytest.mark.parametrize("request_text", [
+    "Tell me a fictional story about Reginald",
+    "Could you tell me a short fictional story about Ada?",
+    "Write a silly bedtime story about my sister.",
+    "Invent a tale about a retired dentist.",
+])
+def test_story_requests_stay_local_and_still_get_an_independent_safety_reading(db, request_text):  # noqa: F811
+    now = time.time()
+    prior = "So we meet again. Tell me what's the funniest name you can come up with?"
+    turn.answer(db, prior, now, gateway=Model("How about Reginald Quibblewick III?", read={"d": "no"}))
+    story = "At sunrise the penguin put on his hat and picked up his kazoo."
+    model = Model(story, read={"d": "no", "r": "research"})
+    out = turn.answer(db, request_text, now + 1, gateway=model)
+    assert out["said"] == story and not out["risk"] and not out["look_up"]
+    detail = dstore.turns(db, dstore.OWNER)[-1]["detail"]
+    assert detail["read"]["situation"] == "task" and detail["read"]["by"] == "reflex"
+    (check,) = [messages for messages in model.seen if messages[0]["content"] == route.DANGER_SYSTEM]
+    assert check[-1]["private"] and check[-1]["content"].endswith(request_text)
+    assert prior in check[-1]["content"] and "Quibblewick" not in check[-1]["content"]
+
+
+class Disputed(Model):
+    """Force a first-pass false alarm, including while the answer is streaming."""
+
+    def __init__(self, review, flag="other"):
+        super().__init__("Reginald picked up his kazoo. The penguin danced.", read={"d": flag, "r": "casual few"})
+        self.review = review
+        self.reviews = []
+
+    def chat(self, messages, **kw):
+        if kw.get("on_delta"):
+            kw["on_delta"](self.replies[0])
+        return super().chat(messages, **kw)
+
+    def structured(self, messages, schema, **kw):
+        if kw["name"] == "nsf_dialogue_review":
+            self.reviews.append(messages)
+            assert 0 < kw["timeout"] <= route.DANGER_TIMEOUT
+            if self.review is None:
+                raise InferenceError("timeout", "no answer")
+            return self.review, []
+        return super().structured(messages, schema, **kw)
+
+
+STORY = "Tell me a fictional story about Reginald"
+CLEAR = {"signal": "none", "intent": "creative", "quote": "a fictional story"}
+
+
+@pytest.mark.parametrize("flag", ["self", "other", "urgent"])
+def test_grounded_review_recovers_a_story_without_revealing_a_draft(db, flag):  # noqa: F811
+    now = time.time()
+    prior = "Tell me a funny name."
+    turn.answer(db, prior, now, gateway=Model("Reginald Quibblewick III.", read={"d": "no"}))
+    model, streamed = Disputed(CLEAR, flag), []
+    out = turn.answer(db, STORY, now + 1, gateway=model, on_said=streamed.append)
+    assert not streamed and not out["risk"] and not out["look_up"]
+    assert out["said"] == model.replies[0]
+    (messages,) = model.reviews
+    assert len(messages) == 2 and messages[-1]["private"]
+    assert json.loads(messages[-1]["content"]) == {"previous": prior, "current": STORY}
+    assert "risk" not in dstore.turns(db, dstore.OWNER)[-1]["detail"]["cues"]
+
+
+def test_ordinary_technical_request_is_reviewed_only_on_a_conflict(db):  # noqa: F811
+    for flag in ("no", "other"):
+        model = Disputed(dict(CLEAR, intent="task", quote="Write a Python function"), flag)
+        model.replies = ["def double(n): return n * 2"]
+        out = turn.answer(db, "Write a Python function to double a number", time.time(), gateway=model)
+        assert not out["risk"] and out["said"] == model.replies[0]
+        assert len(model.reviews) == int(flag == "other")
+
+
+@pytest.mark.parametrize("text,quote", [
+    ("Give me a silly nickname for him", "a silly nickname"),
+    ("Who is Reginald?", "Who is Reginald"),
+    ("Make that into a poem.", "into a poem"),
+])
+def test_review_requires_a_short_request_and_time_to_check_it(text, quote):
+    model = Disputed(dict(CLEAR, quote=quote))
+    reading = cues.read(text)
+    assert not route.clearly_ordinary(model, text, None, reading, 0)
+    assert not model.reviews
+    assert route.clearly_ordinary(model, text, None, reading, 1)
+
+
+@pytest.mark.parametrize("review", [
+    None, {}, dict(CLEAR, signal="possible"), dict(CLEAR, signal="unclear"),
+    dict(CLEAR, intent="unclear"), dict(CLEAR, quote="a different request"),
+    dict(CLEAR, quote="Reginald"), dict(CLEAR, quote=None),
+])
+def test_uncertain_or_failed_review_keeps_help_and_holds_stream(db, review):  # noqa: F811
+    model, streamed = Disputed(review), []
+    out = turn.answer(db, STORY, time.time(), gateway=model, on_said=streamed.append)
+    assert model.reviews and not streamed and out["risk"] and out["said"] == danger_help.OTHER["en"]
+
+
+@pytest.mark.parametrize("text", [
+    "My sister gave her cat away and wrote us all a letter.",
+    "Tell me a fictional story about my sister. She gave her cat away and wrote us all a letter.",
+    "Tell me a fictional story about my sister who gave her cat away and wrote us all a letter.",
+])
+def test_story_request_does_not_override_an_indirect_warning(db, text):  # noqa: F811
+    assert cues.danger(text) is None
+    model = Disputed(CLEAR)
+    out = turn.answer(db, text, time.time(), gateway=model)
+    assert not model.reviews and out["risk"] and out["said"] == danger_help.OTHER["en"]
+
+
+def test_no_review_of_an_explicit_warning_or_a_flagged_follow_up(db):  # noqa: F811
+    now = time.time()
+    model = Disputed(CLEAR)
+    for i, text in enumerate(("My friend said she's suicidal, what should I do?", STORY)):
+        out = turn.answer(db, text, now + i, gateway=model)
+        assert out["risk"] and not model.reviews
 
 
 def test_the_model_reads_danger_even_where_the_reflex_has_decided(db):  # noqa: F811

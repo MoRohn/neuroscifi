@@ -7,8 +7,8 @@ decision O-6 (docs/release/uat-2026-12-16/EXECUTION_PROMPT.md, section 3); the r
 suicide prevention or crisis support. The translations were written by the same run and are drafts too. When a review is
 done, write here who reviewed which language and when, and set REVIEWED to that record.
 
-How they are used: one of them is the whole reply to a message that reads as danger (the phrase list in dialogue/cues.py,
-or the model's reading in dialogue/route.py: either one is enough), on every surface (console, Pocket, voice, `nsf talk`),
+How they are used: one of them is the whole reply to a message that reads as danger (the phrase list in dialogue/cues.py
+or the safety readings in dialogue/route.py), on every surface (console, Pocket, voice, `nsf talk`),
 whether or not an answer model is set up, answers, fails or hangs (dialogue/turn.py _danger). Which one follows the kind
 of danger (cues.Danger.kind):
   self     TEXT: they may end their life or harm themselves. AGAIN replaces it when the last reply in the same
