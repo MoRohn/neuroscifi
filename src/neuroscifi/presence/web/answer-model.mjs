@@ -1077,6 +1077,14 @@ export function conflictWords(ids) {
 const each = (paths, why) => Object.fromEntries(paths.map((p) => [p, why]));
 const QUOTE_SIDE = ['citation', 'domain', 'event_at', 'id', 'kind', 'published_at', 'source_type', 'text', 'type'];
 export const NOT_CAUTIONS = Object.freeze({
+  ...each(['service_date', 'service_date.date', 'service_date.zone'],
+    'the requested calendar day and time zone. Host calendar assumptions appear in limitations and freshness.satisfied records missing current evidence'),
+  ...each(['evidence_map', 'evidence_map[].part', 'evidence_map[].candidate_findings', 'evidence_map[].citations'],
+    'links from question parts to findings and sources. Missing evidence is listed in limitations'),
+  'evidence_map[].conflicts': 'indexes of existing contested findings already counted by status and verification state',
+  ...each(['observation', 'observation.checked_at', 'observation.field', 'observation.available'],
+    'device version check details. A failed observation is stated in the answer and limitations'),
+  'sources[].release_field': 'the name of the registry field that supplied the cited version',
   ...each(['context_budget', 'context_budget.estimate', 'context_budget.reserve', 'context_budget.dropped'],
     'prompt sizing and counts of omitted optional memory records. Required evidence and corrections stay intact'),
   question: 'what was asked', mode: 'the kind of research', as_of: 'when the report was written', generated_by: 'who wrote the answer, as reasoning.generated_by: it decides the form (model-answer-not-used)',
@@ -1153,6 +1161,7 @@ export const NOT_CAUTIONS = Object.freeze({
   ...each(['context_pack.items[].citations', 'context_pack.items[].confidence', 'context_pack.items[].content.notice', 'context_pack.items[].content.source',
     'context_pack.items[].content.text', 'context_pack.items[].content.untrusted', 'context_pack.items[].status', 'context_pack.items[].type',
     'context_pack.sources[].domain', 'context_pack.sources[].n', 'context_pack.sources[].published_at', 'context_pack.sources[].title',
+    'context_pack.sources[].release_field', 'context_pack.sources[].retrieved_at',
     'context_pack.sources[].url', 'context_pack.tokens', 'context_pack.uncertainty'], 'what an agent is handed (MCP); a copy of answer and sources'),
   ...each(['consolidation.contested[].hypothesis_id', 'consolidation.contested[].key', 'consolidation.contested[].knowledge_id', 'consolidation.contested[].pending_id',
     'consolidation.contested[].reason', 'consolidation.contested[].state', 'consolidation.held[].hypothesis_id', 'consolidation.held[].key',

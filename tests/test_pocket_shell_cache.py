@@ -66,6 +66,7 @@ SHELL = [
     ("neuroscifi-pocket-shell-86", "483e663906573642c59ddf92e3d92e729cec7ca8645091b524211f605aab6451"),
     ("neuroscifi-pocket-shell-87", "a0658373f66b5e7646558d8cb9676739d71eba3006939adb41c4980884c55b67"),
     ("neuroscifi-pocket-shell-88", "8cbdebe53870c3dced7f715391439720d47b184b02cabfa10f490e4597e812b4"),
+    ("neuroscifi-pocket-shell-89", "5c425757636915e948b2653d333f9e0a453e389a37898138565221310ebe0b4d"),
 ]
 MESSAGE = "a precached file changed: bump CACHE in sw.js and add a new line here"
 
