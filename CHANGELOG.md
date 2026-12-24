@@ -4,6 +4,17 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## 1.1.5 (2026-12-24)
+
+- [Ask for current information](docs/web-cortex/VERIFIED_ANSWERS.md) in conversation or Pocket.
+  Open the report to check the source, quoted passage and publication date. Pocket can resume a
+  pending submission after a disconnect.
+- Research checks release dates and scientific measurements against the requested time window and
+  looks past duplicate stories for competing evidence. New provider lists include Europe PMC
+  for measurement searches when OpenAlex has no usable result. Saved lists stay unchanged.
+- The installer checks for sandboxed Chromium to read public pages that need JavaScript.
+  Static research remains available if the browser cannot start.
+
 ## 1.1.4 (2026-12-23)
 
 - NeuroSF recognizes more ways to ask for a story. If the model alone flags a short, ordinary request,
