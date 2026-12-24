@@ -148,8 +148,8 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
   // console.js's functions) with the line speaking for it or not: shown, first among the badges, exactly when the line
   // does not speak for that report (fix round 2, T1: P12 "the status word suppressed" escaped the patterns)
   const fn = (name, from = CONSOLE) => {
-    const at = from.search(new RegExp(`^function ${name}\\(`, 'm'));
-    ok(at >= 0, `${from === CONSOLE ? 'console.js' : 'history.mjs'} defines ${name}`);
+    const at = from.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+    ok(at >= 0, `${from === CONSOLE ? 'console.js' : from === RUI ? 'research-ui.mjs' : 'history.mjs'} defines ${name}`);
     return from.slice(at, from.indexOf('\n}\n', at) + 2);
   };
   const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs ?? {}, kids: kids.flat() });
@@ -187,7 +187,28 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
   ok(/pocketAsk\.open\(t,workerRunning===false\)/.test(RUI), 'Pocket: the same, by openTask');
   // Pocket's poll reads the focus task's session first (an offered hand-off surfaces on the line); #researchLive leaves
   // the focus task to the thread (no double announcement). Both are also caught by the browser tests (hand-off, thread)
-  ok(/const first=running\.find\(t=>t\.id===focus\);\s*if\(first\)loadSession\(first\.id\);/.test(RUI), 'Pocket\'s poll reads the focus task\'s session');
+  const reads = [];
+  let now = 350;
+  const pocket = {
+    tasks: ['a', 'b', 'c', 'd'].map(id => ptask({id})), active: stubs.isActive,
+    pocketAsk: {focused: () => 'd'}, generation: 1, foreground: {id: 'd', lastGroup: 0},
+    performance: {now: () => now}, shown: null, current: null, schedule() {}, update() {},
+    loadSession: id => reads.push('session ' + id),
+    call: async (method, {id}) => { reads.push(method + ' ' + id); return ptask({id}); },
+    fail: error => { throw error; }
+  };
+  const poll = new Function(...Object.keys(pocket), fn('poll', RUI) + '\nreturn poll;')(...Object.values(pocket));
+  await poll(true);
+  eq(reads.splice(0), ['research_get d'], 'fast polls only refresh the focused task between group reads');
+  const group = ['session d', 'research_get d', 'research_get a', 'research_get b'];
+  now = 3000;
+  await poll(true);
+  eq(reads.splice(0), group, 'even during fast polling the focus session comes first every three seconds');
+  now += 350;
+  await poll(true);
+  eq(reads.splice(0), ['research_get d'], 'the group read restarts the session interval');
+  await poll();
+  eq(reads.splice(0), group, 'ordinary polls always check the focus session first and read at most three tasks');
   ok(/\(TERMINAL\.includes\(t\.status\) \|\| t\.id === web\.taskId\) && t\.id !== askBox\?\.focused\(\)\) \{/.test(CONSOLE),
     '#researchLive: endings and the open report\'s changes, as before S1, but never the focus task (the thread or the entity says it)');
 }

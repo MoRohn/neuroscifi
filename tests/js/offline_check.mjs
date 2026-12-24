@@ -24,7 +24,11 @@ vm.runInContext(readFileSync(new URL("../../src/neuroscifi/pocket/web/sw.js",imp
 async function lifecycle(name){let work;callbacks[name]({waitUntil:p=>work=p});await work;}
 async function read(path,method="GET"){let answer;callbacks.fetch({request:{url:"https://example.test"+path,method},respondWith:p=>answer=p});return answer;}
 await lifecycle("install");await lifecycle("activate");
-const installed=[...stores.get("neuroscifi-pocket-shell-86").keys()];
+// The Python shell digest test pins the revision. Activation must keep exactly one numbered shell.
+const shells=[...stores.keys()].filter(name=>name.startsWith("neuroscifi-pocket-shell-"));
+assert.equal(shells.length,1);
+assert.match(shells[0],/^neuroscifi-pocket-shell-\d+$/);
+const installed=[...stores.get(shells[0]).keys()];
 // The outbox module makes eleven app assets (ENGINEERING_PLAN.md §6 item 12). Plan p.20 names six shell assets; the manifest and its icon make eight (ADR-015) and the Research module nine
 // (ADR-028: saved findings must reopen offline), its node-key module ten (ADR-042 draft: the research module imports
 // it), plus the 16 Presence Cortex/theme files (docs/presence/) and the 7 Voice Cortex files (docs/voice/; vad.mjs and
