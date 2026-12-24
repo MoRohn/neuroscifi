@@ -75,7 +75,7 @@ def test_inventory_matches_the_real_project_files():
         assert item["installed_version"] == installed
         assert item["version"] == (installed or spec.removeprefix("=="))
     assert by[("PyPI", "numpy")]["groups"] == ["dependencies"]
-    assert set(by[("PyPI", "playwright")]["groups"]) == {"optional:dev", "optional:web-render"}
+    assert set(by[("PyPI", "playwright")]["groups"]) == {"optional:dev", "optional:web-render", "optional:web"}
     # the installed transitive closure of the web extras, never the optional extras of those packages
     if by[("PyPI", "scrapling")]["installed_version"]:
         assert by[("PyPI", "lxml")]["version"] == metadata.version("lxml")

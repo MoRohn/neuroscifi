@@ -323,6 +323,61 @@ def _doi_url(doi) -> str | None:
     return "https://doi.org/" + quote(doi.lower(), safe="/:;()._-")
 
 
+def _measurement_phrases(query):
+    match = re.fullmatch(r'"([\w -]{1,100})" "([\w -]{1,100})"', query.text)
+    return list(match.groups()) if match else []
+
+
+def _has_measurement(abstract, phrases):
+    text = " ".join(abstract.casefold().split())
+    return (len(phrases) == 2 and all(p.casefold() in text for p in phrases) and
+            bool(re.search(r"\d\s+" + re.escape(phrases[1].casefold()) + r"\b", text)))
+
+
+class EuropePMCProvider(_Api):
+    """Bounded fallback for a dated scientific quantity, using the same screened phrases as OpenAlex."""
+    name = "europepmc"
+    kinds = frozenset({"academic"})
+    fallback_for = "openalex"
+    BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest"
+
+    def __init__(self, fetcher, *, clock=None):
+        import time
+        super().__init__(fetcher)
+        self.clock = clock or time.time
+
+    def accepts(self, query):
+        return bool(query.since and query.purpose == "recent measurements" and _measurement_phrases(query))
+
+    def search(self, query, limit, *, budget=None, usage=None):
+        if not self.accepts(query):
+            return []
+        phrases = _measurement_phrases(query)
+        now = self.clock()
+        expression = " AND ".join(f'TITLE_ABS:"{phrase}"' for phrase in phrases)
+        expression += f" AND FIRST_PDATE:[{date_string(query.since)} TO {date_string(now)}]"
+        params = {"query": expression, "format": "json", "resultType": "core", "pageSize": min(5, _clamp(limit))}
+        data = self._json(f"{self.BASE}/search?{urlencode(params)}", budget=budget, usage=usage)
+        records = data.get("resultList") if isinstance(data, dict) else None
+        rows = records.get("result") if isinstance(records, dict) else None
+        if not isinstance(rows, list):
+            raise self._bad("missing Europe PMC results")
+        out = []
+        for row in rows[:params["pageSize"]]:
+            if not isinstance(row, dict) or row.get("isRetracted") in ("Y", True):
+                continue
+            date = parse_iso_date(row.get("firstPublicationDate"))
+            url = _doi_url(row.get("doi"))
+            abstract = strip_html(row.get("abstractText") or "")[:5000]
+            if not url or not date or not query.since <= date <= now or not _has_measurement(abstract, phrases):
+                continue
+            out.append(SearchResult(url, strip_html(row.get("title") or "") or url, _clip(abstract, _SNIPPET),
+                                    self.name, rank=len(out)+1, kind="academic", published_at=date,
+                                    metadata={"abstract": abstract, "doi": url, "measurement_terms": phrases,
+                                              "type": row.get("pubType"), "source_id": row.get("id")}))
+        return out
+
+
 class OpenAlexProvider(_Api):
     name = "openalex"
     kinds = frozenset({"academic"})
@@ -330,7 +385,8 @@ class OpenAlexProvider(_Api):
 
     def search(self, query: Query, limit: int, *, budget=None, usage=None) -> list[SearchResult]:
         n = _clamp(limit)
-        params = {"search": query.text[:300], "per-page": n}
+        measured = query.purpose == "recent measurements"
+        params = {"search": query.text[:300], "per-page": MAX_LIMIT if measured else n}
         if query.since is not None:
             params["filter"] = f"from_publication_date:{date_string(query.since)}"
         data = self._json(f"{self.BASE}/works?{urlencode(params)}", budget=budget, usage=usage)
@@ -351,10 +407,17 @@ class OpenAlexProvider(_Api):
             abstract = _inverted_abstract(w.get("abstract_inverted_index"))
             title = strip_html(w.get("display_name") or w.get("title") or "")
             published = parse_iso_date(w.get("publication_date"))
+            if measured:
+                abstract = abstract[:5000]
+                # Full-text matches alone cannot verify a value. Require a dated abstract with both phrases.
+                phrases = _measurement_phrases(query)
+                if (not published or not query.since or published < query.since or w.get("is_retracted")
+                        or not _has_measurement(abstract, phrases) or len(out) >= n):
+                    continue
             out.append(SearchResult(
                 url=url, title=title or url, snippet=_clip(abstract, _SNIPPET), provider=self.name, rank=len(out) + 1,
                 kind="academic", published_at=published,
-                metadata={"openalex_id": w.get("id"), "doi": doi, "publication_date": w.get("publication_date"),
+                metadata={**({"measurement_terms": phrases} if measured else {}), "openalex_id": w.get("id"), "doi": doi, "publication_date": w.get("publication_date"),
                           "type": w.get("type"), "cited_by_count": w.get("cited_by_count"),
                           "abstract": abstract[:5000], "venue": source.get("display_name"),
                           "open_access_url": oa.get("oa_url"),
@@ -714,17 +777,64 @@ class GitHubReleasesProvider(_Api):
     BASE = "https://api.github.com"
 
     def accepts(self, query: Query) -> bool:
+        if query.purpose == "recent open source releases":
+            return bool(query.since and re.fullmatch(r"[a-z][a-z0-9-]{2,38}", query.text))
         return parse_github_query(query.text) is not None
 
+    def _topic(self, query, limit, budget, usage):
+        # Repository pushes only identify candidates. Only the publisher's dated release can settle the question.
+        from dataclasses import replace
+
+        params = {"q": f"topic:{query.text} pushed:>={date_string(query.since)}", "sort": "stars", "per_page": 6}
+        data = self._json(f"{self.BASE}/search/repositories?{urlencode(params)}", budget=budget, usage=usage)
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            raise self._bad("missing repositories")
+        out, seen = [], set()
+        for item in data["items"][:6]:
+            if not isinstance(item, dict) or item.get("fork") or item.get("archived"):
+                continue
+            name = item.get("full_name")
+            license_info = item.get("license")
+            if (not isinstance(name, str) or not parse_github_query("github:" + name) or not isinstance(item.get("topics"), list)
+                    or not isinstance(license_info, dict) or license_info.get("spdx_id") in (None, "NOASSERTION", "")
+                    or name.lower() in seen or query.text not in (item.get("topics") or [])):
+                continue
+            seen.add(name.lower())
+            try:
+                releases = self.search(Query("github:" + name, "technical"), 5, budget=budget, usage=usage)
+            except ProviderError:
+                if not out:
+                    raise
+                break  # keep previously verified rows and stop contacting this host
+            for row in releases:
+                tag = row.metadata.get("tag")
+                if (not tag or not row.published_at or row.published_at < query.since or
+                        row.metadata.get("prerelease") or
+                        row.url.lower() != f"https://github.com/{name}/releases/tag/{tag}".lower()):
+                    continue
+                out.append(replace(row, rank=len(out)+1, metadata={**row.metadata, "release_topic": query.text}))
+                break
+            if len(out) >= min(3, _clamp(limit)):
+                break
+        return out
+
     def search(self, query: Query, limit: int, *, budget=None, usage=None) -> list[SearchResult]:
+        if query.purpose == "recent open source releases":
+            return self._topic(query, limit, budget, usage) if self.accepts(query) else []
         parsed = parse_github_query(query.text)
         if parsed is None:
             return []
         owner, repo = parsed
-        data = self._json(f"{self.BASE}/repos/{owner}/{repo}/releases?per_page=5", budget=budget,
+        latest = query.purpose == "stable upstream comparison"
+        suffix = "/latest" if latest else "?per_page=5"
+        data = self._json(f"{self.BASE}/repos/{owner}/{repo}/releases{suffix}", budget=budget,
                           usage=usage, missing_ok=True, headers={"Accept": "application/vnd.github+json"})
         if data is None:
             return []
+        if latest:
+            if not isinstance(data, dict) or data.get("prerelease") is not False or data.get("draft") is not False:
+                raise self._bad("missing stable release")
+            data = [data]
         if not isinstance(data, list):
             raise self._bad("releases is not a list")
         out = []
@@ -735,6 +845,8 @@ class GitHubReleasesProvider(_Api):
             if not isinstance(url, str) or not url.startswith("https://github.com/"):
                 continue
             tag = str(rel.get("tag_name") or "")[:100]
+            if latest and url.casefold() != f"https://github.com/{owner}/{repo}/releases/tag/{tag}".casefold():
+                raise self._bad("release identity mismatch")
             name = strip_html(rel.get("name") or "")[:200]
             # the whole release body (plain text, bounded) is the document; the snippet is for result lists only
             body = markdown_text(rel.get("body") or "")
@@ -742,7 +854,7 @@ class GitHubReleasesProvider(_Api):
                 url=url, title=f"{owner}/{repo} {tag}" + (f": {name}" if name and name != tag else ""),
                 snippet=_clip(body, _SNIPPET), provider=self.name,
                 rank=len(out) + 1, kind="release", published_at=parse_iso_date(rel.get("published_at")),
-                metadata={"repo": f"{owner}/{repo}", "tag": tag, "name": name, "body": body,
+                metadata={**({"latest_stable": True} if latest else {}), "repo": f"{owner}/{repo}", "tag": tag, "name": name, "body": body,
                           "prerelease": bool(rel.get("prerelease")), "published_at": rel.get("published_at")}))
         return out[:_clamp(limit)]
 

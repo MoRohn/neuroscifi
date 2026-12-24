@@ -24,10 +24,11 @@ from .brave import DEFAULT_DAILY_CAP, BraveProvider
 from .feeds import FeedProvider
 from .openwebsearch import OpenWebSearchProvider
 from .searxng import SearXNGProvider
-from .structured import (ArxivProvider, CrossrefProvider, GitHubReleasesProvider, NpmProvider, OpenAlexProvider,
+from .structured import (ArxivProvider, CrossrefProvider, EuropePMCProvider, GitHubReleasesProvider, NpmProvider, OpenAlexProvider,
                          OSVProvider, PubMedProvider, PyPIProvider, WikipediaProvider)
 
 STRUCTURED = {"wikipedia": WikipediaProvider, "arxiv": ArxivProvider, "openalex": OpenAlexProvider,
+              "europepmc": EuropePMCProvider,
               "crossref": CrossrefProvider, "pubmed": PubMedProvider, "pypi": PyPIProvider, "npm": NpmProvider,
               "osv": OSVProvider, "github": GitHubReleasesProvider}
 KNOWN = ("brave", "searxng", "openwebsearch", "feeds", *STRUCTURED)
@@ -79,6 +80,8 @@ def build(config, fetcher, *, feeds=None, clock=time.time) -> list:
             elif brave:
                 provider.fallback_for = "brave"
             out.append(provider)
+        elif name == "europepmc":
+            out.append(EuropePMCProvider(fetcher, clock=clock))
         elif name == "feeds":
             if feeds:
                 out.append(FeedProvider(feeds, fetcher=fetcher, clock=clock))

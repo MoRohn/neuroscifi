@@ -398,8 +398,11 @@ def test_failed_fetches_do_not_use_page_slots(individual, web):
     for (host, p), (title, date, paragraphs) in A02_PAGES.items():
         web.add(host, p, html(title, date, paragraphs))
     web.add_redirect("redirector.example", "/varnel-photos", "http://169.254.169.254/latest/meta-data/")
-    ranked = [{"url": "http://redirector.example/varnel-photos", "title": "Varnel River photos", "snippet": ""}] + [
-        {"url": f"http://{h}{p}", "title": t, "snippet": ps[0]} for (h, p), (t, _, ps) in A02_PAGES.items()]
+    # Give every hit a number so quantitative ranking still exercises the blocked
+    # first candidate and the untrusted page. The numbers in snippets have no evidentiary value.
+    ranked = [{"url": "http://redirector.example/varnel-photos", "title": "Varnel River photos",
+               "snippet": "Walk the 600 km trail."}] + [
+        {"url": f"http://{h}{p}", "title": t, "snippet": "2026: " + ps[0]} for (h, p), (t, _, ps) in A02_PAGES.items()]
     task = orchestrator.submit(db, "How long is the Varnel River?", T0, mode="quick_lookup", budget={"max_pages": 3})
     done = run_with(db, path, web, task, [ListProvider(ranked)])
     read = {s["canonical_url"] for s in state.sources(db, task["id"])}
@@ -1188,7 +1191,7 @@ def test_news_rendering_follows_the_owner_switches(individual, web):
     renderer = FakeRenderer()
     run_rendering(db, path, web, off, news_hits("http://msn.example/ar-3"), renderer)
     assert renderer.calls == 0
-    state.set_config(db, {"news_rendering": True}, T0)
+    state.set_config(db, {"news_rendering": True, "question_rendering": False}, T0)
     stable = orchestrator.submit(db, "Zephyr compiler 4.2 release notes", T0, mode="quick_lookup")
     renderer = FakeRenderer()
     run_rendering(db, path, web, stable, news_hits("http://spa.example/zephyr"), renderer)
@@ -2073,3 +2076,32 @@ def test_day1_p7_a_search_engine_down_beside_one_that_answered_is_named_once_pla
     assert done["status"] == "completed"
     assert trouble.said("search_partly") in done["result"]["limitations"]
     assert not [x for x in done["result"]["limitations"] for w in ("searxng", "Errno", "unreachable") if w in x]
+
+
+def test_still_current_rechecks_an_accepted_release_without_rewriting_history(individual, web):
+    from neuroscifi.webcortex import intent
+    db, path = individual
+    past = T0 - 90 * 86400
+    statement = "The latest release of numpy is 2.5.5 according to the Python package registry."
+    history = [cluster([claim(f"http://{host}/numpy", reworded(statement, n), key="numpy latest release",
+                              published=past, retrieved=past)
+                        for n, host in enumerate(("archive.example", "index.example"))])]
+    _, out = consolidated(db, history, past, objective="What is the latest release of numpy?")
+    item, = out["provisional"]
+    knowledge.review(db, item, True, past + 60)
+    old = knowledge.row(db, item)
+    question = intent.followup("Is it still current?", "Was numpy 2.5.5 published on PyPI?")["question"]
+    pypi = _numpy_registry(web, "2.6.0", ["2.5.5", "2.6.0"])
+    services = svc_mod.build(db, path, fixture=web, providers=[pypi], clock=lambda: T0)
+    pypi.fetcher = services.fetcher
+    try:
+        task = orchestrator.submit(db, question, T0)
+        done = orchestrator.run(db, task["id"], services)
+    finally:
+        services.close()
+    report = done["result"]
+    assert report["live"] and report["sources"][0]["release_field"] == "info.version"
+    assert report["verdict"]["label"] == "disputed", report["verdict"]
+    assert "2.6.0" in report["answer"][1]["text"]
+    preserved = knowledge.row(db, item)
+    assert old["published_at"] == preserved["published_at"] == past and old["statement"] == preserved["statement"]

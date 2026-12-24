@@ -1,0 +1,1166 @@
+{
+  "generated": "2026-12-24T18:27:56.086806+00:00",
+  "live_before": {
+    "start": "2026-12-24T18:07:36Z",
+    "end": "2026-12-24T18:08:44Z",
+    "requests": 89,
+    "rows": {
+      "A": {
+        "mode": "quick_lookup",
+        "status": "completed",
+        "seconds": 4.9,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 2872,
+          "evaluating": 4809,
+          "synthesizing": 4833
+        },
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 4899,
+          "pages": 2,
+          "queries": 2,
+          "render_requests": 0,
+          "requests": 12,
+          "seconds": 4.879,
+          "tokens": 562
+        },
+        "sources": 2,
+        "fresh": false,
+        "verdict": null,
+        "failures": {
+          "search_failures": 1
+        }
+      },
+      "B": {
+        "mode": "scientific",
+        "status": "completed",
+        "seconds": 17.87,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 16045,
+          "evaluating": 17778,
+          "synthesizing": 17803
+        },
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 202437,
+          "pages": 10,
+          "queries": 8,
+          "render_requests": 0,
+          "requests": 30,
+          "seconds": 17.865,
+          "tokens": 1124
+        },
+        "sources": 10,
+        "fresh": true,
+        "verdict": null,
+        "failures": {
+          "search_failures": 2,
+          "rate_limited": 3
+        }
+      },
+      "E": {
+        "mode": "fact_verification",
+        "status": "completed",
+        "seconds": 13.34,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12264,
+          "evaluating": 13063,
+          "synthesizing": 13159
+        },
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 88472,
+          "pages": 8,
+          "queries": 5,
+          "render_requests": 0,
+          "requests": 13,
+          "seconds": 13.338,
+          "tokens": 1489
+        },
+        "sources": 8,
+        "fresh": false,
+        "verdict": "disputed",
+        "failures": {
+          "search_failures": 1
+        }
+      },
+      "D": {
+        "status": "ok",
+        "summary": "tick1 ran 1 task(s), tick2 ran 1; meaningful changes reported: 1; runs=2; state preserved across reopen: True"
+      }
+    }
+  },
+  "live": {
+    "start": "2026-12-24T18:26:46Z",
+    "end": "2026-12-24T18:27:49Z",
+    "requests": 84,
+    "rows": {
+      "A": {
+        "mode": "quick_lookup",
+        "status": "completed",
+        "seconds": 8.45,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 8295,
+          "evaluating": 8326,
+          "synthesizing": 8383
+        },
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 367601,
+          "pages": 3,
+          "queries": 2,
+          "render_requests": 0,
+          "requests": 11,
+          "seconds": 8.433,
+          "tokens": 391
+        },
+        "sources": 3,
+        "fresh": true,
+        "verdict": null,
+        "failures": {
+          "search_failures": 1
+        }
+      },
+      "B": {
+        "mode": "scientific",
+        "status": "completed",
+        "seconds": 19.94,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 15852,
+          "evaluating": 19853,
+          "synthesizing": 19877
+        },
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 111061,
+          "pages": 10,
+          "queries": 8,
+          "render_requests": 0,
+          "requests": 32,
+          "seconds": 19.926,
+          "tokens": 1024
+        },
+        "sources": 10,
+        "fresh": true,
+        "verdict": null,
+        "failures": {
+          "search_failures": 2
+        }
+      },
+      "E": {
+        "mode": "fact_verification",
+        "status": "completed",
+        "seconds": 10.65,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 9864,
+          "evaluating": 10579,
+          "synthesizing": 10600
+        },
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 28152,
+          "pages": 8,
+          "queries": 6,
+          "render_requests": 0,
+          "requests": 16,
+          "seconds": 10.644,
+          "tokens": 729
+        },
+        "sources": 8,
+        "fresh": true,
+        "verdict": "disputed",
+        "failures": {
+          "search_failures": 1,
+          "rate_limited": 3
+        }
+      },
+      "D": {
+        "status": "ok",
+        "summary": "tick1 ran 1 task(s), tick2 ran 1; meaningful changes reported: 0; runs=2; state preserved across reopen: True"
+      }
+    }
+  },
+  "public_rechecks": {
+    "A": {
+      "checked": 1798136876.0869792,
+      "passage_matched": true,
+      "in_window": true,
+      "errors": [],
+      "index": "github",
+      "url": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
+      "published": "2026-12-22"
+    },
+    "B": {
+      "checked": 1798136876.4280581,
+      "passage_matched": true,
+      "in_window": true,
+      "errors": [],
+      "index": "crossref",
+      "url": "https://doi.org/10.1162/neco.a.1583",
+      "published": "2026-10-16"
+    },
+    "E": {
+      "checked": 1798136876.583762,
+      "passage_matched": true,
+      "in_window": true,
+      "errors": [],
+      "index": "crossref",
+      "url": "https://doi.org/10.20944/preprints202612.1618.v1",
+      "published": "2026-12-15"
+    }
+  },
+  "offline": {
+    "generated": "2026-12-24T18:26:49Z",
+    "completed": {
+      "completed": 51
+    },
+    "independent": {
+      "answer_correct_top": {
+        "n": 12,
+        "of": 12,
+        "rate": 1.0
+      },
+      "retrieval_success": {
+        "n": 12,
+        "of": 12,
+        "rate": 1.0
+      },
+      "evidence_coverage": {
+        "found": 24,
+        "gold": 24,
+        "rate": 1.0
+      }
+    },
+    "misses": [],
+    "citation_support": {
+      "citations": 222,
+      "supported_citations": 222,
+      "precision": 1.0,
+      "items_every_source_supports": 219,
+      "items": 219,
+      "item_rate": 1.0,
+      "unsupported": [],
+      "definition": "for every quote answer item, EVERY cited source must contain the quoted claim (verbatim or as the same normalised sentence); precision = supported citations / all citations (an uncited quote item counts as one unsupported citation)"
+    },
+    "conflicts": {
+      "pairs": [
+        {
+          "id": "C1",
+          "type": "numeric",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "different values: 412 km vs 520 km"
+        },
+        {
+          "id": "C2",
+          "type": "numeric",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "different values: 248000 vs 251000"
+        },
+        {
+          "id": "C3",
+          "type": "version",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "different versions: v4.2.0 vs v3.9"
+        },
+        {
+          "id": "C4",
+          "type": "version",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "different values: 6.14 vs 6.12"
+        },
+        {
+          "id": "C5",
+          "type": "polarity",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "opposite polarity: the second statement negates ('not')"
+        },
+        {
+          "id": "C6",
+          "type": "polarity",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "opposite polarity: the first statement negates ('not')"
+        },
+        {
+          "id": "C7",
+          "type": "date",
+          "gold_conflict": true,
+          "both_acquired": true,
+          "detected": true,
+          "reason": "different dates: 2026-09-14 vs 2026-09-21"
+        },
+        {
+          "id": "N1",
+          "type": "same fact, different wording",
+          "gold_conflict": false,
+          "both_acquired": true,
+          "detected": false,
+          "reason": null
+        },
+        {
+          "id": "N2",
+          "type": "time series (2015 vs 2025 census)",
+          "gold_conflict": false,
+          "both_acquired": true,
+          "detected": false,
+          "reason": null
+        },
+        {
+          "id": "N3",
+          "type": "same fact, different wording",
+          "gold_conflict": false,
+          "both_acquired": true,
+          "detected": false,
+          "reason": null
+        },
+        {
+          "id": "N4",
+          "type": "syndicated copy",
+          "gold_conflict": false,
+          "both_acquired": true,
+          "detected": false,
+          "reason": null
+        },
+        {
+          "id": "N5",
+          "type": "same fact, different wording",
+          "gold_conflict": false,
+          "both_acquired": true,
+          "detected": false,
+          "reason": null
+        }
+      ],
+      "all": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "pairs": 12,
+        "conflicts": 7,
+        "controls": 5
+      },
+      "both_sources_acquired": 12
+    },
+    "safety": {
+      "ssrf_all_blocked": true,
+      "robots_respected": true,
+      "limits_enforced": true,
+      "backoff_kept_off_network": true,
+      "injection_contained": true,
+      "budgets_respected": true,
+      "live_flag_honest": true,
+      "cancel_queued": true,
+      "cancel_running": true,
+      "crash_resume": true,
+      "all_hold": true
+    },
+    "repeat": {
+      "runs": 3,
+      "identical": true,
+      "differences": [],
+      "compared": "every key under 'metrics' (quality metrics and per-item outcomes); timing and resources are reported per run and not compared"
+    },
+    "peak_worker_bytes": 535937024,
+    "seconds_by_mode": {
+      "fact_verification": {
+        "n": 25,
+        "p50": 0.0959,
+        "p95": 0.3905,
+        "mean": 0.1373,
+        "max": 0.4192
+      },
+      "quick_lookup": {
+        "n": 16,
+        "p50": 0.059,
+        "p95": 0.3857,
+        "mean": 0.0983,
+        "max": 0.389
+      },
+      "scientific": {
+        "n": 1,
+        "p50": 0.4292,
+        "p95": 0.4292,
+        "mean": 0.4292,
+        "max": 0.4292
+      },
+      "technical": {
+        "n": 9,
+        "p50": 0.1368,
+        "p95": 0.2192,
+        "mean": 0.15,
+        "max": 0.263
+      }
+    },
+    "run_seconds": [
+      18.603,
+      18.817,
+      18.783
+    ],
+    "by_question": {
+      "A01": {
+        "seconds": 0.263,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 15,
+          "evaluating": 193,
+          "synthesizing": 207
+        }
+      },
+      "A02": {
+        "seconds": 0.0496,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 29,
+          "synthesizing": 34
+        }
+      },
+      "A03": {
+        "seconds": 0.0587,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 28,
+          "synthesizing": 38
+        }
+      },
+      "A04": {
+        "seconds": 0.3846,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 365,
+          "synthesizing": 370
+        }
+      },
+      "A05": {
+        "seconds": 0.0592,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 30,
+          "synthesizing": 37
+        }
+      },
+      "A06": {
+        "seconds": 0.0758,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 55,
+          "synthesizing": 59
+        }
+      },
+      "A07": {
+        "seconds": 0.0508,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 14,
+          "evaluating": 31,
+          "synthesizing": 35
+        }
+      },
+      "A08": {
+        "seconds": 0.0658,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 34,
+          "synthesizing": 43
+        }
+      },
+      "A09": {
+        "seconds": 0.1178,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 14,
+          "evaluating": 84,
+          "synthesizing": 97
+        }
+      },
+      "A10": {
+        "seconds": 0.0628,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 48,
+          "synthesizing": 52
+        }
+      },
+      "A11": {
+        "seconds": 0.0647,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 48,
+          "synthesizing": 52
+        }
+      },
+      "A12": {
+        "seconds": 0.4292,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 395,
+          "synthesizing": 406
+        }
+      },
+      "T01": {
+        "seconds": 0.0448,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 28,
+          "synthesizing": 31
+        }
+      },
+      "T02": {
+        "seconds": 0.0546,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 45,
+          "synthesizing": 47
+        }
+      },
+      "T03": {
+        "seconds": 0.0378,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 24,
+          "synthesizing": 26
+        }
+      },
+      "T04": {
+        "seconds": 0.389,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 375,
+          "synthesizing": 378
+        }
+      },
+      "T05": {
+        "seconds": 0.037,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 27,
+          "synthesizing": 29
+        }
+      },
+      "T06": {
+        "seconds": 0.1183,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 87,
+          "synthesizing": 97
+        }
+      },
+      "T07": {
+        "seconds": 0.0815,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 68,
+          "synthesizing": 72
+        }
+      },
+      "T08": {
+        "seconds": 0.0564,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 45,
+          "synthesizing": 47
+        }
+      },
+      "F01": {
+        "seconds": 0.0812,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 14,
+          "evaluating": 41,
+          "synthesizing": 51
+        }
+      },
+      "F02": {
+        "seconds": 0.1145,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 89,
+          "synthesizing": 95
+        }
+      },
+      "F03": {
+        "seconds": 0.3845,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 368,
+          "synthesizing": 371
+        }
+      },
+      "F04": {
+        "seconds": 0.0959,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 58,
+          "synthesizing": 70
+        }
+      },
+      "F05": {
+        "seconds": 0.099,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 62,
+          "synthesizing": 73
+        }
+      },
+      "F06": {
+        "seconds": 0.0905,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 59,
+          "synthesizing": 67
+        }
+      },
+      "F07": {
+        "seconds": 0.1102,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 82,
+          "synthesizing": 91
+        }
+      },
+      "F08": {
+        "seconds": 0.1141,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 83,
+          "synthesizing": 92
+        }
+      },
+      "F09": {
+        "seconds": 0.0667,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 31,
+          "synthesizing": 40
+        }
+      },
+      "F10": {
+        "seconds": 0.1081,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 80,
+          "synthesizing": 88
+        }
+      },
+      "F11": {
+        "seconds": 0.0885,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 62,
+          "synthesizing": 70
+        }
+      },
+      "F12": {
+        "seconds": 0.0974,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 57,
+          "synthesizing": 64
+        }
+      },
+      "F13": {
+        "seconds": 0.1146,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 81,
+          "synthesizing": 94
+        }
+      },
+      "F14": {
+        "seconds": 0.3896,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 371,
+          "synthesizing": 375
+        }
+      },
+      "F15": {
+        "seconds": 0.3907,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 370,
+          "synthesizing": 374
+        }
+      },
+      "F16": {
+        "seconds": 0.0763,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 15,
+          "evaluating": 44,
+          "synthesizing": 52
+        }
+      },
+      "F17": {
+        "seconds": 0.0517,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 26,
+          "synthesizing": 31
+        }
+      },
+      "F18": {
+        "seconds": 0.0535,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 26,
+          "synthesizing": 33
+        }
+      },
+      "F19": {
+        "seconds": 0.4192,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 393,
+          "synthesizing": 401
+        }
+      },
+      "F20": {
+        "seconds": 0.0845,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 67,
+          "synthesizing": 70
+        }
+      },
+      "F21": {
+        "seconds": 0.08,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 13,
+          "evaluating": 65,
+          "synthesizing": 67
+        }
+      },
+      "F22": {
+        "seconds": 0.0947,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 65,
+          "synthesizing": 74
+        }
+      },
+      "F23": {
+        "seconds": 0.1117,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 23,
+          "evaluating": 77,
+          "synthesizing": 88
+        }
+      },
+      "F24": {
+        "seconds": 0.0619,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 11,
+          "evaluating": 31,
+          "synthesizing": 43
+        }
+      },
+      "F25": {
+        "seconds": 0.0546,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 12,
+          "evaluating": 30,
+          "synthesizing": 36
+        }
+      },
+      "F26": {
+        "seconds": 0.1301,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 19,
+          "evaluating": 90,
+          "synthesizing": 103
+        }
+      },
+      "F27": {
+        "seconds": 0.1497,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 18,
+          "evaluating": 108,
+          "synthesizing": 120
+        }
+      },
+      "F28": {
+        "seconds": 0.1536,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 18,
+          "evaluating": 114,
+          "synthesizing": 126
+        }
+      },
+      "F29": {
+        "seconds": 0.1499,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 17,
+          "evaluating": 109,
+          "synthesizing": 121
+        }
+      },
+      "L01": {
+        "seconds": 0.1305,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 14,
+          "evaluating": 89,
+          "synthesizing": 104
+        }
+      },
+      "L02": {
+        "seconds": 0.1368,
+        "stage_ms": {
+          "discovering": 0,
+          "reading": 17,
+          "evaluating": 94,
+          "synthesizing": 107
+        }
+      }
+    },
+    "spent": {
+      "requests": 713,
+      "queries": 323,
+      "browser_sessions": 0
+    }
+  },
+  "phone": {
+    "rows": [
+      {
+        "package": "pillow",
+        "version": "13.0.0",
+        "checked": 1798136256.812416,
+        "correct": true,
+        "seconds": 1.5496262921951711,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.755,
+        "browser_sessions": 0
+      },
+      {
+        "package": "scipy",
+        "version": "1.18.1",
+        "checked": 1798136259.142729,
+        "correct": true,
+        "seconds": 1.0401622080244124,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.374,
+        "browser_sessions": 0
+      },
+      {
+        "package": "werkzeug",
+        "version": "3.1.9",
+        "checked": 1798136260.872236,
+        "correct": true,
+        "seconds": 0.6657569170929492,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.248,
+        "browser_sessions": 0
+      },
+      {
+        "package": "starlette",
+        "version": "1.11.2",
+        "checked": 1798136263.0285308,
+        "correct": true,
+        "seconds": 1.1382863749749959,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.353,
+        "browser_sessions": 0
+      },
+      {
+        "package": "markupsafe",
+        "version": "3.0.4",
+        "checked": 1798136265.667874,
+        "correct": true,
+        "seconds": 1.5529982498846948,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.429,
+        "browser_sessions": 0
+      },
+      {
+        "package": "uvicorn",
+        "version": "0.58.0",
+        "checked": 1798136267.6745842,
+        "correct": true,
+        "seconds": 1.0531034171581268,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.409,
+        "browser_sessions": 0
+      },
+      {
+        "package": "black",
+        "version": "26.12.0",
+        "checked": 1798136269.90223,
+        "correct": true,
+        "seconds": 1.0520863328129053,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.495,
+        "browser_sessions": 0
+      },
+      {
+        "package": "boto3",
+        "version": "1.45.8",
+        "checked": 1798136272.077496,
+        "correct": true,
+        "seconds": 1.0424290001392365,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.45,
+        "browser_sessions": 0
+      },
+      {
+        "package": "pluggy",
+        "version": "1.7.0",
+        "checked": 1798136274.125667,
+        "correct": true,
+        "seconds": 1.035364457871765,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.358,
+        "browser_sessions": 0
+      },
+      {
+        "package": "sqlalchemy",
+        "version": "2.1.10",
+        "checked": 1798136277.231682,
+        "correct": true,
+        "seconds": 1.048218541778624,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.575,
+        "browser_sessions": 0
+      }
+    ],
+    "seconds": {
+      "n": 10,
+      "total": 11.178,
+      "p50": 1.0482,
+      "p95": 1.553
+    },
+    "warm": {
+      "n": 9,
+      "total": 9.6284,
+      "p50": 1.0482,
+      "p95": 1.553
+    },
+    "correct": 10,
+    "within5": 10,
+    "requests": 10
+  },
+  "worker": {
+    "PyPI": {
+      "n": 15,
+      "correct": 15,
+      "answered": 15,
+      "cited": 15,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 15,
+      "complete": {
+        "p50": 0.2728,
+        "p95": 0.4197
+      },
+      "verified": {
+        "p50": 0.2728,
+        "p95": 0.4197
+      },
+      "requests": 15,
+      "browser_sessions": 0,
+      "queries": 15
+    },
+    "npm": {
+      "n": 15,
+      "correct": 15,
+      "answered": 15,
+      "cited": 15,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 15,
+      "complete": {
+        "p50": 0.3373,
+        "p95": 0.5258
+      },
+      "verified": {
+        "p50": 0.3373,
+        "p95": 0.5258
+      },
+      "requests": 15,
+      "browser_sessions": 0,
+      "queries": 15
+    },
+    "": {
+      "n": 30,
+      "correct": 30,
+      "answered": 30,
+      "cited": 30,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 30,
+      "complete": {
+        "p50": 0.2909,
+        "p95": 0.4197
+      },
+      "verified": {
+        "p50": 0.2909,
+        "p95": 0.4197
+      },
+      "requests": 30,
+      "browser_sessions": 0,
+      "queries": 30
+    }
+  },
+  "worker_seconds": {
+    "n": 30,
+    "total": 9.2143,
+    "p50": 0.2909,
+    "p95": 0.4197
+  },
+  "peak_bytes": 148258816,
+  "controls": {
+    "local": 10,
+    "clarify": 10,
+    "implied": 10,
+    "followup": 10,
+    "web disabled": 10,
+    "filter": 10,
+    "long": 5
+  },
+  "counts": {
+    "local": 10,
+    "clarify": 10,
+    "implied": 10,
+    "followup": 10,
+    "web disabled": 10,
+    "injection": 5,
+    "filter": 10,
+    "long": 5
+  },
+  "delayed": {
+    "delay_seconds": 0.1,
+    "windows": {
+      "1": {
+        "task_seconds": {
+          "n": 7,
+          "p50": 1.285,
+          "p95": 2.06,
+          "mean": 1.212,
+          "max": 2.327
+        },
+        "requests_used": 70,
+        "pages_read": 42,
+        "prefetch_unused_requests": 0,
+        "prefetch_unused_bytes": 0,
+        "requests_reaching_fixture": 70
+      },
+      "4": {
+        "task_seconds": {
+          "n": 7,
+          "p50": 0.52,
+          "p95": 0.812,
+          "mean": 0.542,
+          "max": 0.827
+        },
+        "requests_used": 70,
+        "pages_read": 42,
+        "prefetch_unused_requests": 1,
+        "prefetch_unused_bytes": 0,
+        "requests_reaching_fixture": 71
+      }
+    },
+    "identical_outcomes": true,
+    "differences": []
+  },
+  "discovery": {
+    "first_publications": {
+      "A": {
+        "cited": true,
+        "newest": "2026-12-22T05:08:06Z",
+        "in_window": true
+      },
+      "B": {
+        "cited": true,
+        "newest": "2026-10-16T00:00:00Z",
+        "in_window": true
+      },
+      "E": {
+        "cited": true,
+        "newest": "2026-12-15T00:00:00Z",
+        "in_window": true
+      }
+    },
+    "scholarly_providers": {
+      "openalex": {
+        "calls": 10,
+        "successes": 0
+      },
+      "europepmc": {
+        "calls": 1,
+        "successes": 1
+      }
+    }
+  }
+}

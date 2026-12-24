@@ -301,6 +301,14 @@ def test_a_loopback_port_held_by_another_account_gets_neither_the_key_nor_a_memo
         assert semantic.status(db)["providers"]["embed"]["state"] == "refused"
         again = knowledge.query(db, "which socket does it accept traffic on", T0 + 11)["retrieval"]
         assert again["mode"] == "lexical" and again["retry_in_seconds"] > 0 and seen == []      # backed off
+        # Positive attribution must see the caller's listener. The following complete
+        # table tests exercise Linux attribution on every platform.
+        if getattr(monitor._seam(), "attribution", None) == "positive":
+            monkeypatch.setattr(monitor, "listeners", lambda port: [])
+            assert "no process of this account" in semantic.key_refusal(url, "")
+            monkeypatch.setattr(monitor, "listeners", lambda port: [("127.0.0.1", os.getuid())])
+            assert semantic.key_refusal(url, "") is None
+        monkeypatch.setattr(monitor, "_seam", lambda: None)
         for entries in ([("127.0.0.1", 0)], [("127.0.0.1", os.getuid())], [],             # proxy, ours, nobody
                         [("127.0.0.53", 4242)], [("172.17.0.1", 4242)], [("::1", 4242)],    # not where we connect
                         [("127.0.0.1", 65534)]):                                            # cannot be identified

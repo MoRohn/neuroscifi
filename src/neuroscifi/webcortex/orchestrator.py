@@ -139,11 +139,11 @@ MAX_UNREAD_HEADLINES = 6      # dated search hits shown when nothing usable coul
 MAX_LISTED = 200              # feed items kept in the checkpoint for a monitor's update count (V1 K7); the rest
                               # are counted as listed_cut and said not counted (triage.not_counted)
 WEB_RESERVE_MODES = ("scientific", "deep_research")
-API_PROVIDERS = ("wikipedia", "arxiv", "openalex", "crossref", "pubmed", "pypi", "npm", "osv", "github")
+API_PROVIDERS = ("wikipedia", "arxiv", "openalex", "europepmc", "crossref", "pubmed", "pypi", "npm", "osv", "github")
 NEWS_RENDER_MIN_TEXT = 500    # news/time-sensitive: a scripted page with less static text than this is rendered
 RENDER_MIN_SECONDS = 10.0     # a render is not started with less of the task's time budget left than this
 # news questions (ADR-041): the order of the candidates read after the dated, in-window pages
-LATER_ORDER = {"js_shell": 0, "thin_news_text": 0, "undated_news": 1, "encyclopedia": 1, "stale_news": 1,
+LATER_ORDER = {"selection": 0, "dynamic_content": 0, "js_shell": 0, "thin_news_text": 0, "undated_news": 1, "encyclopedia": 1, "stale_news": 1,
                "stale_hit": 1}
 SNIPPET_ONLY = ("wikipedia",)  # search hits whose metadata is a snippet: read the article, never the snippet
 CONFIG_RECHECK = 2.0          # seconds between re-reads of the web configuration (enabled, deny_domains) in a run
@@ -300,6 +300,9 @@ def _without_transient(checkpoint: dict) -> dict:
 
 
 # ---- task API ----------------------------------------------------------------------------------------------------
+
+_QUANTITY = re.compile(r"\b(?:when|what year|how many|population|how much|how long|how tall|how wide|how far)\b", re.I)
+
 
 def _budget(cfg, mode, requested):
     if requested is None:
@@ -506,9 +509,12 @@ def duplicate(db, prepared):
                       "coalesce(stage,'')!='proposed' ORDER BY created_at, rowid",
                       (prepared["objective"], prepared["mode"], bool(prepared.get("choice")), prepared["origin"],
                        prepared["family"], *TERMINAL_STATES)).fetchall()
-    wanted = (prepared["initial"] or {}).get("context")
+    from . import projects
+    wanted = prepared["initial"] or {}
     for task_id, checkpoint in rows:
-        if (state.loads(checkpoint, None) or {}).get("context") == wanted:
+        active = state.loads(checkpoint, None) or {}
+        if (all(active.get(key) == wanted.get(key) for key in ("context", "authorization", "device_release", "check_copies"))
+                and projects.of(db, "task", task_id) == prepared.get("project")):
             return task_id
     return None
 
@@ -541,6 +547,9 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             raise
         cfg, web_off = state.get_config(db), off
     state.require_writable(db)
+    from .intent import local_only
+    if isinstance(objective, str) and local_only(objective) and mode != "act":
+        raise Conflict("This question requests an offline answer. Nothing was sent to the web.")
     context = _context(context)
     if not isinstance(objective, str) or not objective.strip():
         raise ValidationError("objective must be a non-blank string")
@@ -573,6 +582,12 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                               f"autonomous research or to a monitor the owner did not authorise (origin {origin})")
     if family is not None and (not isinstance(family, str) or not 0 < len(family) <= 64):
         raise ValidationError("family must be a digest string")
+    from ..nervous import releases
+    comparison = releases.request(objective)
+    if comparison and (mode == ACT or context):
+        raise ValidationError("A release comparison is read-only and takes no additional context.")
+    if comparison and mode is None:
+        mode = "technical"  # fixed observation plan, no model-generated actions
     choice = rules = known = places = None
     if nervous_offer and mode in (None, ACT):
         from ..nervous import intake
@@ -601,6 +616,12 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         chosen = intake.budget(db)
     else:
         chosen = _budget(cfg, mode, budget)
+    # In a small quantitative lookup a widely copied record can take the last two slots.
+    # Reserve two additional reads for competing accounts. Never extend a requested budget.
+    check_copies = (budget is None and mode == "quick_lookup" and bool(_QUANTITY.search(objective))
+                    and not is_autonomous(origin) and origin != MCP_ORIGIN)
+    if check_copies:
+        chosen = cfg.budget_for(mode, {"max_pages": chosen.max_pages + 2})
     if not proposed:     # D4: a spent daily budget refuses at once (BudgetRefused); _claim charges it atomically
         from . import autonomy
         autonomy.require_room(db, origin, now)
@@ -613,7 +634,9 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
     if parent is not None and db.execute("SELECT 1 FROM web_tasks WHERE id=?", (str(parent),)).fetchone() is None:
         parent = None   # the parent was forgotten; the link is not kept
-    initial = {}
+    initial = {"check_copies": True} if check_copies else {}
+    if comparison and mode != ACT:
+        initial["device_release"] = {"observe": bool(nervous_offer and family is None and not proposed)}
     if context:
         initial["context"] = context
     if authorization == AUTHORIZED_DISCLOSURE:
@@ -623,7 +646,8 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     if rules is not None:     # every refusal above was decided with the rules' kind; none of them depends on the kind
         from . import kind_choice
         open_id = None if proposed else duplicate(db, {"objective": objective, "mode": None, "origin": origin,
-                                                       "family": family, "initial": initial, "choice": True})
+                                                       "family": family, "initial": initial, "project": project,
+                                                       "choice": True})
         choice = kind_choice.choose(db, objective, known, now, cfg=cfg, rules=rules, family=family,
                                     private=bool(findings or excused), already_open=open_id is not None,
                                     timeout=kind_choice.wait_for(origin) - (time.monotonic() - started),
@@ -963,11 +987,56 @@ def cancel_within(db, task_id, now, *, family=None) -> bool:
 
 # ---- execution ---------------------------------------------------------------------------------------------------
 
+def enough_search_terms(result, queries):
+    """A broad engine may silently drop every qualifier. Screen these leads before spending page slots.
+    The snippet is only a retrieval hint. It never supports the answer.
+    """
+    from . import intent, text
+    if result.provider != "openwebsearch" or result.engine != "bing":
+        return True
+    words = (result.title or "") + " " + (result.snippet or "")
+
+    def terms(value):
+        return {text.stem(t) for t in re.findall(r"[a-z0-9]+", value.casefold()) if len(t) >= 2}
+
+    found = terms(words)
+    for q in queries:
+        if q.kind not in ("web", "news") or not q.text.isascii():
+            continue
+        target = terms(intent.keywords(q.text, limit=12)) - {"news", "review", "studi", "fact", "check"}
+        if len(target) < 2 or len(target & found) >= 2:
+            return True
+    return not any(q.kind in ("web", "news") and q.text.isascii() for q in queries)
+
+
+def registry_match(result, provider, name, now):
+    """A search snippet, lookalike package, missing release date or yanked version cannot end discovery."""
+    from urllib.parse import urlsplit, unquote
+    meta = result.metadata or {}
+    url = urlsplit(result.url)
+    host, prefix = ("pypi.org", "/project/") if provider == "pypi" else ("npmjs.com", "/package/")
+
+    def same(value):
+        def normal(s):
+            return re.sub(r"[-_.]+", "-", s.lower()) if provider == "pypi" else s
+        return isinstance(value, str) and normal(value) == normal(name)
+
+    return (result.provider == provider and result.kind == "package" and url.scheme == "https"
+            and url.netloc.removeprefix("www.") == host and url.path.startswith(prefix)
+            and same(unquote(url.path[len(prefix):].rstrip("/"))) and same(meta.get("package"))
+            and str(meta.get("ecosystem")).lower() == provider and not meta.get("yanked")
+            and isinstance(meta.get("released_at"), (int, float)) and 1 < meta["released_at"] <= now
+            and result.published_at == meta["released_at"]
+            and re.fullmatch(r"[0-9][0-9a-zA-Z.+!_-]{0,95}", str(meta.get("latest") or "")) is not None)
+
+
 class _Run:
     def __init__(self, db, task, services, resumed):
         self.db, self.services, self.resumed = db, services, resumed
         self.id, self.objective, self.mode = task["id"], task["objective"], task["mode"]
         self.origin = task.get("origin") or ""
+        self.asked_at = task.get("created_at")
+        self.family = task.get("family")
         self.project = task.get("project")       # V1 K3: memory recalls standing items and this project's only
         self.budget = Budget.from_json(task["budget"])
         self.checkpoint = task["checkpoint"] or {}
@@ -979,6 +1048,7 @@ class _Run:
         # not use up the task's or the day's research time. An injected clock (tests, replays) is its own measure.
         self.ticks = time.monotonic if services.clock is time.time else self.clock
         self.started = self.ticks()
+        self.trace_start = time.monotonic()
         self.failures = list(self.checkpoint.get("failures", []))
         self.limitations = list(self.checkpoint.get("limitations", []))
         self.documents, self.clusters = [], []
@@ -1033,11 +1103,15 @@ class _Run:
             state.update_task(self.db, self.id, now, holder=self.holder, lease_expires_at=now + LEASE_SECONDS)
 
     def stage(self, name):
+        trace = getattr(self.services, "stage_trace", None)
+        if trace is not None:
+            trace.setdefault(self.id, {})[name] = round((time.monotonic() - self.trace_start) * 1000)
         now = self.clock()
         with store.write(self.db):
             state.update_task(self.db, self.id, now, holder=self.holder, status=name, stage=name,
                               lease_expires_at=now + LEASE_SECONDS)
-            state.log_event(self.db, self.id, "stage", {"stage": name}, now, stage=name)
+            state.log_event(self.db, self.id, "stage", {"stage": name, "elapsed_ms": round(self.elapsed()*1000)},
+                            now, stage=name)
 
     def done(self, name, **updates):
         stages = list(self.checkpoint.get("stages_done", []))
@@ -1192,6 +1266,14 @@ class _Run:
         now = self.clock()
         known = knowledge.query(self.db, self.objective, now, project=self.project)["items"]
         assessment = intent.assess(self.objective, now=now, known=known)
+        if day := intent.service_date(self.objective, self.asked_at or now):
+            assessment["service_date"] = day
+        device_query = self.checkpoint.get("device_release")
+        if device_query:
+            from ..nervous import releases
+            _, repo = releases.request(self.objective)
+            assessment.update(needs_web=True, urls=[], packages=[], kinds=["technical"], freshness_class="release",
+                              dependency_check=False, reasons=["check upstream stable release"])
         assessment["assessed_mode"], assessment["mode"] = assessment.get("mode"), self.mode
         packages = (self.checkpoint.get("context") or {}).get("packages")
         if packages:
@@ -1220,8 +1302,27 @@ class _Run:
             return False
         self.event("decision", {"needs_web": True, "reasons": assessment.get("reasons", [])} | checked, "discovering")
         local = self.local_terms()
-        plan = self.screened(intent.plan(self.objective, assessment, now=now, local_terms=local))
+        if device_query:
+            plan = self.screened(QueryPlan(queries=(Query(f"github:{repo}", "technical",
+                                                          purpose="stable upstream comparison"),)))
+        else:
+            specialists = {p.name for p in getattr(self.services.registry, "providers", ()) or ()}
+            plan = self.screened(intent.plan(self.objective, assessment, now=now, local_terms=local,
+                                             specialists=specialists))
+        if (self.mode == "quick_lookup" and user_initiated(self.origin) and len(assessment.get("urls") or ()) == 1
+                and not plan.subquestions and not assessment.get("comparison") and not assessment.get("claim")
+                and not self.timely() and not packages and not self.checkpoint.get("direct_attempted")):
+            self.event("decision", {"basis": "read_named_url_first"}, "discovering")
+            self.done("discovering", plan=plan.to_json(), direct_first=True, results=[], attempts=[])
+            return True
         results, attempts, failures, listed = [], [], [], {}
+        target = intent.registry_lookup(self.objective) if not packages and not plan.subquestions else None
+        fallback = None
+        if target and plan.queries and plan.queries[0].text.casefold() == ":".join(target).casefold():
+            fallback = replace(plan, queries=plan.queries[1:])
+            plan = replace(plan, queries=plan.queries[:1])
+        else:
+            target = None
         for round_no in range(2):
             for q in plan.queries:
                 self.event("query", {"text": q.text, "kind": q.kind, "purpose": q.purpose, "round": round_no},
@@ -1231,7 +1332,15 @@ class _Run:
             except _OutOfTime:
                 self.limit("time budget exhausted before searching")
                 break
-            outcome = self.search(plan)
+            primary = "github" if device_query else (target[0] if target and not round_no else None)
+            outcome = self.search(plan, primary=primary)
+            before = len(outcome.results)
+            outcome.results = [r for r in outcome.results if enough_search_terms(r, plan.queries)]
+            if len(outcome.results) != before:
+                self.event("decision", {"basis": "weak_search_match", "excluded": before - len(outcome.results)},
+                           "discovering")
+            if target and not round_no:
+                outcome.results = [r for r in outcome.results if registry_match(r, *target, self.clock())]
             if any(str(f.get("error") or "").startswith("stopped") for f in outcome.failures):
                 self.stopped_elsewhere()         # the owner's stop, seen by a search's gate: raised here
             self.renew()
@@ -1248,9 +1357,19 @@ class _Run:
             self.event("search", {"results": len(outcome.results), "attempts": len(outcome.attempts),
                                   "failures": [f.get("error") for f in outcome.failures][:10], "round": round_no},
                        "discovering")
-            if round_no:
+            if round_no or device_query:
                 break
-            refined = intent.refine(plan, outcome, assessment, now=self.clock(), local_terms=local)
+            if target:
+                if outcome.results:
+                    self.event("decision", {"basis": "matched_registry_record", "provider": target[0]},
+                               "discovering")
+                    break
+                plan = fallback
+                if not plan.queries:
+                    break
+                continue
+            refined = intent.refine(plan, outcome, assessment, now=self.clock(), local_terms=local,
+                                    remaining=self.budget.max_queries-self.usage.queries)
             if refined is None:
                 break
             plan = self.screened(refined)
@@ -1263,7 +1382,7 @@ class _Run:
                   listed=list(listed.values())[:MAX_LISTED], listed_cut=max(0, len(listed) - MAX_LISTED))
         return True
 
-    def search(self, plan):
+    def search(self, plan, primary=None):
         """registry.search for this run, gated: before each query, each provider's call and each request a provider
         sends, the run's _Lookout is asked (elsewhere()), so nothing more is sent after a cancel or once web
         access is off, and nothing to an API host denied meanwhile. A registry that takes no gate is called as
@@ -1275,6 +1394,8 @@ class _Run:
             accepts = inspect.signature(search).parameters
         except (TypeError, ValueError):
             accepts = {}
+        if primary and "primary" in accepts:
+            extra["primary"] = primary
         if "wanted" in accepts:
             wanted, scope = self.elsewhere()
             if wanted is not None:
@@ -1392,12 +1513,30 @@ class _Run:
         results = [_as_wikipedia(SearchResult(**r)) for r in self.checkpoint.get("results", [])]
         named = [SearchResult(url=u, title=u, snippet="", provider="question", kind="web")
                  for u in assessment.get("urls") or []]
+        if self.checkpoint.get("direct_attempted"):
+            results = [r for r in results if r.url not in assessment.get("urls", [])]
+            named = []
         monitor = self.origin.startswith("monitor:")
         order = []
+        # For a dated or quantitative fact, make room for a record with a value or
+        # an exact entity title before another question-shaped teaser. These are
+        # discovery hints only: every candidate must still be read and verified.
+        quantitative = (self.mode == "quick_lookup" and assessment.get("freshness_class") == "stable"
+                        and _QUANTITY.search(self.objective))
+        entities = {e.casefold() for e in assessment.get("entities") or []}
         for i, r in enumerate(named + results):
             api = r.provider in API_PROVIDERS and bool(r.metadata) and r.provider not in SNIPPET_ONLY
             early = api or r.provider in SNIPPET_ONLY or (monitor and r.provider == "feeds")
-            order.append((0 if i < len(named) else (1 if early else 2), i, r, api))
+            tier = 0 if i < len(named) else (1 if early else 2)
+            if api and (r.metadata.get("measurement_terms") or r.metadata.get("release_topic")):
+                now, window = self.clock(), self.required_window()
+                if not window or not r.published_at or not now - window <= r.published_at <= now:
+                    continue
+                tier = 0
+            if (tier == 2 and quantitative and (r.title or "").casefold() not in entities
+                    and not re.search(r"(?<![\w-])\d{2,}\b", (r.snippet or "")[:500])):
+                tier = 3
+            order.append((tier, i, r, api))
         # hits crowd onto a few hosts (Hacker News items, one publisher's pages): a few candidates per host, so the
         # candidates a run can afford cover more than one site (T1-06, T1-07); fewer for a news question
         timely = "news" in (assessment.get("kinds") or []) or \
@@ -1630,7 +1769,9 @@ class _Run:
 
     def render_reason(self, doc, result):
         """Why this page would be rendered: 'js_shell', a news reason (thin_news), or None."""
-        return "js_shell" if doc.flags.get("js_suspected") else self.thin_news(doc, result)
+        from .interactive import reason
+        extra = reason(self.objective, result) if user_initiated(self.origin) else None
+        return extra or ("js_shell" if doc.flags.get("js_suspected") else self.thin_news(doc, result))
 
     def escalate(self, url, result, published_hint, doc, why_render):
         """The render escalation of a fetched page (`doc` is its static document; returned when not rendered).
@@ -1646,8 +1787,17 @@ class _Run:
         (put_rendered) so a resume re-reads it instead of rendering again."""
         from . import safety
         renderer = self.services.renderer
-        if not why_render or renderer is None or self.usage.browser_sessions >= self.budget.max_browser_sessions:
+        if not why_render:
             return doc
+
+        def static(reason):
+            if why_render == "selection":
+                self.note(f"{_host(url)}: requested selection could not be verified ({reason})")
+                raise FetchError("decode_error", url, "Requested selection was not verified")
+            return doc
+
+        if renderer is None or self.usage.browser_sessions >= self.budget.max_browser_sessions:
+            return static("rendering unavailable or allowance exhausted")
         from ..resources import policy as rpolicy
         ok, why = rpolicy.engine_gate("browser rendering")      # RD-46: no Chromium under critical memory
         if ok:
@@ -1666,12 +1816,17 @@ class _Run:
                 self.note(f"{_host(url)} was not rendered: the day's render cap ({self.cfg.daily_renders}) is reached")
         if not ok:
             self.event("decision", {"render": False, "url": url, "reason": why}, "reading")
-            return doc
+            return static(why)
         try:
-            rendered = self.render(renderer, url, result, timeout=left - 2.0)
+            from .interactive import selection
+            target = selection(self.objective) if why_render == "selection" else None
+            rendered = self.render(renderer, url, result, timeout=left - 2.0, selection=target)
+            if target and rendered.retrieval_mode != "rendered":
+                raise FetchError("decode_error", url, "Filter was not rendered")
             doc = safety.quarantine(_extract(rendered, published_hint))
             self.event("render", self.render_outcome(renderer, url) | {"reason": why_render}, "reading")
             self.keep_rendered(rendered)
+            return doc
         except BudgetExceeded as exc:
             self.limit(f"Rendering {_host(url)} ran out of budget ({exc}); the page was read without it")
             self.event("render", {"url": url, "ok": False, "error": {"code": "budget_exhausted",
@@ -1679,18 +1834,17 @@ class _Run:
         except FetchError as exc:
             self.failures.append({"stage": "reading", **exc.to_json()})
             self.event("render", {"url": url, "ok": False, "error": exc.to_json()}, "reading")
-        return doc
+        return static("render failed")
 
     def render_refusal(self, why_render):
         """None when the owner's switches let this run render a page for `why_render`, else why not (ADR-041).
-        browser_rendering permits every escalation; news_rendering (on by default) permits news reasons and
-        JavaScript shells for a news / time-sensitive question a person asked (user_initiated), never for
-        autonomous research."""
+        browser_rendering permits every escalation. Automatic foreground rendering uses news_rendering
+        for timely questions and additionally requires question_rendering for other questions."""
         if self.cfg.browser_rendering:
             return None
         if not self.cfg.news_rendering:
             return "rendering is off (nsf web config --browser or --news-render)"
-        if not self.timely():
+        if not self.timely() and not self.cfg.question_rendering:
             return "rendering is off for questions that are not news or time-sensitive (nsf web config --browser)"
         if not user_initiated(self.origin):
             return "news rendering serves questions a person asked; autonomous research renders only with --browser"
@@ -1728,13 +1882,20 @@ class _Run:
             return "thin_news_text"
         return "undated_news" if doc.published_at is None else None
 
-    def render(self, renderer, url, result, timeout=None):
+    def render(self, renderer, url, result, timeout=None, selection=None):
         import inspect
         try:
             accepts = inspect.signature(renderer.render).parameters
         except (TypeError, ValueError):
             accepts = {}
         extra = {"timeout": timeout} if timeout is not None and "timeout" in accepts else {}
+        if selection:
+            if "selection" not in accepts:
+                raise FetchError("disabled", url, "Renderer cannot verify selections")
+            extra["selection"] = selection
+        elif "selection_hint" in accepts and user_initiated(self.origin):
+            from . import interactive
+            extra["selection_hint"] = interactive.selection(self.objective)
         if "gate" in accepts:        # the render's sub-requests ask the run's gate before each request
             wanted, scope = self.elsewhere()
             if wanted is not None:
@@ -1846,8 +2007,18 @@ class _Run:
         # redirect leads onto such a site says nothing about the candidate's own site
         waiting = {}
 
+        page_limit = self.budget.max_pages
+        if self.checkpoint.get("check_copies") and self.mode == "quick_lookup":
+            # Repeated titles and leads are hints for spending the reserve, never evidence.
+            leads = [(r.title.casefold().strip(), r.snippet[:96].casefold().strip())
+                     for r, api in picked if not api and r.title and len(r.snippet) >= 40]
+            if len(leads) == len(set(leads)):
+                page_limit = min(page_limit, self.cfg.budget_for(self.mode).max_pages)
+            else:
+                self.event("decision", {"basis": "possible_syndication", "page_limit": page_limit}, "reading")
+
         def full():
-            return self.usage.pages >= self.budget.max_pages
+            return self.usage.pages >= page_limit
 
         def take_api(r):
             from . import safety
@@ -1898,7 +2069,7 @@ class _Run:
                     later.append((r, None, hint_of(r), None, "stale_hit"))
                     continue
                 if window > 1:
-                    self.prefetch(picked, i, done, waiting, ahead, window)
+                    self.prefetch(picked, i, done, waiting, ahead, min(window, page_limit - self.usage.pages))
                 try:
                     if article:
                         doc, as_api = self.wikipedia(r)
@@ -2020,6 +2191,15 @@ class _Run:
             self.close_lookout()            # a fetch ahead that is still running gets "stop" from now on
             if self.foresee is not None:
                 self.foresee.close()        # a decision whose candidate was not read resolves unknown
+        if self.checkpoint.get("direct_first") and not self.exhausted:
+            from . import claims
+            if not any(not claims.adversarial_document(d) and self.page_claims(d) for d in self.documents):
+                self.check()
+                self.event("decision", {"basis": "no_usable_direct_evidence"}, "reading")
+                self.save(direct_first=False, direct_attempted=True)
+                self.discover()
+                self.documents.clear()  # read() restores saved entries, with no second network request
+                return self.read()
         self.done("reading")
 
     def read_window(self) -> int:
@@ -2456,8 +2636,15 @@ class _Run:
                                       usage=self.usage, failures=[f for f in self.failures if not _empty_result(f)],
                                       ttl_overrides=self.ttl_overrides())
         report = dict(report)
+        if "service_date" in assessment:
+            report["service_date"] = day = assessment["service_date"]
+            if day["zone"] == "host local time":
+                report["limitations"].append(f"I used the host's local calendar for {day['date']}.")
         _search_dates(report, self.checkpoint.get("documents") or [])
         _advisory_check(report, self.checkpoint.get("attempts") or [])
+        parts = (self.checkpoint.get("plan") or {}).get("subquestions") or ()
+        if parts:
+            _evidence_map(report, parts)
         _nothing_usable(report, self.checkpoint, self.failures)
         if self.checkpoint.get("dependencies"):
             _dependencies(report, self.checkpoint["dependencies"])
@@ -2479,6 +2666,22 @@ class _Run:
     def ttl_overrides(self):
         """The owner's freshness TTL overrides (config.freshness_ttl) for claims.score / synthesis.synthesize."""
         return dict(self.cfg.freshness_ttl) or None
+
+
+def _evidence_map(report, parts):
+    """Candidate finding numbers per clause, never a verification from lexical overlap."""
+    from . import intent
+    rows = []
+    for index, part in enumerate(parts[:6], 1):
+        matches = [(n, f) for n, f in enumerate(report["findings"], 1) if not f.get("superseded")
+                   and f.get("citations") and intent.covers(f, part)][:8]
+        conflicts = [n for n, f in matches if f.get("status") == "contested" or
+                     (f.get("verification") or {}).get("state") in ("conflicting", "disputed")]
+        rows.append({"part": index, "candidate_findings": [n for n, _ in matches], "conflicts": conflicts,
+                     "citations": sorted({c for _, f in matches for c in f["citations"]})})
+        if not matches:
+            report["limitations"].append(f"I found no directly matching evidence for part {index}.")
+    report["evidence_map"] = rows
 
 
 def _search_date(r: SearchResult) -> dict | None:
@@ -2900,18 +3103,26 @@ def _execute(db, task_id, services, *, resume):
                               "evaluating")
             run.stage("synthesizing")
             report = run.synthesize()
-            if run.cfg.verification_escalation and not run.is_done("escalating"):
+            if run.checkpoint.get("device_release"):
+                from ..nervous import releases
+                from . import synthesis as release_synthesis
+                releases.compare(run, report, releases.request(run.objective))
+                report["context_pack"] = release_synthesis.context_pack(report, max_tokens=run.budget.max_context_tokens)
+            elif run.cfg.verification_escalation and not run.is_done("escalating"):
                 report = run.escalate_verification(report)
             run.done("synthesizing")
             status = "partial" if (run.exhausted or run.stage_failed) else "completed"
             failed = _retrieval_failed(run)
-            if failed:
+            if failed and run.checkpoint.get("device_release"):
+                status = "partial"
+            elif failed:
                 status, error = _nothing_read(db, run, report, failed)
                 if status == "failed":   # a retry (requeue/resume) searches and reads again
                     run.checkpoint["stages_done"] = []
             elif run.mode == "change_detection":
                 _compare_with_previous(db, run, report)
-            if status != "failed":
+            if (status != "failed" and not run.checkpoint.get("device_release")
+                    and not (report.get("service_date") and not report["freshness"]["satisfied"])):
                 run.quiet_stop()
                 _reason(db, run, report)
     except state.LostLease:

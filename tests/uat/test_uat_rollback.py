@@ -1222,7 +1222,23 @@ def test_sleep_setting(individual, tmp_path, monkeypatch):
         assert sleep_config.load(restored).config.enabled is False
 
 
+def test_question_rendering(individual):
+    from neuroscifi.webcortex import orchestrator
+    db, _ = individual
+    task = orchestrator._Run.__new__(orchestrator._Run)
+    task.origin, task.checkpoint = "pocket", {}
+
+    def allowed():
+        task.cfg = state.get_config(db)
+        return task.render_refusal("js_shell") is None
+
+    on, off = web_switch(db, "question_rendering")
+    off()
+    assert_rolls_back(*cycle(on, off, allowed))
+
+
 SWITCHES = {
+    "question_rendering": test_question_rendering,
     "internal_state_history": test_internal_state_history, "predictive_regulation": test_predictive_regulation,
     "executive_rule": test_executive_rule, "decision_information": test_decision_information,
     "imagine_what_if": test_imagination_commands, "imagine_retrospect": test_imagination_commands,

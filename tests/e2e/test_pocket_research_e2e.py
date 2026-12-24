@@ -565,3 +565,149 @@ def test_finished_while_away_summary(spark, new_page):
     expect(page.locator("#researchmsg")).to_have_text(f"Finished while you were away: “{QUESTION}” (Completed).")
     expect(page.locator("#researchlist")).to_contain_text("Completed")
     assert not page.problems, page.problems
+
+
+def test_foreground_answer_delivery(spark, new_page):
+    """Measure through a visible cited answer, not merely the worker's completion."""
+    page = new_page(390, 844)
+    page.goto(spark.url)
+    pair(page)
+    start = time.monotonic()
+    ask(page)
+    queued = time.monotonic()
+    spark.work()
+    complete = time.monotonic()
+    quote = page.locator("#researchview blockquote").first
+    expect(quote).to_be_visible()
+    expect(quote).to_contain_text("4.2.0")
+    expect(quote.locator(".cites a").first).to_have_text("[1]")
+    print("Pocket seconds", dict(open=queued-start, worker=complete-queued, delivery=time.monotonic()-complete,
+                                  total=time.monotonic()-start))
+
+
+@pytest.mark.live
+def test_unseen_public_answer_on_pocket(spark, new_page):
+    """No seeded data, no mock engine, temporary pair, independent fresh record after the visible answer."""
+    import os
+    import urllib.request
+    if os.environ.get("NSF_LIVE") != "1":
+        pytest.skip("requires public network access")
+    from neuroscifi.webcortex import services
+    question = "What is the latest version of rich on PyPI?"
+    page = new_page(390, 844)
+    page.goto(spark.url)
+    pair(page)
+    nav.go(page, "research")
+    page.locator("#objective").fill(question)
+    with closing(store.connect(spark.instance)) as db:
+        state.set_config(db, {"daily_provider_queries": {"brave": 0}}, time.time())
+        assert not orchestrator.listing(db)
+        start = time.monotonic()
+        page.locator("#researchsubmit").click()
+        open_button = page.get_by_role("button", name="Open: " + question)
+        expect(open_button).to_be_visible()
+        open_button.click()
+        tasks = orchestrator.listing(db)
+        assert len(tasks) == 1
+        queued = time.monotonic()
+        with closing(services.build(db, spark.instance)) as svc:
+            done = orchestrator.run(db, tasks[0]["id"], svc)
+        completed = time.monotonic()
+        item = page.locator("#researchview p").filter(has_text="PyPI reports rich latest version").first
+        expect(item).to_be_visible()
+        expect(item.locator(".cites a").first).to_have_text("[1]")
+        visible = time.monotonic()
+        with urllib.request.urlopen("https://pypi.org/pypi/rich/json", timeout=8) as response:
+            expected = json.load(response)["info"]["version"]
+        assert "latest version " + expected + " " in item.inner_text()
+        assert done["result"]["live"] and done["result"]["sources"][0]["url"].rstrip("/") == "https://pypi.org/project/rich"
+        print("Pocket live", dict(verified=expected, open=queued-start, worker=completed-queued,
+                                  delivery=visible-completed, total=visible-start, requests=done["usage"]["requests"]))
+
+
+def test_pocket_live_scheduler_sample(spark, new_page):
+    """Fresh family, ten different questions, the normal queue and signed client. Public network opt-in."""
+    import os
+    import urllib.request
+    if os.environ.get("NSF_LIVE") != "1":
+        pytest.skip("requires public registry access")
+    packages = "pillow scipy werkzeug starlette markupsafe uvicorn black boto3 pluggy sqlalchemy".split()
+    stop = threading.Event()
+    spark.worker = threading.Thread(target=scheduler.work, args=(spark.instance,), kwargs={"stop": stop, "idle": False})
+    page = new_page(390, 844)
+    page.goto(spark.url)
+    pair(page)
+    passed = []
+    with closing(store.connect(spark.instance)) as db:
+        state.set_config(db, {"daily_provider_queries": {"brave": 0}}, time.time())
+        assert not orchestrator.listing(db)
+        spark.worker.start()
+        try:
+            for index, name in enumerate(packages):
+                question = f"What is the latest version of {name} on PyPI?"
+                if index:
+                    page.locator("#researchview").get_by_role("button", name="Close", exact=True).click()
+                nav.go(page, "research")
+                page.locator("#objective").fill(question)
+                start = time.monotonic()
+                page.locator("#researchsubmit").click()
+                button = page.get_by_role("button", name="Open: " + question)
+                expect(button).to_be_visible()
+                button.click()
+                output = page.locator("#researchview p").filter(has_text=re.compile(
+                    rf"PyPI reports {name} latest version", re.I)).first
+                try:
+                    expect(output).to_be_visible(timeout=15000)
+                    expect(output.locator(".cites a").first).to_be_visible()
+                    shown = output.inner_text()
+                except AssertionError:
+                    shown = ""
+                elapsed = time.monotonic()-start
+                rows = [t for t in orchestrator.listing(db) if t["objective"] == question]
+                assert len(rows) == 1
+                task = orchestrator.get(db, rows[0]["id"])
+                report = task.get("result") or {}
+                with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/json", timeout=8) as response:
+                    expected = json.load(response)["info"]["version"]
+                ok = bool("latest version " + expected + " " in shown and report.get("live") and
+                          report["freshness"]["satisfied"] and report["sources"][0]["url"].rstrip("/").lower()
+                          == f"https://pypi.org/project/{name}")
+                print("scheduled", json.dumps(dict(package=name, version=expected, checked=time.time(),
+                      correct=ok, seconds=elapsed, state=task["status"], requests=task["usage"]["requests"],
+                      worker=task["usage"]["seconds"], browser_sessions=task["usage"]["browser_sessions"])), flush=True)
+                passed.append(ok)
+        finally:
+            stop.set()
+    assert all(passed)
+
+
+def test_lose_connection_during_research_then_interrupt_local_reading(spark, new_page):
+    from test_pocket_outbox_e2e import offline, submissions
+
+    page = new_page(390, 844)
+    page.add_init_script(SPEECH.replace("cancel() {}", "cancel() {window.cancelled=true;}").replace(
+        "u.onend(), 300", "u.onend(), 10000"))
+    page.goto(spark.url)
+    pair(page)
+    ask(page, CLAIM)
+    with closing(store.connect(spark.instance)) as db:
+        original, = orchestrator.listing(db)
+        offline(page, spark, True)
+        try:
+            spark.work()
+            page.wait_for_timeout(700)
+        finally:
+            offline(page, spark, False)
+        expect(page.locator("#readaloud")).to_be_visible(timeout=8000)
+        page.locator("#readaloud").click()
+        expect(page.locator("#readaloud")).to_have_text("Stop reading")
+        page.locator("#readaloud").click()
+        expect(page.locator("#readaloud")).to_have_text("Read aloud")
+        assert page.evaluate("window.cancelled")
+        spoken = page.evaluate("window.spoken")
+        assert spoken and all("4.2.0" in s["text"] for s in spoken)
+        refresh(page)
+        assert page.evaluate("window.spoken") == spoken
+        final, = orchestrator.listing(db)
+        assert final["id"] == original["id"] and final["status"] == "completed"
+        assert submissions(spark) == 1

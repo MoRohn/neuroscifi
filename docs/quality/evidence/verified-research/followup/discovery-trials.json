@@ -1,0 +1,344 @@
+{
+  "first_fix": {
+    "live": {
+      "start": "2026-12-24T18:18:37Z",
+      "end": "2026-12-24T18:19:47Z",
+      "requests": 96,
+      "rows": {
+        "A": {
+          "mode": "quick_lookup",
+          "status": "completed",
+          "seconds": 8.2,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 8051,
+            "evaluating": 8082,
+            "synthesizing": 8137
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 367604,
+            "pages": 3,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 11,
+            "seconds": 8.187,
+            "tokens": 391
+          },
+          "sources": 3,
+          "fresh": true,
+          "verdict": null,
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "B": {
+          "mode": "scientific",
+          "status": "completed",
+          "seconds": 17.42,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 13472,
+            "evaluating": 17329,
+            "synthesizing": 17355
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 204678,
+            "pages": 10,
+            "queries": 8,
+            "render_requests": 0,
+            "requests": 35,
+            "seconds": 17.416,
+            "tokens": 1158
+          },
+          "sources": 10,
+          "fresh": true,
+          "verdict": null,
+          "failures": {
+            "search_failures": 2
+          }
+        },
+        "E": {
+          "mode": "fact_verification",
+          "status": "completed",
+          "seconds": 15.1,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12164,
+            "evaluating": 14769,
+            "synthesizing": 14904
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 166422,
+            "pages": 8,
+            "queries": 6,
+            "render_requests": 0,
+            "requests": 20,
+            "seconds": 15.096,
+            "tokens": 1843
+          },
+          "sources": 8,
+          "fresh": true,
+          "verdict": "disputed",
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "D": {
+          "status": "ok",
+          "summary": "tick1 ran 1 task(s), tick2 ran 1; meaningful changes reported: 0; runs=2; state preserved across reopen: True"
+        }
+      }
+    },
+    "public_rechecks": {
+      "A": {
+        "checked": 1798136391.6155782,
+        "passage_matched": true,
+        "in_window": true,
+        "errors": [],
+        "index": "github",
+        "url": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
+        "published": "2026-12-22"
+      },
+      "B": {
+        "checked": 1798136392.3397062,
+        "passage_matched": true,
+        "in_window": true,
+        "errors": [],
+        "index": "openalex",
+        "url": "https://doi.org/10.1038/s41467-026-77929-8",
+        "published": "2026-10-15"
+      },
+      "E": {
+        "checked": 1798136392.795779,
+        "passage_matched": true,
+        "in_window": true,
+        "errors": [],
+        "index": "crossref",
+        "url": "https://doi.org/10.20944/preprints202612.1618.v1",
+        "published": "2026-12-15"
+      }
+    },
+    "discovery": {
+      "first_publications": {
+        "A": null,
+        "B": null,
+        "E": null
+      },
+      "scholarly_providers": {
+        "openalex": {
+          "calls": 10,
+          "successes": 10
+        }
+      }
+    }
+  },
+  "intermittent_miss": {
+    "live": {
+      "start": "2026-12-24T18:23:10Z",
+      "end": "2026-12-24T18:24:11Z",
+      "requests": 85,
+      "rows": {
+        "A": {
+          "mode": "quick_lookup",
+          "status": "completed",
+          "seconds": 8.22,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 8069,
+            "evaluating": 8100,
+            "synthesizing": 8153
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 367601,
+            "pages": 3,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 11,
+            "seconds": 8.2,
+            "tokens": 391
+          },
+          "sources": 3,
+          "fresh": true,
+          "verdict": null,
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "B": {
+          "mode": "scientific",
+          "status": "completed",
+          "seconds": 21.94,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 18044,
+            "evaluating": 21851,
+            "synthesizing": 21876
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 185246,
+            "pages": 10,
+            "queries": 8,
+            "render_requests": 0,
+            "requests": 35,
+            "seconds": 21.928,
+            "tokens": 1158
+          },
+          "sources": 10,
+          "fresh": true,
+          "verdict": null,
+          "failures": {
+            "search_failures": 2
+          }
+        },
+        "E": {
+          "mode": "fact_verification",
+          "status": "completed",
+          "seconds": 10.15,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 10121,
+            "evaluating": 10130,
+            "synthesizing": 10135
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 23621,
+            "pages": 8,
+            "queries": 6,
+            "render_requests": 0,
+            "requests": 13,
+            "seconds": 10.148,
+            "tokens": 230
+          },
+          "sources": 8,
+          "fresh": false,
+          "verdict": "disputed",
+          "failures": {
+            "search_failures": 1,
+            "rate_limited": 2
+          }
+        },
+        "D": {
+          "status": "ok",
+          "summary": "tick1 ran 1 task(s), tick2 ran 1; meaningful changes reported: 0; runs=2; state preserved across reopen: True"
+        }
+      }
+    },
+    "public_rechecks": {
+      "A": {
+        "checked": 1798136651.5969658,
+        "passage_matched": true,
+        "in_window": true,
+        "errors": [],
+        "index": "github",
+        "url": "https://github.com/sgl-project/sglang/releases/tag/v1.0.1",
+        "published": "2026-12-22"
+      },
+      "B": {
+        "checked": 1798136652.02753,
+        "passage_matched": true,
+        "in_window": true,
+        "errors": [],
+        "index": "openalex",
+        "url": "https://doi.org/10.1038/s41467-026-77929-8",
+        "published": "2026-10-15"
+      },
+      "E": {
+        "checked": 1798136652.6880279,
+        "passage_matched": false,
+        "in_window": false,
+        "errors": []
+      }
+    },
+    "discovery": {
+      "first_publications": {
+        "A": {
+          "cited": true,
+          "newest": "2026-12-22T05:08:06Z",
+          "in_window": true
+        },
+        "B": {
+          "cited": true,
+          "newest": "2026-10-15T00:00:00Z",
+          "in_window": true
+        },
+        "E": {
+          "cited": true,
+          "newest": "2025-02-06T00:00:00Z",
+          "in_window": false
+        }
+      },
+      "scholarly_providers": {
+        "openalex": {
+          "calls": 10,
+          "successes": 2
+        }
+      }
+    }
+  },
+  "daemon0": [
+    {
+      "engine": "duckduckgo",
+      "n": 0,
+      "latency": 0.7365,
+      "ok": true,
+      "error": "empty"
+    },
+    {
+      "engine": "brave",
+      "n": 0,
+      "latency": 0.4981,
+      "ok": false,
+      "error": "ERR_BAD_REQUEST: Request failed with status code 429"
+    },
+    {
+      "engine": "startpage",
+      "n": 0,
+      "latency": 0.1764,
+      "ok": false,
+      "error": "engine_error: Failed to extract Startpage search token"
+    },
+    {
+      "engine": "bing",
+      "n": 0,
+      "latency": 0.6127,
+      "ok": true,
+      "error": "empty"
+    }
+  ],
+  "daemon2": [
+    {
+      "engine": "duckduckgo",
+      "n": 0,
+      "latency": 0.4732,
+      "ok": true,
+      "error": "empty"
+    },
+    {
+      "engine": "brave",
+      "n": 0,
+      "latency": 0.3421,
+      "ok": false,
+      "error": "ERR_BAD_REQUEST: Request failed with status code 429"
+    },
+    {
+      "engine": "startpage",
+      "n": 0,
+      "latency": 0.1479,
+      "ok": false,
+      "error": "engine_error: Failed to extract Startpage search token"
+    },
+    {
+      "engine": "bing",
+      "n": 8,
+      "latency": 0.2475,
+      "ok": true,
+      "error": null
+    }
+  ]
+}

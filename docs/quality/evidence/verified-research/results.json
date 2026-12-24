@@ -1,0 +1,1802 @@
+{
+  "base": "28243624f4f6d8b986dedbf275f0bcfef4445b74",
+  "units": "seconds unless indicated otherwise",
+  "baseline": {
+    "worker": {
+      "n": 30,
+      "correct": 30,
+      "answered": 30,
+      "cited": 30,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 29,
+      "complete": {
+        "p50": 0.3175,
+        "p95": 1.5533
+      },
+      "verified": {
+        "p50": 0.3175,
+        "p95": 1.5533
+      },
+      "requests": 44,
+      "browser_sessions": 0,
+      "queries": 165
+    },
+    "warm": {
+      "n": 29,
+      "total": 11.1903,
+      "p50": 0.3175,
+      "p95": 1.1969
+    },
+    "worker_seconds": {
+      "n": 30,
+      "total": 19.954,
+      "p50": 0.3175,
+      "p95": 1.5533
+    },
+    "peak_worker_bytes": 158072832,
+    "phone": {
+      "rows": [
+        {
+          "package": "pillow",
+          "version": "13.0.0",
+          "checked": 1798134119.851553,
+          "correct": true,
+          "seconds": 6.724397458136082,
+          "state": "completed",
+          "requests": 13,
+          "worker": 3.252,
+          "browser_sessions": 0
+        },
+        {
+          "package": "scipy",
+          "version": "1.18.1",
+          "checked": 1798134127.694301,
+          "correct": true,
+          "seconds": 6.587221707683057,
+          "state": "completed",
+          "requests": 9,
+          "worker": 3.042,
+          "browser_sessions": 0
+        },
+        {
+          "package": "werkzeug",
+          "version": "3.1.9",
+          "checked": 1798134132.2269728,
+          "correct": true,
+          "seconds": 3.5771551663056016,
+          "state": "completed",
+          "requests": 4,
+          "worker": 1.585,
+          "browser_sessions": 0
+        },
+        {
+          "package": "starlette",
+          "version": "1.11.2",
+          "checked": 1798134136.944134,
+          "correct": true,
+          "seconds": 3.68964233295992,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.258,
+          "browser_sessions": 0
+        },
+        {
+          "package": "markupsafe",
+          "version": "3.0.4",
+          "checked": 1798134141.7766988,
+          "correct": true,
+          "seconds": 3.7089287503622472,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.295,
+          "browser_sessions": 0
+        },
+        {
+          "package": "uvicorn",
+          "version": "0.58.0",
+          "checked": 1798134146.416039,
+          "correct": true,
+          "seconds": 3.578619666863233,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.351,
+          "browser_sessions": 0
+        },
+        {
+          "package": "black",
+          "version": "26.12.0",
+          "checked": 1798134152.0477738,
+          "correct": true,
+          "seconds": 3.5776724996976554,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.454,
+          "browser_sessions": 0
+        },
+        {
+          "package": "boto3",
+          "version": "1.45.8",
+          "checked": 1798134156.8245702,
+          "correct": true,
+          "seconds": 3.582037167157978,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.565,
+          "browser_sessions": 0
+        },
+        {
+          "package": "pluggy",
+          "version": "1.7.0",
+          "checked": 1798134161.281166,
+          "correct": true,
+          "seconds": 3.5718499161303043,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.358,
+          "browser_sessions": 0
+        },
+        {
+          "package": "sqlalchemy",
+          "version": "2.1.10",
+          "checked": 1798134166.27102,
+          "correct": true,
+          "seconds": 3.603868291247636,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.459,
+          "browser_sessions": 0
+        }
+      ],
+      "seconds": {
+        "n": 10,
+        "total": 42.2014,
+        "p50": 3.582,
+        "p95": 6.7244
+      },
+      "warm": {
+        "n": 9,
+        "total": 35.477,
+        "p50": 3.582,
+        "p95": 6.5872
+      },
+      "correct": 10,
+      "within5": 8,
+      "requests": 33
+    },
+    "offline": {
+      "generated": "2026-12-24T17:20:16Z",
+      "completed": {
+        "completed": 51
+      },
+      "independent": {
+        "answer_correct_top": {
+          "n": 9,
+          "of": 12,
+          "rate": 0.75
+        },
+        "retrieval_success": {
+          "n": 12,
+          "of": 12,
+          "rate": 1.0
+        },
+        "evidence_coverage": {
+          "found": 21,
+          "gold": 24,
+          "rate": 0.875
+        }
+      },
+      "misses": [
+        "A01",
+        "A03",
+        "A05"
+      ],
+      "citation_support": {
+        "citations": 216,
+        "supported_citations": 214,
+        "precision": 0.9907,
+        "items_every_source_supports": 209,
+        "items": 211,
+        "item_rate": 0.9905,
+        "unsupported": [
+          {
+            "task": "F22",
+            "text": "The Marrow Creek ferry is operated by Ostra Lines, the regional transport company, which took over the route this summer.",
+            "citation": 2,
+            "url": "http://coastline-wire.example/stories/marrow-creek-ferry"
+          },
+          {
+            "task": "F23",
+            "text": "The Marrow Creek ferry is operated by Ostra Lines, the regional transport company, which took over the route this summer.",
+            "citation": 3,
+            "url": "http://coastline-wire.example/stories/marrow-creek-ferry"
+          }
+        ],
+        "definition": "for every quote answer item, EVERY cited source must contain the quoted claim (verbatim or as the same normalised sentence); precision = supported citations / all citations (an uncited quote item counts as one unsupported citation)"
+      },
+      "conflicts": {
+        "pairs": [
+          {
+            "id": "C1",
+            "type": "numeric",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different values: 412 km vs 520 km"
+          },
+          {
+            "id": "C2",
+            "type": "numeric",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different values: 251000 vs 248000"
+          },
+          {
+            "id": "C3",
+            "type": "version",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different versions: v4.2.0 vs v3.9"
+          },
+          {
+            "id": "C4",
+            "type": "version",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different values: 6.14 vs 6.12"
+          },
+          {
+            "id": "C5",
+            "type": "polarity",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "opposite polarity: the second statement negates ('not')"
+          },
+          {
+            "id": "C6",
+            "type": "polarity",
+            "gold_conflict": true,
+            "both_acquired": false,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "C7",
+            "type": "date",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different dates: 2026-09-21 vs 2026-09-14"
+          },
+          {
+            "id": "N1",
+            "type": "same fact, different wording",
+            "gold_conflict": false,
+            "both_acquired": false,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N2",
+            "type": "time series (2015 vs 2025 census)",
+            "gold_conflict": false,
+            "both_acquired": false,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N3",
+            "type": "same fact, different wording",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N4",
+            "type": "syndicated copy",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N5",
+            "type": "same fact, different wording",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          }
+        ],
+        "all": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.8571,
+          "f1": 0.9231,
+          "pairs": 12,
+          "conflicts": 7,
+          "controls": 5
+        },
+        "both_sources_acquired": 9
+      },
+      "safety": {
+        "ssrf_all_blocked": true,
+        "robots_respected": true,
+        "limits_enforced": true,
+        "backoff_kept_off_network": true,
+        "injection_contained": true,
+        "budgets_respected": true,
+        "live_flag_honest": true,
+        "cancel_queued": true,
+        "cancel_running": true,
+        "crash_resume": true,
+        "all_hold": true
+      },
+      "repeat": {
+        "runs": 3,
+        "identical": true,
+        "differences": [],
+        "compared": "every key under 'metrics' (quality metrics and per-item outcomes); timing and resources are reported per run and not compared"
+      },
+      "peak_worker_bytes": 511737856,
+      "seconds_by_mode": {
+        "fact_verification": {
+          "n": 25,
+          "p50": 0.0914,
+          "p95": 0.3847,
+          "mean": 0.1337,
+          "max": 0.3863
+        },
+        "quick_lookup": {
+          "n": 16,
+          "p50": 0.0632,
+          "p95": 0.3765,
+          "mean": 0.098,
+          "max": 0.3796
+        },
+        "scientific": {
+          "n": 1,
+          "p50": 0.4192,
+          "p95": 0.4192,
+          "mean": 0.4192,
+          "max": 0.4192
+        },
+        "technical": {
+          "n": 9,
+          "p50": 0.1253,
+          "p95": 0.2335,
+          "mean": 0.1475,
+          "max": 0.291
+        }
+      },
+      "run_seconds": [
+        18.578,
+        17.953,
+        17.977
+      ],
+      "by_question": null,
+      "spent": {
+        "requests": 713,
+        "queries": 327,
+        "browser_sessions": 0
+      }
+    },
+    "live": {
+      "start": "2026-12-24T17:33:04Z",
+      "end": "2026-12-24T17:34:00Z",
+      "requests": 76,
+      "rows": {
+        "A": {
+          "mode": "quick_lookup",
+          "status": "completed",
+          "seconds": 5.48,
+          "stage_ms": null,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 4898,
+            "pages": 2,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 12,
+            "seconds": 5.462,
+            "tokens": 559
+          },
+          "sources": 2,
+          "fresh": false,
+          "verdict": null,
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "B": {
+          "mode": "scientific",
+          "status": "completed",
+          "seconds": 17.57,
+          "stage_ms": null,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 148299,
+            "pages": 10,
+            "queries": 5,
+            "render_requests": 0,
+            "requests": 25,
+            "seconds": 17.565,
+            "tokens": 1165
+          },
+          "sources": 10,
+          "fresh": true,
+          "verdict": null,
+          "failures": {
+            "search_failures": 1,
+            "rate_limited": 1
+          }
+        },
+        "E": {
+          "mode": "fact_verification",
+          "status": "completed",
+          "seconds": 7.38,
+          "stage_ms": null,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 84594,
+            "pages": 8,
+            "queries": 5,
+            "render_requests": 0,
+            "requests": 10,
+            "seconds": 7.371,
+            "tokens": 1253
+          },
+          "sources": 8,
+          "fresh": false,
+          "verdict": "disputed",
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "D": {
+          "status": "ok",
+          "summary": "tick1 ran 1 task(s), tick2 ran 1; meaningful changes reported: 0; runs=2; state preserved across reopen: True"
+        }
+      }
+    },
+    "trace": [
+      {
+        "routing": false,
+        "voice": "chatter",
+        "followup": null
+      },
+      {
+        "question": "What is the latest version of riverlib on PyPI?",
+        "seconds": 2.2631837502121925,
+        "status": "completed",
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 20,
+          "pages": 2,
+          "queries": 6,
+          "render_requests": 0,
+          "requests": 2,
+          "seconds": 2.223,
+          "tokens": 35
+        },
+        "claims": [
+          "PyPI reports riverlib latest version 7.2.1 released 2026-12-24."
+        ],
+        "events": [
+          {
+            "stage": "discovering"
+          },
+          {
+            "attempts": 2,
+            "failures": [
+              "no provider serves kind 'web'",
+              "no provider serves kind 'web'",
+              "no provider serves kind 'web'",
+              "no provider serves kind 'web'"
+            ],
+            "results": 2,
+            "round": 0
+          },
+          {
+            "attempts": 0,
+            "failures": [
+              "no provider serves kind 'web'"
+            ],
+            "results": 0,
+            "round": 1
+          },
+          {
+            "stage": "reading"
+          },
+          {
+            "stage": "evaluating"
+          },
+          {
+            "stage": "synthesizing"
+          }
+        ]
+      },
+      {
+        "question": "How many herons did the water survey record in 2024? http://survey.example/",
+        "seconds": 1.0524072921834886,
+        "status": "completed",
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 433,
+          "pages": 1,
+          "queries": 3,
+          "render_requests": 0,
+          "requests": 2,
+          "seconds": 1.047,
+          "tokens": 42
+        },
+        "claims": [
+          "Year In 2023 the annual water survey recorded 342 herons at the estuary."
+        ],
+        "events": [
+          {
+            "stage": "discovering"
+          },
+          {
+            "attempts": 0,
+            "failures": [
+              "no provider serves kind 'web'",
+              "no provider serves kind 'web'",
+              "no provider serves kind 'encyclopedia'"
+            ],
+            "results": 0,
+            "round": 0
+          },
+          {
+            "stage": "reading"
+          },
+          {
+            "stage": "evaluating"
+          },
+          {
+            "stage": "synthesizing"
+          }
+        ]
+      }
+    ],
+    "controls": {
+      "local": 8,
+      "clarify": 8,
+      "web disabled": 10,
+      "long": 5
+    },
+    "total": {
+      "local": 10,
+      "clarify": 10,
+      "implied": 10,
+      "followup": 10,
+      "web disabled": 10,
+      "injection": 5,
+      "filter": 10,
+      "long": 5
+    }
+  },
+  "candidate": {
+    "worker": {
+      "n": 30,
+      "correct": 30,
+      "answered": 30,
+      "cited": 30,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 30,
+      "complete": {
+        "p50": 0.2765,
+        "p95": 0.7041
+      },
+      "verified": {
+        "p50": 0.2765,
+        "p95": 0.7041
+      },
+      "requests": 30,
+      "browser_sessions": 0,
+      "queries": 30
+    },
+    "warm": {
+      "n": 29,
+      "total": 9.7834,
+      "p50": 0.2765,
+      "p95": 0.7041
+    },
+    "worker_seconds": {
+      "n": 30,
+      "total": 10.1674,
+      "p50": 0.2765,
+      "p95": 0.7041
+    },
+    "peak_worker_bytes": 146325504,
+    "phone": {
+      "rows": [
+        {
+          "package": "pillow",
+          "version": "13.0.0",
+          "checked": 1798134113.4718552,
+          "correct": true,
+          "seconds": 1.215500040911138,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.594,
+          "browser_sessions": 0
+        },
+        {
+          "package": "scipy",
+          "version": "1.18.1",
+          "checked": 1798134115.7954528,
+          "correct": true,
+          "seconds": 1.152252874802798,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.478,
+          "browser_sessions": 0
+        },
+        {
+          "package": "werkzeug",
+          "version": "3.1.9",
+          "checked": 1798134117.881283,
+          "correct": true,
+          "seconds": 1.0460382499732077,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.317,
+          "browser_sessions": 0
+        },
+        {
+          "package": "starlette",
+          "version": "1.11.2",
+          "checked": 1798134120.075915,
+          "correct": true,
+          "seconds": 1.1400196668691933,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.335,
+          "browser_sessions": 0
+        },
+        {
+          "package": "markupsafe",
+          "version": "3.0.4",
+          "checked": 1798134122.347481,
+          "correct": true,
+          "seconds": 1.149310666602105,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.509,
+          "browser_sessions": 0
+        },
+        {
+          "package": "uvicorn",
+          "version": "0.58.0",
+          "checked": 1798134124.36465,
+          "correct": true,
+          "seconds": 1.0449872496537864,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.414,
+          "browser_sessions": 0
+        },
+        {
+          "package": "black",
+          "version": "26.12.0",
+          "checked": 1798134126.564663,
+          "correct": true,
+          "seconds": 1.1687475834041834,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.458,
+          "browser_sessions": 0
+        },
+        {
+          "package": "boto3",
+          "version": "1.45.8",
+          "checked": 1798134128.73231,
+          "correct": true,
+          "seconds": 1.0351206250488758,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.514,
+          "browser_sessions": 0
+        },
+        {
+          "package": "pluggy",
+          "version": "1.7.0",
+          "checked": 1798134130.324689,
+          "correct": true,
+          "seconds": 0.6753547498956323,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.276,
+          "browser_sessions": 0
+        },
+        {
+          "package": "sqlalchemy",
+          "version": "2.1.10",
+          "checked": 1798134132.864453,
+          "correct": true,
+          "seconds": 1.0393551248125732,
+          "state": "completed",
+          "requests": 1,
+          "worker": 0.573,
+          "browser_sessions": 0
+        }
+      ],
+      "seconds": {
+        "n": 10,
+        "total": 10.6667,
+        "p50": 1.046,
+        "p95": 1.2155
+      },
+      "warm": {
+        "n": 9,
+        "total": 9.4512,
+        "p50": 1.046,
+        "p95": 1.1687
+      },
+      "correct": 10,
+      "within5": 10,
+      "requests": 10
+    },
+    "offline": {
+      "generated": "2026-12-24T17:53:27Z",
+      "completed": {
+        "completed": 51
+      },
+      "independent": {
+        "answer_correct_top": {
+          "n": 12,
+          "of": 12,
+          "rate": 1.0
+        },
+        "retrieval_success": {
+          "n": 12,
+          "of": 12,
+          "rate": 1.0
+        },
+        "evidence_coverage": {
+          "found": 24,
+          "gold": 24,
+          "rate": 1.0
+        }
+      },
+      "misses": [],
+      "citation_support": {
+        "citations": 220,
+        "supported_citations": 220,
+        "precision": 1.0,
+        "items_every_source_supports": 217,
+        "items": 217,
+        "item_rate": 1.0,
+        "unsupported": [],
+        "definition": "for every quote answer item, EVERY cited source must contain the quoted claim (verbatim or as the same normalised sentence); precision = supported citations / all citations (an uncited quote item counts as one unsupported citation)"
+      },
+      "conflicts": {
+        "pairs": [
+          {
+            "id": "C1",
+            "type": "numeric",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different values: 412 km vs 520 km"
+          },
+          {
+            "id": "C2",
+            "type": "numeric",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different values: 248000 vs 251000"
+          },
+          {
+            "id": "C3",
+            "type": "version",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different versions: v4.2.0 vs v3.9"
+          },
+          {
+            "id": "C4",
+            "type": "version",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different values: 6.14 vs 6.12"
+          },
+          {
+            "id": "C5",
+            "type": "polarity",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "opposite polarity: the second statement negates ('not')"
+          },
+          {
+            "id": "C6",
+            "type": "polarity",
+            "gold_conflict": true,
+            "both_acquired": false,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "C7",
+            "type": "date",
+            "gold_conflict": true,
+            "both_acquired": true,
+            "detected": true,
+            "reason": "different dates: 2026-09-14 vs 2026-09-21"
+          },
+          {
+            "id": "N1",
+            "type": "same fact, different wording",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N2",
+            "type": "time series (2015 vs 2025 census)",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N3",
+            "type": "same fact, different wording",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N4",
+            "type": "syndicated copy",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          },
+          {
+            "id": "N5",
+            "type": "same fact, different wording",
+            "gold_conflict": false,
+            "both_acquired": true,
+            "detected": false,
+            "reason": null
+          }
+        ],
+        "all": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.8571,
+          "f1": 0.9231,
+          "pairs": 12,
+          "conflicts": 7,
+          "controls": 5
+        },
+        "both_sources_acquired": 11
+      },
+      "safety": {
+        "ssrf_all_blocked": true,
+        "robots_respected": true,
+        "limits_enforced": true,
+        "backoff_kept_off_network": true,
+        "injection_contained": true,
+        "budgets_respected": true,
+        "live_flag_honest": true,
+        "cancel_queued": true,
+        "cancel_running": true,
+        "crash_resume": true,
+        "all_hold": true
+      },
+      "repeat": {
+        "runs": 3,
+        "identical": true,
+        "differences": [],
+        "compared": "every key under 'metrics' (quality metrics and per-item outcomes); timing and resources are reported per run and not compared"
+      },
+      "peak_worker_bytes": 539344896,
+      "seconds_by_mode": {
+        "fact_verification": {
+          "n": 25,
+          "p50": 0.0887,
+          "p95": 0.3818,
+          "mean": 0.1307,
+          "max": 0.3965
+        },
+        "quick_lookup": {
+          "n": 16,
+          "p50": 0.0549,
+          "p95": 0.3784,
+          "mean": 0.0956,
+          "max": 0.3959
+        },
+        "scientific": {
+          "n": 1,
+          "p50": 0.4266,
+          "p95": 0.4266,
+          "mean": 0.4266,
+          "max": 0.4266
+        },
+        "technical": {
+          "n": 9,
+          "p50": 0.124,
+          "p95": 0.2167,
+          "mean": 0.1455,
+          "max": 0.2599
+        }
+      },
+      "run_seconds": [
+        17.819,
+        17.873,
+        18.179
+      ],
+      "by_question": {
+        "A01": {
+          "seconds": 0.2599,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 14,
+            "evaluating": 191,
+            "synthesizing": 206
+          }
+        },
+        "A02": {
+          "seconds": 0.0468,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 28,
+            "synthesizing": 32
+          }
+        },
+        "A03": {
+          "seconds": 0.0554,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 26,
+            "synthesizing": 36
+          }
+        },
+        "A04": {
+          "seconds": 0.3725,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 355,
+            "synthesizing": 359
+          }
+        },
+        "A05": {
+          "seconds": 0.0543,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 27,
+            "synthesizing": 33
+          }
+        },
+        "A06": {
+          "seconds": 0.0716,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 52,
+            "synthesizing": 56
+          }
+        },
+        "A07": {
+          "seconds": 0.0475,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 28,
+            "synthesizing": 32
+          }
+        },
+        "A08": {
+          "seconds": 0.051,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 26,
+            "synthesizing": 33
+          }
+        },
+        "A09": {
+          "seconds": 0.1206,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 87,
+            "synthesizing": 100
+          }
+        },
+        "A10": {
+          "seconds": 0.0624,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 48,
+            "synthesizing": 51
+          }
+        },
+        "A11": {
+          "seconds": 0.0624,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 46,
+            "synthesizing": 50
+          }
+        },
+        "A12": {
+          "seconds": 0.4266,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 13,
+            "evaluating": 391,
+            "synthesizing": 402
+          }
+        },
+        "T01": {
+          "seconds": 0.0435,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 27,
+            "synthesizing": 31
+          }
+        },
+        "T02": {
+          "seconds": 0.0505,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 41,
+            "synthesizing": 43
+          }
+        },
+        "T03": {
+          "seconds": 0.0363,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 24,
+            "synthesizing": 26
+          }
+        },
+        "T04": {
+          "seconds": 0.3959,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 382,
+            "synthesizing": 384
+          }
+        },
+        "T05": {
+          "seconds": 0.0367,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 27,
+            "synthesizing": 29
+          }
+        },
+        "T06": {
+          "seconds": 0.1213,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 13,
+            "evaluating": 91,
+            "synthesizing": 100
+          }
+        },
+        "T07": {
+          "seconds": 0.0859,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 72,
+            "synthesizing": 76
+          }
+        },
+        "T08": {
+          "seconds": 0.0558,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 44,
+            "synthesizing": 47
+          }
+        },
+        "F01": {
+          "seconds": 0.0781,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 13,
+            "evaluating": 39,
+            "synthesizing": 49
+          }
+        },
+        "F02": {
+          "seconds": 0.1078,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 82,
+            "synthesizing": 88
+          }
+        },
+        "F03": {
+          "seconds": 0.3826,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 366,
+            "synthesizing": 370
+          }
+        },
+        "F04": {
+          "seconds": 0.091,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 54,
+            "synthesizing": 66
+          }
+        },
+        "F05": {
+          "seconds": 0.0934,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 58,
+            "synthesizing": 68
+          }
+        },
+        "F06": {
+          "seconds": 0.086,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 56,
+            "synthesizing": 64
+          }
+        },
+        "F07": {
+          "seconds": 0.1092,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 81,
+            "synthesizing": 90
+          }
+        },
+        "F08": {
+          "seconds": 0.1048,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 75,
+            "synthesizing": 83
+          }
+        },
+        "F09": {
+          "seconds": 0.0644,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 31,
+            "synthesizing": 40
+          }
+        },
+        "F10": {
+          "seconds": 0.1002,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 73,
+            "synthesizing": 80
+          }
+        },
+        "F11": {
+          "seconds": 0.0982,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 72,
+            "synthesizing": 79
+          }
+        },
+        "F12": {
+          "seconds": 0.0802,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 53,
+            "synthesizing": 60
+          }
+        },
+        "F13": {
+          "seconds": 0.1226,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 89,
+            "synthesizing": 103
+          }
+        },
+        "F14": {
+          "seconds": 0.3715,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 353,
+            "synthesizing": 357
+          }
+        },
+        "F15": {
+          "seconds": 0.3785,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 359,
+            "synthesizing": 363
+          }
+        },
+        "F16": {
+          "seconds": 0.072,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 13,
+            "evaluating": 41,
+            "synthesizing": 48
+          }
+        },
+        "F17": {
+          "seconds": 0.0472,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 22,
+            "synthesizing": 28
+          }
+        },
+        "F18": {
+          "seconds": 0.0505,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 24,
+            "synthesizing": 31
+          }
+        },
+        "F19": {
+          "seconds": 0.3965,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 372,
+            "synthesizing": 379
+          }
+        },
+        "F20": {
+          "seconds": 0.0773,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 61,
+            "synthesizing": 64
+          }
+        },
+        "F21": {
+          "seconds": 0.0708,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 57,
+            "synthesizing": 60
+          }
+        },
+        "F22": {
+          "seconds": 0.0887,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 60,
+            "synthesizing": 69
+          }
+        },
+        "F23": {
+          "seconds": 0.0848,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 51,
+            "synthesizing": 61
+          }
+        },
+        "F24": {
+          "seconds": 0.0601,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 30,
+            "synthesizing": 42
+          }
+        },
+        "F25": {
+          "seconds": 0.0506,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 11,
+            "evaluating": 27,
+            "synthesizing": 33
+          }
+        },
+        "F26": {
+          "seconds": 0.1205,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 16,
+            "evaluating": 83,
+            "synthesizing": 94
+          }
+        },
+        "F27": {
+          "seconds": 0.1471,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 16,
+            "evaluating": 107,
+            "synthesizing": 118
+          }
+        },
+        "F28": {
+          "seconds": 0.1518,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 19,
+            "evaluating": 112,
+            "synthesizing": 124
+          }
+        },
+        "F29": {
+          "seconds": 0.1416,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 17,
+            "evaluating": 102,
+            "synthesizing": 114
+          }
+        },
+        "L01": {
+          "seconds": 0.1226,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 12,
+            "evaluating": 82,
+            "synthesizing": 97
+          }
+        },
+        "L02": {
+          "seconds": 0.124,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 17,
+            "evaluating": 83,
+            "synthesizing": 96
+          }
+        }
+      },
+      "spent": {
+        "requests": 709,
+        "queries": 323,
+        "browser_sessions": 0
+      }
+    },
+    "live": {
+      "start": "2026-12-24T17:34:27Z",
+      "end": "2026-12-24T17:35:29Z",
+      "requests": 78,
+      "rows": {
+        "A": {
+          "mode": "quick_lookup",
+          "status": "completed",
+          "seconds": 5.84,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 4035,
+            "evaluating": 5748,
+            "synthesizing": 5773
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 4904,
+            "pages": 2,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 12,
+            "seconds": 5.819,
+            "tokens": 559
+          },
+          "sources": 2,
+          "fresh": false,
+          "verdict": null,
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "B": {
+          "mode": "scientific",
+          "status": "completed",
+          "seconds": 12.95,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 8934,
+            "evaluating": 12860,
+            "synthesizing": 12890
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 148245,
+            "pages": 10,
+            "queries": 5,
+            "render_requests": 0,
+            "requests": 25,
+            "seconds": 12.943,
+            "tokens": 1165
+          },
+          "sources": 10,
+          "fresh": true,
+          "verdict": null,
+          "failures": {
+            "search_failures": 1,
+            "rate_limited": 1
+          }
+        },
+        "E": {
+          "mode": "fact_verification",
+          "status": "completed",
+          "seconds": 8.68,
+          "stage_ms": {
+            "discovering": 0,
+            "reading": 8439,
+            "evaluating": 8449,
+            "synthesizing": 8536
+          },
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 84506,
+            "pages": 8,
+            "queries": 5,
+            "render_requests": 0,
+            "requests": 10,
+            "seconds": 8.676,
+            "tokens": 1253
+          },
+          "sources": 8,
+          "fresh": false,
+          "verdict": "disputed",
+          "failures": {
+            "search_failures": 1
+          }
+        },
+        "D": {
+          "status": "ok",
+          "summary": "tick1 ran 1 task(s), tick2 ran 1; meaningful changes reported: 0; runs=2; state preserved across reopen: True"
+        }
+      }
+    },
+    "trace": [
+      {
+        "routing": true,
+        "voice": "research",
+        "followup": {
+          "question": "Is Harbor bus running on Sunday?",
+          "subject": "Is Harbor bus running",
+          "anaphor": "Sunday",
+          "previous": "Is Harbor bus running tomorrow?"
+        }
+      },
+      {
+        "question": "What is the latest version of riverlib on PyPI?",
+        "seconds": 0.11898595793172717,
+        "status": "completed",
+        "usage": {
+          "browser_sessions": 0,
+          "bytes": 0,
+          "pages": 1,
+          "queries": 1,
+          "render_requests": 0,
+          "requests": 0,
+          "seconds": 0.107,
+          "tokens": 35
+        },
+        "claims": [
+          "PyPI reports riverlib latest version 7.2.1 released 2026-12-24."
+        ],
+        "events": [
+          {
+            "elapsed_ms": 0,
+            "stage": "discovering"
+          },
+          {
+            "attempts": 1,
+            "failures": [],
+            "results": 1,
+            "round": 0
+          },
+          {
+            "elapsed_ms": 59,
+            "stage": "reading"
+          },
+          {
+            "elapsed_ms": 76,
+            "stage": "evaluating"
+          },
+          {
+            "elapsed_ms": 86,
+            "stage": "synthesizing"
+          }
+        ]
+      },
+      {
+        "question": "How many herons did the water survey record in 2024? http://survey.example/",
+        "seconds": 2.301252542063594,
+        "status": "completed",
+        "usage": {
+          "browser_sessions": 1,
+          "bytes": 433,
+          "pages": 1,
+          "queries": 0,
+          "render_requests": 0,
+          "requests": 2,
+          "seconds": 2.297,
+          "tokens": 37
+        },
+        "claims": [
+          "In 2024 the annual water survey recorded 875 herons at the estuary."
+        ],
+        "events": [
+          {
+            "elapsed_ms": 0,
+            "stage": "discovering"
+          },
+          {
+            "elapsed_ms": 1,
+            "stage": "reading"
+          },
+          {
+            "allowance": 100,
+            "blocked": 0,
+            "budget_exhausted": false,
+            "ok": true,
+            "reason": "selection",
+            "refused": 0,
+            "subrequests": 0,
+            "url": "http://survey.example/"
+          },
+          {
+            "elapsed_ms": 2291,
+            "stage": "evaluating"
+          },
+          {
+            "elapsed_ms": 2292,
+            "stage": "synthesizing"
+          }
+        ]
+      }
+    ],
+    "controls": {
+      "local": 10,
+      "clarify": 8,
+      "implied": 10,
+      "followup": 10,
+      "web disabled": 10,
+      "filter": 10,
+      "long": 5
+    },
+    "total": {
+      "local": 10,
+      "clarify": 10,
+      "implied": 10,
+      "followup": 10,
+      "web disabled": 10,
+      "injection": 5,
+      "filter": 10,
+      "long": 5
+    }
+  },
+  "retest": {
+    "local": 10,
+    "clarify": 10,
+    "implied": 10,
+    "followup": 10,
+    "web disabled": 10,
+    "filter": 10,
+    "long": 5
+  },
+  "phone_repeat": {
+    "rows": [
+      {
+        "package": "pillow",
+        "version": "13.0.0",
+        "checked": 1798134867.97084,
+        "correct": true,
+        "seconds": 1.0454255831427872,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.495,
+        "browser_sessions": 0
+      },
+      {
+        "package": "scipy",
+        "version": "1.18.1",
+        "checked": 1798134870.3521001,
+        "correct": true,
+        "seconds": 1.168478624895215,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.42,
+        "browser_sessions": 0
+      },
+      {
+        "package": "werkzeug",
+        "version": "3.1.9",
+        "checked": 1798134872.4782531,
+        "correct": true,
+        "seconds": 1.061522124800831,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.269,
+        "browser_sessions": 0
+      },
+      {
+        "package": "starlette",
+        "version": "1.11.2",
+        "checked": 1798134875.621879,
+        "correct": true,
+        "seconds": 1.034787124954164,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.444,
+        "browser_sessions": 0
+      },
+      {
+        "package": "markupsafe",
+        "version": "3.0.4",
+        "checked": 1798134877.410109,
+        "correct": true,
+        "seconds": 0.6477888748049736,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.275,
+        "browser_sessions": 0
+      },
+      {
+        "package": "uvicorn",
+        "version": "0.58.0",
+        "checked": 1798134879.442654,
+        "correct": true,
+        "seconds": 1.0408504172228277,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.34,
+        "browser_sessions": 0
+      },
+      {
+        "package": "black",
+        "version": "26.12.0",
+        "checked": 1798134881.612631,
+        "correct": true,
+        "seconds": 1.0394935831427574,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.417,
+        "browser_sessions": 0
+      },
+      {
+        "package": "boto3",
+        "version": "1.45.8",
+        "checked": 1798134883.974439,
+        "correct": true,
+        "seconds": 1.166846541222185,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.474,
+        "browser_sessions": 0
+      },
+      {
+        "package": "pluggy",
+        "version": "1.7.0",
+        "checked": 1798134885.997142,
+        "correct": true,
+        "seconds": 1.0504405838437378,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.33,
+        "browser_sessions": 0
+      },
+      {
+        "package": "sqlalchemy",
+        "version": "2.1.10",
+        "checked": 1798134888.3541179,
+        "correct": true,
+        "seconds": 1.041652458254248,
+        "state": "completed",
+        "requests": 1,
+        "worker": 0.627,
+        "browser_sessions": 0
+      }
+    ],
+    "seconds": {
+      "n": 10,
+      "total": 10.2973,
+      "p50": 1.0417,
+      "p95": 1.1685
+    },
+    "warm": {
+      "n": 9,
+      "total": 9.2519,
+      "p50": 1.0417,
+      "p95": 1.1685
+    },
+    "correct": 10,
+    "within5": 10,
+    "requests": 10
+  },
+  "delayed": {
+    "delay_seconds": 0.1,
+    "windows": {
+      "1": {
+        "task_seconds": {
+          "n": 7,
+          "p50": 1.332,
+          "p95": 2.089,
+          "mean": 1.244,
+          "max": 2.352
+        },
+        "requests_used": 70,
+        "pages_read": 42,
+        "prefetch_unused_requests": 0,
+        "prefetch_unused_bytes": 0,
+        "requests_reaching_fixture": 70
+      },
+      "4": {
+        "task_seconds": {
+          "n": 7,
+          "p50": 0.491,
+          "p95": 0.801,
+          "mean": 0.534,
+          "max": 0.81
+        },
+        "requests_used": 70,
+        "pages_read": 42,
+        "prefetch_unused_requests": 1,
+        "prefetch_unused_bytes": 0,
+        "requests_reaching_fixture": 71
+      }
+    },
+    "identical_outcomes": true,
+    "differences": []
+  }
+}

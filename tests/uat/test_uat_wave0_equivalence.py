@@ -33,7 +33,7 @@ OFF_INSTANCE = {"internal_state_history": False, "predictive_regulation": False,
                 "console_artifact_upload": False,   # OMNIMIND lane U (ADR-079): no upload from the console
                 "mcs_observe": False,               # MCS Wave 1 (ARCHITECTURE 15): no MCS row is written
                 "mcs_plasticity": "off"}            # MCS Wave 4 (ARCHITECTURE 15): nothing diagnosed or proposed
-OFF_WEB = {"curiosity_learning_progress": False, "salience_record": False, "hypothesis_fields": False,
+OFF_WEB = {"question_rendering": False, "curiosity_learning_progress": False, "salience_record": False, "hypothesis_fields": False,
            "hypothesis_abandon": False, "premise_recheck": False, "idle_recheck": False, "reflection": False,
            "reflection_model_summary": False, "strategy_selection": "off", "answer_monitoring": False,
            "selective_answering": False, "verification_escalation": False, "adaptive_depth": False,

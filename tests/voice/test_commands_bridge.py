@@ -515,3 +515,52 @@ def test_what_was_i_researching_lists_history_without_starting_research(db):
     assert "okapi diet" in mine.text and "Zephyr" not in mine.text
     empty = handle(db, "What was I researching?", principal=pocket_principal(family="other"))
     assert empty.intent == "history" and "haven't asked" in empty.text
+
+
+@pytest.mark.parametrize("reply", ["What about Sunday?", "and sunday"])
+def test_phone_voice_calendar_followup_reuses_only_its_conversation(db, reply):
+    phone = pocket_principal()
+    first = handle(db, "Is the Harbor ferry running tomorrow in Tokyo?", principal=phone)
+    ctx = {k: v for k, v in next(a for a in first.actions if a["kind"] == "context").items() if k != "kind"}
+    next_day = handle(db, reply, principal=phone, ctx=ctx)
+    assert next_day.intent == "research"
+    task = orchestrator.get(db, next_day.task_id, family=phone.family)
+    assert task["objective"].lower() == "is the harbor ferry running on sunday in tokyo?"
+
+
+def test_pocket_transcript_to_cited_holiday_reply_and_followup(db, instance):
+    from datetime import datetime
+
+    from neuroscifi.webcortex import services
+    from neuroscifi.webcortex.fixtureweb import FixtureWeb
+    from neuroscifi.webcortex.providers.corpus import CorpusProvider
+
+    # Thursday locally, Wednesday on the UTC worker. The Friday exception overrides normal hours.
+    now = datetime.fromisoformat("2026-12-23T18:30:00+00:00").timestamp()
+    bridge, phone = vbridge.Bridge(lambda: now), pocket_principal()
+    url = "http://port.example/timetable"
+    provider = CorpusProvider([dict(url=url, title="Harbor ferry timetable Sydney", snippet="")])
+    with FixtureWeb() as web, closing(services.build(db, instance, fixture=web, providers=[provider],
+                                                    clock=lambda: now)) as svc:
+        web.add("port.example", "/timetable", """<html><head><meta property="article:published_time"
+            content="2026-12-23T18:15:00Z"></head><body><article>
+            <p>The Harbor ferry in Sydney normally operates daily with frequent service.</p>
+            <p>Sydney Harbor ferry service is suspended on December 25, 2026 for the holiday.</p>
+            <p>Sydney Harbor ferry service runs hourly on December 27, 2026.</p></article></body></html>""")
+        ctx, tasks = {}, set()
+        for transcript, expected, wrong in [
+            ("Is the Harbor ferry running tomorrow in Sydney?", "suspended", "hourly"),
+            ("What about Sunday?", "hourly", "suspended"),
+        ]:
+            reply = bridge.handle(db, phone, ctx, transcript, None)
+            assert reply.intent == "research"
+            ctx = {k: v for k, v in next(a for a in reply.actions if a["kind"] == "context").items() if k != "kind"}
+            assert reply.task_id not in tasks
+            tasks.add(reply.task_id)
+            orchestrator.run(db, reply.task_id, svc)
+            done = orchestrator.get(db, reply.task_id, family=phone.family)
+            report = done["result"]
+            assert report["freshness"]["satisfied"]
+            assert any(s["cited"] and s["url"] == url for s in report["sources"])
+            spoken = str(vbridge.compose_answer(done).speech)
+            assert expected in spoken and wrong not in spoken, spoken

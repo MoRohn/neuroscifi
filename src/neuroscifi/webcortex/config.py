@@ -2,9 +2,8 @@
 
 Defaults are the reversible, conservative direction: network access OFF, autonomous research OFF, Pocket
 research OFF, general JavaScript rendering OFF, browser User-Agents for the search daemon OFF (honest User-Agent only).
-The owner turns each on explicitly (`nsf web config ...`). One bounded exception (ADR-041): `news_rendering` is ON, so
-a news / time-sensitive question a person asked may render a scripted news page whose static HTML gave no text or no
-date, at most `max_browser_sessions` renders per task (1 by default), each within `max_render_requests` sub-requests
+The owner turns each on explicitly (`nsf web config ...`). Automatic foreground rendering is on for new installs.
+A person’s question may render a scripted page when static retrieval is insufficient, at most `max_browser_sessions` renders per task (1 by default), each within `max_render_requests` sub-requests
 (100) and `daily_renders` per UTC day (40); it does nothing while web access is off, and
 `nsf web config --no-news-render` turns it off.
 Respecting robots.txt, the private-address block and the read-only default are constants, not settings.
@@ -61,7 +60,7 @@ FAILS_CLOSED = {"supersession_min_sources": ("supersession", "ask"),
 # did not ask for read as 0 (none), rendering as off, read-ahead as one page at a time, the bars for admitting a fact
 # without the owner as their highest (nothing becomes provisional by itself), strategy selection as off, the
 # reflection interval as its longest.
-CAUTIOUS = {"news_rendering": False, "daily_renders": 0, "daily_provider_queries": {k: 0 for k in
+CAUTIOUS = {"question_rendering": False, "news_rendering": False, "daily_renders": 0, "daily_provider_queries": {k: 0 for k in
                                                                                     DEFAULT_PROVIDER_DAILY_QUERIES},
             "daily_autonomous": {"tasks": 0, "requests": 0, "bytes": 0},
             "daily_mcp": {"tasks": 0, "requests": 0, "bytes": 0}, "mcp_research_per_hour": 0, "read_ahead": 1,
@@ -99,6 +98,8 @@ class WebConfig:
     # ADR-041: news / time-sensitive questions asked by a person may render a scripted news page when its static
     # HTML gave no text or no date (owner switch; on by default), at most daily_renders renders per UTC day in all.
     news_rendering: bool = True
+    # Additional foreground eligibility only. The older news switch is the master for automatic rendering.
+    question_rendering: bool = True
     # Before memory answers a question without the web, the answer model confirms that the chosen statements state
     # the answer to exactly what is asked (memory_gate.py). It can only send a question to the web. On by default;
     # without a configured model it does nothing.
@@ -124,7 +125,7 @@ class WebConfig:
     daily_provider_queries: dict = field(default_factory=lambda: dict(DEFAULT_PROVIDER_DAILY_QUERIES))
     engines: list = field(default_factory=lambda: list(DEFAULT_ENGINES))
     providers: list = field(default_factory=lambda: [
-        "openwebsearch", "wikipedia", "arxiv", "openalex", "crossref", "pubmed", "pypi", "npm", "osv",
+        "openwebsearch", "wikipedia", "arxiv", "openalex", "europepmc", "crossref", "pubmed", "pypi", "npm", "osv",
         "github"])
     budget_ceiling: dict = field(default_factory=lambda: asdict(Budget(
         max_queries=16, max_requests=200, max_pages=30, max_bytes=60_000_000, max_seconds=600, max_depth=2,
@@ -348,6 +349,9 @@ class WebConfig:
             raw = {name: _UNREADABLE for name in CHECKED_ON_LOAD}
         known = {f.name for f in fields(cls)}
         values = {k: v for k, v in raw.items() if k in known}
+        # A legacy saved false cannot be distinguished from an explicit --no-browser. Keep it.
+        if "question_rendering" not in values and "browser_rendering" in values:
+            values["question_rendering"] = False
         # Wave 3 fix lane (security review L8), every setting since Wave 4 lane D: a damaged stored value is never used
         # as it stands (a non-string recheck_order made every timer pass raise; a non-int supersession_min_sources made
         # consolidation raise with the rule on): its cautious value applies (CAUTIOUS, else the default; FAILS_CLOSED),

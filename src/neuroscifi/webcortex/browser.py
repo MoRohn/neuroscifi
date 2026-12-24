@@ -6,7 +6,7 @@ Contract
   `url`, so the page is neither fetched nor charged twice), then loads it in a fresh headless Chromium context and
   returns the rendered DOM as a FetchResult with retrieval_mode='rendered'. When the browser ends on a non-http(s)
   page (a blocked navigation shows `chrome-error://chromewebdata/`), that page is not content: `main` is returned. Off unless the task budget has browser sessions
-  (`config.browser_rendering`); `available()` reports (False, reason) when Playwright or Chromium is missing.
+  and the owner's foreground or general rendering settings permit it; `available()` reports (False, reason) when Playwright or Chromium is missing.
 - Isolation: Chromium's own sandbox on, no profile (fresh context per render, closed afterwards), no extensions,
   background networking/sync/component updates off, downloads refused, no permissions, service workers blocked,
   WebSockets never connected (`route_web_socket` keeps them server-less) and, like WebRTC and EventSource,
@@ -51,6 +51,8 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import subprocess
+import sys
 import threading
 import time
 from urllib.parse import urlsplit
@@ -160,7 +162,8 @@ class BrowserRenderer:
             return True, f"playwright chromium at {bundled}"
         return False, "no chromium found (install chromium or set NSF_CHROMIUM)"
 
-    def render(self, url, *, budget, usage, main: FetchResult | None = None, timeout=None, gate=None) -> FetchResult:
+    def render(self, url, *, budget, usage, main: FetchResult | None = None, timeout=None, gate=None,
+               selection=None, selection_hint=None) -> FetchResult:
         """`main`: the FetchResult of `url` the caller already fetched (purpose='page'); it is not fetched or
         charged again. Without it the page is fetched here. `timeout` may shorten (never lengthen) self.timeout,
         e.g. to what is left of the task's time budget.
@@ -188,7 +191,7 @@ class BrowserRenderer:
         allowance = Budget(max_requests=max(0, int(budget.max_render_requests)), max_pages=0, max_queries=0,
                            max_bytes=max(0, budget.max_bytes - usage.bytes), max_browser_sessions=0)
         spent = Usage()
-        box: dict = {}
+        box: dict = {"selection": selection, "selection_hint": selection_hint}
         worker = threading.Thread(target=self._render_thread, args=(main, allowance, spent, box, limit, gate),
                                   daemon=True, name="webcortex-render")
         worker.start()
@@ -290,9 +293,12 @@ class BrowserRenderer:
         with manager as playwright:
             if box is not None:
                 box["driver_pid"] = _driver_pid(manager)
-            browser = playwright.chromium.launch(executable_path=exe, headless=True, chromium_sandbox=True,
-                                                 args=CHROMIUM_ARGS, proxy=DEAD_PROXY,
-                                                 timeout=max(1000, (deadline - time.monotonic()) * 1000))
+            try:
+                browser = playwright.chromium.launch(executable_path=exe, headless=True, chromium_sandbox=True,
+                                                     args=CHROMIUM_ARGS, proxy=DEAD_PROXY,
+                                                     timeout=max(1000, (deadline - time.monotonic()) * 1000))
+            except PlaywrightError:
+                raise FetchError("disabled", _redact(main.final_url), "Sandboxed Chromium could not launch") from None
             try:
                 context = browser.new_context(java_script_enabled=True, accept_downloads=False,
                                               service_workers="block", permissions=[], bypass_csp=False,
@@ -317,11 +323,29 @@ class BrowserRenderer:
                             page.wait_for_load_state("networkidle", timeout=min(remaining_ms(), 5000))
                         except PlaywrightTimeout:
                             pass                     # long-polling pages: take the DOM as it is now
+                        # A client-rendered app can create the control after the initial HTTP response.
+                        if box and box.get("selection_hint") and not box.get("selection"):
+                            from .interactive import matching_control
+                            if matching_control(page, box["selection_hint"]):
+                                box["selection"] = box["selection_hint"]
                         try:
-                            html = page.evaluate(FLATTEN_SCRIPT, MAX_SHADOW_ROOTS)
+                            if box and box.get("selection"):
+                                from .interactive import filtered, paginate
+                                target = box["selection"]
+                                if target.startswith("page:"):
+                                    html = paginate(page, int(target[5:]), remaining_ms)
+                                else:
+                                    html = filtered(page, target, remaining_ms)
+                            else:
+                                # Native disclosures only. No arbitrary buttons, forms or links.
+                                page.locator("details:not([open])").evaluate_all(
+                                    "els => els.slice(0, 3).forEach(e => e.open = true)")
+                                html = page.evaluate(FLATTEN_SCRIPT, MAX_SHADOW_ROOTS)
                         except PlaywrightTimeout:
                             raise
                         except PlaywrightError:
+                            if box and box.get("selection"):
+                                raise
                             html = None              # the page broke the serialiser: its light DOM is used
                         if not isinstance(html, str) or not html:
                             html = page.content()
@@ -372,12 +396,21 @@ def _driver_pid(manager) -> int | None:
 
 
 def _descendants(pid: int) -> list[int]:
-    """Every process below pid (Linux /proc), parents before children; [] where /proc is unavailable."""
+    """Snapshot descendants before terminating the driver, including on macOS without procfs."""
     children: dict[int, list[int]] = {}
     try:
         entries = os.listdir("/proc")
     except OSError:
-        return []
+        if sys.platform != "darwin":
+            return []
+        try:
+            table = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid="], timeout=2, text=True)
+            for row in table.splitlines():
+                child, parent = map(int, row.split())
+                children.setdefault(parent, []).append(child)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return []
+        entries = []
     for entry in entries:
         if not entry.isdigit():
             continue
@@ -400,7 +433,7 @@ def _kill_tree(pid: int | None) -> None:
     away (and become unfindable) once their parent dies."""
     if not pid:
         return
-    for target in [pid] + _descendants(pid):
+    for target in reversed([pid] + _descendants(pid)):
         try:
             os.kill(target, signal.SIGKILL)
         except OSError:
@@ -415,3 +448,27 @@ def _bundled_chromium() -> str | None:
     except Exception:              # no driver / no browsers downloaded: simply unavailable
         return None
     return path if path and Path(path).is_file() else None
+
+
+def health_check():
+    """Exercise the sandbox and the installed binary with an in-memory document, no public URL."""
+    from playwright.sync_api import sync_playwright
+    renderer = BrowserRenderer(None)
+    available, reason = renderer.available()
+    if not available:
+        raise RuntimeError(reason)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=renderer._executable(), chromium_sandbox=True, headless=True,
+                                     args=CHROMIUM_ARGS, proxy=DEAD_PROXY, timeout=10000)
+        try:
+            page = browser.new_page(service_workers="block", accept_downloads=False)
+            page.set_content("<script>document.title='ready'</script>")
+            if page.title() != "ready":
+                raise RuntimeError("Chromium did not execute the readiness check")
+            return browser.version
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    print("Sandboxed Chromium", health_check())

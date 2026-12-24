@@ -94,10 +94,10 @@ def test_report_keys_and_invariants():
     check_invariants(r, docs)
     assert r["question"] == Q and r["mode"] == "deep_research" and r["as_of"] == NOW and r["budget"] is None
     assert r["usage"] == usage.to_json() and r["live"] is True
-    assert r["answer"][1]["status"] == "corroborated" and r["answer"][1]["citations"] == [1, 2]
-    # c.example says it in other words ("After a two-year cruise, ESA's Hera probe reached asteroid Didymos ..."):
+    assert r["answer"][1]["status"] == "corroborated" and r["answer"][1]["citations"] == [1]
+    # Both other reports phrase it differently. Only the first contains the whole quotation.
     # evidence, listed as corroborating, but not cited for a sentence it does not contain
-    assert r["answer"][1]["corroborating"] == [3] and r["answer"][1]["independent_sources"] == 3
+    assert r["answer"][1]["corroborating"] == [2, 3] and r["answer"][1]["independent_sources"] == 3
     assert "3 sources read" in r["answer"][0]["text"]
     assert r["verdict"] is None and r["comparison"] is None and r["methodology"] is None
     assert r["freshness"]["satisfied"] is True and r["contradictions"] == []
@@ -1226,3 +1226,29 @@ def test_a_contested_cluster_is_placed_by_its_side_that_answers_the_question():
     r = run("When was Python first released?", docs)
     top = r["findings"][0]
     assert "Van Rossum first" in top["statement"] and top["status"] == "contested", r["findings"][:3]
+
+
+def test_recent_research_prefers_dated_passages_to_undated_background():
+    q = "Recent evidence on coastal erosion"
+    now = doc("http://study.example/", "Field stations measured coastal erosion along 45 kilometres of shoreline.",
+              title="Sediment levels and coastal erosion", published=NOW - D)
+    intro = doc("http://intro.example/", "Coastal erosion has long been studied in the northern coastal region.",
+                title="Coastal erosion", published=None)
+    r = run(q, [intro, now], {"mode": "scientific", "recency_window": 7 * D, "freshness_class": "scientific"})
+    assert r["freshness"]["satisfied"]
+    assert r["answer"][1]["text"] == now.text and r["sources"][0]["url"] == now.url
+    assert intro.text not in str(r["answer"])
+    assert intro.text in str(r["findings"])
+
+
+def test_recent_unrelated_number_cannot_refresh_an_old_measurement():
+    claim = "The coastal shelf contains 30 million oysters"
+    old = doc("http://survey.example/", "The coastal shelf contains 28 million oysters in the surveyed waters.",
+              title="Oyster survey", published=NOW - 70 * D)
+    new = doc("http://archive.example/", "The coastal shelf has 30 protected islands along the eastern edge.",
+              title="Coastal shelf", published=NOW - D)
+    report = run("Is it true that " + claim + "?", [old, new],
+                 {"claim": claim, "mode": "fact_verification", "freshness_class": "scientific",
+                  "recency_window": 30 * D})
+    assert not report["freshness"]["satisfied"]
+    assert any("28 million oysters" in i["text"] for i in report["answer"])

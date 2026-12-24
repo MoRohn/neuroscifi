@@ -1,0 +1,698 @@
+{
+  "at": "2026-12-24T17:22:30.159613+00:00",
+  "rows": [
+    {
+      "question": "What is the latest version of attrs on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132924.1259499,
+      "status": "completed",
+      "requests": 13,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 8.7637,
+      "timeout": false,
+      "truth": {
+        "version": "26.1.0",
+        "url": "https://pypi.org/pypi/attrs/json",
+        "checked_at": 1798132933.1288671,
+        "server_date": "Thu, 24 Dec 2026 17:22:13 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports attrs latest version 26.1.0 released 2026-03-19."
+    },
+    {
+      "question": "What is the current version of axios on npm?",
+      "registry": "npm",
+      "start": 1798132933.1292522,
+      "status": "completed",
+      "requests": 3,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 1.5533,
+      "timeout": false,
+      "truth": {
+        "version": "1.23.0",
+        "url": "https://registry.npmjs.org/axios/latest",
+        "checked_at": 1798132934.8073568,
+        "server_date": "Thu, 24 Dec 2026 17:22:14 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports axios latest version 1.23.0 released 2026-12-22."
+    },
+    {
+      "question": "What is the latest version of blinker on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132934.807817,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.1814,
+      "timeout": false,
+      "truth": {
+        "version": "1.9.0",
+        "url": "https://pypi.org/pypi/blinker/json",
+        "checked_at": 1798132935.203891,
+        "server_date": "Thu, 24 Dec 2026 17:22:15 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports blinker latest version 1.9.0 released 2024-11-08."
+    },
+    {
+      "question": "What is the current version of dayjs on npm?",
+      "registry": "npm",
+      "start": 1798132935.204169,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.2886,
+      "timeout": false,
+      "truth": {
+        "version": "1.11.23",
+        "url": "https://registry.npmjs.org/dayjs/latest",
+        "checked_at": 1798132935.811795,
+        "server_date": "Thu, 24 Dec 2026 17:22:15 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports dayjs latest version 1.11.23 released 2026-08-17."
+    },
+    {
+      "question": "What is the latest version of certifi on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132935.812072,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.2043,
+      "timeout": false,
+      "truth": {
+        "version": "2026.11.20",
+        "url": "https://pypi.org/pypi/certifi/json",
+        "checked_at": 1798132936.292746,
+        "server_date": "Thu, 24 Dec 2026 17:22:16 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports certifi latest version 2026.11.20 released 2026-11-20."
+    },
+    {
+      "question": "What is the current version of debug on npm?",
+      "registry": "npm",
+      "start": 1798132936.2932549,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.6167,
+      "timeout": false,
+      "truth": {
+        "version": "4.4.3",
+        "url": "https://registry.npmjs.org/debug/latest",
+        "checked_at": 1798132937.18113,
+        "server_date": "Thu, 24 Dec 2026 17:22:17 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports debug latest version 4.4.3 released 2025-09-13."
+    },
+    {
+      "question": "What is the latest version of click on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132937.181389,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.2004,
+      "timeout": false,
+      "truth": {
+        "version": "8.5.1",
+        "url": "https://pypi.org/pypi/click/json",
+        "checked_at": 1798132937.705781,
+        "server_date": "Thu, 24 Dec 2026 17:22:17 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports click latest version 8.5.1 released 2026-11-06."
+    },
+    {
+      "question": "What is the current version of dotenv on npm?",
+      "registry": "npm",
+      "start": 1798132937.706197,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.2653,
+      "timeout": false,
+      "truth": {
+        "version": "18.0.10",
+        "url": "https://registry.npmjs.org/dotenv/latest",
+        "checked_at": 1798132938.118177,
+        "server_date": "Thu, 24 Dec 2026 17:22:18 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports dotenv latest version 18.0.10 released 2026-11-09."
+    },
+    {
+      "question": "What is the latest version of filelock on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132938.118311,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3266,
+      "timeout": false,
+      "truth": {
+        "version": "4.7.0",
+        "url": "https://pypi.org/pypi/filelock/json",
+        "checked_at": 1798132938.629945,
+        "server_date": "Thu, 24 Dec 2026 17:22:18 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports filelock latest version 4.7.0 released 2026-12-18."
+    },
+    {
+      "question": "What is the current version of express on npm?",
+      "registry": "npm",
+      "start": 1798132938.630414,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.3988,
+      "timeout": false,
+      "truth": {
+        "version": "5.3.0",
+        "url": "https://registry.npmjs.org/express/latest",
+        "checked_at": 1798132939.1505542,
+        "server_date": "Thu, 24 Dec 2026 17:22:19 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports express latest version 5.3.0 released 2026-10-09."
+    },
+    {
+      "question": "What is the latest version of flask on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132939.151055,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3204,
+      "timeout": false,
+      "truth": {
+        "version": "3.1.3",
+        "url": "https://pypi.org/pypi/flask/json",
+        "checked_at": 1798132939.646127,
+        "server_date": "Thu, 24 Dec 2026 17:22:19 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports Flask latest version 3.1.3 released 2026-02-19."
+    },
+    {
+      "question": "What is the current version of glob on npm?",
+      "registry": "npm",
+      "start": 1798132939.646504,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.3981,
+      "timeout": false,
+      "truth": {
+        "version": "15.0.10",
+        "url": "https://registry.npmjs.org/glob/latest",
+        "checked_at": 1798132940.325753,
+        "server_date": "Thu, 24 Dec 2026 17:22:20 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports glob latest version 15.0.10 released 2026-12-22."
+    },
+    {
+      "question": "What is the latest version of httpx on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132940.3260002,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.2142,
+      "timeout": false,
+      "truth": {
+        "version": "0.29.0",
+        "url": "https://pypi.org/pypi/httpx/json",
+        "checked_at": 1798132940.713137,
+        "server_date": "Thu, 24 Dec 2026 17:22:20 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports httpx latest version 0.29.0 released 2026-11-26."
+    },
+    {
+      "question": "What is the current version of lodash on npm?",
+      "registry": "npm",
+      "start": 1798132940.713453,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.3175,
+      "timeout": false,
+      "truth": {
+        "version": "4.18.1",
+        "url": "https://registry.npmjs.org/lodash/latest",
+        "checked_at": 1798132941.157741,
+        "server_date": "Thu, 24 Dec 2026 17:22:21 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports lodash latest version 4.18.1 released 2026-04-01."
+    },
+    {
+      "question": "What is the latest version of idna on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132941.158012,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3863,
+      "timeout": false,
+      "truth": {
+        "version": "3.22",
+        "url": "https://pypi.org/pypi/idna/json",
+        "checked_at": 1798132941.722461,
+        "server_date": "Thu, 24 Dec 2026 17:22:21 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports idna latest version 3.22 released 2026-12-10."
+    },
+    {
+      "question": "What is the current version of mime on npm?",
+      "registry": "npm",
+      "start": 1798132941.722774,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.24,
+      "timeout": false,
+      "truth": {
+        "version": "4.1.2",
+        "url": "https://registry.npmjs.org/mime/latest",
+        "checked_at": 1798132942.072187,
+        "server_date": "Thu, 24 Dec 2026 17:22:22 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports mime latest version 4.1.2 released 2026-10-27."
+    },
+    {
+      "question": "What is the latest version of itsdangerous on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132942.072447,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.5222,
+      "timeout": false,
+      "truth": {
+        "version": "2.2.0",
+        "url": "https://pypi.org/pypi/itsdangerous/json",
+        "checked_at": 1798132942.7355158,
+        "server_date": "Thu, 24 Dec 2026 17:22:22 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports itsdangerous latest version 2.2.0 released 2024-04-16."
+    },
+    {
+      "question": "What is the current version of minimist on npm?",
+      "registry": "npm",
+      "start": 1798132942.736005,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.2778,
+      "timeout": false,
+      "truth": {
+        "version": "1.2.8",
+        "url": "https://registry.npmjs.org/minimist/latest",
+        "checked_at": 1798132943.2858691,
+        "server_date": "Thu, 24 Dec 2026 17:22:23 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports minimist latest version 1.2.8 released 2023-02-09."
+    },
+    {
+      "question": "What is the latest version of jinja2 on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132943.2861462,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3478,
+      "timeout": false,
+      "truth": {
+        "version": "3.1.6",
+        "url": "https://pypi.org/pypi/jinja2/json",
+        "checked_at": 1798132943.810828,
+        "server_date": "Thu, 24 Dec 2026 17:22:23 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports Jinja2 latest version 3.1.6 released 2025-03-05."
+    },
+    {
+      "question": "What is the current version of ms on npm?",
+      "registry": "npm",
+      "start": 1798132943.811455,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.2398,
+      "timeout": false,
+      "truth": {
+        "version": "2.1.3",
+        "url": "https://registry.npmjs.org/ms/latest",
+        "checked_at": 1798132944.287054,
+        "server_date": "Thu, 24 Dec 2026 17:22:24 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports ms latest version 2.1.3 released 2020-12-08."
+    },
+    {
+      "question": "What is the latest version of markdown on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132944.287356,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3469,
+      "timeout": false,
+      "truth": {
+        "version": "3.11.4",
+        "url": "https://pypi.org/pypi/markdown/json",
+        "checked_at": 1798132944.8312309,
+        "server_date": "Thu, 24 Dec 2026 17:22:24 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports Markdown latest version 3.11.4 released 2026-11-25."
+    },
+    {
+      "question": "What is the current version of nanoid on npm?",
+      "registry": "npm",
+      "start": 1798132944.831635,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.3201,
+      "timeout": false,
+      "truth": {
+        "version": "6.0.2",
+        "url": "https://registry.npmjs.org/nanoid/latest",
+        "checked_at": 1798132945.380278,
+        "server_date": "Thu, 24 Dec 2026 17:22:25 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports nanoid latest version 6.0.2 released 2026-10-05."
+    },
+    {
+      "question": "What is the latest version of packaging on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132945.380552,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3736,
+      "timeout": false,
+      "truth": {
+        "version": "26.4",
+        "url": "https://pypi.org/pypi/packaging/json",
+        "checked_at": 1798132945.9405031,
+        "server_date": "Thu, 24 Dec 2026 17:22:25 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports packaging latest version 26.4 released 2026-11-23."
+    },
+    {
+      "question": "What is the current version of qs on npm?",
+      "registry": "npm",
+      "start": 1798132945.941052,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.3307,
+      "timeout": false,
+      "truth": {
+        "version": "6.17.2",
+        "url": "https://registry.npmjs.org/qs/latest",
+        "checked_at": 1798132946.376236,
+        "server_date": "Thu, 24 Dec 2026 17:22:26 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports qs latest version 6.17.2 released 2026-12-10."
+    },
+    {
+      "question": "What is the latest version of platformdirs on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132946.376353,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.3072,
+      "timeout": false,
+      "truth": {
+        "version": "4.16.0",
+        "url": "https://pypi.org/pypi/platformdirs/json",
+        "checked_at": 1798132946.919753,
+        "server_date": "Thu, 24 Dec 2026 17:22:26 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports platformdirs latest version 4.16.0 released 2026-12-18."
+    },
+    {
+      "question": "What is the current version of react on npm?",
+      "registry": "npm",
+      "start": 1798132946.9201732,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 1.1969,
+      "timeout": false,
+      "truth": {
+        "version": "19.3.1",
+        "url": "https://registry.npmjs.org/react/latest",
+        "checked_at": 1798132948.323741,
+        "server_date": "Thu, 24 Dec 2026 17:22:28 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports react latest version 19.3.1 released 2026-10-14."
+    },
+    {
+      "question": "What is the latest version of pygments on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132948.323988,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.1979,
+      "timeout": false,
+      "truth": {
+        "version": "2.21.1",
+        "url": "https://pypi.org/pypi/pygments/json",
+        "checked_at": 1798132948.80922,
+        "server_date": "Thu, 24 Dec 2026 17:22:28 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports Pygments latest version 2.21.1 released 2026-12-22."
+    },
+    {
+      "question": "What is the current version of semver on npm?",
+      "registry": "npm",
+      "start": 1798132948.8097181,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.2417,
+      "timeout": false,
+      "truth": {
+        "version": "7.8.6",
+        "url": "https://registry.npmjs.org/semver/latest",
+        "checked_at": 1798132949.240245,
+        "server_date": "Thu, 24 Dec 2026 17:22:29 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports semver latest version 7.8.6 released 2026-11-02."
+    },
+    {
+      "question": "What is the latest version of six on PyPI?",
+      "registry": "PyPI",
+      "start": 1798132949.240557,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 6,
+      "seconds": 0.2997,
+      "timeout": false,
+      "truth": {
+        "version": "1.17.0",
+        "url": "https://pypi.org/pypi/six/json",
+        "checked_at": 1798132949.762506,
+        "server_date": "Thu, 24 Dec 2026 17:22:29 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "PyPI reports six latest version 1.17.0 released 2024-12-04."
+    },
+    {
+      "question": "What is the current version of uuid on npm?",
+      "registry": "npm",
+      "start": 1798132949.7630222,
+      "status": "completed",
+      "requests": 1,
+      "browser_sessions": 0,
+      "queries": 5,
+      "seconds": 0.2761,
+      "timeout": false,
+      "truth": {
+        "version": "14.0.3",
+        "url": "https://registry.npmjs.org/uuid/latest",
+        "checked_at": 1798132950.152145,
+        "server_date": "Thu, 24 Dec 2026 17:22:30 GMT"
+      },
+      "cited": true,
+      "correct": true,
+      "answered": true,
+      "claim": "npm reports uuid latest version 14.0.3 released 2026-10-10."
+    }
+  ],
+  "peak_rss_bytes": 158072832,
+  "groups": {
+    "PyPI": {
+      "n": 15,
+      "correct": 15,
+      "answered": 15,
+      "cited": 15,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 14,
+      "complete": {
+        "p50": 0.3204,
+        "p95": 8.7637
+      },
+      "verified": {
+        "p50": 0.3204,
+        "p95": 8.7637
+      },
+      "requests": 27,
+      "browser_sessions": 0,
+      "queries": 90
+    },
+    "npm": {
+      "n": 15,
+      "correct": 15,
+      "answered": 15,
+      "cited": 15,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 15,
+      "complete": {
+        "p50": 0.3175,
+        "p95": 1.5533
+      },
+      "verified": {
+        "p50": 0.3175,
+        "p95": 1.5533
+      },
+      "requests": 17,
+      "browser_sessions": 0,
+      "queries": 75
+    },
+    "": {
+      "n": 30,
+      "correct": 30,
+      "answered": 30,
+      "cited": 30,
+      "timeout": 0,
+      "truth_missing": 0,
+      "within_5s": 29,
+      "complete": {
+        "p50": 0.3175,
+        "p95": 1.5533
+      },
+      "verified": {
+        "p50": 0.3175,
+        "p95": 1.5533
+      },
+      "requests": 44,
+      "browser_sessions": 0,
+      "queries": 165
+    }
+  }
+}

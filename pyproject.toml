@@ -17,7 +17,7 @@ research = ["scipy==1.17.0"]
 gpu = ["cupy-cuda13x[ctk]==14.2.0"]
 dev = ["pytest==9.2.0", "ruff==0.17.6", "playwright==1.64.1"]
 # Web Cortex (docs/web-cortex/DEPENDENCY_REVIEW.md). Parser only: scrapling[fetchers] is deliberately not used.
-web = ["scrapling==0.5.1", "markdownify==1.2.4", "pypdf==7.1.1"]
+web = ["playwright==1.64.1", "scrapling==0.5.1", "markdownify==1.2.4", "pypdf==7.1.1"]
 web-extract = ["trafilatura==2.3.1"]
 web-render = ["playwright==1.64.1"]
 # Pocket Web Push (ADR-040: VAPID) and signed node identities, requests and Spark-signed results (ADR-042).

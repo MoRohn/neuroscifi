@@ -24,6 +24,7 @@ const NO_WORKER="Your machine has no research worker running";
 // R6 setup (f): the list itself is refreshed every LIST_MS while the page is visible, so a question asked on another
 // linked device appears without pressing anything; a hidden page checks nothing.
 const LIST_MS=10000;
+let foreground=null;
 let listTimer=0;
 let sharing=false, notify=false, away=null, reading=null, session=null, shown=null, shownSaid=false, shownLive=false;
 let resumeOffered=false;   // V1 P-b: the one continuation, offered once per pairing's first list and on return
@@ -476,7 +477,7 @@ function show(t,saved=false){
       const li=node("li");li.id="rsrc-"+s.n;li.tabIndex=-1;
       const href=safeUrl(s.url), title=s.title||s.domain||s.url;
       if(href){const a=node("a",title);a.href=href;a.rel="noopener noreferrer";a.target="_blank";li.append(a);}else li.append(node("span",title));
-      li.append(node("small",[s.domain,day(s.published_at)?"Published "+day(s.published_at):"Undated",
+      li.append(node("small",[s.domain,s.release_field,day(s.published_at)?"Published "+day(s.published_at):"Undated",
         day(s.retrieved_at)?"Retrieved "+day(s.retrieved_at):null].filter(Boolean).join(" · ")));
       if(s.retrieval_mode==="cache"||s.retrieval_mode==="live")li.append(node("span",s.retrieval_mode==="cache"?"From cache":"Live","badge"));
       // V1 P-d: each quoted passage citing this source, shown, and the source opened at it (a text fragment)
@@ -521,7 +522,12 @@ function close(){stopReading();current=null;shown=null;$("researchbody").replace
 // Read aloud: only the quoted answer sentences, each followed by "Source n" for its citations. A voice the browser
 // marks as remote (localService false) is never used, so the text stays on this device.
 function spoken(r){
-  return (r.answer||[]).filter(x=>x.type==="quote"&&x.text).map(x=>x.text.replace(/[\s.!?…]+$/,"")+"."+(x.citations?.length?" "+x.citations.map(n=>"Source "+n).join(", ")+".":""));
+  if(r.freshness?.satisfied===false&&["breaking","volatile","release"].includes(r.freshness.class))
+    return ["I couldn't verify a current answer. The sources I found may be out of date."];
+  const release=x=>x.status!=="summary"&&r.live&&r.freshness?.satisfied&&x.citations?.some(n=>
+    r.sources?.some(s=>s.n===n&&s.release_field&&s.retrieval_mode==="live"));
+  return (r.answer||[]).filter(x=>x.text&&(x.type==="quote"||(x.type==="template"&&x.citations?.length&&
+    (x.state==="supported"||release(x))))).map(x=>x.text.replace(/[\s.!?…]+$/,"")+"."+(x.citations?.length?" "+x.citations.map(n=>"Source "+n).join(", ")+".":""));
 }
 let voiceKnown;
 async function localVoice(){
@@ -547,7 +553,7 @@ async function readAloud(id,r){
     if(i===parts.length-1)u.onend=u.onerror=()=>{if(reading===mine)stopReading();};
     speechSynthesis.speak(u);
   });
-  const button=$("readaloud");if(button)button.textContent="Stop reading";say("Reading the quoted answer aloud with an on-device voice.");
+  const button=$("readaloud");if(button)button.textContent="Stop reading";say("Reading the cited answer aloud with an on-device voice.");
 }
 // Local notifications, opt-in for this visit. Permission is asked only from this switch. A notification is shown
 // only when a poll of this open, visible page sees a question finish while the page lacks focus (another window
@@ -962,15 +968,23 @@ function scheduleList(){
 // Poll only while a task is still running and the page is visible; a hidden page stops polling.
 function schedule(){
   clearTimeout(timer);timer=0;
-  if(research&&paired&&!document.hidden&&tasks.some(active))timer=setTimeout(poll,3000);
+  if(!research||!paired||document.hidden||navigator.onLine===false||!tasks.some(active))return;
+  const fast=foreground&&foreground.generation===generation&&foreground.id===pocketAsk.focused()
+    &&tasks.some(t=>t.id===foreground.id&&active(t))&&performance.now()-foreground.start<6000;
+  timer=setTimeout(()=>poll(fast),fast?350:3000);
 }
-async function poll(){
+async function poll(fast=false){
   const g=generation;
   // the page's focus task first (LIVING S1: its thread stays true), then the others that run, three at most
   const focus=pocketAsk.focused(), running=tasks.filter(active);
   const first=running.find(t=>t.id===focus);
-  if(first)loadSession(first.id);
-  for(const t of (first?[first,...running.filter(t=>t!==first)]:running).slice(0,3)){
+  // During the brief foreground burst, keep hand-off and other tasks on their normal cadence.
+  const focusOnly=fast&&first&&foreground?.id===first.id&&performance.now()-foreground.lastGroup<3000;
+  if(first&&!focusOnly){
+    if(foreground)foreground.lastGroup=performance.now();
+    loadSession(first.id);
+  }
+  for(const t of (first?[first,...running.filter(t=>t!==first)]:running).slice(0,focusOnly?1:3)){
     try{
       const d=await call("research_get",{id:t.id});if(g!==generation)return;
       // the open view as last drawn from research_get, not the list's row (whose fields differ: it was redrawn after
@@ -979,7 +993,13 @@ async function poll(){
       update(d);
       if(!active(d))finished(d);
       if(current?.id===d.id&&!current.saved&&(seen!==d.status+d.stage+d.cancel_requested||shownSaid!==pocketAsk.saying(d.id)||shownLive!==(!pocketAsk.saying(d.id)&&pocketAsk.focused()!==d.id)))keepFocus($("researchbody"),()=>show(d));
-    }catch(e){if(g!==generation)return;if(e.status===404){tasks=tasks.filter(x=>x.id!==t.id);drawList();}else{fail(e);return;}}
+    }catch(e){if(g!==generation)return;if(e.status===404){tasks=tasks.filter(x=>x.id!==t.id);drawList();}else{
+      fail(e);
+      if(e.status===0&&navigator.onLine!==false&&!document.hidden&&paired&&research){
+        clearTimeout(timer);timer=setTimeout(()=>schedule(),3000);
+      }
+      return;
+    }}
   }
   schedule();
 }
@@ -1097,6 +1117,8 @@ async function submitQuestion(data){
     }
     if(g!==generation)return {kind:"task",task:{id}};
     sharing=false;layout();
+    stopReading();
+    foreground={id,generation,start:performance.now(),lastGroup:performance.now()};
     // "Queued" is said at once, as before; the list is refreshed after it, and the line says so when that refresh
     // finds no research worker running (today's second sentence). The card no longer opens by itself (owner,
     // 2026-12-15): the line follows the task, the bubble gets its answer, and the bubble's "Full report" opens the card
@@ -1197,7 +1219,7 @@ speechGate().then(R=>pocketAsk.setDictate(!!R));
 // The microphone in the ask box: only while the paired Spark offers voice (pocket-voice.mjs writes pocketCaps.voice)
 document.addEventListener("pocketcaps",()=>pocketAsk.setVoice(window.pocketCaps?.voice===true));
 // Back online: the first send is the check that the Spark answers (one request; out of reach, it waits again).
-window.addEventListener("online",()=>{buttons();if(heldBy!=="spark")drain();});window.addEventListener("offline",buttons);
+window.addEventListener("online",()=>{buttons();schedule();if(heldBy!=="spark")drain();});window.addEventListener("offline",buttons);
 drawSaved();drawOutbox();
 // LIVING S2b-2 (ADR-116): the answer's frame (presence/answer-frame.mjs) above the report as drawn: the form the answer
 // model chose, with the model answer's list (#rmodelanswer, moved, with its heading left out) as its body, one trust

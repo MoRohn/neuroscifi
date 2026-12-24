@@ -541,7 +541,7 @@ class ProviderRegistry:
         return done
 
     def search(self, plan: QueryPlan, *, budget, usage, per_query: int = 8, sent=None, wanted=None,
-               scope=None) -> SearchOutcome:
+               scope=None, primary=None) -> SearchOutcome:
         """`sent`, when given, is called after each query is charged and before it is dispatched (the orchestrator
         persists the usage there, so a worker killed mid-search leaves every search it sent counted: T5-07).
 
@@ -586,6 +586,14 @@ class ProviderRegistry:
                 if sent is not None:
                     sent()
                 providers = self._candidates(query)
+                specialist = {"recent measurements": ("openalex", "europepmc"),
+                              "recent open source releases": ("github",)}.get(query.purpose)
+                if specialist:
+                    providers = [p for p in providers if p.name in specialist]
+                if primary:
+                    # A typed registry request has one authority. Don't start unrelated engines only to
+                    # wait for executor shutdown. The caller retains the general plan for a miss.
+                    providers = [p for p in providers if p.name == primary]
                 if not providers:
                     failures.append({"provider": None, "engine": None, "query": query.text, "ok": False, "n": 0,
                                      "error": f"no provider serves kind {query.kind!r}", "latency": 0.0})
@@ -606,7 +614,7 @@ class ProviderRegistry:
                     if tier:
                         done += self._round(pool, tier, query, per_query, budget, usage, attempts, failures, lists,
                                             qi, wanted, scope, listed)
-                if query.kind != "web" and not any(d["results"] for d in done) and not REGISTRY_QUERY.match(query.text):
+                if not primary and not specialist and query.kind != "web" and not any(d["results"] for d in done) and not REGISTRY_QUERY.match(query.text):
                     # fallback: specialist providers produced nothing usable -> general web providers
                     fallback = [p for p in self._candidates(Query(query.text, "web", query.since, query.site,
                                                                   query.language, query.purpose),

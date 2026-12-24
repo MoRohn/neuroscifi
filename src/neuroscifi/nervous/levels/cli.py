@@ -1088,6 +1088,10 @@ class CliProvider:
         text = _decode(data)
         self._last[env.id] = {**self._last.get(env.id, {}), "read": (rel, text)}
         facts = {"path": rel, "bytes": size, "sha256": hashlib.sha256(data).hexdigest() if size <= READ_MAX else None}
+        if op.args.get("release_number") is True and rel == "version" and size <= 40:
+            from ..releases import VERSION
+            if VERSION.fullmatch(text.strip()):
+                facts["release_number"] = text.strip()
         if any(c == "\ufffd" or (ord(c) < 32 and c not in "\t\n\r") for c in text[:65536]):
             facts["text"] = False                       # decision O-9: not text; its bytes are never quoted
         if op.args.get("count") and size <= READ_MAX:     # decision O-9: counted by code, the whole file read

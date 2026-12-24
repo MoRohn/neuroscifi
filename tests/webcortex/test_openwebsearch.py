@@ -385,7 +385,12 @@ ENGINE_FILES = {   # the forged strings of open-webSearch 2.2.0, as the patch sc
         f'(https://apifox.com)\'}};\n',
     "build/engines/startpage/startpage.js": f"const h = {{'User-Agent': '{CHROME.format(v=136)}'}};\n",
     "build/engines/brave/brave.js": f'const h = {{"User-Agent": "{CHROME.format(v=112)}"}};\n',
-    "build/engines/bing/bing.js": f"const B = '{MAC}';\nconst h = {{'User-Agent': '{CHROME.format(v=133)}'}};\n",
+    "build/engines/bing/bing.js": """const BING_BASE_URL = 'https://cn.bing.com/search';
+    url.searchParams.set('setlang', 'zh-CN');
+    url.searchParams.set('ensearch', '0');
+    url.searchParams.set('first', String(1 + pageNumber * 10));
+    'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+""" + f"const B = '{MAC}';\nconst h = {{'User-Agent': '{CHROME.format(v=133)}'}};\n",
     "build/engines/sogou/sogou.js": f"const h = {{'User-Agent': '{CHROME.format(v=136)}'}};\n",
 }
 
@@ -426,6 +431,8 @@ def test_patch_script_replaces_forged_user_agents_and_is_verified(fake_package):
     assert second.returncode == 0 and "already patched" in second.stdout
     assert (root / ".neuroscifi-honest-ua.json").read_bytes() == marker
     bing = root / "build/engines/bing/bing.js"
+    assert "https://www.bing.com/search" in bing.read_text()
+    assert "setlang" not in bing.read_text() and "ensearch" not in bing.read_text()
     bing.write_text(bing.read_text() + f"// {MAC}\n")                 # tampered after patching
     assert ows.honest_user_agent(fake_package) is False
 

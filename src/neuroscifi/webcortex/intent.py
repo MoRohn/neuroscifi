@@ -18,7 +18,7 @@ possessive reference owns) before any query is built, and the plan's notes say s
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 
 from . import sense, temporal
@@ -163,7 +163,7 @@ _RELEASE_CUE = re.compile(
 # only the package registries (and OSV for security) can decide them.
 _VERSIONED_RELEASE_CUE = re.compile(r"\b(?:released?|releases|versions?|published|stable|unstable|pre-?releases?|"
                                     r"yanked|compatible|incompatible|secure|insecure|vulnerable|recommended|"
-                                    r"latest)\b")
+                                    r"latest|current)\b")
 _NAME_WITH_VERSION = re.compile(r"(?<![\w.:/@`'’-])@?[a-z][\w.-]*(?:/[\w.-]+)?(?:\s+(?:version\s+)?v?|==)\d+(?:\.\d+)+")
 _REGISTRY_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_~!-]{0,63}")   # providers.structured.VERSION
 # weak cues admit only names that look like package names (code style, "X library", digits/hyphens/dots)
@@ -401,8 +401,83 @@ def _month_window(month: int, now: float) -> float:
     return min(366 * DAY, max(31 * DAY, now - start))
 
 
+_DAY_WORD = r"(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+_DAY = re.compile(rf"\b{_DAY_WORD}\b", re.I)
+_DAY_REPLY = re.compile(rf"(?:and |(?:what|how) about |instead )?(?:on )?({_DAY_WORD})[?.!]*", re.I)
+_SERVICE = re.compile(r"\b(?:open(?:ing)?(?![- ]source)|closed?|running|operating|service|hours|timetables?|schedules?|"
+                      r"departures?|arrivals?|delays?|cancellations?|fares?|weather|forecast)\b", re.I)
+_LOCAL_ONLY = re.compile(r"\b(?:offline only|stay offline|answer offline|from memory|without (?:using |checking )?"
+                         r"(?:the )?(?:web|internet|search|browsing|looking (?:it |this )?up)|"
+                         r"(?:do not|don['’]t|never) (?:browse|search|look (?:it |this )?up|use (?:the )?(?:web|internet)))\b", re.I)
+
+
+def service_date(question, now):
+    """Resolve a single service day against an explicit location or the host's calendar, even across DST."""
+    from ..dialogue.clock import _zones
+    from zoneinfo import ZoneInfo
+    days = _DAY.findall(question)
+    if len(days) != 1 or not _SERVICE.search(question) or re.search(r"\b(?:last|next|every)\b", question, re.I):
+        return None
+    places = re.findall(r"\b(?:in|at|for) ([a-z]+(?: [a-z]+){0,2})", question.lower())
+    zones = _zones()
+    found = set()
+    for place in places:
+        for n in (3, 2, 1):
+            key = " ".join(place.split()[:n])
+            if key in zones:
+                found.add(zones[key])
+                break
+    if len(found) > 1:
+        return None
+    zone = next(iter(found), None)
+    here = datetime.fromtimestamp(now, ZoneInfo(zone)) if zone else datetime.fromtimestamp(now).astimezone()
+    day = days[0].lower()
+    weekdays = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+    offset = (weekdays.index(day) - here.weekday()) % 7 if day in weekdays else int(day == "tomorrow")
+    return {"date": (here.date() + timedelta(days=offset)).isoformat(), "zone": zone or "host local time"}
+
+
+def service_subject(question):
+    """Keep route numbers and service names, including those from lower-case speech transcripts."""
+    text = _DAY.sub(" ", _SERVICE.sub(" ", _URL.sub(" ", question)))
+    text = re.sub(r"\b(?:run|runs|operate|operates|normal|regular|available|expected|exception[s]?|public|holiday)\b",
+                  " ", text, flags=re.I)
+    return keywords(text, limit=16)
+
+
+def local_only(text):
+    return bool(_LOCAL_ONLY.search(text or ""))
+
+
+def public_lookup(text):
+    """A narrowly bounded public lookup fragment or current question, including speech without punctuation.
+    The dialogue layer also checks personal, writing, safety, language and action cues."""
+    text = " ".join(text.split())
+    if local_only(text) or re.search(r"\b(?:I|my|our|me|we|your|mine|private|write|draft|imagine|remind|book|"
+                                     r"schedule a|cancel|install|delete|send|download|like that|tend to|roughly speaking)\b", text, re.I):
+        return False
+    if not 2 <= len(text.split()) <= 20:
+        return False
+    asking = re.match(r"^(?:is|are|will|when|which|what|where|how|does|do|can|has|have)\b", text, re.I)
+    if asking and re.search(r"\b(?:still|since then|tomorrow|tonight|latest|current|currently|right now)\b", text, re.I):
+        return True
+    if not _SERVICE.search(text):
+        return False
+    if asking:
+        transit = re.search(r"\b(?:ferr(?:y|ies)|trains?|buses|bus|shuttles?|trams?|subway|metro|rail)\b", text, re.I)
+        return bool(_DAY.search(text) or re.search(r"\b(?:now|open|closed|hours|schedule|forecast)\b", text, re.I)
+                    or (transit and re.search(r"\b(?:operating|running|delays?|cancellations?)\b", text, re.I)))
+    return bool(re.fullmatch(r"[\w .'-]{3,90}(?:hours|schedule|timetable|weather|forecast|departures|delays)"
+                             rf"(?: (?:for |on )?{_DAY_WORD})?[?.!]?", text, re.I)
+                and not re.search(r"\b(?:was|were|had|like|love|hate|said|think|remember|change|set)\b", text, re.I))
+
+
 def _recency(question: str, low: str, now: float) -> list[tuple[str, float | str | None]]:
     cues = []
+    if _SERVICE.search(low) and (_DAY.search(low) or public_lookup(question)):
+        cues.append(("service conditions", None))
+    if "since then" in low:
+        cues.append(("since then", None))
     for pattern, window in _RECENCY:
         for m in re.finditer(pattern, low):
             cues.append((m.group(0), window))
@@ -533,6 +608,11 @@ def assess(question: str, *, now: float, known=()) -> dict:
     sites = _sites(question, urls)
     entities = extract_entities(_URL.sub(" ", question))
     packages = _packages(question)
+    target = registry_lookup(question)
+    if target:
+        eco, package = target
+        packages = [{"ecosystem": "PyPI" if eco == "pypi" else eco, "name": package, "inferred": True,
+                     "version": None}]
 
     recency = _recency(question, low, now)
     sci_strong = [m.group(0) for m in _SCI_STRONG.finditer(low)]
@@ -541,6 +621,8 @@ def assess(question: str, *, now: float, known=()) -> dict:
         sci_strong.append("research")
     scientific = bool(sci_strong or sci_domain)
     tech = [m.group(0) for m in _TECH.finditer(low)] + (["package reference"] if packages else [])
+    if _SERVICE.search(low) and (_DAY.search(low) or public_lookup(question)):
+        tech = [t for t in tech if t not in ("library", "libraries")]
     technical = bool(tech)
     verify = [m.group(0) for m in _VERIFY.finditer(low)]
     monitor = [m.group(0) for m in _MONITOR.finditer(low)]
@@ -581,7 +663,7 @@ def assess(question: str, *, now: float, known=()) -> dict:
     # plain package names with a release cue -> registry lookups (W-11)
     strong_cue = bool(_RELEASE_CUE.search(low) or (_VERSIONED_RELEASE_CUE.search(low) and
                                                    _NAME_WITH_VERSION.search(low)))
-    if mode in ("technical", "comparative", "quick_lookup") and (strong_cue or _WEAK_RELEASE_CUE.search(low)):
+    if not target and mode in ("technical", "comparative", "quick_lookup") and (strong_cue or _WEAK_RELEASE_CUE.search(low)):
         inferred = _plain_packages(question, known=[p["name"] for p in packages], plain_words=strong_cue)
         if inferred:
             packages = packages + inferred
@@ -638,7 +720,7 @@ def assess(question: str, *, now: float, known=()) -> dict:
         kinds.append("technical")
     if definitional and not (scientific or technical) or simple_fact:
         kinds.append("encyclopedia")
-    if recency and not (scientific or technical):
+    if recency and not (scientific or technical or any(label == "service conditions" for label, _ in recency)):
         kinds.append("news")
     kinds.append("web")       # a dependency check plans no topic query of any kind (plan)
     why["kinds"] = ", ".join(kinds) + (" (scientific)" if scientific else "") + (" (technical)" if technical else "") \
@@ -648,7 +730,11 @@ def assess(question: str, *, now: float, known=()) -> dict:
     qwords = {w for w in _words(question) if w not in STOPWORDS}
     relevant = [k for k in known or () if isinstance(k, dict) and _relevant(k, qwords)]
     usable = [k for k in relevant if k.get("status", "accepted") in ("accepted", "provisional")]
-    fresh = [k for k in usable if not k.get("stale") and not k.get("contested") and covers(k, question)]
+    parts = decompose(question)
+    fresh = [k for k in usable if not k.get("stale") and not k.get("contested") and covers(k, question)
+             and (len(parts) <= 1 or all(covers(k, part) for part in parts))]
+    if local_only(question):
+        notes.append("local only: external research excluded")
     stale = [k for k in usable if k.get("stale")]
     contested = [k for k in usable if k.get("contested")]
     statements = " ".join(str(k.get("statement", "")).lower() for k in usable)
@@ -674,7 +760,9 @@ def assess(question: str, *, now: float, known=()) -> dict:
         soft.append(f"comparison of {comparison[0]} and {comparison[1]}")
     soft += [f"unfamiliar entity: {e}" for e in unfamiliar[:5]]
 
-    if arithmetic and not hard:
+    if local_only(question):
+        needs_web, reasons = False, ["local only: external research excluded"]
+    elif arithmetic and not hard:
         needs_web, reasons = False, ["pure arithmetic: computed locally, no web needed"]
     elif definitional and not hard and fresh:
         needs_web, reasons = False, [f"stable definitional question answered by {len(fresh)} fresh, uncontested "
@@ -825,9 +913,15 @@ def _subject_of(previous: str, *, versioned: bool = False) -> str | None:
     m = next((m for m in _VERSIONED_NAME.finditer(previous) if m.group(1).lower() not in
               _COMMON | STOPWORDS | META | {"release", "releases", "version", "versions"}), None)
     if m:
-        return f"{m.group(1)} {m.group(2).rstrip('.')}"
+        eco = ecosystem_hint(previous)
+        prefix = f"{eco}:" if eco and re.search(
+            r"\b(?:pypi|npm)\b", previous, re.I) else ""
+        return f"{prefix}{m.group(1)} {m.group(2).rstrip('.')}"
     if versioned:
         return None
+    package = registry_lookup(previous)
+    if package:
+        return ":".join(package)
     entities = [e for e in extract_entities(previous) if e.lower() not in _START_WORDS]
     if entities:
         return " ".join(entities[:2])
@@ -843,6 +937,21 @@ def followup(question: str, previous: str | None = None) -> dict | None:
     {"clarify": text, "anaphor"} when there is no earlier question to take the subject from. Never guesses: a
     subject comes only from `previous`."""
     question = " ".join(str(question or "").split())
+    day = _DAY_REPLY.fullmatch(question)
+    if day and previous and _SERVICE.search(previous) and not local_only(previous):
+        matches = list(_DAY.finditer(previous))
+        if len(matches) > 1:
+            return {"clarify": "Which service and day should I check?", "anaphor": day[1]}
+        if matches:
+            old = matches[0]
+            start = old.start()
+            if previous[:start].lower().endswith("on "):
+                start -= 3
+            when = ("on " if day[1].lower().endswith("day") and day[1].lower() != "today" else "") + day[1]
+            return {"question": previous[:start] + when + previous[old.end():], "subject": previous[:start].strip(),
+                    "anaphor": day[1], "previous": previous}
+    if day and question.lower().startswith(("and ", "what about ", "how about ", "instead ")):
+        return {"clarify": "Which service or place should I check?", "anaphor": day[1], "day_only": True}
     anaphor = referent_needed(question)
     if anaphor is None:
         return None
@@ -912,7 +1021,37 @@ def own_words(clause: str) -> str:
     return " ".join(text.split()[:QUESTION_WORDS])
 
 
-def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> QueryPlan:
+def registry_lookup(question):
+    """Only a single, explicitly named registry and its current release can settle this in one record."""
+    text = own_words(question)
+    if len(question.split()) > QUESTION_WORDS:
+        return None
+    m = re.fullmatch(r"(?:(?:what(?:'s| is)|which is) )?(?:the )?(?:latest|current|newest) "
+                     r"(?:version|release)(?: of| for)? (?:([\w.-]+) (?:on|from|in) (pypi|npm)|"
+                     r"(pypi|npm)[: ]([\w.-]+))", text, re.I)
+    if m:
+        return (m[2] or m[3]).lower(), m[1] or m[4]
+
+
+def measurement_terms(claim):
+    """Search for the subject and measured unit without anchoring the search to a disputed number."""
+    m = re.fullmatch(r"(.{2,100}?)\s+(?:contains?|has|have|weighs?|measures?|includes?)\s+"
+                     r"(?:(?:about|around|roughly|approximately) )?[0-9][0-9,.]* +"
+                     r"((?:(?:thousand|million|billion|trillion) )?[a-z][a-z-]{2,})[.?!]?", claim, re.I)
+    if m:
+        subject = keywords(m[1], limit=5)
+        if subject and re.fullmatch(r"[\w -]+", subject):
+            return f'"{subject}" "{m[2]}"'
+    return None
+
+
+def release_topic(text):
+    """A topic for time-bounded open source news. Avoid sending the full question as a repository filter."""
+    m = re.fullmatch(r"open[- ]source +(?:(?:AI|ML|LLM|software) +)?([a-z][a-z0-9-]{2,38})", text, re.I)
+    return m[1].lower() if m else None
+
+
+def plan(question: str, assessment: dict, *, now: float, local_terms=(), specialists=()) -> QueryPlan:
     question = " ".join(str(question or "").split())
     mode = assessment.get("mode", "quick_lookup")
     kinds = list(assessment.get("kinds") or ["web"])
@@ -977,6 +1116,11 @@ def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> Quer
     for site in assessment.get("sites") or []:   # a named domain becomes a site: restriction, not a keyword
         searchable = re.sub(rf"(?i)\b(?:site:)?(?:www\.)?{re.escape(site)}\b", " ", searchable)
     searchable = strip(" ".join(searchable.split()), counted=True)   # the claim and sides are parts of it
+    day = assessment.get("service_date") or service_date(searchable, now)
+    if day and keywords(searchable):
+        add(0, f"{keywords(searchable)} {day['date']} holiday schedule exceptions", "web",
+            "requested service day", when=None)
+        notes.append(f"Checking {day['date']} ({day['zone']}) including holiday exceptions")
     dependency_check = bool(assessment.get("dependency_check"))
     clauses = [] if comparison or dependency_check else decompose(searchable)
     topics: list[str] = []
@@ -991,6 +1135,10 @@ def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> Quer
     claim = strip(assessment.get("claim") or "")
     if claim:
         kw = keywords(claim) or claim
+        if ({"openalex", "europepmc"}.intersection(specialists) and "academic" in kinds
+                and (measured := measurement_terms(claim))):
+            add(0, measured, "academic", "recent measurements",
+                when=since or now - temporal.ttl(assessment.get("freshness_class") or "scientific"))
         add(1, kw, "web", "claim under verification")
         add(3, f"{kw} fact check", "web", "expansion: verification")
         topics.append(kw)
@@ -1016,6 +1164,8 @@ def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> Quer
             own = own_words(clause)
             if own.lower() != kw.lower() and len(own.split()) > len(kw.split()):
                 add(1, own, general, f"{label}: its own words")
+        if "github" in specialists and since and general == "news" and (topic := release_topic(kw)):
+            add(0, topic, "technical", "recent open source releases")
         add(1, kw, general, label)
         if "academic" in kinds:
             add(1, keywords(kw, limit=5), "academic", f"{label}: scholarly")
@@ -1054,7 +1204,8 @@ def plan(question: str, assessment: dict, *, now: float, local_terms=()) -> Quer
         notes.append(f"broad current-events question: news for {topic!r} in the last "
                      f"{round(window / DAY)} days; the year expansion is left out (the window already limits it)")
     for topic in topics[:2]:
-        if since is not None and str(year) not in topic and not broad_news:
+        if (since is not None and str(year) not in topic and not broad_news
+                and not ("github" in specialists and general == "news" and release_topic(topic))):
             add(3, f"{topic} {year}", general, "expansion: year for the recency window")
         if "academic" in kinds:
             add(3, f"{keywords(topic, limit=5)} review", "academic", "expansion: reviews")
@@ -1105,9 +1256,16 @@ def refine(plan: QueryPlan, outcome, assessment: dict, *, now: float, local_term
     attempts = [a for a in outcome.attempts if a.get("provider")]
     all_failed = bool(attempts) and not any(a.get("ok") and a.get("n") for a in attempts)
     n = len(outcome.results)
-    if n >= 3 and not all_failed:
+    # A large result set about the first clause alone is still thin. A title or snippet
+    # is useful for discovery here, never for deciding whether a claim has evidence.
+    gaps = [part for part in plan.subquestions[:6] if not any(
+        covers({"statement": f"{hit.title} {hit.snippet}"}, part) for hit in outcome.results)]
+    if n < 3 or all_failed:
+        gaps = []  # broad discovery first when the whole result set is thin
+    if n >= 3 and not all_failed and not gaps:
         return None
-    reason = "every provider failed" if all_failed else f"only {n} result(s)"
+    reason = ("every provider failed" if all_failed else
+              f"{len(gaps)} sub-question(s) without matches" if gaps else f"only {n} result(s)")
     entities = [e for e in _outside(assessment.get("entities") or [], local_terms) if len(e) > 1][:3]
     kinds = []
     for q in plan.queries:
@@ -1116,6 +1274,10 @@ def refine(plan: QueryPlan, outcome, assessment: dict, *, now: float, local_term
     if "web" not in kinds:
         kinds.append("web")        # broader: general web search in addition to the planned kinds
     texts = []
+    for part in gaps:
+        topic = keywords(strip_local(_URL.sub(" ", part), local_terms)[0], limit=6)
+        if topic and searchable_text(topic):
+            texts.append(topic + " primary source")
     if entities:
         texts.append(" ".join(entities))
     for q in plan.queries:
@@ -1138,7 +1300,7 @@ def refine(plan: QueryPlan, outcome, assessment: dict, *, now: float, local_term
         return None
     return QueryPlan(queries=tuple(queries[:remaining]), subquestions=plan.subquestions,
                      max_sources=plan.max_sources,
-                     notes=(f"refinement: {reason}; dropped date and site limits, shortened to key terms",))
+                     notes=(f"refinement: {reason}; dropped date and site limits, shortened to key terms", *plan.notes))
 
 
 # ---- SearXNG routing (ADR-034) -------------------------------------------------------------------------------------

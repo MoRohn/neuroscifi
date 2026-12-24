@@ -127,3 +127,51 @@ def test_a_device_without_a_home_does_nothing(tmp_path):
         assert calls == [] and device_store.home(device.db) is None
     finally:
         device.close()
+
+
+def test_release_observation_is_read_only_and_revocable(pair, monkeypatch):
+    """Real loopback enrolment, delegation, grant and device checks. Synthetic upstream, simulated sandbox availability."""
+    from neuroscifi.nervous import grants
+    from neuroscifi.nervous.levels import sandbox
+    from neuroscifi.webcortex import orchestrator, services, state
+    from neuroscifi.webcortex.types import SearchResult
+
+    class Upstream:
+        name = "github"
+        kinds = {"technical"}
+        calls = []
+
+        def search(self, query, limit, **kw):
+            self.calls.append(query.text)
+            return [SearchResult("https://github.com/acme/work/releases/tag/v2.3.5", "acme/work v2.3.5",
+                                 "Latest stable release", "github", kind="release", published_at=time.time()-86400,
+                                 metadata={"tag": "v2.3.5", "repo": "acme/work", "latest_stable": True})]
+
+    monkeypatch.setattr(sandbox, "available", lambda: None)
+    env = pair.ready(risk="observe")
+    pair.run_device(wait=0.25)
+    path = pair.workspace / "version"
+    path.write_text("2.3.4\n")
+    state.set_config(pair.db, {"enabled": True}, time.time())
+    svc = services.build(pair.db, pair.home_path, providers=[Upstream()])
+
+    def ask():
+        q = "What version of github:acme/work is installed on my laptop, and is it current?"
+        task = orchestrator.submit(pair.db, q, time.time(), origin="console")
+        assert task["mode"] == "technical"
+        done = orchestrator.run(pair.db, task["id"], svc)
+        assert done["status"] == "completed", done.get("error")
+        return done["result"]["answer"][0]
+
+    try:
+        answer = ask()
+        assert "2.3.4" in answer["text"] and "2.3.5" in answer["text"] and "differ" in answer["text"], answer
+        assert answer["citations"] == [1]
+        grants.revoke(pair.db, env.grant_id, time.time(), by="owner_cli")
+        refused = ask()
+        assert "2.3.4" not in refused["text"] and "2.3.5" in refused["text"] and refused["status"] == "incomplete"
+        assert Upstream.calls == ["github:acme/work"]*2
+        assert path.read_text() == "2.3.4\n"
+        assert pair.db.execute("SELECT risk FROM nervous_requests").fetchall() == [("observe",)]
+    finally:
+        svc.close()

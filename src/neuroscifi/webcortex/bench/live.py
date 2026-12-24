@@ -45,6 +45,18 @@ def iso(ts):
     return None if ts is None else datetime.fromtimestamp(float(ts), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def first_publication(report):
+    """Measure the first answer item separately. Never promote a retrieval time to a publication date."""
+    first = next((item for item in report.get("answer") or [] if item.get("status") != "summary"), {})
+    cites = first.get("citations") or []
+    at = report.get("as_of")
+    window = (report.get("freshness") or {}).get("required_seconds")
+    dates = [s["published_at"] for s in report.get("sources") or []
+             if s.get("n") in cites and s.get("published_at") and at and s["published_at"] <= at]
+    return {"cited": bool(cites), "newest": iso(max(dates)) if dates else None,
+            "in_window": (bool(dates) and at - max(dates) <= window) if window is not None else None}
+
+
 def trim(report: dict | None) -> dict | None:
     """The report with long fields cut and timestamps as ISO strings (answers, sources, limitations kept)."""
     if not report:
@@ -52,6 +64,7 @@ def trim(report: dict | None) -> dict | None:
     by_n = {s["n"]: s["url"] for s in report.get("sources") or []}
     return {
         "question": report.get("question"), "mode": report.get("mode"), "as_of": iso(report.get("as_of")),
+        "first_publication": first_publication(report),
         "live": report.get("live"),
         "answer": [{"text": a.get("text"), "type": a.get("type"), "citations": a.get("citations"),
                     "status": a.get("status"), "confidence": a.get("confidence")} for a in report.get("answer") or []],
@@ -108,7 +121,9 @@ def _task(db, services, objective, *, mode=None, budget=None, origin="bench-live
     task = orchestrator.submit(db, objective, time.time(), mode=mode, budget=budget, origin=origin)
     done = orchestrator.run(db, task["id"], services)
     wall = time.perf_counter() - started
-    return done, {"task_id": done["id"], "objective": objective, "mode": done["mode"], "status": done["status"],
+    stages = {e["detail"]["stage"]: e["detail"].get("elapsed_ms") for e in state.events(db, done["id"])
+              if e["kind"] == "stage"}
+    return done, {"stage_ms": stages, "task_id": done["id"], "objective": objective, "mode": done["mode"], "status": done["status"],
                   "error": done["error"], "wall_seconds": round(wall, 2), "usage": done["usage"],
                   "budget": done["budget"], "failures": _failures(db, done["id"]),
                   "discovery": _discovery(db, done["id"]), "report": trim(done["result"])}
@@ -124,7 +139,9 @@ def _guard(fn, *args, **kwargs):
 def _summary(rec):
     rep = rec.get("report") or {}
     fresh = (rep.get("freshness") or {}).get("satisfied")
+    first = (rep.get("first_publication") or {}).get("in_window")
     return (f"{rec.get('mode')}, {len(rep.get('sources') or [])} sources, live={rep.get('live')}, "
+            f"first publication in window={first}, "
             f"freshness satisfied={fresh}, {rec.get('usage', {}).get('requests')} requests, {rec.get('wall_seconds')} s")
 
 
