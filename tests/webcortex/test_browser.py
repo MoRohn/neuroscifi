@@ -409,3 +409,32 @@ def test_client_side_filter_created_after_page_load(web):
     result = renderer.render("http://dashboard.example/", budget=Budget(max_browser_sessions=1),
                              usage=Usage(), selection_hint="2023")
     assert b"2023 count 785" in result.body and b"2022 count 35" not in result.body
+
+
+def test_document_navigation_discloses_one_labelled_panel_skips_form(web):
+    web.add("catalog.example", "/", """<main>
+        <form action="/submit"><button aria-controls="ignore" aria-expanded="false">Reports</button></form>
+        <div hidden id="ignore">private</div>
+        <button aria-controls="panel" aria-expanded="false"
+        onclick="this.setAttribute('aria-expanded','true');panel.hidden=false;panel.textContent='Board packet'">
+        Documents</button><section id="panel" hidden></section></main>""")
+    renderer = renderer_or_skip(fetcher_for(web))
+    result = renderer.render("http://catalog.example/", budget=Budget(max_browser_sessions=1),
+                             usage=Usage(), documents=True)
+    assert b">Board packet</section>" in result.body and not web.requests_to("catalog.example", "/submit")
+
+
+def test_date_filter_verifies_observed_output_and_refuses_form(web):
+    body = """<label>Service date<input type="date" value="2026-01-01"
+    onchange="document.querySelector('output').innerText=this.value+' no evening service'"></label>
+    <output>2026-01-01 full service</output>"""
+    web.add("dates.example", "/", body)
+    web.add("dates.example", "/form", '<form action="/write">' + body + "</form>")
+    renderer = renderer_or_skip(fetcher_for(web))
+    result = renderer.render("http://dates.example/", budget=Budget(max_browser_sessions=1), usage=Usage(),
+                             selection="2026-12-25")
+    assert b"2026-12-25 no evening service" in result.body and b"full service" not in result.body
+    with pytest.raises(FetchError):
+        renderer.render("http://dates.example/form", budget=Budget(max_browser_sessions=1), usage=Usage(),
+                        selection="2026-12-25")
+    assert not web.requests_to("dates.example", "/write")

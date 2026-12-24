@@ -1,5 +1,7 @@
 # The nervous system: what is built, what it was tested against, what ran live
 
+See the [public document and device capability matrix](AUTONOMOUS_ASSISTANCE.md) for the 2026-12-24 development branch, access requirements and unverified hardware checks.
+
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae; brought up to date by lane N23 against 184632c5;
 the live records of lanes V1 and N24 added against 3a4375ba.
 One row per environment kind and level

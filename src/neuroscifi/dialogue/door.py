@@ -9,10 +9,11 @@ from . import cues, store, turn
 
 def kept(db, text, previous, now, *, person=store.OWNER) -> bool:
     """Whether `text` keeps the path it had before conversation. `previous`: the last research question of the surface."""
-    from ..webcortex import intent, projects
+    from ..webcortex import assistance, intent, projects
     if "risk" in cues.read(text).cues:
         return False                   # someone in danger is answered, whatever else the message looks like
-    if intent.device_release(text):
+    if intent.device_release(text) or assistance.goal(text) or (previous and assistance.follow(text) and
+                                                               assistance.goal(previous)):
         return True
     said = projects.parse(text)
     if said["named"] or intent.resume_intent(said["rest"]) is not None or intent.history_topic(text) is not None:

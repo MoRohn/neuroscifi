@@ -1,0 +1,2 @@
+# Preserve the verified wire bytes including CRLF.
+*.csv -text whitespace=cr-at-eol

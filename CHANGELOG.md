@@ -4,6 +4,13 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## 1.1.6 (unreleased)
+
+- Find wording in public PDFs, filter public CSV files and carry the verified source into a follow-up request.
+- An owner with an approved destination can request a verified save. The optional Okular adapter needs a
+  separate grant and an opted-in receiver. The [test record](docs/nervous/AUTONOMOUS_ASSISTANCE.md)
+  distinguishes live public reads, isolated transfers and unverified hardware.
+
 ## 1.1.5 (2026-12-24)
 
 - [Ask for current information](docs/web-cortex/VERIFIED_ANSWERS.md) in conversation or Pocket.

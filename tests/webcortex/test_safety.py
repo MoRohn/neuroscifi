@@ -322,3 +322,13 @@ def test_phone_needs_phone_formatting_or_context(query):
 ])
 def test_phone_positives_with_formatting_or_context(query):
     assert "phone" in {f["kind"] for f in safety.privacy_screen(query)}
+
+
+def test_short_domain_and_path_words_are_not_one_base64_token():
+    url = "https://host.example.org/collections/2025_data/master/data.csv"
+    assert not safety.privacy_screen(url)
+    assert safety.privacy_screen(url, private_terms=["collections"])
+    for value in (url + "?access=1", url.replace("2025_data", "cGxhbnRlZF92YWx1ZTIwMjYwMQ"),
+                  url.replace("collections", "az12345678901234567890123456"),
+                  "AAGCAtttac/abcd/xyz/abcdef123456"):
+        assert "secret" in {hit["kind"] for hit in safety.privacy_screen(value)}

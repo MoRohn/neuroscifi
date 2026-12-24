@@ -16,7 +16,7 @@ import pytest
 from neuroscifi.dialogue import turn
 from neuroscifi.instance import store
 from neuroscifi.pocket import server as bridge
-from neuroscifi.webcortex import orchestrator, scheduler, state
+from neuroscifi.webcortex import orchestrator, scheduler, services, state
 from neuroscifi.webcortex.fixtureweb import FixtureWeb
 from neuroscifi.webcortex.providers.corpus import CorpusProvider
 
@@ -803,3 +803,63 @@ def test_day_followup_is_scoped_to_the_pairing(spark, devices):
     assert task["objective"] == "Is Harbor bus running on Sunday?"
     assert "Harbor" not in str(submit(spark, other, "What about Sunday?"))
     assert "Harbor" not in str(spark.req("research_list", {}, other))
+
+
+@pytest.mark.parametrize("place,topic,case", [
+    ("Vail", "housing", "revised"), ("Ashton", "roads", "slow"), ("Hillview", "zoning", "renamed"),
+    ("Oakton", "schools", "duplicate"), ("Tilden", "lighting", "missing"), ("Cove", "water", "request"),
+])
+def test_packet_from_paired_phone(spark, devices, place, topic, case):
+    """Transport, independent bytes and source citations through the phone projection, no physical phone."""
+    from io import BytesIO
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+    from neuroscifi.webcortex.fixtureweb import FixtureWeb
+    a, b, c = devices
+    writer = PdfWriter()
+    font = writer._add_object(DictionaryObject({NameObject("/Type"): NameObject("/Font"),
+                                             NameObject("/Subtype"): NameObject("/Type1"),
+                                             NameObject("/BaseFont"): NameObject("/Helvetica")}))
+    for text in (f"{place} City Council Meeting Packet - Revised - August 14, 2026", "Item 8 - " + topic):
+        sheet = writer.add_blank_page(600, 200)
+        sheet[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject(
+            {NameObject("/F1"): font})})
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 10 Tf 10 50 Td ({text}) Tj ET".encode())
+        sheet[NameObject("/Contents")] = writer._add_object(stream)
+    data = BytesIO()
+    writer.write(data)
+    label = "Full package PDF" if case == "renamed" else "Meeting packet PDF"
+    revise = "" if case == "missing" else "Revised"
+    with FixtureWeb() as site, spark.owner() as db:
+        site.add("city.example", "/", '<main><iframe src="http://records.example/list"></iframe></main>')
+        site.add("records.example", "/list", f'''<main><a href="/expired.pdf">{label} Revised July 17, 2026</a>
+            <a href="/original.pdf">{label} August 14, 2026</a>
+            <a href="/file" aria-label="{label} {revise} August 14, 2026" target="_blank">View</a>''' +
+                 (f'<a href="/file">{label} {revise} August 14, 2026</a>' if case == "duplicate" else "") + "</main>")
+        site.add_redirect("records.example", "/file", "http://files.example/doc.pdf")
+        site.add("files.example", "/doc.pdf", data.getvalue(), content_type="application/pdf",
+                 delay=0.2 if case == "slow" else 0)
+        query = (f"Find the latest meeting packet for {place} City Council at http://city.example/."
+                 f" Check whether it was revised, find the {topic} items and their page numbers.")
+        if case == "request":
+            query += " Save it in my work folder on laptop."
+        code, task = submit(spark, a, query)
+        assert code == 201 and "id" in task, task
+        svc = services.build(db, spark.instance, fixture=site, providers=[])
+        try:
+            done = orchestrator.run(db, task["id"], svc)
+            assert done["status"] == ("partial" if case in ("missing", "request") else "completed"), (
+                done.get("error"), (done.get("result") or {}).get("answer"))
+            status, other = spark.req("research_get", {"id": task["id"]}, b)
+            assert status == 200
+            if case != "missing":
+                report = other["report"]
+                assert "p. 2" in report["answer"][0]["text"] and topic in report["answer"][0]["text"]
+                assert "2026-08-14" in report["answer"][0]["text"]
+                assert any(s["url"] == "http://files.example/doc.pdf" for s in report["sources"])
+                assert not site.requests_to("records.example", "/expired.pdf")
+            assert spark.req("research_get", {"id": task["id"]}, c)[0] == 404
+            assert not db.execute("SELECT 1 FROM nervous_requests").fetchone()
+        finally:
+            svc.close()

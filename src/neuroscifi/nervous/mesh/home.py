@@ -250,6 +250,18 @@ class Home:
         if config.load(db).config.halted or request_row is None or request_row["state"] == "revoked":
             return True
         task_id = request_row["task_id"]
+        body = request_row.get("body") or {}
+        args = (body.get("op") or {}).get("args") or {}
+        if "document" in args or "saved_document" in args:
+            from .. import authority
+            from ...webcortex import state
+            # Recheck on claim and on the recipient's heartbeat, including between transfer segments.
+            required = {body["env"]["grant_id"]}
+            if "saved_document" in args:
+                required.add(args.get("folder_grant"))
+            active = {g.id for g in authority.load(db, device=request_row["device"]) if g.live(self.clock())}
+            if not required <= active or not state.get_config(db).enabled or task_id is None:
+                return True
         if task_id is None:
             return False
         found = db.execute("SELECT cancel_requested FROM web_tasks WHERE id=?", (task_id,)).fetchone()

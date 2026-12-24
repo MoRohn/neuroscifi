@@ -564,3 +564,14 @@ def test_pocket_transcript_to_cited_holiday_reply_and_followup(db, instance):
             assert any(s["cited"] and s["url"] == url for s in report["sources"])
             spoken = str(vbridge.compose_answer(done).speech)
             assert expected in spoken and wrong not in spoken, spoken
+
+
+def test_spoken_document_request_persists_goal_without_phone_control(db):
+    q = "Find the latest meeting packet for Arbor City Council and save it in my work folder on laptop."
+    for principal in (OWNER, pocket_principal()):
+        reply = handle(db, q, principal)
+        assert reply.intent == "research" and reply.task_id, (principal.origin,reply.text)
+        task = wstate.task(db, reply.task_id)
+        g = task["checkpoint"]["assistance"]
+        assert g["locality"] == "Arbor" and g["save"]
+        assert g["permit"] is (principal is OWNER)

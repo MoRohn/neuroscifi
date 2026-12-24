@@ -56,6 +56,9 @@ class Embodiment:
         self.key = signing.SparkKey.load_or_create(store.key_path(individual))
         self.clock, self.transport = clock, transport
         self.factories = factories
+        from ..documents import Receiver
+        self.documents = Receiver()
+        self.okular = False
         self.refused: Counter = Counter()
         self.halted = False
         self._cancel = False
@@ -309,6 +312,38 @@ class Embodiment:
     def _stopped(self) -> bool:
         return self.halted or self._cancel
 
+    def _viewer(self, envelope, grant, op):
+        # Receiver opt-in is process-local. A path from the sender is never accepted.
+        from .. import viewer
+        from ..levels import Operation, Target
+        import os
+        if (not self.okular or not self.documents.last or self.halted or envelope.get("cancel")
+                or grant.environment != "desktop" or grant.scope_kind != "application"
+                or grant.scope_value != "Okular" or not grant.live_session or not authority.local_only(grant)
+                or op.level != "structure" or op.targets != (Target("application", "Okular"),)):
+            raise Refused("not_allowed_here")
+        env, name, digest = self.documents.last
+        page = op.args.get("page")
+        path = os.path.join(env.root, name)
+        read = Operation("read_file", "cli", "verify", "read", 0, (Target("path", path),), {"path": name})
+        if (op.args.get("folder_grant") != env.grant_id or op.args["saved_document"] != digest
+                or not name.endswith(".pdf") or not self._allowed(read, env, "perform")
+                or os.path.realpath(path) != path):
+            raise Refused("out_of_scope")
+        if not store.start(self.db, envelope["id"], self.clock()):
+            raise Refused("redelivered")
+        self._cancel = False
+        self._heartbeat(envelope["id"])
+
+        def intact():
+            info = verify.read_files(env.root, [name]).get(name)
+            return isinstance(info, dict) and info["sha256"] == digest
+        if self._stopped() or not intact() or not viewer.present(path, page, self._stopped) or not intact():
+            raise Refused("level_unavailable")
+        return {"effect": {"result": "performed", "error": None, "ms": 0,
+                           "facts": {"sha256": digest, "visible_page": page}},
+                "verdict": {"verdict": "pass", "channel": "independent"}}
+
     def _perform(self, envelope: dict) -> dict:
         kind, body, request_id = envelope.get("kind"), envelope.get("body") or {}, envelope.get("id")
         if kind not in vocab.REQUEST_KINDS or not isinstance(request_id, str):
@@ -333,6 +368,8 @@ class Embodiment:
             if authority.rank(authority.classify(op, env, grant)) > authority.rank(grant.risk_max):
                 raise Refused("risk_above_grant")
             level = op.level
+        if kind == "perform" and op.kind == "navigate" and "saved_document" in op.args:
+            return self._viewer(envelope, grant, op)
         if not self._allowed(op if kind == "perform" else None, env, kind):
             raise Refused("not_allowed_here")
         if level not in vocab.LEVELS:
@@ -358,7 +395,13 @@ class Embodiment:
             self._heartbeat(request_id)
             if self._stopped():
                 raise Refused("halted" if self.halted else "cancelled")
-            effect = chosen.perform(op, env, stop=self._stopped)
+            if "document" in op.args and op.kind == "write_file":
+                try:
+                    effect = self.documents.accept(op, env, self._stopped)
+                except (OSError, ValueError):
+                    raise Refused("out_of_scope") from None
+            else:
+                effect = chosen.perform(op, env, stop=self._stopped)
             after = chosen.perceive(env)
         finally:
             chosen.close()

@@ -1,5 +1,7 @@
 # Capabilities and their status
 
+The [unreleased document assistance matrix](nervous/AUTONOMOUS_ASSISTANCE.md) covers public PDF and CSV retrieval, isolated delivery tests and hardware limitations for 1.1.6.
+
 What NeuroSciFi can do today, checked against the code on 2026-12-13 (the v1 release candidate, branch `v1-rc` at `f4557e07`; earlier rows were checked on 2026-12-11 at main `f44adedc`; the four foresight rows on 2026-12-14, branch `predictive-learning` at `feef7820`, refreshed after the confirmation run at `35faa8da` and after tuning round 2 and the second look on branch `pl-fix` at `6ca6269c`), with one status word each.
 This is the register the [README](../README.md) and the [website](https://morohn.github.io/neuroscifi/) are written
 from: a sentence there that is not backed by a row here is a mistake.

@@ -251,6 +251,14 @@ def _accept(kind: str, raw: str, query: str, start: int) -> bool:
     if kind == "phone":
         return _phone_ok(raw, query, start)
     if kind == "secret":
+        # A domain suffix joined to several short path words by slashes looks like one base64 blob.
+        # Limit this correction to a whole HTTPS document path, never a token, query or credential.
+        if (re.fullmatch(r"[a-z]{2,8}(?:/[a-z0-9_]{1,21}){3,10}", raw)
+                and re.search(r"(?:^|\s)https://(?:[a-z0-9-]+\.){1,6}$", query[:start])
+                and re.match(r"\.(?:csv|pdf)(?=[.,]?(?:\s|$))", query[start+len(raw):])
+                and all(part.isalpha() or re.fullmatch(r"[a-z]{0,6}\d{1,4}(?:_[a-z]+)*", part)
+                        for part in raw.split("/"))):
+            return False
         return not raw.isdigit() and not raw.isalpha()
     return True
 
@@ -450,3 +458,11 @@ def untrusted(text: str, source: str) -> dict:
 
 __all__ = ["EXCERPT_MAX", "INJECTION_PATTERNS", "UNTRUSTED_NOTICE", "privacy_screen", "quarantine",
            "safe_xml_parse", "scan_injection", "untrusted"]
+
+
+
+def unsafe_cell(value):
+    """Reject spreadsheet formula starters after whitespace. A plain negative decimal has no operators."""
+    cell = value.lstrip()
+    return ("\0" in value or cell.startswith(("=", "+", "@", "＝", "＋", "－", "＠")) or
+            (cell.startswith("-") and not re.fullmatch(r"-[0-9]+(?:\.[0-9]+)?", cell)))

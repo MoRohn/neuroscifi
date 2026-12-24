@@ -163,7 +163,7 @@ class BrowserRenderer:
         return False, "no chromium found (install chromium or set NSF_CHROMIUM)"
 
     def render(self, url, *, budget, usage, main: FetchResult | None = None, timeout=None, gate=None,
-               selection=None, selection_hint=None) -> FetchResult:
+               selection=None, selection_hint=None, documents=False) -> FetchResult:
         """`main`: the FetchResult of `url` the caller already fetched (purpose='page'); it is not fetched or
         charged again. Without it the page is fetched here. `timeout` may shorten (never lengthen) self.timeout,
         e.g. to what is left of the task's time budget.
@@ -191,7 +191,7 @@ class BrowserRenderer:
         allowance = Budget(max_requests=max(0, int(budget.max_render_requests)), max_pages=0, max_queries=0,
                            max_bytes=max(0, budget.max_bytes - usage.bytes), max_browser_sessions=0)
         spent = Usage()
-        box: dict = {"selection": selection, "selection_hint": selection_hint}
+        box: dict = {"selection": selection, "selection_hint": selection_hint, "documents": documents}
         worker = threading.Thread(target=self._render_thread, args=(main, allowance, spent, box, limit, gate),
                                   daemon=True, name="webcortex-render")
         worker.start()
@@ -340,6 +340,9 @@ class BrowserRenderer:
                                 # Native disclosures only. No arbitrary buttons, forms or links.
                                 page.locator("details:not([open])").evaluate_all(
                                     "els => els.slice(0, 3).forEach(e => e.open = true)")
+                                if box and box.get("documents"):
+                                    from .interactive import disclose
+                                    disclose(page, remaining_ms)
                                 html = page.evaluate(FLATTEN_SCRIPT, MAX_SHADOW_ROOTS)
                         except PlaywrightTimeout:
                             raise
