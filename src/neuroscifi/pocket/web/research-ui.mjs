@@ -492,7 +492,7 @@ function show(t,saved=false){
   }else if(!saved)view.append(node("p",active(t)?agentText("The report appears here when {agent} finishes."):"No report was produced."));
   const calc=t.calculation?drawCalculation(t.calculation):null;if(calc)view.append(calc);   // V1 P-d: the owner's kept one, read only
   const actions=node("div",null,"buttons");
-  if(r&&"speechSynthesis" in window&&spoken(r).length){
+  if(r&&"speechSynthesis" in window&&spoken(r).parts.length){
     const aloud=node("button",reading?.id===t.id?"Stop reading":"Read aloud");aloud.id="readaloud";
     aloud.onclick=()=>readAloud(t.id,r);actions.append(aloud);
     // offered only when an on-device voice exists; otherwise there is nothing to press
@@ -519,15 +519,21 @@ function show(t,saved=false){
 }
 // the view closes; the task stays the ask box's focus task (its thread, with who drives it, stays until a new question or another task)
 function close(){stopReading();current=null;shown=null;$("researchbody").replaceChildren();$("researchcardstage").textContent="";$("researchcardstage").hidden=true;$("researchcardstage").removeAttribute("role");shownLive=false;$("researchq").textContent="";$("researchview").hidden=true;pocketAsk.reading();}
-// Read aloud: only the quoted answer sentences, each followed by "Source n" for its citations. A voice the browser
+// Read aloud: quote or supported answer with citations, or a freshness warning. A voice the browser
 // marks as remote (localService false) is never used, so the text stays on this device.
 function spoken(r){
   if(r.freshness?.satisfied===false&&["breaking","volatile","release"].includes(r.freshness.class))
-    return ["I couldn't verify a current answer. The sources I found may be out of date."];
+    return {parts:["I couldn't verify a current answer. The sources I found may be out of date."],
+      message:"Reading a freshness warning aloud with an on-device voice."};
   const release=x=>x.status!=="summary"&&r.live&&r.freshness?.satisfied&&x.citations?.some(n=>
     r.sources?.some(s=>s.n===n&&s.release_field&&s.retrieval_mode==="live"));
-  return (r.answer||[]).filter(x=>x.text&&(x.type==="quote"||(x.type==="template"&&x.citations?.length&&
-    (x.state==="supported"||release(x))))).map(x=>x.text.replace(/[\s.!?…]+$/,"")+"."+(x.citations?.length?" "+x.citations.map(n=>"Source "+n).join(", ")+".":""));
+  const items=(r.answer||[]).filter(x=>x.text&&(x.type==="quote"||(x.type==="template"&&x.citations?.length&&
+    (x.state==="supported"||release(x)))));
+  const message=items.every(x=>x.type==="quote")
+    ?"Reading the quoted answer aloud with an on-device voice."
+    :"Reading the cited answer aloud with an on-device voice.";
+  const parts=items.map(x=>x.text.replace(/[\s.!?…]+$/,"")+"."+(x.citations?.length?" "+x.citations.map(n=>"Source "+n).join(", ")+".":""));
+  return {parts,message};
 }
 let voiceKnown;
 async function localVoice(){
@@ -547,13 +553,13 @@ async function readAloud(id,r){
   const voice=await localVoice();
   if(reading!==mine)return;
   if(!voice){reading=null;say("No on-device voice is available, so nothing was read aloud.");return;}
-  const parts=spoken(r);
+  const {parts,message}=spoken(r);
   parts.forEach((text,i)=>{
     const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;
     if(i===parts.length-1)u.onend=u.onerror=()=>{if(reading===mine)stopReading();};
     speechSynthesis.speak(u);
   });
-  const button=$("readaloud");if(button)button.textContent="Stop reading";say("Reading the cited answer aloud with an on-device voice.");
+  const button=$("readaloud");if(button)button.textContent="Stop reading";say(message);
 }
 // Local notifications, opt-in for this visit. Permission is asked only from this switch. A notification is shown
 // only when a poll of this open, visible page sees a question finish while the page lacks focus (another window

@@ -209,6 +209,17 @@ eq(['failed', 'partial', 'cancelled'].map((status) => A.fromTask(task({ status, 
   eq(reads.splice(0), ['research_get d'], 'the group read restarts the session interval');
   await poll();
   eq(reads.splice(0), group, 'ordinary polls always check the focus session first and read at most three tasks');
+  const spoken = new Function(fn('spoken', RUI) + '\nreturn spoken;')();
+  const quote = {type: 'quote', text: 'A dated statement.', citations: [1]};
+  eq(spoken({answer: [quote]}), {
+    parts: ['A dated statement. Source 1.'], message: 'Reading the quoted answer aloud with an on-device voice.'
+  }, 'the quote disclosure describes exactly what is spoken');
+  const templateReport = {answer: [{...quote, type: 'template', state: 'supported'}]};
+  eq(spoken(templateReport).message, 'Reading the cited answer aloud with an on-device voice.', 'a template is not a quotation');
+  eq(spoken({...templateReport, freshness: {class: 'release', satisfied: false}}), {
+    parts: ["I couldn't verify a current answer. The sources I found may be out of date."],
+    message: 'Reading a freshness warning aloud with an on-device voice.'
+  }, 'stale release answers speak only the warning');
   ok(/\(TERMINAL\.includes\(t\.status\) \|\| t\.id === web\.taskId\) && t\.id !== askBox\?\.focused\(\)\) \{/.test(CONSOLE),
     '#researchLive: endings and the open report\'s changes, as before S1, but never the focus task (the thread or the entity says it)');
 }
