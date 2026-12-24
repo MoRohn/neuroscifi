@@ -430,6 +430,7 @@ NOT_WEB_PYTHON = {
     "webcortex/crawl.py": "reads public pages; writes no page",
     "webcortex/extract.py": "reads public pages; writes no page",
     "webcortex/fixtureweb.py": "a local server impersonating public hosts, for tests and the benchmark",
+    "webcortex/interactive.py": "wraps escaped selection results for the research extractor, never served to the apps",
     "webcortex/net.py": "fetches public pages; writes no page",
     "webcortex/orchestrator.py": "checks fetched pages' media types; the report's words come from reasoning.py and "
                                  "sense.py",

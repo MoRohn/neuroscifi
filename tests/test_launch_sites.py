@@ -196,6 +196,12 @@ SITES = {
                        "EVENT_WAIT_MAX seconds), when the hub closes or the session ends"),
     ("neuroscifi.voice.hub:VoiceHub.speech", "loop"):
         (1, "request", "one long poll for synthesized audio, bounded by its wait"),
+    ("neuroscifi.webcortex.browser:_descendants", "process"):
+        (1, "request", "a bounded macOS ps snapshot for browser teardown when procfs is unavailable"),
+    ("neuroscifi.webcortex.providers.openwebsearch:_mac_ps", "process"):
+        (1, "request", "a bounded ps call to confirm the search daemon identity on macOS"),
+    ("neuroscifi.webcortex.providers.openwebsearch:_mac_listeners", "process"):
+        (1, "request", "a bounded lsof call to attribute the search daemon socket on macOS"),
     ("neuroscifi.webcortex.browser:BrowserRenderer.render", "thread"):
         (1, "request", "one page render of a research task, with a deadline"),
     ("neuroscifi.webcortex.kind_choice:choose", "thread"):

@@ -438,6 +438,7 @@ def test_critical_memory_refuses_background_autonomy_and_rendering(individual, h
             raise AssertionError("must not render under critical memory pressure")
     from neuroscifi.webcortex.types import FetchResult
     run = orchestrator._Run.__new__(orchestrator._Run)
+    run.origin, run.objective = "console", "Zephyr compiler boards"
     events = []
     run.services = type("S", (), {"renderer": Renderer()})()
     run.usage = type("U", (), {"browser_sessions": 0})()
