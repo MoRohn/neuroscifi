@@ -1,0 +1,51 @@
+{
+  "rows": [
+    {
+      "question": "How many steps does the Sedgewick Tower have?",
+      "passed": true,
+      "cited": [
+        "http://publisher0.example/"
+      ],
+      "seconds": 2.305,
+      "requests": 4
+    },
+    {
+      "question": "When was the Brownhaven canal excavated?",
+      "passed": true,
+      "cited": [
+        "http://publisher1.example/"
+      ],
+      "seconds": 2.11,
+      "requests": 4
+    },
+    {
+      "question": "Which river crosses Alden Reach?",
+      "passed": true,
+      "cited": [
+        "http://publisher2.example/"
+      ],
+      "seconds": 2.109,
+      "requests": 4
+    },
+    {
+      "question": "How old is the Nessa Elm?",
+      "passed": true,
+      "cited": [
+        "http://publisher3.example/"
+      ],
+      "seconds": 2.115,
+      "requests": 4
+    },
+    {
+      "question": "What was the Norren fleet capacity?",
+      "passed": true,
+      "cited": [
+        "http://publisher4.example/"
+      ],
+      "seconds": 2.105,
+      "requests": 4
+    }
+  ],
+  "passed": 5,
+  "total": 5
+}

@@ -23,6 +23,7 @@ Search results (titles, snippets, URLs) and page content are untrusted data at e
 | `wikipedia` | `encyclopedia`, `web` | any text | `https://<lang>.wikipedia.org/w/api.php` (`lang` from `Query.language`). Search hits carry `snippet_only: True`: a highlighted fragment is a discovery hint and yields no claims. `WikipediaProvider.article(title)` returns the plain-text lead (`{title, extract, last_edited, url}`, at most 20,000 characters, redirects followed; `not_found` or `bad_response` errors) and is what a task reads for a hit (`test_wikipedia_hits_are_snippet_only_and_article_returns_the_lead`) |
 | `arxiv` | `academic` | any text | `https://export.arxiv.org/api/query` |
 | `openalex` | `academic` | any text | `https://api.openalex.org/works` |
+| `europepmc` | `academic` | two screened phrases for a recent measurement, after an OpenAlex miss or when it is unavailable | `https://www.ebi.ac.uk/europepmc/webservices/rest/search` |
 | `crossref` | `academic` | any text | `https://api.crossref.org/works` |
 | `pubmed` | `academic` | any text | NCBI E-utilities `esearch.fcgi` then `esummary.fcgi` |
 | `pypi` | `technical` | `pypi:<name>[==ver]` or a bare package name. A plain name in a question with a release cue ("latest release of numpy") is turned into `pypi:` and `npm:` lookups by `intent.plan` (RESEARCH_ORCHESTRATION §2) | `https://pypi.org/pypi/<name>/json` |
@@ -100,7 +101,7 @@ An empty list is a soft failure only when all of these hold: the provider declar
 | 3. HTTP page | Any other result | `SafeFetcher.fetch(purpose="page")`, then `extract.extract` | `live` (also on a 304: the origin just confirmed the cached body, header `x-nsf-revalidated: 304`) |
 | 4. Feed | A result URL that serves RSS, Atom or RDF | Handled by the same fetch; `extract` parses it into a `kind="feed"` document (item titles and summaries) | `live` |
 | 5. Extraction | Every fetched body | HTML, PDF, XML or JSON/text to a `Document`, then `safety.quarantine` | as above |
-| 6. JavaScript rendering | Document has `flags["js_suspected"]`, or (news / time-sensitive question: a `news` query kind or the breaking / volatile freshness class) a scripted HTML page gave under `NEWS_RENDER_MIN_TEXT` (500) characters of static text (`thin_news_text`) or no publication date (`undated_news`); **and** `usage.browser_sessions < budget.max_browser_sessions`, the resource scheduler is not at critical memory pressure, the owner's switches allow it (`browser_rendering`; or `news_rendering`, on by default, for a news question a person asked), `BrowserRenderer.available()`, at least `RENDER_MIN_SECONDS` (10 s) of the time budget left and the day's render cap (`daily_renders`, 40) not reached. For news questions these pages are read **after** the dated, in-window static pages (static-first, ADR-041) | Re-load in sandboxed Chromium (section 9) with its own sub-request allowance (`budget.max_render_requests`, 100), never the task's requests; open shadow roots are inlined into the rendered DOM; the result is extracted and quarantined, replacing the first result. The `render` event names the reason (`js_shell` / `thin_news_text` / `undated_news`), `subrequests`, `allowance` and `blocked`. If not rendered, a `decision` event records why | `rendered` |
+| 6. JavaScript rendering | A suspected JavaScript shell, a foreground filter or dynamic page, or a timely scripted page with under 500 characters or no publication date. Section 9 describes the owner settings, sandbox and budgets. Timely questions prioritize dated, in-window static sources. | Chromium reuses the original response and routes subrequests through SafeFetcher. Web Cortex verifies requested selections, extracts the result and applies quarantine. A `render` event records the reason, requests and blocked resources. A failed filter check excludes the default row. | `rendered` |
 | 7. Link following | Mode `deep_research` and `budget.max_depth >= 1` | Up to `MAX_FOLLOW = 2` same-registrable-domain links from the first non-API document's main-content links, fetched with `purpose="crawl"`, while pages remain | `live` |
 
 Notes that matter:
@@ -391,7 +392,7 @@ Live behaviour of the engines on 2026-11-20 (duckduckgo answered, brave 429, sta
 
 ## 9. Browser rendering sandbox (`browser.py`, ADR-030, ADR-041)
 
-Two owner switches: `browser_rendering` (off by default) permits every render escalation; `news_rendering` (on by default since 0.7.0, ADR-041) permits renders only for a news / time-sensitive question a person asked (CLI, console, voice, Pocket, MCP), never for autonomous research. Turn it off with `nsf web config --no-news-render`. Rendering needs the `web-render` extra and a Chromium binary; without them the task reads the static page and records why. `WebConfig.budget_for` gives a task `max_browser_sessions` 1 when either switch is on (0 when both are off; the ceiling is 2).
+New web installs include Playwright. The standard installer provisions Chromium and tests a sandboxed launch. With web access enabled, `news_rendering` permits automatic foreground escalation for timely questions. Other foreground questions also require `question_rendering`. General `browser_rendering` remains off unless explicitly enabled. It permits background rendering within the existing limits. The default task allows one session, with a ceiling of two. See [the foreground behavior and upgrade guide](VERIFIED_ANSWERS.md) for selection checks, limits, diagnostics and rollback.
 
 **Budget (ADR-041).** A render is accounted as:
 
@@ -449,11 +450,12 @@ Stored as JSON in `meta` key `webcortex`; validated by `state.set_config`. Const
 | `autonomous` | false | Scheduler may start refresh and curiosity research |
 | `pocket_research` | false | Paired Pocket devices may submit and read tasks |
 | `browser_rendering` | false | Permit sandboxed JavaScript rendering for every escalation |
-| `news_rendering` | true | Permit rendering for a news / time-sensitive question a person asked, when the static page gave no text or no date (ADR-041) |
+| `news_rendering` | true | Permit automatic rendering for timely foreground questions. Turning this off disables automatic foreground rendering. |
+| `question_rendering` | true on new installations | Extend automatic rendering to other foreground questions when `news_rendering` is enabled. Older saved browser settings retain the prior behavior. |
 | `daily_renders` | 40 (0-1000) | Renders per UTC day across all tasks (ADR-041) |
 | `openwebsearch_url` | `http://127.0.0.1:3210` | Loopback daemon; validated as plain-HTTP loopback |
 | `engines` | duckduckgo, brave, startpage, bing | Engine order, tried one at a time |
-| `providers` | openwebsearch, wikipedia, arxiv, openalex, crossref, pubmed, pypi, npm, osv, github | Providers built, in order |
+| `providers` | openwebsearch, wikipedia, arxiv, openalex, europepmc, crossref, pubmed, pypi, npm, osv, github | Providers built, in order |
 | `budget_ceiling` | queries 16, requests 200, pages 30, bytes 60,000,000, seconds 600, depth 2, browser sessions 2, render requests 150, concurrency 6, context tokens 6000 | Upper bound for any task budget |
 | `daily_autonomous` | tasks 12, requests 400, bytes 80,000,000 | 24 h cap for curiosity and refresh tasks; requests and bytes are traffic (unused read-ahead included), and these tasks read one page at a time |
 | `read_ahead` | 4 (1-16) | Pages in flight while reading, one per host ("Read-ahead" above); 1 is one at a time |

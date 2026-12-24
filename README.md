@@ -48,7 +48,7 @@ nsf start     # the console opens in your browser
 
 The console, command line, voice interface and paired phones reach the same Neuro agent. Its knowledge, history and settings live together in a local file.
 
-- **Core.** Research checks sources and attaches evidence to claims. Without a conversational model, answers quote sources. Screened searches and page requests leave your computer. Background research is on by default with a budget of up to 20 searches a day.
+- **Core.** [Live research](docs/web-cortex/VERIFIED_ANSWERS.md) checks sources and attaches evidence to claims. Without a conversational model, answers quote sources. Screened searches and page requests leave your computer. Background research is on by default with a budget of up to 20 searches a day.
 - **With local services.** The standard setup adds conversation, voice, local search infrastructure and memory by meaning. [See how conversation works](docs/guide/CONVERSATION.md).
 - **By permission.** Allow a folder, site or service and set the permitted risk. You can withdraw that access. A single approval applies to the decision shown. Choose **Add a device** to [pair a phone, tablet or another computer](docs/guide/INSTALL.md#step-4-add-a-device) on your private network. Scan a QR or enter the one-time code, then decide whether to stay paired. Optional push sends an empty notification.
 - **By night.** [Sleep](docs/guide/SLEEP.md) is **on by default** for new installs. It reviews the day, tidies records and follows up within a fixed budget. The morning report shows what changed and what needs your approval. Research findings stay provisional until you accept them.

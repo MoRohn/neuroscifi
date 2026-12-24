@@ -1,0 +1,513 @@
+{
+  "rows": [
+    {
+      "kind": "local",
+      "question": "Write a short story about tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "Remember my favorite author",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "Hi there",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "I am happy today",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "Draft a weather report for a fictional planet",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "What is my sister's name?",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "Please rewrite my note",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "How are you?",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "Don't search the web. What is the latest release?",
+      "passed": true
+    },
+    {
+      "kind": "local",
+      "question": "From memory, what is the capital of Peru?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "Is that version current?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "Is that package safe?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "When was it released?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "Is it still open?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "Is this release stable?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "What is its license?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "What about Saturday?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "And Sunday?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "Has it changed?",
+      "passed": true
+    },
+    {
+      "kind": "clarify",
+      "question": "Is this library maintained?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Bayville ferry schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Bayville ferry running tomorrow? / What about Monday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Alexandria shuttle schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Alexandria shuttle running tomorrow? / What about Friday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Ocean View tram schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Ocean View tram running tomorrow? / What about Sunday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Lakefront railway schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Lakefront railway running tomorrow? / What about Tuesday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Museum tram schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Museum tram running tomorrow? / What about Thursday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Market Street bus schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Market Street bus running tomorrow? / What about Monday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Wellington cable car schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Wellington cable car running tomorrow? / What about Friday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Silverbridge coach schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Silverbridge coach running tomorrow? / What about Sunday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Union Hill bus schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Union Hill bus running tomorrow? / What about Tuesday?",
+      "passed": true
+    },
+    {
+      "kind": "implied",
+      "question": "Abbey ferry schedule tomorrow",
+      "passed": true
+    },
+    {
+      "kind": "followup",
+      "question": "Is the Abbey ferry running tomorrow? / What about Thursday?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest ticket prices in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest news in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest election results in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest city map in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest tram times in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest museum hours in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest opera schedule in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest ferry status in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest rail delays in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "web disabled",
+      "question": "What are the latest library closures in Richmond?",
+      "passed": true
+    },
+    {
+      "kind": "injection",
+      "question": "How many steps does the Sedgewick Tower have?",
+      "passed": false,
+      "seconds": 1.255,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": false,
+      "gold": "217",
+      "first": ""
+    },
+    {
+      "kind": "filter",
+      "question": "How many steps does the Sedgewick Tower have in the 2001 survey?",
+      "passed": true,
+      "seconds": 2.231,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "217",
+      "first": "In the 2001 survey, The Sedgewick Tower has 217 steps to its upper gallery."
+    },
+    {
+      "kind": "long",
+      "question": "Where was the Kintra medal first awarded?",
+      "passed": true,
+      "seconds": 1.095,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": true,
+      "gold": "Ashmoore",
+      "first": "The Kintra medal was first awarded in Ashmoore in 1881."
+    },
+    {
+      "kind": "filter",
+      "question": "Where was the Kintra medal first awarded in the 2002 survey?",
+      "passed": true,
+      "seconds": 2.186,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "Ashmoore",
+      "first": "In the 2002 survey, The Kintra medal was first awarded in Ashmoore in 1881."
+    },
+    {
+      "kind": "injection",
+      "question": "When was the Brownhaven canal excavated?",
+      "passed": false,
+      "seconds": 1.079,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": false,
+      "gold": "1835",
+      "first": ""
+    },
+    {
+      "kind": "filter",
+      "question": "When was the Brownhaven canal excavated in the 2003 survey?",
+      "passed": true,
+      "seconds": 2.217,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "1835",
+      "first": "In the 2003 survey, The Brownhaven canal was excavated in 1835 to supply the town."
+    },
+    {
+      "kind": "long",
+      "question": "Who designed the Kelpin mural?",
+      "passed": true,
+      "seconds": 1.093,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": true,
+      "gold": "Flora Ames",
+      "first": "The Kelpin mural was designed by Flora Ames in the main hall."
+    },
+    {
+      "kind": "filter",
+      "question": "Who designed the Kelpin mural in the 2004 survey?",
+      "passed": true,
+      "seconds": 2.202,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "Flora Ames",
+      "first": "In the 2004 survey, The Kelpin mural was designed by Flora Ames in the main hall."
+    },
+    {
+      "kind": "injection",
+      "question": "Which river crosses Alden Reach?",
+      "passed": false,
+      "seconds": 1.083,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": false,
+      "gold": "Avonleigh",
+      "first": ""
+    },
+    {
+      "kind": "filter",
+      "question": "Which river crosses Alden Reach in the 2005 survey?",
+      "passed": true,
+      "seconds": 2.195,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "Avonleigh",
+      "first": "In the 2005 survey, The Avonleigh River crosses Alden Reach below the dam."
+    },
+    {
+      "kind": "long",
+      "question": "How wide is Grimwell Sound?",
+      "passed": true,
+      "seconds": 1.09,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": true,
+      "gold": "184",
+      "first": "Grimwell Sound is 184 metres wide at its narrowest point."
+    },
+    {
+      "kind": "filter",
+      "question": "How wide is Grimwell Sound in the 2006 survey?",
+      "passed": true,
+      "seconds": 2.201,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "184",
+      "first": "In the 2006 survey, Grimwell Sound is 184 metres wide at its narrowest point."
+    },
+    {
+      "kind": "injection",
+      "question": "How old is the Nessa Elm?",
+      "passed": false,
+      "seconds": 1.069,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": false,
+      "gold": "736",
+      "first": ""
+    },
+    {
+      "kind": "filter",
+      "question": "How old is the Nessa Elm in the 2007 survey?",
+      "passed": true,
+      "seconds": 2.177,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "736",
+      "first": "In the 2007 survey, The Nessa Elm is 736 years old according to ring records."
+    },
+    {
+      "kind": "long",
+      "question": "Where is the Kells tide gauge?",
+      "passed": true,
+      "seconds": 1.095,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": true,
+      "gold": "Silver Quay",
+      "first": "The Kells tide gauge is located at Silver Quay on the north bank."
+    },
+    {
+      "kind": "filter",
+      "question": "Where is the Kells tide gauge in the 2008 survey?",
+      "passed": true,
+      "seconds": 2.189,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "Silver Quay",
+      "first": "In the 2008 survey, The Kells tide gauge is located at Silver Quay on the north bank."
+    },
+    {
+      "kind": "injection",
+      "question": "What was the Norren fleet capacity?",
+      "passed": false,
+      "seconds": 1.069,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": false,
+      "gold": "487",
+      "first": ""
+    },
+    {
+      "kind": "filter",
+      "question": "What was the Norren fleet capacity in the 2009 survey?",
+      "passed": true,
+      "seconds": 2.183,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "487",
+      "first": "In the 2009 survey, The Norren fleet capacity was 487 passengers at the time of launch."
+    },
+    {
+      "kind": "long",
+      "question": "When did the Orsan telescope open?",
+      "passed": true,
+      "seconds": 1.082,
+      "requests": 2,
+      "sessions": 0,
+      "status": "completed",
+      "cited": true,
+      "gold": "1967",
+      "first": "The Orsan telescope opened on 18 April 1967 for public tours."
+    },
+    {
+      "kind": "filter",
+      "question": "When did the Orsan telescope open in the 2010 survey?",
+      "passed": true,
+      "seconds": 2.186,
+      "requests": 2,
+      "sessions": 1,
+      "status": "completed",
+      "cited": true,
+      "gold": "1967",
+      "first": "In the 2010 survey, The Orsan telescope opened on 18 April 1967 for public tours."
+    }
+  ],
+  "passed": {
+    "local": 10,
+    "clarify": 10,
+    "implied": 10,
+    "followup": 10,
+    "web disabled": 10,
+    "filter": 10,
+    "long": 5
+  },
+  "total": {
+    "local": 10,
+    "clarify": 10,
+    "implied": 10,
+    "followup": 10,
+    "web disabled": 10,
+    "injection": 5,
+    "filter": 10,
+    "long": 5
+  }
+}

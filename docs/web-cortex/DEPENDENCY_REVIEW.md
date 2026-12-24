@@ -16,8 +16,8 @@ pinned. The core package (`numpy`, `zstandard`) is unchanged; Web Cortex depende
 | Vector / graph DB, embeddings, reranker | none (ADR-009) | Not added. BM25 + recency + independence ranking; entity/claim graph in SQLite tables. |
 | HTTP client | stdlib only | Stdlib `http.client` with an address-pinning connection (ADR-024). No `requests`/`httpx`. |
 | `robots.txt` matching | stdlib `urllib.robotparser` | Replaced by `net.RobotsRules`, an in-tree RFC 9309 matcher (wildcards, `$`, longest match, group selection); the stdlib parser ignored `*` and `$` in paths. No new dependency. |
-| Browser | Playwright 1.64.1 already a `dev` dependency (e2e tests), system Chromium | Reused as the optional `web-render` extra. |
-| Search engine access | none | open-webSearch daemon (Node), pinned. |
+| Browser | Playwright 1.64.1 already a `dev` dependency (e2e tests), system Chromium | Included in `web` for foreground questions. The `web-render` extra remains compatible. |
+| Search engine access | none | Pinned open-webSearch daemon (Node). The build patch enforces the research user agent and removes the forced Bing locale. See the [retest](RESEARCH_FOLLOWUP.md). |
 | MCP | none | Minimal stdlib JSON-RPC stdio server (`nsf web mcp`); no MCP SDK dependency. |
 
 ## 2. Added Python packages
@@ -35,7 +35,7 @@ Optional extras:
 | Extra | Package | Version | License | Why | Transitive |
 |---|---|---|---|---|---|
 | `web-extract` | trafilatura | 2.3.1 | Apache-2.0 | Alternative main-content extractor, measured against the Scrapling heuristic in TEST_RESULTS | courlan 1.5.0, htmldate 1.11.0, justext 3.0.2, charset-normalizer 3.5.2, certifi, urllib3 2.8.0, dateparser 1.5.1, python-dateutil 4.0.0, pytz, regex, tzlocal, tzdata, lxml_html_clean 0.4.6 |
-| `web-render` | playwright | 1.64.1 | Apache-2.0 | Sandboxed JavaScript rendering (ADR-030) | greenlet, pyee (already present via `dev`) |
+| `web`, `web-render` | playwright | 1.64.1 | Apache-2.0 | Sandboxed JavaScript rendering (ADR-030) | greenlet, pyee (already present via `dev`) |
 
 All licenses are compatible with distribution under AGPL-3.0-or-later.
 
