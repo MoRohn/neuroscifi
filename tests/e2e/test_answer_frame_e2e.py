@@ -343,6 +343,12 @@ def show_report(page, spark, report):
         db.commit()
     refresh(page)
     expect(page.locator("#researchlist")).to_contain_text("Completed")
+    # A foreground poll may already have rendered the original report with this
+    # same heading. Wait for the newly requested fixture's DOM, not the old one.
+    card = page.locator("#researchview")
+    if card.is_visible():
+        card.get_by_role("button", name="Close", exact=True).click()
+        expect(card).to_be_hidden()
     page.get_by_role("button", name="Open: " + QUESTION).click()
     expect(page.locator("#researchview h3")).to_have_text(QUESTION)
 

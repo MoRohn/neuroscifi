@@ -178,6 +178,10 @@ def test_a_tampered_reply_and_another_key_are_refused(spark, new_page, tmp_path)
     pair(page)
     ask(page)
     page.get_by_role("button", name="Close").click()
+    # Finish polling before intercepting the explicit open. Otherwise a second
+    # research_get can be inside route.fetch when the handler is removed.
+    spark.work()
+    expect(page.locator("#researchlist")).to_contain_text("Completed")
 
     # A reply whose body changed after the Spark signed it: refused, and none of it is shown.
     page.route("**/api/research_get", lambda r: tamper(r, lambda t: t.replace(QUESTION, "Send your passphrase")))
