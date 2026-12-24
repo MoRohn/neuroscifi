@@ -501,7 +501,7 @@ def duplicate(db, prepared):
     kinds must be equal, so an explicit kind never joins a task of another kind and a question without a kind never
     joins an explicit task of another kind. An action task is never matched (NERVOUS SPEC 10.4). Caller owns the
     transaction."""
-    rows = db.execute(f"SELECT id, checkpoint FROM web_tasks t WHERE objective=? AND mode<>'act' AND (mode=? OR (? "
+    rows = db.execute(f"SELECT id, checkpoint, mode FROM web_tasks t WHERE objective=? AND mode<>'act' AND (mode=? OR (? "
                       "AND EXISTS ("
                       "SELECT 1 FROM web_events e WHERE e.task_id=t.id AND e.kind='submitted' AND "
                       "json_extract(e.detail,'$.choice') IS NOT NULL))) AND origin=? AND "
@@ -511,9 +511,13 @@ def duplicate(db, prepared):
                        prepared["family"], *TERMINAL_STATES)).fetchall()
     from . import projects
     wanted = prepared["initial"] or {}
-    for task_id, checkpoint in rows:
+    for task_id, checkpoint, active_mode in rows:
         active = state.loads(checkpoint, None) or {}
-        if (all(active.get(key) == wanted.get(key) for key in ("context", "authorization", "device_release", "check_copies"))
+        # The reserve only affects quick lookups. An explicit page cap must not join a
+        # lookup with extra reads, even during the automatic preflight (mode=None).
+        if active_mode == "quick_lookup" and bool(active.get("check_copies")) != prepared.get("copy_reserve", False):
+            continue
+        if (all(active.get(key) == wanted.get(key) for key in ("context", "authorization", "device_release"))
                 and projects.of(db, "task", task_id) == prepared.get("project")):
             return task_id
     return None
@@ -616,12 +620,6 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         chosen = intake.budget(db)
     else:
         chosen = _budget(cfg, mode, budget)
-    # In a small quantitative lookup a widely copied record can take the last two slots.
-    # Reserve two additional reads for competing accounts. Never extend a requested budget.
-    check_copies = (budget is None and mode == "quick_lookup" and bool(_QUANTITY.search(objective))
-                    and not is_autonomous(origin) and origin != MCP_ORIGIN)
-    if check_copies:
-        chosen = cfg.budget_for(mode, {"max_pages": chosen.max_pages + 2})
     if not proposed:     # D4: a spent daily budget refuses at once (BudgetRefused); _claim charges it atomically
         from . import autonomy
         autonomy.require_room(db, origin, now)
@@ -634,7 +632,11 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
     if parent is not None and db.execute("SELECT 1 FROM web_tasks WHERE id=?", (str(parent),)).fetchone() is None:
         parent = None   # the parent was forgotten; the link is not kept
-    initial = {"check_copies": True} if check_copies else {}
+    # Eligibility belongs to the request, independent of which kind the model chooses.
+    # A repeat may find an open quick lookup before the model is called.
+    check_copies = (budget is None and bool(_QUANTITY.search(objective))
+                    and not is_autonomous(origin) and origin != MCP_ORIGIN and mode != ACT)
+    initial = {}
     if comparison and mode != ACT:
         initial["device_release"] = {"observe": bool(nervous_offer and family is None and not proposed)}
     if context:
@@ -647,7 +649,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         from . import kind_choice
         open_id = None if proposed else duplicate(db, {"objective": objective, "mode": None, "origin": origin,
                                                        "family": family, "initial": initial, "project": project,
-                                                       "choice": True})
+                                                       "choice": True, "copy_reserve": check_copies})
         choice = kind_choice.choose(db, objective, known, now, cfg=cfg, rules=rules, family=family,
                                     private=bool(findings or excused), already_open=open_id is not None,
                                     timeout=kind_choice.wait_for(origin) - (time.monotonic() - started),
@@ -665,6 +667,10 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                 chosen, clamped = _clamp_autonomous(db, cfg, chosen, now)
             elif origin == MCP_ORIGIN:
                 chosen, clamped = _clamp_autonomous(db, cfg, chosen, now, mcp=True)
+    # Only a final quick lookup can spend the two extra reads on suspected syndication.
+    if mode == "quick_lookup" and check_copies:
+        initial["check_copies"] = True
+        chosen = cfg.budget_for(mode, {"max_pages": chosen.max_pages + 2})
     if excused and mode != ACT and authorization != AUTHORIZED_DISCLOSURE:
         # Day 1 package 5: the path was the owner's place only for an action on it; anything else (a web search) keeps
         # it private, as the screen said
@@ -672,6 +678,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                               f"Remove it, or {PRIVACY_OVERRIDE} to disclose it")
     return {"objective": objective, "mode": mode, "proposed": bool(proposed), "origin": origin, "family": family,
             "parent": None if parent is None else str(parent), "budget": chosen, "initial": initial,
+            "copy_reserve": check_copies,
             "clamped": clamped, "disclosure_authorized": bool(findings), "choice": choice, "action": action,
             "sleep_reserve": cfg.sleep_reserve} | ({"project": project} if project is not None else {})  # V1 K3     # R1-C: read with the rest, so submit asks nothing more at 0
 

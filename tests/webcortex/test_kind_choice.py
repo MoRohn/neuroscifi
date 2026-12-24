@@ -376,6 +376,22 @@ def test_an_explicit_kind_never_joins_an_automatic_task_of_another_kind(individu
     explicit = orchestrator.submit(db, PLAIN, T0 + 1, mode="quick_lookup", origin="console")
     same = orchestrator.submit(db, PLAIN, T0 + 2, mode="deep_research", origin="console")
     assert explicit["id"] != auto["id"] and same["id"] == auto["id"] and same["deduplicated"] is True
+    assert auto["budget"] == WebConfig().budget_for("deep_research").to_json()
+    assert "check_copies" not in (json.loads(stored(db, auto["id"])[0]["checkpoint"] or "{}"))
+
+
+def test_only_the_final_quick_lookup_reserves_duplicate_reads(individual, fake):
+    db, _ = individual
+    question = PLAIN + " Research in depth."
+    assert rules_mode(question) == "deep_research"
+    fake.kind_replies.append(kind("quick_lookup", "short"))
+    first = orchestrator.submit(db, question, T0, origin="console")
+    assert first["mode"] == "quick_lookup"
+    assert first["budget"]["max_pages"] == WebConfig().budget_for("quick_lookup").max_pages + 2
+    again = orchestrator.submit(db, question, T0 + 1, origin="console")
+    assert again["id"] == first["id"] and len(fake.kind_requests) == 1
+    limited = orchestrator.submit(db, question, T0 + 2, mode="quick_lookup", budget={"max_pages": 1}, origin="console")
+    assert limited["id"] != first["id"] and limited["budget"]["max_pages"] == 1
 
 
 def test_an_open_task_that_ends_before_the_insert_is_not_recorded_as_open(individual, fake, monkeypatch):
