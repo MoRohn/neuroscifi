@@ -64,8 +64,8 @@ TABLE = [
      "quick_lookup", "stable", None),
     ("calculate 12 * (3 + 4)", (), False, "quick_lookup", "stable", None),
     ("What happened in AI in 2026?", (), True, "quick_lookup", "volatile", ANY),
-    ("Is the New York subway open?", [{"statement": "The New York subway runs 24/7", **FRESH}], False,
-     "quick_lookup", "stable", None),
+    ("Is the New York subway open?", [{"statement": "The New York subway runs 24/7", **FRESH}], True,
+     "quick_lookup", "volatile", None),
 ]
 
 

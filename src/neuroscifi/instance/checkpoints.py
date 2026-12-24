@@ -506,7 +506,7 @@ def _web_rule():
     return RowRule(
         wconfig.CHECKED_ON_LOAD, lambda name, v: not wconfig.damaged(name, v),
         lambda text: asdict(wconfig.WebConfig.from_json(text)),
-        {**dict.fromkeys(("enabled", "autonomous", "pocket_research", "browser_rendering", "news_rendering",
+        {**dict.fromkeys(("enabled", "autonomous", "pocket_research", "browser_rendering", "news_rendering", "question_rendering",
                           "search_browser_user_agent", "idle_recheck", "reflection", "pocket_recent",
                           "own_text_provenance", "verification_escalation"), SWITCH),
          **dict.fromkeys(("private_terms", "deny_domains"), PROTECTION),

@@ -734,6 +734,8 @@ def phone_report(report):
                 "url": _text(s.get("url"), 2000), "domain": _text(s.get("domain"), 255),
                 "published_at": _number(s.get("published_at")), "retrieved_at": _number(s.get("retrieved_at")),
                 "retrieval_mode": _read_mode(s.get("retrieval_mode")),
+                **({"release_field": s["release_field"]} if s.get("release_field") in
+                   ("info.version", "dist-tags.latest", "tag_name") else {}),
                 "cited": s.get("cited") if isinstance(s.get("cited"), bool) else None,
                 "flags": {"injection": _count(len(injection)) if isinstance(injection, list) else None,
                           "truncated": bool(flags.get("truncated")) or bool(flags.get("truncated_extraction")),
@@ -889,11 +891,25 @@ def talk_person(digest, follows):
     return dstore.OWNER if follows else digest
 
 
-def talked_reply(db, digest, follows, objective, tag, *, authorized=None):
+def previous_research(db, digest, now):
+    """A family's own most recent public question in this project. Following a device grants no context."""
+    from ..dialogue import store as dstore
+    from ..webcortex import projects
+    surface = projects.surface(db, f"pocket:{digest}")
+    task_id = surface["task_id"]
+    if not task_id or projects.of(db, "task", task_id) != surface["project"]:
+        return None
+    row = db.execute("SELECT objective FROM web_tasks WHERE id=? AND family=? AND mode<>'act' "
+                     "AND status NOT IN ('cancelled','failed') AND created_at>=?",
+                     (task_id, digest, now - dstore.THREAD_GAP)).fetchone()
+    return row[0] if row else None
+
+
+def talked_reply(db, digest, follows, objective, tag, *, authorized=None, previous=None):
     """Conversation's answer to a question sent without a kind (dialogue/turn.py answer), or None: research as before.
     `tag` (request_tag) makes a retry of the same outbox key the same reply, without a second model call."""
     from ..dialogue import door, turn
-    if door.kept(db, objective, None, time.time(), person=talk_person(digest, follows)):
+    if door.kept(db, objective, previous, time.time(), person=talk_person(digest, follows)):
         return None            # a resume, a project or its own history: the answers Pocket already had for them
     return turn.answer(db, objective, time.time(), person=talk_person(digest, follows),
                        surface="pocket", request=tag, authorized=authorized)
@@ -955,16 +971,19 @@ def research(server, token, route, data, raw=b"", headers=None):
                                                surface="pocket", request=tag)
                     if helped is not None:
                         return 200, helped | ({"read_only": True} if follows else {})
+                resolved = False
                 if "mode" not in data and "route" not in data:     # RELATIONAL: conversation first (talked_reply)
                     from ..dialogue import store as dstore
 
+                    from ..webcortex import intent
+                    previous = previous_research(db, digest, time.time())
                     ran = []
 
                     def reply():
                         ran.append(1)
                         def authorized():
                             return server.store.family(token) == family and server.store.is_own(family) == follows
-                        return talked_reply(db, digest, follows, objective, tag, authorized=authorized)
+                        return talked_reply(db, digest, follows, objective, tag, authorized=authorized, previous=previous)
                     # a retry of a key conversation answered is that reply again: no model call, nothing counted
                     answered = tag is not None and dstore.by_request(db, talk_person(digest, follows), tag)
                     from ..dialogue import turn
@@ -982,6 +1001,13 @@ def research(server, token, route, data, raw=b"", headers=None):
                     if talked is not None:     # "yes" to an offered look-up: its question to check in the box (SEC-02)
                         return 200, {"kind": "look_up", "question": talked["objective"][:MAX_OBJECTIVE],
                                      "left_out": talked["left_out"]}
+
+                    if previous and ran:
+                        from ..dialogue import door
+                        follow = intent.followup(objective, previous)
+                        if follow and "question" in follow and door.kept(
+                                db, objective, previous, time.time(), person=talk_person(digest, follows)):
+                            objective, resolved = follow["question"], True
 
                 def replay(known):
                     """A key this family's Pocket record says queued `known`: that task (200, replayed); 410 only
@@ -1007,7 +1033,7 @@ def research(server, token, route, data, raw=b"", headers=None):
                     task = server.store.admit(family, lambda: orchestrator.submit(
                         db, objective, time.time(), mode=mode, origin="pocket", family=digest, request=tag,
                         surface=f"pocket:{digest}", resume=mode is None, follows=follows,
-                        look_up="route" in data),          # SEC-01: a look-up is never an action
+                        look_up=resolved or "route" in data),          # SEC-01: a look-up is never an action
                         request=request, replay=replay, lost=lost,
                         refuse=lambda: (400, {"error": "private_data"}) if orchestrator.screen(db, objective, cfg)
                         else None)

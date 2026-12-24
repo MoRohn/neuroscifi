@@ -249,6 +249,14 @@ def compose_answer(task, caution=None) -> Reply:
             label += f" ({str(reasoning['reason'])[:160]})"
         reply = Reply("research_result", speech=speech, text="\n".join(lines) or "No answer was found.",
                       source="template", label=label, task_id=task.get("id"), sources=_sources(report))
+    fresh = report.get("freshness") or {}
+    if (fresh.get("class") in ("breaking", "volatile", "release") and fresh.get("satisfied") is False
+            and not report.get("observation")):
+        warning = "I couldn't verify a current answer. The sources I found may be out of date."
+        reply.speech = [warning]
+        reply.text = warning + "\n" + reply.text
+    if report.get("observation") and items:
+        reply.speech = spoken([items[0]["text"]], 3)
     note = reasoning.get("note") if isinstance(reasoning.get("note"), dict) else {}
     if note.get("text"):
         # cut after a whole sentence, never inside one (REVIEW_S2B1 M1): the verdict note, the period words and the

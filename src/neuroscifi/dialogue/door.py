@@ -12,6 +12,9 @@ def kept(db, text, previous, now, *, person=store.OWNER) -> bool:
     from ..webcortex import intent, projects
     if "risk" in cues.read(text).cues:
         return False                   # someone in danger is answered, whatever else the message looks like
+    from ..nervous import releases
+    if releases.request(text):
+        return True
     said = projects.parse(text)
     if said["named"] or intent.resume_intent(said["rest"]) is not None or intent.history_topic(text) is not None:
         return True

@@ -264,6 +264,7 @@ def _config(db, a, now):
     changes = {}
     for flag, key in (("enable", "enabled"), ("autonomous", "autonomous"), ("pocket_research", "pocket_research"),
                       ("browser", "browser_rendering"), ("news_render", "news_rendering"),
+                      ("question_render", "question_rendering"),
                       ("memory_check", "memory_check"),
                       ("search_browser_ua", "search_browser_user_agent")):
         value = getattr(a, flag, None)        # a caller that builds its own arguments may not know a newer switch
@@ -341,6 +342,7 @@ def _status(db, a, now):
             **({"off_because": off_because} if off_because else {}),       # review 7 L3: who turned it off
             "switches": {"enabled": cfg.enabled, "autonomous": cfg.autonomous, "pocket_research": cfg.pocket_research,
                          "browser_rendering": cfg.browser_rendering, "news_rendering": cfg.news_rendering,
+                         "question_rendering": cfg.question_rendering,
                          "search_browser_user_agent": cfg.search_browser_user_agent},
             "config": {"providers": cfg.providers, "unknown_providers": unknown(cfg), "engines": cfg.engines,
                        "openwebsearch_url": cfg.openwebsearch_url, "searxng_url": cfg.searxng_url,
@@ -1259,9 +1261,11 @@ def register(sub):
     _switch(p, "autonomous", "autonomous", "allow timer-driven refresh and curiosity research", "forbid it")
     _switch(p, "pocket-research", "pocket_research", "let paired Pocket devices submit research", "forbid it")
     _switch(p, "browser", "browser", "permit sandboxed JavaScript rendering", "forbid it")
+    _switch(p, "question-render", "question_render", "allow automatic rendering for non-news questions too",
+            "limit automatic rendering to timely questions")
     _switch(p, "news-render", "news_render",
-            "let news questions a person asks render a scripted news page without text or date (default; ADR-041)",
-            "never render for news questions unless --browser is on")
+            "allow automatic foreground rendering (default)",
+            "disable automatic rendering unless --browser is on")
     _switch(p, "memory-check", "memory_check",
             "the answer model confirms that memory states the answer before memory answers without the web (default)",
             "memory answers whenever its statements share enough of the question's words (0.7.0)")

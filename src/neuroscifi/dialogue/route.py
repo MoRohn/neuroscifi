@@ -264,6 +264,12 @@ def clearly_ordinary(gateway, text, previous, reading, timeout) -> bool:
 
 
 def decide(gateway, text, reading, *, previous=None, earlier=(), use_intuition=True) -> Route:
+    from ..webcortex import intent
+    from .turn import for_research_without_model
+    if intent.local_only(text) and "risk" not in reading.cues:
+        return Route("talk", reading.situation, "few", "reflex", why="asked to stay offline")
+    if intent.public_lookup(text) and for_research_without_model(text):
+        return Route("research", reading.situation, "few", "reflex", why="current public information")
     found = reflex(reading, in_talk=previous is not None)
     # A question is always read: what went to research is not kept here, so earlier talk could only ever vote for talk.
     if found is None and use_intuition and not reading.cues & {"question", "look_up"}:

@@ -560,7 +560,7 @@ def test_corpus_through_registry():
 def test_build_from_config():
     f = FakeFetcher()
     built = providers.build(WebConfig(), f)
-    assert [p.name for p in built] == ["openwebsearch", "wikipedia", "arxiv", "openalex", "crossref", "pubmed",
+    assert [p.name for p in built] == ["openwebsearch", "wikipedia", "arxiv", "openalex", "europepmc", "crossref", "pubmed",
                                        "pypi", "npm", "osv", "github"]
     assert isinstance(built[0], OpenWebSearchProvider) and built[0].engines == ["duckduckgo", "brave", "startpage",
                                                                                 "bing"]
@@ -788,3 +788,72 @@ def test_registry_clients_mark_the_sentence_they_write():
     n = NpmProvider(FakeFetcher({url: NPM_FULL})).search(Query("npm:@scope/pkg"), 5)[0]
     assert n.metadata["provider_text"] == "Latest release 2.1.0 published 2026-10-30."
     assert n.metadata["summary"] == "A thing" and n.snippet == "Latest release 2.1.0 published 2026-10-30. A thing"
+
+
+def test_topic_search_uses_stable_release_dates_not_repository_push_times():
+    repo = "team/forest"
+    query = Query("forecasting", "technical", since=NOW-7*86400, purpose="recent open source releases")
+    search = "https://api.github.com/search/repositories?q=topic%3Aforecasting+pushed%3A%3E%3D2026-11-13&sort=stars&per_page=6"
+    releases = f"https://api.github.com/repos/{repo}/releases?per_page=5"
+
+    def release(tag, date, **extra):
+        return {"tag_name": tag, "html_url": f"https://github.com/{repo}/releases/tag/{tag}",
+                "published_at": date, "body": "The new engine supports weather forecasting.", **extra}
+
+    record = {"full_name": repo, "topics": ["forecasting"], "license": {"spdx_id": "MIT"}}
+    fetch = FakeFetcher({search: {"items": [record | {"full_name": "a/../../other"}, record, record]},
+                         releases: [release("old", "2026-10-01"), release("preview", "2026-11-19", prerelease=True),
+                                    release("wrong", "2026-11-19", html_url="https://github.com/other/other"),
+                                    release("v1", "2026-11-18")]})
+    usage = Usage()
+    row, = GitHubReleasesProvider(fetch).search(query, 5, usage=usage, budget=Budget())
+    assert row.metadata["tag"] == "v1" and row.metadata["release_topic"] == "forecasting"
+    assert fetch.urls == [search, releases] and usage.requests == 2
+    assert not GitHubReleasesProvider(fetch).accepts(Query("foo/bar", since=NOW, purpose=query.purpose))
+
+
+def test_measurement_search_requires_a_recent_abstract_with_the_quantity():
+    from neuroscifi.webcortex import intent
+    claim = "The coastal shelf contains 30 million oysters"
+    text = intent.measurement_terms(claim)
+    assert text == '"coastal shelf" "million oysters"'
+    url = "https://api.openalex.org/works?search=%22coastal+shelf%22+%22million+oysters%22&per-page=20&filter=from_publication_date%3A2026-11-13"
+    words = "The coastal shelf contains 28 million oysters".split()
+    record = {"title": "An estuary survey", "doi": "10.1234/abc", "publication_date": "2026-11-18",
+              "abstract_inverted_index": {w: [i] for i, w in enumerate(words)}}
+    fetch = FakeFetcher({url: {"results": [record | {"publication_date": "2018-01-01"},
+                                            record | {"abstract_inverted_index": {}},
+                                            record | {"is_retracted": True}, record]}})
+    query = Query(text, "academic", since=NOW-7*86400, purpose="recent measurements")
+    result, = OpenAlexProvider(fetch).search(query, 8)
+    assert "28 million oysters" in result.metadata["abstract"]
+
+
+@pytest.mark.parametrize("primary_ok", [True, False])
+def test_measurement_fallback_only_after_openalex_miss(primary_ok):
+    from neuroscifi.webcortex.providers.structured import EuropePMCProvider
+    query = Query('"coastal shelf" "million oysters"', "academic", since=NOW-7*86400, purpose="recent measurements")
+    abstract = "The coastal shelf contains 28 million oysters in the estuary."
+    row = {"doi": "10.1234/example", "title": "A recent census", "firstPublicationDate": "2026-11-19",
+           "abstractText": abstract}
+    request = "https://www.ebi.ac.uk/europepmc/webservices/rest/search?"
+    from urllib.parse import urlencode
+    request += urlencode({"query": 'TITLE_ABS:"coastal shelf" AND TITLE_ABS:"million oysters" AND '
+                          'FIRST_PDATE:[2026-11-13 TO 2026-11-20]', "format": "json", "resultType": "core",
+                          "pageSize": 5})
+    fetch = FakeFetcher({request: {"resultList": {"result": [row | {"firstPublicationDate": "2010-01-01"},
+                                                               row | {"firstPublicationDate": "2100-01-01"},
+                                                               row | {"isRetracted": "Y"}, row]}}})
+    url = "https://api.openalex.org/works?search=%22coastal+shelf%22+%22million+oysters%22&per-page=20&filter=from_publication_date%3A2026-11-13"
+    fetch.routes[url] = ({"results": [{"publication_date": "2026-11-18", "doi": "10.1234/abc",
+                          "abstract_inverted_index": {w: [n] for n, w in enumerate(abstract.split())}}]}
+                         if primary_ok else FetchError("rate_limited", url, "backoff", status=429))
+    registry = ProviderRegistry(providers.build(WebConfig(providers=["openalex", "europepmc"]), fetch, clock=lambda: NOW))
+    usage = Usage()
+    out = registry.search(QueryPlan((query,)), budget=Budget(), usage=usage)
+    match, = out.results
+    assert match.provider == ("openalex" if primary_ok else "europepmc")
+    assert fetch.urls == ([url] if primary_ok else [url, request])
+    assert len(fetch.urls) == usage.requests
+    assert not EuropePMCProvider(fetch).accepts(Query("coastal shelf", "academic"))
+    assert [p.name for p in providers.build(WebConfig(providers=["openalex"]), fetch)] == ["openalex"]

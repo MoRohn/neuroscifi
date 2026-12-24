@@ -132,7 +132,17 @@ import time  # noqa: E402
 from neuroscifi.webcortex import browser as browser_mod  # noqa: E402
 
 
+def _mac_process(pid, field):
+    import subprocess
+    return subprocess.run(["/bin/ps", "-p", str(pid), "-o", field + "="], capture_output=True,
+                          text=True, timeout=3).stdout.strip()
+
+
 def _alive(pid):
+    import sys
+    if sys.platform == "darwin":
+        status = _mac_process(pid, "stat")
+        return bool(status) and not status.startswith("Z")
     try:
         stat = open(f"/proc/{pid}/stat").read()
     except OSError:
@@ -161,7 +171,11 @@ class HangingFetcher:
             self.tree = [p for p in browser_mod._descendants(os.getpid()) if p not in self.before]
             for pid in self.tree:
                 try:
-                    self.cmdlines[pid] = open(f"/proc/{pid}/cmdline", "rb").read().decode("utf-8", "replace")
+                    import sys
+                    if sys.platform == "darwin":
+                        self.cmdlines[pid] = _mac_process(pid, "comm")
+                    else:
+                        self.cmdlines[pid] = open(f"/proc/{pid}/cmdline", "rb").read().decode("utf-8", "replace")
                 except OSError:
                     pass
             self.hung.set()
@@ -347,3 +361,51 @@ def test_robots_rules_apply_to_every_sub_resource(web):
     assert {r["path"] for r in web.requests_to("cdn2.example")} == {"/robots.txt", "/public/y.js"}
     outcomes = {e["url"]: e.get("code") or e["outcome"] for e in renderer.last_events if e.get("url")}
     assert outcomes["http://cdn2.example/private/x.js"] == "blocked_robots"
+
+
+@pytest.mark.parametrize("href,success", [("?page=2", True), ("?page=1", False),
+                                          ("https://other.example/?page=2", False), ("?page=2&buy=1", False)])
+def test_read_only_pagination_requires_changed_rows_and_current_page(web, href, success):
+    web.add("list.example", "/", f"""<a rel="next" href="{href}">Next</a><b aria-current="page">1</b>
+        <main><article>First result</article></main>""")
+    web.add("list.example", "/?page=2", """<b aria-current="page">2</b>
+        <main><article>Second result</article></main>""")
+    renderer = renderer_or_skip(fetcher_for(web))
+
+    def render():
+        return renderer.render("http://list.example/", budget=Budget(max_browser_sessions=1),
+                               usage=Usage(), selection="page:2")
+
+    if success:
+        result = render()
+        assert b"Second result" in result.body and b"First result" not in result.body
+        assert result.final_url == "http://list.example/?page=2"
+    else:
+        with pytest.raises(FetchError):
+            render()
+        assert all(r["path"] in ("/robots.txt", "/") for r in web.log)
+
+
+def test_filter_refuses_a_changed_control_with_unchanged_results(web):
+    web.add("stale.example", "/", """<select aria-label="Year"><option>2020</option><option>2021</option></select>
+        <output>In 2020, the park recorded 127 birds.</output>""")
+    with pytest.raises(FetchError):
+        renderer_or_skip(fetcher_for(web)).render("http://stale.example/", budget=Budget(max_browser_sessions=1),
+                                                  usage=Usage(), selection="2021")
+
+
+def test_client_side_filter_created_after_page_load(web):
+    web.add("dashboard.example", "/", """<main>Loading results</main><script>
+      const root = document.querySelector("main");
+      const control = document.createElement("select");
+      control.setAttribute("aria-label", "Survey year");
+      for (const yr of [2022, 2023]) control.add(new Option(yr, yr));
+      const out = document.createElement("output");
+      control.onchange = () => out.textContent = control.value + " count " + (control.value === "2023" ? 785 : 35);
+      root.replaceChildren(control, out);
+      control.onchange();
+    </script>""")
+    renderer = renderer_or_skip(fetcher_for(web))
+    result = renderer.render("http://dashboard.example/", budget=Budget(max_browser_sessions=1),
+                             usage=Usage(), selection_hint="2023")
+    assert b"2023 count 785" in result.body and b"2022 count 35" not in result.body

@@ -367,7 +367,7 @@ _PROVIDER_LABELS = (("pypi.org", "PyPI"), ("npmjs.org", "npm"), ("npmjs.com", "n
                     ("github.com", "GitHub"), ("arxiv.org", "arXiv"), ("ncbi.nlm.nih.gov", "PubMed"),
                     ("pubmed", "PubMed"), ("crossref.org", "Crossref"), ("openalex.org", "OpenAlex"),
                     ("wikipedia.org", "Wikipedia"), ("biorxiv.org", "bioRxiv"), ("medrxiv.org", "medRxiv"))
-_ACADEMIC_PROVIDERS = ("arXiv", "PubMed", "Crossref", "OpenAlex", "bioRxiv", "medRxiv")
+_ACADEMIC_PROVIDERS = ("arXiv", "PubMed", "Europe PMC", "Crossref", "OpenAlex", "bioRxiv", "medRxiv")
 REGISTRY_PROVIDERS = ("PyPI", "npm", "OSV", "GitHub")
 REGISTRY_KEYS = ("latest", "latest_version", "ecosystem", "tag", "tag_name", "advisory_id", "osv_id")
 REGISTRY_RECORDS = ("package", "advisory", "release")
@@ -495,6 +495,8 @@ def claim_key(sentence: str, question_stems=()) -> str:
 def _provider(doc: Document) -> str:
     md = doc.metadata or {}
     label = md.get("provider") or md.get("source")
+    if label == "europepmc":
+        return "Europe PMC"
     if isinstance(label, str) and label.strip():
         for _, nice in _PROVIDER_LABELS:
             if label.strip().lower() == nice.lower():
@@ -537,6 +539,8 @@ def registry_record(doc: Document) -> bool:
     if doc.kind != "api" and doc.retrieval_mode != "api":
         return False
     md = doc.metadata or {}
+    if md.get("release_topic"):
+        return False  # date of an event, not the present state of a registry
     return _provider(doc) in REGISTRY_PROVIDERS or any(md.get(k) for k in REGISTRY_KEYS)
 
 
@@ -1089,6 +1093,10 @@ def extract_claims(doc: Document, question: str, *, max_claims: int = 8, salienc
         if not safety.scan_injection(provider_text):
             candidates.append((T.collapse(provider_text), "metadata",
                                {"record_id": list(record_ids) or None, "provider_text": True}, True))
+    # Numbered findings in abstracts often form one long sentence. Keep only complete list
+    # items, with their original uncertainty and qualifications, subject to the usual checks.
+    if primary and md.get("abstract"):
+        body = re.sub(r"[;:]\s+(?:and\s+)?\(\d{1,2}\)\s+", "\n", body)
     for sentence in T.sentences(body, hard_newlines=doc.kind in HARD_LINE_KINDS):
         sentence = T.strip_heading(sentence)            # "Abstract A key challenge ..." (RT-W-06)
         n = len(sentence.split())
@@ -1198,6 +1206,18 @@ def different_subjects(a: Claim, b: Claim) -> bool:
     return bool(sa - set(_stems(b.text))) and bool(sb - set(_stems(a.text)))
 
 
+_DATED_EVENT = re.compile(r"\bwas (launched|founded|opened|established|completed|inaugurated|born) on\b", re.I)
+
+
+def _dated_event(claim):
+    """A single dated action. Qualifiers following the date need not match between accounts."""
+    if len(claim.values or ()) != 1 or not re.fullmatch(r"\d{4}-\d\d-\d\d", claim.values[0]):
+        return None
+    verbs = _DATED_EVENT.findall(claim.text)
+    if len(verbs) == 1 and not _reports_only(claim):
+        return verbs[0].casefold()
+
+
 def similarity(a: Claim, b: Claim) -> float:
     """max(key-token Jaccard, shingle Jaccard of normalised texts) — 0 when neither passes its threshold or the
     claims are about different subjects (different_subjects: question terms; subjects_compatible: primary subject
@@ -1210,6 +1230,11 @@ def similarity(a: Claim, b: Claim) -> float:
     if kj >= CLUSTER_KEY_JACCARD or sj >= CLUSTER_TEXT_SHINGLE:
         return max(kj, sj)
     if _same_record(a, b):
+        return CLUSTER_KEY_JACCARD
+    # Different extra details can dilute lexical overlap. A shared named subject
+    # and the same dated predicate identify the slot, even for conflicting dates.
+    if (a.kind != "metadata" and b.kind != "metadata" and _subject_of(a) and _subject_of(a) == _subject_of(b)
+            and (verb := _dated_event(a)) and verb == _dated_event(b)):
         return CLUSTER_KEY_JACCARD
     return 0.0
 

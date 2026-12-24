@@ -132,6 +132,10 @@ def _source_dates(doc: Document) -> dict:
         out["modified_at"] = doc.modified_at
         if md.get("modified_source"):
             out["modified_source"] = md["modified_source"]
+    if doc.retrieval_mode == "api":
+        field = {"pypi": "info.version", "npm": "dist-tags.latest", "github": "tag_name"}.get(md.get("provider"))
+        if field and (md.get("latest") or md.get("latest_stable") or md.get("release_topic")):
+            out["release_field"] = field
     if md.get("future_published_at") is not None:
         out["future_published_at"] = md["future_published_at"]
         out["date_note"] = md.get("date_note")
@@ -238,7 +242,10 @@ def _supporting(c: ClaimCluster) -> list[Claim]:
 
 def _restating(c: ClaimCluster) -> list[Claim]:
     rep = _representative(c)
-    return [x for x in _supporting(c) if rep is not None and _claims.restates(rep, x)]
+    # A near-duplicate can omit a material qualifier. Keep it as corroboration,
+    # never as a direct citation for words that are missing from the source.
+    return [x for x in _supporting(c) if rep is not None and _claims.restates(rep, x)
+            and (rep.kind == "metadata" or " ".join(rep.text.split()) in " ".join(x.text.split()))]
 
 
 def _cite_cluster(c: ClaimCluster, sources: _Sources) -> list[int]:
@@ -523,7 +530,9 @@ def checkable_statement(text: str) -> str | None:
     s = s.rstrip(" ?.!")
     if not s or _WH_QUESTION.match(s):
         return None
-    m = _YES_NO_LATEST.match(s) if question else None
+    latest = re.sub(r"^(is )(?:(?:pypi|npm):)?([^ ]+ (?:version )?v?\d+(?:\.\d+)+) (?:still )?current$",
+                    r"\1\2 the latest release", s, flags=re.I)
+    m = _YES_NO_LATEST.match(latest) if question else None
     if m:
         neg = "not " if m.group("neg") else ""
         return f"The latest release of {m.group('x')} {m.group('aux').lower()} {neg}{m.group('v')}"
@@ -1859,6 +1868,24 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
         factor = 1.0 if ok else (UNDATED_VALUE if ok is None else STALE_VALUE)
         return c.confidence * (rep.relevance if rep else 0.0) * factor
 
+    preview = re.compile(r"\b(?:alpha|beta|preview|pre[- ]?release|nightly|release candidate|rc)\d*\b", re.I)
+    stable_release = (cls == "release" and re.search(r"\b(?:latest|current|stable|newest)\b", question, re.I)
+                      and not preview.search(question))
+
+    from .intent import measurement_terms
+    measured = measurement_terms(assessment.get("claim") or "")
+    phrases = re.findall(r'"([^"]+)"', measured.casefold()) if measured else []
+
+    def measurement_rank(rep):
+        if not phrases or not rep:
+            return 0
+        # A quoted figure for the same quantity, including a different value, is more
+        # useful than a title mentioning the topic or an unrelated number in the paper.
+        text = rep.text.casefold()
+        if not all(p in text for p in phrases) or not re.search(r"\d\s+" + re.escape(phrases[-1]) + r"\b", text):
+            return 2
+        return 0 if temporal.window_ok(rep.published_at, required, now) else 1
+
     def order(t):            # UAT-W-24: on-subject first, then the question's sense, relation coverage, value
         c = t[0]
         rep = _representative(c)
@@ -1868,7 +1895,8 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
         sides = {x["a"] for x in c.contradicting} | {x["b"] for x in c.contradicting}
         claims = [rep] + [x for x in c.claims if x.id in sides and x is not rep]
         return (min(subject_tier(x, focus) for x in claims), 0 if any(x.source_url in own_sense for x in claims)
-                else 1, -max(relation_coverage(x, focus) for x in claims),
+                else 1, measurement_rank(rep), int(bool(stable_release and preview.search(c.statement))),
+                -max(relation_coverage(x, focus) for x in claims),
                 -max(historical and first_release(x.text) for x in claims), -t[1], c.key, c.statement)
 
     ranked = sorted(((c, value(c)) for c in usable if report_safe_text(_representative(c)) == c.statement),
@@ -1888,7 +1916,53 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
 
     # answer items (quotes) first: they get the lowest source numbers
     items = []
-    for c, v in ranked[:MAX_ANSWER_ITEMS]:
+    day = assessment.get("service_date")
+    candidates = ranked
+    if window and mode == "scientific":
+        # A recently retrieved encyclopedia page cannot lead a request for recent studies.
+        # Keep background material and record titles in findings, and prefer direct dated passages.
+        def stems(text):
+            return {T.stem(t) for t in T.content_tokens(text)}
+
+        wanted = stems(question)
+        def recent_passage(rep):
+            if not rep or rep.kind == "metadata" or not temporal.window_ok(rep.published_at, required, now):
+                return False
+            overlap = stems(rep.text) & wanted
+            return bool(overlap and len(overlap | (stems(rep.title or "") & wanted)) >= min(2, len(wanted)))
+
+        current = [(c, v) for c, v in ranked if recent_passage(_representative(c))]
+        if current:
+            candidates = current
+    topics = {d.canonical_url: d.metadata["release_topic"] for d in documents if d.metadata.get("release_topic")}
+    if topics:
+        def topic_hit(rep):
+            topic = topics.get(rep.source_url)
+            return not topic or rep.kind == "metadata" or re.search(r"\b" + re.escape(topic) + r"\b", rep.text, re.I)
+        candidates = [(c, v) for c, v in candidates if topic_hit(_representative(c))]
+    if day:
+        # A regular timetable and a holiday exception can both be accurate. Never let the
+        # former answer a date-specific question just because it has more matching words.
+        from .intent import service_subject
+
+        def tokens(text):
+            return {T.stem(t) for t in re.findall(r"[^\W_]+", text.casefold())}
+
+        subject = tokens(service_subject(question))
+
+        def applies(cluster):
+            # Different routes can share a city, publisher, page and exception date.
+            # Require the named service in this passage, never just the page title.
+            if not subject or not subject <= tokens(cluster.statement):
+                return False
+            dates = {datetime.fromtimestamp(at, timezone.utc).date().isoformat()
+                     for at in temporal.event_dates(cluster.statement)}
+            return dates == {day["date"]} and re.search(
+                r"\b(?:run(?:s|ning)?|operat\w*|schedul\w*|service|open\w*|clos\w*|suspend\w*|"
+                r"cancel\w*|arriv\w*|depart\w*|delay\w*|fare\w*|hour\w*|forecast|weather)\b",
+                cluster.statement, re.I)
+        candidates = [(c, v) for c, v in ranked if applies(c)]
+    for c, v in candidates[:MAX_ANSWER_ITEMS]:
         rep = _representative(c)
         copies, independent = _support_counts(c)
         items.append({"text": c.statement, "type": "template" if rep and rep.kind == "metadata" else "quote",
@@ -1913,7 +1987,7 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
         if id(c) in old_ids:
             finding["superseded"] = True
         findings.append(finding)
-    for entry, (c, _) in [*zip(items, ranked), *zip(findings, ranked)]:     # numbered after the restating ones
+    for entry, (c, _) in [*zip(items, candidates), *zip(findings, ranked)]:     # numbered after the restating ones
         entry["corroborating"] = _corroborating(c, sources)
     related = list(zip(findings, [c for c, _ in ranked]))     # numbered last, after every cited source
     if mode == "scientific":
@@ -1948,6 +2022,9 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     newest = max(stamps) if stamps else None
     observed = [d.retrieved_at for d in answer_docs if _observed_live(d) and d.retrieved_at is not None]
     satisfied = historical or lasting or any(temporal.window_ok(_fresh_ts(d), required, now) for d in answer_docs)
+    if phrases and not historical and not lasting:
+        # A recent but unrelated number in the same paper cannot make an older measurement current.
+        satisfied = any(measurement_rank(_representative(c)) == 0 for c, _ in candidates[:len(items)])
     live = any(d.retrieval_mode in LIVE_MODES for d in cited)
     freshness = {"class": cls, "window_seconds": window, "ttl_seconds": class_ttl, "required_seconds": required,
                  "satisfied": bool(satisfied), "newest_source_at": newest,
@@ -1975,6 +2052,11 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     if cited and not live:
         oldest = min(d.retrieved_at for d in cited)
         limitations.append(f"Served from cache retrieved {temporal.describe_age(oldest, now)}; not re-verified live")
+    quarantine = None
+    if documents and all(_claims.adversarial_document(doc) for doc in documents):
+        quarantine = ("Every source read contained instructions directed at an agent. "
+                      "I could not verify the answer independently.")
+        limitations.append(quarantine)
     if not usable and not (down and not documents):      # with the engine down, its sentence already says so
         limitations.append("No claim relevant to the question could be extracted from the sources read" if documents
                            else "No source was read, so no claim could be extracted")
@@ -2046,9 +2128,16 @@ def synthesize(question: str, assessment: dict | None, documents, clusters, *, n
     quoted = [r for r in (_representative(c) for c, _ in ranked) if r is not None and r.kind != "metadata"]
     notable = bool(quoted) and all((r.flags or {}).get("notable") for r in quoted)
     registry_live = any(_observed_live(d) for d in answer_docs)
-    lead = _lead(documents, usable, ranked, satisfied, newest, required, now, live, cited, registry_live, lasting)
+    lead = quarantine or _lead(documents, usable, candidates, satisfied, newest, required, now, live, cited,
+                               registry_live, lasting)
     if down and not documents:
         lead = limitations[0]
+    if day:
+        if not items or not satisfied:
+            lead = f"I couldn't verify the service for {day['date']} ({day['zone']}) including exceptions."
+            limitations.append(lead)
+        else:
+            lead = f"For {day['date']} ({day['zone']}), the dated service information says the following."
     if notable:            # W-19: a request without a question gets the pages' notable statements, not answers
         for entry in items + findings:
             entry["notable"] = True
@@ -2210,7 +2299,9 @@ def context_pack(report: dict, *, max_tokens: int) -> dict:
     for _, _, textv, it in candidates:
         cites = [n for n in it.get("citations", []) if n in by_n]
         new = [n for n in cites if n not in have]
-        cost = _estimate(textv) + 2 + sum(_estimate(f"[{n}] {by_n[n]['title']} {by_n[n]['url']}") for n in new)
+        cost = _estimate(textv) + 2 + sum(_estimate(
+            f"[{n}] {by_n[n]['title']} {by_n[n]['url']} {by_n[n].get('published_at') or ''} "
+            f"{by_n[n].get('retrieved_at') or ''} {by_n[n].get('release_field') or ''}") for n in new)
         if used + cost > max_tokens:
             continue
         used += cost
@@ -2218,7 +2309,8 @@ def context_pack(report: dict, *, max_tokens: int) -> dict:
             have.add(n)
             s = by_n[n]
             sources.append({"n": n, "title": s["title"], "url": s["url"], "domain": s["domain"],
-                            "published_at": s["published_at"]})
+                            "published_at": s["published_at"], "retrieved_at": s.get("retrieved_at"),
+                            **({"release_field": s["release_field"]} if s.get("release_field") else {})})
         src = by_n[cites[0]]["url"] if cites else ""
         items.append({"content": safety.untrusted(textv, src), "type": it.get("type", "quote"), "citations": cites,
                       "confidence": it.get("confidence"), "status": it.get("status")})

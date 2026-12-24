@@ -458,6 +458,8 @@ note "install package from $TARGET"
 if [ "$WEB" -eq 1 ]; then
   # pip's extras syntax: a source folder becomes "DIR[web]", a wheel "FILE[web]".
   act "$PREFIX/venv/bin/python" -m pip install "${PIPARGS[@]}" "$TARGET[web]"
+  act env PLAYWRIGHT_BROWSERS_PATH=0 "$PREFIX/venv/bin/python" -m playwright install chromium ||
+    echo "Sandboxed Chromium unavailable. Static research still works." >&2
 else
   act "$PREFIX/venv/bin/python" -m pip install "${PIPARGS[@]}" "$TARGET"
 fi

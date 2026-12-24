@@ -1414,6 +1414,7 @@ install_python() {
     fi
     if [ "$DRY_RUN" = 1 ]; then
         row "Packages" "would install NeuroSciFi's Python packages: uv pip install -e '.[web,crypto]'"
+        row "Web renderer" "would install Playwright Chromium and check that its sandbox starts"
         return 0
     fi
     IP_NEW=0
@@ -1434,6 +1435,10 @@ install_python() {
     "$VENV/bin/nsf" --version >/dev/null 2>&1 \
         || { finish "not done"; fail "the nsf command does not run after the install" "run the same command again; if it stops again, the log says why"; }
     finish
+    if ! logged "$VENV/bin/python" -m playwright install chromium ||
+       ! logged "$VENV/bin/python" -m neuroscifi.webcortex.browser; then
+        warn "Web renderer" "Sandboxed Chromium unavailable. Static research still works. Run $VENV/bin/python -m neuroscifi.webcortex.browser for diagnostics."
+    fi
     APP_VERSION=$("$VENV/bin/nsf" --version 2>/dev/null | awk '{ print $2 }')
     if [ -e "$APP/.git" ] && have git; then APP_VERSION="$APP_VERSION $(git -C "$APP" rev-parse --short HEAD 2>/dev/null)"
     elif IP_COMMIT=$(head -n 1 "$APP/.neuroscifi-archive" 2>/dev/null) && [ -n "$IP_COMMIT" ]; then

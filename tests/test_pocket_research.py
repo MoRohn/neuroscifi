@@ -791,3 +791,15 @@ def test_day1_p7_unpairing_the_owners_own_phone_keeps_the_research_asked_from_it
     assert spark.req("research_list", {}, token)[0] == 403
     with closing(istore.connect(spark.instance)) as db:
         assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 1
+
+
+def test_day_followup_is_scoped_to_the_pairing(spark, devices):
+    phone, linked, other = devices
+    first = submit(spark, phone, "Is Harbor bus running tomorrow?")
+    assert first[0] == 201, first
+    status, answer = submit(spark, linked, "What about Sunday?")
+    assert status == 201, answer
+    task = spark.req("research_get", {"id": answer["id"]}, linked)[1]
+    assert task["objective"] == "Is Harbor bus running on Sunday?"
+    assert "Harbor" not in str(submit(spark, other, "What about Sunday?"))
+    assert "Harbor" not in str(spark.req("research_list", {}, other))

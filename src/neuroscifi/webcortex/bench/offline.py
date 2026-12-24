@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import resource
 import sqlite3
+import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
@@ -174,7 +175,7 @@ def _size(path: Path) -> int:
 
 
 def _rss_bytes() -> int:
-    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * 1024     # Linux reports KiB
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * (1 if sys.platform == "darwin" else 1024)
 
 
 class _Bench:
@@ -218,11 +219,13 @@ class _Bench:
         now = self.tick()
         cache = svc_mod.cache_path(path)
         before = (_size(path), _size(cache))
+        services.stage_trace = {}
         started = time.perf_counter()
         task = orchestrator.submit(db, question, now, mode=mode, budget=budget, origin="bench")
         done = orchestrator.run(db, task["id"], services)
         wall = time.perf_counter() - started
         record = {"key": key, "question": question, "task_id": done["id"], "mode": done["mode"],
+                  "stage_ms": services.stage_trace.get(done["id"], {}),
                   "status": done["status"], "error": done["error"], "report": done["result"] or {},
                   "usage": done["usage"], "budget": done["budget"], "wall_seconds": wall,
                   "db_growth": _size(path) - before[0], "cache_growth": _size(cache) - before[1], "db": db}
@@ -823,6 +826,8 @@ class _Bench:
             by_mode.setdefault(r["mode"], []).append(r["wall_seconds"])
         timing = {"label": "wall-clock seconds on this host, offline (loopback FixtureWeb); not comparable to live",
                   "per_mode_seconds": {m: M.summary(v) for m, v in sorted(by_mode.items())},
+                  "by_question": {r["key"]: {"seconds": round(r["wall_seconds"], 4),
+                                              "stage_ms": r["stage_ms"]} for r in main},
                   "all_tasks_seconds": M.summary([r["wall_seconds"] for r in main]),
                   "extraction_ms": extraction_ms, "probe_seconds": self.probe_seconds,
                   "run_seconds": round(time.perf_counter() - started, 3)}

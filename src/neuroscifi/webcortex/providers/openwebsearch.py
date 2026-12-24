@@ -37,6 +37,7 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import sys
 import threading
 import time
 from urllib.error import URLError
@@ -433,9 +434,33 @@ def _is_loopback_host(host: str) -> bool:
         return False
 
 
+def _mac_ps(pid, field):
+    if pid <= 0:
+        return ""
+    try:
+        return subprocess.check_output(["/bin/ps", "-ww", "-p", str(pid), "-o", field + "="],
+                                       env={"LC_ALL": "C", "TZ": "UTC"}, text=True, timeout=2,
+                                       stderr=subprocess.DEVNULL).strip()
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return ""
+
+
+def _mac_listeners(port):
+    # Attribute the listening socket itself. A response from a different process is never sufficient.
+    try:
+        output = subprocess.check_output(["/usr/sbin/lsof", "-nP", "-a", f"-iTCP:{int(port)}",
+                                          "-sTCP:LISTEN", "-Fp"], text=True, timeout=2,
+                                         stderr=subprocess.DEVNULL)
+        return {int(s[1:]) for s in output.splitlines() if s.startswith("p") and s[1:].isdigit()}
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return set()
+
+
 def _starttime(pid: int) -> str | None:
     """Start time of a process (field 22 of /proc/<pid>/stat, clock ticks since boot): pid + start time names one
     process even after the pid number is recycled."""
+    if sys.platform == "darwin":
+        return _mac_ps(pid, "lstart").replace(" ", "_") or None
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
         return stat[stat.rfind(")") + 2:].split()[19]
@@ -470,6 +495,8 @@ def _listen_inodes(port: int) -> set | None:
 def _listens(pid: int, port: int) -> bool | None:
     """Whether process pid owns a socket listening on TCP `port` (Linux /proc); None where neither /proc/net nor
     /proc/self/net has a table."""
+    if sys.platform == "darwin":
+        return _mac_listeners(port) == {pid}
     inodes = _listen_inodes(port)
     if inodes is None:
         return None
@@ -489,6 +516,16 @@ def _listens(pid: int, port: int) -> bool | None:
 def _port_open(host: str, port: int, timeout: float = 0.5) -> bool:
     """Whether some process holds host:port: a listening socket in /proc/net or /proc/self/net (any process, even
     one that never accepts), else a TCP connection being accepted (whatever speaks there)."""
+    if sys.platform == "darwin" and host in ("127.0.0.1", "::1"):
+        # Status must not spawn a process or fill a passive listener's accept queue.
+        import errno
+        with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                probe.bind((host, int(port)))
+            except OSError as exc:
+                return exc.errno == errno.EADDRINUSE
+            return False
     if _listen_inodes(port):
         return True
     try:
@@ -523,6 +560,9 @@ def _private_open(path: Path, flags: int):
 
 def _alive(pid: int) -> bool:
     """True while the process exists and is not a zombie (exited, waiting to be reaped by its parent)."""
+    if sys.platform == "darwin":
+        status = _mac_ps(pid, "stat")
+        return bool(status) and not status.startswith("Z")
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
     except OSError:
@@ -604,6 +644,16 @@ class Daemon:
         try:
             recorded = self.pid_path.read_text().split()
             pid = int(recorded[0])
+            if pid <= 0:
+                return None
+            if sys.platform == "darwin":
+                if len(recorded) != 2 or _starttime(pid) != recorded[1]:
+                    return None
+                cmd = _mac_ps(pid, "command")
+                suffix = f" {self.entry} serve --host {self.host} --port {int(self.port)}"
+                if not cmd.endswith(suffix) or not _listens(pid, self.port):
+                    return None
+                return pid if _starttime(pid) == recorded[1] else None
             cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
         except (OSError, ValueError, IndexError):
             return None
@@ -680,7 +730,7 @@ class Daemon:
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline and _alive(pid):
                 time.sleep(0.1)
-            if _alive(pid):
+            if _alive(pid) and self._recorded_pid() == pid:
                 os.kill(pid, 9)
         self._proc = None
         try:

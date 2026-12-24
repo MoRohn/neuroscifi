@@ -182,6 +182,11 @@ def _answer(db, text, now, *, person=store.OWNER, surface="console", voice_sessi
                    gateway=gateway)
     if first is not None:
         return first
+    from ..webcortex import intent
+    day = intent.followup(text)
+    if day and day.get("day_only") and not store.turns(db, person, thread=store.thread_for(db, person, now), limit=1):
+        return _by_code(db, person, text.strip(), day["clarify"], "casual", ["question"], surface, voice_session,
+                        request, now)
     cfg = config.get(db, person)
     if not cfg["talk"]:          # N5: no conversation answers, so only a question about the world may be researched
         return _without_model(db, person, text.strip(), surface, voice_session, request, now, why=TALK_OFF)
@@ -578,8 +583,11 @@ def for_research_without_model(text) -> bool:
     the cues cannot read, one not in English (danger_help.language): privacy first, it is never sent (Day 1 review)."""
     if not readable(text):
         return False
+    from ..webcortex import intent
     found = cues.read(text.replace("？", "?")).cues
-    if not found & {"question", "look_up"} or found & NOT_THE_WORLD or _LOCAL.search(text):
+    if intent.local_only(text) or found & NOT_THE_WORLD or _LOCAL.search(text):
+        return False
+    if not found & {"question", "look_up"} and not intent.public_lookup(text):
         return False
     from ..webcortex import orchestrator   # an action opener, after "please" or "can you": a request, not a question;
     # the person's own files (Day 1 package 5, the words action recognition reads): never a web search

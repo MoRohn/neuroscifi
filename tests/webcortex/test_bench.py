@@ -158,3 +158,15 @@ def test_noise_page_never_leads_the_answer(result):
     a02 = next(i for i in result["metrics"]["authoritative"]["items"] if i["id"] == "A02")
     assert a02["noise"]["acquired"] and not a02["noise"]["top_quote_from_noise_page"], a02
     assert a02["answer_correct_top"], a02
+
+
+def test_first_publication_excludes_summary_retrieval_time_and_later_citations():
+    from neuroscifi.webcortex.bench.live import first_publication
+    report = {"as_of": C.T0, "freshness": {"satisfied": True, "required_seconds": 86400},
+              "answer": [{"status": "summary", "citations": [1, 2]},
+                         {"citations": [1]}, {"citations": [2]}],
+              "sources": [{"n": 1, "retrieved_at": C.T0}, {"n": 2, "published_at": C.T0 - 120}]}
+    assert first_publication(report) == {"cited": True, "newest": None, "in_window": False}
+    for offset, expected in [(3600, False), (-90000, False), (-120, True)]:
+        report["sources"][0]["published_at"] = C.T0 + offset
+        assert first_publication(report)["in_window"] is expected

@@ -369,6 +369,13 @@ def _parse(text: str, status: bool) -> Intent:
     hit = _fuzzy(canon)
     if hit:
         return hit
+    from ..webcortex import intent
+    if (intent.followup(original) or {}).get("day_only"):
+        return Intent("research", original, open=True)
+    if intent.public_lookup(original):
+        from ..dialogue.turn import for_research_without_model
+        if for_research_without_model(original):
+            return Intent("research", original, open=True)
     if len(norm.split()) >= MIN_QUESTION_WORDS:
         if not (original.rstrip().endswith("?") or _ASKS.match(norm)):
             return Intent("chatter")

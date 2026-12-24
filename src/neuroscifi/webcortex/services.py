@@ -94,6 +94,7 @@ class Services:
     config: object
     holder: str = field(default_factory=holder_id)
     db_path: str | None = None
+    stage_trace: dict | None = None  # opt-in, ephemeral wall durations for a replay with a frozen task clock
 
     def persist(self, db, now=None):
         """Save the registry's provider health (procedural memory) and record public-cache quarantines."""

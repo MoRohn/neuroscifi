@@ -64,13 +64,42 @@ function markerValid(pkg) {
   }
 }
 
+// The upstream request adapter forces mainland China and disables English results for *every*
+// question. Let the public endpoint negotiate its locale. Keep the redirect and host checks.
+const BING = "build/engines/bing/bing.js";
+function localize(text) {
+  const expected = [
+    ["const BING_BASE_URL = 'https://cn.bing.com/search';", "const BING_BASE_URL = 'https://www.bing.com/search';"],
+    ["    url.searchParams.set('setlang', 'zh-CN');", ""],
+    ["    url.searchParams.set('ensearch', '0');", ""],
+    ["    url.searchParams.set('first', String(1 + pageNumber * 10));",
+      "    if (pageNumber > 0) url.searchParams.set('first', String(1 + pageNumber * 10));"],
+    ["    'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',", ""],
+  ];
+  for (const [old, replacement] of expected) {
+    if (text.split(old).length !== 2) throw new Error("Bing request adapter changed. Review the pinned build.");
+    text = text.replace(old, replacement);
+  }
+  return text;
+}
+
 export function apply(packageDir) {
   const pkg = join(resolve(packageDir), "node_modules", "open-websearch");
   const version = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).version;
   if (version !== PINNED_VERSION) {
     throw new Error(`open-websearch ${version} installed; this patch is reviewed for ${PINNED_VERSION} only`);
   }
-  if (markerValid(pkg)) return { changed: false, marker: join(pkg, MARKER) };
+  if (markerValid(pkg)) {
+    const path = join(pkg, MARKER);
+    const marker = JSON.parse(readFileSync(path, "utf8"));
+    if (marker.localeNeutral) return { changed: false, marker: path };
+    // Upgrade a previously verified patch without accepting changes to unverified engine code.
+    const patched = localize(readFileSync(join(pkg, BING), "utf8"));
+    writeFileSync(join(pkg, BING), patched);
+    marker.files[BING] = sha256(patched);
+    writeFileSync(path, JSON.stringify({...marker, localeNeutral: true}, null, 1) + "\n");
+    return { changed: true, marker: path, files: [BING] };
+  }
   for (const [rel, needles] of Object.entries(TARGETS)) {
     const text = readFileSync(join(pkg, rel), "utf8");
     const missing = needles.filter((needle) => !text.includes(needle));
@@ -79,10 +108,11 @@ export function apply(packageDir) {
                       "the engine code differs from the reviewed 2.2.0 build");
     }
   }
+  const bing = localize(readFileSync(join(pkg, BING), "utf8"));
   const files = {};
   for (const path of jsFiles(join(pkg, "build"))) {
     const text = readFileSync(path, "utf8");
-    const patched = text.replace(FORGED, (_match, quote) => `${quote}${USER_AGENT}${quote}`);
+    const patched = (path === join(pkg, BING) ? bing : text).replace(FORGED, (_match, quote) => `${quote}${USER_AGENT}${quote}`);
     const rel = relative(pkg, path).split("\\").join("/");
     if (patched !== text) writeFileSync(path, patched);
     if (patched !== text || rel in TARGETS) files[rel] = sha256(patched);
@@ -91,7 +121,7 @@ export function apply(packageDir) {
   for (const rel of Object.keys(TARGETS)) {
     if (leftover.test(readFileSync(join(pkg, rel), "utf8"))) throw new Error(`${rel}: forged User-Agent left`);
   }
-  writeFileSync(join(pkg, MARKER), JSON.stringify({ version, user_agent: USER_AGENT, files }, null, 1) + "\n");
+  writeFileSync(join(pkg, MARKER), JSON.stringify({ version, user_agent: USER_AGENT, localeNeutral: true, files }, null, 1) + "\n");
   return { changed: true, marker: join(pkg, MARKER), files: Object.keys(files) };
 }
 
