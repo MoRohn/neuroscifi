@@ -8,23 +8,7 @@ from __future__ import annotations
 import re
 import time
 
-_REQUEST = re.compile(
-    r"what version(?: of (?P<project>omarchy|github:[a-z0-9-]+/[a-z0-9_.-]+))? is installed on "
-    r"(?:my |the )?(?P<device>[a-z0-9-]{3,40})(?: machine| computer| laptop| desktop)?[?,.]? "
-    r"(?:and )?is (?:it|that|that version) (?:still )?(?:current|up[- ]to[- ]date|the latest)\??", re.I)
 VERSION = re.compile(r"v?(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}")
-
-
-def request(text):
-    match = _REQUEST.fullmatch(" ".join(text.split()))
-    if not match:
-        return None
-    label = match["device"]
-    project = match["project"]
-    if not project and label.lower() != "omarchy":
-        return None
-    repo = "omacom/omarchy" if not project or project.lower() == "omarchy" else project[7:]
-    return label, repo
 
 
 def observe(run, label, project):

@@ -32,6 +32,9 @@
   "neuroscifi.stack.contract:probe": {
    "read:platform.system": 1
   },
+  "neuroscifi.webcortex.bench.offline:_rss_bytes": {
+   "layer:.adapters": 1
+  },
   "neuroscifi.webcortex.cli:node_info": {
    "path:/proc": 2,
    "which:nvidia-smi": 1

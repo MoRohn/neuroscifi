@@ -551,7 +551,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             raise
         cfg, web_off = state.get_config(db), off
     state.require_writable(db)
-    from .intent import local_only
+    from .intent import device_release, local_only
     if isinstance(objective, str) and local_only(objective) and mode != "act":
         raise Conflict("This question requests an offline answer. Nothing was sent to the web.")
     context = _context(context)
@@ -586,8 +586,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                               f"autonomous research or to a monitor the owner did not authorise (origin {origin})")
     if family is not None and (not isinstance(family, str) or not 0 < len(family) <= 64):
         raise ValidationError("family must be a digest string")
-    from ..nervous import releases
-    comparison = releases.request(objective)
+    comparison = device_release(objective)
     if comparison and (mode == ACT or context):
         raise ValidationError("A release comparison is read-only and takes no additional context.")
     if comparison and mode is None:
@@ -1277,8 +1276,7 @@ class _Run:
             assessment["service_date"] = day
         device_query = self.checkpoint.get("device_release")
         if device_query:
-            from ..nervous import releases
-            _, repo = releases.request(self.objective)
+            _, repo = intent.device_release(self.objective)
             assessment.update(needs_web=True, urls=[], packages=[], kinds=["technical"], freshness_class="release",
                               dependency_check=False, reasons=["check upstream stable release"])
         assessment["assessed_mode"], assessment["mode"] = assessment.get("mode"), self.mode
@@ -3111,9 +3109,9 @@ def _execute(db, task_id, services, *, resume):
             run.stage("synthesizing")
             report = run.synthesize()
             if run.checkpoint.get("device_release"):
-                from ..nervous import releases
-                from . import synthesis as release_synthesis
-                releases.compare(run, report, releases.request(run.objective))
+                from ..nervous import runner
+                from . import intent, synthesis as release_synthesis
+                runner.compare_release(run, report, intent.device_release(run.objective))
                 report["context_pack"] = release_synthesis.context_pack(report, max_tokens=run.budget.max_context_tokens)
             elif run.cfg.verification_escalation and not run.is_done("escalating"):
                 report = run.escalate_verification(report)

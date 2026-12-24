@@ -7,7 +7,6 @@ import json
 import pytest
 
 from neuroscifi.instance import store
-from neuroscifi.nervous import releases
 from neuroscifi.voice.bridge import compose_answer
 from neuroscifi.webcortex import intent, orchestrator, services, state
 from neuroscifi.webcortex.config import WebConfig
@@ -37,8 +36,8 @@ def test_upgrade_preserves_renderer_refusal():
 def test_scoped_discovery_does_not_share_authority_or_context(instance):
     db, _ = instance
     q = "What version is installed on my Omarchy machine, and is it current?"
-    assert releases.request(q) == ("Omarchy", "omacom/omarchy")
-    assert not releases.request(q + " Install it.")
+    assert intent.device_release(q) == ("Omarchy", "omacom/omarchy")
+    assert not intent.device_release(q + " Install it.")
     original = orchestrator.submit(db, q, NOW)
     assert original["id"] != orchestrator.submit(db, q, NOW, nervous_offer=False)["id"]
     assert original["id"] != orchestrator.submit(db, q, NOW, project="A")["id"]
@@ -211,3 +210,13 @@ def test_specialists_use_screened_subjects_only_when_configured():
     assert all(t.kind != "technical" for t in intent.plan(q, a, now=NOW, specialists=set()).queries)
     assert all("forecasting" not in t.text for t in
                intent.plan(q, a, now=NOW, specialists={"github"}, local_terms=["forecasting"]).queries)
+
+
+def test_duration_is_not_a_request_for_current_opening_hours():
+    for text in ("Do these headphones last 60 hours on one charge?", "How many hours does this battery last?",
+                 "Is it true that the radio plays for twelve hours?"):
+        assert not intent.public_lookup(text)
+        assert intent.assess(text, now=NOW)["freshness_class"] == "stable"
+    for text in ("What are the museum hours?", "Is the museum open for 24 hours?"):
+        assert intent.public_lookup(text)
+        assert intent.assess(text, now=NOW)["freshness_class"] == "volatile"

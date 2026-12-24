@@ -13,7 +13,11 @@
    "path:/proc": 4
   },
   "neuroscifi.webcortex.providers.openwebsearch:_listens": {
-   "path:/proc": 2
+   "path:/proc": 2,
+   "layer:.adapters": 1
+  },
+  "neuroscifi.webcortex.providers.openwebsearch:_port_open": {
+   "layer:.adapters": 1
   }
  }
 }

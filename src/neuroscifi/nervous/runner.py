@@ -381,5 +381,11 @@ def settle_sandbox() -> list[str]:
     return sandbox.recovered_lines()
 
 
-__all__ = ["END_EVENTS", "LEASE_SECONDS", "RECONCILE", "TERMINAL", "answered", "continuation", "continue_interrupted",
+def compare_release(research, result, target):
+    """Compare a public release with a device observation under the existing read-only grant."""
+    from . import releases
+    releases.compare(research, result, target)
+
+
+__all__ = ["END_EVENTS", "LEASE_SECONDS", "RECONCILE", "TERMINAL", "answered", "compare_release", "continuation", "continue_interrupted",
            "cut_off", "executed_on", "interrupted_question", "resubmitted", "run", "settle", "settle_sandbox"]

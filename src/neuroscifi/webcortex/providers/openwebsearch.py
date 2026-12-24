@@ -37,13 +37,13 @@ from pathlib import Path
 import re
 import socket
 import subprocess
-import sys
 import threading
 import time
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 import urllib.request
 
+from ... import machine
 from ...instance.errors import ValidationError
 from ..config import USER_AGENT
 from ..types import BudgetExceeded, Query, SearchResult, Stopped
@@ -459,7 +459,7 @@ def _mac_listeners(port):
 def _starttime(pid: int) -> str | None:
     """Start time of a process (field 22 of /proc/<pid>/stat, clock ticks since boot): pid + start time names one
     process even after the pid number is recycled."""
-    if sys.platform == "darwin":
+    if machine.current().adapters == "darwin":
         return _mac_ps(pid, "lstart").replace(" ", "_") or None
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
@@ -495,7 +495,7 @@ def _listen_inodes(port: int) -> set | None:
 def _listens(pid: int, port: int) -> bool | None:
     """Whether process pid owns a socket listening on TCP `port` (Linux /proc); None where neither /proc/net nor
     /proc/self/net has a table."""
-    if sys.platform == "darwin":
+    if machine.current().adapters == "darwin":
         return _mac_listeners(port) == {pid}
     inodes = _listen_inodes(port)
     if inodes is None:
@@ -516,7 +516,7 @@ def _listens(pid: int, port: int) -> bool | None:
 def _port_open(host: str, port: int, timeout: float = 0.5) -> bool:
     """Whether some process holds host:port: a listening socket in /proc/net or /proc/self/net (any process, even
     one that never accepts), else a TCP connection being accepted (whatever speaks there)."""
-    if sys.platform == "darwin" and host in ("127.0.0.1", "::1"):
+    if machine.current().adapters == "darwin" and host in ("127.0.0.1", "::1"):
         # Status must not spawn a process or fill a passive listener's accept queue.
         import errno
         with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
@@ -560,7 +560,7 @@ def _private_open(path: Path, flags: int):
 
 def _alive(pid: int) -> bool:
     """True while the process exists and is not a zombie (exited, waiting to be reaped by its parent)."""
-    if sys.platform == "darwin":
+    if machine.current().adapters == "darwin":
         status = _mac_ps(pid, "stat")
         return bool(status) and not status.startswith("Z")
     try:
@@ -646,7 +646,7 @@ class Daemon:
             pid = int(recorded[0])
             if pid <= 0:
                 return None
-            if sys.platform == "darwin":
+            if machine.current().adapters == "darwin":
                 if len(recorded) != 2 or _starttime(pid) != recorded[1]:
                     return None
                 cmd = _mac_ps(pid, "command")

@@ -449,6 +449,23 @@ def local_only(text):
     return bool(_LOCAL_ONLY.search(text or ""))
 
 
+_DEVICE_RELEASE = re.compile(
+    r"what version(?: of (?P<project>omarchy|github:[a-z0-9-]+/[a-z0-9_.-]+))? is installed on "
+    r"(?:my |the )?(?P<device>[a-z0-9-]{3,40})(?: machine| computer| laptop| desktop)?[?,.]? "
+    r"(?:and )?is (?:it|that|that version) (?:still )?(?:current|up[- ]to[- ]date|the latest)\??", re.I)
+
+def device_release(text):
+    match = _DEVICE_RELEASE.fullmatch(" ".join(text.split()))
+    if not match:
+        return None
+    label = match["device"]
+    project = match["project"]
+    if not project and label.lower() != "omarchy":
+        return None
+    repo = "omacom/omarchy" if not project or project.lower() == "omarchy" else project[7:]
+    return label, repo
+
+
 def public_lookup(text):
     """A narrowly bounded public lookup fragment or current question, including speech without punctuation.
     The dialogue layer also checks personal, writing, safety, language and action cues."""
@@ -461,6 +478,11 @@ def public_lookup(text):
     asking = re.match(r"^(?:is|are|will|when|which|what|where|how|does|do|can|has|have)\b", text, re.I)
     if asking and re.search(r"\b(?:still|since then|tomorrow|tonight|latest|current|currently|right now)\b", text, re.I):
         return True
+    # Durations describe quantities, not operating hours. Keep independent cues
+    # such as "open" or a named service in the same question.
+    text = re.sub(r"\b(?:\d+(?:[.,]\d+)?|how many|several|a few|one|two|three|four|five|six|seven|eight|"
+                  r"nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)"
+                  r"[ -]+hours?\b", " ", text, flags=re.I)
     if not _SERVICE.search(text):
         return False
     if asking:

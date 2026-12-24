@@ -162,9 +162,9 @@
    "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
   },
   "deploy/systemd/neuroscifi-webcortex.service": {
-   "sha256": "e86d25a29407a23ebf27f6757d854936afb19b0dc139653f84ff7dd9b08c1324",
-   "by": "MS-06",
-   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+   "sha256": "8cac2faa0bd9e576e537a1026e2ea5ae4cc00721560cb90517702fdcbc653036",
+   "by": "NeuroSF 1.1.5 verified research",
+   "why": "Resolve Chromium from the web worker environment where the installer placed it, without using the service account home."
   },
   "deploy/systemd/neuroscifi-websearch.service": {
    "sha256": "47ff0c4e4d7cd1ed949aac29d23a714bd27a93e0d34ea65371823428e13297bb",
@@ -172,9 +172,9 @@
    "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
   },
   "deploy/install.sh": {
-   "sha256": "6af9206a069cd8ec134b998af2b33b367f081c2abdc040019757391046da4c3c",
-   "by": "MS-06",
-   "why": "recorded at the freeze (main 8289b182, 2026-12-12), before the machine layer moved anything"
+   "sha256": "17e64b5367bb7243042b8a1367cc4ef70f5955ad3960e0baf3bdd268e93b0acb",
+   "by": "NeuroSF 1.1.5 verified research",
+   "why": "Install the sandboxed Chromium runtime inside the Python environment on web-enabled installs. Static research remains available if installation fails."
   },
   "deploy/searxng/settings.yml": {
    "sha256": "4c97858d6549df41ea4a410df60349c819e8d69201a9fa94d18dabda7a0de9fb",

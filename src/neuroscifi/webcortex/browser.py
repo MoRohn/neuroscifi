@@ -52,11 +52,11 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
-import sys
 import threading
 import time
 from urllib.parse import urlsplit
 
+from .. import machine
 from .net import _charge, _redact, check_url
 from .types import _CHARGE_LOCK, Budget, BudgetExceeded, FetchError, FetchResult, Stopped, Usage, raising_gate
 
@@ -401,7 +401,7 @@ def _descendants(pid: int) -> list[int]:
     try:
         entries = os.listdir("/proc")
     except OSError:
-        if sys.platform != "darwin":
+        if machine.current().adapters != "darwin":
             return []
         try:
             table = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid="], timeout=2, text=True)

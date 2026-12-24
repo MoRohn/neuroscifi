@@ -32,16 +32,20 @@
    "name:prctl": 2
   },
   "neuroscifi.webcortex.browser:_descendants": {
-   "path:/proc": 2
+   "path:/proc": 2,
+   "layer:.adapters": 1
   },
   "neuroscifi.webcortex.providers.openwebsearch:Daemon._recorded_pid": {
-   "path:/proc": 1
+   "path:/proc": 1,
+   "layer:.adapters": 1
   },
   "neuroscifi.webcortex.providers.openwebsearch:_alive": {
-   "path:/proc": 1
+   "path:/proc": 1,
+   "layer:.adapters": 1
   },
   "neuroscifi.webcortex.providers.openwebsearch:_starttime": {
-   "path:/proc": 1
+   "path:/proc": 1,
+   "layer:.adapters": 1
   },
   "neuroscifi.webcortex.services:process_start": {
    "path:/proc": 1

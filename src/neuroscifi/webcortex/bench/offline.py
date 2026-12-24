@@ -15,11 +15,11 @@ from pathlib import Path
 import re
 import resource
 import sqlite3
-import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
 
+from ... import machine
 from ...instance import store
 from .. import claims as claims_mod
 from .. import extract, knowledge, orchestrator, safety, state
@@ -175,7 +175,7 @@ def _size(path: Path) -> int:
 
 
 def _rss_bytes() -> int:
-    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * (1 if sys.platform == "darwin" else 1024)
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * (1 if machine.current().adapters == "darwin" else 1024)
 
 
 class _Bench:
