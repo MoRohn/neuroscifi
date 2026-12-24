@@ -12,6 +12,7 @@ import logging
 import shlex
 import socket
 import stat
+import sys
 import threading
 
 import pytest
@@ -305,7 +306,28 @@ def test_a_file_that_is_not_an_individual_is_refused_with_its_step(capsys, home)
 def test_a_vllm_endpoint_gets_the_background_priority_and_setup_says_so(capsys, home):
     """deploy/vllm runs the model with priority scheduling: setup sends background research behind the owner's
     questions when the endpoint names itself vLLM (owned_by in /models), and tells the owner."""
-    handler = type("VllmModels", (Models,), {"owned_by": "vllm"})
+    class VllmModels(Models):
+        def do_GET(self):
+            if self.path == "/health":
+                self.send_response(200)
+                self.end_headers()
+                return
+            super().do_GET()
+
+        owned_by = "vllm"
+
+        def do_POST(self):
+            # The Metal adapter requires the L7 priority contract before enabling scheduling.
+            priority = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["priority"]
+            self.send_response(200 if isinstance(priority, int) else 422)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+    key = home / "no-inference-key"   # L9 authentication precedes L7
+    key.write_text("test-only-key")
+    key.chmod(0o600)
+    handler = VllmModels
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/v1"
@@ -416,7 +438,8 @@ def test_without_the_memory_models_setup_says_how_to_add_them_and_contacts_nothi
     code, report, _ = setup(capsys, home)
     step = memory_step(report)
     assert code == 0 and step["status"] == "skipped"
-    assert "memory is ranked by its words" in step["detail"] and "bash deploy/memory/run.sh start" in step["detail"]
+    start = "nsf setup --with memory" if sys.platform == "darwin" else "bash deploy/memory/run.sh start"
+    assert "memory is ranked by its words" in step["detail"] and start in step["detail"]
     settings, embed, rerank = memory_of(home)
     assert not settings.enabled and not embed.configured and not rerank.configured
     assert memory_step(setup(capsys, home, "--no-memory")[1])["detail"] == "--no-memory"
@@ -475,7 +498,9 @@ def test_with_the_embedding_model_alone_memory_is_on_without_the_cut_and_the_rer
     step = memory_step(report)
     assert code == 0 and step["status"] == "done" and step["models"] == {"embed": "qwen3-embedding-0.6b"}
     assert "embedding model on this computer" in step["detail"] and "The reranker did not answer" in step["detail"]
-    assert "bash deploy/memory/run.sh start rerank, then nsf setup again" in step["detail"]
+    start = ("nsf setup --with memory" if sys.platform == "darwin"
+             else "bash deploy/memory/run.sh start rerank, then nsf setup again")
+    assert start in step["detail"]
     settings, embed, rerank = memory_of(home)
     assert settings.enabled and embed.configured and not rerank.configured
     again = memory_step(setup(capsys, home, *memory_models["args"])[1])
@@ -564,7 +589,15 @@ def test_setup_does_not_send_the_memory_key_to_a_port_held_by_another_account(ca
     step = memory_step(setup(capsys, home, *memory_models["args"])[1])
     assert step["status"] == "skipped" and "held by a process of another account (uid 4242)" in step["detail"]
     assert memory_models["seen"] == [] and not memory_of(home)[1].configured
-    # a listener of that account on another address of this computer never sees the connection: not a refusal (S1)
+    # Only an account's own listeners are visible on Darwin. Absence must fail closed there.
+    if sys.platform == "darwin":
+        monkeypatch.setattr(monitor, "listeners", lambda port: [])
+        step = memory_step(setup(capsys, home, *memory_models["args"])[1])
+        assert step["status"] == "skipped" and "no process of this account" in step["detail"]
+        assert not memory_models["seen"]
+    # A listener of that account on another address cannot take this connection.
+    # Use a complete socket table for this check (Linux semantics).
+    monkeypatch.setattr(monitor, "_seam", lambda: None)
     monkeypatch.setattr(monitor, "listeners", lambda port, folder="/proc/net": [("127.0.0.53", 4242)])
     step = memory_step(setup(capsys, home, *memory_models["args"])[1])
     assert step["status"] == "done" and memory_models["seen"] and memory_of(home)[1].configured

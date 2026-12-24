@@ -773,7 +773,9 @@ def _memory_probe(provider, url, key_file):
     except InferenceError as err:
         return None, err.code
     except (ValidationError, OSError, ValueError) as err:
-        return None, str(err)[:120]
+        # Permission errors often begin with a long absolute path. Keep the reason at the end.
+        reason = str(err)
+        return None, reason if len(reason) <= 120 else "…" + reason[-119:]
     return cfg.model, None
 
 

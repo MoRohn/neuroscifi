@@ -18,6 +18,9 @@ pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root writes every fil
 @pytest.fixture
 def box(tmp_path, monkeypatch, capsys):
     from neuroscifi.cli import main
+    from neuroscifi.webcortex import cli as web_cli
+    # Both service adapters are fixtures. Never start the developer's Mac service.
+    monkeypatch.setattr(web_cli, "_mac_search_start", lambda path: {"started": True, "url": sx.DEFAULT_URL})
     calls = []
     monkeypatch.setattr(sx.Container, "start", lambda self, **kw: calls.append(("start", self.port)) or
                         {"started": True, "url": self.base_url})
