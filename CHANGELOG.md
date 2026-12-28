@@ -28,6 +28,8 @@ mistake.
   you are asked which one.
 - The issuing body's name must match as a whole name on the cover.
 - A withdrawn address (HTTP 404 or 410) and a refused one (401 or 403) are now reported differently.
+- Something you undid in *What it has learned* stays undone when you restore a checkpoint made before the undo.
+  Before, the restored copy had forgotten the undo and could use the learning again.
 
 ## 1.1.5 (2026-12-24)
 

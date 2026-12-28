@@ -189,13 +189,13 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     from neuroscifi import setup_cli
     from neuroscifi.foresight import config as fconfig
     from neuroscifi.inference import config as iconfig
-    from neuroscifi.instance import graph_migration
+    from neuroscifi.instance import graph_migration, learning_gate
     from neuroscifi.voice import config as vconfig
     from neuroscifi.webcortex import autonomy, config as wconfig, semantic, state
     db, _ = instance
     keys = {wconfig.META_KEY, autonomy.META_KEY, state.FEEDS_KEY, state.RENDERS_KEY, semantic.META_KEY,
             setup_cli.MEMORY_SETUP_KEY, transcripts.HANDOFF_KEY, governance.CLEANUP_KEY, graph_migration.MARKER,
-            governance.REPAIR_KEY, fconfig.MODE_KEY, fconfig.SALT_KEY,
+            governance.REPAIR_KEY, fconfig.MODE_KEY, fconfig.SALT_KEY, *learning_gate.CARRIED, learning_gate.MIGRATED,
             "config", "birth", "voice", *(iconfig.meta_key(p) for p in iconfig.PROVIDERS)}
     assert all(_setting_of(key) for key in keys), sorted(k for k in keys if not _setting_of(k))
     assert state.SETTING_KIND == checkpoints.WEB_SETTING_KIND
@@ -208,6 +208,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
         iconfig.set_config(db, {"model": "m"}, T0, provider=provider)
     semantic.set_config(db, {"enabled": True}, T0)
     fconfig.set_mode(db, "shadow")
+    learning_gate.ensure(db, T0)
     fconfig.scope_key(db, "files", "/srv/records")                                  # writes the salt
     transcripts.request_handoff(db, device="d", label="l", principal="p", session_id="s", holder_device="h", now=T0)
     with store.write(db):
@@ -221,6 +222,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     assert carried == {*checkpoints.CARRIED_ROWS, *checkpoints.CARRIED_ROW_PREFIXES, "inference:"} - \
         {"inference:embed", "inference:rerank", "inference:vision"}
     assert forget_rules.SETTINGS["config"][0] == "carried in part"
+    assert {key for key, (how, _) in forget_rules.SETTINGS.items() if how == "joined"} == set(learning_gate.CARRIED)
 
 
 def test_every_scrubbed_column_with_a_length_check_is_capped(instance):

@@ -297,7 +297,7 @@ INDIVIDUAL = {
             "instance.checkpoints:_live_web_rows", "instance.governance:schedule_cleanup",
             "instance.governance:clear_sidecars", "instance.governance:cleanup_problems"),
         replay=("instance.checkpoints:_replay", "instance.checkpoints:_carry_rows", "instance.checkpoints:_sound_row",
-                "instance.checkpoints:_merged_row", "instance.checkpoints:RowRule", "instance.checkpoints:not_looser",
+                "instance.checkpoints:_merged_row", "instance.learning_gate:carry", "instance.checkpoints:RowRule", "instance.checkpoints:not_looser",
                 "instance.checkpoints:_carried_feeds", "instance.checkpoints:_without_cleanup",
                 "instance.governance:_settle_cleanup", "instance.checkpoints:_restored_off",
                 "instance.store:sound_number", "webcortex.autonomy:read_policy"),
@@ -305,6 +305,8 @@ INDIVIDUAL = {
               "tests/webcortex/test_background.py::test_a_restore_carries_the_owners_tick_admission_rule",
               _SETUP_RESTORE + "test_setup_on_a_file_restored_from_before_setup_keeps_off_what_the_owner_turned_off",
               _SETUP_RESTORE + "test_a_file_restored_from_after_setup_has_the_switches_the_owner_turned_off_off",
+              "tests/instance/test_learning_gate_restore.py::"
+              "test_a_learning_undone_after_the_archive_stays_undone_in_the_restored_copy",
               _OWN_RULES + "test_every_settings_row_is_carried_or_kept_by_a_stated_rule", _REPLAY_ORDER, _DAMAGED_ROW,
               _ROW_REMOVED, _NO_RECORD_IN_COPY, _DAMAGED_RECORD, _FAILING_CLEANUP, _EVERY_ROW, _SETUP_DAMAGED,
               _ARCHIVE_NO_RECORD, _LEASE_CAP, _SETTLE_RACE, _ROW_CLOSED, _ROW_COMMANDS, _ROW_FUZZ, _REPAIR_IDLE,
@@ -1607,7 +1609,8 @@ RULES = {"individual": INDIVIDUAL, "artifacts": ARTIFACTS, "webcache": WEBCACHE,
 # Every row of the individual's `meta` (a key ending in ":" names a family of rows) and what a checkpoint restore or
 # rewrite does with it (owner decision 2026-11-30, "Keep current settings"; checkpoints.CARRIED_SETTINGS,
 # CARRIED_ROWS): "carried", the copy gets the live file's row when it parses and validates as that setting (else it
-# keeps the archive's, and the result says so), a row the live file lacks is removed; "kept", the copy keeps the
+# keeps the archive's, and the result says so), a row the live file lacks is removed; "joined", the copy gets the live
+# file's marks beside the archive's (learning_gate.carry); "kept", the copy keeps the
 # archive's; "removed", the copy never holds it. Who changed each instance setting and each web setting last (deletion_log rows of kind
 # `setting` and `web_setting`) is carried with them.
 SETTINGS = {
@@ -1649,6 +1652,14 @@ SETTINGS = {
     "nervous": ("carried", "The action settings (nervous/config.py): the stop switch, origins, promotion policy, caps "
                 "and regulated fields; no content of the owner's. Carried as it stands even when damaged, so a copy "
                 "of an inert row is inert."),
+    "learning_gate.anchors": ("joined", "The owner's own value of each setting the agent tunes, from which its drift is "
+                              "measured (learning_gate.py): the live file's, field by field; numbers only."),
+    "learning_gate.undone": ("joined", "What the owner undid of what the agent learned, by id or kind of place: an "
+                             "undo is permanent, so the copy holds the archive's marks and the live file's."),
+    "learning_gate.refused": ("joined", "The changes never to make again (a setting or procedure id and a direction), "
+                              "written by an undo: the archive's and the live file's."),
+    "learning_gate.v2": ("kept", "That the gate's one-time step ran on this file, and its counts: the archive's own, so "
+                         "an archive from before the step still gets it."),
     "foresight.mode": ("carried", "Foresight's mode (foresight/config.py): off, observe, shadow or active, as "
                        "{\"mode\": word}; no content of the owner's. A damaged row reads off, and its copy holds none "
                        "(off)."),
@@ -2052,7 +2063,8 @@ def document():
     out += ["", "## Settings a restore carries", "",
             "Every row of `meta` in the individual's file and what a checkpoint restore or rewrite does with it "
             "(`instance/checkpoints.py` `CARRIED_SETTINGS`, `CARRIED_ROWS`): carried, the copy gets the row the "
-            "live file holds now (a row the live file lacks is removed); kept, the copy keeps the archive's. Who "
+            "live file holds now (a row the live file lacks is removed); joined, the copy gets the live file's marks "
+            "beside the archive's; kept, the copy keeps the archive's. Who "
             "changed each instance and web setting last is carried with it. A key ending in `:` names a family.", "",
             "| row | restore | what it is |", "|---|---|---|",
             *(f"| `{key}` | {carried} | {_cell(why)} |" for key, (carried, why) in SETTINGS.items())]
