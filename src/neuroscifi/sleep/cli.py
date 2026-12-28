@@ -536,9 +536,28 @@ def _because(said: str, word: str) -> str:
     return f"{said}: {WHY_WORDS.get(word, SETTING_WORDS.get(word, 'it was refused'))} ({word})."
 
 
+def _rest_pass(db, now) -> dict:
+    """Rest's tick after Sleep's own pass (rest/run.py). Its failure is a word; the sleep pass is done by then."""
+    from ..resources import policy
+    from ..rest.run import tick
+    from ..webcortex import services
+
+    try:
+        return tick(db, policy.db_file(db), holder=services.holder_id(), clock=lambda: now, once=True)
+    except Exception as exc:  # noqa: BLE001 - reported in the pass's result
+        if db.in_transaction:
+            db.rollback()
+        return {"action": "failed", "reason": type(exc).__name__}
+
+
 def _cmd_tick(db, args, now):
     result = cycle.advance(db, now)
-    return result, [_tick_words(result)]
+    lines = [_tick_words(result)]
+    rested = _rest_pass(db, now)
+    if rested["action"] != "off":
+        result = result | {"rest": rested}
+        lines.append(f"Rest: {rested['action']}" + (f" ({rested['reason']})" if rested.get("reason") else "") + ".")
+    return result, lines
 
 
 def _settings_lines(loaded) -> list[str]:
