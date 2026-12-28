@@ -17,7 +17,9 @@ self-description's "agent" scope: the owner's own research only, no file path, w
 envelopes. There is no forget, config, review or
 monitor tool: an agent cannot change what the individual accepts, forgets or is allowed to do. Arguments are
 checked against the published input schemas (types, lengths, enums; unknown fields refused). Enablement and the
-privacy screen apply exactly as on the command line. Every piece of retrieved content in a result is wrapped in a
+privacy screen apply exactly as on the command line; besides, a query or an objective that names one of the owner's
+projects or repeats what one keeps is refused (orchestrator.refuse_project_words): a client can read those items, and
+whether the owner asked for the search is not known here. Every piece of retrieved content in a result is wrapped in a
 `safety.untrusted` envelope and the result text starts with UNTRUSTED_HEADER. Failures become `isError` results
 with a one-line message, never a stack trace. A malformed message (non-finite numbers, nesting too deep, an id
 that is not a string or an integer) gets a JSON-RPC error; the server never crashes on input.
@@ -240,12 +242,14 @@ class Server:
         return services.build(db, self.db_path)
 
     def _web_search(self, db, args, now):
-        from . import state
+        from . import orchestrator, state
         from .cli import web_search
         state.require_enabled(db)
+        orchestrator.refuse_project_words(db, args["query"])
         services = self._services(db)
         try:
-            out = web_search(db, services, args["query"], kind=args.get("kind", "web"), limit=args.get("limit", 8))
+            out = web_search(db, services, args["query"], kind=args.get("kind", "web"), limit=args.get("limit", 8),
+                             origin=orchestrator.MCP_ORIGIN)
         finally:
             services.close()
         return {"query": out["query"], "kind": out["kind"],
@@ -272,6 +276,7 @@ class Server:
         from . import orchestrator, state
         state.require_enabled(db)
         self._rate_limit(db, now)
+        orchestrator.refuse_project_words(db, args["objective"])
         task = orchestrator.submit(db, args["objective"], now, mode=args.get("mode"), origin=orchestrator.MCP_ORIGIN)
         services = self._services(db)
         try:

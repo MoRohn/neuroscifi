@@ -35,6 +35,8 @@ mistake.
   project's item could be sent as a search.
 - What you ask again, refresh or watch from a project now stays in that project, and a search Neuro had already
   queued by itself for something in a project is cancelled before it starts.
+- The model's own research tool and programs connected over MCP can no longer search for what you keep in a project,
+  or name one of your projects in a search. To look such a thing up, ask Neuro yourself.
 - Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
   It uses one only when you ask in words it learned from; otherwise the model does the task, and a new wording is
   learned once it has worked. Tested with a scripted model only.

@@ -281,11 +281,11 @@ def private_terms(db, cfg) -> list[str]:
     return list(dict.fromkeys([*cfg.private_terms, *governance.held_roots(db)]))
 
 
-def screening(db, cfg, origin):
-    """The configuration a request of `origin` is screened with: for research nobody asked for (is_autonomous) the
-    names of the owner's projects are private terms too, read now; for anything else `cfg` as it is (the owner may say
-    their own project's name)."""
-    if not is_autonomous(origin):
+def screening(db, cfg, origin, *, model=False):
+    """The configuration a request of `origin` is screened with: for research nobody asked for (is_autonomous), an
+    outside client's (MCP) and a model tool's (`model`) the names of the owner's projects are private terms too, read
+    now; for anything else `cfg` as it is (the owner may say their own project's name)."""
+    if not (is_autonomous(origin) or origin == MCP_ORIGIN or model):
         return cfg
     from . import projects
     return replace(cfg, private_terms=[*cfg.private_terms, *projects.names(db)])
@@ -294,6 +294,14 @@ def screening(db, cfg, origin):
 def screen(db, text, cfg) -> list[dict]:
     from . import safety
     return safety.privacy_screen(text, private_terms=private_terms(db, cfg))
+
+
+def refuse_project_words(db, text) -> None:
+    """ValidationError (projects.ITEM) when a model's or an outside client's request repeats what a project keeps
+    (projects.repeats). Every tool that lets one of them start a search or a task calls it first."""
+    from . import projects
+    if projects.repeats(db, text):
+        raise ValidationError(projects.ITEM)
 
 
 def _without_transient(checkpoint: dict) -> dict:
@@ -465,7 +473,8 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         project = projects.name(project)
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context,
-                       nervous_offer=nervous_offer and not look_up, project=project, own_device=follows)
+                       nervous_offer=nervous_offer and not look_up, project=project, own_device=follows,
+                       model=not nervous_offer)
     prepared["request"] = request
     if isinstance(routed, dict):
         prepared["routed"] = {k: str(routed[k])[:200] for k in ("to", "by", "why") if routed.get(k)}
@@ -604,7 +613,8 @@ def duplicate(db, prepared):
 
 
 def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-            parent=None, proposed=False, context=None, nervous_offer=True, project=None, own_device=False) -> dict:
+            parent=None, proposed=False, context=None, nervous_offer=True, project=None, own_device=False,
+            model=False) -> dict:
     """Validate a submission (submit's checks, no write). Returns what insert() records. A given mode is used as it
     is. Without one: with the `kind_choice` setting off, the wording rules' kind (intent.assess) and nothing else,
     as before AUTO-KIND; with it on, the kind is chosen after the privacy screen and after every refusal that needs
@@ -618,7 +628,9 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     for it (intake.ceiling, computed here once) are kept in its checkpoint and its 'submitted' event.
     With web access off (owner decision D-N7): only a submission that becomes an action goes on (_acts_without_web:
     places offered, and an explicit `act` or the rules' action cue). An ineligible local file request gets
-    folder guidance first. Other requests get the web conflict. Neither calls a model to choose a kind."""
+    folder guidance first. Other requests get the web conflict. Neither calls a model to choose a kind.
+    `model`: a model's tool asks; the names of the owner's projects are screened from the objective and, kept in the
+    checkpoint, from every query planned for it (screening)."""
     started = time.monotonic()
     if nervous_offer and mode is None and family is None and origin in ("console", "cli", "voice", "owner") \
             and isinstance(objective, str) and len(" ".join(objective.split())) <= MAX_OBJECTIVE and not _in_danger(objective):
@@ -655,7 +667,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         project = projects.of_origin(db, origin, objective)
         if project is not None and not _may_authorize(db, origin):     # the item's own words would be the query
             raise ValidationError(projects.ITEM)
-    screened = screening(db, cfg, origin)
+    screened = screening(db, cfg, origin, model=model)
     findings, excused = screen(db, objective, screened), []
     if findings and nervous_offer:         # Day 1 package 5 (UAT-08): a path inside an allowed folder is the owner's place
         from ..nervous import intake       # ... for an action on it only: checked again once the kind is chosen
@@ -743,6 +755,8 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         initial["device_release"] = {"observe": bool(nervous_offer and family is None and not proposed)}
     if context:
         initial["context"] = context
+    if model:
+        initial["model"] = True
     if authorization == AUTHORIZED_DISCLOSURE:
         initial["authorization"] = AUTHORIZED_DISCLOSURE   # applies to this task's own queries (_Run.screened)
     if action is not None:
@@ -1579,7 +1593,7 @@ class _Run:
         authorised value of its kind: "415 555 0100") is replaced in the query by the authorised original instead
         of dropping the query; any other private value still drops it. The disclosure is recorded as a decision
         event (counts and kinds only)."""
-        cfg = screening(self.db, state.get_config(self.db), self.origin)
+        cfg = screening(self.db, state.get_config(self.db), self.origin, model=bool(self.checkpoint.get("model")))
         allowed, originals = set(), {}
         if self.authorized:
             for f in screen(self.db, self.objective, cfg):

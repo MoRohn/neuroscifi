@@ -19,6 +19,9 @@ no candidate (`held`, `is_held`; the refusal says ITEM and carries no words of t
 private terms of every autonomous request and planned query (`names`, orchestrator.screening). A task made from a
 project's task or item is the project's (`of_origin`, `of_task`): the owner's runs and what it finds stays there; one
 nobody asked for is refused at submission, or closed when it is claimed if it was queued already (orchestrator._claim).
+A model's tool and an outside client (MCP) can read what a project keeps, and nothing tells the owner's own request
+through them from one made up from what was read: a request that `repeats` a project's words is refused
+(orchestrator.refuse_project_words), and the projects' names are private terms of it too.
 
 web_surfaces (migration 36) holds, per surface, the active project and the task last talked about (D-V1: the console
 may keep it in the individual's database; it falls under forget and checkpoints like any other row: a forgotten task
@@ -144,6 +147,29 @@ def of_words(db, text) -> str | None:
     if any(project is None and status in LIVE_KNOWLEDGE for project, status in found):
         return None
     return next((project for project, _ in found if project is not None), None)
+
+
+def repeats(db, text) -> bool:
+    """Whether `text` repeats what a project keeps: a statement, a hypothesis, the question of a project's task or a
+    claim it found, in the same words, with the same subject key, or with most of its topical words in common, either
+    way round (intent.covers; a kept text of one or two such words is too general to find in a longer one). A text a live standing item states word for word is not a project's. A paraphrase in
+    other words is not recognised."""
+    from . import claims, intent
+    from .state import LIVE_KNOWLEDGE
+    words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
+    if any(" ".join(s.split()).casefold() == words for (s,) in db.execute(
+            "SELECT statement FROM web_knowledge WHERE id NOT IN (SELECT CAST(ref AS INTEGER) FROM web_projects WHERE "
+            f"kind='knowledge') AND status IN ({','.join('?' * len(LIVE_KNOWLEDGE))})", LIVE_KNOWLEDGE)):
+        return False
+    kept = [s for (s,) in db.execute(
+        "SELECT k.statement FROM web_knowledge k JOIN web_projects p ON p.kind='knowledge' AND p.ref=CAST(k.id AS TEXT) "
+        "UNION SELECT t.objective FROM web_tasks t JOIN web_projects p ON p.kind='task' AND p.ref=t.id "
+        "UNION SELECT c.text FROM web_claims c JOIN web_projects p ON p.kind='task' AND p.ref=c.task_id")]
+    hypotheses = held(db)["hypothesis"]
+    kept += [s for i, s in db.execute("SELECT id, statement FROM web_hypotheses") if i in hypotheses]
+    return any(" ".join(s.split()).casefold() == words or (key and claims.claim_key(s) == key) or
+               intent.covers({"statement": s}, text) or
+               (len(intent.keywords(s)) >= 3 and intent.covers({"statement": text}, s)) for s in kept)
 
 
 def of_origin(db, origin, objective) -> str | None:

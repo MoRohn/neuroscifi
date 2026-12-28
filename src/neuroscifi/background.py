@@ -198,6 +198,7 @@ FORWARDERS = {
     "neuroscifi.webcortex.orchestrator:requeue": "the owner surface's origin, or the task's own (an owner action)",
     "neuroscifi.webcortex.knowledge:refresh": "its caller's origin (check_due's refresh:<id>, the owner's surface)",
     "neuroscifi.webcortex.mcp:Server._web_research": "orchestrator.MCP_ORIGIN ('mcp'), a constant",
+    "neuroscifi.webcortex.mcp:Server._web_search": "orchestrator.MCP_ORIGIN ('mcp'), a constant, only to screen the query; no task",
     "neuroscifi.inference.tools:_web_research": "the conversation's origin (the owner surface the model answers on)",
     "neuroscifi.pocket.research_routes:handle": "a requeue from the owner's paired device, with the task's own origin",
     "neuroscifi.voice.bridge:Bridge._submit_locked": "the speaking principal's origin (the owner's voice)",
