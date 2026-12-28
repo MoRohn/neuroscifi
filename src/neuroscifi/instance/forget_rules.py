@@ -1424,10 +1424,14 @@ INDIVIDUAL = {
     "growth_forecasts": Rule(
         "orphan", "What was expected and what came of it: a probability, figures, fixed words and digests. A removed "
         "project's open forecasts are resolved `unknown` and its digest is cleared from every row; a restore keeps the "
-        "live file's rows of those both hold, and none whose opportunity the copy lacks.",
-        by=("growth.store:forget_project", "growth.forecasts:forget_project"),
+        "live file's rows of those both hold, and none whose opportunity the copy lacks. Those about when a person comes "
+        "back are deleted with the person, and with the gaps they were made from (rest.observe:prune).",
+        by=("growth.store:forget_project", "growth.forecasts:forget_project", "growth.forecasts:forget_subject",
+            "rest.observe:forget_person"),
         replay=("growth.store:carry", "growth.forecasts:carry"),
-        test=(_GROWTH_FORGET + "test_a_removed_project_leaves_no_digest", _GROWTH_BACK)),
+        test=(_GROWTH_FORGET + "test_a_removed_project_leaves_no_digest", _GROWTH_BACK,
+              "tests/rest/test_rest_entry.py::test_a_forgotten_person_takes_their_forecasts_and_leaves_the_others",
+              "tests/rest/test_rest_entry.py::test_a_restore_brings_back_no_forgotten_timing")),
     "growth_methods": Rule(
         "audit", "The versions of each way of learning: rule names, bounded numbers, states and figures. A restore "
         "carries the live file's rows (growth.methods:carry), so a reverted version is never in force again.",
