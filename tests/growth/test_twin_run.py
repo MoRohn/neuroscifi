@@ -3,8 +3,8 @@ what commit 05ee925e did, except for the declared differences.
 
 tests/data/continual/twin/expected.json is scripts/continual/twin_record.py run on 05ee925e; it is never re-recorded
 from a later tree. A package that changes behaviour adds tests/data/continual/twin/differences/<id>.json: its number
-in DECLARED and, per section of the record, the rows it removes from the reference and the rows it adds. The rows must
-match exactly, so anything else, and any difference that is not built yet, fails."""
+in DECLARED and, per section of the record, the rows it removes from the reference and the rows it adds, in their order.
+The rows must match exactly, so anything else, and any difference that is not built yet, fails."""
 from collections import Counter
 import json
 import os
@@ -41,6 +41,12 @@ def differences() -> list:
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((TWIN / "differences").glob("*.json"))]
 
 
+def among(rows: list, got: Counter, order: list) -> list:
+    """The rows of `rows` that both `got` and `order` hold, in the order of `rows`."""
+    left = Counter(order) & got
+    return [r for r in rows if left[r] > 0 and not left.subtract([r])]
+
+
 def undeclared(expected: dict, current: dict, declared: list) -> str:
     """"" when `current` is `expected` with exactly the declared rows removed and added, else a readable diff."""
     out = []
@@ -56,13 +62,9 @@ def undeclared(expected: dict, current: dict, declared: list) -> str:
         wrong = [f"  only in this tree: {r}" for r in (got - want).elements()]
         wrong += [f"  missing here:      {r}" for r in (want - got).elements()]
         wrong += [f"  declared as removed, not in the reference: {r}" for r, n in want.items() if n < 0]
-        # rows both sides hold keep their order
-        both = Counter(old) & got
-        kept = []
-        for side in (old, new):
-            left = Counter(both)
-            kept.append([r for r in side if left[r] > 0 and not left.subtract([r])])
-        if not wrong and kept[0] != kept[1]:
+        # rows both sides hold keep their order, and the rows a declaration adds stand in the order it gives
+        orders = [old] + [list(map(line, d["changes"].get(section, {}).get("added", ()))) for d in declared]
+        if not wrong and any(among(order, got, order) != among(new, got, order) for order in orders):
             wrong = ["  the same rows in another order"]
         if wrong:
             out += [f"{section}:", *wrong]
