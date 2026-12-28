@@ -62,8 +62,11 @@ DAY = re.compile(r"\b(?:(?P<iso>20\d\d-\d\d-\d\d)|(?P<m1>[^\W\d_]{3,10})\.? +(?P
                  r"(?P<d3>\d{1,2})\.(?P<m3>\d{1,2})\.(?P<y3>20\d\d)|(?P<a>\d{1,2})/(?P<b>\d{1,2})/(?P<y4>20\d\d))\b")
 
 
+_LETTERS = str.maketrans("øłđðıØŁĐ", "olddiOLD")       # letters that no Unicode form takes apart
+
+
 def fold(text):
-    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+    return "".join(c for c in unicodedata.normalize("NFKD", text.translate(_LETTERS)) if not unicodedata.combining(c)).casefold()
 
 
 def day_first(text):
@@ -108,7 +111,7 @@ def sessions(text):
 def tokens(text):
     """(folded word, start, end, as written)."""
     return [(re.sub(r"['’]s$", "", fold(m[0])), m.start(), m.end(), m[0])
-            for m in re.finditer(r"[^\W_]+(?:['’-][^\W_]+)*", text)]
+            for m in re.finditer(r"(?:[^\W_][\u0300-\u036f]*)+(?:['’-](?:[^\W_][\u0300-\u036f]*)+)*", text)]
 
 
 def _trim(text):
@@ -141,11 +144,23 @@ def _place(body):
 _RELATIVE_DAY = (r"\b(?:(?:last|this past|past|next|this|coming|on) +)?(?:" + "|".join(_WEEKDAYS) + r")(?:['’]s)?\b|"
                  r"\b(?:yesterday|today|tonight|tomorrow)(?:['’]s)?\b|\b(?:last|this|next) (?:week|month)(?:['’]s)?\b")
 _MONTH_DAY = rf"\b(?:({MONTH_RE})\.? +(\d{{1,2}})(?:st|nd|rd|th)?|(\d{{1,2}})(?:st|nd|rd|th)? +(?:of )?({MONTH_RE}))\b(?:['’]s)?"
+_COUNT = r"(?:\d+|a|an|one|two|three|four|five|six|several|some|a few|a couple of)"
+# Day expressions that are recognized as such and not resolved: they become a question.
+_UNREAD = (rf"\b{_COUNT} (?:days?|weeks?|months?|years?) (?:ago|earlier|later|from now)\b|\b(?:last|this|next) year(?:['’]s)?\b|"
+           r"\bthe \d{1,2}(?:st|nd|rd|th)\b(?! (?:[A-Z]|district|ward|precinct))|\b\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?\b|"
+           r"\b(?:19|20)\d\d\b")
 _MONTH = rf"\b({MONTH_RE})(?: +(20\d\d)|(?=(?: \w+){{0,2}} (?:meeting|session|packet)))\b"
 
 
 def _when(text):
-    """The day rule in the person's words, resolved later against the time they asked: never a guess here."""
+    """The day rule in the person's words, resolved later against the time they asked: never a guess here. A day that
+    is written but cannot be read as one day is ["unclear", the words], which becomes a question."""
+    stated = [m[0] for m in DAY.finditer(text) if days(m[0], both=True)]
+    rest = DAY.sub(lambda m: " " if days(m[0], both=True) else m[0], text)
+    stated += [m[0] for m in re.finditer(_MONTH_DAY, rest, re.I)]
+    unread = re.search(_UNREAD, re.sub(_MONTH, " ", re.sub(_MONTH_DAY, " ", rest, flags=re.I)))
+    if len(stated) > 1 or unread or (stated and not days(stated[0]) and not re.search(_MONTH_DAY, stated[0], re.I)):
+        return ["unclear", " and ".join(stated + ([unread[0]] if unread else []))[:60]]
     if found := days(text):
         return ["on", found[0]]
     if m := re.search(_MONTH_DAY, text, re.I):
@@ -173,19 +188,26 @@ def meeting(text):
     words = " ".join(URL.sub(" . ", text).split())
     parts = re.split(r"(?<!\bSt)(?<!\bSte)(?<!\bMt)(?<!\bFt)(?<!\b[A-Z])[.!?;:](?=\s|$)", words)
     said = next((p for p in parts if re.search(rf"\b{PACKET}\b", p, re.I)), parts[0])
-    when = _when(said) or next((["on", d[0]] for p in parts if (d := days(p))), None)
+    whole = said
     said = re.split(rf",? (?:(?:and|then|please) )+(?:{_VERBS}|whether|its|the page)\b|, (?:{_VERBS})\b| (?:{_VERBS}) (?:it|the|whether|if|me)\b"
                     r"| (?:in|into|to|on) (?:my|our)\b", REQUEST.sub(" ", said, 1), 1, flags=re.I)[0]
+    when = _when(said)
+    if when is None and (later := _when(whole)) and later[0] != "unclear":      # after the packet: only a day rule that is read
+        when = later
+    when = when or next((_when(m[0]) for p in parts if (m := DAY.search(p))), None)
     plain = DAY.sub(" ", said)
     for pattern in (_MONTH_DAY, _RELATIVE_DAY):
         plain = re.sub(pattern, " ", plain, flags=re.I)
-    plain = re.sub(_MONTH, " ", plain)
+    plain = re.sub(_UNREAD, " ", re.sub(_MONTH, " ", plain))
     noun = re.search(rf"\b{PACKET}\b(?: pdfs?)?", plain, re.I)
     before, after = (plain[:noun.start()], plain[noun.end():]) if noun else ("", plain)
     session = (sessions(after) or sessions(before) or [""])[0]
     of = re.split(r"\b(?:for|of|from|by) ", after, 1, flags=re.I)
     body, jurisdiction = "", ""
     for phrase in ((of[1] if len(of) > 1 else ""), before):
+        # a clause about the body, or about where the file is, is no part of its name
+        phrase = re.sub(r"(?:^|\s+)(?:my|our|your|that|which|who|whose|it|here|folder|device|phone|laptop|approved|saved|pdf)\b.*$|\s+from\b.*$",
+                        "", phrase, flags=re.I)
         # what follows a comma, "in" or a bracket places the body: "Elm Town Council, Westshire"
         name, *rest = re.split(r"\s*,\s+|\s+in\s+|\s*\(", phrase)
         name = re.sub(r"^.*\b(?:meeting|session|hearing|workshop)s? (?:of|by|for) (?:the )?", "", name, flags=re.I)
@@ -194,8 +216,7 @@ def meeting(text):
             jurisdiction = next((t for r in rest if (t := _trim(r.strip(" ).,"))) and re.match(r"[^\W\d_]", t)
                                  and len(t.split()) < 5), "")
             break
-    if (len(body.split()) > 12 or not re.search(r"[^\W\d_]{2}", body)
-            or re.search(r"\b(?:my|our|your|that|it|here|folder|device|phone|laptop|approved|saved|pdf)\b", body, re.I)):
+    if len(body.split()) > 12 or not re.search(r"[^\W\d_]{2}", body):
         body = jurisdiction = ""
     return {"body": body, "locality": _place(body), "jurisdiction": jurisdiction, "session": session, "when": when}
 

@@ -110,7 +110,7 @@ def test_bodies_of_different_kinds_and_countries(ask, web, body, title, label, d
     task = ask(f"Find the latest meeting packet for {body} at http://records.example/list and find the ferries items and their page numbers.")
     assert task["status"] == "completed", said(task)
     assert used(task) == "http://records.example/8.pdf" and "Meeting date 2026-12-08." in said(task)
-    assert "p. 2 — Item 4 - ferries" in said(task) and "one consolidated packet" in said(task)
+    assert "p. 2 — Item 4 - ferries" in said(task) and "names one file as the packet" in said(task)
 
 
 ARTICLE = '''<html><body><div id="content"><p>Elm is a town. <a href="http://news.example/elm">Elm news</a></p>
@@ -332,7 +332,7 @@ def test_separate_files_all_retrieved(ask, web):
     assert task["status"] == "completed", text
     assert "3 of 3 listed attachments retrieved." in text and "Item 2 ferry contract, p. 2 — The ferries run daily" in text
     assert "complete set of separately published files, not an official consolidated packet" in text
-    assert "one consolidated packet" not in text and "Agenda verified (2 pages)." in text
+    assert "as the packet" not in text and "Agenda verified (2 pages)." in text
     assert [f["url"].rsplit("/", 1)[1] for f in task["result"]["assistance"]["files"]] == ["1.pdf", "2.pdf", "3.pdf"]
     cited = {s["url"] for s in task["result"]["sources"] if s.get("cited")}
     assert {f"http://records.example/{n}.pdf" for n in "a123"} <= cited
@@ -375,7 +375,7 @@ def test_a_packet_and_separate_files(ask, web):
              files={"/p.pdf": paper("Elm City Council Agenda Packet December 8, 2026")})
     task = ask(ELM.format("latest meeting packet"))
     assert task["status"] == "completed" and used(task) == "http://records.example/p.pdf"
-    assert "one consolidated packet and 3 separate files." in said(task) and not web.requests_to("records.example", "/1.pdf")
+    assert "names one file as the packet and gives 3 separate files." in said(task) and not web.requests_to("records.example", "/1.pdf")
 
 
 # ---- F: cancelled, moved, amended ----
