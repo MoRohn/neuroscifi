@@ -363,7 +363,9 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   or (lane N22) a derived value the same in every episode, its words slots of the plan's parameters; a value the
   model composed is never induced (`value_not_recorded`). A goal's relations become the skill's `post`. Episodes of
   one class of verbs and roles that mix two transforms do not align (`not_aligned`): induction cannot separate them
-  (lane N22's record).
+  (lane N22's record). A typed task (the default in a files place) has no plan; one that ends `verified` keeps what its
+  verified calls did, at most `typed.MAX_CALLS`, as a plan's intentions (`Loop.calls_done`), so it is a source like any
+  other. A class whose body is refused is `not_inducible` and does not stop the others.
 - **Trials** (`trials.evaluate`, ADR-129): a skill whose checks already pass before it runs is retired as trivial
   (`trials.trivial`); then replays of the held-back episodes (`trials.replay`, no effect), then, for files skills
   only, sandbox variants in a copied folder (`trials.sandbox`), then regressions against the other active skills.
@@ -375,8 +377,8 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   `post` are evaluated by `verify.relate` on the variant's own read-back.
 - **Promotion** (ADR-130): under the shipped policy `owner`, an eligible skill is put to you once as a question and
   becomes active only by `nsf nervous promote`; under `validated` the night's `skills.promote_validated` promotes
-  skills drawn wholly from your machine, except a skill whose evidence is replay only, which stays for you to adopt
-  (lane S2b).
+  skills drawn wholly from your machine, and only with at least `trial_variants` passed sandbox trials on record
+  (`no_sandbox_trials` otherwise, CONTINUAL L5); one supported by replays alone stays for you to adopt (lane S2b).
 - **Reflex** (`reflex.attempt`): between the plan and the tool loop, an active skill that applies runs its steps
   through the same `Loop.attempt`, `execute` and `conclude`, with no model call. Every step is still decided by
   `authority.decide` against the task's grant and plan. A skill applies only when its `post` states each relation of
@@ -384,7 +386,14 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   (`Loop.check_goal(extra=post)`, R-18), and the task is `verified` only by the goal's claims, as any task: there is
   no shortcut for a skill. The first mismatch, refusal or failed check hands the task
   back to the deliberate loop and counts a live failure; two in a row (`skills.record_use`) demote the skill and
-  restore the previous version.
+  restore the previous version. A live pass counts only when the task ends `verified`; a stop counts neither way.
+- **Which skill** (`skills.applicable`, CONTINUAL L15): on both interfaces the request, its values masked, must read as
+  the request of one of the skill's sources did, and a path or a file name must be of a kind they had there (its
+  ending; folder or file), so a skill that makes folders does not answer a request for a file; the skill tools follow
+  the same rules. A typed task, in files places only, finds a skill by its goal (at most `skills.MAX_GOAL_FOUND`
+  checks); more than one skill or reading left means none, and it is offered no skill tools. What was held back is one event with a word of `skills.QUIET`. The task then runs
+  the ordinary way, and if it ends `verified` its wording and kinds join the skill at the class's next induction, as a
+  new version with its own trials (`skills._grown`).
 
 ## 9. Consolidation and regulation
 

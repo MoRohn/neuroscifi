@@ -1,0 +1,4632 @@
+{
+ "arms": {
+  "P": {
+   "chain": {
+    "active": "active",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [
+      "0.path",
+      "0.to"
+     ],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "move_path",
+      "performed"
+     ]
+    ],
+    "gate": {
+     "lower": 0.806387,
+     "reason": "validated"
+    },
+    "induction": [
+     "induced"
+    ],
+    "new_request": {
+     "credited": 1,
+     "lookup_found": [
+      true
+     ],
+     "model_calls": 1,
+     "outcome": "verified",
+     "reflex": 1,
+     "skill_named": true,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists",
+      "file_absent"
+     ],
+     "intentions": [
+      "organize"
+     ]
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {
+     "replay_passed": 1,
+     "sandbox_passed": 15
+    }
+   },
+   "consolidation": {
+    "errors": {},
+    "induction_words": [
+     "induced"
+    ],
+    "operations": [
+     0,
+     15,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 6,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        },
+        {
+         "i": 0,
+         "key": "to",
+         "name": "p2",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p2}"
+        },
+        {
+         "p": "file_absent",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [
+        {
+         "p": "exists",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         }
+        }
+       ],
+       "sources": 2,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_absent",
+           "path": "{p1}"
+          },
+          {
+           "p": "file_exists",
+           "path": "{p2}"
+          }
+         ],
+         "how": "move",
+         "i": 0,
+         "level": "cli",
+         "op": "move_path",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         },
+         "value": null,
+         "verb": "organize"
+        }
+       ],
+       "verbs": [
+        "organize"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.8064,
+       "needed": 16,
+       "passed": 16,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 16,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_5c0f2f267cce1c337c205ab13da7612e",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.806387,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       },
+       {
+        "count": 15,
+        "kind": "sandbox",
+        "passed": 1
+       }
+      ],
+      "reason": "validated",
+      "state": "active",
+      "trials_failed": 0,
+      "trials_passed": 16,
+      "version": 1
+     }
+    ],
+    "skipped": []
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "1478641e323994b7",
+     "intent_class": "9e1c826be45a37da",
+     "model_calls": 1,
+     "outcome": "verified",
+     "reflex": 1,
+     "skill_id": "nk_5c0f2f267cce1c337c205ab13da7612e",
+     "steps": 1,
+     "verbs": [
+      "organize"
+     ]
+    },
+    "interface": "plan",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "new.txt"
+      },
+      {
+       "p": "file_absent",
+       "path": "old.txt"
+      }
+     ],
+     "intentions": [
+      {
+       "expect": [],
+       "object": "old.txt",
+       "parameters": {
+        "path": "old.txt",
+        "to": "new.txt"
+       },
+       "verb": "organize"
+      }
+     ]
+    },
+    "request": "Rename old.txt to new.txt",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 1,
+      "found": true,
+      "found_with_the_plans_intentions_filled_in": true,
+      "plan_verbs": [
+       "organize"
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "move",
+       "name": "old.txt",
+       "path": "old.txt",
+       "role": "file",
+       "to": "new.txt",
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": true,
+      "intention": {
+       "i": 0,
+       "object": "old.txt",
+       "params": [
+        "path",
+        "to"
+       ],
+       "verb": "organize"
+      },
+      "op": "move_path",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {
+     "0.path": "old.txt",
+     "0.to": "new.txt"
+    },
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "settings": {
+    "class": "rename",
+    "consolidation": "sleep",
+    "new_request_interface": "plan",
+    "training_interface": "plan"
+   },
+   "skills_after_the_new_request": [
+    {
+     "live_failed": 0,
+     "live_passed": 1,
+     "state": "active"
+    }
+   ],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "ideas.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "notes.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "notes.txt",
+        "parameters": {
+         "path": "notes.txt",
+         "to": "ideas.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename notes.txt to ideas.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "notes.txt",
+        "path": "notes.txt",
+        "role": "file",
+        "to": "ideas.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "notes.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "notes.txt",
+      "0.to": "ideas.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "final.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "draft.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "draft.txt",
+        "parameters": {
+         "path": "draft.txt",
+         "to": "final.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename draft.txt to final.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "draft.txt",
+        "path": "draft.txt",
+        "role": "file",
+        "to": "final.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "draft.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "draft.txt",
+      "0.to": "final.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "done.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "todo.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "todo.txt",
+        "parameters": {
+         "path": "todo.txt",
+         "to": "done.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename todo.txt to done.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "todo.txt",
+        "path": "todo.txt",
+        "role": "file",
+        "to": "done.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "todo.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "todo.txt",
+      "0.to": "done.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "P-beside-T-mkdir": {
+   "background_pass_two_days_later": {
+    "errors": {
+     "background_pass": "ValidationError: a skill's verbs are the plan's verbs"
+    },
+    "induction_words": [],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     15,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 10,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        },
+        {
+         "i": 0,
+         "key": "to",
+         "name": "p2",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p2}"
+        },
+        {
+         "p": "file_absent",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [
+        {
+         "p": "exists",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         }
+        }
+       ],
+       "sources": 3,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_absent",
+           "path": "{p1}"
+          },
+          {
+           "p": "file_exists",
+           "path": "{p2}"
+          }
+         ],
+         "how": "move",
+         "i": 0,
+         "level": "cli",
+         "op": "move_path",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         },
+         "value": null,
+         "verb": "organize"
+        }
+       ],
+       "verbs": [
+        "organize"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.8064,
+       "needed": 16,
+       "passed": 16,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 16,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_53f9cbea81238df81d465f29cb991bb8",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.806387,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       },
+       {
+        "count": 15,
+        "kind": "sandbox",
+        "passed": 1
+       }
+      ],
+      "reason": "validated",
+      "state": "active",
+      "trials_failed": 0,
+      "trials_passed": 16,
+      "version": 1
+     }
+    ],
+    "skipped": []
+   },
+   "beside": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "reports"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Create a folder named reports",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "reports",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 1,
+        "object": "reports",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "drafts"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Create a folder named drafts",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "drafts",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 1,
+        "object": "drafts",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "archive"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Create a folder named archive",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "archive",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 1,
+        "object": "archive",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ],
+   "chain": {
+    "active": "no skill",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [
+      "0.path",
+      "0.to"
+     ],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "move_path",
+      "performed"
+     ]
+    ],
+    "gate": null,
+    "induction": [
+     "ValidationError: a skill's verbs are the plan's verbs"
+    ],
+    "new_request": {
+     "credited": 0,
+     "lookup_found": [
+      false
+     ],
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_named": false,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists",
+      "file_absent"
+     ],
+     "intentions": [
+      "organize"
+     ]
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {}
+   },
+   "consolidation": {
+    "errors": {
+     "nervous.induce": "ValidationError: a skill's verbs are the plan's verbs"
+    },
+    "induction_words": [],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 5,
+    "skills": [],
+    "skipped": []
+   },
+   "consolidation_a_day_later": {
+    "errors": {
+     "nervous.induce": "ValidationError: a skill's verbs are the plan's verbs"
+    },
+    "induction_words": [],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     15,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 10,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        },
+        {
+         "i": 0,
+         "key": "to",
+         "name": "p2",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p2}"
+        },
+        {
+         "p": "file_absent",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [
+        {
+         "p": "exists",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         }
+        }
+       ],
+       "sources": 3,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_absent",
+           "path": "{p1}"
+          },
+          {
+           "p": "file_exists",
+           "path": "{p2}"
+          }
+         ],
+         "how": "move",
+         "i": 0,
+         "level": "cli",
+         "op": "move_path",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         },
+         "value": null,
+         "verb": "organize"
+        }
+       ],
+       "verbs": [
+        "organize"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.8064,
+       "needed": 16,
+       "passed": 16,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 16,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_53f9cbea81238df81d465f29cb991bb8",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.806387,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       },
+       {
+        "count": 15,
+        "kind": "sandbox",
+        "passed": 1
+       }
+      ],
+      "reason": "validated",
+      "state": "active",
+      "trials_failed": 0,
+      "trials_passed": 16,
+      "version": 1
+     }
+    ],
+    "skipped": []
+   },
+   "differs_from": {
+    "arm": "P",
+    "at": [
+     "induction",
+     "trials",
+     "gate",
+     "active",
+     "new_request"
+    ]
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "1478641e323994b7",
+     "intent_class": "9e1c826be45a37da",
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_id": null,
+     "steps": 1,
+     "verbs": [
+      "organize"
+     ]
+    },
+    "interface": "plan",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "new.txt"
+      },
+      {
+       "p": "file_absent",
+       "path": "old.txt"
+      }
+     ],
+     "intentions": [
+      {
+       "expect": [],
+       "object": "old.txt",
+       "parameters": {
+        "path": "old.txt",
+        "to": "new.txt"
+       },
+       "verb": "organize"
+      }
+     ]
+    },
+    "request": "Rename old.txt to new.txt",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 0,
+      "found": false,
+      "found_with_the_plans_intentions_filled_in": false,
+      "plan_verbs": [
+       "organize"
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "move",
+       "name": "old.txt",
+       "path": "old.txt",
+       "role": "file",
+       "to": "new.txt",
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": true,
+      "intention": {
+       "i": 0,
+       "object": "old.txt",
+       "params": [
+        "path",
+        "to"
+       ],
+       "verb": "organize"
+      },
+      "op": "move_path",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {
+     "0.path": "old.txt",
+     "0.to": "new.txt"
+    },
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "settings": {
+    "beside": "mkdir",
+    "class": "rename",
+    "consolidation": "sleep",
+    "new_request_interface": "plan",
+    "training_interface": "plan"
+   },
+   "skills_after_the_new_request": [],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "ideas.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "notes.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "notes.txt",
+        "parameters": {
+         "path": "notes.txt",
+         "to": "ideas.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename notes.txt to ideas.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "notes.txt",
+        "path": "notes.txt",
+        "role": "file",
+        "to": "ideas.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "notes.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "notes.txt",
+      "0.to": "ideas.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "final.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "draft.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "draft.txt",
+        "parameters": {
+         "path": "draft.txt",
+         "to": "final.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename draft.txt to final.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "draft.txt",
+        "path": "draft.txt",
+        "role": "file",
+        "to": "final.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "draft.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "draft.txt",
+      "0.to": "final.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "done.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "todo.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "todo.txt",
+        "parameters": {
+         "path": "todo.txt",
+         "to": "done.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename todo.txt to done.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "todo.txt",
+        "path": "todo.txt",
+        "role": "file",
+        "to": "done.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "todo.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "todo.txt",
+      "0.to": "done.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "P-mkdir": {
+   "chain": {
+    "active": "active",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [
+      "0.path"
+     ],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "make_dir",
+      "performed"
+     ]
+    ],
+    "gate": {
+     "lower": 0.806387,
+     "reason": "validated"
+    },
+    "induction": [
+     "induced"
+    ],
+    "new_request": {
+     "credited": 1,
+     "lookup_found": [
+      true
+     ],
+     "model_calls": 1,
+     "outcome": "verified",
+     "reflex": 1,
+     "skill_named": true,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists"
+     ],
+     "intentions": [
+      "create"
+     ]
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {
+     "replay_passed": 1,
+     "sandbox_passed": 15
+    }
+   },
+   "consolidation": {
+    "errors": {},
+    "induction_words": [
+     "induced"
+    ],
+    "operations": [
+     0,
+     15,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 6,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [],
+       "sources": 2,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_exists",
+           "path": "{p1}"
+          }
+         ],
+         "how": "make_dir",
+         "i": 0,
+         "level": "cli",
+         "op": "make_dir",
+         "target": null,
+         "value": null,
+         "verb": "create"
+        }
+       ],
+       "verbs": [
+        "create"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.8064,
+       "needed": 16,
+       "passed": 16,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 16,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_3ebf0f74145b71eb20156c60393eaa44",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.806387,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       },
+       {
+        "count": 15,
+        "kind": "sandbox",
+        "passed": 1
+       }
+      ],
+      "reason": "validated",
+      "state": "active",
+      "trials_failed": 0,
+      "trials_passed": 16,
+      "version": 1
+     }
+    ],
+    "skipped": []
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "22918390de104069",
+     "intent_class": "eb923b6d2d1ca8d6",
+     "model_calls": 1,
+     "outcome": "verified",
+     "reflex": 1,
+     "skill_id": "nk_3ebf0f74145b71eb20156c60393eaa44",
+     "steps": 1,
+     "verbs": [
+      "create"
+     ]
+    },
+    "interface": "plan",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "letters"
+      }
+     ],
+     "intentions": [
+      {
+       "expect": [],
+       "object": "letters",
+       "parameters": {
+        "path": "letters"
+       },
+       "verb": "create"
+      }
+     ]
+    },
+    "request": "Create a folder named letters",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 1,
+      "found": true,
+      "found_with_the_plans_intentions_filled_in": true,
+      "plan_verbs": [
+       "create"
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "make_dir",
+       "name": null,
+       "path": "letters",
+       "role": null,
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": false,
+      "intention": {
+       "i": 0,
+       "object": "letters",
+       "params": [
+        "path"
+       ],
+       "verb": "create"
+      },
+      "op": "make_dir",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {
+     "0.path": "letters"
+    },
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "settings": {
+    "class": "mkdir",
+    "consolidation": "sleep",
+    "new_request_interface": "plan",
+    "training_interface": "plan"
+   },
+   "skills_after_the_new_request": [
+    {
+     "live_failed": 0,
+     "live_passed": 1,
+     "state": "active"
+    }
+   ],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "reports"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "reports",
+        "parameters": {
+         "path": "reports"
+        },
+        "verb": "create"
+       }
+      ]
+     },
+     "request": "Create a folder named reports",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "create"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "reports",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 0,
+        "object": "reports",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "reports"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "drafts"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "drafts",
+        "parameters": {
+         "path": "drafts"
+        },
+        "verb": "create"
+       }
+      ]
+     },
+     "request": "Create a folder named drafts",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "create"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "drafts",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 0,
+        "object": "drafts",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "drafts"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "archive"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "archive",
+        "parameters": {
+         "path": "archive"
+        },
+        "verb": "create"
+       }
+      ]
+     },
+     "request": "Create a folder named archive",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "create"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "archive",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 0,
+        "object": "archive",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "archive"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "P-then-background": {
+   "after_five_more_daily_passes": {
+    "errors": {},
+    "induction_words": [
+     "induced",
+     "same_body"
+    ],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 6,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        },
+        {
+         "i": 0,
+         "key": "to",
+         "name": "p2",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p2}"
+        },
+        {
+         "p": "file_absent",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [
+        {
+         "p": "exists",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         }
+        }
+       ],
+       "sources": 2,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_absent",
+           "path": "{p1}"
+          },
+          {
+           "p": "file_exists",
+           "path": "{p2}"
+          }
+         ],
+         "how": "move",
+         "i": 0,
+         "level": "cli",
+         "op": "move_path",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         },
+         "value": null,
+         "verb": "organize"
+        }
+       ],
+       "verbs": [
+        "organize"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.2065,
+       "needed": 16,
+       "passed": 1,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 1,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_d392b981108cc5ce6315cf366494674e",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.206543,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       }
+      ],
+      "reason": "induced",
+      "state": "proposed",
+      "trials_failed": 0,
+      "trials_passed": 1,
+      "version": 1
+     }
+    ],
+    "skipped": [
+     {
+      "sandbox": "operations_spent"
+     },
+     {
+      "sandbox": "operations_spent"
+     },
+     {
+      "sandbox": "operations_spent"
+     },
+     {
+      "sandbox": "operations_spent"
+     },
+     {
+      "sandbox": "operations_spent"
+     },
+     {
+      "sandbox": "operations_spent"
+     }
+    ]
+   },
+   "chain": {
+    "active": "proposed",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [
+      "0.path",
+      "0.to"
+     ],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "move_path",
+      "performed"
+     ]
+    ],
+    "gate": {
+     "lower": 0.206543,
+     "reason": "induced"
+    },
+    "induction": [
+     "induced"
+    ],
+    "new_request": {
+     "credited": 0,
+     "lookup_found": [
+      false
+     ],
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_named": false,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists",
+      "file_absent"
+     ],
+     "intentions": [
+      "organize"
+     ]
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {
+     "replay_passed": 1
+    }
+   },
+   "consolidation": {
+    "errors": {},
+    "induction_words": [
+     "induced"
+    ],
+    "operations": [
+     0
+    ],
+    "pass_records": 1,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        },
+        {
+         "i": 0,
+         "key": "to",
+         "name": "p2",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p2}"
+        },
+        {
+         "p": "file_absent",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [
+        {
+         "p": "exists",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         }
+        }
+       ],
+       "sources": 2,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_absent",
+           "path": "{p1}"
+          },
+          {
+           "p": "file_exists",
+           "path": "{p2}"
+          }
+         ],
+         "how": "move",
+         "i": 0,
+         "level": "cli",
+         "op": "move_path",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         },
+         "value": null,
+         "verb": "organize"
+        }
+       ],
+       "verbs": [
+        "organize"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.2065,
+       "needed": 16,
+       "passed": 1,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 1,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_d392b981108cc5ce6315cf366494674e",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.206543,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       }
+      ],
+      "reason": "induced",
+      "state": "proposed",
+      "trials_failed": 0,
+      "trials_passed": 1,
+      "version": 1
+     }
+    ],
+    "skipped": [
+     {
+      "sandbox": "operations_spent"
+     }
+    ]
+   },
+   "differs_from": {
+    "arm": "P",
+    "at": [
+     "trials",
+     "gate",
+     "active",
+     "new_request"
+    ]
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "1478641e323994b7",
+     "intent_class": "9e1c826be45a37da",
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_id": null,
+     "steps": 1,
+     "verbs": [
+      "organize"
+     ]
+    },
+    "interface": "plan",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "new.txt"
+      },
+      {
+       "p": "file_absent",
+       "path": "old.txt"
+      }
+     ],
+     "intentions": [
+      {
+       "expect": [],
+       "object": "old.txt",
+       "parameters": {
+        "path": "old.txt",
+        "to": "new.txt"
+       },
+       "verb": "organize"
+      }
+     ]
+    },
+    "request": "Rename old.txt to new.txt",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 0,
+      "found": false,
+      "found_with_the_plans_intentions_filled_in": false,
+      "plan_verbs": [
+       "organize"
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "move",
+       "name": "old.txt",
+       "path": "old.txt",
+       "role": "file",
+       "to": "new.txt",
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": true,
+      "intention": {
+       "i": 0,
+       "object": "old.txt",
+       "params": [
+        "path",
+        "to"
+       ],
+       "verb": "organize"
+      },
+      "op": "move_path",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {
+     "0.path": "old.txt",
+     "0.to": "new.txt"
+    },
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "settings": {
+    "class": "rename",
+    "consolidation": "background",
+    "new_request_interface": "plan",
+    "training_interface": "plan"
+   },
+   "skills_after_the_new_request": [
+    {
+     "live_failed": 0,
+     "live_passed": 0,
+     "state": "proposed"
+    }
+   ],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "ideas.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "notes.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "notes.txt",
+        "parameters": {
+         "path": "notes.txt",
+         "to": "ideas.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename notes.txt to ideas.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "notes.txt",
+        "path": "notes.txt",
+        "role": "file",
+        "to": "ideas.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "notes.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "notes.txt",
+      "0.to": "ideas.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "final.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "draft.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "draft.txt",
+        "parameters": {
+         "path": "draft.txt",
+         "to": "final.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename draft.txt to final.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "draft.txt",
+        "path": "draft.txt",
+        "role": "file",
+        "to": "final.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "draft.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "draft.txt",
+      "0.to": "final.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "done.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "todo.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "todo.txt",
+        "parameters": {
+         "path": "todo.txt",
+         "to": "done.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename todo.txt to done.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "todo.txt",
+        "path": "todo.txt",
+        "role": "file",
+        "to": "done.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "todo.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "todo.txt",
+      "0.to": "done.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "T": {
+   "chain": {
+    "active": "no skill",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "move_path",
+      "performed"
+     ]
+    ],
+    "gate": null,
+    "induction": [
+     "unbound_parameter"
+    ],
+    "new_request": {
+     "credited": 0,
+     "lookup_found": [
+      false
+     ],
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_named": false,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists",
+      "file_absent"
+     ],
+     "intentions": []
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {}
+   },
+   "consolidation": {
+    "errors": {},
+    "induction_words": [
+     "unbound_parameter"
+    ],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 6,
+    "skills": [],
+    "skipped": []
+   },
+   "differs_from": {
+    "arm": "P",
+    "at": [
+     "plan_goal",
+     "episode",
+     "induction",
+     "trials",
+     "gate",
+     "active",
+     "new_request"
+    ]
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "1478641e323994b7",
+     "intent_class": "9e1c826be45a37da",
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_id": null,
+     "steps": 1,
+     "verbs": [
+      "organize"
+     ]
+    },
+    "interface": "typed",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "new.txt"
+      },
+      {
+       "p": "file_absent",
+       "path": "old.txt"
+      }
+     ],
+     "intentions": []
+    },
+    "request": "Rename old.txt to new.txt",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 0,
+      "found": false,
+      "found_with_the_plans_intentions_filled_in": false,
+      "plan_verbs": []
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "move",
+       "name": "old.txt",
+       "path": "old.txt",
+       "role": "file",
+       "to": "new.txt",
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": true,
+      "intention": {
+       "i": 3,
+       "object": "old.txt",
+       "params": [
+        "path",
+        "to"
+       ],
+       "verb": "organize"
+      },
+      "op": "move_path",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {},
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "probe_plan_filled_in": {
+    "and_the_step_index_set": "not possible: a step is never rewritten once resolved",
+    "plan_filled_in": "ValidationError: a step carries an intention of the plan, with its verb"
+   },
+   "settings": {
+    "class": "rename",
+    "consolidation": "sleep",
+    "new_request_interface": "typed",
+    "training_interface": "typed"
+   },
+   "skills_after_the_new_request": [],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "ideas.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "notes.txt"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Rename notes.txt to ideas.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "notes.txt",
+        "path": "notes.txt",
+        "role": "file",
+        "to": "ideas.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 3,
+        "object": "notes.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "final.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "draft.txt"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Rename draft.txt to final.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "draft.txt",
+        "path": "draft.txt",
+        "role": "file",
+        "to": "final.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 3,
+        "object": "draft.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "done.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "todo.txt"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Rename todo.txt to done.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "todo.txt",
+        "path": "todo.txt",
+        "role": "file",
+        "to": "done.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 3,
+        "object": "todo.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "T-mkdir": {
+   "background_pass_two_days_later": {
+    "errors": {
+     "background_pass": "ValidationError: a skill's verbs are the plan's verbs"
+    },
+    "induction_words": [],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 10,
+    "skills": [],
+    "skipped": []
+   },
+   "chain": {
+    "active": "no skill",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "make_dir",
+      "performed"
+     ]
+    ],
+    "gate": null,
+    "induction": [
+     "ValidationError: a skill's verbs are the plan's verbs"
+    ],
+    "new_request": {
+     "credited": 0,
+     "lookup_found": [
+      false
+     ],
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_named": false,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists"
+     ],
+     "intentions": []
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {}
+   },
+   "consolidation": {
+    "errors": {
+     "nervous.induce": "ValidationError: a skill's verbs are the plan's verbs"
+    },
+    "induction_words": [],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 5,
+    "skills": [],
+    "skipped": []
+   },
+   "consolidation_a_day_later": {
+    "errors": {
+     "nervous.induce": "ValidationError: a skill's verbs are the plan's verbs"
+    },
+    "induction_words": [],
+    "operations": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 10,
+    "skills": [],
+    "skipped": []
+   },
+   "differs_from": {
+    "arm": "P-mkdir",
+    "at": [
+     "plan_goal",
+     "episode",
+     "induction",
+     "trials",
+     "gate",
+     "active",
+     "new_request"
+    ]
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "22918390de104069",
+     "intent_class": "eb923b6d2d1ca8d6",
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_id": null,
+     "steps": 1,
+     "verbs": [
+      "create"
+     ]
+    },
+    "interface": "typed",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "letters"
+      }
+     ],
+     "intentions": []
+    },
+    "request": "Create a folder named letters",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 0,
+      "found": false,
+      "found_with_the_plans_intentions_filled_in": false,
+      "plan_verbs": []
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "make_dir",
+       "name": null,
+       "path": "letters",
+       "role": null,
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": false,
+      "intention": {
+       "i": 1,
+       "object": "letters",
+       "params": [
+        "path"
+       ],
+       "verb": "create"
+      },
+      "op": "make_dir",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {},
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "probe_plan_filled_in": {
+    "and_the_step_index_set": "not possible: a step is never rewritten once resolved",
+    "plan_filled_in": "ValidationError: a step carries an intention of the plan, with its verb"
+   },
+   "settings": {
+    "class": "mkdir",
+    "consolidation": "sleep",
+    "new_request_interface": "typed",
+    "training_interface": "typed"
+   },
+   "skills_after_the_new_request": [],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "reports"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Create a folder named reports",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "reports",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 1,
+        "object": "reports",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "drafts"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Create a folder named drafts",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "drafts",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 1,
+        "object": "drafts",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "22918390de104069",
+      "intent_class": "eb923b6d2d1ca8d6",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "create"
+      ]
+     },
+     "interface": "typed",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "archive"
+       }
+      ],
+      "intentions": []
+     },
+     "request": "Create a folder named archive",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": []
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "make_dir",
+        "name": null,
+        "path": "archive",
+        "role": null,
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": false,
+       "intention": {
+        "i": 1,
+        "object": "archive",
+        "params": [
+         "path"
+        ],
+        "verb": "create"
+       },
+       "op": "make_dir",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {},
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "T-with-P-skill": {
+   "chain": {
+    "active": "active",
+    "authorisation": [
+     "allowed"
+    ],
+    "episode": {
+     "channel": "independent",
+     "parameters": [
+      "0.path",
+      "0.to"
+     ],
+     "reflex": 0,
+     "verified": 3
+    },
+    "execution": [
+     [
+      "move_path",
+      "performed"
+     ]
+    ],
+    "gate": {
+     "lower": 0.806387,
+     "reason": "validated"
+    },
+    "induction": [
+     "induced"
+    ],
+    "new_request": {
+     "credited": 0,
+     "lookup_found": [
+      false
+     ],
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_named": false,
+     "steps": 1
+    },
+    "plan_goal": {
+     "goal": [
+      "file_exists",
+      "file_absent"
+     ],
+     "intentions": [
+      "organize"
+     ]
+    },
+    "read_back": [
+     [
+      "pass",
+      "independent"
+     ]
+    ],
+    "trials": {
+     "replay_passed": 1,
+     "sandbox_passed": 15
+    }
+   },
+   "consolidation": {
+    "errors": {},
+    "induction_words": [
+     "induced"
+    ],
+    "operations": [
+     0,
+     15,
+     0,
+     0,
+     0,
+     0
+    ],
+    "pass_records": 6,
+    "skills": [
+     {
+      "body": {
+       "held": 1,
+       "params": [
+        {
+         "i": 0,
+         "key": "path",
+         "name": "p1",
+         "type": "path"
+        },
+        {
+         "i": 0,
+         "key": "to",
+         "name": "p2",
+         "type": "path"
+        }
+       ],
+       "post": [
+        {
+         "p": "file_exists",
+         "path": "{p2}"
+        },
+        {
+         "p": "file_absent",
+         "path": "{p1}"
+        }
+       ],
+       "pre": [
+        {
+         "p": "exists",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         }
+        }
+       ],
+       "sources": 2,
+       "steps": [
+        {
+         "expect": [
+          {
+           "p": "file_absent",
+           "path": "{p1}"
+          },
+          {
+           "p": "file_exists",
+           "path": "{p2}"
+          }
+         ],
+         "how": "move",
+         "i": 0,
+         "level": "cli",
+         "op": "move_path",
+         "target": {
+          "name": "{p1}",
+          "role": "file"
+         },
+         "value": null,
+         "verb": "organize"
+        }
+       ],
+       "verbs": [
+        "organize"
+       ]
+      },
+      "evidence": {
+       "floor": 0.8,
+       "lower": 0.8064,
+       "needed": 16,
+       "passed": 16,
+       "regressions": 0,
+       "replay_only": 0,
+       "trials": 16,
+       "trivial": 0,
+       "variants": 5
+      },
+      "id": "nk_54062cbaf972c29205cff6056c8fa5e3",
+      "live_failed": 0,
+      "live_passed": 0,
+      "lower": 0.806387,
+      "nervous_trials": [
+       {
+        "count": 1,
+        "kind": "replay",
+        "passed": 1
+       },
+       {
+        "count": 15,
+        "kind": "sandbox",
+        "passed": 1
+       }
+      ],
+      "reason": "validated",
+      "state": "active",
+      "trials_failed": 0,
+      "trials_passed": 16,
+      "version": 1
+     }
+    ],
+    "skipped": []
+   },
+   "differs_from": {
+    "arm": "P",
+    "at": [
+     "new_request"
+    ]
+   },
+   "new_request": {
+    "episode": {
+     "channel": "independent",
+     "device": "home",
+     "env_class": "1478641e323994b7",
+     "intent_class": "9e1c826be45a37da",
+     "model_calls": 3,
+     "outcome": "verified",
+     "reflex": 0,
+     "skill_id": null,
+     "steps": 1,
+     "verbs": [
+      "organize"
+     ]
+    },
+    "interface": "typed",
+    "plan": {
+     "goal": [
+      {
+       "p": "file_exists",
+       "path": "new.txt"
+      },
+      {
+       "p": "file_absent",
+       "path": "old.txt"
+      }
+     ],
+     "intentions": []
+    },
+    "request": "Rename old.txt to new.txt",
+    "scripted_check_of_the_folder": true,
+    "skill_lookup": [
+     {
+      "active_skills_of_the_place_class": 1,
+      "found": false,
+      "found_with_the_plans_intentions_filled_in": true,
+      "plan_verbs": []
+     }
+    ],
+    "steps": [
+     {
+      "args": {
+       "how": "move",
+       "name": "old.txt",
+       "path": "old.txt",
+       "role": "file",
+       "to": "new.txt",
+       "value": {
+        "ref": null,
+        "source": "none"
+       }
+      },
+      "channel": "independent",
+      "decision": "allowed",
+      "has_grant": true,
+      "has_target": true,
+      "intention": {
+       "i": 3,
+       "object": "old.txt",
+       "params": [
+        "path",
+        "to"
+       ],
+       "verb": "organize"
+      },
+      "op": "move_path",
+      "refusal": null,
+      "result": "performed",
+      "verdict": "pass"
+     }
+    ],
+    "stored_parameters_for_induction": {},
+    "task_status": "completed",
+    "usable_as_a_source": true
+   },
+   "settings": {
+    "class": "rename",
+    "consolidation": "sleep",
+    "new_request_interface": "typed",
+    "training_interface": "plan"
+   },
+   "skills_after_the_new_request": [
+    {
+     "live_failed": 0,
+     "live_passed": 0,
+     "state": "active"
+    }
+   ],
+   "training": [
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "ideas.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "notes.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "notes.txt",
+        "parameters": {
+         "path": "notes.txt",
+         "to": "ideas.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename notes.txt to ideas.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "notes.txt",
+        "path": "notes.txt",
+        "role": "file",
+        "to": "ideas.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "notes.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "notes.txt",
+      "0.to": "ideas.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "final.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "draft.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "draft.txt",
+        "parameters": {
+         "path": "draft.txt",
+         "to": "final.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename draft.txt to final.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "draft.txt",
+        "path": "draft.txt",
+        "role": "file",
+        "to": "final.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "draft.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "draft.txt",
+      "0.to": "final.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 3,
+      "outcome": "verified",
+      "reflex": 0,
+      "skill_id": null,
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "done.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "todo.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "todo.txt",
+        "parameters": {
+         "path": "todo.txt",
+         "to": "done.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename todo.txt to done.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 0,
+       "found": false,
+       "found_with_the_plans_intentions_filled_in": false,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "todo.txt",
+        "path": "todo.txt",
+        "role": "file",
+        "to": "done.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "todo.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "todo.txt",
+      "0.to": "done.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    }
+   ]
+  },
+  "lead-a": {
+   "k9-floor60-background": {
+    "consolidation": {
+     "errors": {},
+     "induction_words": [
+      "induced"
+     ],
+     "operations": [
+      0
+     ],
+     "pass_records": 1,
+     "skills": [
+      {
+       "body": {
+        "held": 6,
+        "params": [
+         {
+          "i": 0,
+          "key": "path",
+          "name": "p1",
+          "type": "path"
+         },
+         {
+          "i": 0,
+          "key": "to",
+          "name": "p2",
+          "type": "path"
+         }
+        ],
+        "post": [
+         {
+          "p": "file_exists",
+          "path": "{p2}"
+         },
+         {
+          "p": "file_absent",
+          "path": "{p1}"
+         }
+        ],
+        "pre": [
+         {
+          "p": "exists",
+          "target": {
+           "name": "{p1}",
+           "role": "file"
+          }
+         }
+        ],
+        "sources": 12,
+        "steps": [
+         {
+          "expect": [
+           {
+            "p": "file_absent",
+            "path": "{p1}"
+           },
+           {
+            "p": "file_exists",
+            "path": "{p2}"
+           }
+          ],
+          "how": "move",
+          "i": 0,
+          "level": "cli",
+          "op": "move_path",
+          "target": {
+           "name": "{p1}",
+           "role": "file"
+          },
+          "value": null,
+          "verb": "organize"
+         }
+        ],
+        "verbs": [
+         "organize"
+        ]
+       },
+       "evidence": {
+        "floor": 0.6,
+        "lower": 0.6097,
+        "needed": 6,
+        "passed": 6,
+        "regressions": 0,
+        "replay_only": 0,
+        "trials": 6,
+        "trivial": 0,
+        "variants": 5
+       },
+       "id": "nk_7de7a9f3eff5d58959aa31948a80cec9",
+       "live_failed": 0,
+       "live_passed": 0,
+       "lower": 0.609657,
+       "nervous_trials": [
+        {
+         "count": 6,
+         "kind": "replay",
+         "passed": 1
+        }
+       ],
+       "reason": "validated",
+       "state": "active",
+       "trials_failed": 0,
+       "trials_passed": 6,
+       "version": 1
+      }
+     ],
+     "skipped": []
+    },
+    "consolidation_path": "background",
+    "new_request": {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 1,
+      "outcome": "verified",
+      "reflex": 1,
+      "skill_id": "nk_7de7a9f3eff5d58959aa31948a80cec9",
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "out14.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "in14.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "in14.txt",
+        "parameters": {
+         "path": "in14.txt",
+         "to": "out14.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename in14.txt to out14.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 1,
+       "found": true,
+       "found_with_the_plans_intentions_filled_in": true,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "in14.txt",
+        "path": "in14.txt",
+        "role": "file",
+        "to": "out14.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "in14.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "in14.txt",
+      "0.to": "out14.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    "settings": {
+     "promotion_floor": 0.6,
+     "skill_k": 9
+    },
+    "verified_training_episodes": 18
+   },
+   "k9-floor60-sleep": {
+    "consolidation": {
+     "errors": {},
+     "induction_words": [
+      "induced"
+     ],
+     "operations": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pass_records": 6,
+     "skills": [
+      {
+       "body": {
+        "held": 6,
+        "params": [
+         {
+          "i": 0,
+          "key": "path",
+          "name": "p1",
+          "type": "path"
+         },
+         {
+          "i": 0,
+          "key": "to",
+          "name": "p2",
+          "type": "path"
+         }
+        ],
+        "post": [
+         {
+          "p": "file_exists",
+          "path": "{p2}"
+         },
+         {
+          "p": "file_absent",
+          "path": "{p1}"
+         }
+        ],
+        "pre": [
+         {
+          "p": "exists",
+          "target": {
+           "name": "{p1}",
+           "role": "file"
+          }
+         }
+        ],
+        "sources": 12,
+        "steps": [
+         {
+          "expect": [
+           {
+            "p": "file_absent",
+            "path": "{p1}"
+           },
+           {
+            "p": "file_exists",
+            "path": "{p2}"
+           }
+          ],
+          "how": "move",
+          "i": 0,
+          "level": "cli",
+          "op": "move_path",
+          "target": {
+           "name": "{p1}",
+           "role": "file"
+          },
+          "value": null,
+          "verb": "organize"
+         }
+        ],
+        "verbs": [
+         "organize"
+        ]
+       },
+       "evidence": {
+        "floor": 0.6,
+        "lower": 0.6097,
+        "needed": 6,
+        "passed": 6,
+        "regressions": 0,
+        "replay_only": 0,
+        "trials": 6,
+        "trivial": 0,
+        "variants": 5
+       },
+       "id": "nk_5579e4077a0ba103381714963f461fc7",
+       "live_failed": 0,
+       "live_passed": 0,
+       "lower": 0.609657,
+       "nervous_trials": [
+        {
+         "count": 6,
+         "kind": "replay",
+         "passed": 1
+        }
+       ],
+       "reason": "validated",
+       "state": "active",
+       "trials_failed": 0,
+       "trials_passed": 6,
+       "version": 1
+      }
+     ],
+     "skipped": []
+    },
+    "consolidation_path": "sleep",
+    "new_request": {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 1,
+      "outcome": "verified",
+      "reflex": 1,
+      "skill_id": "nk_5579e4077a0ba103381714963f461fc7",
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "out14.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "in14.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "in14.txt",
+        "parameters": {
+         "path": "in14.txt",
+         "to": "out14.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename in14.txt to out14.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 1,
+       "found": true,
+       "found_with_the_plans_intentions_filled_in": true,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "in14.txt",
+        "path": "in14.txt",
+        "role": "file",
+        "to": "out14.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "in14.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "in14.txt",
+      "0.to": "out14.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    "settings": {
+     "promotion_floor": 0.6,
+     "skill_k": 9
+    },
+    "verified_training_episodes": 18
+   },
+   "k9-only-sleep": {
+    "consolidation": {
+     "errors": {},
+     "induction_words": [
+      "induced"
+     ],
+     "operations": [
+      0,
+      10,
+      0,
+      0,
+      0,
+      0
+     ],
+     "pass_records": 6,
+     "skills": [
+      {
+       "body": {
+        "held": 6,
+        "params": [
+         {
+          "i": 0,
+          "key": "path",
+          "name": "p1",
+          "type": "path"
+         },
+         {
+          "i": 0,
+          "key": "to",
+          "name": "p2",
+          "type": "path"
+         }
+        ],
+        "post": [
+         {
+          "p": "file_exists",
+          "path": "{p2}"
+         },
+         {
+          "p": "file_absent",
+          "path": "{p1}"
+         }
+        ],
+        "pre": [
+         {
+          "p": "exists",
+          "target": {
+           "name": "{p1}",
+           "role": "file"
+          }
+         }
+        ],
+        "sources": 12,
+        "steps": [
+         {
+          "expect": [
+           {
+            "p": "file_absent",
+            "path": "{p1}"
+           },
+           {
+            "p": "file_exists",
+            "path": "{p2}"
+           }
+          ],
+          "how": "move",
+          "i": 0,
+          "level": "cli",
+          "op": "move_path",
+          "target": {
+           "name": "{p1}",
+           "role": "file"
+          },
+          "value": null,
+          "verb": "organize"
+         }
+        ],
+        "verbs": [
+         "organize"
+        ]
+       },
+       "evidence": {
+        "floor": 0.8,
+        "lower": 0.8064,
+        "needed": 16,
+        "passed": 16,
+        "regressions": 0,
+        "replay_only": 0,
+        "trials": 16,
+        "trivial": 0,
+        "variants": 5
+       },
+       "id": "nk_abc3f247c8d16b4c21bef9cdb35fa05b",
+       "live_failed": 0,
+       "live_passed": 0,
+       "lower": 0.806387,
+       "nervous_trials": [
+        {
+         "count": 6,
+         "kind": "replay",
+         "passed": 1
+        },
+        {
+         "count": 10,
+         "kind": "sandbox",
+         "passed": 1
+        }
+       ],
+       "reason": "validated",
+       "state": "active",
+       "trials_failed": 0,
+       "trials_passed": 16,
+       "version": 1
+      }
+     ],
+     "skipped": []
+    },
+    "consolidation_path": "sleep",
+    "new_request": {
+     "episode": {
+      "channel": "independent",
+      "device": "home",
+      "env_class": "1478641e323994b7",
+      "intent_class": "9e1c826be45a37da",
+      "model_calls": 1,
+      "outcome": "verified",
+      "reflex": 1,
+      "skill_id": "nk_abc3f247c8d16b4c21bef9cdb35fa05b",
+      "steps": 1,
+      "verbs": [
+       "organize"
+      ]
+     },
+     "interface": "plan",
+     "plan": {
+      "goal": [
+       {
+        "p": "file_exists",
+        "path": "out14.txt"
+       },
+       {
+        "p": "file_absent",
+        "path": "in14.txt"
+       }
+      ],
+      "intentions": [
+       {
+        "expect": [],
+        "object": "in14.txt",
+        "parameters": {
+         "path": "in14.txt",
+         "to": "out14.txt"
+        },
+        "verb": "organize"
+       }
+      ]
+     },
+     "request": "Rename in14.txt to out14.txt",
+     "scripted_check_of_the_folder": true,
+     "skill_lookup": [
+      {
+       "active_skills_of_the_place_class": 1,
+       "found": true,
+       "found_with_the_plans_intentions_filled_in": true,
+       "plan_verbs": [
+        "organize"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "args": {
+        "how": "move",
+        "name": "in14.txt",
+        "path": "in14.txt",
+        "role": "file",
+        "to": "out14.txt",
+        "value": {
+         "ref": null,
+         "source": "none"
+        }
+       },
+       "channel": "independent",
+       "decision": "allowed",
+       "has_grant": true,
+       "has_target": true,
+       "intention": {
+        "i": 0,
+        "object": "in14.txt",
+        "params": [
+         "path",
+         "to"
+        ],
+        "verb": "organize"
+       },
+       "op": "move_path",
+       "refusal": null,
+       "result": "performed",
+       "verdict": "pass"
+      }
+     ],
+     "stored_parameters_for_induction": {
+      "0.path": "in14.txt",
+      "0.to": "out14.txt"
+     },
+     "task_status": "completed",
+     "usable_as_a_source": true
+    },
+    "settings": {
+     "skill_k": 9
+    },
+    "verified_training_episodes": 18
+   }
+  },
+  "lead-b": {
+   "add_skill_with_no_sources": {
+    "raised": "ValidationError: a skill names the episodes it was drawn from"
+   },
+   "after_forgetting_every_source": {
+    "body_cleared": true,
+    "home_only": true,
+    "learning_gate": [
+     "automatic",
+     "validated"
+    ],
+    "promote_validated_caller": {
+     "raised": "Conflict: skill nk_a20101d686fc57316e66097f6020b026 is retired, not eligible"
+    },
+    "reason": "source_forgotten",
+    "sources": 0,
+    "state": "retired"
+   },
+   "propose_with_no_sources": {
+    "raised": "ValidationError: a skill's sources are episode ids"
+   },
+   "with_sources": {
+    "home_only": true,
+    "sources": 3,
+    "state": "proposed"
+   }
+  }
+ },
+ "commit": "05ee925e0bea71fe1a6523bafbcc10a4656226c0",
+ "guard": {
+  "databases_outside_refused": 0,
+  "sockets_refused": 0
+ },
+ "label": "isolated scratch profiles, scripted model, no network, no live service",
+ "src_and_tests_unchanged": true
+}

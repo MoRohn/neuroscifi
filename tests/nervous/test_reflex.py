@@ -186,6 +186,7 @@ def test_skill_tools_cap_at_eight_and_offer_eligible_only_on_trial(eligible, tmp
     env = Environment("files", "files:x", "home", "x", root=str(ws))
     percept = cli_level.CliProvider({}).perceive(env)
     stand_in = SimpleNamespace(db=db, env=env, percept=percept, plan=plan("memo.txt", "letter.txt"), tried=set(),
+                               objective="Rename memo.txt to letter.txt",
                                s=SimpleNamespace(policy=DEFAULT, trial_in_use=False), veto=lambda: None)
     offered = reflex.tools(stand_in)
     assert len(offered) == channels.MAX_SKILLS and all(isinstance(t, Tool) for t in offered)

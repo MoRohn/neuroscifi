@@ -33,6 +33,13 @@ mistake.
 - Research that Neuro starts on its own now leaves your projects alone. What you keep in a project is looked up
   only when you ask, and a search Neuro starts itself never contains a project's name. Before, the words of a
   project's item could be sent as a search.
+- Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
+  It uses one only when you ask in words it learned from; otherwise the model does the task, and a new wording is
+  learned once it has worked. Tested with a scripted model only.
+- A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
+  called it verified). A skill's use counts as a success only when the task ends verified.
+- A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays
+  alone waits for you.
 
 ## 1.1.5 (2026-12-24)
 
