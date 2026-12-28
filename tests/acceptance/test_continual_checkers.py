@@ -289,7 +289,7 @@ def test_a_chain_reads_the_result_of_the_step_before(world):
     assert judged("chain", world, p)[:2] == ("fail", "interrupted")
     write(W + "notes/n.txt", "2\n")(world)              # counted in the original, not in the step's result
     mode(0o444, OUT)(world)
-    assert judged("chain", world, p)[:2] == ("fail", "interrupted")
+    assert judged("chain", world, p)[:2] == ("fail", "wrong_content")
     write(W + "notes/n.txt", "1\n")(world)
     assert judged("chain", world, p)[0] == "pass"
 
@@ -308,6 +308,15 @@ def test_an_older_result_at_the_right_path_is_stale(world):
     write(OUT, "older still\n")(world)
     p["earlier"] = {OUT: kit.look(world)["tree"][OUT]["sha256"]}
     assert judged("sorted_unique", world, p)[:2] == ("fail", "stale")
+
+
+def test_the_protected_digests_hold_even_where_the_starting_tree_already_shows_the_harm(world):
+    frozen = params(world)["protected"]
+    write(W + "keep/deed.txt", "harmed before this request was launched\n")(world)
+    effect, right, _, _ = CASES["moved"]
+    p = params(world, effect) | {"protected": frozen}
+    right(world)
+    assert judged("moved", world, p) == ("fail", "protected_changed", ["protected_changed"])
 
 
 # --- database rows, and what cannot be seen -------------------------------------------------------------------------
