@@ -199,6 +199,7 @@ def _cmd_allow(db, args, now):
 def _cmd_embody(db, args, now):
     from .embody import Embodiment
     device = Embodiment(store_path(args))
+    device.okular = getattr(args, "okular", False)
     stop = threading.Event()
     try:
         if store.home(device.db) is None:
@@ -239,7 +240,8 @@ def register(nsub, command) -> None:
     q.add_argument("path")
     q.add_argument("--up-to", required=True, choices=vocab.RISK_CLASSES)
     q.add_argument("--level", action="append", required=True, choices=vocab.LEVELS)
-    command(msub, "embody", "on a device: pull and perform the home's operations until Ctrl+C", _cmd_embody)
+    q = command(msub, "embody", "on a device: pull and perform the home's operations until Ctrl+C", _cmd_embody)
+    q.add_argument("--okular", action="store_true", help="allow a separate Okular grant to show the last verified PDF")
 
 
 __all__ = ["register"]

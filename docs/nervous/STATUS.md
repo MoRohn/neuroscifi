@@ -1,5 +1,7 @@
 # The nervous system (NERVOUS): where it stands
 
+See the [public document and device capability matrix](AUTONOMOUS_ASSISTANCE.md) for the 2026-12-24 development branch, access requirements and unverified hardware checks.
+
 Drafted 2026-12-10 by lane N16 from `nervous-system` at 159288ae; rewritten by lane N23 against 184632c5 (lanes
 N17 to N22, S2a and S2b merged); the live validation (lanes V1 and N24) added against 3a4375ba, before any merge
 into `main`. *log* is the state log `.omc/handoffs/nervous.md` (not

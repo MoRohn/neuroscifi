@@ -1,5 +1,7 @@
 # The nervous system: known limitations and unsupported environments
 
+See the [public document and device capability matrix](AUTONOMOUS_ASSISTANCE.md) for the 2026-12-24 development branch, access requirements and unverified hardware checks.
+
 Written 2026-12-10 by lane N16 against `nervous-system` at 159288ae, from the code and the programme's state log
 (`.omc/handoffs/nervous.md`, not in the repository); brought up to date by lane N23 against 184632c5 (lanes N17 to
 N22, S2a and S2b merged); the live records of lanes V1 and N24 added against 3a4375ba. [STATUS.md](STATUS.md)

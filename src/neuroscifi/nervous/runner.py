@@ -389,3 +389,14 @@ def compare_release(research, result, target):
 
 __all__ = ["END_EVENTS", "LEASE_SECONDS", "RECONCILE", "TERMINAL", "answered", "compare_release", "continuation", "continue_interrupted",
            "cut_off", "executed_on", "interrupted_question", "resubmitted", "run", "settle", "settle_sandbox"]
+
+
+def deliver_document(research, goal, payload, digest):
+    from . import documents
+    return documents.deliver(research, goal, payload, digest)
+
+
+
+def show_document(research, reference, page):
+    from . import documents
+    return documents.show(research, reference, page)

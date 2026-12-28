@@ -812,14 +812,18 @@ def extract_html(body: bytes, url: str, *, retrieved_at, retrieval_mode, engine=
 
 # ---- PDF --------------------------------------------------------------------------------------------------------
 
-def _pdf_date(value) -> float | None:
+def _pdf_date(info, key) -> float | None:
+    try:
+        value = getattr(info, key, None)
+    except (OverflowError, ValueError, TypeError):
+        return None  # A malformed optional date is not evidence of when otherwise legible pages were written.
     if isinstance(value, datetime):
         return _to_epoch(value)
     return None
 
 
 def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_mode="live",
-                final_url=None) -> Document:
+                final_url=None, page_text=None, wanted=None) -> Document:
     from pypdf import PdfReader
     final_url = final_url or url
     try:
@@ -828,17 +832,24 @@ def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_
             raise FetchError("decode_error", url, "encrypted PDF")
         pages = len(reader.pages)
         chunks, size = [], 0
+        # A requested page index can scan beyond the text retained in the public source.
+        scan_limit = MAX_TEXT * (5 if page_text is not None else 1)
         for page in reader.pages[:max(0, int(max_pages))]:
+            if wanted is not None and not wanted():
+                break
             piece = page.extract_text() or ""
-            chunks.append(piece)
+            if page_text is not None:
+                page_text.append(T.as_seen(piece[:scan_limit-size])[0])
+            if size < MAX_TEXT:
+                chunks.append(piece[:MAX_TEXT-size])
             size += len(piece)
-            if size >= MAX_TEXT:
+            if size >= scan_limit:
                 break
         info = reader.metadata
         title = (info.title if info and info.title else "") or ""
         author = (info.author if info and info.author else "") or ""
-        created = _pdf_date(info.creation_date) if info else None
-        changed = _pdf_date(info.modification_date) if info else None
+        created = _pdf_date(info, "creation_date")
+        changed = _pdf_date(info, "modification_date")
     except FetchError:
         raise
     except Exception as error:       # pypdf raises many types on malformed input; all mean "cannot decode"
@@ -848,7 +859,9 @@ def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_
     title, author = T.as_seen(title)[0], T.as_seen(author)[0]
     if not title:
         title = next((line.strip() for line in text.splitlines() if line.strip()), "")[:300]
-    metadata = {"pages": pages, "pages_read": min(pages, int(max_pages))}
+    metadata = {"pages": pages, "pages_read": len(chunks)}
+    if page_text is not None:
+        metadata.update(pages_scanned=len(page_text), index_complete=len(page_text) == pages and size <= scan_limit)
     if created is not None:
         metadata["date_source"] = "pdf-creation-date"
     match = _DOI.search(text[:20000])

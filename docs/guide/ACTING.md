@@ -2,6 +2,8 @@
 
 > Part of the [NeuroSciFi guide](README.md). This text was the README's section of the same name until 2026-12-11, when the README became a shorter introduction; its words are unchanged except where marked.
 
+The development branch supports [finding a public PDF or filtered CSV, saving it in a granted folder and checking a PDF page in Okular](../nervous/AUTONOMOUS_ASSISTANCE.md). These steps require web access. Phone requests remain read-only.
+
 Your Neuro agent can also do things for you: rename and sort files in a folder, run a few kinds of commands in a terminal folder, call a service's tools, fill in a page, and, on a practice phone, change an app. This is the nervous system: it looks at the place, says what it wants to do and what it expects to see, acts through the most structured way the place offers, looks again, and checks the result.
 
 - **It is off until you allow a place.** You allow one place at a time (a folder, a website, a terminal folder, a service, a desktop application, a phone app), up to one level of risk: look only, changes that can be undone, lasting changes, sending things out of your machine, or changes that cannot be undone. Without a grant your individual behaves exactly as before. `nsf setup` asks, only in a terminal, whether to allow one folder you type; Enter skips.

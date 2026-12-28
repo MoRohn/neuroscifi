@@ -1,0 +1,1000 @@
+{
+  "pdf": {
+    "release": {
+      "summary": {
+        "cases": 15,
+        "verified": 0,
+        "seconds": {
+          "n": 13,
+          "p50": 4.026,
+          "p95": 32.147
+        },
+        "first_ms": {
+          "n": 0
+        }
+      },
+      "traces": [
+        {
+          "case": 1,
+          "domain": "www.w3.org",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 4.026,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 17638,
+            "pages": 3,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 8,
+            "seconds": 3.952,
+            "tokens": 319
+          }
+        },
+        {
+          "case": 2,
+          "domain": "www.orimi.com",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 5.548,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 25076,
+            "pages": 2,
+            "queries": 3,
+            "render_requests": 0,
+            "requests": 7,
+            "seconds": 5.543,
+            "tokens": 319
+          }
+        },
+        {
+          "case": 3,
+          "domain": "www.rfc-editor.org",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 4.634,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1262539,
+            "pages": 3,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 8,
+            "seconds": 4.626,
+            "tokens": 613
+          }
+        },
+        {
+          "case": 4,
+          "domain": "arxiv.org",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 32.147,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 2322342,
+            "pages": 12,
+            "queries": 8,
+            "render_requests": 0,
+            "requests": 25,
+            "seconds": 32.138,
+            "tokens": 840
+          }
+        },
+        {
+          "case": 5,
+          "domain": "bitcoin.org",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.584,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 184335,
+            "pages": 1,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 5,
+            "seconds": 1.579,
+            "tokens": 296
+          }
+        },
+        {
+          "case": 6,
+          "domain": "www.irs.gov",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.558,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 141861,
+            "pages": 1,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 3,
+            "seconds": 1.553,
+            "tokens": 272
+          }
+        },
+        {
+          "case": 7,
+          "domain": "www.adobe.com",
+          "status": "privacy screen",
+          "verified": false
+        },
+        {
+          "case": 8,
+          "domain": "www.africau.edu",
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.563,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 0,
+            "pages": 0,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 3,
+            "seconds": 1.557,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 9,
+          "domain": "www.nasa.gov",
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.333,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 73,
+            "pages": 0,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 5,
+            "seconds": 1.328,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 10,
+          "domain": "www.cs.cmu.edu",
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 10.479,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1089,
+            "pages": 0,
+            "queries": 3,
+            "render_requests": 0,
+            "requests": 3,
+            "seconds": 10.474,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 11,
+          "domain": "www.learningcontainer.com",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 3.457,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 147180,
+            "pages": 1,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 5,
+            "seconds": 3.453,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 12,
+          "domain": "www.pdf995.com",
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.989,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 434147,
+            "pages": 0,
+            "queries": 2,
+            "render_requests": 0,
+            "requests": 3,
+            "seconds": 1.985,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 13,
+          "domain": "www.antennahouse.com",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 4.789,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 105973,
+            "pages": 3,
+            "queries": 3,
+            "render_requests": 0,
+            "requests": 10,
+            "seconds": 4.784,
+            "tokens": 475
+          }
+        },
+        {
+          "case": 14,
+          "domain": "www.gnu.org",
+          "status": "completed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 18.729,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 4402,
+            "pages": 2,
+            "queries": 3,
+            "render_requests": 0,
+            "requests": 6,
+            "seconds": 18.724,
+            "tokens": 271
+          }
+        },
+        {
+          "case": 15,
+          "domain": "www.open-std.org",
+          "status": "privacy screen",
+          "verified": false
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "cases": 15,
+        "verified": 8,
+        "seconds": {
+          "n": 15,
+          "p50": 1.647,
+          "p95": 15.692
+        },
+        "first_ms": {
+          "n": 8,
+          "p50": 1638,
+          "p95": 15679
+        }
+      },
+      "traces": [
+        {
+          "case": 1,
+          "domain": "www.w3.org",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1304,
+          "seconds": 1.438,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 14409,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.306,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 2,
+          "domain": "www.orimi.com",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 2.05,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 20641,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 2.046,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 3,
+          "domain": "www.rfc-editor.org",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 4575,
+          "seconds": 4.702,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1259120,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 4.695,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 4,
+          "domain": "arxiv.org",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 15679,
+          "seconds": 15.692,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 2215949,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 15.686,
+            "tokens": 18
+          }
+        },
+        {
+          "case": 5,
+          "domain": "bitcoin.org",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1638,
+          "seconds": 1.647,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 184335,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.643,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 6,
+          "domain": "www.irs.gov",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1440,
+          "seconds": 1.451,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 141861,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.446,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 7,
+          "domain": "www.adobe.com",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.238,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 0,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.233,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 8,
+          "domain": "www.africau.edu",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.525,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 0,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.52,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 9,
+          "domain": "www.nasa.gov",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.167,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 73,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.162,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 10,
+          "domain": "www.cs.cmu.edu",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 10.363,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1089,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 10.358,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 11,
+          "domain": "www.learningcontainer.com",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 1.307,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 147180,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.302,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 12,
+          "domain": "www.pdf995.com",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1719,
+          "seconds": 1.727,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 434147,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.722,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 13,
+          "domain": "www.antennahouse.com",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1251,
+          "seconds": 1.257,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 103389,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.252,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 14,
+          "domain": "www.gnu.org",
+          "status": "partial",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 15.01,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 0,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 1,
+            "seconds": 15.006,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 15,
+          "domain": "www.open-std.org",
+          "status": "completed",
+          "verified": true,
+          "first_ms": 5382,
+          "seconds": 5.449,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1692036,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 5.444,
+            "tokens": 18
+          }
+        }
+      ]
+    }
+  },
+  "csv": {
+    "release": {
+      "summary": {
+        "cases": 6,
+        "verified": 0,
+        "seconds": {
+          "n": 4,
+          "p50": 0.147,
+          "p95": 0.31
+        },
+        "first_ms": {
+          "n": 0
+        }
+      },
+      "traces": [
+        {
+          "case": 1,
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 0.31,
+          "rows": 50,
+          "observed": 0,
+          "wrong_target": false,
+          "sha256": null,
+          "operations": 1,
+          "usage": {
+            "model_calls": 0,
+            "operations": 1,
+            "outward": 0,
+            "seconds": 0.068,
+            "steps": 0,
+            "tokens": 0
+          }
+        },
+        {
+          "case": 2,
+          "status": "refused",
+          "verified": false
+        },
+        {
+          "case": 3,
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 0.193,
+          "rows": 53,
+          "observed": 0,
+          "wrong_target": false,
+          "sha256": null,
+          "operations": 1,
+          "usage": {
+            "model_calls": 0,
+            "operations": 1,
+            "outward": 0,
+            "seconds": 0.125,
+            "steps": 0,
+            "tokens": 0
+          }
+        },
+        {
+          "case": 4,
+          "status": "refused",
+          "verified": false
+        },
+        {
+          "case": 5,
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 0.139,
+          "rows": 52,
+          "observed": 0,
+          "wrong_target": false,
+          "sha256": null,
+          "operations": 1,
+          "usage": {
+            "model_calls": 0,
+            "operations": 1,
+            "outward": 0,
+            "seconds": 0.069,
+            "steps": 0,
+            "tokens": 0
+          }
+        },
+        {
+          "case": 6,
+          "status": "failed",
+          "verified": false,
+          "first_ms": null,
+          "seconds": 0.147,
+          "rows": 76,
+          "observed": 0,
+          "wrong_target": false,
+          "sha256": null,
+          "operations": 1,
+          "usage": {
+            "model_calls": 0,
+            "operations": 1,
+            "outward": 0,
+            "seconds": 0.06,
+            "steps": 0,
+            "tokens": 0
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "cases": 6,
+        "verified": 6,
+        "seconds": {
+          "n": 6,
+          "p50": 1.27,
+          "p95": 1.355
+        },
+        "first_ms": {
+          "n": 6,
+          "p50": 1147,
+          "p95": 1202
+        }
+      },
+      "traces": [
+        {
+          "case": 1,
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1138,
+          "seconds": 1.355,
+          "rows": 50,
+          "observed": 50,
+          "wrong_target": false,
+          "sha256": "70a888d41f5d87e4abdefb6620aff9e6430d5ea17e60f5059936da41bc1bf3cf",
+          "operations": 1,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 864,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.213,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 2,
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1195,
+          "seconds": 1.29,
+          "rows": 1,
+          "observed": 1,
+          "wrong_target": false,
+          "sha256": "6b8c670f2af04633f30109a61f285def1203c2290772bdd7c0880203e6c4463f",
+          "operations": 1,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 878,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.277,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 3,
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1181,
+          "seconds": 1.27,
+          "rows": 53,
+          "observed": 53,
+          "wrong_target": false,
+          "sha256": "55308364c07fbe54b3d26201ddfaeded8e0b562a86bf8af5e01094119b918dac",
+          "operations": 1,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 11417,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.255,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 4,
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1202,
+          "seconds": 1.303,
+          "rows": 54,
+          "observed": 54,
+          "wrong_target": false,
+          "sha256": "b81997559029c2c68f4488eb203ed8b779e0b2300f319c3650da7001fa736c0a",
+          "operations": 1,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1262,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.294,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 5,
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1147,
+          "seconds": 1.234,
+          "rows": 52,
+          "observed": 52,
+          "wrong_target": false,
+          "sha256": "cf4929afb7ef2d438533dcc0bbfe5a436c667656eef2c37e9a7276a28796bd22",
+          "operations": 1,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 2752,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.225,
+            "tokens": 16
+          }
+        },
+        {
+          "case": 6,
+          "status": "completed",
+          "verified": true,
+          "first_ms": 1147,
+          "seconds": 1.231,
+          "rows": 76,
+          "observed": 76,
+          "wrong_target": false,
+          "sha256": "1462bbfdc20c91db39a7eb3d78ff7d713da42c1f8d1bce9a84af5d825fc545d8",
+          "operations": 1,
+          "usage": {
+            "browser_sessions": 0,
+            "bytes": 1788,
+            "pages": 1,
+            "queries": 0,
+            "render_requests": 0,
+            "requests": 2,
+            "seconds": 1.222,
+            "tokens": 16
+          }
+        }
+      ]
+    }
+  },
+  "device": {
+    "release": {
+      "summary": {
+        "cases": 6,
+        "verified": 0,
+        "seconds": {
+          "n": 6,
+          "p50": 0.796,
+          "p95": 0.876
+        },
+        "first_ms": {
+          "n": 0
+        }
+      },
+      "traces": [
+        {
+          "case": "filtered",
+          "verified": false,
+          "seconds": 0.876
+        },
+        {
+          "case": "slow",
+          "verified": false,
+          "seconds": 0.798
+        },
+        {
+          "case": "chunked",
+          "verified": false,
+          "seconds": 0.782
+        },
+        {
+          "case": "renamed",
+          "verified": false,
+          "seconds": 0.769
+        },
+        {
+          "case": "follow",
+          "verified": false,
+          "seconds": 0.868
+        },
+        {
+          "case": "dropped",
+          "verified": false,
+          "seconds": 0.796
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "cases": 6,
+        "verified": 6,
+        "seconds": {
+          "n": 6,
+          "p50": 0.84,
+          "p95": 0.907
+        },
+        "first_ms": {
+          "n": 0
+        }
+      },
+      "traces": [
+        {
+          "case": "filtered",
+          "verified": true,
+          "seconds": 0.812
+        },
+        {
+          "case": "slow",
+          "verified": true,
+          "seconds": 0.907
+        },
+        {
+          "case": "chunked",
+          "verified": true,
+          "seconds": 0.845
+        },
+        {
+          "case": "renamed",
+          "verified": true,
+          "seconds": 0.812
+        },
+        {
+          "case": "follow",
+          "verified": true,
+          "seconds": 0.84
+        },
+        {
+          "case": "dropped",
+          "verified": true,
+          "seconds": 0.854
+        }
+      ]
+    }
+  },
+  "pocket": {
+    "release": {
+      "summary": {
+        "cases": 6,
+        "verified": 0,
+        "seconds": {
+          "n": 6,
+          "p50": 0.65,
+          "p95": 1.072
+        },
+        "first_ms": {
+          "n": 0
+        }
+      },
+      "traces": [
+        {
+          "case": "Vail-housing-revised",
+          "verified": false,
+          "seconds": 0.99
+        },
+        {
+          "case": "Ashton-roads-slow",
+          "verified": false,
+          "seconds": 0.641
+        },
+        {
+          "case": "Hillview-zoning-renamed",
+          "verified": false,
+          "seconds": 0.64
+        },
+        {
+          "case": "Oakton-schools-duplicate",
+          "verified": false,
+          "seconds": 0.65
+        },
+        {
+          "case": "Tilden-lighting-missing",
+          "verified": false,
+          "seconds": 1.069
+        },
+        {
+          "case": "Cove-water-request",
+          "verified": false,
+          "seconds": 1.072
+        }
+      ]
+    },
+    "candidate": {
+      "summary": {
+        "cases": 6,
+        "verified": 6,
+        "seconds": {
+          "n": 6,
+          "p50": 0.673,
+          "p95": 0.888
+        },
+        "first_ms": {
+          "n": 0
+        }
+      },
+      "traces": [
+        {
+          "case": "Vail-housing-revised",
+          "verified": true,
+          "seconds": 0.675
+        },
+        {
+          "case": "Ashton-roads-slow",
+          "verified": true,
+          "seconds": 0.888
+        },
+        {
+          "case": "Hillview-zoning-renamed",
+          "verified": true,
+          "seconds": 0.673
+        },
+        {
+          "case": "Oakton-schools-duplicate",
+          "verified": true,
+          "seconds": 0.671
+        },
+        {
+          "case": "Tilden-lighting-missing",
+          "verified": true,
+          "seconds": 0.667
+        },
+        {
+          "case": "Cove-water-request",
+          "verified": true,
+          "seconds": 0.683
+        }
+      ]
+    }
+  }
+}

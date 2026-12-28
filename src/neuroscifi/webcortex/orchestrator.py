@@ -90,7 +90,7 @@ import time
 import uuid
 
 from ..instance import store
-from ..instance.errors import Conflict, LeaseHeld, ValidationError
+from ..instance.errors import Conflict, LeaseHeld, NotFound, ValidationError
 from . import state, temporal
 from .types import (FETCH_ERROR_CODES, MODES, TERMINAL_STATES, Budget, BudgetExceeded, Claim, ClaimCluster, Document,
                     FetchError, FetchResult, Query, QueryPlan, SearchResult, Stopped, Usage)
@@ -433,6 +433,13 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
             return {"kind": "project", "project": project,
                     "said": f"Project {project} is active here until you name another or say «no project»."
                     if project else "No project is active here: only what applies everywhere is used."}
+        if mode is None and not (context or proposed or parent):
+            from . import assistance
+            if assistance.follow(objective):
+                held = _document_turn(db, surface, project, objective, now, origin, family, request,
+                                      nervous_offer and not look_up, follows)
+                if held is not None:
+                    return held
         if resume:
             from . import resume as resuming
             answer = resuming.resolve(db, objective, now, origin=origin, family=None if follows else family,
@@ -482,6 +489,64 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     return get(db, task_id)
 
 
+def _document_turn(db, surface, project, words, now, origin, family, request, offer, follows):
+    from . import assistance, projects
+    task_id = projects.surface(db, surface)["task_id"]
+    if not task_id:
+        return None
+    with store.write(db):
+        try:
+            task = state.task(db, task_id, family=None if follows else family)
+        except NotFound:
+            return None
+        old = task.get("checkpoint") or {}
+        goal = old.get("assistance")
+        if not goal or project != task["project"] or not user_initiated(origin):
+            return None
+        if request and (previous := by_request(db, family, request)):
+            return get(db, previous, family=family) | {"replayed": True}
+        same = task["family"] == family and (task["origin"] == origin or
+                (family is not None and {task["origin"], origin} <= {"pocket", "pocket-voice"}) or
+                (family is None and {task["origin"], origin} <= {"console", "voice"}))
+        command = words.lower().strip(".!? ")
+        effects = assistance.effects(words)
+        if effects["unresolved_view"]:
+            raise ValidationError("I can only open the verified file on the computer where I saved it.")
+        if command == "stop" and same and task["status"] not in TERMINAL_STATES:
+            cancel_within(db, task_id, now, family=family)
+        elif (effects["save"] or effects["open"] or command in ("continue", "use the other one")) and same:
+            if task["status"] not in ("completed", "partial"):
+                raise Conflict("Wait for the document check or stop it first.")
+            if command == "use the other one" and not old.get("alternative"):
+                raise ValidationError("Which document? Give the public link to distinguish the alternatives.")
+            if screen(db, words, state.get_config(db)):
+                raise ValidationError("The destination contains private data.")
+            if command == "continue" and task["status"] == "completed":
+                return get(db, task_id)
+            state.require_enabled(db)
+            bound = old.get("reference") or {}
+            if goal["kind"] == "draft":
+                raise ValidationError("A local draft cannot be used as a downloaded file.")
+            if effects["save"] and not bound:
+                raise ValidationError("Identify one verified document before asking me to save it.")
+            new = goal | effects | {"bound": bound.get("sha256"),
+                                    "permit": bool(bound and offer and family is None and origin in ("cli", "console"))}
+            page = re.search(r"\bto page ([1-9]\d*)", command)
+            new["requested_page"] = int(page[1]) if page else None
+            if command == "use the other one":
+                new.update(urls=[old["alternative"]], permit=False, bound=None)
+            elif bound and not goal["packet"] and not goal["latest"]:
+                new["urls"] = [bound["url"]]
+            state.update_task(db, task_id, now, status="queued", origin=origin, stage=None, checkpoint={"assistance": new,
+                              "saved_document": old.get("saved_document")},
+                              cancel_requested=False, started_at=None, finished_at=None, usage={}, result=None, error=None)
+            state.log_event(db, task_id, "submitted", {"request": request, "document_turn": command.split()[0]}, now)
+            store.bump_state_version(db)
+        elif not same and (effects["save"] or effects["open"] or command == "stop"):
+            raise ValidationError("This connection can only read the prior result.")
+    return get(db, task_id)
+
+
 def by_request(db, family, request):
     """The id of the task of `family` whose 'submitted' event carries the idempotency tag `request`, else None
     (submit's `request`). A forgotten task takes its events with it, so its tag is no longer found here."""
@@ -517,7 +582,7 @@ def duplicate(db, prepared):
         # lookup with extra reads, even during the automatic preflight (mode=None).
         if active_mode == "quick_lookup" and bool(active.get("check_copies")) != prepared.get("copy_reserve", False):
             continue
-        if (all(active.get(key) == wanted.get(key) for key in ("context", "authorization", "device_release"))
+        if (all(active.get(key) == wanted.get(key) for key in ("context", "authorization", "device_release", "assistance"))
                 and projects.of(db, "task", task_id) == prepared.get("project")):
             return task_id
     return None
@@ -543,7 +608,10 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     if nervous_offer and mode is None and family is None and origin in ("console", "cli", "voice", "owner") \
             and isinstance(objective, str) and len(" ".join(objective.split())) <= MAX_OBJECTIVE and not _in_danger(objective):
         if refusal := file_refusal(db, objective, now, surface=origin):
-            raise Conflict(refusal)
+            from . import assistance
+            public = assistance.goal(" ".join(objective.split()))
+            if not public or not (public["urls"] or public["locality"]):
+                raise Conflict(refusal)
     try:
         cfg, web_off = state.require_enabled(db), None
     except Conflict as off:
@@ -586,6 +654,15 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
                               f"autonomous research or to a monitor the owner did not authorise (origin {origin})")
     if family is not None and (not isinstance(family, str) or not 0 < len(family) <= 64):
         raise ValidationError("family must be a digest string")
+    from . import assistance
+    document = assistance.goal(objective) if mode is None and not context and not proposed and user_initiated(origin) else None
+    if document:
+        document["permit"] = bool(nervous_offer and not family and not parent and
+                                  origin in ("cli", "console", "voice", "owner"))
+        mode = "deep_research"
+        if budget is None:
+            document["document_step"] = True
+            budget = {"max_depth": 2}
     comparison = device_release(objective)
     if comparison and (mode == ACT or context):
         raise ValidationError("A release comparison is read-only and takes no additional context.")
@@ -635,7 +712,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     # A repeat may find an open quick lookup before the model is called.
     check_copies = (budget is None and bool(_QUANTITY.search(objective))
                     and not is_autonomous(origin) and origin != MCP_ORIGIN and mode != ACT)
-    initial = {}
+    initial = {"assistance": document} if document else {}
     if comparison and mode != ACT:
         initial["device_release"] = {"observe": bool(nervous_offer and family is None and not proposed)}
     if context:
@@ -1272,6 +1349,10 @@ class _Run:
         now = self.clock()
         known = knowledge.query(self.db, self.objective, now, project=self.project)["items"]
         assessment = intent.assess(self.objective, now=now, known=known)
+        document = self.checkpoint.get("assistance")
+        if document:
+            assessment.update(mode=self.mode, needs_web=True, urls=document["urls"], kinds=["web"],
+                              dependency_check=False, packages=[], reasons=["verify public document"])
         if day := intent.service_date(self.objective, self.asked_at or now):
             assessment["service_date"] = day
         device_query = self.checkpoint.get("device_release")
@@ -1307,7 +1388,13 @@ class _Run:
             return False
         self.event("decision", {"needs_web": True, "reasons": assessment.get("reasons", [])} | checked, "discovering")
         local = self.local_terms()
-        if device_query:
+        if document:
+            from . import assistance
+            plan = self.screened(assistance.plan(document))
+            if not plan.queries:
+                self.done("discovering", plan=plan.to_json(), results=[], attempts=[])
+                return True
+        elif device_query:
             plan = self.screened(QueryPlan(queries=(Query(f"github:{repo}", "technical",
                                                           purpose="stable upstream comparison"),)))
         else:
@@ -1362,7 +1449,7 @@ class _Run:
             self.event("search", {"results": len(outcome.results), "attempts": len(outcome.attempts),
                                   "failures": [f.get("error") for f in outcome.failures][:10], "round": round_no},
                        "discovering")
-            if round_no or device_query:
+            if round_no or device_query or document:
                 break
             if target:
                 if outcome.results:
@@ -1828,6 +1915,8 @@ class _Run:
             rendered = self.render(renderer, url, result, timeout=left - 2.0, selection=target)
             if target and rendered.retrieval_mode != "rendered":
                 raise FetchError("decode_error", url, "Filter was not rendered")
+            if self.checkpoint.get("assistance"):
+                self.document_render = rendered
             doc = safety.quarantine(_extract(rendered, published_hint))
             self.event("render", self.render_outcome(renderer, url) | {"reason": why_render}, "reading")
             self.keep_rendered(rendered)
@@ -1901,6 +1990,8 @@ class _Run:
         elif "selection_hint" in accepts and user_initiated(self.origin):
             from . import interactive
             extra["selection_hint"] = interactive.selection(self.objective)
+        if self.checkpoint.get("assistance") and "documents" in accepts:
+            extra["documents"] = True
         if "gate" in accepts:        # the render's sub-requests ask the run's gate before each request
             wanted, scope = self.elsewhere()
             if wanted is not None:
@@ -3057,7 +3148,14 @@ def _execute(db, task_id, services, *, resume):
                 run.close_lookout()          # the searches' gate (run.search); read() makes its own
         elif not (run.checkpoint.get("assessment") or {}).get("needs_web", True):
             needs_web = False
-        if not needs_web:
+        if run.checkpoint.get("assistance"):
+            from . import assistance
+            from ..nervous import runner
+            try:
+                report, status = assistance.execute(run, runner.deliver_document, runner.show_document)
+            finally:
+                run.close_lookout()
+        elif not needs_web:
             from . import knowledge
             assessment = run.checkpoint.get("assessment") or {}
             chosen = set(assessment.get("memory_items") or run.checkpoint.get("known", []))
@@ -3196,7 +3294,7 @@ def _execute(db, task_id, services, *, resume):
             except state.LostLease:
                 return _lost_lease(db, task_id, run)
     # A task quiet stopped consolidates nothing: no model or memory call runs for it after the owner's stop.
-    if report is not None and status in ("completed", "partial") and needs_web_report(report) and not paused \
+    if report is not None and status in ("completed", "partial") and needs_web_report(report) and "assistance" not in report and not paused \
             and not quieted:
         try:
             from . import consolidate

@@ -255,6 +255,8 @@ def compose_answer(task, caution=None) -> Reply:
         warning = "I couldn't verify a current answer. The sources I found may be out of date."
         reply.speech = [warning]
         reply.text = warning + "\n" + reply.text
+    if "assistance" in report and items:
+        reply.speech = spoken([*(report.get("limitations") or [])[:2], items[0]["text"]], 3)
     if report.get("observation") and items:
         reply.speech = spoken([items[0]["text"]], 3)
     note = reasoning.get("note") if isinstance(reasoning.get("note"), dict) else {}

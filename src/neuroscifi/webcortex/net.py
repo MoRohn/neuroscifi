@@ -129,7 +129,7 @@ from .config import USER_AGENT
 from .types import Budget, BudgetExceeded, FetchError, FetchResult
 
 CONTENT_TYPES = ("text/html", "application/xhtml+xml", "text/plain", "application/json", "application/*+json",
-                 "application/xml", "text/xml", "application/atom+xml", "application/rss+xml", "application/pdf")
+                 "application/xml", "text/xml", "application/atom+xml", "application/rss+xml", "application/pdf", "text/csv")
 SUBRESOURCE_TYPES = ("application/javascript", "text/javascript", "application/ecmascript", "text/ecmascript",
                      "application/x-javascript", "text/css")
 PURPOSES = ("page", "api", "feed", "crawl", "robots", "subresource")
