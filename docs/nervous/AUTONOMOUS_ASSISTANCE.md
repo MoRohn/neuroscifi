@@ -6,7 +6,21 @@ This development branch starts at `18d2032140af0bb5523319c469179c883152899e`. Th
 
 In the owner console, try “Find the CSV at https://raw.githubusercontent.com/mwaskom/seaborn-data/master/tips.csv where day = Sun.” Check the source and the sample in the answer. Then ask “Save it in my work folder on laptop.” Replace both names with the actual folder name and device label. Use `home` to explicitly name the home computer. A location such as “here” is insufficient.
 
-For a PDF, ask for an exact term and its page numbers. “Open the one I just saved” uses the verified copy on the original recipient. If the source changes between turns, Neuro stops. Page numbers count from the first physical PDF page, including any cover. Search uses literal text, so scans and synonyms may be missed. Up to 750 pages are inspected for a term, subject to time and text limits. A meeting packet needs a dated listing with a matching cover. Revision checks require positive evidence on both. “Latest” compares the candidates on the listing reached. It cannot establish that every relevant archive was indexed.
+You can also ask from Pocket, for example “… Save it in my work folder on laptop.” First run `nsf pocket own LABEL` on the home computer, and allow `pocket` in the folder grant. Type the request: a save spoken through a phone is not honoured. A phone not marked as yours stays read-only and is told what it needs.
+
+For a PDF, ask for an exact term and its page numbers. “Open the one I just saved” uses the verified copy on the original recipient. If the source changes between turns, Neuro stops. Page numbers count from the first physical PDF page, including any cover. Search uses literal text, so scans, hyphenation and synonyms may be missed. If there is no match, the answer says so: “No exact match for “term” in the text of the N pages read.” The result stays partial. Up to 750 pages are inspected for a term, subject to time and text limits. An encrypted PDF that opens without a password is read, as a PDF reader would. One that needs a password stays closed. If its permissions forbid extracting text, you get the matching page numbers and no quotes.
+
+A meeting packet needs a dated listing with a matching cover. The issuing body’s name must appear on the cover as a whole name: “Elm” does not match “Elmwood”. A revision check says what it found:
+
+- Listing and cover both marked: “Marked revised.”
+- Cover only: “The cover is marked revised; the listing does not say so.”
+- Neither, when you asked: “No revision mark on the listing or the cover.”
+
+If the listing claims a revision that the cover does not show, the result stays incomplete.
+
+When a listing gives several files for the same meeting date, all are read before one is used. A withdrawn file (HTTP 404 or 410) is mentioned and set aside. The same bytes under two links count as one document. A revised cover supersedes an unrevised file. If two different packets cannot be told apart, Neuro asks which one to use. If one cannot be read, the result is incomplete. For a failed read, 404 or 410 is reported as “Nothing is published at this address”, and 401 or 403 as “The site refused this request”.
+
+“Latest” compares the candidates on the listing reached. It cannot establish that every relevant archive was indexed.
 
 For a local draft, ask “Help me fill out this form at PUBLIC_URL with Team = Blue, Day = Friday and stop before submission.” Use public, nonsensitive values. The draft stays in the task record. No fields are filled on the site, including forms that might autosave.
 
@@ -17,10 +31,10 @@ For a local draft, ask “Help me fill out this form at PUBLIC_URL with Team = B
 | Read a public document, show the source, locate an exact term | Web enabled and retrieval permitted. Static reads precede optional sandboxed Chromium. | Live PDF probes on 15 hosts. Dynamic disclosures, date controls and pagination tested on controlled pages. |
 | Find a packet from a listing or frame | Publicly readable links. Discovery without a supplied link needs a trusted government source for a packet. | Signed Pocket fixtures exercised redirects, revised and missing records. Raleigh remained incomplete. |
 | Continue a document task | Same active project and surface. Console and its microphone share a surface. Pocket uses the pairing family. | Follow-up, stop, source change, replay and isolation tests. A second authorized phone client read the result. No physical phone test. |
-| Write a PDF or filtered CSV | Explicit owner request plus a unique persistent files grant for that origin, folder and device. The receiver must allow the path. The home action sandbox must be available. | Six public datasets and six controlled transfers to a disposable signed recipient. Simulated sandbox availability. No physical remote computer test. |
-| Open a PDF at a page | Separate reversible desktop grant for Okular including local-only and live-session permission, plus receiver opt-in. | Simulated D-Bus and accessibility state. Real Linux viewer and account unverified. |
+| Write a PDF or filtered CSV | Explicit owner request (console, command line, the console’s voice, or Pocket on a device marked as yours) plus a unique persistent files grant for that origin, folder and device. The receiver must allow the path. The home action sandbox must be available. | Six public datasets and six controlled transfers to a disposable signed recipient. Simulated sandbox availability. The Pocket save used a simulated phone and a recipient on loopback. No physical phone or remote computer test. |
+| Open a PDF at a page | Separate reversible desktop grant for Okular including local-only and live-session permission, plus receiver opt-in. From Pocket: a device marked as yours, and a grant that names `pocket`. | Simulated D-Bus and accessibility state. Real Linux viewer and account unverified. |
 | Draft labelled fields | One public form with uniquely matching visible labels | Local fixture, no autosave or submit requests. No test account or authenticated browser. |
-| Start a request by voice or from Pocket | Web and Pocket research enabled where applicable | Owner voice and Pocket voice bridge tests used text input. Phone requests can retrieve evidence. They cannot grant themselves a device action. Microphone, interruption and physical pairing remain unverified. |
+| Start a request by voice or from Pocket | Web and Pocket research enabled where applicable | Owner voice and Pocket voice bridge tests used text input. Phone requests can retrieve evidence. From a device marked as yours, a typed request can also save the document where a grant names `pocket`. A phone cannot create, widen or revoke a grant. Microphone, interruption and physical pairing remain unverified. |
 | Compare an installed release, inspect a timetable or navigate arbitrary settings | Existing release comparison, research or granted desktop paths still apply | No new end-to-end proof for these tasks, arbitrary app navigation, visual fallback, full paper interpretation or login handoff. |
 
 ## Setting up an authorized recipient
@@ -33,6 +47,15 @@ On the home instance, the first grant allows lasting changes to the directory. T
 nsf nervous grant files /home/user/work --device laptop --up-to persistent --origins console,cli
 nsf nervous grant desktop Okular --device laptop --up-to reversible --origins console,cli --local-only --live-session --yes-live-session
 ```
+
+These two grants admit nothing from a phone. To allow your own phone, mark it on the home computer and add `pocket` to the grant’s origins. A folder grant made without `--origins` includes Pocket, so to exclude phones, name the origins without it, for example `--origins console,cli`. If you limited the `origins` setting with `nsf nervous config set`, `pocket` must be in that list too.
+
+```sh
+nsf pocket own LABEL
+nsf nervous grant files /home/user/work --device laptop --up-to persistent --origins console,cli,pocket
+```
+
+Use this grant in place of the first one above: a save needs exactly one matching grant. For the viewer step, add `pocket` to the desktop grant the same way.
 
 On the receiving account, authorize the folder independently. Omit `--okular` for files alone. Viewing requires a single active Okular window, either empty or showing this same document, session D-Bus, PyGObject and AT-SPI. The adapter never launches a process or types into the desktop.
 

@@ -38,7 +38,9 @@ Contract (ARCHITECTURE §4.1)
   MAX_TEXT characters; any of these sets `flags["truncated_extraction"]`.
 - `doc.text` has one line per block element (h1-h6, p, li, td, blockquote, div, br, ...); whitespace inside a block,
   including source line breaks, is collapsed, so a line break in an HTML document's text is always a block boundary.
-- PDFs via pypdf (page and character bounds; encrypted or unreadable files raise FetchError('decode_error')).
+- PDFs via pypdf (page and character bounds). An encrypted file that opens with the empty user password is read;
+  when its permissions forbid extraction the text is used for search only (`flags["extraction_not_permitted"]`).
+  A file that needs a password, or an unreadable one, raises FetchError('decode_error').
 - Feeds and sitemaps are parsed by `safe_xml_parse` (safety.py; expat with DOCTYPE/ENTITY declaration handlers
   that abort the parse), so billion-laughs and XXE documents are refused in every encoding expat reads, UTF-16
   included.
