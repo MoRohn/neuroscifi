@@ -39,14 +39,25 @@ secret's value: a value is a reference the authority checks against the plan (`v
   entity is `value_not_recorded`. A relation goal becomes the `post` with the same slots. When the full window does not
   align, the oldest episodes are dropped one at a time (the newest ones describe the place as it is now: an interface
   change). The lineage is sha256(environment + intent_class + env_class)[:16]; a body equal to an existing version's
-  inserts nothing; otherwise the next version, `proposed`.
+  inserts nothing, except when its sources were asked in words, or named kinds of things, that the version in use does
+  not admit (`_grown`, CONTINUAL L15): the same body is then the next version, with a source kept for everything
+  admitted before. Otherwise the next version, `proposed`. A class whose body the shape check refuses (typed
+  tasks recorded before their calls were kept) is `not_inducible`, and the other classes go on.
 - `propose(db, body, now)`: insert a body as a new version (what induction and lane N12's planted skills call);
   `check_body` refuses a body outside the shape above.
 - `applicable(db, environment, percept, plan, ...)` (11.2.2-11.2.3): the active skill (the highest `lower`) whose
   environment and class are the percept's, whose verbs are the plan's, whose parameters all bind from the plan with
   their types, and whose `pre` passes on the percept, and whose `post` states exactly the relations the plan's goal
-  asks (lane N22 one way, spec v1 N-f the other); with its bindings. `retired_carried(db, episode)`: an episode a
-  skill the owner retired carried, which no longer serves as a worked example or a narrative.
+  asks (lane N22 one way, spec v1 N-f the other), and (CONTINUAL L15) whose sources were asked in the same words
+  (`masked`: the request, `objective` in `plan` when the caller has one, with its values masked) and named the same
+  kinds of things (`_shaped`: a path's ending, and folder or file as the read-back recorded it); with its bindings. A
+  plan without intentions (a typed task) is looked up by its goal instead (`_by_goal`): the parameters are bound by
+  unifying the whole goal with the whole `post`; the checks above hold; and exactly one skill, bound one way, must be
+  left. A goal can say
+  less than the request (a folder and a file both `file_exists`), so the goal only proposes. `quiet` says which skills
+  a rule held back, in the words of QUIET. Limits: GOAL_PLACES, and goals of at most MAX_GOAL_FOUND checks.
+  `retired_carried(db, episode)`: an episode a skill the owner retired carried, which no longer serves as a worked
+  example or a narrative.
 - `promote` (eligible -> active, one `nervous.procedural` ledger row `retain`; the active version of the lineage is
   superseded in the same transaction), `promote_validated` (the gate, only when the settings say `validated`, only
   for skills drawn wholly from `home`), `demote` / `rollback` (active -> rolled_back, ledger `revert`; a rollback and
@@ -57,8 +68,10 @@ secret's value: a value is a reference the authority checks against the plan (`v
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
+import posixpath
 import re
 from urllib.parse import urlsplit
 
@@ -84,7 +97,14 @@ SOURCE_CHANNEL = "independent"
 DEMOTE_STREAK = 2
 DEMOTE_USES = 5
 WORDS = ("not_enough", "not_aligned", "unbound_parameter", "value_not_recorded", "no_name", "same_body",
-         "no_plan", "induced")
+         "no_plan", "induced", "not_inducible")
+# CONTINUAL L15: why a skill that fits a request by its goal (or its plan) stays quiet: the request's words are none of
+# its sources'; a name is of a kind they never had; a call of theirs cannot be told again for these values; more than one
+# skill or binding is left. And the two limits of the lookup by goal
+QUIET = ("words", "shape", "unbound", "ambiguous", "place", "goal_size")
+GOAL_PLACES = ("files",)
+MAX_GOAL_FOUND = 4
+MAX_SOURCES = 64
 _HEX16 = re.compile(r"[0-9a-f]{16}")
 _VALUE_KINDS = ("param", "secret", "key", "derived")       # N22: a derived value (a move or a content transform)
 _BODY_KEYS = {"schema", "environment", "env_class", "intent_class", "verbs", "params", "pre", "steps", "post",
@@ -312,15 +332,16 @@ def check_body(body) -> dict:
     return body
 
 
-def propose(db, body: dict, now: float, *, origin_device: str = "home") -> str | None:
+def propose(db, body: dict, now: float, *, origin_device: str = "home", again: bool = False) -> str | None:
     """Insert `body` as the next version of its lineage, `proposed`, with references to its sources and held-back
-    episodes; None when a version of the lineage already has this body (nothing is inserted). Its id otherwise."""
+    episodes; None when a version of the lineage already has this body (nothing is inserted; `again`: the same body is
+    inserted, for its sources, `_grown`). Its id otherwise."""
     check_body(body)
     lineage = lineage_of(body["environment"], body["intent_class"], body["env_class"])
     digest = digest_of(body)
     with record.transaction(db):
         versions = db.execute("SELECT version, body_digest FROM nervous_skills WHERE lineage=?", (lineage,)).fetchall()
-        if any(d == digest for _v, d in versions):
+        if not again and any(d == digest for _v, d in versions):
             return None
         row = {"lineage": lineage, "version": max((v for v, _d in versions), default=0) + 1,
                "environment": body["environment"], "env_class": body["env_class"],
@@ -648,11 +669,41 @@ def induce(db, intent_class: str, env_class: str, now: float, cfg=None) -> dict:
         except NoSkill as no:
             word = no.word
             continue
+        except ValidationError:
+            word = "not_inducible"
+            continue
         skill_id = propose(db, body, now)
         if skill_id is None:
-            return {"word": "same_body", "skill": None}
+            grown = _grown(db, body)
+            if grown is None:
+                return {"word": "same_body", "skill": None}
+            skill_id = propose(db, grown, now, again=True)
         return {"word": "induced", "skill": skill_id, "version": record.skill(db, skill_id)["version"]}
     return {"word": word, "skill": None}
+
+
+def _grown(db, body: dict) -> dict | None:
+    """`body`, equal to a version already held, with the sources that make it admit more (CONTINUAL L15): when the
+    lineage's active version has this body and one of `body`'s sources was asked in words, or named a kind of thing,
+    that no version of it was drawn from. A source of the versions in use or on trial is kept for everything only they
+    admit. None when nothing is new, or it would take more than MAX_SOURCES."""
+    digest = digest_of(body)
+    lineage = lineage_of(body["environment"], body["intent_class"], body["env_class"])
+    versions = [r for r in record.skills(db, lineage=lineage) if r["body_digest"] == digest and r["body"] is not None]
+    if not any(r["state"] == "active" for r in versions):
+        return None
+    admitted = set().union(*(_admits(t) for t in told(db, body)))
+    if admitted <= set().union(*(_admits(t) for r in versions for t in told(db, r["body"]))):
+        return None
+    sources = list(body["sources"])
+    for row in versions:
+        for t in told(db, row["body"]) if row["state"] in ("active", "eligible", "proposed") else ():
+            if not _admits(t) <= admitted:
+                sources.append(t["id"])
+                admitted |= _admits(t)
+    if len(sources) > MAX_SOURCES:
+        return None
+    return dict(body, sources=sources, held=[e for e in body["held"] if e not in sources])
 
 
 def due(db, cfg=None) -> list[tuple[str, str]]:
@@ -667,46 +718,64 @@ def due(db, cfg=None) -> list[tuple[str, str]]:
 
 # ---- applicability ---------------------------------------------------------------------------------------------------
 
-def matching(db, environment: str, percept, plan: dict, *, states=("active",), veto=None) -> list[tuple[dict, dict, dict]]:
+def matching(db, environment: str, percept, plan: dict, *, states=("active",),
+             veto=None) -> list[tuple[dict, dict, dict]]:
     """(row, body, bindings) of every skill in `states` that applies (11.2.2): best `lower` first. PREDICTIVE: `veto`,
     when given (nervous/forethought.py), is read after the `pre` check: a skill whose row it holds is not applicable
     (a learned exception of the skill holds in the current cues)."""
+    return _by_plan(db, environment, percept, plan, states, veto)[0]
+
+
+def _by_plan(db, environment, percept, plan, states, veto) -> tuple[list, list]:
+    """(what `matching` returns, [(skill id, "words" or "shape") of each that would apply but for the request's words
+    or the kinds of its names])."""
     verbs = [it.get("verb") for it in plan.get("intentions") or ()]
-    out = []
+    out, held = [], []
     for row in record.skills(db, state=states, environment=environment, env_class=percept.env_class):
         body = row["body"]
         if body is None or body["verbs"] != verbs:
             continue
-        roles = [(s["target"] or {}).get("role") or "none" for s in body["steps"]]
-        if intent.intent_class(environment, verbs, roles) != row["intent_class"]:
-            continue
         bound = bindings(body, plan)
-        if bound is None:
+        if bound is None or not _applies(row, body, environment, percept, plan, bound, veto):
             continue
-        try:
-            pre = bind_all(body["pre"], bound)
-            bind_steps(body, bound)
-            post = bind_all(body["post"], bound)
-            promised = {pr.dumps(q) for q in post}
-        except pr.PredicateError:
+        sources = told(db, body)
+        if "objective" in plan and masked(plan["objective"], bound) not in {
+                masked(s["said"], s["own"]) for s in sources}:
+            held.append((row["id"], "words"))
             continue
-        if any(verify.evaluate(p, None, percept) != "pass" for p in pre):
-            continue
-        if veto is not None and veto(row):
-            continue
-        # N22: a relation of the plan's goal is what the owner asked the result to be (a count, a sorted list, a
-        # setting): a skill applies only when its post states each one, bound alike; one class of verbs and roles
-        # holds several such results (sorting a file and setting a value in it are both a read and a write)
-        asked = {_literal(g) for g in plan.get("goal") or () if g.get("p") in pr.RELATIONS}
-        if not asked <= promised:
-            continue
-        # spec v1 N-f: and the other way, every relation the skill's post states is asked by the goal (a goal that
-        # asks no count is not carried by a counting skill, which would write a count nobody asked for)
-        if not {pr.dumps(q) for q in post if q.get("p") in pr.RELATIONS} <= asked:
+        if not _shaped(body, sources, bound, percept):
+            held.append((row["id"], "shape"))
             continue
         out.append((row, body, bound))
     out.sort(key=lambda t: (-(t[0]["lower"] or 0.0), t[0]["state"] != "active", -t[0]["created_at"]))
-    return out
+    return out, held
+
+
+def _applies(row, body, environment, percept, plan, bound, veto) -> bool:
+    """Whether a skill with these bindings fits the class, the percept and the relations of the plan's goal."""
+    roles = [(s["target"] or {}).get("role") or "none" for s in body["steps"]]
+    if intent.intent_class(environment, body["verbs"], roles) != row["intent_class"]:
+        return False
+    try:
+        pre = bind_all(body["pre"], bound)
+        bind_steps(body, bound)
+        post = bind_all(body["post"], bound)
+        promised = {pr.dumps(q) for q in post}
+    except pr.PredicateError:
+        return False
+    if any(verify.evaluate(p, None, percept) != "pass" for p in pre):
+        return False
+    if veto is not None and veto(row):
+        return False
+    # N22: a relation of the plan's goal is what the owner asked the result to be (a count, a sorted list, a
+    # setting): a skill applies only when its post states each one, bound alike; one class of verbs and roles
+    # holds several such results (sorting a file and setting a value in it are both a read and a write)
+    asked = {_literal(g) for g in plan.get("goal") or () if g.get("p") in pr.RELATIONS}
+    if not asked <= promised:
+        return False
+    # spec v1 N-f: and the other way, every relation the skill's post states is asked by the goal (a goal that
+    # asks no count is not carried by a counting skill, which would write a count nobody asked for)
+    return {pr.dumps(q) for q in post if q.get("p") in pr.RELATIONS} <= asked
 
 
 def _literal(pred) -> str | None:
@@ -716,10 +785,194 @@ def _literal(pred) -> str | None:
         return None
 
 
+# ---- what the sources say of a request (CONTINUAL L15) ---------------------------------------------------------------
+
+def told(db, body: dict) -> list[dict]:
+    """What each of a body's sources still held says: its request (`said`), its plan's intentions, the body's
+    parameters as it bound them (`own`), and the listings its last and first look recorded."""
+    out = []
+    for episode_id in body["sources"]:
+        ep = record.episode(db, episode_id)
+        plan = _plan_of(db, ep["task_id"]) if ep is not None else None
+        own = bindings(body, plan) if plan is not None else None
+        if own is None:
+            continue
+        said = db.execute("SELECT objective FROM web_tasks WHERE id=?", (ep["task_id"],)).fetchone()[0]
+        looks = [seen(db, ep[k]) for k in ("final_digest", "initial_digest")]
+        out.append({"id": episode_id, "said": said, "intentions": plan["intentions"], "own": own,
+                    "types": {p["name"]: p["type"] for p in body["params"]}, "files": [_files(p) for p in looks]})
+    return out
+
+
+def _files(p) -> dict:
+    files = p.facts.get("files") if p is not None else None
+    return files if isinstance(files, dict) else {}
+
+
+def masked(objective: str, bound: dict) -> str:
+    """A request with each bound value replaced by its parameter's name; spacing, the case of its first letter and a
+    closing full stop aside. Every other word counts as it stands."""
+    names = {v: n for n, v in reversed(sorted(bound.items()))}
+    values = "|".join(re.escape(v) for v in sorted(names, key=len, reverse=True))
+    text = re.sub(rf"(?<!\w)(?:{values})(?!\w)", lambda m: f"\x00{names[m.group(0)]}\x00", objective) if values \
+        else objective
+    text = " ".join(text.split()).removesuffix(".").rstrip()
+    return text[:1].casefold() + text[1:]
+
+
+def _shape(kind: str, value: str, listings) -> tuple[str, str | None]:
+    """(the ending of a name, what the first listing that holds it says it is: folder, file, link; None when none
+    does). A hidden name is a kind of its own; a text has an ending only when it is a file's."""
+    name = posixpath.basename(value.rstrip("/"))
+    ending = posixpath.splitext(name)[1].casefold()
+    if kind != "path":
+        return ending if ending[1:] in intent.FILE_EXTENSIONS else "none", None
+    held = next((files[value.rstrip("/")] for files in listings if value.rstrip("/") in files), None)
+    return ("hidden" if name.startswith(".") else "") + (ending or "none"), \
+        None if held is None else {"dir": "folder", "link": "link"}.get(held, "file")
+
+
+def _admits(source: dict) -> set:
+    """What one source lets a skill be asked: its words, and the kind of each name it was given."""
+    out = {("words", masked(source["said"], source["own"]))}
+    for name, value in source["own"].items():
+        if source["types"][name] in ("path", "text"):
+            ending, held = _shape(source["types"][name], value, source["files"])
+            out |= {("ending", name, ending), ("kind", name, held)}
+    return out
+
+
+def _shaped(body: dict, sources: list[dict], bound: dict, percept) -> bool:
+    """Whether every path and text bound is of a kind the skill's sources had for that parameter: its ending, and, for
+    a path that is there already, folder or file."""
+    admitted = set().union(*(_admits(s) for s in sources))
+    for p in body["params"]:
+        if p["type"] not in ("path", "text"):
+            continue
+        ending, held = _shape(p["type"], bound[p["name"]], [_files(percept)])
+        if ("ending", p["name"], ending) not in admitted or \
+                held is not None and ("kind", p["name"], held) not in admitted:
+            return False
+    return True
+
+
+def plan_said(sources: list[dict], body: dict, bound: dict, objective: str) -> dict | None:
+    """The plan of a skill found by its goal: the intentions of the source asked in these words, each parameter that
+    is one of the body's given its new value, each that is the same in every source kept; None when no source was
+    asked so, or a parameter is neither (what it should be now is not known)."""
+    words = masked(objective, bound)
+    source = next((s for s in sources if masked(s["said"], s["own"]) == words), None)
+    if source is None:
+        return None
+    out = []
+    for i, it in enumerate(source["intentions"]):
+        parameters = {}
+        for key, value in (it.get("parameters") or {}).items():
+            vector = [(s["intentions"][i].get("parameters") or {}).get(key) for s in sources]
+            name = next((n for n in source["own"] if vector == [s["own"][n] for s in sources]), None)
+            if name is None and any(v != value for v in vector):
+                return None
+            parameters[key] = value if name is None else bound[name]
+        out.append({"verb": it["verb"], "object": parameters.get("path", "")[:intent.MAX_OBJECT], "expect": [],
+                    "parameters": parameters})
+    return {"intentions": out}
+
+
+# ---- the lookup by goal (CONTINUAL L15) ------------------------------------------------------------------------------
+
+def _unify(template, value) -> dict | None:
+    """The parameters that make a template this bound JSON value, or None. A string holds one parameter (as
+    `_Slots.text` makes them), perhaps more than once."""
+    if isinstance(template, str) and isinstance(value, str):
+        names = set(pr.PLACEHOLDER.findall(template))
+        if len(names) != 1:
+            return {} if template == value and not names else None
+        name = names.pop()
+        parts = [re.escape(part) for part in template.split("{" + name + "}")]
+        found = re.fullmatch("(.+)".join(parts[:2]) + "".join(r"\1" + part for part in parts[2:]), value, re.DOTALL)
+        return {name: found.group(1)} if found else None
+    if isinstance(template, dict) and isinstance(value, dict) and set(template) == set(value):
+        return _unify_all((template[k], value[k]) for k in template)
+    if isinstance(template, list) and isinstance(value, list) and len(template) == len(value):
+        return _unify_all(zip(template, value))
+    return {} if type(template) is type(value) and template == value else None
+
+
+def _unify_all(pairs) -> dict | None:
+    out = {}
+    for template, value in pairs:
+        found = _unify(template, value)
+        if found is None or any(out.get(k, v) != v for k, v in found.items()):
+            return None
+        out |= found
+    return out
+
+
+def goal_bindings(body: dict, goal) -> list[dict]:
+    """Every way the whole goal is the body's `post` (each check of one is one of the other), with every parameter
+    bound and of its type; [] for a goal of more than MAX_GOAL_FOUND checks."""
+    if not goal or len(goal) != len(body["post"]) or len(goal) > MAX_GOAL_FOUND:
+        return []
+    try:
+        goal = [pr.parse(g, literal=True) for g in goal]
+    except pr.PredicateError:
+        return []
+    types = {p["name"]: p["type"] for p in body["params"]}
+    out = []
+    for order in itertools.permutations(goal):
+        found = _unify_all(zip(body["post"], order))
+        if found is not None and found not in out and set(found) == set(types) \
+                and all(type_ok(types[n], v) for n, v in found.items()):
+            out.append(found)
+    return out
+
+
+def _by_goal(db, environment, percept, plan, veto) -> tuple[list, list]:
+    """([(row, body, bindings)] of the one active skill, bound the one way, that a typed task's goal, words and names
+    fit, or []; [(skill id, word of QUIET)] of those a rule held back, or [(None, a limit's word)])."""
+    goal, said = plan.get("goal") or [], plan.get("objective") or ""
+    rows = [r for r in record.skills(db, state="active", environment=environment, env_class=percept.env_class)
+            if r["body"] is not None]
+    if not goal or not rows:
+        return [], []
+    if environment not in GOAL_PLACES:
+        return [], [(None, "place")]
+    if len(goal) > MAX_GOAL_FOUND:
+        return [], [(None, "goal_size")]
+    fits, held = [], []
+    for row in rows:
+        body = row["body"]
+        left = [b for b in goal_bindings(body, goal) if _applies(row, body, environment, percept, plan, b, veto)]
+        if not left:
+            continue
+        sources = told(db, body)
+        words = {masked(s["said"], s["own"]) for s in sources}
+        for rule, holds in (("words", lambda b: masked(said, b) in words),
+                            ("shape", lambda b: _shaped(body, sources, b, percept)),
+                            ("unbound", lambda b: plan_said(sources, body, b, said) is not None)):
+            left = [b for b in left if holds(b)]
+            if not left:
+                held.append((row["id"], rule))
+                break
+        fits += [(row, body, b) for b in left]
+    if len(fits) > 1:
+        return [], held + [(i, "ambiguous") for i in dict.fromkeys(row["id"] for row, _body, _bound in fits)]
+    return fits, held
+
+
 def applicable(db, environment: str, percept, plan: dict, *, veto=None):
-    """The active skill a reflex runs for this task, as (row, body, bindings), or None."""
-    found = matching(db, environment, percept, plan, veto=veto)
+    """The active skill a reflex runs for this task, as (row, body, bindings), or None. A plan without intentions is a
+    typed task's: `goal`, and `objective`, the request."""
+    found = matching(db, environment, percept, plan, veto=veto) if plan.get("intentions") else \
+        _by_goal(db, environment, percept, plan, veto)[0]
     return found[0] if found else None
+
+
+def quiet(db, environment: str, percept, plan: dict, *, veto=None) -> list[tuple[str | None, str]]:
+    """(skill id, word of QUIET) of each active skill that fits this task's plan or goal and that a rule held back;
+    (None, the word) when a limit kept any from being looked for."""
+    return _by_plan(db, environment, percept, plan, ("active",), veto)[1] if plan.get("intentions") else \
+        _by_goal(db, environment, percept, plan, veto)[1]
 
 
 # ---- the lifecycle ---------------------------------------------------------------------------------------------------
@@ -881,7 +1134,7 @@ def record_use(db, skill_id: str, passed: bool, now: float, cfg=None) -> dict:
     return {"demoted": False, "restored": None}
 
 
-__all__ = ["MAX_STEPS", "NoSkill", "SCHEMA", "Seen", "WORDS", "acknowledged", "anti_unify", "applicable", "bind_all",
-           "bind_steps", "bindings", "candidates", "check_body", "demote", "digest_of", "due", "induce", "lineage_of", "matching",
-           "material", "params_of", "promote", "promote_validated", "propose", "record_use", "resolve", "retire",
-           "rollback", "seen", "type_ok"]
+__all__ = ["GOAL_PLACES", "MAX_GOAL_FOUND", "MAX_STEPS", "NoSkill", "QUIET", "SCHEMA", "Seen", "WORDS",
+           "acknowledged", "anti_unify", "applicable", "bind_all", "bind_steps", "bindings", "candidates",
+           "check_body", "demote", "digest_of", "due", "goal_bindings", "induce", "lineage_of", "masked", "matching", "material", "params_of", "plan_said", "promote", "promote_validated",
+           "propose", "quiet", "record_use", "resolve", "retire", "rollback", "seen", "told", "type_ok"]

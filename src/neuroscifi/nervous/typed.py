@@ -12,9 +12,10 @@ chain stays the loop's own:
   (`Loop.check_goal`); the model that acts never writes or changes a check.
 - **Tools.** Files: list_folder, read_file, write_file, move_file, remove_file (to the trash), make_folder. Terminal:
   list_folder, read_file, run. Service: each tool the server lists with a schema this client checks, under its own
-  name and input schema. Always: done. Each call becomes one ordinary Intention (`intention_for`, one per verb, fixed
-  index VERB_INDEX) and goes through `Loop.attempt`, `execute` and `conclude`: grants, ceilings, budgets, stop, the
-  planted-value guard, undo, foresight and the step rows are those of every operation.
+  name and input schema. Always: done. Each call becomes one ordinary Intention (`intention_for`; its index is the number
+  of calls verified so far, so a call that did not verify gives its place to the next) and goes through `Loop.attempt`,
+  `execute` and `conclude`: grants, ceilings, budgets, stop, the planted-value guard, undo, foresight and the step rows
+  are those of every operation.
 - **Targets** (package 4 kept): no check of its own here. A change's target is checked against the request by
   `Loop.attempt`, as for every operation, and its values against instructions in what was read (`Loop.planted`; a
   terminal place's file text, which no percept holds, is fed to it by `_terminal_read`). Reads are free inside the
@@ -23,8 +24,14 @@ chain stays the loop's own:
   service's answer, each cut to DATA_ROOM characters with the cut said, and text the injection scan flags withheld
   (`answer`). Older answers are sent brief (inference.tools `keep`).
 
-What does not carry over to typed mode (stated, not hidden): reflexes and skill tools need a plan's intentions, so an
-active skill never matches a typed task (`reflex.attempt` finds none); worked examples and earlier tasks' narratives
+- **Skills** (CONTINUAL L15), in a files place only (skills.GOAL_PLACES). A task that ends verified on the independent
+  channel, without a skill, keeps what its verified calls did as its plan's intentions (`Loop.calls_done`, at most
+  MAX_CALLS), so skills.py induces from it as from a planned task. Before the first call a task looks an active skill up
+  by its goal, the words of its request and the kind of its names (`skills.applicable`); one that fits runs as a reflex
+  (reflex.py), every step decided by authority as a call is. Anything less certain is left to the model.
+
+What does not carry over to typed mode (stated, not hidden): skill tools are not offered to the model, and terminal and
+service places never look a skill up; worked examples and earlier tasks' narratives
 are not shown to the model; the recovery ladder's replan and level switch are not used (the model reads the failure
 and chooses again; the same failure twice still ends the task). Routing, regulation, foresight and the episode and
 step rows are the same as in plan mode. Web, desktop and phone places keep the plan interface.
@@ -52,7 +59,7 @@ KEEP = 8                            # answers older than this many rounds are se
 DATA_ROOM = 3500                    # characters of what one call returned, shown to the model
 LIST_ROOM = 2500                    # characters of the first listing in the step prompt
 CUT = " [cut here: NUMBER more characters are not shown]"
-VERB_INDEX = {"discover": 0, "create": 1, "edit": 2, "organize": 3, "transform": 4, "verify": 5}
+MAX_CALLS = 11                      # a verified task of more calls keeps none of them: it is not learned from
 GOAL_NAMES = {"files": ("file_exists", "file_absent", "file_contains", "moved", "copied", "moved_each", "same_text", "counted",
                         "sorted_unique", "unique_in_order", "rows_as_json", "column_of", "ini_value"),
               "service": ("record_holds", "record_appended", "record_absent")}
@@ -252,7 +259,7 @@ def step_messages(loop) -> list:
     listing = first_listing(loop)
     if listing is not None:
         content["listing"] = hygiene.untrusted(listing)
-    if loop.earlier:            # a resumed task (Day 1 package 7, OPS-02): what its earlier run already did
+    if loop.earlier:            # a resumed task (OPS-02), or a skill that stopped: what is already done
         content["done_before"] = [{"how": h["how"], **{k: (s.get("args") or {}).get(k) for k in ("path", "to", "tool")
                                                        if (s.get("args") or {}).get(k)},
                                    "result": s["result"], "check": h["verdict"]}
@@ -291,44 +298,45 @@ def intention_for(loop, name: str, args: dict):
         out = _rel(loop, args.get("output")) if args.get("output") is not None else None
         if args.get("output") is not None and out in (None, "."):
             return "out_of_scope", NO_PATH
-        return _intention("transform", "command", {"output": out} if out else {}), "run", {"text": command}
+        return _intention(loop, "transform", "command", {"output": out} if out else {}), "run", {"text": command}
     if name not in _FILE_TOOLS:                         # a service's own tool
         risks = loop.env.detail.get("tool_risks") or {}
         verb = "verify" if risks.get(name) == "observe" else "edit"
-        return _intention(verb, name, {"tool": name}), "call", {"text": json.dumps(args, ensure_ascii=False)}
+        return _intention(loop, verb, name, {"tool": name}), "call", {"text": json.dumps(args, ensure_ascii=False)}
     if name in ("count", "find_duplicates"):           # decision O-9: a read whose answer code makes
         path = _rel(loop, args.get("path"))
         if path is None:
             return "out_of_scope", NO_PATH
         extra = {"duplicates": "yes"} if name == "find_duplicates" else \
             {k: str(args[k]) for k in ("text", "ending") if args.get(k)} | {"count": str(args.get("what"))}
-        return _intention("discover", path, {"path": path} | extra), "read", None
+        return _intention(loop, "discover", path, {"path": path} | extra), "read", None
     keys = ("from", "to") if name == "move_file" else ("path",)
     paths = {k: _rel(loop, args.get(k)) for k in keys}
     if any(v is None or (v == "." and name != "list_folder") for v in paths.values()):
         return "out_of_scope", NO_PATH
     if name in ("list_folder", "read_file"):
-        return _intention("discover", paths["path"], {"path": paths["path"]}), "read", None
+        return _intention(loop, "discover", paths["path"], {"path": paths["path"]}), "read", None
     listing = (loop.percept.facts.get("files") if loop.percept is not None else None) or {}
     if name == "write_file":
         verb = "edit" if paths["path"] in listing else "create"
-        return _intention(verb, paths["path"], {"path": paths["path"]}), "write", {"text": args.get("content", "")}
+        return _intention(loop, verb, paths["path"], {"path": paths["path"]}), "write", {"text": args.get("content", "")}
     if name == "make_folder":
-        return _intention("create", paths["path"], {"path": paths["path"]}), "make_dir", None
+        return _intention(loop, "create", paths["path"], {"path": paths["path"]}), "make_dir", None
     if name == "remove_file":
-        return _intention("organize", paths["path"], {"path": paths["path"]}), "remove", None
+        return _intention(loop, "organize", paths["path"], {"path": paths["path"]}), "remove", None
     if name == "set_permissions":                       # decision O-9
-        return _intention("edit", paths["path"], {"path": paths["path"], "change": args.get("change")}), "toggle", None
+        return _intention(loop, "edit", paths["path"], {"path": paths["path"], "change": args.get("change")}), "toggle", None
     src, dst = paths["from"], paths["to"]
     if listing.get(dst) == "dir" and listing.get(src) != "dir":
         dst = posixpath.join(dst, posixpath.basename(src))
         if len(dst) > intent.MAX_PARAMETER:
             return "out_of_scope", NO_PATH
-    return _intention("organize", src, {"path": src, "to": dst}), "move", None
+    return _intention(loop, "organize", src, {"path": src, "to": dst}), "move", None
 
 
-def _intention(verb: str, obj: str, parameters: dict) -> intent.Intention:
-    return intent.Intention(VERB_INDEX[verb], verb, obj[:intent.MAX_OBJECT], dict(parameters))
+def _intention(loop, verb: str, obj: str, parameters: dict) -> intent.Intention:
+    i = min(len(loop.verified_steps), intent.MAX_INTENTIONS - 1)
+    return intent.Intention(i, verb, obj[:intent.MAX_OBJECT], dict(parameters))
 
 
 def _cut(text: str, room: int = DATA_ROOM) -> str:
@@ -418,6 +426,6 @@ def _terminal_read(loop, rel) -> str | None:
     return "".join(out)
 
 
-__all__ = ["DATA_ROOM", "GOAL_NAMES", "GOAL_PURPOSE", "GOAL_TOKENS", "KEEP", "KINDS", "NAMES", "STEP_SYSTEM",
-           "STEP_TOKENS", "TOOLS", "VERB_INDEX", "answer", "applies", "goal_faults", "goal_messages", "goal_schema",
+__all__ = ["DATA_ROOM", "GOAL_NAMES", "GOAL_PURPOSE", "GOAL_TOKENS", "KEEP", "KINDS", "MAX_CALLS", "NAMES",
+           "STEP_SYSTEM", "STEP_TOKENS", "TOOLS", "answer", "applies", "goal_faults", "goal_messages", "goal_schema",
            "intention_for", "refusal_note", "registry", "step_messages", "tool_names"]

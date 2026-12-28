@@ -91,7 +91,7 @@ from ..inference import tools as itools
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, forethought, hygiene, intent, levels,
-               places, record, reflex, routing, sidecar, trials, typed, verify, vocab, words)
+               places, record, reflex, routing, sidecar, skills, trials, typed, verify, vocab, words)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -582,6 +582,7 @@ class Loop:
         self.reflex: str | None = None     # the skill whose steps run now (no recovery ladder while it does)
         self.skill_id: str | None = None    # the skill this task's episode names
         self.tried: set = set()             # the skills run in this task (never offered again)
+        self.carried: list = []             # the skills whose steps all passed: credited if the task ends verified
         # ruling R-12: the first look of a run that performed nothing yet (a goal that held there proves nothing),
         # per level whether its last answer came from a changing or a reading operation, what the model composed
         # and an act wrote, and the final check's claims
@@ -782,6 +783,14 @@ class Loop:
         if self.usage["tokens"] >= self.budget["max_tokens"]:
             return "budget_tokens"
         return self.word
+
+    def stopped_midway(self, performed: bool) -> None:
+        """Raise Stop when a skill's step did not pass because the task was stopped, not because of the skill: the
+        owner's stop, a lost lease or place, or a budget that kept the step from running."""
+        word = self.stop_word(performing=True)
+        if word in ("lost_lease", "halted", "cancelled", "grant_revoked", "quiet") or \
+                word in BUDGET_WORDS and not performed:
+            raise Stop(word)
 
     def _quiet(self) -> bool:
         from .. import background            # the owner's quiet holds background work (ADR-050); act origins are not
@@ -1168,6 +1177,21 @@ class Loop:
         self.intentions = {it.i: it for it in intent.intentions(self.plan)}
         self.status = {i: {"status": "open"} for i in self.intentions}
 
+    def calls_done(self) -> dict | None:
+        """CONTINUAL L15: the plan a typed task's verified calls amount to, one intention per call in order, read back
+        from its step rows (so a resumed task's earlier calls count too); None when they do not make a whole one, or
+        are more than typed.MAX_CALLS (said in one event)."""
+        rows = [s for s in record.steps(self.db, self.episode_id) if s["verdict"] == "pass"]
+        if len(rows) > typed.MAX_CALLS:
+            self.event("decision", {"phase": "verify", "not_kept": "too_many_calls"})
+            return None
+        if not rows or [s["intention"]["i"] for s in rows] != list(range(len(rows))) or any(
+                not isinstance(s["args"].get(k), str) for s in rows for k in s["intention"]["params"]):
+            return None
+        return {"goal": self.plan["goal"], "intentions": [
+            {"verb": s["intention"]["verb"], "object": s["intention"]["object"], "expect": [],
+             "parameters": {k: s["args"][k] for k in s["intention"]["params"]}} for s in rows]}
+
     def verbs(self) -> list:
         return [it.verb for it in self.intentions.values()][:20] or ["discover"]
 
@@ -1519,7 +1543,7 @@ class Loop:
             return {"refused": why}
         it, how, value = made
         self.intentions[it.i] = it
-        self.status.setdefault(it.i, {"status": "open"})
+        self.status[it.i] = {"status": "open"}
         answer = self.attempt(it, how, None, value, (), ladder=set(), exclude=set())
         if answer.pop("ungrounded", False):
             self.refused_before("how_not_in_verb", "no_control")
@@ -3022,6 +3046,9 @@ class Loop:
             word = reflex.attempt(self)
             if word is not None:
                 return self.ended(word)
+            if self.typed and self.skill_id is not None:     # the skill stopped: the model is told what it did
+                self.earlier = record.steps(self.db, self.episode_id)
+                self.history = [_step_history(s) for s in self.earlier]
         if self.typed:
             # Day 1 package 5: every answer keeps its data for typed.KEEP rounds (no answer holds a percept), then brief
             out = itools.run_with_tools(self, typed.step_messages(self), typed.registry(self), self,
@@ -3154,7 +3181,18 @@ class Loop:
         result.usage = self._usage()
         if self.episode_id is not None:
             final = self.percept
+            done = self.calls_done() if self.typed and outcome == "verified" and channel == "independent" \
+                and self.skill_id is None and self.env.kind in skills.GOAL_PLACES and self.env.device == "home" else None
             with record.transaction(self.db):
+                if done is not None:                # CONTINUAL L15: what a skill may be learned from
+                    self.set_plan(done)
+                    try:
+                        self.write(checkpoint=self.checkpoint("verify"))
+                    except state.LostLease:         # another worker's task now: its checkpoint is not ours to write
+                        pass
+                if outcome == "verified":           # CONTINUAL L15: a use counts only when the task ends verified
+                    for skill_id in self.carried:
+                        skills.record_use(self.db, skill_id, True, self.now(), self.s.cfg)
                 if self.pending is not None and self.pending.effect is None:     # decided, never performed
                     record.resolve_step(self.db, self.episode_id, self.pending.n, result="not_performed",
                                         verdict="unknown", channel="none")
@@ -3200,11 +3238,13 @@ def close(providers: dict, env, task_id: str) -> None:
 
 
 def _step_history(step: dict) -> dict:
-    """A recorded step as the loop's history keeps it (`conclude`, `refused`): its intention, how, target, verdict."""
+    """A recorded step as the loop's history keeps it (`conclude`, `refused`): its intention, how, target and its
+    role, verdict."""
     how = next((h for h, kinds in authority.HOW_KINDS.items() if step["op"] in kinds), step["op"])
     refused = step["decision"] == "refused"
     failed = [step["predicates"][i]["p"] for i in step["failed"] or () if i < len(step["predicates"] or ())]
     return {"i": (step["intention"] or {}).get("i"), "how": how, "target": step["target"],
+            "role": (step["args"] or {}).get("role"),       # part of the intent class, resumed or not
             "verdict": "refused" if refused else step["verdict"], "failed": [] if refused else failed}
 
 

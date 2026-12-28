@@ -28,6 +28,11 @@ mistake.
   you are asked which one.
 - The issuing body's name must match as a whole name on the cover.
 - A withdrawn address (HTTP 404 or 410) and a refused one (401 or 403) are now reported differently.
+- Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
+  It uses one only when you ask in words it learned from; otherwise the model does the task, and a new wording is
+  learned once it has worked. Tested with a scripted model only.
+- A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
+  called it verified). A skill's use counts as a success only when the task ends verified.
 
 ## 1.1.5 (2026-12-24)
 
