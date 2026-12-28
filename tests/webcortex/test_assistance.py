@@ -212,3 +212,14 @@ def test_two_files_listed_for_the_same_meeting(ask, web):
     listing(web, same, files={"/a.pdf": cover("-", place="Elmwood Park District"), "/b.pdf": cover("-")})
     task = ask(PACKET)
     assert task["status"] == "completed" and task["result"]["assistance"]["url"] == "http://records.example/b.pdf"
+
+
+@pytest.mark.parametrize("status,sentence", [(404, "Nothing is published at this address (HTTP 404)."),
+                                             (410, "Nothing is published at this address (HTTP 410)."),
+                                             (403, "The site refused this request (HTTP 403)."),
+                                             (500, "Public retrieval stopped (HTTP 500).")])
+def test_a_withdrawn_document_is_told_apart_from_a_refused_request(ask, web, status, sentence):
+    web.add("docs.example", "/gone.pdf", "x", status=status)
+    task = ask("Find the PDF at http://docs.example/gone.pdf and find the zebra page numbers.")
+    assert task["status"] == "partial" and sentence in said(task) and "p. 1" not in said(task)
+    assert not task["result"]["assistance"]

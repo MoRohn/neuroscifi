@@ -340,6 +340,10 @@ def find(run, g):
                 obstacles.append(error.detail + ".")
             elif error.detail.startswith("unreadable PDF"):
                 obstacles.append("The PDF could not be decoded.")
+            elif error.status in (404, 410):        # the publisher's own answer: nothing is published here
+                obstacles.append(f"Nothing is published at this address (HTTP {error.status}).")
+            elif error.status in (401, 403):        # access was refused to this client; the document may exist
+                obstacles.append(f"The site refused this request (HTTP {error.status}).")
             elif error.code in ("http_error", "timeout", "blocked_policy", "blocked_robots", "rate_limited"):
                 obstacles.append("Public retrieval stopped (" + (f"HTTP {error.status}" if error.status else error.code) + ").")
             if index.get("package"):
