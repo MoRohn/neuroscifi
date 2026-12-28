@@ -455,7 +455,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         project = projects.name(project)
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context,
-                       nervous_offer=nervous_offer and not look_up, project=project)
+                       nervous_offer=nervous_offer and not look_up, project=project, own_device=follows)
     prepared["request"] = request
     if isinstance(routed, dict):
         prepared["routed"] = {k: str(routed[k])[:200] for k in ("to", "by", "why") if routed.get(k)}
@@ -487,6 +487,9 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     if existing is not None:
         return get(db, existing) | {"deduplicated": True}
     return get(db, task_id)
+
+
+PAIRED_ORIGINS = ("pocket", "pocket-voice")
 
 
 def _document_turn(db, surface, project, words, now, origin, family, request, offer, follows):
@@ -529,8 +532,10 @@ def _document_turn(db, surface, project, words, now, origin, family, request, of
                 raise ValidationError("A local draft cannot be used as a downloaded file.")
             if effects["save"] and not bound:
                 raise ValidationError("Identify one verified document before asking me to save it.")
-            new = goal | effects | {"bound": bound.get("sha256"),
-                                    "permit": bool(bound and offer and family is None and origin in ("cli", "console"))}
+            paired = bool(family and follows and origin in PAIRED_ORIGINS)
+            new = goal | effects | {"bound": bound.get("sha256"), "own_device": paired,
+                                    "permit": bool(bound and offer and (paired or (family is None and
+                                                                                  origin in ("cli", "console"))))}
             page = re.search(r"\bto page ([1-9]\d*)", command)
             new["requested_page"] = int(page[1]) if page else None
             if command == "use the other one":
@@ -589,7 +594,7 @@ def duplicate(db, prepared):
 
 
 def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-            parent=None, proposed=False, context=None, nervous_offer=True, project=None) -> dict:
+            parent=None, proposed=False, context=None, nervous_offer=True, project=None, own_device=False) -> dict:
     """Validate a submission (submit's checks, no write). Returns what insert() records. A given mode is used as it
     is. Without one: with the `kind_choice` setting off, the wording rules' kind (intent.assess) and nothing else,
     as before AUTO-KIND; with it on, the kind is chosen after the privacy screen and after every refusal that needs
@@ -657,8 +662,13 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     from . import assistance
     document = assistance.goal(objective) if mode is None and not context and not proposed and user_initiated(origin) else None
     if document:
-        document["permit"] = bool(nervous_offer and not family and not parent and
-                                  origin in ("cli", "console", "voice", "owner"))
+        # Owner decision of 2026-12-28: a paired device the owner marked as their own (`nsf pocket own LABEL`) asks
+        # as the owner does at home. Every other pairing stays read-only, and a grant must still name `pocket`.
+        paired = bool(family and own_device and origin in PAIRED_ORIGINS)
+        document["permit"] = bool(nervous_offer and not parent and
+                                  (paired or (not family and origin in ("cli", "console", "voice", "owner"))))
+        if paired:
+            document["own_device"] = True
         mode = "deep_research"
         if budget is None:
             document["document_step"] = True

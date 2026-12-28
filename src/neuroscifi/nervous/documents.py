@@ -109,10 +109,17 @@ def publish(root, name, data, digest, stop):
         os.close(fd)
 
 
+def _paired(run, goal) -> bool:
+    """Whether this task was asked from a paired device the owner marked as their own (set at submission from the
+    Pocket bridge's own record, never from the request): the one case in which a task with a pairing family acts."""
+    return bool(goal.get("own_device") and run.family is not None and run.origin in ("pocket", "pocket-voice"))
+
+
 def deliver(run, goal, data, digest):
     from ..webcortex import state
-    if (not goal.get("permit") or run.family is not None or run.resumed or
-            run.origin not in ("console", "cli", "voice", "owner") or not goal["target"]):
+    paired = _paired(run, goal)
+    if (not goal.get("permit") or run.resumed or not goal["target"] or
+            not (paired or (run.family is None and run.origin in ("console", "cli", "voice", "owner")))):
         return None, "This request cannot write to that device."
     folder, label = goal["target"]
     if not _valid(data, goal["kind"]) or hashlib.sha256(data).hexdigest() != digest:
@@ -139,7 +146,8 @@ def deliver(run, goal, data, digest):
                    {"path": name, "document": digest, "size": len(data), "transfer": secrets.token_hex(12)},
                    "param", digest, predicates=({"p": "file_digest", "path": name, "sha256": digest},))
     ctx = authority.TaskContext(run.id, run.origin, run.family, loop.digest(run.objective), ceiling="persistent",
-                                intentions={0: "create"}, params={0: {digest: digest}}, reserve={"steps": 1})
+                                intentions={0: "create"}, params={0: {digest: digest}}, reserve={"steps": 1},
+                                owner_device=paired)
     values = loop.secret_values(run.db)
     local = device == "home"
     provider = cli.CliProvider() if local else delegate.RemoteProvider("cli", context={
@@ -192,7 +200,8 @@ def deliver(run, goal, data, digest):
 
 def show(run, ref, page):
     """An independent, reversible application grant, plus a still-valid grant for the exact saved document."""
-    if run.family is not None or run.resumed or run.origin not in ("console", "cli", "owner", "voice"):
+    paired = _paired(run, run.checkpoint.get("assistance") or {})
+    if run.resumed or not (paired or (run.family is None and run.origin in ("console", "cli", "owner", "voice"))):
         return False
     device, digest = ref["device"], ref["sha256"]
     if device == "home" or not ref["name"].endswith(".pdf"):
@@ -220,8 +229,9 @@ def show(run, ref, page):
     try:
         op = Operation("navigate", "structure", "navigate", "go_to", 0, (Target("application", "Okular"),),
                        {"saved_document": digest, "folder_grant": ref["grant"], "page": page}, "param", "document")
-        ctx = authority.TaskContext(run.id, run.origin, None, loop.digest(run.objective), ceiling="reversible",
-                                    intentions={0: "navigate"}, params={0: {"document": digest}})
+        ctx = authority.TaskContext(run.id, run.origin, run.family if paired else None, loop.digest(run.objective),
+                                    ceiling="reversible", intentions={0: "navigate"}, params={0: {"document": digest}},
+                                    owner_device=paired)
         if stopped():
             return False
         decision = authority.decide(run.db, ctx, op, env, run.clock(), level_reason=lambda _, e: remote.device_reason(e),

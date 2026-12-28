@@ -199,6 +199,9 @@ def execute(run, deliver, show):
         if g["save"]:
             if limits:
                 limits.append("Save withheld until the requested evidence is verified.")
+            elif g["target"] and not g.get("permit") and run.family is not None:
+                limits.append("Saving from a paired device needs it to be marked as yours on the home computer "
+                              "(nsf pocket own LABEL) and a folder allowed for Pocket.")
             elif not g.get("permit") or not g["target"]:
                 limits.append("Saving requires an owner request naming one approved folder and device.")
             else:
