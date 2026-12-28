@@ -17,6 +17,10 @@ mistake.
   you get page numbers and no quotes.
 - A term that is not in a verified PDF is now reported as absent, not as a document that could not be verified.
 - Revision checks say what the listing and the cover show.
+- Meeting packets can be asked for any public body by its name, kind of meeting and day. Neuro asks when two
+  meetings fit, says whether the listing has one packet or separate files, and counts the files it found.
+  Tested on invented pages only.
+- A link that ends a sentence no longer hides a “Save it …” request that follows it.
 - Several files listed for one meeting date are all read before one is used. If two cannot be told apart,
   you are asked which one.
 - The issuing body's name must match as a whole name on the cover.
