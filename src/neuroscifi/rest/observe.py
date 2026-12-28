@@ -4,7 +4,7 @@ and when the watch was broken, is the caller's to say.
 What is kept: per person and modality the exact time of the last event, overwritten; per gap of at least five minutes
 one row of five-minute buckets and fixed words; and one row of monotonic and boot data that says since when the machine
 was watched without a break, with no wall-clock value in it. `clear` takes the marks and the watch (the setting turned
-off), `forget_person` a person's marks and gaps, `prune` the gaps past their time.
+off), `forget_person` a person's marks, gaps and the forecasts made from them, `prune` the gaps past their time.
 
 `held` and `carry` are what a restore takes from the live file for every rest table (rest/period.py's part included):
 the live file's gaps and periods, none left open, and no mark and no watch, so that the gap starts again at the restore.
@@ -135,19 +135,28 @@ def forget_person(db, person: str) -> int:
     """A person leaves no timing behind; returns the rows removed."""
     if not present(db):
         return 0
+    from ..growth import forecasts
+
     with transaction(db):
-        return sum(db.execute(f"DELETE FROM {table} WHERE person=?", (person,)).rowcount
-                   for table in ("rest_marks", "rest_gaps"))
+        return forecasts.forget_subject(db, "availability", person) + sum(
+            db.execute(f"DELETE FROM {table} WHERE person=?", (person,)).rowcount
+            for table in ("rest_marks", "rest_gaps"))
 
 
 def prune(db, now: float) -> int:
-    """Closed gaps older than KEEP_DAYS go, and a person's beyond the newest KEEP_ROWS."""
+    """Closed gaps older than KEEP_DAYS go, and a person's beyond the newest KEEP_ROWS; so do the forecasts made before
+    the oldest gap a person keeps. Returns the gaps removed."""
+    from ..growth import forecasts
+
     with transaction(db):
         old = db.execute("DELETE FROM rest_gaps WHERE ended!='open' AND end_bucket<?",
                          (bucket(now - KEEP_DAYS * 86400),)).rowcount
-        return old + db.execute("DELETE FROM rest_gaps WHERE ended!='open' AND id NOT IN (SELECT id FROM (SELECT id, "
-                                "row_number() OVER (PARTITION BY person ORDER BY id DESC) AS n FROM rest_gaps) "
-                                "WHERE n<=?)", (KEEP_ROWS,)).rowcount
+        old += db.execute("DELETE FROM rest_gaps WHERE ended!='open' AND id NOT IN (SELECT id FROM (SELECT id, "
+                          "row_number() OVER (PARTITION BY person ORDER BY id DESC) AS n FROM rest_gaps) "
+                          "WHERE n<=?)", (KEEP_ROWS,)).rowcount
+        for person, first in db.execute("SELECT person, min(start_bucket) FROM rest_gaps GROUP BY person").fetchall():
+            forecasts.forget_subject(db, "availability", person, before=first * BUCKET)
+        return old
 
 
 # ---- a restore -------------------------------------------------------------------------------------------------------

@@ -13,8 +13,13 @@ by the worker's heartbeat thread, and by `nsf start` where there is no worker. T
 are one watch. Any break (suspend, another boot, silence, a wall clock that jumped) closes the open period and starts
 the gap again, and every waiting time is reset with it, so a clock set back holds nothing.
 
-`work(db, period_id, stop) -> bool` does a slice of a period's work and says whether some is left; it asks `stop()`
-before each piece. Nothing provides one yet: a period then closes `no_work`, and the next waits longer (BACKOFF).
+`work(db, period_id, stop) -> bool` does a slice of a period's work and says whether some is left. It asks `stop()`
+before each piece, and `stop(seconds)` before a step that takes so long: one that does not fit is not started.
+`stop.left()` is the time a step may take now (Room). Nothing provides work yet: a period then closes `no_work`, and the
+next waits longer (BACKOFF).
+
+Each tick also forecasts a gap that has just lasted long enough and answers the forecasts whose outcome is known
+(rest/timing.py).
 """
 from __future__ import annotations
 
@@ -25,7 +30,7 @@ import time
 from typing import NamedTuple
 
 from ..instance.errors import LostLease
-from . import config, observe, period, signals
+from . import config, model, observe, period, signals, timing
 from .admit import ENTRY, SLACK, admit, needed
 
 log = logging.getLogger(__name__)
@@ -44,6 +49,18 @@ CLOSES = {"rest_off": "rest_off", "settings_unreadable": "rest_off", "idle_off":
           "gap_short": "user_returned", "audio": "audio", "pressure": "pressure", "writes_paused": "writes_paused",
           "budget_spent": "budget_spent", "no_time": "no_time", "admit_error": "error"}
 _WALL: dict[str, float] = {}                        # file -> wall minus boot time at this process's last beat
+
+
+class Room:
+    """What a slice of work asks before each piece. `ask()`: seconds a step may take now, 0 when the work must end."""
+
+    def __init__(self, ask):
+        self.left = ask
+
+    def __call__(self, seconds: float = 0.0) -> bool:
+        """True: do not start it. The work must end, or a step of `seconds` does not fit in the time left."""
+        left = self.left()
+        return left <= 0 or left < seconds
 
 
 class Moment(NamedTuple):
@@ -115,6 +132,7 @@ def _restart(db, key, seen, m, word) -> None:
     elif word != "downtime":
         last = m.now - (m.boottime - seen["boottime"])
     observe.close_gaps(db, _GAP_ENDS[word], last)
+    timing.settle(db, 0.0, _GAP_ENDS[word])         # (what the last tick could not answer was not seen to its end)
     observe.unwatched(db, m.now)
     observe.put_watch(db, boot=m.boot, mono=m.mono, boottime=m.boottime, gap_mono=m.mono, uncertain=word,
                       next_mono=m.mono, backoff=0)
@@ -148,6 +166,7 @@ def _look(db, db_path, cfg, m: Moment) -> None:
         offset = datetime.fromtimestamp(m.now, sleep_admit.boundary(db, m.now)[2]).utcoffset()
         with observe.transaction(db):
             observe.close_gaps(db, "censored_stale", 0.0)
+            timing.settle(db, 0.0, "censored_stale")
             observe.put_watch(db, boot=m.boot, mono=m.mono, boottime=m.boottime, gap_mono=m.mono, uncertain="",
                               next_mono=m.mono, backoff=0, utc_offset=int(offset.total_seconds()))
         return
@@ -179,6 +198,7 @@ def _history(db, cfg, m: Moment, running: bool) -> None:
     if not cfg.observe:
         if waiting:
             observe.close_gaps(db, "censored_stale", 0.0)
+            timing.settle(db, 0.0, "censored_stale")
         return
     last: dict[str, dict] = {}
     for k in observe.marks(db):                     # the latest first
@@ -187,11 +207,16 @@ def _history(db, cfg, m: Moment, running: bool) -> None:
         gap = waiting.get(person)
         if gap is not None and observe.bucket(k["at"]) > gap["start_bucket"]:
             observe.close_gaps(db, "returned", k["at"], person=person)
+            timing.settle(db, k["at"], "returned", person)
             observe.prune(db, m.now)
             gap = None
         # (a mark from before the last break has no monotonic time: the gap after it was not all watched)
         if gap is None and not running and k["boot"] == m.boot and k["mono"] > 0 and m.mono - k["mono"] >= SESSION_GAP:
             observe.open_gap(db, person, k["at"], k["modality"], _session(db, person, k["at"]), scripted=cfg.scripted)
+        elif gap is not None and not running:
+            timing.watch_gap(db, cfg, m.now, gap, m.mono - k["mono"])
+    if waiting:
+        timing.settle(db, m.now)
 
 
 def _session(db, person, until) -> str:
@@ -204,38 +229,54 @@ def _session(db, person, until) -> str:
 # ---- the period ------------------------------------------------------------------------------------------------------
 
 def _end(db, held: dict, reason: str, now: float, **watch) -> None:
-    """Close the period, whoever holds it, and settle its forecast row (nothing was forecast: `unknown`)."""
-    from ..growth import forecasts
-
+    """Close the period, whoever holds it, and answer its forecast."""
     now = max(now, held["opened_at"])
     with observe.transaction(db):
         if reason == "sleep_boundary":              # it had work left: Sleep may take it under its own admission
             period.hand_off(db, held["id"], held["holder"], "to_sleep")
         period.close(db, held["id"], held["holder"], reason, now)
-        _settle(db, forecasts, held, now)
+        _settle(db, held, now, reason)
         if watch:
             observe.put_watch(db, **watch)
 
 
-def _settle(db, forecasts, held, now) -> None:
+def _settle(db, held, now, reason=None) -> None:
+    """Answer the period's forecast. `hit`: it lasted as long as was said, seen while it is open (`reason` None); `miss`:
+    the person was back before. All else was not seen to its end, or nothing was forecast: `unknown`."""
+    from ..growth import forecasts
+
     made = forecasts.get(db, held["forecast_id"])
-    if made is not None and made["state"] == "open":
-        forecasts.resolve(db, made["id"], "unknown", max(now, made["committed_at"]))
+    if made is None or made["state"] != "open":
+        return
+    early = made["due_at"] is not None and now < made["due_at"]
+    if reason is None and (early or made["kind"] == "abstain"):
+        return
+    outcome = "hit" if reason is None else "miss" if early and reason == "user_returned" else "unknown"
+    forecasts.resolve(db, made["id"], outcome, max(now, made["committed_at"]))
 
 
 def _open(db, cfg, m: Moment, holder, answer) -> dict | None:
-    """The new period, or None when another worker opened one first. Its availability row says that nothing was
-    predicted: it abstains, with the waited gap and the time counted on."""
+    """The new period, or None when another worker opened one first. Its forecast says how likely the time
+    counted on is, or, where no personal estimate supports it, abstains and says why."""
     from ..growth import forecasts
 
-    entry = "fixed" if cfg.mode == "fixed" or not cfg.observe else "fallback"
+    plan = answer.plan
     figures = {"gap_seconds": int(answer.gap), "horizon_seconds": int(answer.horizon)}
+    if plan.probability is None:
+        why = {"why": plan.reason or "no_horizon"}
+        said = {"kind": "abstain", "version": "fixed_gap_v1" if plan.reason else model.VERSION,
+                "expires_at": m.now + answer.horizon}
+    else:
+        why = {}
+        due = m.now + plan.horizon
+        said = {"kind": timing.KIND, "version": model.VERSION, "probability": plan.probability, "due_at": due,
+                "expires_at": due + timing.KEEP}
     with observe.transaction(db):
         if period.current(db) is not None:
             return None
-        made = forecasts.commit(db, kind="abstain", subject="rest_time", inputs=figures, version="fixed_gap_v1",
-                                check_word="gap_lasted", now=m.now, expires_at=m.now + answer.horizon)
-        period.open(db, holder, entry=entry, **figures, forecast_id=made, now=m.now, mono=m.mono, boot=m.boot)
+        made = forecasts.commit(db, subject=timing.PERIOD, check_word="gap_lasted", now=m.now, **said,
+                                inputs=figures | why)
+        period.open(db, holder, entry=plan.entry, **figures, forecast_id=made, now=m.now, mono=m.mono, boot=m.boot)
         observe.admitted(db)
         return period.current(db)
 
@@ -270,8 +311,7 @@ def _tick(db, db_path, loaded, holder, clock, stop, work, once) -> dict:
     _look(db, db_path, cfg, m)
     held = period.current(db)
     if held is not None and period.expire(db, m.now, m.mono, m.boot):
-        from ..growth import forecasts
-        _settle(db, forecasts, held, m.now)
+        _settle(db, held, m.now, "lost")
         return {"action": "closed", "reason": "lost", "period": held["id"]}
     if held is not None and held["holder"] != holder:
         return {"action": "refused", "reason": "period_open"}
@@ -286,13 +326,15 @@ def _tick(db, db_path, loaded, holder, clock, stop, work, once) -> dict:
         held = _open(db, cfg, m, holder, answer)
         if held is None:
             return {"action": "refused", "reason": "period_open"}
+    else:
+        _settle(db, held, m.now)
     return _use(db, db_path, cfg, held, clock, stop, work, once)
 
 
 def _refused(db, cfg, m, held, answer) -> dict:
     wait = CHECK[1] if answer.refusal.startswith("sleep_") else BUSY_CHECK
     if answer.refusal == "gap_short":
-        wait = min(max(needed(cfg) - answer.gap, CHECK[0]), CHECK[1])
+        wait = min(max((answer.plan.wait if answer.plan else needed(cfg)) - answer.gap, CHECK[0]), CHECK[1])
     if held is None:
         observe.put_watch(db, next_mono=m.mono + wait)
         return {"action": "refused", "reason": answer.refusal}
@@ -303,12 +345,14 @@ def _refused(db, cfg, m, held, answer) -> dict:
 
 def _use(db, db_path, cfg, held, clock, stop, work, once) -> dict:
     """A slice of the period's work, and what becomes of the period after it."""
-    def stopped() -> bool:
+    def left_over() -> float:
         if stop is not None and stop():
-            return True
+            return 0.0
         now = moment(clock)                         # read again each time: a call begun since then is seen
-        return now is None or admit(db, db_path, now, need=held["id"]).refusal is not None
+        answer = None if now is None else admit(db, db_path, now, need=held["id"])
+        return 0.0 if answer is None or answer.refusal is not None else answer.horizon
 
+    stopped = Room(left_over)
     left = False
     if work is not None and not stopped():
         try:

@@ -10,7 +10,8 @@ admit(db, db_path, m, *, need) answers with the FIRST refusal in the order of RE
   uncertain           the machine was not watched without a break (suspended, restarted, the watching stopped, the clock
                       moved), or a signal cannot be read
   owner_task ... waiting_input              the person is using the individual (rest.signals.busy)
-  gap_short           need "entry": the gap is shorter than `gap_minutes`; a period: something happened since it opened
+  gap_short           need "entry": the gap is shorter than rest.timing's plan asks; a period: something happened since it
+                      opened
   audio, pressure     resources.policy.background_gate, as Sleep asks it
   writes_paused       store.write_allowed: disk space, the journal, and a machine over its owner's temperature limit
   budget_spent        both of Rest's own daily limits are used up (each one is asked again where it is charged)
@@ -25,7 +26,7 @@ from datetime import datetime
 import logging
 from typing import NamedTuple
 
-from . import config, observe, period, signals
+from . import config, observe, period, signals, timing
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +34,6 @@ REFUSALS = ("rest_off", "settings_unreadable", "idle_off", "period_open", "sleep
             "quiet", "uncertain", *signals.WORDS, "gap_short", "audio", "pressure", "writes_paused", "budget_spent",
             "no_time", "admit_error")
 ENTRY = "entry"                                     # or the id of the open period
-HORIZON = 1800.0                                    # the longest time a period counts on when it opens
 RESERVE = 60.0                                      # kept for a checkpoint before Sleep's window
 SLACK = 5.0                                         # two clocks read one after the other
 
@@ -41,11 +41,12 @@ SLACK = 5.0                                         # two clocks read one after 
 class Answer(NamedTuple):
     refusal: str | None
     gap: float = 0.0
-    horizon: float = 0.0
+    horizon: float = 0.0                            # what a step may take now, the reserve kept back
+    plan: timing.Plan | None = None                 # need "entry": how long to wait, and why
 
 
 def needed(cfg) -> float:
-    """The gap that opens a period, in seconds. Nothing is predicted: `adaptive` waits as long as `fixed`."""
+    """The gap that opens a period, in seconds, where a person's own timing is not used."""
     return 60.0 * cfg.gap_minutes
 
 
@@ -91,8 +92,17 @@ def _admit(db, db_path, m, need) -> Answer:
         word = "uncertain"
     if word is not None:
         return Answer(word, gap)
-    if gap < (needed(cfg) if need == ENTRY else held["gap_seconds"] - SLACK):
-        return Answer("gap_short", gap)
+    plan = None
+    if need == ENTRY:
+        plan = timing.plan(db, cfg, m, gap, tz)
+        counted = plan.horizon
+    elif held["entry"] == "personal":               # looked at again as the gap grows
+        again = timing.plan(db, cfg, m, gap, tz)
+        counted = again.horizon if again.entry == "personal" else timing.floor(cfg)
+    else:
+        counted = timing.delay(cfg, held["entry"]).horizon
+    if gap < (plan.wait if plan else held["gap_seconds"] - SLACK):
+        return Answer("gap_short", gap, 0.0, plan)
     gate = policy.background_gate(db_path)
     if not gate["allowed"]:
         return Answer("audio" if gate.get("why") == "audio" else "pressure", gap)
@@ -101,5 +111,5 @@ def _admit(db, db_path, m, need) -> Answer:
     today = datetime.fromtimestamp(m.now, tz).date().isoformat()
     if record.trial_day(db, today)[0] >= cfg.trial_operations and budgets.day(db, today)[0] >= cfg.research_tasks:
         return Answer("budget_spent", gap)
-    left = min(needed(cfg), HORIZON, HORIZON if coming is None else coming - m.now) - RESERVE
-    return Answer(None if left > 0 else "no_time", gap, max(left, 0.0))
+    left = min(counted, counted if coming is None else coming - m.now) - RESERVE
+    return Answer(None if left > 0 else "no_time", gap, max(left, 0.0), plan)

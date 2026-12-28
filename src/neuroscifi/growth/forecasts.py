@@ -60,6 +60,13 @@ def forecasts(db, *, kind: str | None = None, state: str | None = None, subject:
         "AND (? IS NULL OR subject=?) ORDER BY rowid", (kind, kind, state, state, subject, subject))]
 
 
+def newest(db, kind: str, subject: str) -> dict | None:
+    """The forecast of a kind and subject written last."""
+    row = db.execute(f"SELECT {', '.join(COLUMNS)} FROM growth_forecasts WHERE kind=? AND subject=? "
+                     "ORDER BY rowid DESC LIMIT 1", (kind, subject)).fetchone()
+    return row_of(COLUMNS, row, JSON_COLUMNS) if row else None
+
+
 def past_due(db, now: float) -> list[dict]:
     """The open forecasts whose window has closed, for the caller to resolve."""
     return [f for f in forecasts(db, state="open") if f["expires_at"] <= now]
@@ -109,6 +116,14 @@ def forget_project(db, digest: str, now: float) -> int:
     """A removed project's open forecasts are resolved `unknown`, then its digest is cleared from every row."""
     _unknown(db, "project_digest=?", (digest,), now)
     return db.execute("UPDATE growth_forecasts SET project_digest=NULL WHERE project_digest=?", (digest,)).rowcount
+
+
+def forget_subject(db, kind: str, subject: str, before: float | None = None) -> int:
+    """Delete the forecasts of a kind about a subject, open ones too (`before`: only those written earlier). A restore
+    does not bring them back (`carry`)."""
+    with transaction(db):
+        return db.execute("DELETE FROM growth_forecasts WHERE kind=? AND subject=? AND (? IS NULL OR committed_at<?)",
+                          (kind, subject, before, before)).rowcount
 
 
 def carry(live: list, copy, keep, now: float) -> set:
