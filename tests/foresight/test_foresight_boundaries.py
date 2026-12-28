@@ -11,7 +11,8 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "neuroscifi"
 FORESIGHT = SRC / "foresight"
-FORBIDDEN = ("nervous", "webcortex", "mcs", "learning", "sleep", "acceptance", "console", "pocket", "voice")
+FORBIDDEN = ("nervous", "webcortex", "mcs", "learning", "sleep", "acceptance", "console", "pocket", "voice",
+             "growth", "rest")
 PURE = ("relations", "scorer", "estimate", "predictor", "select", "deliberate", "instinct")
 STORE_SIDE = ("config", "store", "learn")
 # The modules outside foresight/ that may name a foresight table in a writing statement: the migration that defines

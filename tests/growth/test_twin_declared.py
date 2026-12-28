@@ -114,12 +114,13 @@ def test_a_neighbouring_difference_is_refused(reference, as_declared, neighbour)
                          ids=lambda v: v if isinstance(v, str) else str(v["number"]))
 def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declared, declared, section):
     """One added row left out, there twice or with one more field, or one removed row still there: each is refused. A
-    row of difference 11 that difference 13 replaces is tried as a removed row of 13."""
+    row that another difference replaces is tried as a removed row of that one."""
     old, now = {section: reference.get(section, [])}, as_declared[section]
     only = [{"changes": {section: d["changes"][section]}} for d in differences() if section in d["changes"]]
     assert undeclared(old, {section: now}, only) == ""
     change = declared["changes"][section]
-    replaced = REFUSALS["changes"].get(section, {"removed": []})["removed"] if declared is TYPED else []
+    replaced = [r for d in differences() if d["number"] != declared["number"]
+                for r in d["changes"].get(section, {"removed": []})["removed"]]
     for row in (r for r in change["added"] if r not in replaced):
         at = now.index(row)
         for instead in ([], [row, row], [dict(row, planted=1)]):

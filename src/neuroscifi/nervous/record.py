@@ -8,7 +8,9 @@ summaries and routes (`put_percept`, `open_episode`/`update_episode`/`finish_epi
 resolved once, in one write (AMENDMENTS D3). Wave W3 adds the writers of schema 31: `add_skill` (a new version,
 `proposed`, with its source references), `move_skill` (compare-and-set along vocab.SKILL_TRANSITIONS), `count_skill`,
 `add_trial` (a trial and its count on the skill in one write), `add_ledger` (the `nervous.procedural` ledger row of a
-promotion or a demotion), and regulation's `add_policy` / `settle_policy`. Later waves add the device and request
+promotion or a demotion), and regulation's `add_policy` / `settle_policy`. Schema 42 adds `charge_trial_day` (the daily
+total of sandbox operations, which only goes up) and `add_review` / `decide_review` (why a skill is looked at again, and
+what was decided). Later waves add the device and request
 writers, and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
 
 - `new_id(kind)`: an id of vocab.ID_PREFIXES, its prefix and 32 lowercase hex from `secrets.token_hex(16)`.
@@ -27,7 +29,8 @@ writers, and extend `prune`, `held`, `carry` and `invalidate_for_forget` to thei
   is never undone and a spent daily budget is never refunded), and purges the copy's orphan references. From
   schema 31 the skills are carried too: the copy keeps only the skills the live file still holds, each with its
   live row, trials and references, so a restore never resurrects a forgotten, retired or rolled-back skill, never
-  re-promotes one and never undoes a demotion.
+  re-promotes one and never undoes a demotion. After the skills come their reviews, the live file's of the skills the
+  copy keeps, and the trial days, each day at the higher count of the two files.
 - `secrets_path(db)` and `secret_names(db)`: where `nsf nervous secret set` keeps the owner's secrets
   (`<stem>.nervous/secrets.json`, mode 0600), and the names it holds. A value is never returned here.
 
@@ -264,6 +267,8 @@ def held(db):
         out["skills"] = {"nervous_skills": _rows_of(db, "nervous_skills"),
                          "nervous_trials": _rows_of(db, "nervous_trials"),
                          "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'skill'")}
+    if present(db, "nervous_reviews"):
+        out["side"] = {t: _rows_of(db, t) for t in ("nervous_reviews", "nervous_trial_days")}
     return out
 
 
@@ -308,6 +313,22 @@ def _carry_skills(live, copy) -> dict:
     return out
 
 
+def _carry_side(live, copy) -> None:
+    """Schema 42's side tables, after the skills (whose delete took the copy's reviews with them): the live file's
+    reviews of the skills the copy holds, and per day the higher count of trial operations of the two files. `live`
+    None (the live file has no such tables): the copy's days stand."""
+    if live is None:
+        return
+    skills = {i for (i,) in copy.execute("SELECT id FROM nervous_skills")}
+    reviews = live["nervous_reviews"]
+    copy.execute("DELETE FROM nervous_reviews")
+    _insert_rows(copy, "nervous_reviews", reviews, skills, reviews["columns"].index("skill_id"))
+    for row in live["nervous_trial_days"]["rows"]:
+        spent = dict(zip(live["nervous_trial_days"]["columns"], row))
+        used, method_used = trial_day(copy, spent["day"])
+        _put_trial_day(copy, spent["day"], max(used, spent["used"]), max(method_used, spent["method_used"]))
+
+
 def carry(live, copy) -> dict:
     """AMENDMENTS B4: inside a restore's transaction on `copy` (checkpoints._replay; or one of its own), delete every
     row of each CARRIED table the copy has and insert the live file's rows verbatim (`live`, from held()), so a
@@ -334,6 +355,8 @@ def carry(live, copy) -> dict:
                 out[f"{table}_carried"] = len(rows)
         if present(copy, "nervous_skills"):
             out.update(_carry_skills(live.get("skills") if live else None, copy))
+        if present(copy, "nervous_reviews"):
+            _carry_side(live.get("side") if live else None, copy)
         orphans = purge_orphans(copy)
         if orphans:
             out["nervous_refs"] = orphans
@@ -712,6 +735,74 @@ def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_s
 def trials(db, skill_id: str) -> list[dict]:
     return [_decoded3(TRIAL_COLUMNS, r) for r in db.execute(
         f"SELECT {', '.join(TRIAL_COLUMNS)} FROM nervous_trials WHERE skill_id=? ORDER BY at, rowid", (skill_id,))]
+
+
+REVIEW_COLUMNS = ("id", "skill_id", "trigger_word", "state", "decision", "figures", "other", "ledger_id", "opened_at",
+                  "decided_at")
+
+
+def charge_trial_day(db, day: str, n: int, cap: int, *, method: bool = False, guard=None) -> bool:
+    """Count `n` sandbox operations on a local day, in the caller's transaction or one of its own: False, and nothing is
+    counted, when the day would pass `cap`. `method`: they also count as work on the ways of learning. `guard(db)` runs
+    first in the same transaction (a worker that lost its lease raises there and charges nothing)."""
+    _count(n, "operations")
+    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise ValidationError("day must be YYYY-MM-DD")
+    with transaction(db):
+        if guard is not None:
+            guard(db)
+        used, method_used = trial_day(db, day)
+        if used + n > cap:
+            return False
+        _put_trial_day(db, day, used + n, method_used + (n if method else 0))
+    return True
+
+
+def _put_trial_day(db, day: str, used: int, method_used: int) -> None:
+    """(no upsert: the trigger that refuses a second row of a day fires before its conflict is looked at)"""
+    if db.execute("UPDATE nervous_trial_days SET used=?, method_used=? WHERE day=?",
+                  (used, method_used, day)).rowcount == 0:
+        db.execute("INSERT INTO nervous_trial_days(day, used, method_used) VALUES(?,?,?)", (day, used, method_used))
+
+
+def trial_day(db, day: str) -> tuple[int, int]:
+    """(sandbox operations, those of them for the ways of learning) charged on a local day."""
+    return db.execute("SELECT used, method_used FROM nervous_trial_days WHERE day=?", (day,)).fetchone() or (0, 0)
+
+
+def add_review(db, skill_id: str, trigger: str, now: float) -> str:
+    """Open a review of a skill, or return the one already due: a skill has one at a time, whatever opens the next."""
+    check_id(skill_id, "skill")
+    if trigger not in vocab.REVIEW_TRIGGERS:
+        raise ValidationError(f"a review is opened by one of {', '.join(vocab.REVIEW_TRIGGERS)}")
+    with transaction(db):
+        held_now = db.execute("SELECT id FROM nervous_reviews WHERE skill_id=? AND state='due'", (skill_id,)).fetchone()
+        if held_now is not None:
+            return held_now[0]
+        if db.execute("SELECT 1 FROM nervous_skills WHERE id=?", (skill_id,)).fetchone() is None:
+            raise NotFound(f"no skill {skill_id}")
+        review_id = new_id("review")
+        db.execute("INSERT INTO nervous_reviews(id, skill_id, trigger_word, state, opened_at) VALUES(?,?,?,'due',?)",
+                   (review_id, skill_id, trigger, now))
+    return review_id
+
+
+def decide_review(db, review_id: str, decision: str, now: float, *, figures: dict | None = None,
+                  other: str | None = None, ledger_id: int | None = None) -> None:
+    """Close a due review with its decision, the figures it rests on, the skill compared with (`other`) and the ledger
+    row written for it. NotFound, or Conflict when it was decided already."""
+    if decision not in vocab.REVIEW_DECISIONS:
+        raise ValidationError(f"a review decides one of {', '.join(vocab.REVIEW_DECISIONS)}")
+    move(db, "nervous_reviews", review_id, "state", "due", "done", (("due", "done"),), what="review",
+         extra=(", decision=?, figures=?, other=?, ledger_id=?, decided_at=max(?, opened_at)",
+                (decision, _json(figures or {}), other, ledger_id, now)))
+
+
+def reviews(db, *, skill_id: str | None = None, state: str | None = None) -> list[dict]:
+    """Reviews, oldest first."""
+    return [_decoded3(REVIEW_COLUMNS, r) | {"figures": json.loads(r[REVIEW_COLUMNS.index("figures")])}
+            for r in db.execute(f"SELECT {', '.join(REVIEW_COLUMNS)} FROM nervous_reviews WHERE (? IS NULL OR skill_id=?) "
+                                "AND (? IS NULL OR state=?) ORDER BY opened_at, rowid", (skill_id, skill_id, state, state))]
 
 
 def add_policy(db, *, field: str, before, after, signal: dict, guard: str, measured_before: float, window_days: int,

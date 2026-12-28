@@ -519,6 +519,32 @@ def test_an_erased_family_leaves_no_conversation_and_no_setting(spark, devices, 
     assert held_for(spark, digest) == (0, False) and held_for(spark, other) == (2, True)
 
 
+@pytest.mark.parametrize("way", ["unpair", "erase"])
+def test_a_removed_family_leaves_no_timing_either(spark, devices, model, capsys, way):
+    """The rows Rest keeps per person (rest/observe.py) go with the family's last device, and no one else's do."""
+    from neuroscifi.rest import observe
+    a, b, c = devices
+    with spark.owner() as db:
+        mine, other = (state.family_digest(db, spark.server.store.family(token)) for token in (a, c))
+        for person in (mine, other, "owner"):
+            observe.mark(db, person, "pocket", 1_800_000_000.0, 5.0, "boot-1")
+            observe.open_gap(db, person, 1_800_000_000.0, "pocket", "short")
+
+    def timed():
+        with spark.owner() as db:
+            return {m["person"] for m in observe.marks(db)}, {g["person"] for g in observe.gaps(db)}
+    if way == "unpair":
+        assert spark.req("unpair", {}, b)[0] == 200 and timed() == ({mine, other, "owner"},) * 2
+        assert spark.req("unpair", {}, a)[0] == 200
+    else:
+        label = next(label for label, *_ in spark.server.store.pairings() if label and
+                     spark.server.store.label_family(label) == spark.server.store.family(a))
+        bridge.main(["--db", str(spark.server.store.path), "--erase-pairing", label, "--family",
+                     "--instance-db", str(spark.instance)])
+        capsys.readouterr()
+    assert timed() == ({other, "owner"},) * 2
+
+
 def test_an_unpaired_family_leaves_no_research_either(spark, devices, model):
     """WEB-22: "each loses access and its records on your machine": the family's research questions go too."""
     a, b, c = devices

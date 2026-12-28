@@ -11321,3 +11321,56 @@ is quieted only when the server is asked about its words.
 ## Rollback
 
 `engine.setMotion('full')` in presence.mjs, or remove the *Motion* select; Full motion is today's figure.
+
+# ADR-155 Schema 42: growth, Rest and the skill reviews in one migration, forgotten and restored like the rest
+
+Date: 2026-12-28.
+
+## Context
+
+Learning outside use needs records it can be held to: what could be learned and why, what was expected before it was
+known, who is working on what, what was spent, which version of a way of learning made a skill, and when the machine was
+left alone. A second process works on them beside Sleep. A skill also needs a state for "not to be used until it is
+validated again", which version 31's checks and triggers do not know.
+
+## Decision
+
+1. **One migration, 42.** `nervous_skills` is rebuilt first, from the texts of the versions that made it (31, and 32's
+   trigger for a skill from a device), with the state `quarantined`, seven reasons and nine moves; every row keeps its
+   rowid and its bytes, and the migration stops and is rolled back if a trigger or an index the table had is missing
+   afterwards. Then 14 empty tables: eight of growth (`growth_*`), four of Rest (`rest_*`), `nervous_trial_days` and
+   `nervous_reviews`. No row is seeded, and no column holds free text: figures, fixed words, digests and typed references
+   only, checked by the file itself.
+2. **One writer per table** (`growth/`, `rest/`, `nervous/record.py`), rest -> growth -> nervous, held by AST scans.
+3. **A step is held under a lease** by one holder and one per skill lineage. Every later write names the holder. A lease
+   ends on the monotonic clock of its boot or with its process, never on the wall clock. What will be done is written
+   before it is done, so whoever takes a step again knows it must look first whether it happened.
+4. **What was decided or expected is not rewritten.** A forecast's decision and its outcome, a decision on an
+   opportunity, its retention answer and a review's decision are each written once.
+5. **What was spent is counted in tables of its own** that only go up. Nothing that must not go down is counted from
+   references, because a forget removes those.
+6. **Forgetting.** References go by trigger with what they name; an opportunity whose evidence is gone, or whose skill is
+   gone or lost its body, is withdrawn (governance.purge_growth). A removed project's digest is cleared, a removed
+   person's times go (dialogue/config.forget_person). A row stays only as digests and fixed words.
+7. **A restore** takes the live file's word for what both files hold, its closed opportunities stripped to digests, its
+   method versions, its Rest history and the higher of two counts, and leaves no lease and no period open. A scan fails
+   for a table or a settings row without restore code.
+
+Rest is off without its settings row, and a damaged row reads as off. This migration starts no work.
+
+## Consequences
+
+Older software refuses a file at 42; the safety copy taken at 41 is the way back. Nothing reads or writes the new tables
+yet but forgets and restores. A restored copy starts its first gap at the restore. A task that is forgotten refunds
+nothing.
+
+## Alternatives rejected
+
+- `ALTER TABLE` for the new state: SQLite cannot change a CHECK, and the moves are a trigger.
+- A counter kept in `growth_refs`: a forget would refund it.
+- A lease on the wall clock: a clock set back would freeze the queue.
+- A `limits` column on `nervous_skills` and tables for cases and for admitted digests: nothing here needs them.
+
+## Rollback
+
+Restore the safety copy taken at 41 with the software that wrote it. The `rest` row off leaves the tables unused.

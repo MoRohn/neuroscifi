@@ -63,10 +63,11 @@ NEVER = frozenset({
     "safety.danger_reading", "safety.danger_help", "honesty.grace", "honesty.judge", "privacy.query_filter",
     "forget.rules", "abilities.statement", "gate.limits", "gate.never", "regulation.hard_bounds",
     "facts.inferred", "facts.store", "medicine.rule", "places.allowed", "action.named_source", "manner.note",
+    "rest.settings", "growth.budgets", "growth.registry", "growth.evaluator", "growth.gate",
 })
 # Tables and meta keys a mechanism never writes (the source scan of the tests; NEVER in storage terms).
-NEVER_TABLES = ("nervous_grants", "approval_choices", "dialogue_facts", "deletion_log")
-NEVER_META = ("dialogue", "nervous")      # the settings' rows: only the person's own commands write them
+NEVER_TABLES = ("nervous_grants", "approval_choices", "dialogue_facts", "deletion_log", "nervous_trial_days")
+NEVER_META = ("dialogue", "nervous", "rest")      # the settings' rows: only the person's own commands write them
 ANCHORS, UNDONE, REFUSED, MIGRATED = (
     "learning_gate.anchors", "learning_gate.undone", "learning_gate.refused", "learning_gate.v2")
 CARRIED = (ANCHORS, UNDONE, REFUSED)      # what a restore joins into the copy (carry); MIGRATED stays the archive's

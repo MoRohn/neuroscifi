@@ -102,7 +102,8 @@ def arm_thread(habit_id, arm):
 # ---- the rule ----------------------------------------------------------------------------------------------------
 
 ADDED_SINCE_THE_DESIGN = ("medicine.rule", "facts.store", "facts.inferred", "safety.danger_reading", "places.allowed",
-                          "action.named_source")
+                          "action.named_source", "rest.settings", "growth.budgets", "growth.registry",
+                          "growth.evaluator", "growth.gate")
 
 
 @pytest.mark.parametrize("target", sorted(gate.NEVER))

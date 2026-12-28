@@ -10,7 +10,7 @@ import pytest
 SRC = Path(__file__).resolve().parents[2] / "src" / "neuroscifi"
 NERVOUS = SRC / "nervous"
 FORBIDDEN = ("mcs", "learning", "acceptance", "console", "pocket", "voice", "sleep", "stack", "artifacts",
-             "imagination")
+             "imagination", "growth", "rest")
 # R2: outside nervous/ (and cli.py's COMMAND_MODULES string), the modules that may import nervous, and what of it.
 SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex/kind_choice.py": {"intake"},
          "webcortex/scheduler.py": {"consolidate"}, "presence/aggregator.py": {"observe"},

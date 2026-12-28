@@ -145,7 +145,8 @@ def test_a_populated_30_file_migrates_with_one_safety_copy_and_keeps_every_row(t
     after = _rows(path)
     assert set(after) - set(before) == set(schema.NERVOUS_W3_TABLES + schema.NERVOUS_W5_TABLES
                                              + schema.NERVOUS_S2B_TABLES
-                                             + (schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.APPROVAL_TABLES + schema.FORESIGHT_TABLES + schema.DIALOGUE_TABLES))       # (and 32's, 33's, 34's)
+                                             + (schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.APPROVAL_TABLES + schema.FORESIGHT_TABLES + schema.DIALOGUE_TABLES
+        + schema.GROWTH_TABLES + schema.REST_TABLES + schema.NERVOUS_GROWTH_TABLES))       # (and 32's, 33's, 34's)
     assert all(after[t] == [] for t in schema.NERVOUS_W3_TABLES)
     same = set(before) - {"checkpoints", "counters"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["nervous_episodes"]
@@ -158,6 +159,8 @@ def test_the_trigger_names_are_the_helpers(db):
                                       "('nervous_skills','nervous_trials','nervous_policies') "
                                       "OR name = 'nervous_skills_lose_source') AND name <> "
                                       "'nervous_skills_device_origin_by_owner'")}   # (32's: test_nervous_schema_32)
+    names -= {"growth_refs_follow_nervous_skills", "growth_method_links_follow_skill", "nervous_reviews_follow_skill",
+              "nervous_reviews_follow_body"}                                        # (42's: tests/growth, _schema_42)
     assert names == {
         "nervous_skills_bounded_json", "nervous_skills_evidence_figures", "nervous_skills_moves",
         "nervous_skills_fixed", "nervous_skills_body_only_cleared", "nervous_skills_counts_never_decrease",
