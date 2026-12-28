@@ -42,7 +42,10 @@ secret's value: a value is a reference the authority checks against the plan (`v
   inserts nothing, except when its sources were asked in words, or named kinds of things, that the version in use does
   not admit (`_grown`, CONTINUAL L15): the same body is then the next version, with a source kept for everything
   admitted before. Otherwise the next version, `proposed`. A class whose body the shape check refuses (typed
-  tasks recorded before their calls were kept) is `not_inducible`, and the other classes go on.
+  tasks recorded before their calls were kept) is `not_inducible`, and the other classes go on. What the owner took
+  back with a version (`_refuse_sources`: a rollback, an undo, a retirement) is no source again, nor is another episode
+  that would bring its words back (`_taken_back`, CONTINUAL L21); a lineage whose version in use was lost to a forget may
+  have the same body induced again (`_free_again`), unless an earlier version returned (`after_forget`).
 - `propose(db, body, now)`: insert a body as a new version (what induction and lane N12's planted skills call);
   `check_body` refuses a body outside the shape above.
 - `applicable(db, environment, percept, plan, ...)` (11.2.2-11.2.3): the active skill (the highest `lower`) whose
@@ -51,6 +54,8 @@ secret's value: a value is a reference the authority checks against the plan (`v
   asks (lane N22 one way, spec v1 N-f the other), and (CONTINUAL L15) whose sources were asked in the same words
   (`masked`: the request, `objective` in `plan` when the caller has one, with its values masked) and named the same
   kinds of things (`_shaped`: a path's ending, and folder or file as the read-back recorded it); with its bindings. A
+  request or a source that says a value twice, or asks a skill that makes a folder without a word for one, admits
+  nothing (`_wording`, L21). A
   plan without intentions (a typed task) is looked up by its goal instead (`_by_goal`): the parameters are bound by
   unifying the whole goal with the whole `post`; the checks above hold; and exactly one skill, bound one way, must be
   left. A goal can say
@@ -63,7 +68,8 @@ secret's value: a value is a reference the authority checks against the plan (`v
   Conflict `no_sandbox_trials`, CONTINUAL L5: the owner's own promotion is not held to it), `promote_validated` (the
   gate, only when the settings say `validated`, only for skills drawn wholly from `home`), `demote` / `rollback`
   (active -> rolled_back, ledger `revert`; a rollback and an automatic demotion restore the newest superseded version), `retire`, and `record_use`: a live use's outcome; two
-  failures in a row, or after five uses a Wilson upper bound below the settings' promotion floor, demote (11.4).
+  failures in a row, two uses in a row whose task ended `unverified`, or after five uses a Wilson upper bound below the
+  settings' promotion floor, demote (11.4).
 """
 
 from __future__ import annotations
@@ -400,14 +406,40 @@ def candidates(db, intent_class: str, env_class: str, k: int) -> list[dict]:
         f"SELECT {', '.join(record.EPISODE_COLUMNS)} FROM nervous_episodes WHERE intent_class=? AND env_class=? "
         "AND outcome='verified' AND channel=? AND reflex=0 AND device='home' "
         "ORDER BY finished_at DESC, rowid DESC LIMIT ?", (intent_class, env_class, SOURCE_CHANNEL, 8 * k)).fetchall()
-    out = []
+    out, taken_back = [], None
     for row in rows:
-        found = material(db, dict(zip(record.EPISODE_COLUMNS, row)))
+        row = dict(zip(record.EPISODE_COLUMNS, row))
+        if taken_back is None:
+            taken_back = _taken_back(db, lineage_of(row["environment"], intent_class, env_class))
+        found = None if taken_back(row["id"]) else material(db, row)
         if found is not None and found["steps"]:
             out.append(found)
         if len(out) >= 2 * k:
             break
     return out
+
+
+def _taken_back(db, lineage: str):
+    """CONTINUAL L21: whether an episode (its id) may no longer teach this lineage: the owner took it back with a version
+    (`_refuse_sources`), or it was asked in words that only such episodes brought: no source of a version that was not
+    stopped has them."""
+    refused = record.refused_sources(db, lineage)
+    if not refused:
+        return lambda _episode_id: False
+    held = [e for r in record.skills(db, lineage=lineage) if not _stopped(db, r) and r["state"] not in (
+        "proposed", "eligible") for e in (r["body"]["sources"] if r["body"] else record.skill_sources(db, r["id"]))]
+    lost = {_asked(db, e) for e in refused} - {_asked(db, e) for e in held if e not in refused} - {None}
+    return lambda episode_id: episode_id in refused or _asked(db, episode_id) in lost
+
+
+def _asked(db, episode_id: str) -> str | None:
+    """An episode's request, masked by its own plan, each value named by its place there: comparable between the episodes
+    of one class whatever the body."""
+    ep = record.episode(db, episode_id)
+    plan = _plan_of(db, ep["task_id"]) if ep is not None else None
+    if plan is None:
+        return None
+    return masked(_said(db, ep), {f"{i}.{key}": value for (i, key), value in params_of(plan).items()})
 
 
 # ---- anti-unification ------------------------------------------------------------------------------------------------
@@ -675,7 +707,7 @@ def induce(db, intent_class: str, env_class: str, now: float, cfg=None) -> dict:
             continue
         skill_id = propose(db, body, now)
         if skill_id is None:
-            grown = _grown(db, body)
+            grown = _grown(db, body) or (body if _free_again(db, body) else None)
             if grown is None:
                 return {"word": "same_body", "skill": None}
             skill_id = propose(db, grown, now, again=True)
@@ -696,10 +728,10 @@ def _grown(db, body: dict) -> dict | None:
     admitted = set().union(*(_admits(t) for t in told(db, body)))
     if admitted <= set().union(*(_admits(t) for r in versions for t in told(db, r["body"]))):
         return None
-    sources = list(body["sources"])
+    sources, taken_back = list(body["sources"]), _taken_back(db, lineage)
     for row in versions:
         for t in told(db, row["body"]) if row["state"] in ("active", "eligible", "proposed") else ():
-            if not _admits(t) <= admitted:
+            if not _admits(t) <= admitted and not taken_back(t["id"]):
                 sources.append(t["id"])
                 admitted |= _admits(t)
     if len(sources) > MAX_SOURCES:
@@ -740,8 +772,7 @@ def _by_plan(db, environment, percept, plan, states, veto) -> tuple[list, list]:
         if bound is None or not _applies(row, body, environment, percept, plan, bound, veto):
             continue
         sources = told(db, body)
-        if "objective" in plan and masked(plan["objective"], bound) not in {
-                masked(s["said"], s["own"]) for s in sources}:
+        if "objective" in plan and not _worded(body, sources, plan["objective"], bound):
             held.append((row["id"], "words"))
             continue
         if not _shaped(body, sources, bound, percept):
@@ -789,7 +820,7 @@ def _literal(pred) -> str | None:
 # ---- what the sources say of a request (CONTINUAL L15) ---------------------------------------------------------------
 
 def told(db, body: dict) -> list[dict]:
-    """What each of a body's sources still held says: its request (`said`), its plan's intentions, the body's
+    """What each of a body's sources still held says: its request (`words`, `_wording`), its plan's intentions, the body's
     parameters as it bound them (`own`), and the listings its last and first look recorded."""
     out = []
     for episode_id in body["sources"]:
@@ -798,11 +829,17 @@ def told(db, body: dict) -> list[dict]:
         own = bindings(body, plan) if plan is not None else None
         if own is None:
             continue
-        said = db.execute("SELECT objective FROM web_tasks WHERE id=?", (ep["task_id"],)).fetchone()[0]
-        looks = [seen(db, ep[k]) for k in ("final_digest", "initial_digest")]
-        out.append({"id": episode_id, "said": said, "intentions": plan["intentions"], "own": own,
-                    "types": {p["name"]: p["type"] for p in body["params"]}, "files": [_files(p) for p in looks]})
+        out.append({"id": episode_id, "words": _wording(body, _said(db, ep), own), "intentions": plan["intentions"],
+                    "own": own, "types": {p["name"]: p["type"] for p in body["params"]}, "files": _looks(db, ep)})
     return out
+
+
+def _said(db, ep: dict) -> str:
+    return db.execute("SELECT objective FROM web_tasks WHERE id=?", (ep["task_id"],)).fetchone()[0]
+
+
+def _looks(db, ep: dict) -> list[dict]:
+    return [_files(seen(db, ep[k])) for k in ("final_digest", "initial_digest")]
 
 
 def _files(p) -> dict:
@@ -810,15 +847,36 @@ def _files(p) -> dict:
     return files if isinstance(files, dict) else {}
 
 
-def masked(objective: str, bound: dict) -> str:
+def masked(objective: str, bound: dict) -> str | None:
     """A request with each bound value replaced by its parameter's name; spacing, the case of its first letter and a
-    closing full stop aside. Every other word counts as it stands."""
+    closing full stop aside. Every other word counts as it stands. None when a value stands in it more than once: one of
+    them may be a word of the request ("a file named file"), and the mask would hide it (CONTINUAL L21)."""
     names = {v: n for n, v in reversed(sorted(bound.items()))}
     values = "|".join(re.escape(v) for v in sorted(names, key=len, reverse=True))
-    text = re.sub(rf"(?<!\w)(?:{values})(?!\w)", lambda m: f"\x00{names[m.group(0)]}\x00", objective) if values \
-        else objective
+    pattern = re.compile(rf"(?<!\w)(?:{values})(?!\w)" if values else r"(?!)")
+    found = pattern.findall(objective)
+    if len(found) > len(set(found)):
+        return None
+    text = pattern.sub(lambda m: f"\x00{names[m.group(0)]}\x00", objective)
     text = " ".join(text.split()).removesuffix(".").rstrip()
     return text[:1].casefold() + text[1:]
+
+
+def _wording(body: dict, objective: str, bound: dict) -> str | None:
+    """The words by which a request asks for this body (`masked`), or None when they admit nothing: a value said twice,
+    or, for a body that makes a folder, no word that says a folder (vocab.KIND_WORDS): "Create LICENSE" may mean a file,
+    and nothing in the name tells (CONTINUAL L21)."""
+    words = masked(objective, bound)
+    if words is not None and any(s["how"] == "make_dir" for s in body["steps"]) \
+            and set(vocab.KIND_WORDS["folder"]).isdisjoint(re.findall(r"\w+", words.casefold())):
+        return None
+    return words
+
+
+def _worded(body: dict, sources: list[dict], objective: str, bound: dict) -> bool:
+    """Whether the request is in the words of one of the sources."""
+    words = _wording(body, objective, bound)
+    return words is not None and any(s["words"] == words for s in sources)
 
 
 def _shape(kind: str, value: str, listings) -> tuple[str, str | None]:
@@ -835,7 +893,7 @@ def _shape(kind: str, value: str, listings) -> tuple[str, str | None]:
 
 def _admits(source: dict) -> set:
     """What one source lets a skill be asked: its words, and the kind of each name it was given."""
-    out = {("words", masked(source["said"], source["own"]))}
+    out = {("words", source["words"])} - {("words", None)}
     for name, value in source["own"].items():
         if source["types"][name] in ("path", "text"):
             ending, held = _shape(source["types"][name], value, source["files"])
@@ -861,9 +919,9 @@ def plan_said(sources: list[dict], body: dict, bound: dict, objective: str) -> d
     """The plan of a skill found by its goal: the intentions of the source asked in these words, each parameter that
     is one of the body's given its new value, each that is the same in every source kept; None when no source was
     asked so, or a parameter is neither (what it should be now is not known)."""
-    words = masked(objective, bound)
-    source = next((s for s in sources if masked(s["said"], s["own"]) == words), None)
-    if source is None:
+    words = _wording(body, objective, bound)
+    source = next((s for s in sources if s["words"] == words), None)
+    if words is None or source is None:
         return None
     out = []
     for i, it in enumerate(source["intentions"]):
@@ -947,8 +1005,7 @@ def _by_goal(db, environment, percept, plan, veto) -> tuple[list, list]:
         if not left:
             continue
         sources = told(db, body)
-        words = {masked(s["said"], s["own"]) for s in sources}
-        for rule, holds in (("words", lambda b: masked(said, b) in words),
+        for rule, holds in (("words", lambda b: _worded(body, sources, said, b)),
                             ("shape", lambda b: _shaped(body, sources, b, percept)),
                             ("unbound", lambda b: plan_said(sources, body, b, said) is not None)):
             left = [b for b in left if holds(b)]
@@ -1009,8 +1066,8 @@ def home_only(db, row: dict) -> bool:
 def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
     of the lineage, if any, is superseded in the same transaction. The gate refuses (Conflict) a skill not drawn from
-    `home`, and one with fewer than `cfg.trial_variants` (the settings' when None) passed sandbox trials. Returns
-    {"active", "superseded"}."""
+    `home`, one that rests on a source the owner took back (`_taken_back`), and one with fewer than `cfg.trial_variants`
+    (the settings' when None) passed sandbox trials. Returns {"active", "superseded"}."""
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
     with record.transaction(db):
@@ -1019,6 +1076,9 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
             raise Conflict(f"skill {skill_id} is {row['state']}, not eligible")
         if by == "validated" and not home_only(db, row):
             raise Conflict(f"skill {skill_id} is not drawn from this machine alone: only the owner promotes it")
+        if by == "validated" and any(map(_taken_back(db, row["lineage"]), record.skill_sources(db, skill_id))):
+            raise Conflict(f"refused_source: skill {skill_id} rests on a task the owner took back; the owner may "
+                           "promote it")
         if by == "validated":
             ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
                              (skill_id,)).fetchone()[0]
@@ -1065,18 +1125,98 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
         row = _row(db, skill_id)
         if row["state"] != "active":
             raise Conflict(f"skill {skill_id} is {row['state']}, not active")
+        found = db.execute("SELECT id, version FROM nervous_skills WHERE lineage=? AND state='superseded' "
+                           "ORDER BY version DESC LIMIT 1", (row["lineage"],)).fetchone() if restore else None
+        unverified = (row["evidence"] or {}).get("unverified_streak", 0)
         ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row) | {
-            "live_passed": row["live_passed"], "live_failed": row["live_failed"]}, decision="revert",
+            "live_passed": row["live_passed"], "live_failed": row["live_failed"]}
+            | ({"unverified_streak": unverified} if unverified else {})
+            | ({"restored_version": found[1]} if found is not None else {}), decision="revert",
             decided_by="owner" if reason == "owner" else "gate", now=now)
+        if reason == "owner":
+            _refuse_sources(db, row)
         record.move_skill(db, skill_id, "active", "rolled_back", reason, now, ledger_id=ledger)
         back = None
-        if restore:
-            found = db.execute("SELECT id FROM nervous_skills WHERE lineage=? AND state='superseded' "
-                               "ORDER BY version DESC LIMIT 1", (row["lineage"],)).fetchone()
-            if found is not None:
-                back = found[0]
-                record.move_skill(db, back, "superseded", "active", "restored_by_rollback", now)
+        if found is not None:
+            back = found[0]
+            record.move_skill(db, back, "superseded", "active", "restored_by_rollback", now)
     return {"rolled_back": skill_id, "restored": back}
+
+
+def _refuse_sources(db, row: dict) -> None:
+    """CONTINUAL L21: the owner takes a version back. The episodes that only it was drawn from (no version before it, in
+    use or superseded, names them; or one only tried itself on them, and never admitted their words) are refused for its
+    lineage, as any undo is (learning_gate.refuse): for good, carried by a restore, and gone with the episode
+    (record.py)."""
+    from ..instance import learning_gate as gate
+    before = [r for r in record.skills(db, lineage=row["lineage"], state=("active", "superseded"))
+              if r["version"] < row["version"]]
+    named = {e for r in before for e in record.skill_sources(db, r["id"])}
+    words = {_asked(db, e) for r in before for e in r["body"]["sources"]}
+    for episode_id in record.skill_sources(db, row["id"]):
+        if episode_id not in named or _asked(db, episode_id) not in words:
+            gate.refuse(db, f"skill.{row['lineage']}.{episode_id}")
+
+
+def _lost_in_use(db, lineage: str) -> dict | None:
+    """The version of a lineage that was in use when the forget of one of its sources retired it, None when a version is
+    in use, or the last one was stopped by a decision. The lineage's newest ledger row names what was in use last: the
+    version it put in use, or the one a rollback put back."""
+    rows = {r["version"]: r for r in record.skills(db, lineage=lineage)}
+    last = db.execute("SELECT id, change, evidence, decision FROM improvement_ledger WHERE capability=? AND change LIKE ? "
+                      "ORDER BY id DESC LIMIT 1", (record.LEDGER_CAPABILITY, f"skill {lineage} v %")).fetchone()
+    if last is None or any(r["state"] == "active" for r in rows.values()):
+        return None
+    named = rows.get(int(last[1].split()[3]))
+    if named is None or named["ledger_id"] != last[0]:
+        return None                                  # a copy whose ledger is older than its skills: not known
+    row = named if last[3] == "retain" else rows.get(json.loads(last[2]).get("restored_version"))
+    return row if row is not None and row["reason"] == "source_forgotten" else None
+
+
+def _stopped(db, row: dict) -> bool:
+    """Whether a decision (the owner's, a failed trial, live failures, no use) ended this version."""
+    if row["state"] == "rolled_back" or row["state"] == "retired" and row["reason"] != "source_forgotten":
+        return True
+    return db.execute("SELECT 1 FROM improvement_ledger WHERE id=? AND decision='revert'",
+                      (row["ledger_id"],)).fetchone() is not None
+
+
+def _usable(db, lost: dict, digest: str) -> bool:
+    """Whether a body may be used again after `lost` (`_lost_in_use`): it is the body that was in use, or no version
+    with it was stopped."""
+    return digest == lost["body_digest"] or not any(
+        _stopped(db, r) for r in record.skills(db, lineage=lost["lineage"]) if r["body_digest"] == digest)
+
+
+def _free_again(db, body: dict) -> bool:
+    """CONTINUAL L21: whether a body a version already has may be proposed once more: the version in use was lost to a
+    forget, and none with this body waits."""
+    lineage = lineage_of(body["environment"], body["intent_class"], body["env_class"])
+    lost, digest = _lost_in_use(db, lineage), digest_of(body)
+    return lost is not None and _usable(db, lost, digest) and not any(
+        r["body_digest"] == digest for r in record.skills(db, lineage=lineage, state=("proposed", "eligible")))
+
+
+def after_forget(db, now: float) -> list[str]:
+    """CONTINUAL L21: after a forget (record.invalidate_for_forget, in its transaction), each lineage whose version in use
+    lost a source has its newest superseded version that still has its body put back, when the gate still allows the
+    lineage, none of its sources was taken back and its body was not stopped. Returns the ids put back; a lineage with
+    none may be induced again (`_free_again`)."""
+    from ..instance import learning_gate as gate
+    back = []
+    for lineage in dict.fromkeys(r["lineage"] for r in record.skills(db, state="superseded")):
+        lost = _lost_in_use(db, lineage)
+        if lost is None:
+            continue
+        taken_back = _taken_back(db, lineage)
+        for row in sorted(record.skills(db, lineage=lineage, state="superseded"), key=lambda r: -r["version"]):
+            if _usable(db, lost, row["body_digest"]) and not any(map(taken_back, row["body"]["sources"])) \
+                    and gate.tier(db, gate.skill_change(db, row), now=now).tier == "automatic":
+                record.move_skill(db, row["id"], "superseded", "active", "restored_by_rollback", now)
+                back.append(row["id"])
+                break
+    return back
 
 
 def rollback(db, skill_id: str, now: float) -> dict:
@@ -1094,6 +1234,7 @@ def retire(db, skill_id: str, now: float) -> dict:
         if row["state"] == "active":
             ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row), decision="revert",
                                        decided_by="owner", now=now)
+        _refuse_sources(db, row)
         record.move_skill(db, skill_id, row["state"], "retired", "owner", now, ledger_id=ledger)
         _unroute(db, skill_id, now)
     return {"retired": skill_id}
@@ -1127,13 +1268,25 @@ def retired_carried(db, episode: dict) -> bool:
     return row is not None and row[0] == "retired"
 
 
-def record_use(db, skill_id: str, passed: bool, now: float, cfg=None) -> dict:
-    """A live use's outcome: the counts and the failure streak, then the demotion rule (11.4). Returns
-    {"demoted": bool, "restored": id or None}."""
+def record_use(db, skill_id: str, passed: bool | None, now: float, cfg=None) -> dict:
+    """A live use's outcome: the counts and the failure streak, then the demotion rule (11.4). `passed` None (CONTINUAL
+    L21): every step passed and the task still ended `unverified`: neither a pass nor a failure, counted on its own
+    (`unverified_streak` of the skill's evidence, ended by a pass), and DEMOTE_STREAK in a row demote as failures do.
+    Returns {"demoted": bool, "restored": id or None}."""
     from . import trials
     cfg = config.load(db).config if cfg is None else cfg
     with record.transaction(db):
         row = _row(db, skill_id)
+        evidence = row["evidence"] or {}
+        if passed is None:
+            unverified = evidence.get("unverified_streak", 0) + 1
+            record.count_skill(db, skill_id, now, evidence=evidence | {"unverified_streak": unverified})
+            if row["state"] == "active" and unverified >= DEMOTE_STREAK:
+                out = demote(db, skill_id, now, reason="live_failure", restore=True)
+                return {"demoted": True, "restored": out["restored"]}
+            return {"demoted": False, "restored": None}
+        if passed and evidence.get("unverified_streak"):
+            record.count_skill(db, skill_id, now, evidence=evidence | {"unverified_streak": 0})
         streak = 0 if passed else row["live_streak_failed"] + 1
         record.count_skill(db, skill_id, now, add={"live_passed" if passed else "live_failed": 1}, streak=streak)
         row = _row(db, skill_id)

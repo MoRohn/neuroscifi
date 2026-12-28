@@ -178,7 +178,41 @@ def purge_orphans(db) -> int:
                                    f"(SELECT id FROM {table})", (owner,)).rowcount
             else:
                 gone += db.execute("DELETE FROM nervous_refs WHERE owner_kind=?", (owner,)).rowcount
+        _purge_refused_sources(db)
     return gone
+
+
+def _refusals(db) -> list:
+    """The learning gate's saved refusals (instance/learning_gate.py `refuse`), [] when they cannot be read."""
+    from ..instance import learning_gate as gate
+    try:
+        marks = json.loads(gate.held(db).get(gate.REFUSED) or "[]")
+    except (ValueError, RecursionError):
+        return []
+    return marks if isinstance(marks, list) else []
+
+
+def _refused_source(mark) -> tuple[str, str] | None:
+    """(lineage, episode id) of a refusal of one source of a skill (`skill.<lineage>.<episode id>`, written by skills.py
+    when the owner takes a version back), None for any other refusal."""
+    parts = mark[0].split(".") if isinstance(mark, list) and mark and isinstance(mark[0], str) else []
+    return (parts[1], parts[2]) if len(parts) == 3 and parts[0] == "skill" else None
+
+
+def refused_sources(db, lineage: str) -> set[str]:
+    """The episodes the owner took back from a skill lineage (CONTINUAL L21): no version is drawn from them again."""
+    return {s[1] for s in map(_refused_source, _refusals(db)) if s is not None and s[0] == lineage}
+
+
+def _purge_refused_sources(db) -> None:
+    """A refusal of a source goes with its episode (forgotten, or not in this copy); every other refusal stays."""
+    from ..instance import learning_gate as gate
+    marks = _refusals(db)
+    gone = [m for m in marks if (s := _refused_source(m)) is not None and not (
+        present(db, "nervous_episodes")
+        and db.execute("SELECT 1 FROM nervous_episodes WHERE id=?", (s[1],)).fetchone())]
+    if gone:
+        db.execute("UPDATE meta SET value=? WHERE key=?", (_json([m for m in marks if m not in gone]), gate.REFUSED))
 
 
 def invalidate_for_forget(db, now: float, *, tasks=()) -> dict:
@@ -192,6 +226,9 @@ def invalidate_for_forget(db, now: float, *, tasks=()) -> dict:
     with transaction(db):
         named = sum(db.execute("DELETE FROM nervous_refs WHERE kind='task' AND ref=?", (t,)).rowcount for t in ids)
         orphans = purge_orphans(db)
+        if present(db, "nervous_skills"):
+            from . import skills
+            skills.after_forget(db, now)
     return {"refs": named + orphans}
 
 
