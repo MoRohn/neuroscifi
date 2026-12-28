@@ -37,6 +37,8 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          "acceptance/journeys/harness.py": {"record"},
          "acceptance/journeys/journey_c.py": {"consolidate", "policy", "record", "runner"},
          "artifacts/revise.py": {"authority", "record"},
+         # Rest (reads only): the day's count of sandbox operations, and the scope of an action's question
+         "rest/admit.py": {"record"}, "rest/signals.py": {"intake"},
          # v1 F3 (read only): the state card's permissions read the live grants over a task's places (authority.load,
          # the risk words) and What changed? counts the outward steps since a task finished
          "webcortex/resume.py": {"authority", "record", "vocab"}, "webcortex/whatchanged.py": {"record"}}

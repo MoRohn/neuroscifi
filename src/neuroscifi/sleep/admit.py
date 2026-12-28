@@ -103,6 +103,35 @@ def _admit(db, now, need, record) -> str | None:
     return None
 
 
+STOPPED = ("cancelled", "wake", "budget_spent")  # close reasons after which the rest of the cycle's window stays quiet
+
+
+def boundary(db, now) -> tuple:
+    """What Sleep says to Rest (rest/admit.py), read only: (word, start, zone). `word` is "sleep_open" while a cycle is
+    open, a paused one included; "sleep_due" while Sleep is on and a window it has not used is open; "sleep_stopped"
+    inside the window of a cycle that the owner ended or that spent its budget; else None. `start` is when the next
+    window opens (None: Sleep is off or has no window), `zone` the time zone of the local day."""
+    from . import cycle
+
+    cfg = config.load(db).config
+    tz, _ = window.zone(cfg.timezone)
+    word = coming = None
+    if db.execute(f"SELECT 1 FROM sleep_cycles WHERE state IN ({','.join('?' * len(cycle.OPEN))})",
+                  tuple(cycle.OPEN)).fetchone():
+        word = "sleep_open"
+    if cfg.enabled:
+        last = cycle.last_end(db, now)
+        if word is None and window.open_at(cfg.schedule, tz, now, not_before=last) is not None:
+            word = "sleep_due"
+        coming = window.next_window(cfg.schedule, tz, now, not_before=last)
+    if word is None:
+        row = db.execute("SELECT close_reason, window_start, window_end FROM sleep_cycles WHERE opened_at<=? "
+                         "ORDER BY opened_at DESC, rowid DESC LIMIT 1", (now,)).fetchone()
+        if row is not None and row[0] in STOPPED and row[1] <= now < row[2]:
+            word = "sleep_stopped"
+    return word, None if coming is None else coming.start, tz
+
+
 def task_may_run(db, task_id, now) -> tuple[bool, str | None]:
     """(True, None) when the task may go on; (False, word of TASK_STOPS) when the cycle that submitted it no longer
     lets it run. One indexed lookup (sleep_agenda.task_id, then the cycle by its primary key)."""
