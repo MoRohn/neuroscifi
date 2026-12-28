@@ -204,8 +204,14 @@ def follow(text):
     return bool(isinstance(text, str) and FOLLOW.fullmatch(" ".join(text.split())))
 
 
+def unlinked(text, fill=""):
+    """`text` without its links. The link pattern takes closing punctuation with it, so the full stop or comma a
+    link ended a sentence with is put back: it is where the next request starts."""
+    return URL.sub(lambda m: fill + m.group()[len(m.group().rstrip(".,;:!?")):], text)
+
+
 def effects(text):
-    words = URL.sub("", text)
+    words = unlinked(text)
     targets = DEST.findall(words)
     save = bool(SAVE.search(words) and not re.search(r"\b(?:do not|don.t|never|without) (?:save|download)", words, re.I))
     safe = (save and len(targets) == 1 and not STOP.search(words)

@@ -223,3 +223,17 @@ def test_a_withdrawn_document_is_told_apart_from_a_refused_request(ask, web, sta
     task = ask("Find the PDF at http://docs.example/gone.pdf and find the zebra page numbers.")
     assert task["status"] == "partial" and sentence in said(task) and "p. 1" not in said(task)
     assert not task["result"]["assistance"]
+
+
+def test_a_link_that_ends_a_sentence_does_not_swallow_the_request_after_it():
+    """The link pattern takes the full stop with it; the sentence boundary it marked must survive."""
+    for words in ("Find the PDF at http://docs.example/a.pdf. Save it in my work folder on laptop.",
+                  "Find the PDF at http://docs.example/a.pdf, save it in my work folder on laptop.",
+                  "Find the PDF at http://docs.example/a.pdf and save it in my work folder on laptop."):
+        g = assistance.goal(words)
+        assert (g["urls"], g["save"], g["target"]) == (["http://docs.example/a.pdf"], True, ["work", "laptop"]), words
+    g = assistance.goal("Find the PDF at http://docs.example/a.pdf. Save it in my work folder on laptop and open it.")
+    assert (g["save"], g["open"], g["target"]) == (True, True, ["work", "laptop"])
+    # a link in the middle of a sentence adds no boundary: "do not" still governs what follows it
+    g = assistance.goal("Find the PDF but do not, at http://docs.example/a.pdf save it in my work folder on laptop.")
+    assert g["save"] is False
