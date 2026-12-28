@@ -36,6 +36,9 @@
   "neuroscifi.instance.checkpoints:rewrite": {
    "call:os.fsync": 2
   },
+  "neuroscifi.nervous.documents:publish": {
+   "call:os.fsync": 2
+  },
   "neuroscifi.nervous.grants:set_secret": {
    "call:os.fsync": 1
   },
