@@ -27,7 +27,8 @@ chain stays the loop's own:
 - **Skills** (CONTINUAL L15), in a files place only (skills.GOAL_PLACES). A task that ends verified on the independent
   channel, without a skill, keeps what its verified calls did as its plan's intentions (`Loop.calls_done`, at most
   MAX_CALLS), so skills.py induces from it as from a planned task. Before the first call a task looks an active skill up
-  by its goal, the words of its request and the kind of its names (`skills.applicable`); one that fits runs as a reflex
+  by its goal (which says a folder by `folder_exists`), the words of its request and the kind of its names
+  (`skills.applicable`); one that fits runs as a reflex
   (reflex.py), every step decided by authority as a call is. Anything less certain is left to the model.
 
 What does not carry over to typed mode (stated, not hidden): skill tools are not offered to the model, and terminal and
@@ -60,8 +61,8 @@ DATA_ROOM = 3500                    # characters of what one call returned, show
 LIST_ROOM = 2500                    # characters of the first listing in the step prompt
 CUT = " [cut here: NUMBER more characters are not shown]"
 MAX_CALLS = 11                      # a verified task of more calls keeps none of them: it is not learned from
-GOAL_NAMES = {"files": ("file_exists", "file_absent", "file_contains", "moved", "copied", "moved_each", "same_text", "counted",
-                        "sorted_unique", "unique_in_order", "rows_as_json", "column_of", "ini_value"),
+GOAL_NAMES = {"files": ("file_exists", "folder_exists", "file_absent", "file_contains", "moved", "copied", "moved_each",
+                        "same_text", "counted", "sorted_unique", "unique_in_order", "rows_as_json", "column_of", "ini_value"),
               "service": ("record_holds", "record_appended", "record_absent")}
 GOAL_NAMES["terminal"] = GOAL_NAMES["files"]
 GOAL_SAMPLES = {"files": ("Rename notes.txt to ideas.txt.", {"goal": [{"p": "moved", "from": "notes.txt",

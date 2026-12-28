@@ -44,14 +44,15 @@ mistake.
   called it verified). A skill's use counts as a success only when the task ends verified.
 - Learned skills now answer less often, also the ones you already had before this version. Neuro uses a skill only
   when you ask in words it was learned from, for names of the same kind (a skill learned on `.txt` files is not used
-  for `.md`), and with each name said once. A skill that makes folders also needs the word “folder” or “directory” in
-  your request. In every other case the model does the task, which takes longer, and the new wording is learned once
-  it has worked.
+  for `.md`), and with each name said once. In every other case the model does the task, which takes longer, and the
+  new wording is learned once it has worked.
+- Skills that make folders are learned and used only when the task's goal says a folder, and your request calls it
+  one. Folder skills you already had stay unused; Neuro can learn them again from new requests.
 - When you take a skill's version back, the wording it had learned stays away: later learning no longer brings it
-  back. This covers versions you take back from now on.
-- A folder made where you asked for “a file named …”, or the other way round, is no longer reported as verified.
-  This reads English words only, and only when the word stands next to the name.
-- A skill whose tasks end not fully checked twice in a row is stopped, as one that fails twice.
+  back, also after you forget the task that taught it. It can return once you have forgotten every task asked in those
+  words, or if you put a version that has it in use yourself. This covers versions you take back from now on.
+- A skill whose tasks end not fully checked twice in a row is stopped, as one that fails twice. It is not stopped
+  when the folder was too large to compare.
 - If you forget a task a skill was learned from, the version before it is used again, or the skill can be learned
   again. Before, it could be lost for good.
 - A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays

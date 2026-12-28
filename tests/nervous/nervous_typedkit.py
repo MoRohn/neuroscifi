@@ -29,6 +29,10 @@ def exists(path):
     return {"p": "file_exists", "path": path}
 
 
+def there(path):
+    return {"p": "folder_exists", "path": path}
+
+
 def absent(path):
     return {"p": "file_absent", "path": path}
 
@@ -54,8 +58,8 @@ def renaming(src, dst, said="Rename {} to {}", also=()):
     return said.format(src, dst), [src], [exists(dst), absent(src)], [move(src, dst), *also]
 
 
-def folder(name, said="Create a folder named {}"):
-    return said.format(name), [], [exists(name)], [make(name)]
+def folder(name, said="Create a folder named {}", goal=there):
+    return said.format(name), [], [goal(name)], [make(name)]
 
 
 class Person:
@@ -149,5 +153,5 @@ def plan_rename(src, dst):
         [lambda m: [act(0, "move", handle(m, src))]]
 
 
-def plan_folder(name, said="Create a folder named {}"):
-    return said.format(name), [], planned("create", {"path": name}, [exists(name)]), [[act(0, "make_dir")]]
+def plan_folder(name, said="Create a folder named {}", goal=there):
+    return said.format(name), [], planned("create", {"path": name}, [goal(name)]), [[act(0, "make_dir")]]

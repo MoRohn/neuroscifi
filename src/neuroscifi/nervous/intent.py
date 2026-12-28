@@ -473,7 +473,9 @@ _KIND_QUOTE = "[\"'\u201c\u201d\u2018\u2019`]?"
 
 def kinds_said(path: str, objective: str) -> set[str]:
     """The kinds (keys of vocab.KIND_WORDS) the request names `path` (whole, or its last part) as; empty when no kind
-    word stands with the name: a word that tells of another name ("move x to the folder y") says nothing of `path`."""
+    word stands with the name: a word that tells of another name ("move x to the folder y") says nothing of `path`.
+    Used only to keep a skill quiet, never for a verdict (CONTINUAL L23): "x as a file" is not read, and the verb in
+    "file x in y" is misread."""
     rel, text, out = path.strip().rstrip("/"), objective or "", set()
     for name in {rel, rel.rsplit("/", 1)[-1]} - {""}:
         name = _KIND_QUOTE + re.escape(name)
