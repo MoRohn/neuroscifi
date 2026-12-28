@@ -1,0 +1,9 @@
+{"number": 9, "description": "a project-tagged item is no autonomous research candidate; project names are private terms",
+ "changes": {
+  "steps": {
+   "removed": [
+    {"at": "T+561660", "step": "probe: autonomous research over a project's record and another", "value": {"gate": null, "rows": [{"knowledge_id": 2, "list": "chosen", "reason": null}, {"knowledge_id": 1, "list": "chosen", "reason": null}]}},
+    {"at": "T+561660", "step": "probe: a project's name in a request of origin curiosity", "value": "accepted"}],
+   "added": [
+    {"at": "T+561660", "step": "probe: autonomous research over a project's record and another", "value": {"gate": null, "rows": [{"knowledge_id": 1, "list": "chosen", "reason": null}, {"knowledge_id": 2, "list": "refused", "reason": "project_item: it belongs to one of your projects, so it is researched only when you ask"}]}},
+    {"at": "T+561660", "step": "probe: a project's name in a request of origin curiosity", "value": "refused: objective contains private data (private_term); it was not sent anywhere. Remove it, or pass authorization='owner-approved-disclosure' to disclose it"}]}}}

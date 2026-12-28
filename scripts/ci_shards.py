@@ -29,8 +29,8 @@ TESTS = [
     ("console, inference, presence, uat", ["tests/console", "tests/inference", "tests/presence", "tests/uat"], 2,
      "files", 542),
     ("top level, voice", ["tests/test_*.py", "tests/voice"], 1, "files", 337),
-    ("nervous, machine, foresight, dialogue", ["tests/nervous", "tests/machine", "tests/foresight", "tests/dialogue"], 1,
-     "files", 110),
+    ("nervous, machine, foresight, dialogue", ["tests/nervous", "tests/machine", "tests/foresight", "tests/dialogue",
+                                              "tests/growth"], 1, "files", 120),
 ]
 E2E = [
     ("browser", ["tests/e2e"], 4, "files", 2400),
