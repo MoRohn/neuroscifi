@@ -1,6 +1,7 @@
 # Verified completion work for 1.1.6, 28 December 2026
 
-Local and unpublished. Nothing here was merged, pushed, tagged or released.
+The work was done locally and unpublished. On 28 December, at the owner's request, the correctness reference was
+merged into `main` and pushed. Nothing was tagged or released. The optimised candidate stays on a local branch.
 
 ## Builds
 
@@ -124,6 +125,22 @@ Slowest verified: `pdf-04` 15.9 s (15 s is the site's Crawl-delay), `pdf-03` 5.1
 4.6 s (701 pages). No leaked process or thread after any trial. Not measurable here, and reported as unavailable:
 storage bytes of the trial's cgroup, kernel-counted network bytes, GPU memory. The product's own `nsf bench`
 (simulated decision latency) is unchanged: p95 1.95 ms and 1.96 ms.
+
+## Test suite against 1.1.5
+
+The 1.1.5 source (`b3f1f9e7`) on this computer, in the 16 jobs the CI plan uses: 22,411 passed, 30 skipped, 1 failed,
+0 errors. The one failure is `tests/uat/test_uat_wave0_equivalence.py`, where a recorded digest differs on this
+computer. The 374 failures and errors reported earlier from a Mac were not reproduced here, and their test names
+were never saved, so they cannot be compared one by one.
+
+The optimised candidate (`adca2c74`): when the merge was made, 9 of the 16 jobs had finished, 9 of them with
+no failure (7,896 tests passed); the rest was still running. The comparison by test name is not in this folder
+yet.
+
+The merged `main` itself was not run through the whole suite before the push. What ran on it: `ruff`, the 31
+JavaScript checks, a collection of all 22,803 tests, and 982 tests of the changed areas and of the files that pin
+the documents, all passing. The remote `main` had gained one commit (a three-line test manifest) since this work
+began; it is included and touches none of the same files.
 
 ## Blind evaluation on 20 unseen requests
 
