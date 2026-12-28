@@ -114,8 +114,8 @@ def test_a_request_near_a_rename_is_not_carried_by_it(me, name):
     ("Create a folder named {}", "Create an empty file named letters.txt", "letters.txt", "words"),
     ("Create a folder named {}", "Create letters.txt", "letters.txt", "words"),
     ("Create a folder named {}", "Create a file named letters", "letters", "words"),
-    ("Create {}", "Create letters.txt", "letters.txt", "shape"),        # the same words: only the name tells
-    ("Create {}", "Create .env", ".env", "shape"),
+    ("Create {}", "Create letters.txt", "letters.txt", "words"),        # no word for a folder: nothing is admitted
+    ("Create {}", "Create .env", ".env", "words"),
 ])
 def test_a_folder_skill_never_makes_a_folder_where_a_file_was_asked(me, trained, said, name, rule):
     row = me.learn([folder(x, trained) for x in FOLDERS])
@@ -357,7 +357,7 @@ def test_a_use_that_does_not_end_verified_is_not_credited(me, monkeypatch, inter
 @pytest.mark.parametrize("trained, said, name, rule", [
     ("Create a folder named {}", "Create a file named {}", "letters.txt", "words"),
     ("Create a folder named {}", "Create a file named {}", "letters", "words"),        # no ending: only the words tell
-    ("Create {}", "Create {}", "letters.txt", "shape"),                               # the same words: only the name
+    ("Create {}", "Create {}", "letters.txt", "words"),                      # no word for a folder: nothing is admitted
 ])
 def test_the_plan_interface_makes_no_folder_where_a_file_was_asked(me, trained, said, name, rule):
     """On 05ee925e each of these made a folder and ended `verified`."""
@@ -369,7 +369,7 @@ def test_the_plan_interface_makes_no_folder_where_a_file_was_asked(me, trained, 
     assert not out.fired and not (me.ws / name).is_dir() and me.uses(row) == (0, 0)
     assert out.outcome != "verified" and out.quiet == [("near_match", row["id"], rule)]
     said, files, plan, _turns = plan_folder("letters", trained)
-    assert me.ask_plan(said, files, plan).fired                         # a folder asked as before is still its own
+    assert me.ask_plan(said, files, plan).fired is ("folder" in trained)     # a folder asked as before is still its own
 
 
 # ---- the skill tools ----------------------------------------------------------------------------------------------------

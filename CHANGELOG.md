@@ -38,6 +38,18 @@ mistake.
   learned once it has worked. Tested with a scripted model only.
 - A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
   called it verified). A skill's use counts as a success only when the task ends verified.
+- Learned skills now answer less often, also the ones you already had before this version. Neuro uses a skill only
+  when you ask in words it was learned from, for names of the same kind (a skill learned on `.txt` files is not used
+  for `.md`), and with each name said once. A skill that makes folders also needs the word “folder” or “directory” in
+  your request. In every other case the model does the task, which takes longer, and the new wording is learned once
+  it has worked.
+- When you take a skill's version back, the wording it had learned stays away: later learning no longer brings it
+  back. This covers versions you take back from now on.
+- A folder made where you asked for “a file named …”, or the other way round, is no longer reported as verified.
+  This reads English words only, and only when the word stands next to the name.
+- A skill whose tasks end not fully checked twice in a row is stopped, as one that fails twice.
+- If you forget a task a skill was learned from, the version before it is used again, or the skill can be learned
+  again. Before, it could be lost for good.
 - A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays
   alone waits for you.
 

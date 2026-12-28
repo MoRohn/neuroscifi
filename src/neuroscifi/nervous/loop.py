@@ -2400,6 +2400,11 @@ class Loop:
                     claims[i] = verify.claim(g, "unchanged" if unchanged else "read_back")
                 elif verdicts[i] == "unknown":
                     self.not_checked.append({"p": g["p"], "subject": verify.subject(g)[:80], "why": why_not})
+            for i, g in enumerate(goal):            # CONTINUAL L21: something is there, but not what the request names
+                if g["p"] == "file_exists" and verdicts[i] == "pass" and self.other_kind(g["path"], files):
+                    verdicts[i] = "unknown"
+                    claims.pop(i, None)
+                    self.not_checked.append({"p": g["p"], "subject": verify.subject(g)[:80], "why": "other_kind"})
         if claims and not self.operations():
             # security re-review P4-2: nothing was changed or tried, so what holds already was so (a terminal's first
             # look lists no files, so the evidence word alone could not tell)
@@ -2439,6 +2444,13 @@ class Loop:
                    | ({"place_unchecked": self.place_unchecked} if self.place_unchecked else {})
                    | ({"post": self.post} if extra else {}))
         return self.goal
+
+    def other_kind(self, path: str, files: dict | None) -> bool:
+        """CONTINUAL L21: whether the read-back found a folder at `path` where the request names it a file, or the other
+        way round (`intent.kinds_said`; a goal's `file_exists` is true of both)."""
+        read = (files or {}).get(path)
+        said = intent.kinds_said(path, self.objective)
+        return isinstance(read, dict) and bool(said) and ("folder" if read.get("dir") else "file") not in said
 
     def other_changes(self, goal, p, records: dict, record_why: dict) -> tuple[list, str | None]:
         """v1 N1, the false-completion rule (spec-v1 section 5): (what changed in the granted place outside the goal
@@ -3193,6 +3205,9 @@ class Loop:
                 if outcome == "verified":           # CONTINUAL L15: a use counts only when the task ends verified
                     for skill_id in self.carried:
                         skills.record_use(self.db, skill_id, True, self.now(), self.s.cfg)
+                elif outcome == "unverified":       # CONTINUAL L21: counted on its own
+                    for skill_id in self.carried:
+                        skills.record_use(self.db, skill_id, None, self.now(), self.s.cfg)
                 if self.pending is not None and self.pending.effect is None:     # decided, never performed
                     record.resolve_step(self.db, self.episode_id, self.pending.n, result="not_performed",
                                         verdict="unknown", channel="none")

@@ -75,6 +75,23 @@ def test_only_passed_sandbox_runs_count_and_as_many_as_the_settings_ask(place):
     assert record.skill(db, skill_id)["reason"] == "validated"
 
 
+def test_another_skills_and_an_older_versions_runs_do_not_count(place):
+    db, _path, _ws, clock = place
+    skill_id = replayed_only(place)
+    body = record.skill(db, skill_id)["body"]
+    newer = skills.propose(db, dict(body, post=body["post"][:1]), clock())                  # the next version
+    other = skills.propose(db, dict(body, intent_class="a" * 16), clock())                  # another lineage
+    assert record.skill(db, newer)["lineage"] == record.skill(db, skill_id)["lineage"] != record.skill(db, other)["lineage"]
+    record.move_skill(db, newer, "proposed", "eligible", "trials_passed", clock())
+    for owner in (skill_id, other):
+        for _ in range(LOWERED.trial_variants):
+            record.add_trial(db, owner, "sandbox", "sandbox", True, None, {}, clock())
+    with pytest.raises(Conflict, match="^no_sandbox_trials:.* passed 0 of"):
+        skills.promote(db, newer, clock(), by="validated")
+    assert skills.promote_validated(db, clock(), LOWERED) == [skill_id]                     # its own runs count for it
+    assert record.skill(db, newer)["state"] == "eligible"
+
+
 def test_a_skill_tried_in_the_sandbox_is_promoted_under_the_shipped_figures(place):
     db, path, ws, clock = place
     out, _ = episodes_then_induce(db, path, ws, clock)

@@ -5,8 +5,10 @@ policy and the settings allow skills and reflexes, and `skills.applicable` finds
 same environment and class, the plan's verbs (so the same intent class), every parameter bound from the plan with
 its type and naming the kind of thing the skill was learned on, the request in the words of one of the skill's sources
 (a skill tool, below, is offered under the same rules), and every precondition passing on the first percept. A typed
-task (typed.py) has no plan: the skill is found by the task's goal (`skills.applicable`); the loop is given the skill's own intentions, which the authority
-checks each step against. A skill that would have applied but for the words, the kind of a name or a second fit leaves
+task (typed.py) has no plan: the skill is found by the task's goal (`skills.applicable`) and the loop is given the
+skill's own intentions, so the authority's checks of a step against the plan (its verb, its values) agree by
+construction there and guard nothing: what limits a typed reflex is the task's grant and the request's risk ceiling, as
+for any typed call, whose intention is its own too. A skill that would have applied but for the words, the kind of a name or a second fit leaves
 one `decision` event (phase `reflex`, `quiet`: `near_match`, the skill's id and the rule, skills.QUIET; `limit` and the
 limit's word when none was looked for), and the task runs the ordinary way. The episode is marked (`reflex`,
 `skill_id`) and each step then runs as an ordinary operation of the loop (`Loop.attempt`, `execute`, `conclude`): routed to the skill's
@@ -24,7 +26,8 @@ The first mismatch (a step whose intention, target or operation does not match),
 failed `post` or failed goal stops the reflex: the live failure is counted (`skills.record_use`: two in a row, or a
 low upper bound after five uses, demote the skill and restore the previous version) and the task goes on in the
 deliberate loop from where it is, with the steps done recorded and in its history. A success counts a live pass once the
-task has ended `verified` (`Loop.ended`), and nothing when it ends any other way. A stop word (halted, cancelled, budget,
+task has ended `verified` (`Loop.ended`); a task that ends `unverified` is counted on its own (two in a row demote the
+skill too), and any other end counts nothing. A stop word (halted, cancelled, budget,
 lease) ends the task as it would anywhere and counts neither way.
 
 What a reflex used is recorded as measured numbers, never as a gain: a `stage` event with phase `reflex` holds the
@@ -145,7 +148,7 @@ def attempt(loop) -> str | None:
                        if skill_id is not None else {"phase": "reflex", "quiet": "limit", "rule": rule})
         return None
     row, body, bound = found
-    if loop.typed:                         # what the authority checks each step's verb and values against
+    if loop.typed:                         # the skill's own calls, as an ordinary typed call is its own intention
         loop.intentions = {it.i: it for it in intent.intentions(
             skills.plan_said(skills.told(loop.db, body), body, bound, loop.objective))}
     mark(loop, row)
