@@ -421,6 +421,29 @@ def drive_nervous_consolidate(db, path, site, monkeypatch):
                       ).fetchone()[0] == 0                                    # nothing to do: no record
 
 
+def drive_rest_period(db, path, site, monkeypatch):
+    """Rest's tick on the worker's loop: with quiet on no period opens in a gap that is long enough."""
+    from neuroscifi.resources import policy
+    from neuroscifi.rest import config as rest_config, observe, period, run
+    monkeypatch.setattr(policy, "background_gate", lambda *a, **k: {"allowed": True, "reason": None, "why": None})
+    clocks = [100.0]
+    monkeypatch.setattr(run, "moment", lambda clock=None: run.Moment(T0 + clocks[0], clocks[0], clocks[0], "boot-1"))
+
+    def work():
+        clocks[0] += 60.0
+        scheduler.work(path, once=True, fixture=site, providers=[corpus()], clock=lambda: T0 + clocks[0])
+    with store.write(db):
+        rest_config.write_row(db, rest_config.RestConfig(enabled=True), T0, by="owner:test")
+    work()
+    observe.put_watch(db, gap_mono=clocks[0] - 3600, next_mono=clocks[0])
+    quiet(db)
+    work()
+    assert period.periods(db) == [] and observe.watch(db)["next_mono"] == clocks[0] + run.BUSY_CHECK    # it asked
+    quiet(db, False)
+    work()
+    assert [p["close_reason"] for p in period.periods(db)] == ["no_work"]
+
+
 def test_a_failing_nervous_background_pass_is_recorded_once_and_research_goes_on(individual, site, monkeypatch):
     """The learning pass never stops the research worker: its exception is one decision event (the error's type
     only, never its message), its hourly counter is set so it is not retried within BACKGROUND_EVERY, and the worker
@@ -460,7 +483,8 @@ DRIVERS = {"tick.monitors": drive_tick_monitors, "tick.prediction_refresh": driv
            "worker.claim_background": drive_worker_claim_background,
            "task.background_run": drive_task_background_run, "tick.scenarios": drive_tick_scenarios,
            "tick.knowledge_recheck": drive_tick_knowledge_recheck, "tick.reflection": drive_tick_reflection,
-           "sleep.cycle": drive_sleep_cycle, "nervous.consolidate": drive_nervous_consolidate}
+           "sleep.cycle": drive_sleep_cycle, "nervous.consolidate": drive_nervous_consolidate,
+           "rest.period": drive_rest_period}
 
 
 def test_every_registered_cognition_activity_has_a_driver():
@@ -492,7 +516,7 @@ def test_maintenance_and_delivery_keep_running_and_an_unregistered_activity_is_r
 
 BACKGROUND_ORIGIN = ("curiosity",)
 BACKGROUND_PREFIX = ("refresh:", "monitor:")
-ENTRY_MODULES = {"autonomy": {"idle"}, "scheduler": {"tick", "work"}}
+ENTRY_MODULES = {"autonomy": {"idle"}, "scheduler": {"tick", "work"}, "run": {"tick"}}     # (run: rest/run.py)
 ENTRY_ANYWHERE = {"check_due", "claim_next"}
 
 
@@ -598,6 +622,9 @@ def test_the_scanner_finds_a_launch_nobody_registered():
               "def owner(db):\n    orchestrator.submit(db, 'x', 0, origin=None)\n")
     sites, _ = launch_sites(ast.parse(sample), "neuroscifi.new")
     assert sites == {f"neuroscifi.new:{f}" for f in ("spawn", "later", "renamed", "drift", "forward", "stored")}
+    sample = ("def nap(db):\n    from ..rest import run\n    run.tick(db, 'x', holder='h')\n"
+              "def other(db):\n    from ..rest.run import tick as go\n    go(db, 'x', holder='h')\n")
+    assert launch_sites(ast.parse(sample), "neuroscifi.new")[0] == {"neuroscifi.new:nap", "neuroscifi.new:other"}
     # review0b N7: a function that forwards an origin and also launches work itself is not only a forwarder
     sample = ("def forward(db, origin):\n    orchestrator.submit(db, 'x', 0, origin=origin)\n"
               "def forward_and_wander(db, origin):\n    orchestrator.submit(db, 'x', 0, origin=origin)\n"

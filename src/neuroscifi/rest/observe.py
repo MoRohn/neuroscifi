@@ -55,6 +55,13 @@ def mark(db, person: str, modality: str, at: float, mono: float, boot: str) -> N
                    (person, modality, at, mono, boot))
 
 
+def unwatched(db, now: float) -> None:
+    """The watch was broken: the last events keep their time of day, none later than `now`, and lose their place on the
+    monotonic clock (0), because what came after them was not all seen."""
+    with transaction(db):
+        db.execute("UPDATE rest_marks SET mono=0, at=min(at, ?)", (now,))
+
+
 def marks(db) -> list[dict]:
     """The last events, the latest first."""
     return [dict(zip(("person", "modality", "at", "mono", "boot"), r)) for r in db.execute(
@@ -89,10 +96,11 @@ def close_gaps(db, ended: str, end: float, *, person: str | None = None) -> int:
                           "AND (? IS NULL OR person=?)", (ended, bucket(end), person, person)).rowcount
 
 
-def gaps(db, person: str | None = None) -> list[dict]:
-    """The gap history, oldest first."""
-    return [dict(zip(GAP_COLUMNS, r)) for r in db.execute(
-        f"SELECT {', '.join(GAP_COLUMNS)} FROM rest_gaps WHERE (? IS NULL OR person=?) ORDER BY id", (person, person))]
+def gaps(db, person: str | None = None, *, ended: str | None = None, limit: int = -1) -> list[dict]:
+    """The gap history, oldest first: all of it, a person's, those that ended one way, the newest `limit`."""
+    return [dict(zip(GAP_COLUMNS, r)) for r in reversed(db.execute(
+        f"SELECT {', '.join(GAP_COLUMNS)} FROM rest_gaps WHERE (? IS NULL OR person=?) AND (? IS NULL OR ended=?) "
+        "ORDER BY id DESC LIMIT ?", (person, person, ended, ended, limit)).fetchall())]
 
 
 # ---- the watch -------------------------------------------------------------------------------------------------------
