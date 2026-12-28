@@ -105,6 +105,25 @@ class Rest:
                 for t in ("rest_marks", "rest_gaps", "rest_watch", "rest_periods", "growth_forecasts")}
 
 
+def lived(db, days, *, until=NOON, person="owner", scripted=False, evening=180):
+    """A made-up past, for tests only: on each of the `days` before `until`'s day a short gap at 07:00 UTC after a brief
+    spoken session (22 minutes) and a long one at 19:00 after a long typed one (`evening` minutes), each forecast and
+    answered through rest/timing.py as the ticks do it. Needs Sleep's settings in UTC."""
+    from neuroscifi.rest import timing
+
+    midnight = until // 86400 * 86400
+    cfg = config.RestConfig(enabled=True, scripted=scripted)
+    for day in range(days, 0, -1):
+        for hour, minutes, modality, session in ((7, 22, "voice", "brief"), (19, evening, "typed", "long")):
+            start = midnight - 86400 * day + 3600 * hour
+            gap = {"id": observe.open_gap(db, person, start, modality, session, scripted=scripted)}
+            gap = next(g for g in observe.gaps(db, person, ended="open") if g["id"] == gap["id"])
+            if minutes > 15:
+                timing.watch_gap(db, cfg, start + 900, gap, 900.0)
+            observe.close_gaps(db, "returned", start + 60 * minutes, person=person)
+            timing.settle(db, start + 60 * minutes, "returned", person)
+
+
 def more(db, period_id, stop):
     """Work of which there is always more."""
     return True
