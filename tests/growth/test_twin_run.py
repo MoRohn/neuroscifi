@@ -31,6 +31,8 @@ DECLARED = {
     10: "schema 42: new empty tables, one skill state, seven reasons, the gate mechanism, derived trial ids",
     11: "the typed chain: stored plans, lookup and composition in the request, wordings, derived writes",
     12: "an owner's undo also refuses the skill's contract digest",
+    13: "a learned skill is used only for the wording and kinds of values it was learned from, and what the owner "
+        "removed stays removed",
 }
 
 # What 05ee925e already does wrong and the week shows only now. Not a declared difference: nothing here is wanted. Each

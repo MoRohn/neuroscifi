@@ -1,0 +1,22 @@
+{"number": 13, "description": "a learned skill is used only for the wording and kinds of values it was learned from, and what the owner removed stays removed",
+ "changes": {
+  "events": {
+   "removed": [
+    {"created_at": "T+460860", "detail": "{\"nervous\":{\"at\":T+460860,\"classes\":[[\"<hex:7>\",\"<hex:8>\",\"same_body\"],[\"<hex:4>\",\"<hex:5>\",\"same_body\"]],\"cycle\":\"slc_<slc:2>\",\"operations\":0,\"parts\":{\"induce\":{\"classes\":2,\"induced\":0},\"routes\":{\"decayed\":0},\"sweep\":{\"expired\":0,\"over_size\":0,\"pruned_nonces\":0,\"pruned_refs\":0,\"pruned_requests\":0,\"pruned_usage\":0}},\"pass\":\"sleep\",\"seconds\":<varies>,\"skipped\":{},\"step\":\"nervous.induce\"}}", "id": 171, "kind": "decision", "stage": null, "task_id": null}],
+   "added": [
+    {"created_at": "T+460860", "detail": "{\"nervous\":{\"at\":T+460860,\"classes\":[[\"<hex:7>\",\"<hex:8>\",\"not_enough\"],[\"<hex:4>\",\"<hex:5>\",\"not_enough\"]],\"cycle\":\"slc_<slc:2>\",\"operations\":0,\"parts\":{\"induce\":{\"classes\":2,\"induced\":0},\"routes\":{\"decayed\":0},\"sweep\":{\"expired\":0,\"over_size\":0,\"pruned_nonces\":0,\"pruned_refs\":0,\"pruned_requests\":0,\"pruned_usage\":0}},\"pass\":\"sleep\",\"seconds\":<varies>,\"skipped\":{},\"step\":\"nervous.induce\"}}", "id": 171, "kind": "decision", "stage": null, "task_id": null}]},
+  "live.meta": {
+   "removed": [
+    {"key": "learning_gate.refused", "value": "[[\"skill.<hex:15>\", 0], [\"skill.<hex:14>\", 0]]"}],
+   "added": [
+    {"key": "learning_gate.refused", "value": "[[\"skill.<hex:15>.ne_<ne:6>\", 0], [\"skill.<hex:15>.ne_<ne:5>\", 0], [\"skill.<hex:15>.ne_<ne:4>\", 0], [\"skill.<hex:15>\", 0], [\"skill.<hex:14>.ne_<ne:3>\", 0], [\"skill.<hex:14>.ne_<ne:2>\", 0], [\"skill.<hex:14>.ne_<ne:1>\", 0], [\"skill.<hex:14>\", 0]]"}]},
+  "restored.meta": {
+   "removed": [
+    {"key": "learning_gate.refused", "value": "[[\"skill.<hex:15>\", 0], [\"skill.<hex:14>\", 0]]"}],
+   "added": [
+    {"key": "learning_gate.refused", "value": "[[\"skill.<hex:15>.ne_<ne:6>\", 0], [\"skill.<hex:15>.ne_<ne:5>\", 0], [\"skill.<hex:15>.ne_<ne:4>\", 0], [\"skill.<hex:15>\", 0], [\"skill.<hex:14>.ne_<ne:3>\", 0], [\"skill.<hex:14>.ne_<ne:2>\", 0], [\"skill.<hex:14>.ne_<ne:1>\", 0], [\"skill.<hex:14>\", 0]]"}]},
+  "steps": {
+   "removed": [
+    {"at": "T+302520", "step": "restore of the checkpoint", "value": {"consolidated_removed": 0, "datasets_blanked": 0, "derived_rows_scrubbed": 0, "epoch_rows_removed": 0, "evidence_consolidated": 0, "evidence_removed": 0, "graph_effects_removed": 0, "graphs_invalidated": [], "imagined_removed": 0, "learning_gate_carried": {"refused": 2, "undone": 1}, "nervous_carried": {"nervous_grants_carried": 1, "nervous_skills_carried": 2, "nervous_usage_carried": 3}, "node_revocations_applied": 0, "scope_changes_removed": 0, "settings_carried": {"improvement_ledger:nervous.procedural": {"from": "retain", "to": "revert"}}, "settings_warnings": [], "streams_removed": 0, "tombstones_applied": 0, "voice_audio_removed": 0, "voice_sessions_removed": 0, "web_forgotten_applied": 0, "web_removed": {"knowledge": 0, "sources": 0, "tasks": 0}}}],
+   "added": [
+    {"at": "T+302520", "step": "restore of the checkpoint", "value": {"consolidated_removed": 0, "datasets_blanked": 0, "derived_rows_scrubbed": 0, "epoch_rows_removed": 0, "evidence_consolidated": 0, "evidence_removed": 0, "graph_effects_removed": 0, "graphs_invalidated": [], "imagined_removed": 0, "learning_gate_carried": {"refused": 8, "undone": 1}, "nervous_carried": {"nervous_grants_carried": 1, "nervous_skills_carried": 2, "nervous_usage_carried": 3}, "node_revocations_applied": 0, "scope_changes_removed": 0, "settings_carried": {"improvement_ledger:nervous.procedural": {"from": "retain", "to": "revert"}}, "settings_warnings": [], "streams_removed": 0, "tombstones_applied": 0, "voice_audio_removed": 0, "voice_sessions_removed": 0, "web_forgotten_applied": 0, "web_removed": {"knowledge": 0, "sources": 0, "tasks": 0}}}]}}}
