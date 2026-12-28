@@ -390,7 +390,7 @@ def test_b9_the_models_research_tool_queues_research_where_the_console_would_act
     monkeypatch.setattr(orchestrator, "submit", lambda *a, **k: asked.append(k) or real(*a, **k))
     ask = "Rename notes.txt in my workspace"
     by_model = tools._web_research({"objective": ask}, tools.Context(db, T0, origin="console"))
-    assert asked == [{"origin": "console", "nervous_offer": False}]
+    assert asked == [{"origin": "console", "nervous_offer": False, "model": True}]
     assert state.task(db, by_model["id"])["mode"] != "act"
     assert orchestrator.submit(db, ask, T0 + 1, origin="console")["mode"] == "act"     # the same words, offered
 
