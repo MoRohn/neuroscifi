@@ -1,5 +1,5 @@
-"""The declaration of difference 11 (tests/data/continual/twin/differences/typed.json) holds exactly the rows it names:
-a neighbouring change in the same tables is still an undeclared difference. The week itself is not run here: the tree
+"""The declarations of differences 11 and 13 (typed.json and refusals.json in tests/data/continual/twin/differences) hold
+exactly the rows they name: a neighbouring change in the same tables is still an undeclared difference. The week itself is not run here: the tree
 that differs only as declared is built from the reference and the declarations."""
 from collections import Counter
 import json
@@ -8,7 +8,8 @@ import pytest
 
 from test_twin_run import TWIN, differences, line, undeclared
 
-TYPED = json.loads((TWIN / "differences" / "typed.json").read_text(encoding="utf-8"))
+TYPED, REFUSALS = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
+                   for name in ("typed", "refusals")]
 
 
 @pytest.fixture(scope="module")
@@ -75,7 +76,24 @@ NEIGHBOURS = {
     "two typed steps change places":
         lambda t: t["live.nervous_steps"].insert(3, t["live.nervous_steps"].pop(4)),
     "two events change places":
-        lambda t: t["events"].insert(-3, t["events"].pop()),
+        lambda t: t["events"].insert(-4, t["events"].pop(-2)),
+    "the undo refuses one source fewer":
+        lambda t: put(find(t, "live.meta", key="learning_gate.refused"), "value", '["skill.<hex:14>.ne_<ne:1>", 0], ', ""),
+    "the undo refuses an episode the skill was not learned from":
+        lambda t: put(find(t, "live.meta", key="learning_gate.refused"), "value", "ne_<ne:1>", "ne_<ne:7>"),
+    "the restored copy lacks one refused source":
+        lambda t: put(find(t, "restored.meta", key="learning_gate.refused"), "value",
+                      '["skill.<hex:15>.ne_<ne:4>", 0], ', ""),
+    "the restore carries one mark fewer":
+        lambda t: find(t, "steps", step="restore of the checkpoint")["value"]["learning_gate_carried"].update(refused=7),
+    "the night after the undo induces a removed skill again":
+        lambda t: put(find(t, "events", id=171), "detail", '"induced":0', '"induced":1'),
+    "the night after the undo still has the sources of one class":
+        lambda t: put(find(t, "events", id=171), "detail", '"<hex:5>","not_enough"', '"<hex:5>","same_body"'),
+    "the pass before the undo already lacks the sources":
+        lambda t: put(find(t, "events", id=116), "detail", "same_body", "not_enough"),
+    "the event of the night after the undo has another id":
+        lambda t: find(t, "events", id=171).update(id=172),
     "a table nothing declares":
         lambda t: t.update({"live.rest_periods": [{"id": 1}]}),
 }
@@ -92,14 +110,17 @@ def test_a_neighbouring_difference_is_refused(reference, as_declared, neighbour)
     assert undeclared(reference, tree, differences())
 
 
-@pytest.mark.parametrize("section", TYPED["changes"])
-def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declared, section):
-    """One added row left out, there twice or with one more field, or one removed row still there: each is refused."""
+@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, REFUSALS) for s in d["changes"]],
+                         ids=lambda v: v if isinstance(v, str) else str(v["number"]))
+def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declared, declared, section):
+    """One added row left out, there twice or with one more field, or one removed row still there: each is refused. A
+    row of difference 11 that difference 13 replaces is tried as a removed row of 13."""
     old, now = {section: reference.get(section, [])}, as_declared[section]
     only = [{"changes": {section: d["changes"][section]}} for d in differences() if section in d["changes"]]
     assert undeclared(old, {section: now}, only) == ""
-    change = TYPED["changes"][section]
-    for row in change["added"]:
+    change = declared["changes"][section]
+    replaced = REFUSALS["changes"].get(section, {"removed": []})["removed"] if declared is TYPED else []
+    for row in (r for r in change["added"] if r not in replaced):
         at = now.index(row)
         for instead in ([], [row, row], [dict(row, planted=1)]):
             assert undeclared(old, {section: now[:at] + instead + now[at + 1:]}, only), row
