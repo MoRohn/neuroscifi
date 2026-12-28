@@ -125,7 +125,8 @@ def pdf(result, g, run=None):
         match = re.search(r"(?<!\w)" + re.escape(topic) + r"(?!\w)", text, re.I) if topic else None
         if match and not safety.scan_injection(text):
             start = max(0, match.start()-70)
-            hits.append([n, text[start:match.end()+110]])
+            # a document whose permissions forbid extraction is searched, as a reader's Find does, never quoted
+            hits.append([n, "" if doc.flags.get("extraction_not_permitted") else text[start:match.end()+110]])
     return doc, hits, pages[0] if pages else ""
 
 
@@ -178,9 +179,14 @@ def execute(run, deliver, show):
         else:
             total = doc.metadata["pages"]
             lines.append(f"PDF verified ({total} {'page' if total == 1 else 'pages'}).")
-            if len(hits) > 6:
+            locked = bool(doc.flags.get("extraction_not_permitted"))
+            if hits and (locked or len(hits) > 6):
                 lines.append("Matching pages " + ", ".join(str(n) for n, _ in hits) + ".")
-            lines.extend(f"p. {n} — {quote}" for n, quote in hits[:6])
+            if locked:
+                lines.append("This document does not permit copying its text, so no passage is quoted.")
+            else:
+                lines.extend(f"p. {n} — {quote}" for n, quote in hits[:6])
+            lines.extend(index.get("notes", []))
         run.event("decision", {"verified_document": digest, "matches": len(hits)}, "reading")
         if g.get("bound") and g["bound"] != digest:
             limits.append("The document changed since the last check. I did not use the replacement.")

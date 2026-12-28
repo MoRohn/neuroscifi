@@ -120,12 +120,118 @@ def candidates(run, g):
     return list(dict.fromkeys(out))[:8]
 
 
+def _fate(error):
+    """What a failed read says about a listed file: the publisher withdrew it (404, 410) or it could not be read."""
+    if error.status in (404, 410):
+        return ("gone", f"HTTP {error.status}")
+    return ("failed", f"HTTP {error.status}" if error.status else error.code.replace("_", " "))
+
+
+def _document(run, g, result, index, official, obstacles):
+    """((doc, bytes, hits, index), limits) for a retrieved PDF that is the requested document, else None with the
+    reason in `obstacles`. A term that is absent and what the revision evidence says are findings about a verified
+    document; only doubt about which document this is, or about how much of it was read, is a limit."""
+    doc, hits, cover = assistance.pdf(result, g, run)
+    run.record(doc, provider="document", api=False)
+    if not cover.strip() or doc.flags.get("injection"):
+        obstacles.append("Unreadable or quarantined PDF.")
+        return None
+    limits = []
+    absent = bool(g["topic"] and not hits)
+    if absent and not g["packet"] and (index or not g["urls"]):
+        # found by its words on a listing or in a search: the term is how it is told apart, so look further
+        obstacles.append("No verified topic match on the pages read.")
+        return None
+    if g["pages"] and not g["topic"]:
+        limits.append("Which topic should I locate?")
+    if g["packet"]:
+        if not re.search(r"\b(?:agenda|packet|meeting|council)\b", cover, re.I):
+            return None
+        # the whole name: "Elm" is not "Elmwood" (another body's record with a similar title)
+        if g["locality"] and not re.search(r"(?<!\w)" + re.escape(g["locality"]) + r"(?!\w)", cover, re.I):
+            return None
+        if not g["urls"] and not official:
+            obstacles.append("No official public listing established for this packet.")
+            return None
+        if not index.get("package") and not PACKAGE.search(cover):
+            limits.append("The full meeting packet is unconfirmed.")
+        if index.get("date") not in dates(cover) or index.get("multiple_dates"):
+            index.pop("date", None)
+            limits.append("Meeting date did not match the index and cover.")
+    if g["latest"] and not index.get("date"):
+        limits.append("Most recent listing not established.")
+    listed, covered = bool(index.pop("revised", None)), revised(cover[:1500])
+    index["cover_revised"] = covered
+    if listed and covered:
+        index["revised"] = True
+    elif listed:
+        limits.append("The listing marks a revision that the cover of the document does not show.")
+    elif g["revision"]:
+        where = "the listing or the cover" if index.get("source") else "the cover"
+        index["notes"] = [("The cover is marked revised; the listing does not say so." if index.get("source")
+                           else "The cover is marked revised.") if covered else f"No revision mark on {where}."]
+    if not doc.metadata["index_complete"] and g["pages"]:
+        limits.append(f"Only the first {doc.metadata['pages_scanned']} pages were checked.")
+    if not g["urls"] and not g["packet"]:
+        terms = words(g["query"]) - {"paper", "study", "document", "about"}
+        if not terms or len(terms & words(cover)) < max(1, len(terms)*.6):
+            return None
+    if index.get("ambiguous"):
+        limits.append("Multiple documents match that listing.")
+    if absent:
+        n = doc.metadata["pages_scanned"]
+        limits.append(f"No exact match for “{g['topic']}” in the text of the {n} {'page' if n == 1 else 'pages'} read.")
+    return (doc, result.body, hits, index), limits
+
+
+def _same_date(run, g, found, index, official, fates, seen):
+    """A listing gave several files for the meeting. Read each before one is used: a withdrawn file (404, 410) is said
+    and set aside, the same bytes under two links are one document, a revised cover supersedes an unrevised one, and
+    two different packets that nothing tells apart are a question for the person, not a choice made for them."""
+    (doc, body, hits, own), limits = found
+    notes, rivals = own.setdefault("notes", []), []
+    for url, ref in index["siblings"].items():
+        if ref is index:
+            continue
+        if url not in fates and url not in seen and run.usage.pages < run.budget.max_pages:
+            run.check()
+            seen.add(url)
+            run.usage.charge(run.budget, pages=1)
+            try:
+                result = run.fetch(url)
+                if result.truncated or result.status != 200:
+                    raise FetchError("decode_error", url, "Incomplete response")
+                other = _document(run, g, result, ref, official, []) if result.body.startswith(b"%PDF-") else None
+                fates[url] = ("valid", other) if other else ("invalid", None)
+            except FetchError as error:
+                run.failures.append({"stage": "reading", **error.to_json()})
+                fates[url] = _fate(error)
+        kind, detail = fates.get(url, ("failed", "page budget"))
+        if kind == "gone":
+            notes.append(f"Another file listed for the same date is no longer published ({detail}).")
+        elif kind == "failed":
+            limits.append(f"Another file listed for the same date could not be read ({detail}).")
+        elif kind == "valid" and detail[0][1] != body:
+            rivals.append(detail)
+    for rival in rivals:
+        theirs = rival[0][3]
+        if theirs["cover_revised"] == own["cover_revised"]:
+            return None, [f"Two different packets are listed for {own.get('date') or 'that meeting'}. Which one should I use?"]
+        if theirs["cover_revised"]:          # the other file is the revision: it is the packet, with its own findings
+            (doc, body, hits, own), limits = rival[0], rival[1] + [x for x in limits if x.startswith("Another file")]
+            notes = own.setdefault("notes", []) + [n for n in notes if n.startswith("Another file")]
+            own["notes"] = notes
+        notes.append("An unrevised file is listed for the same date.")
+    own["notes"] = list(dict.fromkeys(notes))
+    return (doc, body, hits, own), list(dict.fromkeys(limits))
+
+
 def find(run, g):
     if len(g["urls"]) > 1:
         return None, ["Which document should I use?"]
     queue = [(u, -1 if not g["urls"] and urlsplit(u).hostname == "en.wikipedia.org" else 0, {})
              for u in candidates(run, g)]
-    seen, states, obstacles = set(), set(), []
+    seen, states, obstacles, fates = set(), set(), [], {}
     while queue and run.usage.pages < run.budget.max_pages:
         url, depth, index = queue.pop(0)
         if url in seen:
@@ -149,44 +255,13 @@ def find(run, g):
             if g["kind"] == "pdf" and result.body.startswith(b"%PDF-"):
                 if g["packet"] and index and not index.get("package"):
                     continue
-                doc, hits, cover = assistance.pdf(result, g, run)
-                run.record(doc, provider="document", api=False)
-                if not cover.strip() or doc.flags.get("injection"):
-                    obstacles.append("Unreadable or quarantined PDF.")
+                found = _document(run, g, result, index, official, obstacles)
+                if found is None:
+                    fates[url] = ("invalid", None)
                     continue
-                limits = []
-                if g["topic"] and not hits:
-                    obstacles.append("No verified topic match on the pages read.")
-                    continue
-                if g["pages"] and not g["topic"]:
-                    limits.append("Which topic should I locate?")
-                if g["packet"]:
-                    if not re.search(r"\b(?:agenda|packet|meeting|council)\b", cover, re.I):
-                        continue
-                    if g["locality"] and g["locality"].casefold() not in cover.casefold():
-                        continue
-                    if not g["urls"] and not official:
-                        obstacles.append("No official public listing established for this packet.")
-                        continue
-                    if not index.get("package") and not PACKAGE.search(cover):
-                        limits.append("The full meeting packet is unconfirmed.")
-                    if index.get("date") not in dates(cover) or index.get("multiple_dates"):
-                        index.pop("date", None)
-                        limits.append("Meeting date did not match the index and cover.")
-                if g["latest"] and not index.get("date"):
-                    limits.append("Most recent listing not established.")
-                if (g["revision"] or index.get("revised")) and not (index.get("revised") and revised(cover[:1500])):
-                    index.pop("revised", None)
-                    limits.append("Revision not confirmed by both listing and document.")
-                if not doc.metadata["index_complete"] and g["pages"]:
-                    limits.append(f"Only the first {doc.metadata['pages_scanned']} pages were checked.")
-                if not g["urls"] and not g["packet"]:
-                    terms = words(g["query"]) - {"paper", "study", "document", "about"}
-                    if not terms or len(terms & words(cover)) < max(1, len(terms)*.6):
-                        continue
-                if index.get("ambiguous"):
-                    limits.append("Multiple documents match that listing.")
-                return (doc, result.body, hits, index), limits
+                if g["packet"] and index.get("siblings"):
+                    return _same_date(run, g, found, index, official, fates, seen)
+                return found
             if g["kind"] == "csv" and result.content_type in ("text/csv", "text/plain"):
                 data, rows = assistance.rows(result, g)
                 doc = safety.quarantine(extract.extract(result))
@@ -241,14 +316,16 @@ def find(run, g):
                 best = max(p[0][1:] for p in packages)
                 options = [p for p in packages if p[0][1:] == best]
                 queue.clear()  # no silent downgrade to an older meeting on a failed read
-            more = []
+            more, group = [], {}
             for rank, target, label, frame in options[:12]:
                 if target not in seen:
                     ref = {"official": official, "multiple_dates": len(dates(label)) > 1,
                            "source": doc.canonical_url, "frame": frame, "date": rank[1], "revised": rank[2],
                            "package": bool(PACKAGE.search(label)),
-                           "ambiguous": (len(options) > 1 if packages and g["packet"] else
-                                         sum(other[0] == rank for other in options) > 1)}
+                           "ambiguous": not (packages and g["packet"]) and sum(other[0] == rank for other in options) > 1}
+                    if packages and g["packet"] and len(options) > 1:
+                        ref["siblings"] = group     # every file the listing gives for this meeting, read before one is used
+                        group[target] = ref
                     if ref["ambiguous"]:
                         alternatives = [u for r, u, _, _ in options if r == rank and u != target]
                         if len(alternatives) == 1 and not g["packet"]:
@@ -258,6 +335,7 @@ def find(run, g):
         except FetchError as error:
             run.failures.append({"stage": "reading", **error.to_json()})
             run.event("decision", {"document_read_failed": error.code}, "reading")
+            fates[url] = _fate(error)
             if error.detail in ("encrypted PDF", "Incomplete PDF", "No safe matching CSV rows"):
                 obstacles.append(error.detail + ".")
             elif error.detail.startswith("unreadable PDF"):
