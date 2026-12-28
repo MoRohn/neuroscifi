@@ -410,7 +410,7 @@ def _context(context):
 
 def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
            parent=None, proposed=False, context=None, request=None, nervous_offer=True, surface=None,
-           project=None, resume=False, follows=False, look_up=False, routed=None) -> dict:
+           project=None, resume=False, follows=False, look_up=False, routed=None, model=False) -> dict:
     """Queue a research task. `routed`: the conversation's decision that sent it here, {"to", "by", "why"}, kept in
     the 'submitted' event (Day 1 package 6: one decision, with its reason). The objective passes the privacy screen (private terms, evidence roots, e-mail
     addresses, phone numbers, ...) unless authorization == 'owner-approved-disclosure'. `proposed=True` creates a
@@ -424,6 +424,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     `replayed: true` (by_request()); nothing new is queued. An action task (mode `act`, prepare) is never joined to
     another: asking twice to do something is two actions (NERVOUS SPEC 10.4). `nervous_offer=False` (a model tool)
     keeps prepare from offering an action, and so does `look_up` (a person's surface: a look-up is never an action, SEC-01).
+    It says nothing about who asks: a model's tool also passes `model=True` (prepare).
     V1 K3, K4 (spec 5.3, 5.4): an owner's ask box passes its `surface` (projects.surface_of). The objective's "for
     project X:" / "no project" prefix is then parsed and stripped here, before anything else reads the objective; the
     named project (or `project`, from `--project`) becomes the surface's active one, and the task records the active
@@ -474,7 +475,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context,
                        nervous_offer=nervous_offer and not look_up, project=project, own_device=follows,
-                       model=not nervous_offer)
+                       model=model)
     prepared["request"] = request
     if isinstance(routed, dict):
         prepared["routed"] = {k: str(routed[k])[:200] for k in ("to", "by", "why") if routed.get(k)}
