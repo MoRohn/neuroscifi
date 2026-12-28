@@ -179,6 +179,19 @@ CANNOT_REMIND = "I can't set reminders, timers or alarms, so nothing will come f
 NOT_DONE = "I haven't done anything outside this conversation."
 NO_FEELINGS = "I don't have feelings, a body or a life of my own."
 NO_CLOCK = "I can only tell the time from your machine's clock: ask me what time it is."
+NOT_LOOKED_UP = "I haven't looked that up, and I won't guess a date for it. Start your question with \"look up\" and I'll check."
+_CLOCK_WORDS = frozenset("time date day month year week today tonight tomorrow now late early noon midnight morning afternoon "
+                         "evening night hour clock already nearly almost right currently know tell please".split())
+
+
+def _no_time(grounds, _removed) -> str:
+    """What is left to say when only a guessed time or date was: the clock, unless they asked about something else."""
+    from . import cues, route
+    asked = (grounds.person.message if grounds.person is not None else None) or ""
+    other = cues.read(asked).cues & {"question", "look_up"} and len(route.tokens(asked) - _CLOCK_WORDS) >= 2
+    return NOT_LOOKED_UP if other else NO_CLOCK
+
+
 # (name, refuses(sentence, grounds), said once when it refused something, said only when nothing else is left).
 # A check joins here: one more row; what it needs to know about this reply is one more field of Grounds, filled in by
 # turn.py where the reply is drawn. Nothing else changes: vet() runs every row on every reply, on every surface.
@@ -188,7 +201,7 @@ CHECKS = (
     ("promised", lambda s, g: bool(_PROMISED.search(s)), CANNOT_REMIND, None),
     ("claimed_done", lambda s, g: bool(_DONE.search(s)), NOT_DONE, None),
     ("own_feeling", lambda s, g: bool(_OWN.search(s)), None, NO_FEELINGS),
-    ("invented_time", _unclocked, None, NO_CLOCK),
+    ("invented_time", _unclocked, None, _no_time),
     # Day 1 package 2: a statement about the person (or someone they named) that what they told does not support:
     # invented, denied or out of date (facts.unsupported). Left alone, what they told of it is said, in their words
     # (facts.last_word: "You haven't told me that" only when they asked about something of theirs).

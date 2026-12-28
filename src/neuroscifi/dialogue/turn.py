@@ -827,6 +827,11 @@ _ASKING = re.compile(r"^\W*(?:what|why|how|when|where|who|whom|whose|which|is|ar
                      r"should|would|will|any|anything)\b", re.IGNORECASE)
 
 
+def _of_self(clause) -> bool:
+    """Whether the person speaks of themselves in `clause`: "tell me" and "let me know" only say whom to answer."""
+    return bool(_FIRST_PERSON.search(cues._ANSWER_ME.sub(" ", clause)))
+
+
 def disclosing(said) -> set:
     """The stems of every content word of the clauses of `said` in which the person speaks of themselves, whatever their
     case: a clause with a first-person word; a clause after it that neither speaks of the person nor asks something
@@ -834,7 +839,7 @@ def disclosing(said) -> set:
     on it") makes the clause before it theirs."""
     clauses = [c for c in re.split(r"[.!?;,\n]+", said) if c.strip()]
     asked = [bool(_ASKING.match(c)) for c in clauses]
-    own = [bool(_FIRST_PERSON.search(c)) for c in clauses]
+    own = [_of_self(c) for c in clauses]
     for i in range(1, len(clauses)):
         if not own[i] and not asked[i] and own[i - 1]:
             own[i] = True
@@ -859,7 +864,7 @@ def withheld(text) -> tuple | None:
     parts = re.split(r"([.!?;,\n]+)", text)
     clauses, marks = parts[0::2], parts[1::2] + [""]
     asked = [bool(_ASKING.match(c)) for c in clauses]
-    own = [bool(_FIRST_PERSON.search(c)) for c in clauses]
+    own = [_of_self(c) for c in clauses]
     tells = [o and not a for o, a in zip(own, asked)]
     for i in range(1, len(clauses)):
         if clauses[i].strip() and not own[i] and not asked[i] and tells[i - 1]:

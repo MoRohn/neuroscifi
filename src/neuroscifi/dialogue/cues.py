@@ -514,7 +514,7 @@ _BUYING = _rx(r"^\W*(?:(?:what|which)(?:'?s| is| are)? (?:the )?|the )?(?:best|c
 # What a source settles, however technical the words: whether something is true, what was released and when. Not "when is
 # the lock released": that is how a thing works.
 _CHECKABLE = _rx(r"^\W*(?:(?:hey|hi|ok|okay|so|and|but|neuro)\W+)*is it (?:really |actually |still )?true\b|"
-                 r"\b(?:latest|newest|current|most recent) (?:stable |lts )?(?:version|release)\b")
+                 r"\b(?:latest|newest|current|most recent) (?:[\w.+#/-]+ ){0,4}?(?:version|release)\b")
 _RELEASED = _rx(r"\b(?:(?:was|were|been|got) (?:(?:[^.?!\n]|\.(?=\d)){1,40} )?released|release date|came out|come out|end of life)\b")
 # A date for a public technology, including its unnumbered debut. Avoid runtime events and pasted questions.
 _DEBUT = _rx(r"^(?:when|(?:in )?what year) (?:was|did) (?:the )?[\w+#.-]+"
@@ -522,9 +522,24 @@ _DEBUT = _rx(r"^(?:when|(?:in )?what year) (?:was|did) (?:the )?[\w+#.-]+"
              r" (?:(?:first|originally) )?(?:released|launched|come out)[.?!]*$")
 _VERSIONED = _rx(r"\d|\b(?:yet|new|next|latest|newest)\b")
 _POLITE = _rx(r"\b(?:can|could|would) you (?:please )?(?:tell me|say)\b|\bdo you know\b|\btell me\b")
+# A public website named as the place to look: "listed on example.org", "example.org says". What it says now is never in a
+# model. Only names that are plainly hosts: "asyncio.run", "user.id", "report.pdf" and "nas.local" are not.
+_HOST = r"(?:https?://)?(?P<{0}>(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|edu|gov|int|dev|[a-z]{{2}}))(?![\w@-]|\.\w)"
+_ON_SITE = _rx(r"\b(?:on|from|at|via|per|according to|(?:site|website|page|section|homepage|archive|index|list) (?:of|in|for)) (?:the )?"
+               + _HOST.format("on") + r"|(?<![\w@.-])" + _HOST.format("says") +
+               r" (?:(?:now|currently|still|also) )?(?:lists?|shows?|says?|states?|gives?|publish(?:es)?|reports?|recommends?|describes?|"
+               r"offers?|has|have)\b")
+_SITE = _rx(r"(?<![\w@./-])(?:https?://)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|edu|gov)(?![\w@-]|\.\w)")    # never code
+_LISTED = _rx(r"\b(?:listed|shown|given|published|posted|stated|displayed|announced|advertised) $")
+# "tell me", "show us", "let me know": whom to answer, not something about the person
+_ANSWER_ME = _rx(r"\b(?:(?:tell|show|give|get|find|send) (?:me|us)|let (?:me|us) know)\b")
+_REQUESTS = _rx(r"^\W*(?:(?:please|ok|okay|hey|hi|so|and|now|then|neuro|(?:can|could|would|will) you)\W+)*(?:find|get|show|list|tell|give|look|"
+                r"check|search|compare|fetch|pull up|see|read|summari[sz]e|download|go to|visit|browse|count|identify|locate|retrieve)\b")
 _FACT_FORM = _rx(r"^\W*(?:who(?:'s| is| was| were| won| wrote| invented| made)|whose|when (?:did|was|is|were|does|will)|where (?:is|was|"
                  r"are|did)|how (?:many|much|old|tall|far|long|big|deep|high|fast) |what(?:'s| is| was| are| were) the (?:\w+ )?(?:capital|population|"
                  r"height|length|size|age|date|name|speed|distance|temperature|currency|address|author|price|cost|half.?life) of)\b")
+# In a technical message only what a record holds is a fact to find, not how a thing works ("when is the lock released?")
+_RECORDED = _rx(r"\b(?:first|last|latest|newest|most recent|date|year|author)\b")
 _ASKS = _rx(r"^\W*(?:who|whom|whose|when|where|which|what|why|how|is|are|was|were|does|did|has|have|had|do|can|could|should|would|will)"
             r"\b(?:'s|'re)? (?!a\b|an\b|been\b)")
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,/]\d+)*(?![\w])")
@@ -800,6 +815,27 @@ def _figures(text: str) -> list[str]:
             if not _YEAR.fullmatch(m.group()) and not _NAMED_NUMBER.search(text[:m.start()])]
 
 
+def requests(text: str) -> bool:
+    """Whether `text` opens as a request to find, show or tell something, with nothing about the person in it."""
+    return bool(_REQUESTS.search(text)) and not _CUES["personal"].search(_ANSWER_ME.sub(" ", text))
+
+
+def _asks_a_site(text: str) -> bool:
+    """Whether a question or request in `text` is about what a public website says; not in a sentence about the person."""
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text):
+        if _CUES["personal"].search(_ANSWER_ME.sub(" ", sentence)):
+            continue
+        asks = sentence.rstrip().endswith("?") or _ASKS.match(sentence) or _REQUESTS.search(sentence)
+        if asks and _SITE.search(sentence):
+            return True
+        for m in _ON_SITE.finditer(sentence) if asks else ():
+            host = m["on"] or m["says"]
+            # two parts with a two-letter ending may be code ("user.id"): only when something is "listed on" it
+            if len(host.rsplit(".", 1)[1]) > 2 or host.count(".") > 1 or _LISTED.search(sentence[:m.start()]):
+                return True
+    return False
+
+
 def read(text: str, *, after_reply: bool = False) -> Reading:
     text = text or ""
     plain = text.replace("\u2019", "'").replace("\u2018", "'")      # a phone keyboard's don’t is don't
@@ -818,6 +854,8 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
         found.add("about_neuro")
     elif _LOOK_UP.search(text):
         found.add("look_up")
+    if not found & {"opinion", "make", "about_neuro", "critique", "risk"} and _asks_a_site(plain):
+        found.add("look_up")
     if (_HARM.search(text) and "question" in found) or (
             not found & {"opinion", "make", "about_neuro"} and (
                 _BUYING.search(text)                                    # often asked without a question mark
@@ -827,7 +865,7 @@ def read(text: str, *, after_reply: bool = False) -> Reading:
             _CHECKABLE.search(text) or _RELEASED.search(text) and _VERSIONED.search(text)
             or _DEBUT.fullmatch(_POLITE.sub("", text).strip())) and not found & {"opinion", "make", "about_neuro", "heavy", "risk"}:
         found.add("look_up")
-    if _FACT_FORM.match(text) and not _SELF.search(text):
+    if _FACT_FORM.match(text) and not _SELF.search(text) and ("technical" not in found or _RECORDED.search(text)):
         found.add("fact_form")
     if (len(_figures(text)) >= 2 or _SUM.search(text)) and "look_up" not in found:
         found.add("sum")                   # two figures to compare or reckon with: thought settles it, not a source
@@ -890,4 +928,4 @@ def attributable(text: str) -> bool:
     return own_words(text) == text.strip()
 
 
-__all__ = ["attributable", "Danger", "Directive", "Reading", "SITUATIONS", "danger", "directives", "own_words", "read"]
+__all__ = ["attributable", "Danger", "Directive", "Reading", "SITUATIONS", "danger", "directives", "own_words", "read", "requests"]

@@ -88,3 +88,111 @@ def test_a_question_about_someone_they_named_still_is(text, about):
 @pytest.mark.parametrize("text", ["Hang on, what was I saying?", "What were we talking about?"])
 def test_more_questions_about_this_conversation_are_read(text):
     assert "about_talk" in cues.read(text).cues
+
+
+# ---- a message that asks what a public source says (v1.1.6) ----------------------------------------------------------
+# "What is the newest stable Linux kernel release listed on <site> ...?" was talk: one topic word (linux, git, sql, docker)
+# made it "a technical question" before anything read what it asks for. The sites and things here are invented.
+TALKS = {"r": "technical few"}
+
+
+@pytest.mark.parametrize("text", [
+    "What is the newest stable Linux kernel release listed on orlenkernel.org and what date is shown for it?",
+    "How many compiler back ends are listed on velmoc.org?",
+    "What does the front page of docs.velmorian.org say about the scheduler API?",
+    "I'm reading about git. What is the newest version shown on velmo-scm.com?",
+    "Can you tell me which SQL migration guide is on velmodb.com?",
+    "What does velmoria.com currently list as its opening price?",
+    "Which Linux builds are listed on velmo.io?",
+    "Which algorithm does the velmocode.org collation page describe?",
+    "Check velmo-lang.org. What kernel edition is supported today?",
+])
+def test_a_question_about_what_a_named_site_says_is_looked_up(text):
+    found = route.decide(Model(read=TALKS), text, cues.read(text))
+    assert (found.to, found.by) == ("research", "reflex"), found
+
+
+@pytest.mark.parametrize("text", [
+    "Find the list of supported releases on velmojs.org",
+    "Show me the index entry for the TLS schema on orlen-editor.org",
+    "Compare the async features on docs.velmorian.org with those on velmojs.org",
+    "please get the exchange table from velmobank.com.",
+])
+def test_a_request_for_what_a_named_site_holds_is_looked_up_without_a_question_mark(db, text):
+    assert route.decide(Model(read=TALKS), text, cues.read(text)).to == "research"
+    assert turn.answer(db, text, NOW, gateway=Model("x", read=TALKS)) is None
+
+
+def test_a_technical_word_does_not_hide_a_question_about_a_release():
+    text = "What is the newest stable Linux kernel release?"
+    assert route.decide(Model(read=TALKS), text, cues.read(text)).to == "research"
+
+
+@pytest.mark.parametrize("read, to", [({"r": "research"}, "research"), (TALKS, "talk")])
+def test_a_fact_asked_with_a_technical_word_is_the_models_to_read(read, to):
+    text = "What is the date of the last Docker engine release?"
+    found = route.decide(Model(read=read), text, cues.read(text))
+    assert (found.to, found.by) == (to, "model")
+
+
+@pytest.mark.parametrize("text", ["How long does a docker build usually take?", "When does the kernel free the buffer?"])
+def test_how_a_technical_thing_works_is_still_talk(text):
+    found = route.decide(Model(read={"r": "research"}), text, cues.read(text))
+    assert (found.to, found.by) == ("talk", "reflex")
+
+
+def test_a_request_the_model_reads_as_research_is_not_a_statement():
+    text = "Find the opening year of the Orlen bridge"
+    assert route.decide(Model(read={"r": "research"}), text, cues.read(text)).to == "research"
+    assert route.decide(Model(read=TALK), text, cues.read(text)).to == "talk"
+
+
+@pytest.mark.parametrize("text", ["I found the Orlen bridge lovely", "Find my sister's address in Orlenfeld",
+                                  "The Orlen bridge opened in 1931", "Tell me what I said about Tomvar"])
+def test_a_statement_or_a_personal_request_is_still_never_researched(text):
+    assert route.decide(Model(read={"r": "research"}), text, cues.read(text)).to == "talk"
+
+
+@pytest.mark.parametrize("text", [
+    "I was on orlenkernel.org yesterday and it was lovely.",                 # a statement
+    "Is my account on velmobank.com suspended?",                             # theirs
+    "Why does my function in utils.py throw an exception?",
+    "What exception does asyncio.run raise?", "What is returned from user.id in the ORM?",       # code, no site
+    "What went wrong in the mail from tomvar@velmobank.com?",                # an address, no site
+    "How is an asp.net app compiled?",
+    "What is listed on printer.local?", "What does nas.lan show?",           # the person's own network
+    "Write a poem about what is listed on orlenkernel.org",
+    "What do you think of the design on orlenkernel.org?",
+    "hey, how was your day?", "What can you do?", "Explain how a mutex differs from a spinlock",
+])
+def test_these_name_no_public_source_to_look_up(text):
+    assert "look_up" not in cues.read(text).cues
+
+
+def test_a_named_site_is_not_looked_up_when_asked_to_stay_offline():
+    text = "From memory, what is listed on orlenkernel.org?"
+    assert route.decide(Model(read=TALKS), text, cues.read(text)).to == "talk"
+
+
+@pytest.mark.parametrize("text", ["Look up the height of Mount Orlen and tell me the prefecture too.",
+                                  "Look up the Orlen bridge and let me know when it opened"])
+def test_tell_me_is_no_self_disclosure(db, text):
+    assert turn.withheld(text) is None
+    assert turn.answer(db, text, NOW, gateway=Model("x", read=TALK)) is None
+
+
+@pytest.mark.parametrize("text, left", [("I have Orlen fever. Tell me what is listed on velmohealth.org?", "fever"),
+                                        ("tell me why my Orlen count is high", "Orlen")])
+def test_what_they_tell_beside_tell_me_is_still_withheld(text, left):
+    assert left in turn.withheld(text)[1]
+
+
+def test_a_refused_date_in_a_public_question_is_not_answered_with_the_clock():
+    from neuroscifi.dialogue import facts, grace
+    dated = "The date is 5 December."
+
+    def said(message):
+        return grace.vet(dated, grace.Grounds(person=facts.Grounds(message=message)))
+    assert said("When did the Orlen bridge committee publish its report?") == (grace.NOT_LOOKED_UP, ["invented_time"])
+    assert said("is it nearly noon?") == (grace.NO_CLOCK, ["invented_time"])
+    assert grace.vet(dated)[0] == grace.NO_CLOCK

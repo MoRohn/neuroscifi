@@ -116,7 +116,7 @@ def reflex(reading, *, in_talk: bool) -> Route | None:
         return talk("few", "a reply to what was just said")
     if reading.directives and not c & {"question", "critique", "pushback"} and reading.words <= 14:
         return talk("line", "how to talk")
-    if "technical" in c and "look_up" not in c and c & {"question", "make", "personal"}:
+    if "technical" in c and not c & {"look_up", "fact_form"} and c & {"question", "make", "personal"}:
         return talk("full" if reading.words > 12 or "make" in c else "few", "a technical question or task")
     if "sum" in c and "question" in c:
         return talk("few", "a sum to work out")
@@ -265,6 +265,7 @@ def clearly_ordinary(gateway, text, previous, reading, timeout) -> bool:
 
 def decide(gateway, text, reading, *, previous=None, earlier=(), use_intuition=True) -> Route:
     from ..webcortex import intent
+    from . import cues
     from .turn import for_research_without_model
     if intent.local_only(text) and "risk" not in reading.cues:
         return Route("talk", reading.situation, "few", "reflex", why="asked to stay offline")
@@ -280,7 +281,8 @@ def decide(gateway, text, reading, *, previous=None, earlier=(), use_intuition=T
         world = "question" in reading.cues and not reading.cues & {"opinion", "heavy"} and previous is None
         found = Route("research" if world else "talk", reading.situation, "few", "fallback",
                       why="no model reading: " + ("a question about the world" if world else "not a question about the world"))
-    if found.to == "research" and not reading.cues & {"question", "look_up"}:
+    if found.to == "research" and not reading.cues & {"question", "look_up"} and not (
+            found.by == "model" and cues.requests(text)):          # "find the ..." asks as much as "what is the ...?"
         found = Route("talk", found.situation, found.length, found.by, found.claims, "a statement is talk")
     if "heavy" in reading.cues and found.situation != "heavy" and found.to == "talk":
         found = Route(found.to, "heavy", "few", found.by, found.claims, found.why)
