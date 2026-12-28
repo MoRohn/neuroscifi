@@ -190,13 +190,14 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     from neuroscifi.foresight import config as fconfig
     from neuroscifi.inference import config as iconfig
     from neuroscifi.instance import graph_migration, learning_gate
+    from neuroscifi.rest import config as rconfig
     from neuroscifi.voice import config as vconfig
     from neuroscifi.webcortex import autonomy, config as wconfig, semantic, state
     db, _ = instance
     keys = {wconfig.META_KEY, autonomy.META_KEY, state.FEEDS_KEY, state.RENDERS_KEY, semantic.META_KEY,
             setup_cli.MEMORY_SETUP_KEY, transcripts.HANDOFF_KEY, governance.CLEANUP_KEY, graph_migration.MARKER,
             governance.REPAIR_KEY, fconfig.MODE_KEY, fconfig.SALT_KEY, *learning_gate.CARRIED, learning_gate.MIGRATED,
-            "config", "birth", "voice", *(iconfig.meta_key(p) for p in iconfig.PROVIDERS)}
+            rconfig.META_KEY, "config", "birth", "voice", *(iconfig.meta_key(p) for p in iconfig.PROVIDERS)}
     assert all(_setting_of(key) for key in keys), sorted(k for k in keys if not _setting_of(k))
     assert state.SETTING_KIND == checkpoints.WEB_SETTING_KIND
     autonomy.enable(db, T0, by="owner:cli")
@@ -214,6 +215,7 @@ def test_every_settings_row_is_carried_or_kept_by_a_stated_rule(instance):
     with store.write(db):
         governance.schedule_cleanup(db, T0, {"urls": ["http://a.example/x"]}, tasks=True)
         governance.owe_repair(db)
+        rconfig.write_row(db, rconfig.RestConfig(), T0, by="owner:cli")
     held = {key for (key,) in db.execute("SELECT key FROM meta")}
     assert {key for key in held if _setting_of(key) is None} == set()
     carried = {key for key, (how, _) in forget_rules.SETTINGS.items() if how == "carried"}

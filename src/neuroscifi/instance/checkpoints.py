@@ -52,7 +52,7 @@ from .errors import Conflict, Gone, NotFound, ValidationError, WritesPaused
 from .schema import migrate
 
 POLICIES = {"fast": archive.FAST, "cold": archive.COLD, "experimental": archive.TRIAL}
-ID_COUNTERS = ("web_knowledge", "web_hypotheses")     # a restore keeps the larger counter (_read_forgets, _replay)
+ID_COUNTERS = ("web_knowledge", "web_hypotheses", "rest_gaps")     # a restore keeps the larger counter (_read_forgets, _replay)
 COLUMNS = ("id", "path", "policy", "sha256", "bytes", "state_version", "max_evidence_seq",
            "created_at", "verified_at", "status")
 
@@ -398,6 +398,8 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #                        even when damaged, as nervous is: a damaged live row (read as talking and learning off) never
 #                        becomes the defaults (on) in the copy, and a family removed since the archive has no switches
 #                        there (dialogue/config.forget_person)
+#   rest                 the Rest settings (rest/config.py): the switch, the waiting time and the daily limits, carried
+#                        as sleep is
 # Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
 # copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
@@ -409,7 +411,7 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
                 "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous",
-                "foresight.mode", "dialogue")
+                "foresight.mode", "dialogue", "rest")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -455,7 +457,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "nervous": "action settings (the stop switch, caps and limits)",
               "foresight.mode": "foresight mode",
               "dialogue": "conversation settings (talking, learning, how long what was said is kept, and each "
-                          "family's own switches)"}
+                          "family's own switches)",
+              "rest": "Rest settings (the switch, the waiting time and the daily limits)"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -563,7 +566,8 @@ def row_rule(key):
     record, not a choice: a damaged one is left out, so setup leaves the memory settings as they are) and the sleep
     settings (an object is carried as it stands and read by sleep/config.py as the live file reads it, a damaged
     field as off; a row that is not an object is left out, which reads as sleep off), and the learning settings
-    (the same, by learning/config.py: a damaged row reads as learning off)."""
+    (the same, by learning/config.py: a damaged row reads as learning off), and the Rest settings (the same, by
+    rest/config.py)."""
     if key == "webcortex":
         return _web_rule()
     if key == "webcortex.autonomy":
@@ -1023,6 +1027,16 @@ def _dialogue_store():
     return dialogue
 
 
+def _growth_store():
+    from ..growth import store as growth                # lazy, as the other records
+    return growth
+
+
+def _rest_observe():
+    from ..rest import observe                          # lazy, as the other records
+    return observe
+
+
 def _read_forgets(db, now, wanted=None):
     from ..webcortex.signing import FRESH_SECONDS
     settings, warnings = _live_settings(db)
@@ -1057,8 +1071,8 @@ def _read_forgets(db, now, wanted=None):
             db.execute("SELECT max(seq) FROM tombstones").fetchone())),
         # The id counters of knowledge items and hypotheses (V1 K6: an id is never given again after a forget): an
         # archive older than an id the live file issued and forgot must not issue it again either.
-        "sequences": dict(db.execute("SELECT name, seq FROM sqlite_sequence WHERE name IN (?, ?)",
-                                     ID_COUNTERS).fetchall()),
+        "sequences": dict(db.execute(f"SELECT name, seq FROM sqlite_sequence WHERE name IN "
+                                     f"({','.join('?' * len(ID_COUNTERS))})", ID_COUNTERS).fetchall()),
         "datasets": [r[0] for r in db.execute("SELECT id FROM datasets WHERE deleted_at IS NOT NULL")],
         # The MCS predictions the live file holds: the copy keeps no other (lineage.replay; None: the live file has no
         # MCS tables to ask, and the copy is then tested only against itself, as with no live file).
@@ -1078,6 +1092,10 @@ def _read_forgets(db, now, wanted=None):
         # The conversation the live file forgot (ids), the learned items withdrawn and the habits retired: the copy
         # never brings back a forgotten exchange, a withdrawn item or a retired habit (dialogue/store.carry).
         "dialogue": _dialogue_store().held(db),
+        # Growth's opportunities, steps, forecasts, method versions, sources and days, and Rest's gaps and periods: the
+        # copy gets the live file's of what both hold, so nothing withdrawn, reverted or spent comes back, no lease and
+        # no period stays open (growth/store.carry, rest/observe.carry; None: before schema 42).
+        "growth": _growth_store().held(db), "rest": _rest_observe().held(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1386,6 +1404,9 @@ def _replay(copy, forgets, now):
     # And conversation's forgets, withdrawals and retirements (schema 39; a replayed voice forget's trigger and the
     # partner scrub above took what they reach).
     dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy, now)
+    # Growth's and Rest's (schema 42), after the nervous skills, whose replacement took the rows that name them.
+    growth_carried = _growth_store().carry(forgets.get("growth") if forgets else None, copy, now)
+    rest_carried = _rest_observe().carry(forgets.get("rest") if forgets else None, copy, now)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1413,6 +1434,8 @@ def _replay(copy, forgets, now):
             **({"nervous_carried": nervous_carried} if nervous_carried else {}),
             **({"foresight_carried": foresight_carried} if foresight_carried else {}),
             **({"dialogue_carried": dialogue_carried} if dialogue_carried else {}),
+            **({"growth_carried": growth_carried} if growth_carried else {}),
+            **({"rest_carried": rest_carried} if rest_carried else {}),
             **({"archived_removed": archived_removed} if any(archived_removed.values()) else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 

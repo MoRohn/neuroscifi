@@ -30,7 +30,7 @@ TESTS = [
      "files", 542),
     ("top level, voice", ["tests/test_*.py", "tests/voice"], 1, "files", 337),
     ("nervous, machine, foresight, dialogue", ["tests/nervous", "tests/machine", "tests/foresight", "tests/dialogue",
-                                              "tests/growth"], 1, "files", 120),
+                                              "tests/growth", "tests/rest"], 1, "files", 120),
 ]
 E2E = [
     ("browser", ["tests/e2e"], 4, "files", 2400),

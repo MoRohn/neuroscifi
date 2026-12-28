@@ -71,7 +71,7 @@ class Gap:
 
 DATABASES = {
     "individual": "The individual's own file `<name>.sqlite` (schema.MIGRATIONS: core, Web Cortex, voice, research "
-                  "nodes, imagined store, artifact index, MCS, sleep, learning, foresight, conversation). In every "
+                  "nodes, imagined store, artifact index, MCS, sleep, learning, foresight, conversation, growth, Rest). In every "
                   "checkpoint archive; a restore or "
                   "rewrite replays "
                   "the live file's forgets into the copy (checkpoints._replay).",
@@ -252,6 +252,14 @@ _DIALOGUE_REPLAY = ("instance.checkpoints:_replay", "dialogue.store:carry", *_RO
                     "instance.governance:replay_voice_forgets")
 _FORGET_PLACE = ("tests/nervous/test_foresight_forget_place.py::"
                  "test_forget_place_deletes_decisions_corrections_and_associations_of_that_place_only")
+_GROWTH_FORGET = "tests/growth/test_growth_forget.py::"
+_GROWTH_RESTORE = "tests/growth/test_growth_restore.py::"
+_REST_STORE = "tests/rest/test_rest_storage.py::"
+_REST_FAMILY = _DIALOGUE_SURFACES + "test_a_removed_family_leaves_no_timing_either"
+_NERVOUS_42 = "tests/nervous/test_nervous_schema_42.py::"
+_GROWTH_BY = ("instance.governance:purge_growth", "growth.store:purge")
+_GROWTH_REPLAY = ("instance.governance:_premise_cascade", "growth.store:carry", *_WEB_REPLAY)
+_GROWTH_BACK = _GROWTH_RESTORE + "test_nothing_forgotten_undone_or_spent_comes_back"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -1391,10 +1399,92 @@ INDIVIDUAL = {
         "tombstone", "The ids of forgotten exchanges and learned items, with a time: payload-free, so that a restore "
         "or a rewrite of an older archive removes them from the copy (dialogue.store:carry).",
         test=(_DIALOGUE + "test_a_restore_of_an_older_archive_brings_back_nothing_forgotten_withdrawn_or_retired",)),
+    # ---- growth and Rest (migration 42; growth/, rest/ and nervous/record.py write them) ----
+    "growth_opportunities": Rule(
+        "orphan", "What could be learned or changed, and what became of it: digests, fixed words, predicate names, "
+        "figures and typed references. When a forget takes its last evidence, or its skill or the skill's body, it is "
+        "withdrawn (`lapsed` when it was retained): the row stays, naming nothing, so that it is not proposed again "
+        "on the same evidence. A removed project's digest is cleared (instance.forgetting:forget). A restore keeps "
+        "what both files hold as the live file has it, and brings the live file's closed ones stripped to digests.",
+        by=(*_GROWTH_BY, "growth.store:forget_project"), replay=_GROWTH_REPLAY,
+        test=(_GROWTH_FORGET + "test_forgetting_the_evidence_withdraws_what_rested_on_it",
+              _GROWTH_FORGET + "test_a_removed_project_leaves_no_digest", _GROWTH_BACK)),
+    "growth_refs": Rule(
+        "cascade", "What a row of growth rests on or made, as a kind and an id. A row goes with what it names (an "
+        "episode, a skill, a research task, a knowledge item, the last claim of an id: the triggers "
+        "growth_refs_follow_*) and with its owner, live and in a replayed copy.",
+        by=_WEB_CORE, replay=_GROWTH_REPLAY,
+        test=(_GROWTH_FORGET + "test_every_reference_goes_with_what_it_names", _GROWTH_BACK)),
+    "growth_steps": Rule(
+        "orphan", "The leased work queue: fixed words, figures, typed references, a worker's name and times. The steps "
+        "not done go with their opportunity's withdrawal. A restore keeps the live file's steps of the opportunities "
+        "both hold, none leased.",
+        by=(*_GROWTH_BY, "growth.queue:drop_unfinished"), replay=(*_GROWTH_REPLAY, "growth.queue:carry"),
+        test=(_GROWTH_FORGET + "test_forgetting_the_evidence_withdraws_what_rested_on_it", _GROWTH_BACK)),
+    "growth_forecasts": Rule(
+        "orphan", "What was expected and what came of it: a probability, figures, fixed words and digests. A removed "
+        "project's open forecasts are resolved `unknown` and its digest is cleared from every row; a restore keeps the "
+        "live file's rows of those both hold, and none whose opportunity the copy lacks.",
+        by=("growth.store:forget_project", "growth.forecasts:forget_project"),
+        replay=("growth.store:carry", "growth.forecasts:carry"),
+        test=(_GROWTH_FORGET + "test_a_removed_project_leaves_no_digest", _GROWTH_BACK)),
+    "growth_methods": Rule(
+        "audit", "The versions of each way of learning: rule names, bounded numbers, states and figures. A restore "
+        "carries the live file's rows (growth.methods:carry), so a reverted version is never in force again.",
+        test=(_GROWTH_BACK,)),
+    "growth_method_links": Rule(
+        "cascade", "Which versions made a skill: ids and fixed words. Goes with the skill (trigger "
+        "growth_method_links_follow_skill).",
+        by=("nervous.record:carry",), replay=("growth.store:carry", "growth.methods:carry"),
+        test=(_GROWTH_FORGET + "test_every_reference_goes_with_what_it_names",)),
+    "growth_sources": Rule(
+        "cascade", "Where research found something: a public address, a version, a licence id and digests, never the "
+        "text. Goes with the research task that retrieved it (trigger growth_refs_follow_web_tasks).",
+        by=_WEB_CORE, replay=(*_WEB_REPLAY, "growth.store:carry", "growth.discovery:carry"),
+        test=(_GROWTH_FORGET + "test_a_source_goes_with_the_task_that_retrieved_it", _GROWTH_BACK)),
+    "growth_days": Rule(
+        "numbers", "How many research tasks growth submitted on a local day, and the salted digests of the "
+        "opportunities it submitted. It only goes up: a forgotten task refunds nothing, and a restore keeps the higher "
+        "count of the two files.",
+        test=("tests/growth/test_growth_days.py::test_forgetting_the_task_refunds_nothing", _GROWTH_BACK)),
+    "rest_marks": Rule(
+        "cascade", "The time of the last event of each person and way of talking, overwritten by the next. Goes with "
+        "the person (a Pocket family's last device), and all of them when Rest or its observing is turned off; a "
+        "restored copy holds none.",
+        by=("rest.observe:forget_person", "dialogue.config:forget_person", "pocket.server:forget_family"),
+        replay=("rest.observe:carry",),
+        test=(_REST_STORE + "test_a_removed_family_leaves_no_timing", _REST_FAMILY,
+              _REST_STORE + "test_turning_rest_or_observing_off_takes_the_last_events",
+              _REST_STORE + "test_a_restore_carries_the_live_files_gaps_and_no_mark")),
+    "rest_gaps": Rule(
+        "cascade", "When each person was away, in five-minute buckets with fixed words. Goes with the person; closed "
+        "gaps go after 180 days and beyond 400 per person (rest.observe:prune). A restore carries the live file's rows, "
+        "so a removed person's never come back.",
+        by=("rest.observe:forget_person", "dialogue.config:forget_person", "pocket.server:forget_family"),
+        replay=("rest.observe:carry",),
+        test=(_REST_STORE + "test_a_removed_family_leaves_no_timing", _REST_FAMILY,
+              _REST_STORE + "test_old_and_surplus_gaps_are_pruned",
+              _REST_STORE + "test_a_restore_carries_the_live_files_gaps_and_no_mark")),
+    "rest_watch": Rule(
+        "unrelated", "Since when the machine was watched without a break: monotonic and boot data of one start of the "
+        "machine, no time of day. Deleted when Rest or its observing is turned off, and from every restored copy."),
+    "rest_periods": Rule(
+        "numbers", "The periods in which Rest worked: times, figures, fixed words and an id. A restore carries the live "
+        "file's rows, none left open.",
+        test=(_REST_STORE + "test_a_restore_carries_the_live_files_gaps_and_no_mark",)),
+    "nervous_trial_days": Rule(
+        "numbers", "How many sandbox operations were spent on a local day. It only goes up; a restore keeps the higher "
+        "count of the two files.",
+        test=(_NERVOUS_42 + "test_a_days_trial_operations_stop_at_the_cap_and_never_go_down", _GROWTH_BACK)),
+    "nervous_reviews": Rule(
+        "cascade", "Why a skill was looked at again and what was decided: ids, fixed words and figures. Goes with the "
+        "skill, and with the skill's body when a source is forgotten (triggers nervous_reviews_follow_*).",
+        by=_WEB_CORE, replay=(*_WEB_REPLAY, "nervous.record:carry"),
+        test=(_NERVOUS_42 + "test_a_review_goes_with_its_skill_and_with_the_skills_body", _GROWTH_BACK)),
     # ---- SQLite's own ----
     "sqlite_sequence": Rule(
         "numbers", "The highest id issued per AUTOINCREMENT table. A restore raises the evidence entry to the live "
-        "file's so no seq is ever issued twice, and the knowledge and hypothesis entries likewise, so an id issued "
+        "file's so no seq is ever issued twice, and the knowledge, hypothesis and gap entries likewise, so an id issued "
         "and forgotten after the archive was taken is never issued again.",
         replay=("instance.checkpoints:_replay",),
         test=(_CONSOLIDATION + "test_a_restored_copy_never_issues_an_evidence_seq_the_live_file_used",
@@ -1670,6 +1760,8 @@ SETTINGS = {
                  "the owner's. A removed family's switches go with it (dialogue/config.forget_person). Carried whole "
                  "as it stands even when damaged: a damaged row reads as talking and learning off, and so does its "
                  "copy; a family removed after the archive was written has no switches in the restored copy."),
+    "rest": ("carried", "The Rest settings (rest/config.py): the switch, the waiting time and the daily limits; no "
+             "content of the owner's. A damaged row reads as off."),
 }
 
 # Files the product writes that are not SQLite and can hold the owner's text or what was derived from it, by path

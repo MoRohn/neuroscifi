@@ -125,6 +125,7 @@ ADDED_29 |= _added("web_projects") | _added("web_surfaces") | _added("web_update
 ADDED_29 |= _added("approval_choices")     # and 37's (the owner's standing choices, tests/instance/test_approvals.py), empty
 ADDED_29 |= _added("foresight_")     # and 38's (PREDICTIVE, tests/foresight/test_foresight_store.py), empty
 ADDED_29 |= _added("dialogue_")      # and 39's (RELATIONAL, tests/dialogue/test_storage.py), empty
+ADDED_29 |= _added("growth_") | _added("rest_")      # and 42's (CONTINUAL, tests/instance/test_migration_42.py), empty
 HEAD_23 = "f663db7"          # the commit lane 4-C1 started from: schema 23
 
 

@@ -294,6 +294,7 @@ def _conversation(db, subject, now, *, turn_id=None, also=None) -> tuple:
 
 def _forget_project(db, name, now) -> dict:
     """A project's name leaves every surface that had it active and every tag (the tagged items stay, as standing)."""
+    from ..growth import store as growth
     from ..webcortex import projects
     project = projects.name(name)
     if project is None:
@@ -301,11 +302,12 @@ def _forget_project(db, name, now) -> dict:
     with store.write(db):
         surfaces = db.execute("UPDATE web_surfaces SET project=NULL WHERE project=?", (project,)).rowcount
         tags = db.execute("DELETE FROM web_projects WHERE project=?", (project,)).rowcount
-        if not surfaces and not tags:
+        grown = growth.forget_project(db, project, now)
+        if not surfaces and not tags and not grown:
             return {"status": "absent", "effects": {}}
         from . import governance
         stale = governance._stale_all(db)
-        effects = {"surfaces": surfaces, "tags": tags, "checkpoints_stale": stale,
+        effects = {"surfaces": surfaces, "tags": tags, **({"growth": grown} if grown else {}), "checkpoints_stale": stale,
                    "state_version": store.bump_state_version(db)}
         db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES('project','project',?,?)",
                    (now, json.dumps(effects, sort_keys=True)))

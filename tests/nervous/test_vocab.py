@@ -37,6 +37,7 @@ TUPLES += ("RELATIONS", "NOT_CHECKED")                                     # N20
 TUPLES += ("DERIVED_CONTENT",)                                             # N22: ruling R-19
 DICTS += ("DERIVED_CONTENT_ARGS",)                                         # N22: ruling R-19
 TUPLES += ("QUOTE_LEAD_INS",)                                              # S2b: ruling R-14 (routing)
+TUPLES += ("REVIEW_TRIGGERS", "REVIEW_DECISIONS")                         # schema 42: a skill's review
 # lane N1's lists of AMENDMENTS A1-A4 and A8 (below `# --- N1 ---`; checked in tests/nervous/test_vocab_n1.py)
 N1_LISTS = ("VERB_HOWS", "VERB_RISK_CEILING", "NAVIGATE_CUES", "CHANGE_CUES", "COMMUNICATE_CUES", "REMOVE_CUES",
             "PERMANENCE_CUES", "VALUE_SOURCES", "KEY_MODIFIERS", "KEYS", "TARGET_KINDS")
@@ -160,6 +161,12 @@ def test_the_skill_transitions_are_the_specs_table():
         ("active", "superseded", "superseded_by_version"),
         ("active", "retired", "decayed"), ("active", "retired", "owner"),
         ("superseded", "active", "restored_by_rollback"),
+        # out of use, back after a new validation, and what a review ends (schema 42)
+        ("active", "quarantined", "dependency"), ("active", "quarantined", "review"),
+        ("active", "quarantined", "restore"), ("quarantined", "active", "revalidated"),
+        ("quarantined", "retired", "review"), ("quarantined", "retired", "owner"),
+        ("active", "retired", "consolidated"), ("active", "retired", "obsolete"),
+        ("quarantined", "retired", "source_forgotten"),
         # the forget trigger: any non-terminal state, and `rolled_back` (section 4.4: "whatever its state")
         ("proposed", "retired", "source_forgotten"), ("eligible", "retired", "source_forgotten"),
         ("active", "retired", "source_forgotten"), ("superseded", "retired", "source_forgotten"),
@@ -168,7 +175,7 @@ def test_the_skill_transitions_are_the_specs_table():
     assert set(vocab.SKILL_TRANSITIONS) == expected and len(vocab.SKILL_TRANSITIONS) == len(expected)
     assert not any(a == "retired" for a, _b, _r in vocab.SKILL_TRANSITIONS)       # retired is left by nothing
     assert all(r == "source_forgotten" for a, _b, r in vocab.SKILL_TRANSITIONS if a == "rolled_back")
-    assert {r for _a, _b, r in vocab.SKILL_TRANSITIONS} | {"induced"} == set(vocab.SKILL_REASONS)
+    assert {r for _a, _b, r in vocab.SKILL_TRANSITIONS} | {"induced", "recovered"} == set(vocab.SKILL_REASONS)
 
 
 def test_every_transition_table_uses_only_declared_states():

@@ -32,6 +32,10 @@ class LeaseHeld(InstanceError):
     http_status = 423
 
 
+class LostLease(Conflict):
+    """A step or a period is no longer held by the one who writes to it: it stops, and writes nothing more."""
+
+
 class WritesPaused(InstanceError):
     """Regulation paused new writes; reads and approved skills remain available."""
     http_status = 507

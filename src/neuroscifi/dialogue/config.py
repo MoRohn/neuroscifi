@@ -73,7 +73,11 @@ def set_(db, changes: dict, now=None, *, person=None) -> dict:
 
 
 def forget_person(db, person) -> None:
-    """A removed Pocket family leaves no setting behind. Caller owns the transaction."""
+    """A removed Pocket family leaves no setting behind, and no timing (rest/observe.py). Caller owns the
+    transaction."""
+    from ..rest import observe
+
+    observe.forget_person(db, person)
     held = _held(db)
     if held and held.get(PEOPLE, {}).pop(person, None) is not None:
         _keep(db, held)

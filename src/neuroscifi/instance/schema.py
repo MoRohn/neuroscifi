@@ -894,13 +894,16 @@ _TRIGGERS_26 = {
 # shape SLEEP_REF_ID gives for it, or an agenda id ("sla_" + 32 hex); object keys are fixed words, never references.
 # governance.purge_sleep finds what a forget removed by these shapes (also inside a longer string, to fail safe).
 SLEEP_REF_TABLES = {"knowledge": "web_knowledge", "hypothesis": "web_hypotheses", "prediction": "web_predictions",
-                    "claim": "web_claims", "feedback": "web_feedback", "task": "web_tasks"}
+                    "claim": "web_claims", "feedback": "web_feedback", "task": "web_tasks",
+                    "opportunity": "growth_opportunities"}
 # The id each kind's table holds, as the product writes it (a Python regex of the whole id): an INTEGER PRIMARY KEY
 # in decimal with no leading zero (at most 19 digits: SQLite's largest rowid); a claim's id is claims._claim_id (24
-# lowercase hex of a sha256); a task's is orchestrator.submit's uuid4 text (8-4-4-4-12 lowercase hex).
+# lowercase hex of a sha256); a task's is orchestrator.submit's uuid4 text (8-4-4-4-12 lowercase hex); an
+# opportunity's is growth.store.new_id's.
 SLEEP_INTEGER_KINDS = ("knowledge", "hypothesis", "prediction", "feedback")
 SLEEP_REF_ID = dict.fromkeys(SLEEP_INTEGER_KINDS, "[1-9][0-9]{0,18}") | {
-    "claim": "[0-9a-f]{24}", "task": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"}
+    "claim": "[0-9a-f]{24}", "task": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    "opportunity": "go_[0-9a-f]{32}"}       # (schema 42; in step results only: sleep_agenda.ref takes no such kind)
 SLEEP_OPEN_STATES = ("running", "paused", "yielding", "closing")
 _SLEEP_STATES = SLEEP_OPEN_STATES + ("completed", "cancelled", "missed")
 # Bytes of one JSON value: a report or a day's snapshot holds counts and at most a few thousand references (a task's
@@ -1887,7 +1890,7 @@ NERVOUS_REF_OWNERS = ("episode", "skill", "policy", "request")                  
 NERVOUS_REF_KINDS = ("task", "event", "episode", "skill", "pending", "ledger", "device", "grant", "policy",
                      "percept")                                                               # vocab.REF_KINDS
 NERVOUS_ID_PREFIXES = {"grant": "ng_", "episode": "ne_", "skill": "nk_", "trial": "nt_", "policy": "np_",
-                       "request": "nq_", "capture": "nc_"}                                    # vocab.ID_PREFIXES
+                       "request": "nq_", "capture": "nc_", "review": "nv_"}                   # vocab.ID_PREFIXES
 _NERVOUS_DETAIL_MAX = 4096          # bytes of a grant's detail
 _NERVOUS_UUID = "-".join("[0-9a-f]" * n for n in (8, 4, 4, 4, 12))
 
@@ -2297,18 +2300,29 @@ _MIGRATION_NERVOUS_W2 = _REBUILD_WEB_TASKS_30 + """
 # words are nervous/vocab.py's, written out here as W1's are (tests/nervous/test_nervous_schema_31.py).
 NERVOUS_W3_TABLES = ("nervous_skills", "nervous_trials", "nervous_policies")
 NERVOUS_TABLES = NERVOUS_W1_TABLES + NERVOUS_W2_TABLES + NERVOUS_W3_TABLES
-NERVOUS_SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")  # vocab.SKILL_STATES
-NERVOUS_SKILL_REASONS = ("trial_failed", "regression_failed", "owner", "live_failure", "source_forgotten", "decayed",
+# (the words of version 31 as it was released: its text is made from these, and version 42 adds to them)
+_W3_SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")
+_W3_SKILL_REASONS = ("trial_failed", "regression_failed", "owner", "live_failure", "source_forgotten", "decayed",
                          "superseded_by_version", "restored_by_rollback", "induced", "trials_passed",
-                         "validated")                                                          # vocab.SKILL_REASONS
-# vocab.SKILL_TRANSITIONS: (from, to, reason); a new row is `proposed`, `induced`
-NERVOUS_SKILL_TRANSITIONS = (
+                         "validated")
+# (from, to, reason); a new row is `proposed`, `induced`
+_W3_SKILL_TRANSITIONS = (
     ("proposed", "eligible", "trials_passed"), ("proposed", "retired", "trial_failed"),
     ("proposed", "retired", "regression_failed"), ("proposed", "retired", "owner"), ("eligible", "active", "owner"),
     ("eligible", "active", "validated"), ("eligible", "retired", "owner"), ("eligible", "retired", "regression_failed"),
     ("active", "rolled_back", "live_failure"), ("active", "rolled_back", "owner"),
     ("active", "superseded", "superseded_by_version"), ("active", "retired", "decayed"), ("active", "retired", "owner"),
     ("superseded", "active", "restored_by_rollback"),
+) + tuple((s, "retired", "source_forgotten") for s in _W3_SKILL_STATES if s != "retired")
+# What version 42 adds: a skill that must be looked at again is `quarantined`, out of use until it is validated anew.
+NERVOUS_SKILL_STATES = _W3_SKILL_STATES + ("quarantined",)                                     # vocab.SKILL_STATES
+NERVOUS_SKILL_REASONS = _W3_SKILL_REASONS + ("dependency", "review", "restore", "revalidated", "consolidated",
+                                             "obsolete", "recovered")                          # vocab.SKILL_REASONS
+# vocab.SKILL_TRANSITIONS: (from, to, reason); a new row is `proposed`, `induced` (or `recovered`: proposed again)
+NERVOUS_SKILL_TRANSITIONS = tuple(m for m in _W3_SKILL_TRANSITIONS if m[2] != "source_forgotten") + (
+    ("active", "quarantined", "dependency"), ("active", "quarantined", "review"), ("active", "quarantined", "restore"),
+    ("quarantined", "active", "revalidated"), ("quarantined", "retired", "review"), ("quarantined", "retired", "owner"),
+    ("active", "retired", "consolidated"), ("active", "retired", "obsolete"),
 ) + tuple((s, "retired", "source_forgotten") for s in NERVOUS_SKILL_STATES if s != "retired")
 NERVOUS_TRIAL_KINDS = ("replay", "sandbox", "regression")                                   # vocab.TRIAL_KINDS
 NERVOUS_REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_weights",
@@ -2321,7 +2335,8 @@ NERVOUS_POLICY_TRANSITIONS = (("in_force", "kept"), ("in_force", "reverted"),
                               ("in_force", "superseded"))                                  # vocab.POLICY_TRANSITIONS
 # Each (state, reason) a skill row may hold: a new row's, and the end of every move (a restore's carry inserts the
 # live file's rows verbatim, in any of these).
-NERVOUS_SKILL_HOLDS = tuple(dict.fromkeys((("proposed", "induced"),
+_W3_SKILL_HOLDS = tuple(dict.fromkeys((("proposed", "induced"), *((b, r) for _a, b, r in _W3_SKILL_TRANSITIONS))))
+NERVOUS_SKILL_HOLDS = tuple(dict.fromkeys((*_W3_SKILL_HOLDS, ("proposed", "recovered"),
                                            *((b, r) for _a, b, r in NERVOUS_SKILL_TRANSITIONS))))
 _NERVOUS_BODY_MAX = 32768           # bytes of a skill body (SPEC 4.4)
 _NERVOUS_FIGURES_MAX = 4096         # bytes of a trial's detail, a skill's evidence, a policy's signal
@@ -2349,6 +2364,14 @@ def _nfigures_bad(expr, kind="object"):
             "OR length(t.fullkey) - length(replace(replace(t.fullkey, '.', ''), '[', '')) > 3))")
 
 
+def _skill_moves(transitions):
+    return ("CREATE TRIGGER IF NOT EXISTS nervous_skills_moves BEFORE UPDATE OF state, reason ON nervous_skills\n"
+            "      WHEN (NEW.state IS NOT OLD.state OR NEW.reason IS NOT OLD.reason) AND NOT (" + " OR ".join(
+                f"(OLD.state = '{a}' AND NEW.state = '{b}' AND NEW.reason = '{r}')" for a, b, r in transitions)
+            + "\n        OR (OLD.state = 'retired' AND NEW.state = 'retired' AND NEW.reason = 'source_forgotten'))\n"
+            "      " + _lrefuse("a skill does not move that way") + ";")
+
+
 _MIGRATION_NERVOUS_W3 = """
     -- The skills (SPEC 11.2): a parameterised procedure induced by code from verified episodes of one intent class,
     -- one row per version of a lineage. nervous/record.py writes it; a state moves only along the table of SPEC 3.5
@@ -2359,8 +2382,8 @@ _MIGRATION_NERVOUS_W3 = """
       id TEXT PRIMARY KEY CHECK(""" + _id4("id", NERVOUS_ID_PREFIXES["skill"]) + """),
       lineage TEXT NOT NULL CHECK(""" + _nclass("lineage") + """),
       version INTEGER NOT NULL CHECK(typeof(version) = 'integer' AND version >= 1),
-      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", NERVOUS_SKILL_STATES) + """),
-      reason TEXT NOT NULL CHECK(""" + _lcheck_words("reason", NERVOUS_SKILL_REASONS) + """),
+      state TEXT NOT NULL CHECK(""" + _lcheck_words("state", _W3_SKILL_STATES) + """),
+      reason TEXT NOT NULL CHECK(""" + _lcheck_words("reason", _W3_SKILL_REASONS) + """),
       environment TEXT NOT NULL CHECK(""" + _lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS) + """),
       env_class TEXT NOT NULL CHECK(""" + _nclass("env_class") + """),
       intent_class TEXT NOT NULL CHECK(""" + _nclass("intent_class") + """),
@@ -2382,7 +2405,7 @@ _MIGRATION_NERVOUS_W3 = """
       state_at REAL NOT NULL CHECK(""" + _instant("state_at") + """ AND state_at >= created_at),
       updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at),
       UNIQUE(lineage, version),
-      CHECK(""" + " OR ".join(f"(state = '{s}' AND reason = '{r}')" for s, r in NERVOUS_SKILL_HOLDS) + """),
+      CHECK(""" + " OR ".join(f"(state = '{s}' AND reason = '{r}')" for s, r in _W3_SKILL_HOLDS) + """),
       CHECK((body IS NULL) = (reason = 'source_forgotten')));
     CREATE UNIQUE INDEX IF NOT EXISTS nervous_skills_one_active ON nervous_skills(lineage) WHERE state = 'active';
     CREATE INDEX IF NOT EXISTS nervous_skills_class ON nervous_skills(intent_class, env_class, state);
@@ -2397,11 +2420,7 @@ _MIGRATION_NERVOUS_W3 = """
       """ + _lrefuse("a skill's evidence is figures") + """;
     -- (a state and its reason move together, along the table; a skill already retired may still lose its body when a
     -- source is forgotten)
-    CREATE TRIGGER IF NOT EXISTS nervous_skills_moves BEFORE UPDATE OF state, reason ON nervous_skills
-      WHEN (NEW.state IS NOT OLD.state OR NEW.reason IS NOT OLD.reason) AND NOT (""" + " OR ".join(
-    f"(OLD.state = '{a}' AND NEW.state = '{b}' AND NEW.reason = '{r}')" for a, b, r in NERVOUS_SKILL_TRANSITIONS) + """
-        OR (OLD.state = 'retired' AND NEW.state = 'retired' AND NEW.reason = 'source_forgotten'))
-      """ + _lrefuse("a skill does not move that way") + """;
+    """ + _skill_moves(_W3_SKILL_TRANSITIONS) + """
     """ + _lfixed("nervous_skills", _NSKILL_FIXED, "a skill's lineage, version, class and body digest") + """;
     CREATE TRIGGER IF NOT EXISTS nervous_skills_body_only_cleared BEFORE UPDATE OF body ON nervous_skills
       WHEN NEW.body IS NOT OLD.body AND NOT (NEW.body IS NULL AND NEW.reason = 'source_forgotten')
@@ -3261,6 +3280,584 @@ def _migration_41() -> str:
 
 
 _MIGRATION_41 = _migration_41()
+
+# Version 42 (CONTINUAL): what the scheduled learning process keeps (growth/), what Rest keeps (rest/) and two side
+# tables of the nervous record, after a rebuild of nervous_skills that lets a skill be quarantined and reviewed. No
+# column holds text of the owner's: ids, digests, fixed words, numbers, days and the public address of a source. JSON
+# values hold numbers, words and typed references of the kinds of _GROWTH_JSON_REFS, whose ids are random; a task, a
+# knowledge item and a claim are named only by a row of growth_refs, which goes by trigger with what it names.
+# Every table is empty until the owner turns `rest` on. The words are the one list growth/vocab.py and rest/ read.
+GROWTH_VERSION = 42
+GROWTH_TABLES = ("growth_opportunities", "growth_refs", "growth_steps", "growth_forecasts", "growth_methods",
+                 "growth_method_links", "growth_sources", "growth_days")
+REST_TABLES = ("rest_marks", "rest_gaps", "rest_watch", "rest_periods")
+NERVOUS_GROWTH_TABLES = ("nervous_trial_days", "nervous_reviews")      # nervous/record.py writes them
+GROWTH_ID_PREFIXES = {"opportunity": "go_", "step": "gs_", "forecast": "gf_", "method": "gm_", "source": "gx_"}
+REST_ID_PREFIXES = {"period": "rp_"}
+GROWTH_KINDS = ("atomic", "composite", "upgrade", "consolidate", "retire", "review", "research", "method")
+GROWTH_SOURCES_OF_NEED = ("repeat_success", "slow_path", "failure", "correction", "retry", "abandoned",
+                          "rejected_candidate", "near_match", "composition_gap", "one_off", "forecast", "external",
+                          "lifecycle", "method")
+GROWTH_STATES = ("noted", "screened", "planned", "building", "testing", "gated", "active", "retained", "rejected",
+                 "inactive", "expired", "withdrawn", "lapsed")
+GROWTH_CLOSED_STATES = ("rejected", "inactive", "expired", "withdrawn", "retained", "lapsed")
+GROWTH_UNDECIDED_STATES = ("noted", "screened", "planned", "building", "testing", "gated")
+GROWTH_TRANSITIONS = (
+    ("noted", "screened"), ("screened", "planned"), ("planned", "building"), ("building", "testing"),
+    ("testing", "gated"), ("gated", "active"), ("active", "retained"),
+    ("building", "planned"), ("testing", "planned"), ("gated", "planned"),       # a pinned version changed
+    ("active", "lapsed"), ("retained", "lapsed"), ("active", "withdrawn"),
+) + tuple((s, end) for s in GROWTH_UNDECIDED_STATES for end in ("rejected", "inactive", "expired", "withdrawn"))
+GROWTH_HOLDS = ("budget", "evidence", "grant", "sleep_reserved", "suppressed", "research_off")
+GROWTH_WAYS = ("reuse", "adapt", "compose", "induce", "primitive", "none")
+GROWTH_RETENTION = ("held", "lost", "unknown")
+GROWTH_STEP_KINDS = ("review", "plan", "induce", "compose", "trial", "gate", "research", "harvest", "settle", "locate",
+                     "challenge", "compare", "lifecycle")
+GROWTH_STEP_STATES = ("queued", "leased", "done", "failed", "cancelled", "expired")
+GROWTH_STEP_FINISHED = ("done", "failed", "cancelled", "expired")
+GROWTH_STEP_TRANSITIONS = (("queued", "leased"), ("leased", "queued"), ("queued", "cancelled"),
+                           ("queued", "expired")) + tuple(("leased", s) for s in GROWTH_STEP_FINISHED)
+GROWTH_MODES = ("rest", "sleep", "use")
+GROWTH_REF_OWNERS = ("opportunity", "forecast", "step", "source", "method")
+GROWTH_REF_ROLES = ("evidence", "against", "subject", "component", "result", "task", "knowledge", "claim", "cycle",
+                    "period")
+GROWTH_REF_KINDS = ("episode", "skill", "trial", "task", "knowledge", "claim", "review", "opportunity", "method",
+                    "source")
+GROWTH_FORECAST_KINDS = ("need", "step_choice", "availability", "hypothesis", "method_effect", "abstain")
+GROWTH_DEMANDS = ("solicited", "scheduled", "spontaneous")
+GROWTH_CHECK_WORDS = ("request_matched", "step_finished", "gap_lasted", "advantage_seen", "delayed_success")
+GROWTH_FORECAST_STATES = ("open", "resolved", "revised")
+GROWTH_OUTCOMES = ("hit", "miss", "failed", "expired", "unknown")
+GROWTH_STAGES = ("discovery", "development", "validation", "retention", "selection")
+GROWTH_METHOD_STATES = ("baseline", "challenger", "adopted", "rejected", "reverted", "superseded")
+GROWTH_METHOD_TRANSITIONS = (("baseline", "superseded"), ("challenger", "adopted"), ("challenger", "rejected"),
+                             ("adopted", "reverted"), ("adopted", "superseded"), ("superseded", "adopted"))
+GROWTH_SOURCE_TYPES = ("repository", "paper", "tool")
+GROWTH_SOURCE_EVIDENCE = ("live", "cached", "simulated")
+GROWTH_SOURCE_STATES = ("provisional", "used", "contradicted", "withdrawn", "unchanged")
+GROWTH_SOURCE_TRANSITIONS = (("provisional", "used"), ("provisional", "contradicted"), ("provisional", "withdrawn"),
+                             ("used", "contradicted"), ("used", "withdrawn"))
+REST_MODALITIES = ("typed", "voice", "pocket", "tool")
+REST_GAP_ENDS = ("returned", "censored_suspend", "censored_down", "censored_stale", "censored_restore")
+REST_SESSIONS = ("brief", "short", "long")
+REST_UNCERTAIN = ("suspend", "downtime", "stale", "clock", "restore")
+REST_CLOSE_REASONS = ("user_returned", "sleep_boundary", "no_work", "no_time", "quiet", "audio", "pressure",
+                      "writes_paused", "halted", "budget_spent", "lost", "error", "restored", "rest_off")
+REST_ENTRIES = ("fixed", "fallback", "personal")
+REST_HANDOFFS = ("to_sleep", "from_sleep", "both")
+NERVOUS_REVIEW_TRIGGERS = ("inactive", "overdue", "evidence_changed", "dependency_changed", "live_failure",
+                           "near_duplicate", "method_reverted", "restore")                     # vocab.REVIEW_TRIGGERS
+NERVOUS_REVIEW_DECISIONS = ("keep", "retest", "consolidate", "upgrade", "quarantine", "revert",
+                            "retire")                                                          # vocab.REVIEW_DECISIONS
+# The kinds a JSON value may name, and their ids: all random, none made from a word of the owner's.
+_GROWTH_JSON_REFS = {**{k: GROWTH_ID_PREFIXES[k] for k in GROWTH_ID_PREFIXES},
+                     **{k: NERVOUS_ID_PREFIXES[k] for k in ("episode", "skill", "trial", "review")}}
+_GROWTH_JSON_MAX = 8192             # bytes of one JSON value
+
+
+def _g_one_of(column, words):
+    """SQL: `column` is '' or one of `words`."""
+    return _lcheck_words(column, ("", *words))
+
+
+def _g_hex(column, n):
+    return f"({_txt(column)} AND length({column}) = {n} AND {column} NOT GLOB '*[^0-9a-f]*')"
+
+
+def _g_token(expr):
+    """SQL: `expr` is a fixed word, a digest or a number's name: 1 to 64 of a-z, 0-9 and '_'."""
+    return f"(length({expr}) BETWEEN 1 AND 64 AND {expr} NOT GLOB '*[^a-z0-9_]*')"
+
+
+def _g_ref(expr, kinds=tuple(_GROWTH_JSON_REFS)):
+    """SQL: `expr` is one typed reference "<kind>:<id>" of `kinds`."""
+    return "(" + " OR ".join(f"{expr} GLOB '{k}:{_GROWTH_JSON_REFS[k]}{'[0-9a-f]' * 32}'" for k in kinds) + ")"
+
+
+def _g_day(column):
+    return (f"({_txt(column)} AND {column} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "
+            f"AND date({column}) IS {column})")
+
+
+def _g_json_bad(expr, kind="object"):
+    """SQL: the JSON text `expr` holds more than numbers, words (_g_token), typed references and true or false, or an
+    object key that is no short word: no text of a request, a page or a name can be stored."""
+    value = f"(CASE WHEN json_valid({expr}) AND json_type({expr}) = '{kind}' THEN {expr} END)"
+    return (f"({value} IS NULL OR EXISTS (SELECT 1 FROM json_tree({value}) t WHERE t.type = 'null' "
+            f"OR (t.type = 'text' AND NOT {_g_token('t.atom')} AND NOT {_g_ref('t.atom')}) "
+            f"OR (typeof(t.key) = 'text' AND (length(t.key) NOT BETWEEN 1 AND 32 OR t.key GLOB '*[^a-z0-9_]*'))))")
+
+
+def _g_json_triggers(table, columns, what):
+    """The triggers that refuse such JSON in `columns` ({name: JSON type}; a NULL is not looked at)."""
+    bad = " OR ".join(f"(NEW.{c} IS NOT NULL AND {_g_json_bad(f'NEW.{c}', kind)})" for c, kind in columns.items())
+    message = _lrefuse(f"{what} holds figures, fixed words and references only")
+    return (f"CREATE TRIGGER IF NOT EXISTS {table}_words_only_i BEFORE INSERT ON {table} WHEN {bad} {message};\n"
+            f"    CREATE TRIGGER IF NOT EXISTS {table}_words_only_u BEFORE UPDATE OF {', '.join(columns)} ON {table} "
+            f"WHEN {bad} {message};")
+
+
+def _g_changed(columns):
+    return " OR ".join(f"NEW.{c} IS NOT OLD.{c}" for c in columns)
+
+
+def _g_only_cleared(table):
+    return f"""CREATE TRIGGER IF NOT EXISTS {table}_project_only_cleared BEFORE UPDATE OF project_digest ON {table}
+      WHEN NEW.project_digest IS NOT OLD.project_digest AND NEW.project_digest IS NOT NULL
+      {_lrefuse("a row's project is only ever cleared")};"""
+
+
+def _rebuild_nervous_skills() -> str:
+    """nervous_skills again with the words, moves and holdings of today (NERVOUS_SKILL_*) in place of version 31's.
+    Every row is copied as it is, with its rowid; the table, its indexes and its triggers are made from the texts of
+    the versions that made them (31, and 32's trigger for a skill from a device). The names the file held before are
+    kept in a temporary table and compared at the end of the migration (_SKILLS_KEPT)."""
+    def between(text, start, end):
+        i = text.index(start)
+        return text[i:text.index(end, i)]
+
+    table = between(_MIGRATION_NERVOUS_W3, "    CREATE TABLE IF NOT EXISTS nervous_skills(",
+                    "    -- The trials of a skill")
+    holds = "CHECK(" + " OR ".join(f"(state = '{s}' AND reason = '{r}')" for s, r in _W3_SKILL_HOLDS) + ")"
+    moves = _skill_moves(_W3_SKILL_TRANSITIONS)
+    for was, now in ((_lcheck_words("state", _W3_SKILL_STATES), _lcheck_words("state", NERVOUS_SKILL_STATES)),
+                     (_lcheck_words("reason", _W3_SKILL_REASONS), _lcheck_words("reason", NERVOUS_SKILL_REASONS)),
+                     (holds, "CHECK(" + " OR ".join(f"(state = '{s}' AND reason = '{r}')"
+                                                    for s, r in NERVOUS_SKILL_HOLDS) + ")"),
+                     (moves, _skill_moves(NERVOUS_SKILL_TRANSITIONS))):
+        if table.count(was) != 1:
+            raise AssertionError("version 31's nervous_skills is not what version 42 expects")
+        table = table.replace(was, now)
+    create = table.index("    CREATE UNIQUE INDEX")          # the rows go in before the triggers are made
+    cascade = between(_MIGRATION_NERVOUS_W3, "    CREATE TRIGGER IF NOT EXISTS nervous_skills_cascade",
+                      "    -- The forget of a source episode")
+    device = between(_MIGRATION_NERVOUS_W5, "    CREATE TRIGGER IF NOT EXISTS nervous_skills_device_origin_by_owner",
+                     "END;") + "END;\n"
+    names = ", ".join(("rowid", *_NSKILL_COLUMNS))
+    return (_SKILLS_BEFORE + "DROP TABLE IF EXISTS temp.nervous_skills_42;\n"
+            f"CREATE TEMP TABLE nervous_skills_42 AS SELECT rowid AS n, {', '.join(_NSKILL_COLUMNS)} "
+            "FROM main.nervous_skills;\n"
+            "DROP TABLE main.nervous_skills;\n" + table[:create]
+            + f"INSERT INTO main.nervous_skills({names}) SELECT n, {', '.join(_NSKILL_COLUMNS)} "
+            "FROM temp.nervous_skills_42 ORDER BY n;\n"
+            "DROP TABLE temp.nervous_skills_42;\n" + table[create:] + cascade + device)
+
+
+_NSKILL_COLUMNS = ("id", "lineage", "version", "state", "reason", "environment", "env_class", "intent_class", "verbs",
+                   "body", "body_digest", "support", "trials_passed", "trials_failed", "regressions_failed",
+                   "live_passed", "live_failed", "live_streak_failed", "lower", "evidence", "ledger_id",
+                   "origin_device", "created_at", "state_at", "updated_at")
+_ON_SKILLS = ("SELECT name FROM main.sqlite_master WHERE tbl_name = 'nervous_skills' AND type IN ('trigger','index') "
+              "AND sql IS NOT NULL")
+_SKILLS_BEFORE = ("DROP TABLE IF EXISTS temp.nervous_skills_had_42;\n"
+                  f"CREATE TEMP TABLE nervous_skills_had_42 AS {_ON_SKILLS};\n")
+# A trigger or an index the table had and the rebuild did not make again stops the migration, which is rolled back.
+_SKILLS_KEPT = ("DROP TABLE IF EXISTS temp.nervous_skills_lost_42;\n"
+                "CREATE TEMP TABLE nervous_skills_lost_42(n INTEGER "
+                "CONSTRAINT nervous_skills_keeps_every_trigger_and_index CHECK(n = 0));\n"
+                "INSERT INTO temp.nervous_skills_lost_42 SELECT count(*) FROM temp.nervous_skills_had_42 "
+                f"WHERE name NOT IN ({_ON_SKILLS});\n"
+                "DROP TABLE temp.nervous_skills_lost_42;\nDROP TABLE temp.nervous_skills_had_42;\n")
+
+_GO, _GS, _GF, _GM, _GX = GROWTH_ID_PREFIXES.values()
+_GREF_ID = " OR ".join((
+    *(f"(kind = '{k}' AND {_id4('ref', _GROWTH_JSON_REFS[k])})" for k in ("episode", "skill", "trial", "review",
+                                                                         "opportunity", "method", "source")),
+    f"(kind = 'task' AND {_txt('ref')} AND ref GLOB '{_NERVOUS_UUID}' AND length(ref) = 36)",
+    f"(kind = 'knowledge' AND {_txt('ref')} AND {_nrowid('ref')})", f"(kind = 'claim' AND {_g_hex('ref', 24)})"))
+_GREF_OWNER_ID = " OR ".join(f"(owner_kind = '{k}' AND {_id4('owner_id', GROWTH_ID_PREFIXES[k])})"
+                             for k in GROWTH_REF_OWNERS)
+_GO_FIXED = ("id", "digest", "kind", "source", "environment", "env_class", "effect_class", "shape", "parent", "depth",
+             "created_at")
+_GO_DECIDED = ("decision", "decision_reason", "decided_at", "decided_by", "methods", "parents", "chosen", "predicted")
+_GS_FIXED = ("id", "opportunity_id", "kind", "seq", "subject", "idem", "created_at")
+_GF_FIXED = ("id", "kind", "opportunity_id", "subject", "rank", "probability", "inputs", "alternatives", "choice",
+             "without", "version", "demand", "operation", "check_word", "committed_at", "due_at", "expires_at",
+             "revises")
+_GF_OUTCOME = ("state", "outcome", "ready", "resolved_at", "resolved_ref")
+_GM_FIXED = ("id", "stage", "slot", "rule", "params", "parent", "design", "basis", "created_at")
+_GX_FIXED = ("id", "type", "upstream", "version", "url", "retrieved_at", "evidence", "license", "content_digest",
+             "hints")
+_RG_FIXED = ("id", "person", "start_bucket", "modality", "prev_session", "scripted")
+_RP_FIXED = ("id", "opened_at", "entry", "gap_seconds", "horizon_seconds", "forecast_id")
+_NV_FIXED = ("id", "skill_id", "trigger_word", "opened_at")
+
+
+def _g_null(column, test):
+    return f"({column} IS NULL OR ({test}))"
+
+
+def _g_goes_with(owner, table):
+    """The trigger that takes a deleted row's own references with it."""
+    return (f"CREATE TRIGGER IF NOT EXISTS {table}_cascade AFTER DELETE ON {table} BEGIN "
+            f"DELETE FROM growth_refs WHERE owner_kind = '{owner}' AND owner_id = OLD.id; END;")
+
+
+_MIGRATION_42 = _rebuild_nervous_skills() + f"""
+    -- What could be learned or changed, and what became of it (growth/store.py). One open row per digest; a state
+    -- moves along GROWTH_TRANSITIONS, a decision and a retention answer are written once, a decided row is never
+    -- planned again.
+    CREATE TABLE IF NOT EXISTS growth_opportunities(
+      id TEXT PRIMARY KEY CHECK({_id4("id", _GO)}),
+      digest TEXT NOT NULL CHECK({_g_hex("digest", 32)}),
+      kind TEXT NOT NULL CHECK({_lcheck_words("kind", GROWTH_KINDS)}),
+      source TEXT NOT NULL CHECK({_lcheck_words("source", GROWTH_SOURCES_OF_NEED)}),
+      state TEXT NOT NULL CHECK({_lcheck_words("state", GROWTH_STATES)}),
+      hold TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("hold", GROWTH_HOLDS)}),
+      environment TEXT NOT NULL CHECK({_lcheck_words("environment", NERVOUS_ENVIRONMENT_KINDS)}),
+      env_class TEXT NOT NULL CHECK({_nclass("env_class")}),
+      effect_class TEXT NOT NULL CHECK({_nclass("effect_class")}),
+      project_digest TEXT CHECK({_g_null("project_digest", _digest4("project_digest"))}),
+      shape TEXT NOT NULL CHECK({_njson("shape", _GROWTH_JSON_MAX, "object")}),
+      parent TEXT CHECK({_g_null("parent", _id4("parent", _GO))}),
+      depth INTEGER NOT NULL DEFAULT 0 CHECK(typeof(depth) = 'integer' AND depth BETWEEN 0 AND 2),
+      alternatives TEXT NOT NULL DEFAULT '[]' CHECK({_njson("alternatives", _GROWTH_JSON_MAX, "array")}),
+      chosen TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("chosen", GROWTH_WAYS)}),
+      methods TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("methods", _GROWTH_JSON_MAX, "object")}),
+      parents TEXT NOT NULL DEFAULT '[]' CHECK({_njson("parents", _GROWTH_JSON_MAX, "array")}),
+      predicted TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("predicted", _GROWTH_JSON_MAX, "object")}),
+      contract TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("contract", _GROWTH_JSON_MAX, "object")}),
+      expires_at REAL CHECK({_instant("expires_at", null=True)}),
+      next_step TEXT CHECK({_lcheck_words("next_step", GROWTH_STEP_KINDS, null=True)}),
+      next_at REAL CHECK({_instant("next_at", null=True)}),
+      cost TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("cost", _GROWTH_JSON_MAX, "object")}),
+      evidence_digest TEXT NOT NULL CHECK({_g_hex("evidence_digest", 32)}),
+      decision TEXT NOT NULL DEFAULT '' CHECK({_sleep_word("decision", empty=True)}),
+      decision_reason TEXT NOT NULL DEFAULT '' CHECK({_sleep_word("decision_reason", empty=True)}),
+      decided_at REAL CHECK({_instant("decided_at", null=True)}),
+      decided_by TEXT NOT NULL DEFAULT '' CHECK({_txt("decided_by")} AND (decided_by = ''
+        OR {_g_ref("decided_by", ("skill", "method"))})),
+      first_use_at REAL CHECK({_instant("first_use_at", null=True)}),
+      retention TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("retention", GROWTH_RETENTION)}),
+      retention_at REAL CHECK({_instant("retention_at", null=True)}),
+      created_at REAL NOT NULL CHECK({_instant("created_at")}),
+      updated_at REAL NOT NULL CHECK({_instant("updated_at")}),
+      CHECK((decision = '') = (decided_at IS NULL)),
+      CHECK((retention = '') = (retention_at IS NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS growth_opportunities_one_open ON growth_opportunities(digest)
+      WHERE state NOT IN ({_words(GROWTH_CLOSED_STATES)});
+    CREATE INDEX IF NOT EXISTS growth_opportunities_state ON growth_opportunities(state, next_at);
+    {_ltransition("growth_opportunities", "state", GROWTH_TRANSITIONS, "an opportunity")};
+    CREATE TRIGGER IF NOT EXISTS growth_opportunities_decided_is_not_replanned BEFORE UPDATE OF state
+      ON growth_opportunities WHEN NEW.state = 'planned' AND OLD.state <> 'planned' AND OLD.decision <> ''
+      {_lrefuse("a decided opportunity is never planned again")};
+    CREATE TRIGGER IF NOT EXISTS growth_opportunities_decided_once BEFORE UPDATE ON growth_opportunities
+      WHEN OLD.decision <> '' AND ({_g_changed(_GO_DECIDED)})
+      {_lrefuse("an opportunity is decided once")};
+    CREATE TRIGGER IF NOT EXISTS growth_opportunities_retained_once BEFORE UPDATE ON growth_opportunities
+      WHEN OLD.retention <> '' AND ({_g_changed(("retention", "retention_at"))})
+      {_lrefuse("an opportunity's retention is answered once")};
+    {_lfixed("growth_opportunities", _GO_FIXED, "an opportunity's kind, class and shape")};
+    {_g_only_cleared("growth_opportunities")}
+    {_g_json_triggers("growth_opportunities", {"shape": "object", "alternatives": "array", "methods": "object",
+                                               "parents": "array", "predicted": "object", "contract": "object",
+                                               "cost": "object"}, "an opportunity")}
+    {_g_goes_with("opportunity", "growth_opportunities")}
+    {_sleep_never_replaced("growth_opportunities", ("id",), "an opportunity")}
+    -- What an opportunity, a forecast, a step, a source or a method rests on or made: one row per reference, so that
+    -- the forget of what is named takes it by trigger. No figure that must not go down is counted here.
+    CREATE TABLE IF NOT EXISTS growth_refs(
+      owner_kind TEXT NOT NULL CHECK({_lcheck_words("owner_kind", GROWTH_REF_OWNERS)}),
+      owner_id TEXT NOT NULL CHECK({_txt("owner_id")} AND ({_GREF_OWNER_ID})),
+      role TEXT NOT NULL CHECK({_lcheck_words("role", GROWTH_REF_ROLES)}),
+      kind TEXT NOT NULL CHECK({_lcheck_words("kind", GROWTH_REF_KINDS)}),
+      ref TEXT NOT NULL CHECK({_txt("ref")} AND ({_GREF_ID})),
+      PRIMARY KEY(owner_kind, owner_id, role, kind, ref));
+    CREATE INDEX IF NOT EXISTS growth_refs_ref ON growth_refs(kind, ref);
+    {_lfixed("growth_refs", ("owner_kind", "owner_id", "role", "kind", "ref"), "a reference")};
+    {_sleep_never_replaced("growth_refs", ("owner_kind", "owner_id", "role", "kind", "ref"), "a reference")}
+    CREATE TRIGGER IF NOT EXISTS growth_refs_follow_nervous_episodes AFTER DELETE ON nervous_episodes BEGIN
+      DELETE FROM growth_refs WHERE kind = 'episode' AND ref = OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS growth_refs_follow_nervous_skills AFTER DELETE ON nervous_skills BEGIN
+      DELETE FROM growth_refs WHERE kind = 'skill' AND ref = OLD.id; END;
+    -- (a source goes with the task that retrieved it; in one trigger, because the order of two is not defined and the
+    -- source is found by the reference)
+    CREATE TRIGGER IF NOT EXISTS growth_refs_follow_web_tasks AFTER DELETE ON web_tasks BEGIN
+      DELETE FROM growth_sources WHERE id IN (SELECT owner_id FROM growth_refs WHERE owner_kind = 'source'
+        AND role = 'task' AND kind = 'task' AND ref = OLD.id);
+      DELETE FROM growth_refs WHERE kind = 'task' AND ref = OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS growth_refs_follow_web_knowledge AFTER DELETE ON web_knowledge BEGIN
+      DELETE FROM growth_refs WHERE kind = 'knowledge' AND ref = CAST(OLD.id AS TEXT); END;
+    -- (one claim id may be held by several tasks: its references stay while one of them holds it)
+    CREATE TRIGGER IF NOT EXISTS growth_refs_follow_web_claims AFTER DELETE ON web_claims
+      WHEN NOT EXISTS (SELECT 1 FROM web_claims WHERE id = OLD.id) BEGIN
+      DELETE FROM growth_refs WHERE kind = 'claim' AND ref = OLD.id; END;
+    -- The work queue (growth/queue.py): a step is held under a lease by one holder at a time; what it will do is
+    -- written before it is done, and what it did once.
+    CREATE TABLE IF NOT EXISTS growth_steps(
+      id TEXT PRIMARY KEY CHECK({_id4("id", _GS)}),
+      opportunity_id TEXT NOT NULL CHECK({_id4("opportunity_id", _GO)}),
+      kind TEXT NOT NULL CHECK({_lcheck_words("kind", GROWTH_STEP_KINDS)}),
+      seq INTEGER NOT NULL CHECK(typeof(seq) = 'integer' AND seq >= 1),
+      subject TEXT NOT NULL DEFAULT '' CHECK(subject = '' OR ({_nclass("subject")})),
+      idem TEXT NOT NULL UNIQUE CHECK({_txt("idem")} AND length(idem) <= 80
+        AND idem GLOB opportunity_id || ':' || kind || ':' || seq || ':{'[0-9a-f]' * 16}'),
+      state TEXT NOT NULL CHECK({_lcheck_words("state", GROWTH_STEP_STATES)}),
+      why TEXT NOT NULL DEFAULT '' CHECK({_sleep_word("why", empty=True)}),
+      holder TEXT NOT NULL DEFAULT '' CHECK({_txt("holder")} AND length(holder) <= 128
+        AND holder NOT GLOB '*[^A-Za-z0-9:._-]*'),
+      lease_until REAL CHECK({_instant("lease_until", null=True)}),
+      lease_mono REAL CHECK({_instant("lease_mono", null=True)}),
+      lease_boot TEXT CHECK({_g_null("lease_boot", _word4("lease_boot"))}),
+      mode TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("mode", GROWTH_MODES)}),
+      owner_ref TEXT CHECK({_g_null("owner_ref", f"{_txt('owner_ref')} AND (owner_ref GLOB 'period:rp_{'[0-9a-f]' * 32}' "
+                                    f"OR owner_ref GLOB 'cycle:slc_{'[0-9a-f]' * 32}')")}),
+      sleep_step TEXT CHECK({_g_null("sleep_step", _word4("sleep_step"))}),
+      intent TEXT CHECK({_g_null("intent", _njson("intent", _GROWTH_JSON_MAX, "object"))}),
+      effect TEXT CHECK({_g_null("effect", _njson("effect", _GROWTH_JSON_MAX, "object"))}),
+      tries INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("tries")}),
+      not_before REAL CHECK({_instant("not_before", null=True)}),
+      expires_at REAL CHECK({_instant("expires_at", null=True)}),
+      cost TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("cost", _GROWTH_JSON_MAX, "object")}),
+      created_at REAL NOT NULL CHECK({_instant("created_at")}),
+      started_at REAL CHECK({_instant("started_at", null=True)}),
+      finished_at REAL CHECK({_instant("finished_at", null=True)}),
+      CHECK((state = 'leased') = (holder <> '')),
+      CHECK((state = 'leased') = (lease_until IS NOT NULL)),
+      CHECK((state = 'leased') = (lease_mono IS NOT NULL)),
+      CHECK((state = 'leased') = (lease_boot IS NOT NULL)),
+      CHECK((state = 'leased') = (owner_ref IS NOT NULL)),
+      CHECK(sleep_step IS NULL OR (owner_ref IS NOT NULL AND owner_ref LIKE 'cycle:%')),
+      CHECK(effect IS NULL OR intent IS NOT NULL),
+      CHECK((state IN ({_words(GROWTH_STEP_FINISHED)})) = (finished_at IS NOT NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS growth_steps_one_per_subject ON growth_steps(subject)
+      WHERE state = 'leased' AND subject <> '';
+    CREATE INDEX IF NOT EXISTS growth_steps_ready ON growth_steps(state, not_before);
+    CREATE INDEX IF NOT EXISTS growth_steps_opportunity ON growth_steps(opportunity_id, seq);
+    {_ltransition("growth_steps", "state", GROWTH_STEP_TRANSITIONS, "a step")};
+    CREATE TRIGGER IF NOT EXISTS growth_steps_effect_once BEFORE UPDATE OF effect ON growth_steps
+      WHEN OLD.effect IS NOT NULL AND NEW.effect IS NOT OLD.effect
+      {_lrefuse("a step's effect is written once")};
+    {_lfixed("growth_steps", _GS_FIXED, "a step")};
+    {_g_json_triggers("growth_steps", {"intent": "object", "effect": "object", "cost": "object"}, "a step")}
+    {_g_goes_with("step", "growth_steps")}
+    {_sleep_never_replaced("growth_steps", ("id",), "a step")}
+    -- What was expected, written before it could be known, and what came of it, written once (growth/forecasts.py).
+    CREATE TABLE IF NOT EXISTS growth_forecasts(
+      id TEXT PRIMARY KEY CHECK({_id4("id", _GF)}),
+      kind TEXT NOT NULL CHECK({_lcheck_words("kind", GROWTH_FORECAST_KINDS)}),
+      opportunity_id TEXT CHECK({_g_null("opportunity_id", _id4("opportunity_id", _GO))}),
+      project_digest TEXT CHECK({_g_null("project_digest", _digest4("project_digest"))}),
+      subject TEXT NOT NULL CHECK({_txt("subject")} AND {_g_token("subject")}),
+      rank INTEGER NOT NULL DEFAULT 1 CHECK(typeof(rank) = 'integer' AND rank BETWEEN 1 AND 8),
+      probability REAL CHECK({_lprobability("probability", null=True)}),
+      inputs TEXT NOT NULL CHECK({_njson("inputs", _GROWTH_JSON_MAX, "object")}),
+      alternatives TEXT NOT NULL DEFAULT '[]' CHECK({_njson("alternatives", _GROWTH_JSON_MAX, "array")}),
+      choice TEXT NOT NULL DEFAULT '' CHECK({_txt("choice")} AND (choice = '' OR {_g_token("choice")}
+        OR {_g_ref("choice")})),
+      without TEXT NOT NULL DEFAULT '' CHECK({_txt("without")} AND (without = '' OR {_g_token("without")}
+        OR {_g_ref("without")})),
+      version TEXT NOT NULL CHECK({_txt("version")} AND ({_g_token("version")} OR {_g_ref("version", ("method",))})),
+      demand TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("demand", GROWTH_DEMANDS)}),
+      operation TEXT NOT NULL DEFAULT '' CHECK(operation = '' OR ({_nclass("operation")})),
+      check_word TEXT NOT NULL CHECK({_lcheck_words("check_word", GROWTH_CHECK_WORDS)}),
+      committed_at REAL NOT NULL CHECK({_instant("committed_at")}),
+      due_at REAL CHECK({_instant("due_at", null=True)}),
+      expires_at REAL NOT NULL CHECK({_instant("expires_at")}),
+      revises TEXT CHECK({_g_null("revises", _id4("revises", _GF))}),
+      state TEXT NOT NULL DEFAULT 'open' CHECK({_lcheck_words("state", GROWTH_FORECAST_STATES)}),
+      outcome TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("outcome", GROWTH_OUTCOMES)}),
+      ready INTEGER CHECK({_g_null("ready", _nbit("ready"))}),
+      resolved_at REAL CHECK({_instant("resolved_at", null=True)}),
+      resolved_ref TEXT CHECK({_g_null("resolved_ref", f"{_txt('resolved_ref')} AND {_g_ref('resolved_ref')}")}),
+      CHECK((state = 'resolved') = (outcome <> '')),
+      CHECK((state = 'resolved') = (resolved_at IS NOT NULL)),
+      CHECK(state = 'resolved' OR (ready IS NULL AND resolved_ref IS NULL)),
+      CHECK(kind <> 'abstain' OR probability IS NULL),
+      CHECK(expires_at >= committed_at));
+    CREATE INDEX IF NOT EXISTS growth_forecasts_open ON growth_forecasts(state, expires_at);
+    CREATE INDEX IF NOT EXISTS growth_forecasts_subject ON growth_forecasts(kind, subject, committed_at);
+    {_lfixed("growth_forecasts", _GF_FIXED, "a forecast's decision")};
+    {_g_only_cleared("growth_forecasts")}
+    CREATE TRIGGER IF NOT EXISTS growth_forecasts_resolved_once BEFORE UPDATE ON growth_forecasts
+      WHEN OLD.state <> 'open' AND ({_g_changed(_GF_OUTCOME)})
+      {_lrefuse("a forecast is resolved once")};
+    CREATE TRIGGER IF NOT EXISTS growth_forecasts_commit_first BEFORE UPDATE OF outcome ON growth_forecasts
+      WHEN NEW.resolved_at < OLD.committed_at
+      {_lrefuse("a forecast is written before its outcome")};
+    {_g_json_triggers("growth_forecasts", {"inputs": "object", "alternatives": "array"}, "a forecast")}
+    {_g_goes_with("forecast", "growth_forecasts")}
+    {_sleep_never_replaced("growth_forecasts", ("id",), "a forecast")}
+    -- The versions of a way of learning, one in force per slot (growth/methods.py), and which versions made a skill.
+    CREATE TABLE IF NOT EXISTS growth_methods(
+      id TEXT PRIMARY KEY CHECK({_id4("id", _GM)}),
+      stage TEXT NOT NULL CHECK({_lcheck_words("stage", GROWTH_STAGES)}),
+      slot TEXT NOT NULL CHECK({_txt("slot")} AND {_g_token("slot")}),
+      rule TEXT NOT NULL CHECK({_txt("rule")} AND {_g_token("rule")}),
+      params TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("params", _GROWTH_JSON_MAX, "object")}),
+      parent TEXT CHECK({_g_null("parent", _id4("parent", _GM))}),
+      state TEXT NOT NULL CHECK({_lcheck_words("state", GROWTH_METHOD_STATES)}),
+      design TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("design", _GROWTH_JSON_MAX, "object")}),
+      evidence TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("evidence", _GROWTH_JSON_MAX, "object")}),
+      basis TEXT NOT NULL CHECK({_g_hex("basis", 32)}),
+      ledger_id INTEGER CHECK({_g_null("ledger_id", "typeof(ledger_id) = 'integer' AND ledger_id >= 1")}),
+      created_at REAL NOT NULL CHECK({_instant("created_at")}),
+      state_at REAL NOT NULL CHECK({_instant("state_at")} AND state_at >= created_at),
+      UNIQUE(stage, slot, rule, params, basis));
+    CREATE UNIQUE INDEX IF NOT EXISTS growth_methods_one_in_force ON growth_methods(stage, slot)
+      WHERE state IN ('baseline','adopted');
+    {_ltransition("growth_methods", "state", GROWTH_METHOD_TRANSITIONS, "a method version")};
+    {_lfixed("growth_methods", _GM_FIXED, "a method version")};
+    {_g_json_triggers("growth_methods", {"params": "object", "design": "object", "evidence": "object"},
+                      "a method version")}
+    {_g_goes_with("method", "growth_methods")}
+    {_sleep_never_replaced("growth_methods", ("id",), "a method version")}
+    CREATE TABLE IF NOT EXISTS growth_method_links(
+      skill_id TEXT NOT NULL CHECK({_id4("skill_id", NERVOUS_ID_PREFIXES["skill"])}),
+      stage TEXT NOT NULL CHECK({_lcheck_words("stage", GROWTH_STAGES)}),
+      slot TEXT NOT NULL CHECK({_txt("slot")} AND {_g_token("slot")}),
+      method_id TEXT NOT NULL CHECK({_id4("method_id", _GM)}),
+      PRIMARY KEY(skill_id, stage, slot));
+    CREATE INDEX IF NOT EXISTS growth_method_links_method ON growth_method_links(method_id);
+    {_lfixed("growth_method_links", ("skill_id", "stage", "slot", "method_id"), "a method link")};
+    {_sleep_never_replaced("growth_method_links", ("skill_id", "stage", "slot"), "a method link")}
+    CREATE TRIGGER IF NOT EXISTS growth_method_links_follow_skill AFTER DELETE ON nervous_skills BEGIN
+      DELETE FROM growth_method_links WHERE skill_id = OLD.id; END;
+    -- What research found (growth/discovery.py): where, which version, a digest of the text, never the text.
+    CREATE TABLE IF NOT EXISTS growth_sources(
+      id TEXT PRIMARY KEY CHECK({_id4("id", _GX)}),
+      type TEXT NOT NULL CHECK({_lcheck_words("type", GROWTH_SOURCE_TYPES)}),
+      upstream TEXT NOT NULL CHECK({_g_hex("upstream", 32)}),
+      version TEXT NOT NULL CHECK({_txt("version")} AND length(version) BETWEEN 1 AND 64
+        AND version NOT GLOB '*[^A-Za-z0-9._+-]*'),
+      url TEXT NOT NULL CHECK({_txt("url")} AND length(url) BETWEEN 10 AND 2048 AND (url GLOB 'http://?*'
+        OR url GLOB 'https://?*') AND url NOT GLOB '*[ ' || char(9) || char(10) || char(13) || ']*'),
+      retrieved_at REAL NOT NULL CHECK({_instant("retrieved_at")}),
+      evidence TEXT NOT NULL CHECK({_lcheck_words("evidence", GROWTH_SOURCE_EVIDENCE)}),
+      license TEXT NOT NULL DEFAULT 'unknown' CHECK({_txt("license")} AND length(license) BETWEEN 1 AND 40
+        AND license NOT GLOB '*[^A-Za-z0-9._+-]*'),
+      content_digest TEXT NOT NULL CHECK({_digest64("content_digest")}),
+      status TEXT NOT NULL CHECK({_lcheck_words("status", GROWTH_SOURCE_STATES)}),
+      hints TEXT NOT NULL DEFAULT '[]' CHECK({_njson("hints", _GROWTH_JSON_MAX, "array")}),
+      UNIQUE(upstream, version));
+    {_ltransition("growth_sources", "status", GROWTH_SOURCE_TRANSITIONS, "a source")};
+    {_lfixed("growth_sources", _GX_FIXED, "a source")};
+    {_g_json_triggers("growth_sources", {"hints": "array"}, "a source")}
+    {_g_goes_with("source", "growth_sources")}
+    {_sleep_never_replaced("growth_sources", ("id",), "a source")}
+    -- The research tasks growth submitted per local day (growth/budgets.py): a count that only goes up, whatever is
+    -- forgotten, and the opportunities it submitted, so that none is submitted again.
+    CREATE TABLE IF NOT EXISTS growth_days(
+      day TEXT PRIMARY KEY CHECK({_g_day("day")}),
+      research INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("research")}),
+      submitted TEXT NOT NULL DEFAULT '[]' CHECK({_njson("submitted", _SLEEP_JSON_SMALL, "array")}));
+    CREATE TRIGGER IF NOT EXISTS growth_days_never_decrease BEFORE UPDATE ON growth_days
+      WHEN NEW.research < OLD.research OR EXISTS (SELECT 1 FROM json_each(OLD.submitted) o
+        WHERE o.atom NOT IN (SELECT n.atom FROM json_each(NEW.submitted) n))
+      {_lrefuse("a day's research never goes down")};
+    {_g_json_triggers("growth_days", {"submitted": "array"}, "a day")}
+    {_sleep_never_replaced("growth_days", ("day",), "a day of research")}
+    -- The last genuine event per person and modality: overwritten, no history (rest/observe.py).
+    CREATE TABLE IF NOT EXISTS rest_marks(
+      person TEXT NOT NULL CHECK({_DPERSON}),
+      modality TEXT NOT NULL CHECK({_lcheck_words("modality", REST_MODALITIES)}),
+      at REAL NOT NULL CHECK({_instant("at")}),
+      mono REAL NOT NULL CHECK({_instant("mono")}),
+      boot TEXT NOT NULL CHECK({_word4("boot")}),
+      PRIMARY KEY(person, modality));
+    -- The coarse history: one row per gap of at least five minutes, in buckets of five minutes.
+    CREATE TABLE IF NOT EXISTS rest_gaps(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      person TEXT NOT NULL CHECK({_DPERSON}),
+      start_bucket INTEGER NOT NULL CHECK({_lcount("start_bucket")}),
+      end_bucket INTEGER CHECK({_lcount("end_bucket", null=True)}),
+      ended TEXT NOT NULL CHECK({_lcheck_words("ended", ("open", *REST_GAP_ENDS))}),
+      modality TEXT NOT NULL CHECK({_lcheck_words("modality", REST_MODALITIES)}),
+      prev_session TEXT NOT NULL CHECK({_lcheck_words("prev_session", REST_SESSIONS)}),
+      scripted INTEGER NOT NULL DEFAULT 0 CHECK({_nbit("scripted")}),
+      waited INTEGER NOT NULL DEFAULT 0 CHECK({_nbit("waited")}),
+      CHECK((ended = 'open') = (end_bucket IS NULL)),
+      CHECK(end_bucket IS NULL OR end_bucket >= start_bucket));
+    CREATE UNIQUE INDEX IF NOT EXISTS rest_gaps_one_open ON rest_gaps(person) WHERE ended = 'open';
+    CREATE INDEX IF NOT EXISTS rest_gaps_person ON rest_gaps(person, start_bucket);
+    {_lfixed("rest_gaps", _RG_FIXED, "a gap")};
+    CREATE TRIGGER IF NOT EXISTS rest_gaps_closed_once BEFORE UPDATE ON rest_gaps
+      WHEN OLD.ended <> 'open' AND ({_g_changed(("end_bucket", "ended", "waited"))})
+      {_lrefuse("a gap is closed once")};
+    -- Whether the machine was watched without a break: one row, monotonic and boot data only, no wall-clock value.
+    CREATE TABLE IF NOT EXISTS rest_watch(
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      boot TEXT NOT NULL CHECK({_word4("boot")}),
+      mono REAL NOT NULL CHECK({_instant("mono")}),
+      boottime REAL NOT NULL CHECK({_instant("boottime")}),
+      gap_mono REAL NOT NULL CHECK({_instant("gap_mono")}),
+      uncertain TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("uncertain", REST_UNCERTAIN)}),
+      next_mono REAL NOT NULL CHECK({_instant("next_mono")}),
+      backoff INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("backoff")}),
+      utc_offset INTEGER NOT NULL CHECK(typeof(utc_offset) = 'integer' AND utc_offset BETWEEN -86400 AND 86400));
+    -- The periods of Rest (rest/period.py), one open at a time, held under a lease.
+    CREATE TABLE IF NOT EXISTS rest_periods(
+      id TEXT PRIMARY KEY CHECK({_id4("id", REST_ID_PREFIXES["period"])}),
+      state TEXT NOT NULL CHECK({_lcheck_words("state", ("open", "closed"))}),
+      opened_at REAL NOT NULL CHECK({_instant("opened_at")}),
+      closed_at REAL CHECK({_g_null("closed_at", _instant("closed_at") + " AND closed_at >= opened_at")}),
+      close_reason TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("close_reason", REST_CLOSE_REASONS)}),
+      entry TEXT NOT NULL CHECK({_lcheck_words("entry", REST_ENTRIES)}),
+      gap_seconds INTEGER NOT NULL CHECK({_lcount("gap_seconds")}),
+      horizon_seconds INTEGER NOT NULL CHECK({_lcount("horizon_seconds")}),
+      forecast_id TEXT NOT NULL CHECK({_id4("forecast_id", _GF)}),
+      holder TEXT NOT NULL DEFAULT '' CHECK({_txt("holder")} AND length(holder) <= 128
+        AND holder NOT GLOB '*[^A-Za-z0-9:._-]*'),
+      lease_mono REAL CHECK({_instant("lease_mono", null=True)}),
+      lease_boot TEXT CHECK({_g_null("lease_boot", _word4("lease_boot"))}),
+      spent TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("spent", _GROWTH_JSON_MAX, "object")}),
+      handoff TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("handoff", REST_HANDOFFS)}),
+      CHECK((state = 'closed') = (closed_at IS NOT NULL)),
+      CHECK((state = 'closed') = (close_reason <> '')),
+      CHECK((state = 'open') = (holder <> '')),
+      CHECK((state = 'open') = (lease_mono IS NOT NULL)),
+      CHECK((state = 'open') = (lease_boot IS NOT NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS rest_periods_one_open ON rest_periods(state) WHERE state = 'open';
+    {_ltransition("rest_periods", "state", (("open", "closed"),), "a period")};
+    {_lfixed("rest_periods", _RP_FIXED, "a period")};
+    CREATE TRIGGER IF NOT EXISTS rest_periods_closed_once BEFORE UPDATE ON rest_periods
+      WHEN OLD.state = 'closed' {_lrefuse("a closed period is never rewritten")};
+    {_g_json_triggers("rest_periods", {"spent": "object"}, "a period")}
+    {_sleep_never_replaced("rest_periods", ("id",), "a period")}
+    -- The daily total of sandbox operations, over Rest, Sleep and the hourly pass (nervous/record.charge_trial_day).
+    CREATE TABLE IF NOT EXISTS nervous_trial_days(
+      day TEXT PRIMARY KEY CHECK({_g_day("day")}),
+      used INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("used")}),
+      method_used INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("method_used")} AND method_used <= used));
+    CREATE TRIGGER IF NOT EXISTS nervous_trial_days_never_decrease BEFORE UPDATE ON nervous_trial_days
+      WHEN NEW.used < OLD.used OR NEW.method_used < OLD.method_used
+      {_lrefuse("a day's trial operations never go down")};
+    {_sleep_never_replaced("nervous_trial_days", ("day",), "a day of trial operations")}
+    -- Why a skill is looked at again, and what was decided (nervous/record.add_review, decide_review).
+    CREATE TABLE IF NOT EXISTS nervous_reviews(
+      id TEXT PRIMARY KEY CHECK({_id4("id", NERVOUS_ID_PREFIXES["review"])}),
+      skill_id TEXT NOT NULL CHECK({_id4("skill_id", NERVOUS_ID_PREFIXES["skill"])}),
+      trigger_word TEXT NOT NULL CHECK({_lcheck_words("trigger_word", NERVOUS_REVIEW_TRIGGERS)}),
+      state TEXT NOT NULL CHECK({_lcheck_words("state", ("due", "done"))}),
+      decision TEXT NOT NULL DEFAULT '' CHECK({_g_one_of("decision", NERVOUS_REVIEW_DECISIONS)}),
+      figures TEXT NOT NULL DEFAULT '{{}}' CHECK({_njson("figures", _NERVOUS_FIGURES_MAX, "object")}),
+      other TEXT CHECK({_g_null("other", _id4("other", NERVOUS_ID_PREFIXES["skill"]))}),
+      ledger_id INTEGER CHECK({_g_null("ledger_id", "typeof(ledger_id) = 'integer' AND ledger_id >= 1")}),
+      opened_at REAL NOT NULL CHECK({_instant("opened_at")}),
+      decided_at REAL CHECK({_g_null("decided_at", _instant("decided_at") + " AND decided_at >= opened_at")}),
+      CHECK((state = 'done') = (decision <> '')),
+      CHECK((state = 'done') = (decided_at IS NOT NULL)));
+    CREATE UNIQUE INDEX IF NOT EXISTS nervous_reviews_one_due ON nervous_reviews(skill_id) WHERE state = 'due';
+    CREATE INDEX IF NOT EXISTS nervous_reviews_skill ON nervous_reviews(skill_id, opened_at);
+    CREATE TRIGGER IF NOT EXISTS nervous_reviews_name_a_skill BEFORE INSERT ON nervous_reviews
+      WHEN NOT EXISTS (SELECT 1 FROM nervous_skills WHERE id = NEW.skill_id)
+      {_lrefuse("a review names a skill this individual holds")};
+    CREATE TRIGGER IF NOT EXISTS nervous_reviews_numbers_only_i BEFORE INSERT ON nervous_reviews
+      WHEN {_nfigures_bad("NEW.figures")} {_lrefuse("a review holds figures only")};
+    CREATE TRIGGER IF NOT EXISTS nervous_reviews_numbers_only_u BEFORE UPDATE OF figures ON nervous_reviews
+      WHEN {_nfigures_bad("NEW.figures")} {_lrefuse("a review holds figures only")};
+    CREATE TRIGGER IF NOT EXISTS nervous_reviews_decided_once BEFORE UPDATE ON nervous_reviews
+      WHEN OLD.state = 'done' {_lrefuse("a review is decided once")};
+    {_lfixed("nervous_reviews", _NV_FIXED, "a review")};
+    {_sleep_never_replaced("nervous_reviews", ("id",), "a review")}
+    -- (a skill's reviews go with it, and with its body: a skill whose source was forgotten has nothing to review)
+    CREATE TRIGGER IF NOT EXISTS nervous_reviews_follow_skill AFTER DELETE ON nervous_skills BEGIN
+      DELETE FROM nervous_reviews WHERE skill_id = OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS nervous_reviews_follow_body AFTER UPDATE OF body ON nervous_skills
+      WHEN OLD.body IS NOT NULL AND NEW.body IS NULL BEGIN
+      DELETE FROM nervous_reviews WHERE skill_id = OLD.id; END;
+    """ + ";\n    ".join((*_no_imagined_triggers({"growth_refs": (("ref",), (), {})}).values(),
+                         *_no_artifact_triggers({"growth_refs": (("ref",), (), {})}).values())) + ";\n" + _SKILLS_KEPT
 
 MIGRATIONS = [
     # ---- version 1 ---------------------------------------------------------
@@ -4346,6 +4943,8 @@ MIGRATIONS = [
     _MIGRATION_40,
     # ---- version 41 (Day 1 package 5: a grant made or removed on the console's Allowed places page) ----------------
     _MIGRATION_41,
+    # ---- version 42 (CONTINUAL: a skill may be quarantined; growth, Rest, trial days and skill reviews) ------------
+    _MIGRATION_42,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

@@ -61,13 +61,19 @@ REFUSALS = ("halted", "settings_unreadable", "cancelled", "no_grant", "grant_exp
             "secret_unknown", "secret_not_granted")          # AMENDMENTS A8: the final order
 
 # 3.5 Skills
-SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded")
+SKILL_STATES = ("proposed", "eligible", "active", "retired", "rolled_back", "superseded", "quarantined")
 SKILL_TERMINAL = ("retired", "rolled_back")
 SKILL_REASONS = ("trial_failed", "regression_failed", "owner", "live_failure", "source_forgotten", "decayed",
-                 "superseded_by_version", "restored_by_rollback", "induced", "trials_passed", "validated")
+                 "superseded_by_version", "restored_by_rollback", "induced", "trials_passed", "validated",
+                 "dependency", "review", "restore", "revalidated", "consolidated", "obsolete", "recovered")
 TRIAL_KINDS = ("replay", "sandbox", "regression")
+# Why a skill is looked at again, and what a review decides (nervous_reviews, schema 42)
+REVIEW_TRIGGERS = ("inactive", "overdue", "evidence_changed", "dependency_changed", "live_failure", "near_duplicate",
+                   "method_reverted", "restore")
+REVIEW_DECISIONS = ("keep", "retest", "consolidate", "upgrade", "quarantine", "revert", "retire")
 PROMOTION_POLICIES = ("owner", "validated")
-# (from, to, reason): the moves of the table of section 3.5 (a new row is `proposed` with reason `induced`); the
+# (from, to, reason): the moves of the table of section 3.5 (a new row is `proposed` with reason `induced`,
+# or `recovered` when a body once held is proposed again); the
 # trigger `nervous_skills_moves` refuses every other pair. The forget move (`nervous_skills_lose_source`, section
 # 4.4) reaches a skill "whatever its state", so it leaves every state but `retired` itself, `rolled_back` included.
 SKILL_TRANSITIONS = (
@@ -85,6 +91,15 @@ SKILL_TRANSITIONS = (
     ("active", "retired", "decayed"),
     ("active", "retired", "owner"),
     ("superseded", "active", "restored_by_rollback"),
+    # out of use until it is validated anew, retired by a review, or replaced (schema 42)
+    ("active", "quarantined", "dependency"),
+    ("active", "quarantined", "review"),
+    ("active", "quarantined", "restore"),
+    ("quarantined", "active", "revalidated"),
+    ("quarantined", "retired", "review"),
+    ("quarantined", "retired", "owner"),
+    ("active", "retired", "consolidated"),
+    ("active", "retired", "obsolete"),
 ) + tuple((s, "retired", "source_forgotten") for s in SKILL_STATES if s != "retired")
 
 # 3.6 Grants, devices, references, ids
@@ -109,7 +124,7 @@ REQUEST_TRANSITIONS = (("sent", "accepted"), ("sent", "expired"), ("sent", "revo
 REF_OWNERS = ("episode", "skill", "policy", "request")
 REF_KINDS = ("task", "event", "episode", "skill", "pending", "ledger", "device", "grant", "policy", "percept")
 ID_PREFIXES = {"grant": "ng_", "episode": "ne_", "skill": "nk_", "trial": "nt_", "policy": "np_",
-               "request": "nq_", "capture": "nc_"}
+               "request": "nq_", "capture": "nc_", "review": "nv_"}
 
 # 3.7 Words shown to the owner (the only rendering of a risk class in owner-facing text)
 RISK_WORDS = {"observe": "look only", "reversible": "changes that can be undone",
