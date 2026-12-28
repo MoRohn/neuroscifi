@@ -255,8 +255,9 @@ def _entry(kind, target, gain, mode, importance, reason, *, extra=None, factor=1
 
 
 def rank(db, now, *, limit=10) -> list[dict]:
-    """Candidates sorted by utility (desc), then the excluded ones (excluded=True) with the reason."""
-    from . import knowledge, temporal
+    """Candidates sorted by utility (desc), then the excluded ones (excluded=True) with the reason: first those that
+    would have ranked but belong to a project (projects.ITEM), without their words."""
+    from . import knowledge, projects, temporal
     from ..instance.errors import ValidationError
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         raise ValidationError("limit must be a positive integer")
@@ -372,8 +373,16 @@ def rank(db, now, *, limit=10) -> list[dict]:
         (chosen if gain * factor >= MIN_GAIN else excluded).append(
             entry if gain * factor >= MIN_GAIN else entry | {"excluded": True, "utility": 0.0})
     chosen.sort(key=lambda e: (-e["utility"], str(e["target"])))
+    held, fenced, free = projects.held(db), [], []
+    for e in chosen:
+        kid = e["target"].get("knowledge_id")
+        if projects.is_held(held, knowledge_id=kid, key=e["target"].get("key")):
+            fenced.append({k: v for k, v in e.items() if k != "hypotheses"} |
+                          {"target": {} if kid is None else {"knowledge_id": kid}, "reason": projects.ITEM})
+        else:
+            free.append(e)
     excluded.sort(key=lambda e: str(e["target"]))
-    return chosen[:limit] + [e | {"excluded": True, "utility": 0.0} for e in excluded[:limit]]
+    return free[:limit] + [e | {"excluded": True, "utility": 0.0} for e in fenced[:limit] + excluded[:limit]]
 
 
 def propose(db, candidate: dict, now) -> dict:

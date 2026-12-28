@@ -389,6 +389,26 @@ def test_quiet_holds_the_cycle_and_its_research(db, monkeypatch):
     assert all(origin == "curiosity" for _, _, origin, _ in tasks(db))
 
 
+def test_a_projects_item_and_a_projects_name_stay_out_of_sleeps_research_and_record(
+    db, monkeypatch
+):
+    """The project fence (tests/webcortex/test_project_fence.py): item 3 is the project's own, the standing item 4
+    names the project, item 5 is free."""
+    from neuroscifi.webcortex import projects
+
+    named = "The Quillon harbour covers the Ostra basin lowland survey."
+    research_on(db, monkeypatch, kids=(3, 4, 5), texts={4: named})
+    with store.write(db):
+        projects.tag(db, "knowledge", 3, "quillon harbour")
+    cycle.advance(db, T0 + 60)
+    submitted = [decision(db, t)["autonomy"]["knowledge_id"] for t, *_ in tasks(db)]
+    assert submitted == [5]
+    assert agenda.by_digest(db, agenda.digest(db, "ostra basin 3")) is None
+    item = agenda.by_digest(db, agenda.digest(db, "ostra basin 4"))
+    assert item["status"] == "dropped" and item["task"] is None
+    assert "quillon" not in sleep_strings(db).casefold()
+
+
 def test_a_private_subject_is_screened_and_never_sent(db, monkeypatch):
     private = "The Zarkovian clinic covers the Ostra basin lowland survey."
     research_on(db, monkeypatch, kids=(3, 4), texts={3: private})

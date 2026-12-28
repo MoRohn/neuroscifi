@@ -686,9 +686,11 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
     (chosen and refused alike); `total` counts both lists before `limit`, so nothing is dropped silently (T1-03).
     A derived subject that only autonomous research produced is pursued only within MAX_DERIVATION_DEPTH steps of
     an owner record and when it shares MIN_RELEVANCE of its words with the owner subject it came from (T1-02).
+    A record of one of the owner's projects is refused before anything is merged or ranked (projects.ITEM): its words
+    are never an objective, and the refusal names its id only.
     `offered`: further candidates offered by a caller (the knowledge re-check, recheck.rank: {kind, key, statement,
     mode, info_gain, signals, extra}); they go through exactly the same rule as every other candidate."""
-    from . import claims, curiosity, evolution, intent
+    from . import claims, curiosity, evolution, intent, projects
     from .config import MODE_BUDGETS
     pol = policy(db)
     min_gain, cooldown = float(pol["min_gain"]), float(pol["cooldown"])
@@ -702,12 +704,24 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
     asserted = {kid for (kid,) in db.execute("SELECT id FROM web_knowledge WHERE provenance='user_asserted'")}
     read = evolution.recalibrations(db)      # ADR-046: a forecast as the settled forecasts of its kind read it
     by_key: dict = {}
+    held, fenced = projects.held(db), {}
+
+    def fence(kind, mode, gain, knowledge_id=None, hypothesis_id=None):
+        """Keep the refusal of a project's record, once per record, without its words."""
+        ref = {k: v for k, v in (("knowledge_id", knowledge_id), ("hypothesis_id", hypothesis_id)) if v is not None}
+        fenced.setdefault(tuple(ref.items()) or len(fenced), ref | {
+            "kind": kind, "key": "", "statement": "", "mode": mode, "info_gain": round(gain, 6), "owner": False,
+            "reason": projects.ITEM})
 
     def add(kind, key, statement, mode, gain, signals, extra=None, *, gain_as_read=None):
         """`gain` (from the stated forecast) decides which candidate of a subject wins and whether it clears
         min_gain; `gain_as_read` (ADR-046, the forecast read through its kind's settled forecasts) only its
         priority among the admitted candidates."""
         if not key:
+            return
+        ref = {k: (extra or {}).get(k) for k in ("knowledge_id", "hypothesis_id")}
+        if projects.is_held(held, key=key, **ref):
+            fence(kind, mode, gain, **ref)
             return
         words = _words(statement) | _words(key)
         signals = dict(signals)
@@ -730,6 +744,8 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
 
     for c in curiosity.rank(db, now, limit=MAX_CANDIDATES):
         if c["excluded"]:
+            if c["reason"] == projects.ITEM:
+                fence(c["kind"], c["mode"], float(c["info_gain"]), c["target"].get("knowledge_id"))
             continue
         target = c["target"]
         signals = {"contradiction": 1.0 if c["kind"] in ("contested", "hypothesis") else 0.0,
@@ -793,7 +809,7 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
     for item in offered:        # lane K: the knowledge re-check's pool, admitted by this same rule
         add(item["kind"], item["key"], item.get("statement") or "", item["mode"], float(item["info_gain"]),
             item.get("signals") or {}, item.get("extra"))
-    chosen, refused = [], []
+    chosen, refused = [], list(fenced.values())
     from . import salience
     salient = salience.enabled(db)
     for item in by_key.values():
@@ -926,10 +942,15 @@ def admission(db, now, *, path, rule="unified", limit=5, offered=()) -> dict:
         if out["gate"]:
             return out
     if path == "recheck":     # lane K: only the re-check's own pool, in its order, by the same rule
-        order = {item["key"]: (n, item) for n, item in enumerate(offered)}
+        from . import projects
+        held = projects.held(db)
+        order = {item["key"]: (n, item) for n, item in enumerate(offered)
+                 if not projects.is_held(held, knowledge_id=item["knowledge_id"])}
+        pooled = {item["knowledge_id"] for item in offered}
         ranked = candidates(db, now, limit=10 ** 6, offered=offered)
         out["min_gain"] = ranked["min_gain"]
-        out["refused"] = [r for r in ranked["refused"] if r["key"] in order]
+        out["refused"] = [r for r in ranked["refused"] if r["key"] in order or
+                          (r["reason"] == projects.ITEM and r.get("knowledge_id") in pooled)]
         picked = sorted((c for c in ranked["chosen"] if c["key"] in order), key=lambda c: order[c["key"]][0])
         out["chosen"] = [c | {k: order[c["key"]][1][k] for k in ("knowledge_id", "value", "p_current", "dependents",
                                                                  "mark_id")}

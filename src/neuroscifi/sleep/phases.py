@@ -678,7 +678,7 @@ def _refused(db, now, cfg, objective) -> str:
     running tasks, else `refused_at_submit`."""
     from ..webcortex import orchestrator, scheduler
 
-    if orchestrator.screen(db, objective, cfg):
+    if orchestrator.screen(db, objective, orchestrator.screening(db, cfg, "curiosity")):
         return "private"
     if min(scheduler.autonomous_remaining(db, now, cfg).values()) < 1:
         return "allowance_spent"
