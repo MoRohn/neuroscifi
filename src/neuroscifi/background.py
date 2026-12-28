@@ -194,6 +194,7 @@ RUNNERS = {
 # it forwards.
 FORWARDERS = {
     "neuroscifi.webcortex.orchestrator:submit": "a task's origin, as its caller gave it",
+    "neuroscifi.webcortex.orchestrator:_document_turn": "the user-initiated origin of a document follow-up",
     "neuroscifi.webcortex.orchestrator:requeue": "the owner surface's origin, or the task's own (an owner action)",
     "neuroscifi.webcortex.knowledge:refresh": "its caller's origin (check_due's refresh:<id>, the owner's surface)",
     "neuroscifi.webcortex.mcp:Server._web_research": "orchestrator.MCP_ORIGIN ('mcp'), a constant",
