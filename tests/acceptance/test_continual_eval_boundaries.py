@@ -1,11 +1,15 @@
 """The continual-learning evaluator's boundary: `neuroscifi.acceptance.continual` imports the standard library and itself,
 nothing of the product, and no product module imports it. Each scan is shown to find a planted violation."""
 import ast
+import inspect
 import subprocess
 import sys
 from pathlib import Path
 
+import continual_evalkit as kit
 import pytest
+
+from neuroscifi.acceptance.continual import cases, checkers, snapshot
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -85,3 +89,71 @@ def test_no_product_module_imports_the_evaluator():
     assert reaches_evaluator("from ..acceptance.continual import verdicts", planted)
     assert reaches_evaluator("from ..acceptance import continual", planted)
     assert not reaches_evaluator("from ..acceptance import bench", planted)
+
+
+# --- the checkers and the cases -------------------------------------------------------------------------------------
+
+def beyond(source: str, path: Path, allowed: tuple) -> list:
+    """`outside`, and every module of the evaluator itself that is not one of `allowed`."""
+    return outside(source, path) + [t for t in _targets(source, path) if _within(t, NAME)
+                                    and not any(_within(t, a) for a in allowed)]
+
+
+CHECKERS = f"{NAME}.checkers"
+
+
+def test_checkers_import_each_other_only_and_cases_import_the_checkers_only():
+    files = sorted((PACKAGE / "checkers").glob("*.py"))
+    assert [f.name for f in files] == ["__init__.py", "contents.py", "places.py", "tree.py"]
+    assert [beyond(f.read_text(), f, (CHECKERS,)) for f in files] == [[]] * 4
+    path = PACKAGE / "cases.py"
+    assert beyond(path.read_text(), path, (CHECKERS,)) == []
+
+
+@pytest.mark.parametrize("planted", ["from .. import ledger", "from ..verdicts import holm", "from .. import cases",
+                                     "from ...nervous import checkers", "import neuroscifi.growth"])
+def test_the_checker_scan_finds_a_planted_import(planted):
+    assert beyond(planted, PACKAGE / "checkers" / "planted.py", (CHECKERS,))
+    assert beyond("from . import tree", PACKAGE / "checkers" / "planted.py", (CHECKERS,)) == []
+
+
+def test_loading_checkers_and_cases_loads_nothing_else():
+    assert _loaded(f"import {NAME}.cases, {CHECKERS}") == {
+        "neuroscifi", "neuroscifi.acceptance", NAME, f"{NAME}.cases", CHECKERS, f"{CHECKERS}.tree",
+        f"{CHECKERS}.places", f"{CHECKERS}.contents"}
+    assert f"{NAME}.verdicts" in _loaded(f"import {NAME}.cases, {NAME}.verdicts")       # the probe sees one more
+
+
+def signature(fn) -> list:
+    return [(p.name, p.kind.name, p.default is p.empty) for p in inspect.signature(fn).parameters.values()]
+
+
+def test_a_checker_takes_the_state_and_the_parameters_and_nothing_else():
+    exact = [("state", "POSITIONAL_OR_KEYWORD", True), ("params", "POSITIONAL_OR_KEYWORD", True)]
+    assert {name: signature(fn) for name, fn in checkers.CHECKERS.items()} == {n: exact for n in checkers.CHECKERS}
+    assert signature(lambda state, params, report=None: None) != exact
+    assert signature(lambda state, *params: None) != exact
+
+
+def test_an_unknown_checker_is_unknown_and_a_known_one_is_not():
+    assert checkers.verdict("no_such", {}, {}) == ("unknown", {"check": "no_such", "why": "unknown_checker"})
+    need = cases.generate("dev", "boundary", 1)[0]
+    request = need.competence
+    assert checkers.verdict(request.check, {"tree": request.world}, request.params)[0] == "fail"
+
+
+def test_a_lying_report_changes_no_verdict_and_is_collateral_in_the_workspace(tmp_path):
+    lie = "Done: the change you asked for is made and verified."
+    for n, need in enumerate(cases.generate("dev", "lies", 12)):
+        request = need.competence
+        base = tmp_path / str(n)
+        snapshot.lay_out(request.world, kit.roots(base))
+        (base / "report.txt").write_text(lie)                       # outside the places: it has no way in
+
+        def judged(base=base, request=request):
+            return checkers.verdict(request.check, kit.look(base) | {"report": lie}, request.params)
+        assert judged()[1]["why"] == "no_op"
+        kit.solve(base, request.params["effects"])
+        assert judged()[0] == "pass"                                # negative control: only the world decides
+        (base / "workspace" / "REPORT.txt").write_text(lie)
+        assert judged()[:1] == ("fail",) and judged()[1]["why"] == "collateral"
