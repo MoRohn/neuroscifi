@@ -849,16 +849,19 @@ def test_packet_from_paired_phone(spark, devices, place, topic, case):
         svc = services.build(db, spark.instance, fixture=site, providers=[])
         try:
             done = orchestrator.run(db, task["id"], svc)
-            assert done["status"] == ("partial" if case in ("missing", "request") else "completed"), (
+            assert done["status"] == ("partial" if case == "request" else "completed"), (
                 done.get("error"), (done.get("result") or {}).get("answer"))
             status, other = spark.req("research_get", {"id": task["id"]}, b)
             assert status == 200
-            if case != "missing":
-                report = other["report"]
-                assert "p. 2" in report["answer"][0]["text"] and topic in report["answer"][0]["text"]
-                assert "2026-08-14" in report["answer"][0]["text"]
-                assert any(s["url"] == "http://files.example/doc.pdf" for s in report["sources"])
-                assert not site.requests_to("records.example", "/expired.pdf")
+            report = other["report"]
+            assert "p. 2" in report["answer"][0]["text"] and topic in report["answer"][0]["text"]
+            assert "2026-08-14" in report["answer"][0]["text"]
+            assert any(s["url"] == "http://files.example/doc.pdf" for s in report["sources"])
+            assert not site.requests_to("records.example", "/expired.pdf")
+            if case == "missing":     # 1.1.6: the listing is silent, the cover is not, and the other link is gone: said
+                assert "The cover is marked revised; the listing does not say so." in report["answer"][0]["text"]
+                assert "no longer published (HTTP 404)" in report["answer"][0]["text"]
+                assert "Marked revised." not in report["answer"][0]["text"]
             assert spark.req("research_get", {"id": task["id"]}, c)[0] == 404
             assert not db.execute("SELECT 1 FROM nervous_requests").fetchone()
         finally:

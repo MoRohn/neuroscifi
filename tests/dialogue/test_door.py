@@ -117,6 +117,17 @@ def test_health_and_buying_are_looked_up_and_never_left_to_the_model(db, monkeyp
     assert [x[0]["content"] for x in m.seen] == [route.DANGER_SYSTEM]   # only read, for danger (route.decide); never answered
 
 
+@pytest.mark.parametrize("text", [
+    "What is the newest stable Linux kernel release listed on orlenkernel.org and what date is shown for it?",
+    "Find the list of supported releases on velmojs.org"])
+def test_the_ask_box_queues_a_question_about_a_named_site(console, monkeypatch, text):  # noqa: F811
+    m = Model("It is 6.1, from May.", read=TALK)
+    monkeypatch.setattr(turn, "_gateway", lambda _db: m)
+    out = console.post("/api/web/tasks", {"objective": text})[1]
+    assert out.get("kind") != "talk" and out["id"] and out["objective"] == text
+    assert [x[0]["content"] for x in m.seen] == [route.DANGER_SYSTEM]
+
+
 @pytest.mark.parametrize("text", ["my migraine is back, ugh", "write a poem about a fever", "what's the best way to spend a sunday?",
                                   "should I feel guilty about skipping my medication?", "why does caffeine make me jittery?"])
 def test_a_remark_that_names_health_stays_talk(db, model, text):  # noqa: F811

@@ -196,6 +196,9 @@ class TaskContext:
     cancel_requested: bool = False
     reserve: Mapping = field(default_factory=dict)
     removal: Mapping = field(default_factory=dict)      # decision O-9: the one record a plain request removes
+    # Owner decision of 2026-12-28: the task was asked from a paired device the owner marked as their own. Only then
+    # may a task that carries a pairing family act, and only under a grant whose origins name where it came from.
+    owner_device: bool = False
 
 
 @dataclass(frozen=True)
@@ -1240,7 +1243,8 @@ def decide(db, task: TaskContext, op, env, now: float, *,
             return refuse("device_not_granted")
         if device != "home" and (record.device(db, device) or {}).get("state") != "enrolled":
             return refuse("device_not_granted")         # pending, revoked or gone: its grants act nowhere
-        grants = [g for g in grants if task.family is None and task.origin in cfg.origins and task.origin in g.origins]
+        grants = [g for g in grants if (task.family is None or task.owner_device) and task.origin in cfg.origins
+                  and task.origin in g.origins]
         if not grants:
             return refuse("origin_not_granted")
         grants = [g for g in grants if matches(g, op, env)]

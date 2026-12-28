@@ -38,7 +38,9 @@ Contract (ARCHITECTURE §4.1)
   MAX_TEXT characters; any of these sets `flags["truncated_extraction"]`.
 - `doc.text` has one line per block element (h1-h6, p, li, td, blockquote, div, br, ...); whitespace inside a block,
   including source line breaks, is collapsed, so a line break in an HTML document's text is always a block boundary.
-- PDFs via pypdf (page and character bounds; encrypted or unreadable files raise FetchError('decode_error')).
+- PDFs via pypdf (page and character bounds). An encrypted file that opens with the empty user password is read;
+  when its permissions forbid extraction the text is used for search only (`flags["extraction_not_permitted"]`).
+  A file that needs a password, or an unreadable one, raises FetchError('decode_error').
 - Feeds and sitemaps are parsed by `safe_xml_parse` (safety.py; expat with DOCTYPE/ENTITY declaration handlers
   that abort the parse), so billion-laughs and XXE documents are refused in every encoding expat reads, UTF-16
   included.
@@ -828,8 +830,9 @@ def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_
     final_url = final_url or url
     try:
         reader = PdfReader(io.BytesIO(bytes(body)), strict=False)
+        may_extract = True
         if reader.is_encrypted:
-            raise FetchError("decode_error", url, "encrypted PDF")
+            may_extract = _open_without_password(reader, url)
         pages = len(reader.pages)
         chunks, size = [], 0
         # A requested page index can scan beyond the text retained in the public source.
@@ -841,7 +844,7 @@ def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_
             if page_text is not None:
                 page_text.append(T.as_seen(piece[:scan_limit-size])[0])
             if size < MAX_TEXT:
-                chunks.append(piece[:MAX_TEXT-size])
+                chunks.append(piece[:MAX_TEXT-size] if may_extract else "")
             size += len(piece)
             if size >= scan_limit:
                 break
@@ -860,6 +863,8 @@ def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_
     if not title:
         title = next((line.strip() for line in text.splitlines() if line.strip()), "")[:300]
     metadata = {"pages": pages, "pages_read": len(chunks)}
+    if reader.is_encrypted:
+        metadata["encryption"] = "opens without a password"
     if page_text is not None:
         metadata.update(pages_scanned=len(page_text), index_complete=len(page_text) == pages and size <= scan_limit)
     if created is not None:
@@ -874,7 +879,31 @@ def extract_pdf(body: bytes, url: str, *, retrieved_at, max_pages=30, retrieval_
                     content_type="application/pdf", content_sha256=hashlib.sha256(bytes(body)).hexdigest(),
                     markdown=text[:MAX_MARKDOWN], published_at=created, modified_at=changed,
                     authors=[" ".join(str(author).split())[:200]] if str(author).strip() else [],
-                    flags={"truncated": pages > int(max_pages) or size >= MAX_TEXT}, metadata=metadata)
+                    flags={"truncated": pages > int(max_pages) or size >= MAX_TEXT} |
+                    ({} if may_extract else {"extraction_not_permitted": True}), metadata=metadata)
+
+
+def _open_without_password(reader, url) -> bool:
+    """Open an encrypted PDF the way every reader does, with the empty user password, and say whether its
+    permissions allow its text to be reproduced. A file that needs a password stays closed: FetchError as before.
+
+    Permission bits (ISO 32000-1 table 22): bit 5 copies or extracts text; bit 10 (security handler revision 3 and
+    later) extracts it for accessibility "or for other purposes", which is what reading a passage to a person is.
+    With neither bit the pages are still searched, as a reader's Find does, and nothing of them is kept or quoted.
+    The owner password, were it empty, lifts the restrictions as it does in a reader."""
+    from pypdf import PasswordType
+    from pypdf.constants import UserAccessPermissions as Allowed
+    try:
+        opened = reader.decrypt("")
+        if opened == PasswordType.NOT_DECRYPTED:
+            raise ValueError
+        if opened == PasswordType.OWNER_PASSWORD:
+            return True
+        granted = reader.user_access_permissions or Allowed(0)
+        revision = int(reader.trailer["/Encrypt"].get("/R", 2))
+    except Exception:       # wrong password, an unsupported handler, a missing cipher library: not ours to open
+        raise FetchError("decode_error", url, "encrypted PDF") from None
+    return bool(granted & Allowed.EXTRACT or (revision >= 3 and granted & Allowed.EXTRACT_TEXT_AND_GRAPHICS))
 
 
 # ---- XML: feeds and sitemaps ------------------------------------------------------------------------------------

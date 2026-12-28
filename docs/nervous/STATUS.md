@@ -200,7 +200,7 @@ into main and push". So each standing question is answered with the lead's recom
 | D-N3 | Install a vision model? | Yes (the owner, earlier) | installed, on demand |
 | D-N4 | Install phone tooling? | Yes (the owner, earlier) | installed, the practice phone |
 | D-N5 | On which machine do benchmarks run? | The Mac Studio, later | nothing yet |
-| D-N6 | May family members or MCP clients start actions? | MCP never; family members later | nothing: Pocket (a phone, and voice through a phone) still cannot start an action; the console's own voice session can, within the grants whose origins include `voice` (the default; owner decision 2026-12-14; *corrected 2026-12-14*: this said voice cannot) |
+| D-N6 | May family members or MCP clients start actions? | MCP never; family members later | nothing: Pocket (a phone, and voice through a phone) still cannot start a general action (*changed 2026-12-28*, owner decision: a phone marked as the owner's own can ask to save a verified public document under a grant that names `pocket`; simulated phone only); the console's own voice session can, within the grants whose origins include `voice` (the default; owner decision 2026-12-14; *corrected 2026-12-14*: this said voice cannot) |
 | D-N7 | Should actions stop needing the web switch on? | Yes | built by N21; the console's sentence updated by N23 (ADR-142) |
 | D-N8 | A forget does not reach a skill copy on an offline device until it reconnects: accept? | Accept | recorded in GAPS |
 | D-N9 | Should the mesh listener start by itself? | No: manual | nothing to build |

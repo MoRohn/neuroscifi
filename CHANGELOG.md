@@ -10,6 +10,24 @@ mistake.
 - An owner with an approved destination can request a verified save. The optional Okular adapter needs a
   separate grant and an opted-in receiver. The [test record](docs/nervous/AUTONOMOUS_ASSISTANCE.md)
   distinguishes live public reads, isolated transfers and unverified hardware.
+- A phone you marked as your own (`nsf pocket own LABEL`) can ask in Pocket to save a verified public
+  document. A grant must name `pocket`; grants made without `--origins` do. Other phones stay read-only, and
+  no phone can change a grant. Tried with a simulated phone only.
+- PDFs that are encrypted but open without a password are now read. If a file forbids copying its text,
+  you get page numbers and no quotes.
+- A term that is not in a verified PDF is now reported as absent, not as a document that could not be verified.
+- Revision checks say what the listing and the cover show.
+- Meeting packets can be asked for any public body by its name, kind of meeting and day. Neuro asks when two
+  meetings fit, says whether the listing has one packet or separate files, and counts the files it found.
+  Tested on invented pages only.
+- A question about what a named public website says or lists is now looked up. Before, a technical word in it
+  (“kernel”, “git”, “docker”) or a request without a question mark could send it to conversation, where
+  nothing was looked up.
+- A link that ends a sentence no longer hides a “Save it …” request that follows it.
+- Several files listed for one meeting date are all read before one is used. If two cannot be told apart,
+  you are asked which one.
+- The issuing body's name must match as a whole name on the cover.
+- A withdrawn address (HTTP 404 or 410) and a refused one (401 or 403) are now reported differently.
 
 ## 1.1.5 (2026-12-24)
 

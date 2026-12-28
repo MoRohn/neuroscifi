@@ -237,7 +237,7 @@ def test_extract_dispatch_json_text_and_feed():
     assert doc.retrieval_mode == "cache" and doc.flags["truncated"] is True and doc.title == "Dendrites compute"
 
 
-def _pdf(text="Hello dendrites PDF", *, encrypt=False):
+def _pdf(text="Hello dendrites PDF", *, encrypt=False, owner_only=None):
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
     writer = PdfWriter()
@@ -252,6 +252,8 @@ def _pdf(text="Hello dendrites PDF", *, encrypt=False):
     writer.add_metadata({"/Title": "A tiny paper", "/Author": "Ada", "/CreationDate": "D:20261103100000Z"})
     if encrypt:
         writer.encrypt("secret", algorithm="RC4-128")
+    if owner_only is not None:     # opens without a password in every reader; `owner_only` are the permission bits
+        writer.encrypt("", "owner-secret", permissions_flag=owner_only, algorithm="RC4-128")
     out = io.BytesIO()
     writer.write(out)
     return out.getvalue()
@@ -275,6 +277,32 @@ def test_pdf_encrypted_or_garbage_is_decode_error():
     with pytest.raises(FetchError) as info:
         extract_pdf(b"%PDF-1.7 garbage", "http://papers.example/g.pdf", retrieved_at=1.0)
     assert info.value.code == "decode_error"
+
+
+def test_pdf_that_opens_without_a_password_is_read():
+    """Owner restrictions alone (the empty user password opens the file, as in any reader) are not a locked file."""
+    from pypdf.constants import UserAccessPermissions as P
+    pages = []
+    doc = extract_pdf(_pdf(owner_only=P.PRINT | P.EXTRACT_TEXT_AND_GRAPHICS), "http://papers.example/o.pdf",
+                      retrieved_at=1.0, page_text=pages)
+    assert doc.kind == "pdf" and "Hello dendrites PDF" in doc.text and pages == ["Hello dendrites PDF"]
+    assert doc.metadata["encryption"] == "opens without a password" and "extraction_not_permitted" not in doc.flags
+
+
+def test_pdf_that_forbids_extraction_is_located_but_not_reproduced():
+    """With neither extraction bit granted the pages can be searched (a reader's Find) but no text is kept or quoted."""
+    from pypdf.constants import UserAccessPermissions as P
+    pages = []
+    doc = extract_pdf(_pdf(owner_only=P.PRINT), "http://papers.example/n.pdf", retrieved_at=1.0, page_text=pages)
+    assert pages == ["Hello dendrites PDF"]                        # the index the caller searches
+    assert doc.text == "" and doc.markdown == "" and doc.flags["extraction_not_permitted"] is True
+    assert doc.title == "A tiny paper" and doc.metadata["pages"] == 1
+
+
+def test_pdf_that_needs_a_password_stays_closed():
+    with pytest.raises(FetchError) as info:
+        extract_pdf(_pdf(encrypt=True), "http://papers.example/e.pdf", retrieved_at=1.0, page_text=[])
+    assert (info.value.code, info.value.detail) == ("decode_error", "encrypted PDF")
 
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Example feed</title>
