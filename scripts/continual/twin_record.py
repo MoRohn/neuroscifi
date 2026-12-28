@@ -15,7 +15,8 @@ governance.forget_research, projects.tag and autonomy.admission.
 Test kit and stand-ins: the model is `Scripted` of tests/nervous/nervous_loopkit.py, the place layout and the rename
 plan come from tests/nervous/nervous_skillkit.py; resources.policy.background_gate (it reads this host's load) always
 allows, and webcortex.scheduler.worker_status is not consulted because research stays off until the last probe;
-time.time is the script's clock; uuid4 and secrets.token_* count instead of drawing random bytes, with one count for each
+time.time is the script's clock, and so is the stopwatch of sleep.cycle (_monotonic): it adds what a night really took to
+the night's time, which reaches the decayed route weights (nervous_routes.s); uuid4 and secrets.token_* count instead of drawing random bytes, with one count for each
 function that asks and each kind of id it asks for. Routing seeds its draw with the task's id: with one shared count, one
 more skill or trial would give every later task another id and so another draw. So the n-th task has the same id, and the
 same draw, however many ids other records took; the product still makes the draw, from the seed it derives itself. No
@@ -25,8 +26,8 @@ given policy.ORIGINAL, a typed one the product's default.
 The record: {"tables": the table names, "events": web_events in order, "steps": what each step of the week returned,
 "live.<table>" and "restored.<table>": the rows of the individual and of the restored copy}. Rows are in insertion
 order. Ids and digests become <kind:n> in order of first appearance, times become T+seconds from the week's start,
-paths become <scratch>, the product's version <version>, and what depends on the host (sizes, durations, the machine a
-task ran on) <varies>.
+paths become <scratch>, the product's version <version>, and what depends on the host (sizes, durations such as the
+ms of a sandbox trial or of an action, the machine a task ran on) <varies>.
 """
 
 from __future__ import annotations
@@ -51,9 +52,9 @@ DIRS = {"HOME": "h", "XDG_CONFIG_HOME": "h/.config", "XDG_DATA_HOME": "h/.local/
         "XDG_STATE_HOME": "h/.local/state", "XDG_CACHE_HOME": "h/.cache", "XDG_RUNTIME_DIR": "r", "TMPDIR": "t"}
 DAY = 86400.0
 DAY0 = 1_999_987_200.0              # a UTC midnight; no wall clock of this decade is near it
-WINDOW = (8 * 60, 10 * 60)          # Sleep's window, UTC; requests are made at noon, outside it
+WINDOW = (8 * 60, 10 * 60)          # Sleep's window, UTC; requests are made outside it
 # keys and columns whose value depends on the host, not on the product
-HOST = ("executed_on", "latency_ms", "seconds", "bytes", "free_bytes", "rss", "peak_rss")
+HOST = ("executed_on", "latency_ms", "ms", "seconds", "bytes", "free_bytes", "rss", "peak_rss")
 VARIES = re.compile(rf'(\\*"(?:{"|".join(HOST)})\\*": ?)-?\d+(\.\d+)?(e-?\d+)?')
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 HEX = re.compile(r"(?<![0-9a-f])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{16,}(?![0-9a-f])|(?<![0-9a-f])[0-9a-f]{32,}")
@@ -108,9 +109,11 @@ def stand_ins():
 
     import nervous_loopkit as kit
     from neuroscifi.resources import policy
+    from neuroscifi.sleep import cycle
 
     clock = kit.Clock(DAY0 + 12 * 3600)
     time.time = clock
+    cycle._monotonic = clock
     drawn: Counter = Counter()
 
     def draw(n: int) -> bytes:
@@ -149,7 +152,8 @@ class Week:
         self.steps.append({"step": what, "at": self.clock(), "value": value})
 
     def request(self, kind: str, a: str, b: str, interface: str) -> str:
-        """One request from submission to its end: rename a to b, or make the folder a."""
+        """One request from submission to its end: rename a to b, move a to b (in a folder that is there), or make the
+        folder a."""
         import nervous_skillkit as sk
         from neuroscifi.nervous import policy, runner
         from neuroscifi.webcortex import orchestrator
@@ -160,6 +164,14 @@ class Week:
             plan, said = sk.plan(a, b), f"Rename {a} to {b}"
             planned = [lambda m: [kit.act(0, "move", kit.handle(m, a))], [call("finish", summary="done")]]
             typed = [[call("move_file", **{"from": a, "to": b})], [call("done", outcome="completed", say="Renamed.")]]
+
+            def done():
+                return (self.ws / b).is_file() and not (self.ws / a).exists()
+        elif kind == "move":
+            sk.lay_out(self.ws, sk.LAYOUT | {f"{Path(b).parent}/kept.txt": "kept\n"}, a)
+            plan, said = sk.plan(a, b), f"Move {a} into the folder {Path(b).parent}"
+            planned = []                                                   # only ever asked on the typed interface
+            typed = [[call("move_file", **{"from": a, "to": b})], [call("done", outcome="completed", say="Moved.")]]
 
             def done():
                 return (self.ws / b).is_file() and not (self.ws / a).exists()
@@ -294,6 +306,12 @@ class Week:
         self.request("rename", "first.txt", "second.txt", "plan")
         self.request("folder", "minutes", "", "typed")
         self.night(5)
+        self.day(5)                         # a skill taught on the typed interface, then asked for on it once more
+        for a in ("bill.txt", "photo.txt", "recipe.txt"):
+            self.request("move", a, f"box/{a}", "typed")
+        self.night(6)
+        self.day(6, 11)
+        self.request("move", "ticket.txt", "box/ticket.txt", "typed")
         self.day(6)
         self.project_probe()
 
