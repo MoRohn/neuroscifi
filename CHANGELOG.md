@@ -20,6 +20,9 @@ mistake.
 - Meeting packets can be asked for any public body by its name, kind of meeting and day. Neuro asks when two
   meetings fit, says whether the listing has one packet or separate files, and counts the files it found.
   Tested on invented pages only.
+- A question about what a named public website says or lists is now looked up. Before, a technical word in it
+  (“kernel”, “git”, “docker”) or a request without a question mark could send it to conversation, where
+  nothing was looked up.
 - A link that ends a sentence no longer hides a “Save it …” request that follows it.
 - Several files listed for one meeting date are all read before one is used. If two cannot be told apart,
   you are asked which one.
