@@ -14,6 +14,10 @@ When a request names no project and none is active, and the knowledge it would r
 standing item disagrees with a project item), nothing is queued: one "which project" question is returned instead
 (`which_project`), as the runner's "which place".
 
+Research nobody asked for (orchestrator.is_autonomous) stays out of projects, by two guards: a record of a project is
+no candidate (`held`, `is_held`; the refusal says ITEM and carries no words of the record), and the projects' names are
+private terms of every autonomous request and planned query (`names`, orchestrator.screening).
+
 web_surfaces (migration 36) holds, per surface, the active project and the task last talked about (D-V1: the console
 may keep it in the individual's database; it falls under forget and checkpoints like any other row: a forgotten task
 leaves it through the table's trigger)."""
@@ -27,6 +31,7 @@ MAX_NAME = 64
 _FOR = re.compile(r"^\s*for\s+(?:the\s+)?project\s+(?P<name>[^:\n]{1,80}?)\s*:\s*(?P<rest>.*)$", re.I | re.S)
 _NONE = re.compile(r"^\s*(?:no|without(?:\s+a)?)\s+project\s*(?:[:.,!]\s*(?P<rest>.*))?$", re.I | re.S)
 KEEP = object()
+ITEM = "project_item: it belongs to one of your projects, so it is researched only when you ask"
 
 
 def name(text) -> str | None:
@@ -90,6 +95,39 @@ def tag(db, kind, ref, project) -> None:
 def of(db, kind, ref) -> str | None:
     row = db.execute("SELECT project FROM web_projects WHERE kind=? AND ref=?", (kind, str(ref))).fetchone()
     return row[0] if row else None
+
+
+def names(db) -> list[str]:
+    """Every project name held now: of a tagged item or active on a surface. Read each time, never kept."""
+    return [n for (n,) in db.execute("SELECT project FROM web_projects UNION SELECT project FROM web_surfaces "
+                                     "WHERE project IS NOT NULL ORDER BY 1")]
+
+
+def held(db) -> dict:
+    """The records whose words belong to a project: {"knowledge": ids, "hypothesis": ids, "key": subject keys}.
+    A hypothesis is held through its task, its knowledge item or the hypothesis it revises; a subject key through any
+    claim or outcome of a project's task. A refresh of a project's item (the owner's too) carries no tag of its own,
+    but its words are the item's, so it counts as a task of the project."""
+    knowledge = {int(r) for (r,) in db.execute("SELECT ref FROM web_projects WHERE kind='knowledge'")}
+    tasks = ("SELECT ref FROM web_projects WHERE kind='task' UNION SELECT t.id FROM web_tasks t JOIN web_projects p ON "
+             "p.kind='knowledge' AND t.origin IN ('refresh:' || p.ref, 'refresh-owner:' || p.ref)")
+    return {"knowledge": knowledge,
+            "hypothesis": {h for (h,) in db.execute(
+                f"WITH RECURSIVE tasks(id) AS ({tasks}), found(id) AS (SELECT id FROM web_hypotheses WHERE task_id IN "
+                "(SELECT id FROM tasks) OR CAST(knowledge_id AS TEXT) IN (SELECT ref FROM web_projects WHERE "
+                "kind='knowledge') UNION SELECT h.id FROM web_hypotheses h JOIN found f ON h.parent_id=f.id) "
+                "SELECT id FROM found")},
+            "key": {k for (k,) in db.execute(
+                f"WITH tasks(id) AS ({tasks}) SELECT key FROM web_claims WHERE task_id IN (SELECT id FROM tasks) UNION "
+                "SELECT key FROM web_feedback WHERE task_id IN (SELECT id FROM tasks)")}}
+
+
+def is_held(found, *, knowledge_id=None, hypothesis_id=None, key=None) -> bool:
+    """Whether a candidate belongs to a project, given `held`'s answer: by the record it was made from, and by its
+    subject key only when there is none (a standing item keeps its own words whatever a project says of the subject)."""
+    if knowledge_id is None and hypothesis_id is None:
+        return key in found["key"]
+    return knowledge_id in found["knowledge"] or hypothesis_id in found["hypothesis"]
 
 
 def of_scope(db, scope) -> str | None:

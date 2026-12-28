@@ -281,6 +281,16 @@ def private_terms(db, cfg) -> list[str]:
     return list(dict.fromkeys([*cfg.private_terms, *governance.held_roots(db)]))
 
 
+def screening(db, cfg, origin):
+    """The configuration a request of `origin` is screened with: for research nobody asked for (is_autonomous) the
+    names of the owner's projects are private terms too, read now; for anything else `cfg` as it is (the owner may say
+    their own project's name)."""
+    if not is_autonomous(origin):
+        return cfg
+    from . import projects
+    return replace(cfg, private_terms=[*cfg.private_terms, *projects.names(db)])
+
+
 def screen(db, text, cfg) -> list[dict]:
     from . import safety
     return safety.privacy_screen(text, private_terms=private_terms(db, cfg))
@@ -640,14 +650,19 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         raise ValidationError(f"{danger_help.text_for(objective, kind=cues.danger(objective).kind)} {DANGER_NOT_SENT}")
     if authorization not in (None, AUTHORIZED_DISCLOSURE):
         raise ValidationError(f"authorization must be omitted or '{AUTHORIZED_DISCLOSURE}'")
-    findings, excused = screen(db, objective, cfg), []
+    if str(origin).startswith("refresh:"):       # the timer's: the item's own words would be the query
+        from . import projects
+        if projects.of(db, "knowledge", origin.partition(":")[2]) is not None:
+            raise ValidationError(projects.ITEM)
+    screened = screening(db, cfg, origin)
+    findings, excused = screen(db, objective, screened), []
     if findings and nervous_offer:         # Day 1 package 5 (UAT-08): a path inside an allowed folder is the owner's place
         from ..nervous import intake       # ... for an action on it only: checked again once the kind is chosen
         excused = [f for f in findings if f["kind"] == "file_path" and intake.inside_place(
             db, origin, family, objective[f["offset"]:f["offset"] + f["length"]].rstrip(".,;:!?"), now)]
         findings = [f for f in findings if f not in excused]
     if context and context.get("presentation"):      # it reaches the model endpoint, so it is screened the same way
-        findings = findings + screen(db, context["presentation"], cfg)
+        findings = findings + screen(db, context["presentation"], screened)
     if findings and authorization != AUTHORIZED_DISCLOSURE:
         kinds = sorted({f["kind"] for f in findings})
         raise ValidationError(f"objective contains private data ({', '.join(kinds)}); it was not sent anywhere. "
@@ -1563,7 +1578,7 @@ class _Run:
         authorised value of its kind: "415 555 0100") is replaced in the query by the authorised original instead
         of dropping the query; any other private value still drops it. The disclosure is recorded as a decision
         event (counts and kinds only)."""
-        cfg = state.get_config(self.db)
+        cfg = screening(self.db, state.get_config(self.db), self.origin)
         allowed, originals = set(), {}
         if self.authorized:
             for f in screen(self.db, self.objective, cfg):

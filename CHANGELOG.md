@@ -30,6 +30,9 @@ mistake.
 - A withdrawn address (HTTP 404 or 410) and a refused one (401 or 403) are now reported differently.
 - Something you undid in *What it has learned* stays undone when you restore a checkpoint made before the undo.
   Before, the restored copy had forgotten the undo and could use the learning again.
+- Research that Neuro starts on its own now leaves your projects alone. What you keep in a project is looked up
+  only when you ask, and a search Neuro starts itself never contains a project's name. Before, the words of a
+  project's item could be sent as a search.
 
 ## 1.1.5 (2026-12-24)
 
