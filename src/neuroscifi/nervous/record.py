@@ -204,6 +204,15 @@ def refused_sources(db, lineage: str) -> set[str]:
     return {s[1] for s in map(_refused_source, _refusals(db)) if s is not None and s[0] == lineage}
 
 
+def allow_sources(db, lineage: str, episodes) -> None:
+    """The owner's later act wins (CONTINUAL L23): the refusals of these episodes for this lineage go."""
+    from ..instance import learning_gate as gate
+    marks = _refusals(db)
+    kept = [m for m in marks if (s := _refused_source(m)) is None or s[0] != lineage or s[1] not in episodes]
+    if kept != marks:
+        db.execute("UPDATE meta SET value=? WHERE key=?", (_json(kept), gate.REFUSED))
+
+
 def _purge_refused_sources(db) -> None:
     """A refusal of a source goes with its episode (forgotten, or not in this copy); every other refusal stays."""
     from ..instance import learning_gate as gate

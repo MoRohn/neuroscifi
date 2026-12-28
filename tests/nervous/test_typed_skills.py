@@ -9,7 +9,7 @@ import pytest
 
 from nervous_loopkit import grant
 from nervous_typedkit import (FOLDERS, PAIRS, Dies, Person, absent, exists, folder, make, move, plan_folder,
-                              plan_rename, read, renaming, write)
+                              plan_rename, read, renaming, there, write)
 from neuroscifi.nervous import config, grants, intent, loop, record, reflex, skills, typed
 
 RENAMES = [renaming(a, b) for a, b in PAIRS]
@@ -109,6 +109,7 @@ def test_a_request_near_a_rename_is_not_carried_by_it(me, name):
     assert out.quiet == ([] if rule is None else [("near_match", row["id"], rule)])
 
 
+@pytest.mark.parametrize("goal", [exists, there])
 @pytest.mark.parametrize("trained, said, name, rule", [
     ("Create a folder named {}", "Create a file named letters.txt", "letters.txt", "words"),
     ("Create a folder named {}", "Create an empty file named letters.txt", "letters.txt", "words"),
@@ -117,11 +118,12 @@ def test_a_request_near_a_rename_is_not_carried_by_it(me, name):
     ("Create {}", "Create letters.txt", "letters.txt", "words"),        # no word for a folder: nothing is admitted
     ("Create {}", "Create .env", ".env", "words"),
 ])
-def test_a_folder_skill_never_makes_a_folder_where_a_file_was_asked(me, trained, said, name, rule):
+def test_a_folder_skill_never_makes_a_folder_where_a_file_was_asked(me, trained, said, name, rule, goal):
     row = me.learn([folder(x, trained) for x in FOLDERS])
-    out = me.ask(said, [], [exists(name)], [write(name, "")])
+    out = me.ask(said, [], [goal(name)], [write(name, "")])
     assert not out.fired and (me.ws / name).is_file() and me.uses(row) == (0, 0)
-    assert out.quiet == [("near_match", row["id"], rule)]
+    # a goal that says a file is no goal of this skill; where the model's goal says a folder, the words hold it back
+    assert out.quiet == ([] if goal is exists else [("near_match", row["id"], rule)])
 
 
 def test_a_rename_learned_on_files_is_not_used_on_a_folder(me):
@@ -197,7 +199,7 @@ def test_many_wordings_are_all_kept_past_the_window_of_one_induction(me):
 # ---- two bindings, two skills ------------------------------------------------------------------------------------------
 
 def _two_folders(a, b, calls=None):
-    return f"Create the folders {a} and {b}", [], [exists(a), exists(b)], calls or [make(a), make(b)]
+    return f"Create the folders {a} and {b}", [], [there(a), there(b)], calls or [make(a), make(b)]
 
 
 def test_the_words_say_which_value_is_which(me):
@@ -476,7 +478,7 @@ def test_a_task_that_did_not_end_verified_keeps_no_calls(me):
 
 def _many(count, checks):
     names = [f"f{n:02d}" for n in range(count)]
-    return "Create the folders " + " ".join(names), [], [exists(x) for x in names[:checks]], [make(x) for x in names]
+    return "Create the folders " + " ".join(names), [], [there(x) for x in names[:checks]], [make(x) for x in names]
 
 
 def test_a_goal_of_more_than_four_checks_is_not_looked_up(me):
@@ -490,7 +492,7 @@ def test_a_goal_of_more_than_four_checks_is_not_looked_up(me):
 @pytest.mark.parametrize("count, kept", [(11, True), (12, False)])
 def test_at_most_eleven_verified_calls_are_kept(me, count, kept):
     names = [f"f{n:02d}" for n in range(count)]
-    out = me.ask("Create the folders " + " ".join(names), [], [exists(x) for x in names], [make(x) for x in names])
+    out = me.ask("Create the folders " + " ".join(names), [], [there(x) for x in names], [make(x) for x in names])
     assert out.outcome == "verified" and len(out.steps) == count and typed.MAX_CALLS == 11
     assert len(out.plan["intentions"]) == (count if kept else 0)
     said = [d["not_kept"] for _k, d in out.events if "not_kept" in d]

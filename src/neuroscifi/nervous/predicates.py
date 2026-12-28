@@ -61,6 +61,7 @@ PREDICATES = {
     "state_has": {"target": ("selector", True), "state": ("state", True)},
     "url_matches": {"pattern": ("glob", True)},
     "file_exists": {"path": ("relpath", True)},
+    "folder_exists": {"path": ("relpath", True)},         # CONTINUAL L23: true of a folder only
     "file_absent": {"path": ("relpath", True)},
     "file_digest": {"path": ("relpath", True), "sha256": ("hex64", True)},
     "file_contains": {"path": ("relpath", True), "text": ("text", True)},
@@ -84,7 +85,7 @@ PREDICATES = {
     "record_absent": {"record": ("text", True)},
 }
 NAMES = tuple(PREDICATES)
-FILE_PREDICATES = ("file_exists", "file_absent", "file_digest", "file_contains")
+FILE_PREDICATES = ("file_exists", "folder_exists", "file_absent", "file_digest", "file_contains")
 # vocab.RELATIONS (this module imports nothing; a test holds the two equal)
 RELATIONS = ("moved", "copied", "moved_each", "same_text", "counted", "sorted_unique", "rows_as_json", "column_of",
              "ini_value", "record_holds", "record_appended", "record_absent", "unique_in_order")
@@ -102,7 +103,9 @@ MEANINGS = {
     "exists": "the control is there", "absent": "the control is not there",
     "value_equals": "the control holds the value", "text_contains": "the control (or the whole page) shows the text",
     "state_has": "the control is in the state", "url_matches": "the page's address matches the pattern",
-    "file_exists": "the file or folder is there", "file_absent": "the file or folder is not there",
+    "file_exists": "the file or folder is there",
+    "folder_exists": "a folder is there, not a file",
+    "file_absent": "the file or folder is not there",
     "file_digest": "the file has exactly these bytes", "file_contains": "the file holds the text",
     "exit_status": "the command ended with this status", "count_delta": "the number of such controls changed by delta",
     "field_equals": "the service's answer holds the value at the path",

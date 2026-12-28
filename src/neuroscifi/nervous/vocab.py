@@ -351,9 +351,8 @@ OTHER_REASONS = OTHER_REASONS + ("place_unclear",)
 # (nervous/loop.py `absent_target`); the episode row stores no reason for it
 OTHER_REASONS = OTHER_REASONS + ("target_absent",)
 OTHER_REASONS = OTHER_REASONS + ("cannot_run",)     # Day 1 package 5: a request to run, in a place that runs nothing
-# --- CONTINUAL L21 ---
-# The words by which a request says what kind of thing it means (whole words, casefolded; English only): what the
-# read-back finds at a path the request names so must be of that kind (intent.kinds_said, loop.py `check_goal`), else
-# the goal is not checked (`other_kind`); and a skill that makes a folder is used only for a request that says one
+# --- CONTINUAL L21, L23 ---
+# The words by which a request says what kind of thing a name is (whole words, casefolded; English only), read by
+# intent.kinds_said. They only keep a skill that makes a folder quiet (skills.py `_wording`); they never decide a verdict:
+# the kind is in the goal (`folder_exists`)
 KIND_WORDS = {"file": ("file", "files"), "folder": ("folder", "folders", "directory", "directories")}
-NOT_CHECKED = NOT_CHECKED + ("other_kind",)

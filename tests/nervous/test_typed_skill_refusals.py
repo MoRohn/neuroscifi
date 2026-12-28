@@ -1,15 +1,17 @@
 """What a skill must not do or learn (the independent review of the typed route, CONTINUAL L21): a wording the owner took
-back never returns by later growth; a result of another kind than the request names is never verified; a request that says
-one of its values twice, or asks for no folder in so many words, is left to the model; uses that end unverified again and
+back never returns by later growth; a result of another kind than the request names teaches nothing (the kind itself is in
+the goal: test_typed_skill_kinds.py); a request that says one of its values twice, or asks for no folder in so many words,
+is left to the model; uses that end unverified again and
 again stop a skill; and the forget of a source leaves the lineage an earlier version, or free to learn again. A scripted
 model plays the model."""
 import json
 
 import pytest
 
-from nervous_typedkit import FOLDERS, PAIRS, Person, absent, exists, folder, make, move, plan_folder, renaming, write
+from nervous_typedkit import (FOLDERS, PAIRS, Person, absent, exists, folder, make, move, plan_folder, renaming, there,
+                              write)
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
-from neuroscifi.nervous import consolidate, intent, loop, record, skills, vocab
+from neuroscifi.nervous import consolidate, intent, loop, record, skills
 
 RENAMES = [renaming(a, b) for a, b in PAIRS]
 MAKES = [folder(name) for name in FOLDERS]
@@ -127,22 +129,22 @@ def test_a_mark_is_carried_by_a_restore_and_goes_with_its_episode(me, tmp_path):
 # ---- the kind the request names (finding 1b) --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("interface", ["typed", "plan"])
-def test_a_folder_made_where_a_file_was_asked_is_not_verified_and_teaches_nothing(me, interface):
+def test_a_folder_made_where_a_file_was_asked_teaches_nothing(me, interface):
+    """The task itself still ends `verified`: `file_exists` is true of a folder (the known defect, owner decision D-C5)."""
     row = me.learn(MAKES)
     said = "Create a file named {}"
-    out = me.ask(*folder("letters", said)) if interface == "typed" else me.ask_plan(*plan_folder("letters", said))
-    assert (me.ws / "letters").is_dir() and not out.fired and out.outcome == "unverified"
-    (told,) = [d for _k, d in out.events if d.get("phase") == "verify" and "goal" in d][-1]["not_checked"]
-    assert told == {"p": "file_exists", "subject": "letters", "why": "other_kind"} and "other_kind" in vocab.NOT_CHECKED
+    for name in ("letters", "bills", "maps"):
+        out = me.ask(*folder(name, said, exists)) if interface == "typed" else \
+            me.ask_plan(*plan_folder(name, said, exists))
+        assert (me.ws / name).is_dir() and not out.fired and out.outcome == "verified"
     me.sleep("cycle-2")
-    assert not me.ask(*folder("memo", said)).fired and _active(me) == [row["version"]]
+    assert not me.ask(*folder("memo", said, exists)).fired and _active(me) == [row["version"]]
 
 
 def test_a_file_made_where_a_folder_was_asked_is_not_verified(me):
-    out = me.ask("Move notes to new and make it a folder named new", ["notes"], [exists("new"), absent("notes")],
+    out = me.ask("Move notes to new and make it a folder named new", ["notes"], [there("new"), absent("notes")],
                  [move("notes", "new")])
-    assert (me.ws / "new").is_file() and out.outcome == "unverified"
-    assert "other_kind" in [c["why"] for _k, d in out.events for c in d.get("not_checked", ())]
+    assert (me.ws / "new").is_file() and out.outcome == "failed"
 
 
 @pytest.mark.parametrize("said, files, goal, calls", [
@@ -152,7 +154,7 @@ def test_a_file_made_where_a_folder_was_asked_is_not_verified(me):
     ("Move the file notes.txt into archive", ["notes.txt", "archive/a.md"],
      [exists("archive/notes.txt"), absent("notes.txt")], [move("notes.txt", "archive/notes.txt")]),
     ("Create a folder named archive and move the file notes.txt there", ["notes.txt"],
-     [exists("archive"), exists("archive/notes.txt"), absent("notes.txt")],
+     [there("archive"), exists("archive/notes.txt"), absent("notes.txt")],
      [make("archive"), move("notes.txt", "archive/notes.txt")]),
 ])
 def test_a_kind_word_for_another_name_takes_no_verified_task_away(me, said, files, goal, calls):
@@ -210,7 +212,7 @@ def test_a_skill_that_makes_a_folder_needs_the_word_for_one(me, interface, name)
     me.sleep()
     (row,) = record.skills(me.db, state="active")
     said = f"Create {name}"
-    out = me.ask(said, [], [exists(name)], [write(name, "")]) if interface == "typed" else \
+    out = me.ask(said, [], [there(name)], [write(name, "")]) if interface == "typed" else \
         me.ask_plan(*plan_folder(name, "Create {}")[:3])
     assert not out.fired and not (me.ws / name).is_dir() and me.uses(row) == (0, 0)
     assert out.quiet == [("near_match", row["id"], "words")]

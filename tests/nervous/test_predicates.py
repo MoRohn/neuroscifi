@@ -19,6 +19,7 @@ GOOD = [
     {"p": "state_has", "target": {"h": H}, "state": "checked"},
     {"p": "url_matches", "pattern": "https://example.org/*?x=?"},
     {"p": "file_exists", "path": "notes/a.txt"},
+    {"p": "folder_exists", "path": "notes"},
     {"p": "file_absent", "path": "b.txt"},
     {"p": "file_digest", "path": "a", "sha256": "f" * 64},
     {"p": "file_contains", "path": "a.md", "text": "# Title"},
@@ -46,7 +47,7 @@ def test_grammar_round_trip():
     assert pr.parse({"p": "text_contains", "target": "page", "text": "x", "case": False}) == \
         {"p": "text_contains", "target": "page", "text": "x"}           # the default is dropped
     assert set(pr.NAMES) == {"exists", "absent", "value_equals", "text_contains", "state_has", "url_matches",
-                             "file_exists", "file_absent", "file_digest", "file_contains", "exit_status",
+                             "file_exists", "folder_exists", "file_absent", "file_digest", "file_contains", "exit_status",
                              "count_delta", "field_equals"} | set(vocab.RELATIONS)      # N20: ruling R-18
     assert pr.RELATIONS == vocab.RELATIONS                       # predicates.py imports nothing: the two held equal
 

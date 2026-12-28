@@ -69,6 +69,7 @@ REASON_WORDS["target_absent"] = "what the request names is not in the place"
 # SUBJECT is the predicate's path, control name or role; VALUE its expected text.
 CHECK_WORDS = {
     "file_exists": "the file SUBJECT exists",
+    "folder_exists": "the folder SUBJECT exists",
     "file_absent": "the file SUBJECT is gone",
     "file_digest": "the file SUBJECT has the expected content",
     "file_contains": "the file SUBJECT holds “VALUE”",
@@ -112,8 +113,6 @@ NOT_CHECKED_WORDS = {
     "no_check": "no check covers this part of the request",          # Day 1 package 4 (verify.uncovered)
     # security re-review P4-3: a sort that also drops repeated lines, which the request did not ask
     "drops_repeats": "the check also drops repeated lines, which the request does not ask for",
-    # CONTINUAL L21: a folder where the request says a file, or the other way round
-    "other_kind": "the request asks for a file and it is a folder, or the other way round",
 }
 
 
