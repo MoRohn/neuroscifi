@@ -20,7 +20,7 @@ nonces of signed node requests still inside their replay window, and drops epoch
 retained voice audio the instance no longer holds, so nothing forgotten (or revoked) comes back. The copy gets the
 settings the owner has now, not the archive's (CARRIED_SETTINGS, CARRIED_ROWS, with who changed each last): the table
 of which `meta` rows are carried and which stay the archive's is below CARRIED_SETTINGS and in
-forget_rules.SETTINGS.
+forget_rules.SETTINGS. What the owner undid of what the agent learned stays undone in the copy (learning_gate.carry).
 `prune` keeps the newest valid archives and deletes the rest.
 `rewrite` (run after a voice-session or web forget: `rewrite_stale`) rewrites a stale archive in place without the
 forgotten rows, with the same replay as `restore`, verified and published crash-safe (a journal and an atomic rename;
@@ -47,7 +47,7 @@ import sqlite3
 
 from .. import archive
 from ..mcs import lineage
-from . import governance, imagined, store
+from . import governance, imagined, learning_gate, store
 from .errors import Conflict, Gone, NotFound, ValidationError, WritesPaused
 from .schema import migrate
 
@@ -403,8 +403,10 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
 # `config`'s settings fixed at `nsf init` (see above), `birth` (identity, keys' fingerprints), `graph_rule_migration`
 # (the record of the archive's own graph migration), `forget_cleanup` (what the files beside the live file still
-# hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
-# like the autonomy ledger), and the counters, schema version and every table outside `meta`.
+# hold), `voice_handoff` (a microphone request of a minute), `learning_gate.v2` (that the gate's one-time step ran on
+# the archive's own habits; the gate's other rows are joined, not copied: learning_gate.carry),
+# `webcortex.renders` (the day's render count, a budget like the autonomy ledger), and the counters, schema version
+# and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
                 "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous",
                 "foresight.mode", "dialogue")
@@ -1031,6 +1033,9 @@ def _read_forgets(db, now, wanted=None):
         "setting_rows": _live_setting_rows(db),
         # The other settings rows (CARRIED_ROWS) and who changed each web setting last: the owner's current choices.
         "rows": _carried_rows(db), "web_rows": _live_web_rows(db),
+        # What the owner undid of what the agent learned, and their own values of what it tunes: joined with the
+        # copy's, so a restore never brings an undone learning back (learning_gate.carry).
+        "learning_gate": learning_gate.held(db),
         "reverts": _live_reverts(db),
         # Cameras and partners forgotten by name (governance.SCOPE_KINDS): their changepoints carry no tombstone, so
         # the deletion log is the record, as for epochs below.
@@ -1213,6 +1218,7 @@ def _replay(copy, forgets, now):
     # After tick_admission (which logs its own change): every other settings row as the live file has it.
     rows_carried = _carry_rows(copy, forgets["rows"], forgets.get("web_rows") or {}, settings_warnings, now) \
         if forgets and forgets.get("rows") is not None else {}
+    gate_carried = learning_gate.carry(forgets.get("learning_gate") if forgets else None, copy, settings_warnings)
     # The clean-up the live file's own forgets left beside it (governance.schedule_cleanup) is not the copy's: an
     # archive written while one was pending would otherwise keep its salted digests of a forgotten task's URLs.
     copy.execute("DELETE FROM meta WHERE key=?", (governance.CLEANUP_KEY,))
@@ -1389,6 +1395,7 @@ def _replay(copy, forgets, now):
             "evidence_consolidated": consolidated, "consolidated_removed": unconsolidated,
             "settings_carried": carried, "settings_warnings": settings_warnings,
             **({"settings_rows_carried": rows_carried} if rows_carried else {}),
+            **({"learning_gate_carried": gate_carried} if gate_carried else {}),
             "scope_changes_removed": scope_changes,
             "epoch_rows_removed": epoch_rows,
             "datasets_blanked": blobs, "graph_effects_removed": effects,

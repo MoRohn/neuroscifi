@@ -69,6 +69,7 @@ NEVER_TABLES = ("nervous_grants", "approval_choices", "dialogue_facts", "deletio
 NEVER_META = ("dialogue", "nervous")      # the settings' rows: only the person's own commands write them
 ANCHORS, UNDONE, REFUSED, MIGRATED = (
     "learning_gate.anchors", "learning_gate.undone", "learning_gate.refused", "learning_gate.v2")
+CARRIED = (ANCHORS, UNDONE, REFUSED)      # what a restore joins into the copy (carry); MIGRATED stays the archive's
 OLD_META = ("learning_gate.asked", "learning_gate.paused", "learning_gate.v1")   # an earlier build's; removed by migrate
 SCOPES = ("web:learning:", "web:action:")     # questions an earlier build asked; closed by migrate
 # Words that make what a learning rests on sensitive: health, money, passwords and keys (and, from dialogue/facts.py, a
@@ -610,6 +611,80 @@ def _close_questions(db, now) -> int:
     return n
 
 
+# ---- a restore -----------------------------------------------------------------------------------------------------
+
+_CARRIED_WORDS = {ANCHORS: "record of your own values for what it tunes", UNDONE: "record of what you undid",
+                  REFUSED: "record of the changes never to make again"}
+
+
+def held(db) -> dict:
+    """{key: saved text} of the CARRIED rows the file holds (checkpoints._read_forgets)."""
+    return dict(db.execute(f"SELECT key, value FROM meta WHERE key IN ({','.join('?' * len(CARRIED))})",
+                           CARRIED).fetchall())
+
+
+def _marks(key, text):
+    """({mark: value} of what can be read of a saved CARRIED row, whether that is all of it). An undone mark is
+    (mechanism, target), a refused one (target, direction), an anchor its field."""
+    try:
+        value = json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        return {}, False
+    if key == REFUSED:
+        rows = value if isinstance(value, list) else []
+        found = {tuple(r): None for r in rows if isinstance(r, list) and len(r) == 2 and isinstance(r[0], str)
+                 and type(r[1]) is int}
+        return found, isinstance(value, list) and all(isinstance(r, list) and len(r) == 2 and isinstance(r[0], str)
+                                                      and type(r[1]) is int for r in rows)
+    if not isinstance(value, dict):
+        return {}, False
+    if key == UNDONE:
+        found = {(kind, t): None for kind, targets in value.items() if isinstance(targets, list)
+                 for t in targets if isinstance(t, str)}
+        return found, all(isinstance(targets, list) and all(isinstance(t, str) for t in targets)
+                          for targets in value.values())
+    found = {f: v for f, v in value.items() if store.sound_number(v) or (
+        isinstance(v, dict) and v and all(map(store.sound_number, v.values())))}
+    return found, len(found) == len(value)
+
+
+def _row(key, marks):
+    """The saved form of _marks' reading."""
+    if key == ANCHORS:
+        return marks
+    if key == REFUSED:
+        return [list(mark) for mark in marks]
+    out = {}
+    for kind, target in sorted(marks):
+        out.setdefault(kind, []).append(target)
+    return out
+
+
+def carry(live, copy, warnings) -> dict:
+    """Join the live file's marks (`live`, from held()) into a restored or rewritten copy (checkpoints._replay). An undo
+    is permanent (nothing here lifts one), so the copy's undone and refused marks are the archive's and the live file's
+    together; an anchor is the live file's, and the archive's only where the live file has none that can be read. Of a
+    damaged live row what can be read is joined, and `warnings` gains a sentence. `live` None (a restore with
+    apply_tombstones=False, which reads nothing of the live file): the copy keeps the archive's marks, so what was
+    undone since is not undone there. MIGRATED is never carried: it says the one-time step ran on that very file.
+    Caller owns the transaction. Returns {"anchors" | "undone" | "refused": how many marks the copy gained or changed}."""
+    out, mine = {}, held(copy)
+    for key in CARRIED:
+        if not live or key not in live:
+            continue
+        theirs, whole = _marks(key, live[key])
+        if not whole:
+            warnings.append(f"the live instance's saved {_CARRIED_WORDS[key]} cannot be read in full, so the copy has "
+                            "what can be read of it together with the archive's (check what it has learned on the live "
+                            "instance)")
+        ours = _marks(key, mine.get(key))[0]
+        changed = sum(mark not in ours or ours[mark] != value for mark, value in theirs.items())
+        if changed:
+            _put(copy, key, _row(key, ours | theirs))
+            out[key.partition(".")[2]] = changed
+    return out
+
+
 # ---- storage -------------------------------------------------------------------------------------------------------
 
 def _json(text, default):
@@ -652,6 +727,6 @@ class _txn:
 
 
 __all__ = ["Change", "Decision", "LIMITS", "MECHANISMS", "NEVER", "NEVER_META", "NEVER_TABLES", "ORDER", "TIERS",
-           "anchor", "anchors", "applied_words", "applies", "drift", "ensure", "forbidden", "keeps_signs", "limit_of",
-           "listing", "manner_change", "manner_words", "migrate", "owner_set", "ranked", "refuse", "sensitive_words",
+           "anchor", "anchors", "applied_words", "applies", "carry", "drift", "ensure", "forbidden", "held", "keeps_signs",
+           "limit_of", "listing", "manner_change", "manner_words", "migrate", "owner_set", "ranked", "refuse", "sensitive_words",
            "skill_change", "tier", "trial_arm", "tuning_change", "tuning_words", "undo"]
