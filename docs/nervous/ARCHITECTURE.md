@@ -393,7 +393,17 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   the same rules. A typed task, in files places only, finds a skill by its goal (at most `skills.MAX_GOAL_FOUND`
   checks); more than one skill or reading left means none, and it is offered no skill tools. What was held back is one event with a word of `skills.QUIET`. The task then runs
   the ordinary way, and if it ends `verified` its wording and kinds join the skill at the class's next induction, as a
-  new version with its own trials (`skills._grown`).
+  new version with its own trials (`skills._grown`). A request or a source that says one of its values twice admits
+  nothing, and a skill that makes a folder needs a word for one in the request (`vocab.KIND_WORDS`, CONTINUAL L21).
+- **What stops a skill's growth or use** (CONTINUAL L21): the owner's rollback, undo or retirement refuses, in the
+  learning gate's own record, the tasks only that version was drawn from; they and their wording teach the lineage
+  nothing more, a restore carries the refusal, and it goes with the task when that is forgotten. Two uses in a row
+  whose task ended `unverified` demote as two failures do. The forget of a source of the version in use puts the newest
+  superseded version that still qualifies back (`skills.after_forget`), or leaves the lineage free to be induced again.
+- **The kind a request names** (`intent.kinds_said`, `Loop.other_kind`): a folder read back at a name the request calls
+  a file, or the reverse, leaves the goal not checked (`other_kind`), so the task is not `verified`, whoever acted. Limits:
+  English words, and only a word that stands with the name ("a file named x", "the x folder"); "make x, it should be a
+  file" is not seen.
 
 ## 9. Consolidation and regulation
 
