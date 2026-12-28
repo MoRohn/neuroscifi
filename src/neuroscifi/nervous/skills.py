@@ -59,9 +59,10 @@ secret's value: a value is a reference the authority checks against the plan (`v
   `retired_carried(db, episode)`: an episode a skill the owner retired carried, which no longer serves as a worked
   example or a narrative.
 - `promote` (eligible -> active, one `nervous.procedural` ledger row `retain`; the active version of the lineage is
-  superseded in the same transaction), `promote_validated` (the gate, only when the settings say `validated`, only
-  for skills drawn wholly from `home`), `demote` / `rollback` (active -> rolled_back, ledger `revert`; a rollback and
-  an automatic demotion restore the newest superseded version), `retire`, and `record_use`: a live use's outcome; two
+  superseded in the same transaction; by the gate, only with `trial_variants` passed sandbox trials on record, else
+  Conflict `no_sandbox_trials`, CONTINUAL L5: the owner's own promotion is not held to it), `promote_validated` (the
+  gate, only when the settings say `validated`, only for skills drawn wholly from `home`), `demote` / `rollback`
+  (active -> rolled_back, ledger `revert`; a rollback and an automatic demotion restore the newest superseded version), `retire`, and `record_use`: a live use's outcome; two
   failures in a row, or after five uses a Wilson upper bound below the settings' promotion floor, demote (11.4).
 """
 
@@ -995,18 +996,21 @@ def evidence_of(row: dict) -> dict:
 
 
 def home_only(db, row: dict) -> bool:
-    """Whether a skill was made on `home` from episodes made on `home` only (F2)."""
+    """Whether a skill was made on `home` from episodes made on `home` only (F2). One with no source is not known to
+    be."""
     if row["origin_device"] != "home":
         return False
     sources = record.skill_sources(db, row["id"])
     marks = ",".join("?" * len(sources))
-    return not sources or not db.execute(f"SELECT 1 FROM nervous_episodes WHERE id IN ({marks}) AND device<>'home'",
-                                         sources).fetchone()
+    return bool(sources) and not db.execute(
+        f"SELECT 1 FROM nervous_episodes WHERE id IN ({marks}) AND device<>'home'", sources).fetchone()
 
 
-def promote(db, skill_id: str, now: float, *, by: str = "owner") -> dict:
+def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
-    of the lineage, if any, is superseded in the same transaction. Returns {"active", "superseded"}."""
+    of the lineage, if any, is superseded in the same transaction. The gate refuses (Conflict) a skill not drawn from
+    `home`, and one with fewer than `cfg.trial_variants` (the settings' when None) passed sandbox trials. Returns
+    {"active", "superseded"}."""
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
     with record.transaction(db):
@@ -1014,7 +1018,14 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner") -> dict:
         if row["state"] != "eligible":
             raise Conflict(f"skill {skill_id} is {row['state']}, not eligible")
         if by == "validated" and not home_only(db, row):
-            raise Conflict(f"skill {skill_id} draws on another device: only the owner promotes it")
+            raise Conflict(f"skill {skill_id} is not drawn from this machine alone: only the owner promotes it")
+        if by == "validated":
+            ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
+                             (skill_id,)).fetchone()[0]
+            need = (config.load(db).config if cfg is None else cfg).trial_variants
+            if ran < need:
+                raise Conflict(f"no_sandbox_trials: skill {skill_id} passed {ran} of the {need} it needs; the owner "
+                               "may promote it")
         old = db.execute("SELECT id FROM nervous_skills WHERE lineage=? AND state='active'",
                          (row["lineage"],)).fetchone()
         if old is not None:
@@ -1028,8 +1039,8 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner") -> dict:
 def promote_validated(db, now: float, cfg=None) -> list[str]:
     """The gate (Sleep's `nervous.promote`): every eligible skill drawn wholly from `home` becomes active, only when
     the settings' promotion policy is `validated`, except one whose evidence is replay only (`evidence.replay_only`:
-    no sandbox trial ran; 6 replays of 6 reach an owner-lowered floor of 0.60), which waits for the owner (review 2
-    finding 9). Returns the ids promoted."""
+    its place has no sandbox) or that `promote` refuses for want of passed sandbox trials, which waits for the owner
+    (review 2 finding 9, CONTINUAL L5). Returns the ids promoted."""
     cfg = config.load(db).config if cfg is None else cfg
     if cfg.promotion != "validated":
         return []
@@ -1037,7 +1048,7 @@ def promote_validated(db, now: float, cfg=None) -> list[str]:
     for row in sorted(record.skills(db, state="eligible"), key=lambda r: r["created_at"]):
         if home_only(db, row) and not (row.get("evidence") or {}).get("replay_only"):
             try:
-                promote(db, row["id"], now, by="validated")
+                promote(db, row["id"], now, by="validated", cfg=cfg)
             except Conflict:
                 continue
             done.append(row["id"])

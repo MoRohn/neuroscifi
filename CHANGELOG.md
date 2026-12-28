@@ -33,6 +33,8 @@ mistake.
   learned once it has worked. Tested with a scripted model only.
 - A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
   called it verified). A skill's use counts as a success only when the task ends verified.
+- A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays
+  alone waits for you.
 
 ## 1.1.5 (2026-12-24)
 

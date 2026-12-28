@@ -377,8 +377,8 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   `post` are evaluated by `verify.relate` on the variant's own read-back.
 - **Promotion** (ADR-130): under the shipped policy `owner`, an eligible skill is put to you once as a question and
   becomes active only by `nsf nervous promote`; under `validated` the night's `skills.promote_validated` promotes
-  skills drawn wholly from your machine, except a skill whose evidence is replay only, which stays for you to adopt
-  (lane S2b).
+  skills drawn wholly from your machine, and only with at least `trial_variants` passed sandbox trials on record
+  (`no_sandbox_trials` otherwise, CONTINUAL L5); one supported by replays alone stays for you to adopt (lane S2b).
 - **Reflex** (`reflex.attempt`): between the plan and the tool loop, an active skill that applies runs its steps
   through the same `Loop.attempt`, `execute` and `conclude`, with no model call. Every step is still decided by
   `authority.decide` against the task's grant and plan. A skill applies only when its `post` states each relation of
