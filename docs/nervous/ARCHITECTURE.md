@@ -394,16 +394,30 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   checks); more than one skill or reading left means none, and it is offered no skill tools. What was held back is one event with a word of `skills.QUIET`. The task then runs
   the ordinary way, and if it ends `verified` its wording and kinds join the skill at the class's next induction, as a
   new version with its own trials (`skills._grown`). A request or a source that says one of its values twice admits
-  nothing, and a skill that makes a folder needs a word for one in the request (`vocab.KIND_WORDS`, CONTINUAL L21).
+  nothing, and a skill that makes a folder needs a request that names it as a folder and nothing else
+  (`intent.kinds_said`, CONTINUAL L23).
 - **What stops a skill's growth or use** (CONTINUAL L21): the owner's rollback, undo or retirement refuses, in the
   learning gate's own record, the tasks only that version was drawn from; they and their wording teach the lineage
-  nothing more, a restore carries the refusal, and it goes with the task when that is forgotten. Two uses in a row
-  whose task ended `unverified` demote as two failures do. The forget of a source of the version in use puts the newest
-  superseded version that still qualifies back (`skills.after_forget`), or leaves the lineage free to be induced again.
-- **The kind a request names** (`intent.kinds_said`, `Loop.other_kind`): a folder read back at a name the request calls
-  a file, or the reverse, leaves the goal not checked (`other_kind`), so the task is not `verified`, whoever acted. Limits:
-  English words, and only a word that stands with the name ("a file named x", "the x folder"); "make x, it should be a
-  file" is not seen.
+  nothing more, a restore carries the refusal, and it goes with the task when that is forgotten. The refusal follows
+  the wording: other verified tasks of the class asked in those words are refused too (`skills.follow_marks`), so
+  forgetting the first one does not bring the wording back; when all of them are forgotten, the removal is forgotten
+  with them. The owner's later promotion of a version ends the refusal of its sources. Two uses in a row
+  whose task ended `unverified` demote as two failures do; the row starts again when a version is put back, and a use
+  whose place could not be compared (`place_unchecked`) is not counted. The forget of a source of the version in use
+  puts the newest superseded version that still qualifies back (`skills.after_forget`), or leaves the lineage free to
+  be induced again.
+- **File or folder** (CONTINUAL L23): words can only keep a skill quiet; the kind is in the goal. The goal check
+  `folder_exists` is true of a folder only and is offered to the model on both interfaces beside `file_exists`. A skill
+  that makes a folder is learned only from tasks whose goal names that folder by `folder_exists`, and used only when the
+  new goal does (`skills._kinds_agree`, `skills._of_kind`); one that writes a file, only for a goal that says a file. In a
+  skill's `post`, `file_exists` means a file: a folder read back there is a failure of the skill. Skills learned earlier
+  from `file_exists` of a folder stay quiet.
+  - Known defect: for an ordinary task `file_exists` still accepts a folder, so a folder the model makes for "Create a
+    file named x" can end `verified`. It teaches no skill. Whether to change it is owner decision D-C5.
+  - Limits of the words (`intent.kinds_said`): English only, and only a kind word that stands with the name. Not read:
+    "create x as a file", "make x, it should be a file", "a new file, x", "a file in reports named x", a sentence that
+    begins with "File named x", and "dir". The verb in "file invoices in archive", and a file in a list after
+    "the folders", are misread. None of them decides a verdict: at worst a skill stays quiet, or its wording is accepted and the goal still decides the kind.
 
 ## 9. Consolidation and regulation
 
