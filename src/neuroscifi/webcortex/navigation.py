@@ -38,7 +38,16 @@ PACKET = re.compile(r"\b(?:(?:agenda|board|meeting|council|committee|commission|
 PENDING = re.compile(r"\b(?:to follow|to come|coming soon|(?:not|un) ?(?:yet )?(?:available|posted)|pending|forthcoming|tba|tbd)\b", re.I)
 NUMBERED = re.compile(r"\W*(?:(?:item|exhibit|attachment|appendix|annex|enclosure|schedule)\.? *#? *(?:\d+|[a-z])\b|\d{1,3}(?:\.\d+)*[a-z]?[.):] *[^\W\d])", re.I)
 ONWARD = re.compile(r"(?:(?:next|newer|later)(?: (?:page|results|meetings))?|(?:load|show) more|more (?:results|meetings)|page \d+|[›»>]+) ?[›»>→]*", re.I)
+PAGER = re.compile(r"\d{1,2}|(?:go to )?(?:the )?last(?: page)?|" + ONWARD.pattern, re.I)
 MAX_LINKS = 1800
+STALE = timedelta(183)      # even a body that meets once a quarter has met again within half a year
+# Links every site has beside its files. A label made only of these words, one of the first list among them, is no file.
+_SITE = frozenset("""back home watch accessibility contact privacy translate help share print subscribe unsubscribe login logout
+    sign register directions map calendar video stream webcast livestream live next previous last first top search terms
+    sitemap menu rss newsletter feedback submit""".split())
+_SITED = _SITE | assistance._LINKING | frozenset("""meeting meetings agendas regular special session all us page pages this to
+    online policy statement event events add my our website site list archive upcoming past view more up email notifications
+    updates alerts audio recording recordings comment comments speak council board committee use i with""".split())
 _ELSEWHERE = re.compile(r"\b(?:next|future|upcoming)(?: \w+){0,2} (?:meetings?|sessions?|hearings?)\W+(?:\w+\W+){0,4}$|"
                         r"\b(?:adjourned|continued|moved|postponed) (?:to|until)\W+(?:\w+\W+){0,3}$", re.I)
 _ISSUED = re.compile(r"\b(?:posted|published|prepared|printed|issued|distributed|revised|updated|amended|minutes of|(?:rescheduled|moved|continued|adjourned|postponed) from)\W+(?:\w+\W+){0,3}$", re.I)
@@ -119,6 +128,9 @@ def _part(text, found, j, need):
         gap = text[end:start]
         if re.search(r"[/;:.&|–]| - ", gap) or raw.isdigit() or word == "and":
             return False
+        if k == j and word == "of" and k + 1 < len(found) and found[k+1][3][:1].isupper() and not (
+                found[k+1][0] in _PLAIN or found[k+1][0] in need or found[k+1][3].isdigit()):
+            return True         # "Elm County Council of Governments"
         if re.search(r"[\n\r]", gap):
             if broken:
                 return False
@@ -179,12 +191,16 @@ def _qualifier(text, body, marks=",(–-"):
         out, end = [], m.end()
         for word, start, stop, raw in assistance.tokens(text[m.end():m.end()+60]):
             start, stop = start + m.end(), stop + m.end()
+            if out and word == "of" and not text[end:start].strip(" "):       # "State of Westshire"
+                out.append(raw)
+                end = stop
+                continue
             if (text[end:start].strip(" .") or "\n" in text[end:start] or not raw[:1].isupper() or len(out) == 4
                     or word in _PLAIN | _ROOMS | assistance._ORGANS or word in assistance._MONTH_WORDS):
                 break
             out.append(raw)
             end = stop
-        said = " ".join(out)
+        said = " ".join(out[:-1] if out[-1:] == ["of"] else out)
         if out and not assistance.sessions(said) and not GATHERING.search(said):
             return said
     return ""
@@ -192,20 +208,31 @@ def _qualifier(text, body, marks=",(–-"):
 
 def _same_place(said, asked):
     """True, False, or None when one may be a short form of the other ("WS", "Westshire")."""
-    a, b = fold_words(said) - assistance._LINKING, fold_words(asked) - assistance._LINKING
-    if a <= b or b <= a:
+    a, b = (fold_words(t) - assistance._LINKING - {"state", "county", "province", "region", "commonwealth"} for t in (said, asked))
+    if a == b:          # not a part of it: "West Virginia" is not Virginia
         return True
     short, long = sorted(("".join(re.findall(r"\w", assistance.fold(x))) for x in (said, asked)), key=len)
     rest = iter(long)
     return None if len(short) <= 5 and long[:1] == short[:1] and all(c in rest for c in short) else False
 
 
-def _states(text, place):
-    """Whether `text` says the name of `place`. A short form counts only as written: "IN" is not the word "in"."""
+def _states(text, place, town=None):
+    """Whether `text` says the name of `place`. A short form counts only as written: "IN" is not the word "in". With
+    `town`, the name of a body's town, a longer name around it ("West Virginia", "Virginia Beach") does not count."""
     if len(place) <= 3:
         return bool(re.search(rf"\b{re.escape(place)}\b", text))
     said, want = (" ".join(w for w, *_ in assistance.tokens(t)) for t in (text[:60000], place))
-    return f" {want} " in f" {said} "
+    if f" {want} " not in f" {said} " or town is None:
+        return f" {want} " in f" {said} "
+    text, want, near = text[:60000], want.split(), fold_words(town)
+    found = assistance.tokens(text)
+    for i in range(len(found) - len(want) + 1):
+        if [f[0] for f in found[i:i+len(want)]] == want and not (_prefixed(text, found, i) and found[i-1][0] not in near):
+            after = found[i+len(want)] if i + len(want) < len(found) else None
+            if not after or not after[3][:1].isupper() or after[0] in _PLAIN | assistance._ORGANS | assistance._KINDS or re.search(
+                    r"[^ ]", text[found[i+len(want)-1][2]:after[1]]):
+                return True
+    return False
 
 
 def fold_words(text):
@@ -273,13 +300,19 @@ def _kind(text, body, own=False):
     if not PENDING.search(text):
         if PACKET.search(text) or (PACKAGE.search(text) and not _left(text, body)):
             return "packet"
-    if ATTACHMENT.search(text) or re.search(r"\bagenda reports?\b", text, re.I):
+    if ATTACHMENT.search(text) or re.search(r"\bagenda (?:reports?|item)\b", text, re.I):
         return "attachment"
     if MINUTES.search(text) and not re.search(r"\bagendas\b", text, re.I) and not AGENDA.search(text):
         return "attachment" if own and (_left(MINUTES.sub(" ", text), body) or dates(text, both=True)) else "minutes"
     if AGENDA.search(text) and not MINUTES.search(text):
         return "agenda"
     return ""
+
+
+def _site(name):
+    """Whether a label is one of the links every site has, so that no file is missed by leaving it."""
+    said = fold_words(name)
+    return bool(said & _SITE and said <= _SITED) or bool(re.fullmatch(r"\d{1,2}", name))
 
 
 def _around(box, node, cache):
@@ -321,8 +354,12 @@ def _facts(node, label, said, slug, heading, order, page, meeting, cache):
     """What a listing says about one link: the meeting's day and kind, and what the file is called. `said` is the
     link's own words; `label` adds the row it stands in."""
     pdf = slug.lower().endswith(".pdf") or bool(re.search(r"\bpdf\b", label, re.I))
-    aside = any(a.tag in ("nav", "header", "footer", "aside") or a.get("role") in ("navigation", "banner", "contentinfo")
-                for a in node.iterancestors())
+    zone = next((a for a in node.iterancestors() if a.tag in ("nav", "header", "footer", "aside")
+                 or a.get("role") in ("navigation", "banner", "contentinfo")), None)
+    aside = zone is not None
+    # a side box can hold the meeting's documents; a menu cannot
+    content = not aside or (zone.tag == "aside" and (pdf or bool(re.search(
+        r"\b(?:documents?|files?|attachments?|materials|reports?|agenda|packet)\b", " ".join(islice(zone.itertext(), 40))[:300], re.I))))
     own, body = "" if aside else page["date"] or meeting, page["body"]
     # the link's own words decide; its column, its row and its file name speak only for a link that says nothing
     kind, told = _kind(said, body, bool(own)), True
@@ -357,8 +394,9 @@ def _facts(node, label, said, slug, heading, order, page, meeting, cache):
         # on the meeting's own page everything it links is the meeting's, whatever other day or word its name carries
         day, was, off, inherited, kind = own, "", False, True, "attachment" if kind == "attachment" else "linked"
     unclear = next((m[0] for m in assistance.DAY.finditer(context) if m["a"] and not dates(m[0], order)), "")
-    guess = bool(unclear and not day and page["asked"] in dates(unclear, both=True))
-    if guess:       # one reading is the day the person stated: the cover has to say it
+    guess = bool(unclear and not day and page["asked"] in dates(unclear, both=True)) or bool(
+        page["order_guessed"] and day and not inherited and day not in dates(context))
+    if guess and unclear and not day:       # one reading is the day the person stated: the cover has to say it
         day, unclear = page["asked"], ""
     kinds = assistance.sessions(CLOCK.sub(" ", context)) if not inherited else page["sessions"]
     if inherited and kind in ("packet", "agenda", "minutes", "page"):
@@ -366,7 +404,7 @@ def _facts(node, label, said, slug, heading, order, page, meeting, cache):
     clock = CLOCK.search(context)
     return {"kind": kind, "date": day, "was": was, "off": off, "inherited": inherited, "context": context, "pdf": pdf,
             "session": kinds[0] if kinds else "", "time": f"{clock[1]} {clock[2].lower()}.m." if clock else "",
-            "several": len(dates(label, order)) > 1 and not was, "told": told, "item": item, "guess": guess, "unclear": unclear}
+            "several": len(dates(label, order)) > 1 and not was, "told": told, "item": item, "content": content, "guess": guess, "unclear": unclear}
 
 
 def _page(tree, g, order):
@@ -381,7 +419,8 @@ def _page(tree, g, order):
             if day and (off or was):
                 moved[day if off else was] = "" if off else day
     when = g.get("when") or [""]
-    return {"date": own[0] if len(own) == 1 else "", "moved": moved, "body": g.get("body", ""), "days": [], "onward": [],
+    return {"date": own[0] if len(own) == 1 else "", "moved": moved, "body": g.get("body", ""), "days": [], "onward": [], "loose": [],
+            "order_guessed": False,
             "asked": when[1] if when[0] == "on" else "",
             "sessions": assistance.sessions(" ".join(titles[-1:])),
             "which": bool(tree.xpath('//*[@id="disambigbox"]'))}
@@ -426,11 +465,13 @@ def read(body, url, g, meeting="", check=None):
     _clean(tree)
     wiki, page, order, under = urlsplit(url).hostname == "en.wikipedia.org", {}, None, {}
     if g["packet"]:
-        order = assistance.day_first(" ".join(tree.itertext())[:200000])
+        order, guessed = assistance.day_first(" ".join(tree.itertext())[:200000]), False
         if order is None and re.fullmatch(r"[a-z]{2}(?:-[a-z]{2,4})?", lang := (tree.get("lang") or "").lower()):
             # English pages use both orders, and en-US is what many templates say whoever publishes them
             order = None if lang in ("en", "en-us", "en-ca", "en-ph") else True
+            guessed = True
         page, under = _page(tree, g, order), _headings(tree, order)
+        page["order_guessed"] = guessed
         page["skipped"] = []
     out, around, contexts = {}, {}, {}
     if wiki and g["packet"] and (site := _official_site(tree)):
@@ -440,17 +481,18 @@ def read(body, url, g, meeting="", check=None):
     for at, node in enumerate(nodes[:MAX_LINKS]):
         if check and at % 50 == 0:
             check()
-        if extract._is_hidden(node, node.tag) or any(extract._is_hidden(a, a.tag) for a in node.iterancestors()):
-            continue
         frame = node.tag == 'iframe'
         href = node.get('src' if frame else 'href', '').strip()
-        if not href or href.startswith('#'):
+        hidden = extract._is_hidden(node, node.tag) or any(extract._is_hidden(a, a.tag) for a in node.iterancestors())
+        if hidden and not (g["packet"] and re.search(r"\.pdf(?:$|[?#])", href, re.I)):
+            continue
+        if not href or (href.startswith('#') and (href != '#' or not g["packet"])):
             continue
         text = " ".join(node.text_content().split())[:300]
         label = " ".join(" ".join((node.get('aria-label', '')[:300], node.get('title', '')[:300], text)).split())
         if g["packet"] and not label:
             label = " ".join(i.get("alt", "")[:300] for i in islice(node.iter("img"), 3))
-        said, kept = label, True
+        said, kept = label, href != '#' and not hidden
         try:
             target = urldefrag(urljoin(url, href))[0]
             parts = urlsplit(target)
@@ -471,15 +513,25 @@ def read(body, url, g, meeting="", check=None):
             label = " ".join((label + " " + contexts[row]).split())
         if g["packet"] and tree.get("lang") and node.get("hreflang", tree.get("lang"))[:2].lower() != tree.get("lang")[:2].lower():
             continue        # the same page in another language
-        if g["packet"] and not wiki and ("next" in node.get("rel", "").split() or ONWARD.fullmatch(text) or re.fullmatch(r"20\d\d", text)):
-            page["onward"].append(text if re.fullmatch(r"20\d\d", text) else "next")
+        if g["packet"] and not wiki:
+            year = re.search(r"\b20\d\d\b", said) if len(said) < 60 and not dates(said, both=True) else None
+            if "next" in node.get("rel", "").split() or any(PAGER.fullmatch(" ".join(t.split())) for t in (
+                    text, said, node.get("aria-label", "")[:60], node.get("title", "")[:60])):
+                page["onward"].append("next")
+            elif year and (year[0] == said or GATHERING.search(said)):
+                page["onward"].append(year[0])
         slug = parts.path.replace("-", " ").replace("_", " ")
         facts = _facts(node, label, said, slug, under.get(node, ""), order, page, meeting, around) if g["packet"] and not wiki else {}
-        facts["name"] = text or said
+        facts["name"], facts["row"] = text or said, row
         unsafe = bool(safety.scan_injection(label))
         if CLOSED.search(label) or unsafe or not kept:
             if facts.get("date") and (facts["kind"] == "attachment" or facts["item"] or (unsafe and facts["pdf"])):     # listed, so a complete set would hold it
                 page["skipped"].append((target, "one file whose label was set aside" if unsafe else facts["name"], facts))
+            elif g["packet"] and not wiki:
+                if not kept and not hidden and not unsafe and facts["kind"] == "linked" and not _site(said):
+                    page["skipped"].append((target, facts["name"], facts))
+                else:
+                    page["loose"].append((target, "one link whose label was set aside" if unsafe else facts["name"], facts))
             continue
         host = parts.hostname.lower()
         info = label + " " + slug
@@ -495,9 +547,11 @@ def read(body, url, g, meeting="", check=None):
             if g["packet"]:
                 if facts["kind"] not in ("attachment", "linked") and (foreign(label, g.get("body", "")) or
                                                       foreign(facts["context"], g.get("body", ""))):
+                    page["loose"].append((target, facts["name"], facts))
                     continue
                 if (facts["kind"] == "page" and re.search(r"\bcommittee\b", info, re.I)
                         and "committee" not in g["query"].lower()):
+                    page["loose"].append((target, facts["name"], facts))
                     continue
                 score += 8 * bool(GATHERING.search(info))
                 score += 20 * any(part in info for part in _period(g.get("when")))
@@ -511,6 +565,8 @@ def read(body, url, g, meeting="", check=None):
             if listed and facts["kind"] not in ("attachment", "linked"):
                 page["days"].append(facts["date"])
             if not listed and (score < 4 or (g["packet"] and score < 18 and not frame and not GATHERING.search(info))):
+                if g["packet"]:
+                    page["loose"].append((target, facts["name"], facts))
                 continue
         days = [facts["date"]] if facts.get("date") else [] if facts else dates(label)
         rank = (score, days[0] if days else "", revised(label))
@@ -607,10 +663,11 @@ def _misfit(run, g, cover, index):
         unsure.append(f"The heading of the cover names {g['locality']} but not {body}." if names(head, g["locality"]) else
                       f"The heading of the cover does not name {body}.")
     if place := g.get("jurisdiction"):
+        town = g["locality"]
         said = _qualifier(cover[:1500], body, ",(") or _qualifier(cover[:1500], g["locality"], ",(")
         if said and _same_place(said, place) is False:
             return f"The cover of a listed file places {body} elsewhere, not {place}."
-        if not (_states(cover[:1500], place) or index.get("placed") or g.get("placed")):
+        if not (_states(cover[:1500], place, town) or index.get("placed") or g.get("placed")):
             unsure.append(f"Nothing I read states that this is the body in {place}.")
     found = _cover_days(cover)
     meant = [f for f in found if not f[2]] or found
@@ -796,7 +853,10 @@ def _select(run, g, options, page, index, trip, source, official, depth, upcomin
            "guess": any(o[4]["guess"] for o in files) or index.get("guess", False), "placed": index.get("placed", False) or bool(
                g.get("jurisdiction") and any(_same_place(q, g["jurisdiction"]) for o in files if (q := _qualifier(o[4]["context"], g["body"])))),
            "limits": index.get("limits", []) if index.get("meeting") else
-           ["Later pages of the listing were not read."] if _unread(page, when, day, listed, today) else []}
+           _unread(page, when, day, listed, today)}
+    if not index.get("meeting") and not ref["limits"] and (when or ["latest"]) == ["latest"] and max(listed) == day and (
+            len(set(page["days"])) > 1 and page["days"] == sorted(page["days"])):
+        ref["notes"] = ref["notes"] + [f"The listing runs oldest first and ends at {day}; I saw no link to a later page."]
     attachments, linked = kind("attachment"), kind("linked")
     listed_only = [x for x in page["skipped"] if x[2]["date"] == day]
     if packets := kind("packet"):
@@ -822,7 +882,8 @@ def _select(run, g, options, page, index, trip, source, official, depth, upcomin
             len(trip["set"]["attachments"]) + len(trip["set"]["linked"])):
         older = [o[4]["date"] for o in held if o[4]["kind"] == "packet" and o[4]["date"] < day]
         trip["set"] = {"date": day, "agendas": agendas or (trip["set"] or {}).get("agendas", []), "ref": ref,
-                       "attachments": attachments, "linked": linked, "skipped": listed_only, "older": max(older, default="")}
+                       "attachments": attachments, "linked": linked, "skipped": listed_only, "older": max(older, default=""),
+                       "loose": _loose(options, page, day, index, agendas, attachments + linked, listed_only)}
     further = kind("page") + [o for o in linked if GATHERING.search(o[2])]
     onward = [o for o in agendas + further if not o[1].lower().endswith(".pdf")]
     if onward and not attachments and not index.get("meeting") and depth < run.budget.max_depth:
@@ -839,8 +900,43 @@ def _select(run, g, options, page, index, trip, source, official, depth, upcomin
     return None
 
 
+def _loose(options, page, day, index, agendas, counted, skipped):
+    """Names of the links on the meeting's own page, or in its row of a listing, that were neither counted for the set
+    nor known to be no file. While there is one, nothing shows that the set is complete."""
+    own = bool(index.get("meeting") or page["date"] == day)
+    taken = {o[1] for o in counted} | {x[0] for x in skipped} | {o[1] for o in agendas if not _left(o[4]["name"], page["body"])}
+    if len(agendas) == 1:
+        taken.add(agendas[0][1])
+    home = {o[4]["row"] for o in agendas + counted} | {x[2]["row"] for x in skipped}
+    out = []
+    for target, name, facts in [(o[1], o[4]["name"], o[4]) for o in options] + page["loose"]:
+        if target in taken or not facts["content"] or _site(name):
+            continue
+        if own and facts["date"] not in ("", day) and facts["kind"] != "attachment":
+            continue        # another meeting
+        if not own and facts["date"] != day and (facts["row"] is None or facts["row"] not in home):
+            continue
+        if facts["kind"] == "minutes" and not _left(MINUTES.sub(" ", name), page["body"]):
+            continue        # the record of this meeting itself
+        out.append(_short(name) or "one without a label")
+    if own and page["capped"]:
+        out.append("links beyond the number I read on one page")
+    return list(dict.fromkeys(out))
+
+
 def _unread(page, when, day, listed, today):
-    """Whether another page of this listing may hold a meeting that changes which one is the latest or the next."""
+    """What to say when another page of this listing may hold a meeting that changes which one is the latest or the
+    next; nothing when it cannot."""
+    out = ["Later pages of the listing were not read."] if _paged(page, when, day, listed, today) else []
+    if (when or ["latest"])[0] == "latest" and max(listed) <= today.isoformat():
+        if today - date.fromisoformat(day) > STALE:
+            out.append(f"The latest meeting listed here is from {day}, more than six months before you asked; "
+                       "later pages of the listing may exist.")
+    return out
+
+
+def _paged(page, when, day, listed, today):
+    """Whether links to other pages of the listing can lead to such a meeting."""
     rule, days, now = (when or ["latest"])[0], page["days"], today.isoformat()
     if rule not in ("latest", "next"):
         return False
@@ -905,14 +1001,15 @@ def _collection(run, g, trip, cache):
                         return found
                 primary, texts = found[0], [x for x in found[1] if not x.startswith("No exact match")]
                 break
-            refused.append("The agenda could not be read" + (f" ({reason})." if reason else "."))
+            if not (result and result.body.startswith(b"%PDF-")):       # one that was read has said what is wrong with it
+                refused.append("The agenda could not be read" + (f" ({reason})." if reason else "."))
         if not primary:
             limits += list(dict.fromkeys(refused))[:2]
     if not g["urls"] and not ref["official"]:
         return None, [UNOFFICIAL]
-    linked, pages = [], []
+    linked, pages = [], list(held["loose"])
     for o in held["linked"]:       # a document, or one that could not be read, belongs to the set; another page may
-        if not o[4]["item"] and not _left(o[4]["name"], g.get("body", "")) and o[4]["name"]:
+        if _site(o[4]["name"]):
             continue        # "Back to all meetings"
         known = o[1] in cache
         result, _ = _get(run, o[1], cache)
@@ -923,9 +1020,8 @@ def _collection(run, g, trip, cache):
             pages.append(_short(o[4]["name"]) or "one without a label")
     total = len(held["attachments"]) + len(held["skipped"]) + len(linked)
     if not total:
-        limits.append(f"The listing gives only an agenda for {day}: no packet and no attachments are listed.")
-        if pages:
-            limits.append("The meeting's page also links web pages that I did not recognize as files: " + "; ".join(pages[:5]) + ".")
+        limits.append(f"The listing gives only an agenda for {day}: no packet and no attachments are listed." if not pages else
+                      f"I recognized only an agenda for {day}. The listing also links: " + "; ".join(pages[:5]) + ".")
         if held["older"]:
             limits.append(f"The latest packet listed is for {held['older']}.")
         if primary:
@@ -972,7 +1068,7 @@ def _collection(run, g, trip, cache):
     if missing:
         limits.append(f"{len(missing)} of {total} listed attachments missing: " + "; ".join(own["set"]["missing"][:8]) + ".")
     if pages:
-        limits.append("The meeting's page also links web pages that I could not tie to the set: " + "; ".join(pages[:5]) + ".")
+        limits.append("The listing also links what I could not tie to the set: " + "; ".join(pages[:5]) + ".")
     if g["topic"] and not (hits or any(f["hits"] for f in got)):
         limits.append(f"No exact match for “{g['topic']}” in the text of the files read.")
     return (doc, body, hits, own), limits
@@ -1008,6 +1104,13 @@ def _shown(url):
     return text if not safety.scan_injection(re.sub(r"[\W_]+|%[0-9a-f]{2}", " ", text)) else f"{parts.scheme}://{parts.hostname}/"
 
 
+def _says_packet(heading):
+    """Whether the heading of a cover calls the document a packet; a sentence on where to see the packet does not."""
+    return any(not re.match(r"[^.]{0,80}\b(?:available|inspect\w*|may be|can be|viewed|obtained|(?:is|are|found|posted) online)\b", heading[m.end():], re.I)
+               and not re.search(r"\bcop(?:y|ies) of(?: \w+){0,2} $", heading[:m.start()], re.I)
+               for m in re.finditer(PACKET.pattern + r"|\bpackets?\b", heading, re.I))
+
+
 def _document(run, g, result, index, official, obstacles):
     """((doc, bytes, hits, index), limits) for a retrieved PDF that is the requested document, else None with the
     reason in `obstacles`. A term that is absent and what the revision evidence says are findings about a verified
@@ -1035,9 +1138,10 @@ def _document(run, g, result, index, official, obstacles):
             obstacles.append(UNOFFICIAL)
             return None
         limits += index.pop("open", []) + index.get("limits", [])
-        if index.get("kind") != "agenda" and not (PACKET.search(cover) or re.search(r"\bpackets?\b", cover, re.I)):
+        if index.get("kind") != "agenda" and not _says_packet(cover[:500]):
             agenda = AGENDA.search(cover[:1500])
-            if not (index.get("package") and index.get("told")) or (ATTACHMENT.search(cover[:500]) and not agenda):
+            if (not (index.get("package") and index.get("told")) or (ATTACHMENT.search(cover[:500]) and not agenda)
+                    or re.search(r"\b(?:staff|agenda|agenda item) report\b", cover[:500], re.I)):
                 limits.append("The full meeting packet is unconfirmed.")
             elif agenda:
                 index["notes"] = index.get("notes", []) + ["The cover says agenda; the publisher's listing calls this file the packet."]
@@ -1230,7 +1334,7 @@ def _find(run, g, trip):
             run.event("decision", {"document_links": len(options), "depth": depth}, "reading")
             if g["packet"]:
                 if (place := g.get("jurisdiction")) and not g.get("placed"):
-                    if _states(doc.text, place):       # a listing that places the name in several ways says nothing about one
+                    if _states(doc.text, place, g["locality"]):       # a listing that places the name in several ways says nothing about one
                         g["placed"] = all(_same_place(q, place) for x in options if (q := _qualifier(x[4].get("context", ""), g["body"])))
                     elif depth < 0:
                         continue        # an article about the same name in another place

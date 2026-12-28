@@ -42,6 +42,7 @@ _AREAS = r"city|town|village|borough|township|county|parish|district|municipalit
 _EDGE = frozenset("""the a an latest newest most recent current next upcoming last this past meeting meetings agenda agendas packet
     packets package pdf held scheduled of for on from at in by s copy document correct regular special ordinary emergency
     extraordinary work study closed executive session sessions workshop hearing me and to whichever is was""".split())
+_ANY = frozenset("city town village borough township municipal district school county local public".split())
 _VERBS = (r"save|download|open|find|check|show|tell|list|identify|locate|extract|look|give|leave|display|highlight|read|"
           r"search|summari[sz]e|compare|send|put|point")
 _WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -194,6 +195,10 @@ def meeting(text):
     when = _when(said)
     if when is None and (later := _when(whole)) and later[0] != "unclear":      # after the packet: only a day rule that is read
         when = later
+    # another day given for "the ... meeting" later in the sentence is the person's day too
+    if when in (None, ["latest"]) and (m := next((m for m in DAY.finditer(words) if m[0] not in said and re.match(
+            r" +(?:\w+ )?(?:meeting|session|hearing)\b", words[m.end():], re.I)), None)):
+        when = _when(m[0])
     when = when or next((_when(m[0]) for p in parts if (m := DAY.search(p))), None)
     plain = DAY.sub(" ", said)
     for pattern in (_MONTH_DAY, _RELATIVE_DAY):
@@ -216,6 +221,8 @@ def meeting(text):
             jurisdiction = next((t for r in rest if (t := _trim(r.strip(" ).,"))) and re.match(r"[^\W\d_]", t)
                                  and len(t.split()) < 5), "")
             break
+    if {w for w, *_ in tokens(body)} <= _ORGANS | _LINKING | _ANY:       # "the city council": a kind of body, not one
+        body = jurisdiction = ""
     if len(body.split()) > 12 or not re.search(r"[^\W\d_]{2}", body):
         body = jurisdiction = ""
     return {"body": body, "locality": _place(body), "jurisdiction": jurisdiction, "session": session, "when": when}

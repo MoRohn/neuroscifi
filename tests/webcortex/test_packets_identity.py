@@ -232,7 +232,7 @@ def test_a_second_meeting_with_only_an_agenda_is_a_question(ask, web):
 @pytest.mark.parametrize("days,link,status", [
     (("March 3, 2020",), '<a href="/p2">Next page</a>', "partial"), (("March 3, 2020", "April 7, 2020"), '<a rel="next" href="/p2">2</a>', "partial"),
     (("April 7, 2020", "March 3, 2020"), '<a href="/p2">2026</a>', "partial"),
-    (("April 7, 2020", "March 3, 2020"), '<a href="/p2">Next page</a>', "completed"),       # newest first: older pages follow
+    (("December 1, 2026", "November 3, 2026"), '<a href="/p2">Next page</a>', "completed"),       # newest first: older pages follow
 ])
 def test_latest_on_one_page_of_a_longer_listing(ask, web, days, link, status):
     publish(web, "records.example", rows(*((d, "Meeting", (f"/{n}.pdf", "Agenda packet")) for n, d in enumerate(days))) + link,
