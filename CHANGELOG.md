@@ -33,6 +33,8 @@ mistake.
 - Research that Neuro starts on its own now leaves your projects alone. What you keep in a project is looked up
   only when you ask, and a search Neuro starts itself never contains a project's name. Before, the words of a
   project's item could be sent as a search.
+- What you ask again, refresh or watch from a project now stays in that project, and a search Neuro had already
+  queued by itself for something in a project is cancelled before it starts.
 - Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
   It uses one only when you ask in words it learned from; otherwise the model does the task, and a new wording is
   learned once it has worked. Tested with a scripted model only.

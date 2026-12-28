@@ -650,9 +650,10 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         raise ValidationError(f"{danger_help.text_for(objective, kind=cues.danger(objective).kind)} {DANGER_NOT_SENT}")
     if authorization not in (None, AUTHORIZED_DISCLOSURE):
         raise ValidationError(f"authorization must be omitted or '{AUTHORIZED_DISCLOSURE}'")
-    if str(origin).startswith("refresh:"):       # the timer's: the item's own words would be the query
+    if project is None:         # a refresh or a monitor of a project's item is the project's
         from . import projects
-        if projects.of(db, "knowledge", origin.partition(":")[2]) is not None:
+        project = projects.of_origin(db, origin, objective)
+        if project is not None and not _may_authorize(db, origin):     # the item's own words would be the query
             raise ValidationError(projects.ITEM)
     screened = screening(db, cfg, origin)
     findings, excused = screen(db, objective, screened), []
@@ -3080,22 +3081,30 @@ def _claim(db, task_id, services, *, resume):
         holder = task["lease_holder"]
         if holder and holder != services.holder and _holder_running(task, now):
             raise LeaseHeld(f"Research task {task_id} is being run by another worker")
-        if not resume and task["status"] == "queued" and is_autonomous(task["origin"]) and \
+        from .. import background
+        from . import projects
+        project, refused = projects.of_task(db, task), None
+        if project is not None and not _may_authorize(db, task["origin"]) and \
+                background.held_task(db, task_id, task["origin"]):
+            refused = projects.ITEM         # queued before the fence, or before its subject was given to the project
+        elif not resume and task["status"] == "queued" and is_autonomous(task["origin"]) and \
                 not (task["checkpoint"] or {}).get("stages_done"):
             refused = _autonomous_at_claim(db, task, now)
-            if refused == "wait":
-                if task["lease_holder"] == services.holder:
-                    state.update_task(db, task_id, now, lease_holder=None, lease_expires_at=None)
-                return None
-            if refused:
-                state.update_task(db, task_id, now, status="cancelled", finished_at=now, lease_holder=None,
-                                  lease_expires_at=None, error=refused)
-                state.log_event(db, task_id, "cancelled", {"reason": refused}, now)
-                store.bump_state_version(db)
-                return None
+        if refused == "wait":
+            if task["lease_holder"] == services.holder:
+                state.update_task(db, task_id, now, lease_holder=None, lease_expires_at=None)
+            return None
+        if refused:
+            state.update_task(db, task_id, now, status="cancelled", finished_at=now, lease_holder=None,
+                              lease_expires_at=None, error=refused)
+            state.log_event(db, task_id, "cancelled", {"reason": refused}, now)
+            store.bump_state_version(db)
+            return None
         admitted = _admit(db, task, now, services)
         if admitted is not None:
             return None
+        if task["project"] is None:
+            projects.tag(db, "task", task_id, project)      # what it finds stays in the project
         task = state.task(db, task_id)
         changes = {"lease_holder": services.holder, "lease_expires_at": now + LEASE_SECONDS,
                    "executed_on": executed_on(), "started_at": task["started_at"] or now}
@@ -3814,9 +3823,9 @@ def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False)
     failed               -> the same task (same id) is queued again; the worker resumes it from its checkpoint
                             (completed stages are skipped, documents already read come from the public cache).
     running, worker dead -> the same (a crashed worker on this host is detected at once: services.holder_alive).
-    partial / cancelled  -> a new child task (parent_id = task_id) with the same objective, mode, context and
-                            owner authorisation; `origin` defaults to the parent's. Documents read before are
-                            served conditionally from the public cache. Idempotent: while a child of this task is
+    partial / cancelled  -> a new child task (parent_id = task_id) with the same objective, mode, context,
+                            project (projects.of_task) and owner authorisation; `origin` defaults to the parent's.
+                            Documents read before are served conditionally from the public cache. Idempotent: while a child of this task is
                             queued or running it is returned (requeued 'existing') instead of creating another; the
                             check and the insert are one transaction.
     an action that failed -> Conflict (never started again on its own), except one cut off midway (v1 K10): its one
@@ -3878,8 +3887,10 @@ def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False)
         extra["authorization"] = AUTHORIZED_DISCLOSURE
     # The parent's kind is given explicitly: the requeued task records no `choice` of its own (the parent's
     # 'submitted' event keeps how its kind was chosen), so the duplicate check compares its kind (L9).
+    from . import projects
     prepared = prepare(db, task["objective"], now, mode=task["mode"], budget=task["budget"],
-                       origin=origin or task["origin"], family=task["family"], parent=task_id, **extra)
+                       origin=origin or task["origin"], family=task["family"], parent=task_id,
+                       project=projects.of_task(db, task), **extra)
     with store.write(db):
         existing = _open_child(db, task_id)
         if existing is None:
@@ -3903,7 +3914,11 @@ def continue_interrupted(db, current: dict, confirm: bool, now) -> dict | None:
     from ..nervous import runner
     if runner.interrupted_question(db, current) is None:
         return None
-    return runner.continue_interrupted(db, current, confirm, now, insert=insert)
+    out = runner.continue_interrupted(db, current, confirm, now, insert=insert)
+    if out.get("created"):
+        from . import projects
+        projects.tag(db, "task", out["continuation"], projects.of(db, "task", out["id"]))
+    return out
 
 
 def interrupted_answer(db, current: dict):

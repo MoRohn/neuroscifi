@@ -16,7 +16,9 @@ standing item disagrees with a project item), nothing is queued: one "which proj
 
 Research nobody asked for (orchestrator.is_autonomous) stays out of projects, by two guards: a record of a project is
 no candidate (`held`, `is_held`; the refusal says ITEM and carries no words of the record), and the projects' names are
-private terms of every autonomous request and planned query (`names`, orchestrator.screening).
+private terms of every autonomous request and planned query (`names`, orchestrator.screening). A task made from a
+project's task or item is the project's (`of_origin`, `of_task`): the owner's runs and what it finds stays there; one
+nobody asked for is refused at submission, or closed when it is claimed if it was queued already (orchestrator._claim).
 
 web_surfaces (migration 36) holds, per surface, the active project and the task last talked about (D-V1: the console
 may keep it in the individual's database; it falls under forget and checkpoints like any other row: a forgotten task
@@ -104,22 +106,23 @@ def names(db) -> list[str]:
 
 
 def held(db) -> dict:
-    """The records whose words belong to a project: {"knowledge": ids, "hypothesis": ids, "key": subject keys}.
-    A hypothesis is held through its task, its knowledge item or the hypothesis it revises; a subject key through any
-    claim or outcome of a project's task. A refresh of a project's item (the owner's too) carries no tag of its own,
-    but its words are the item's, so it counts as a task of the project."""
-    knowledge = {int(r) for (r,) in db.execute("SELECT ref FROM web_projects WHERE kind='knowledge'")}
-    tasks = ("SELECT ref FROM web_projects WHERE kind='task' UNION SELECT t.id FROM web_tasks t JOIN web_projects p ON "
-             "p.kind='knowledge' AND t.origin IN ('refresh:' || p.ref, 'refresh-owner:' || p.ref)")
-    return {"knowledge": knowledge,
-            "hypothesis": {h for (h,) in db.execute(
-                f"WITH RECURSIVE tasks(id) AS ({tasks}), found(id) AS (SELECT id FROM web_hypotheses WHERE task_id IN "
-                "(SELECT id FROM tasks) OR CAST(knowledge_id AS TEXT) IN (SELECT ref FROM web_projects WHERE "
-                "kind='knowledge') UNION SELECT h.id FROM web_hypotheses h JOIN found f ON h.parent_id=f.id) "
-                "SELECT id FROM found")},
-            "key": {k for (k,) in db.execute(
-                f"WITH tasks(id) AS ({tasks}) SELECT key FROM web_claims WHERE task_id IN (SELECT id FROM tasks) UNION "
-                "SELECT key FROM web_feedback WHERE task_id IN (SELECT id FROM tasks)")}}
+    """The records whose words belong to a project, each with the project: {"knowledge": by id, "hypothesis": by id,
+    "key": by subject key}. A hypothesis is held through its task, its knowledge item or the hypothesis it revises; a
+    subject key through any claim or outcome of a project's task. A refresh of a project's item queued before
+    refreshes carried the tag has none of its own, but its words are the item's, so it counts as a task of the
+    project."""
+    tasks = ("SELECT ref, project FROM web_projects WHERE kind='task' UNION SELECT t.id, p.project FROM web_tasks t JOIN "
+             "web_projects p ON p.kind='knowledge' AND t.origin IN ('refresh:' || p.ref, 'refresh-owner:' || p.ref)")
+    return {"knowledge": {int(r): p for r, p in db.execute(
+                "SELECT ref, project FROM web_projects WHERE kind='knowledge'")},
+            "hypothesis": dict(db.execute(
+                f"WITH RECURSIVE tasks(id, project) AS ({tasks}), found(id, project) AS (SELECT h.id, t.project FROM "
+                "web_hypotheses h JOIN tasks t ON h.task_id=t.id UNION SELECT h.id, p.project FROM web_hypotheses h "
+                "JOIN web_projects p ON p.kind='knowledge' AND p.ref=CAST(h.knowledge_id AS TEXT) UNION SELECT h.id, "
+                "f.project FROM web_hypotheses h JOIN found f ON h.parent_id=f.id) SELECT id, project FROM found")),
+            "key": dict(db.execute(
+                f"WITH tasks(id, project) AS ({tasks}) SELECT c.key, t.project FROM web_claims c JOIN tasks t ON "
+                "c.task_id=t.id UNION SELECT f.key, t.project FROM web_feedback f JOIN tasks t ON f.task_id=t.id"))}
 
 
 def is_held(found, *, knowledge_id=None, hypothesis_id=None, key=None) -> bool:
@@ -128,6 +131,44 @@ def is_held(found, *, knowledge_id=None, hypothesis_id=None, key=None) -> bool:
     if knowledge_id is None and hypothesis_id is None:
         return key in found["key"]
     return knowledge_id in found["knowledge"] or hypothesis_id in found["hypothesis"]
+
+
+def of_words(db, text) -> str | None:
+    """The project of the knowledge item `text` states or has the subject key of, for a text kept without a record (a
+    monitor's topic, a proposal's objective); None when a live standing item has the same words."""
+    from . import claims
+    from .state import LIVE_KNOWLEDGE
+    found = db.execute("SELECT p.project, k.status FROM web_knowledge k LEFT JOIN web_projects p ON p.kind='knowledge' "
+                       "AND p.ref=CAST(k.id AS TEXT) WHERE k.statement=? OR (k.key=? AND k.key<>'') ORDER BY k.id DESC",
+                       (text, claims.claim_key(text))).fetchall()
+    if any(project is None and status in LIVE_KNOWLEDGE for project, status in found):
+        return None
+    return next((project for project, _ in found if project is not None), None)
+
+
+def of_origin(db, origin, objective) -> str | None:
+    """The project a request of `origin` takes its words from: a refresh's item's, a monitor's topic's; else None."""
+    kind, _, ref = str(origin).partition(":")
+    if kind in ("refresh", "refresh-owner"):
+        return of(db, "knowledge", ref)
+    return of_words(db, objective) if kind == "monitor" else None
+
+
+def of_task(db, task) -> str | None:
+    """The project a stored task belongs to: its tag, else its origin's (of_origin), else, for a curiosity task, that
+    of the subject its decision event records (a record's id, else its key), else of its words."""
+    if task.get("project") is not None or task["origin"] != "curiosity":
+        return task.get("project") or of_origin(db, task["origin"], task["objective"])
+    found = held(db)
+    for hid, kid, key in db.execute(
+            "SELECT json_extract(detail,'$.autonomy.hypothesis_id'), json_extract(detail,'$.autonomy.knowledge_id'), "
+            "coalesce(json_extract(detail,'$.autonomy.key'), json_extract(detail,'$.key')) FROM web_events WHERE "
+            "task_id=? AND kind='decision' ORDER BY id", (task["id"],)):
+        if hid is not None or kid is not None:
+            return found["knowledge"].get(kid) or found["hypothesis"].get(hid)
+        if key in found["key"]:
+            return found["key"][key]
+    return of_words(db, task["objective"])
 
 
 def of_scope(db, scope) -> str | None:
