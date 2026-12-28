@@ -33,55 +33,21 @@ DECLARED = {
     12: "an owner's undo also refuses the skill's contract digest",
     13: "a learned skill is used only for the wording and kinds of values it was learned from, and what the owner "
         "removed stays removed",
+    14: "a folder skill is learned and used only when the task's goal says a folder; a removed wording stays removed for "
+        "every task that used it",
 }
 
 # What 05ee925e already does wrong and the week shows only now. Not a declared difference: nothing here is wanted. Each
 # entry holds the exact wrong rows; the comparison fails when one changes or is gone, so whoever mends the defect
-# deletes its entry and declares the right rows. tests/growth/test_twin_known_defects.py reproduces each in small.
-KNOWN_DEFECTS = [
-    {"defect": "a restore carries only the latest revert per capability, so a restored skill row can point at the "
-               "wrong ledger row (present on 05ee925e)",
-     # two reverts were written (live ledger rows 3 and 4) and one came along, as row 3
-     "changes": {
-         "restored.improvement_ledger": {"removed": [], "added": [
-             {'capability': 'nervous.procedural', 'change': 'skill <hex:14> v 1 for organize in files',
-              'cost': '{}', 'created_at': 'T+302460', 'decided_by': 'owner', 'decision': 'revert',
-              'evidence': ('{"live_failed":0,"live_passed":2,"lower":0.806387,"passed":16,"regressions":0,"trials"'
-                           ':16}'),
-              'generalisation': '{}', 'id': 3, 'level': 3, 'regressions': '{}', 'reproducibility': '{}'}]},
-         # ledger_id 4 is no row of the copy; ledger_id 3 is the other skill's revert
-         "restored.nervous_skills": {"removed": [], "added": [
-             {'body': ('{"env_class":"<hex:5>","environment":"files","held":["ne_<ne:1>"],"intent_class":"<hex:4>"'
-                       ',"params":[{"i":0,"key":"path","name":"p1","type":"path"},{"i":0,"key":"to","name":"p2","t'
-                       'ype":"path"}],"post":[{"p":"file_exists","path":"{p2}"},{"p":"file_absent","path":"{p1}"}]'
-                       ',"pre":[{"p":"exists","target":{"name":"{p1}","role":"file"}}],"recovery":{"on_fail":"esca'
-                       'late"},"schema":"nsf.nervous.skill/1","sources":["ne_<ne:3>","ne_<ne:2>"],"steps":[{"expec'
-                       't":[{"p":"file_absent","path":"{p1}"},{"p":"file_exists","path":"{p2}"}],"how":"move","i":'
-                       '0,"level":"cli","op":"move_path","target":{"name":"{p1}","role":"file"},"value":null,"verb'
-                       '":"organize"}],"uses":[],"verbs":["organize"]}'),
-              'body_digest': '<hex:50>', 'created_at': 'T+46980', 'env_class': '<hex:5>', 'environment': 'files',
-              'evidence': ('{"floor":0.8,"lower":0.8064,"needed":16,"passed":16,"regressions":0,"replay_only":0,"t'
-                           'rials":16,"trivial":0,"variants":5}'),
-              'id': 'nk_<nk:1>', 'intent_class': '<hex:4>', 'ledger_id': 4, 'lineage': '<hex:14>', 'live_failed': 0,
-              'live_passed': 2, 'live_streak_failed': 0, 'lower': 0.806387, 'origin_device': 'home',
-              'reason': 'owner', 'regressions_failed': 0, 'state': 'rolled_back', 'state_at': 'T+302460',
-              'support': 2, 'trials_failed': 0, 'trials_passed': 16, 'updated_at': 'T+302460',
-              'verbs': '["organize"]', 'version': 1},
-             {'body': ('{"env_class":"<hex:8>","environment":"files","held":["ne_<ne:4>"],"intent_class":"<hex:7>"'
-                       ',"params":[{"i":0,"key":"path","name":"p1","type":"path"}],"post":[{"p":"file_exists","pat'
-                       'h":"{p1}"}],"pre":[],"recovery":{"on_fail":"escalate"},"schema":"nsf.nervous.skill/1","sou'
-                       'rces":["ne_<ne:6>","ne_<ne:5>"],"steps":[{"expect":[{"p":"file_exists","path":"{p1}"}],"ho'
-                       'w":"make_dir","i":0,"level":"cli","op":"make_dir","target":null,"value":null,"verb":"creat'
-                       'e"}],"uses":[],"verbs":["create"]}'),
-              'body_digest': '<hex:51>', 'created_at': 'T+50760', 'env_class': '<hex:8>', 'environment': 'files',
-              'evidence': ('{"floor":0.8,"lower":0.8064,"needed":16,"passed":16,"regressions":0,"replay_only":0,"t'
-                           'rials":16,"trivial":0,"variants":5}'),
-              'id': 'nk_<nk:2>', 'intent_class': '<hex:7>', 'ledger_id': 3, 'lineage': '<hex:15>', 'live_failed': 0,
-              'live_passed': 0, 'live_streak_failed': 0, 'lower': 0.806387, 'origin_device': 'home',
-              'reason': 'owner', 'regressions_failed': 0, 'state': 'rolled_back', 'state_at': 'T+302460',
-              'support': 2, 'trials_failed': 0, 'trials_passed': 16, 'updated_at': 'T+302460',
-              'verbs': '["create"]', 'version': 1}]}}},
-]
+# deletes its entry and declares the right rows. None today: the week undoes one skill only since difference 14, so the
+# restore defect of tests/growth/test_twin_known_defects.py no longer shows in it.
+KNOWN_DEFECTS = []
+
+# An entry as KNOWN_DEFECTS holds them, for the tests of the mechanism itself; its rows are planted there.
+SYNTHETIC = {"defect": "a synthetic defect", "changes": {
+    "live.nervous_routes": {"removed": [], "added": [{"device": "home", "verb": "a wrong row"}]},
+    "restored.nervous_skills": {"removed": [], "added": [{"id": "nk_<nk:8>", "ledger_id": 4},
+                                                         {"id": "nk_<nk:9>", "ledger_id": 3}]}}}
 
 
 def line(row) -> str:
@@ -147,24 +113,35 @@ def test_the_week_differs_from_the_reference_by_the_declared_differences_only(ex
                        "declares, or a row of KNOWN_DEFECTS changed or is gone (mended? delete its entry):\n" + found)
 
 
-@pytest.mark.parametrize("defect", KNOWN_DEFECTS, ids=lambda d: d["defect"][:40])
-def test_a_known_defect_that_changes_or_goes_away_fails_the_comparison(expected, current, defect):
-    assert undeclared(expected, current, differences()), "the defect is gone: delete its entry"
-    for section, change in defect["changes"].items():
+def test_a_known_defect_that_changes_or_goes_away_fails_the_comparison(expected, current, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "KNOWN_DEFECTS", [SYNTHETIC])
+    shown = current | {s: current[s] + c["added"] for s, c in SYNTHETIC["changes"].items()}
+    assert undeclared(expected, shown, allowed()) == ""
+    assert undeclared(expected, shown, differences()), "a defect is never taken for a declared difference"
+    assert undeclared(expected, current, allowed()), "the defect is gone: its entry must go too"
+    for section, change in SYNTHETIC["changes"].items():
         for row in change["added"]:
-            at = current[section].index(row)
+            at = shown[section].index(row)
             for instead in ([], [row, row], [dict(row, planted=1)]):
-                other = current | {section: current[section][:at] + instead + current[section][at + 1:]}
+                other = shown | {section: shown[section][:at] + instead + shown[section][at + 1:]}
                 assert undeclared(expected, other, allowed()), (section, row)
 
 
-def test_the_restored_skills_of_the_known_defect_point_at_no_ledger_row_of_their_own(current):
-    """Why those rows are wrong: live, each skill's ledger_id is its own revert; restored, neither is."""
-    def own(side):
-        ledger = {r["id"]: r for r in current[f"{side}.improvement_ledger"]}
-        return [ledger.get(s["ledger_id"], {"change": ""})["change"].startswith(f"skill {s['lineage']} ")
-                for s in current[f"{side}.nervous_skills"]]
-    assert own("live") == [True, True] and own("restored") == [False, False]
+def test_the_last_typed_move_is_a_reflex_that_typed_moves_taught(expected, current):
+    """What the typed moves at the end of the week are for: a skill learned on the typed interface is used on it."""
+    asked = "request, typed interface: Move ticket.txt into the folder box"
+    (before,), (now,) = [[s for s in side["steps"] if s["step"] == asked] for side in (expected, current)]
+    assert before["value"] == now["value"] | {"model_calls": 3} and now["value"]["model_calls"] == 1
+    assert now["value"]["status"] == "completed" and now["value"]["the_folder_is_as_asked"]
+    served, taught = [[e for e in side["live.nervous_episodes"] if e["finished_at"] == now["at"]]
+                      for side in (current, expected)]
+    assert [e["reflex"] for e in taught] == [0] and [e["reflex"] for e in served] == [1]
+    skill, = [s for s in current["live.nervous_skills"] if s["id"] == served[0]["skill_id"]]
+    body = json.loads(skill["body"])
+    sources = [e["task_id"] for e in current["live.nervous_episodes"] if e["id"] in body["sources"] + body["held"]]
+    interfaces = {e["task_id"]: json.loads(e["detail"]).get("interface") for e in current["events"]
+                  if '"phase":"understand"' in (e["detail"] or "")}
+    assert len(sources) == 3 and {interfaces[t] for t in sources} == {"typed"}
 
 
 @pytest.mark.parametrize("section", ["events", "restored.web_events"])
