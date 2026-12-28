@@ -98,6 +98,12 @@ ACTIVITIES = {
                                      "prunes old records (NERVOUS SPEC 14.2: the worker's idle pass while sleep is "
                                      "off, at most hourly, only with a live action grant; no model call, no network)",
         "sites": ("neuroscifi.webcortex.scheduler:work", "neuroscifi.nervous.consolidate:background_pass")},
+    "rest.period": {
+        "kind": "cognition", "what": "a Rest period (rest/run.py): time for learning in a sustained gap of the owner's "
+                                     "use, outside Sleep, ended as soon as the owner is back; off unless the owner "
+                                     "turns Rest on, and nothing works in it yet",
+        "sites": ("neuroscifi.rest.admit:_admit", "neuroscifi.rest.run:tick",
+                  "neuroscifi.webcortex.scheduler:_rest_pass", "neuroscifi.sleep.cli:_rest_pass")},
     "sleep.close": {
         "kind": "maintenance", "what": "closing a sleep cycle: the cancel of its unfinished research tasks is "
                                        "requested, its agenda items are deferred, what it spent is counted; no "

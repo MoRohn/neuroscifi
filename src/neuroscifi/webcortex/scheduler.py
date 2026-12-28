@@ -898,6 +898,7 @@ def claim_next(db, holder, now, *, lease=None, acts_only=False):
 # text), from a thread, so a long task does not silence it; it removes the file when it stops. worker_status()
 # says a worker runs when the beat is under HEARTBEAT_STALE s old and its process (on this host) is alive.
 HEARTBEAT_EVERY = 10.0
+REST_RETRY = 300.0              # seconds without a Rest tick after one failed
 HEARTBEAT_STALE = 45.0
 
 
@@ -1012,6 +1013,24 @@ def _dialogue_pass(db, db_path, clock, stop=None) -> None:
                                                    "reason": f"failed: {type(exc).__name__}"}, now)
 
 
+def _rest_pass(db, db_path, clock, stop, holder) -> bool | None:
+    """Rest's tick (rest/run.py) on a turn of the worker's loop. True while Rest is on (the heartbeat thread then keeps
+    its watch), False while it is off, None when it failed: one decision event (the error's type only), and the worker
+    goes on."""
+    from ..rest import run
+    try:
+        return run.tick(db, db_path, holder=holder, clock=clock,
+                        stop=None if stop is None else stop.is_set)["action"] != "off"
+    except Exception as exc:  # noqa: BLE001 - recorded and logged, never silent
+        log.warning("the rest pass failed (%s); research goes on", type(exc).__name__)
+        if db.in_transaction:
+            db.rollback()
+        with store.write(db):
+            state.log_event(db, None, "decision", {"worker": "the rest pass failed; research goes on",
+                                                   "reason": f"failed: {type(exc).__name__}"}, float(clock()))
+        return None
+
+
 def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.time, fixture=None,
          providers=None, max_tasks=None, idle=True) -> dict:
     """Drain queued tasks with its own connection. once=True returns when nothing is runnable; otherwise polls
@@ -1029,11 +1048,14 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
     owner asked for still run (one decision event when the deferral starts and one when it ends; RD-46). While web
     access is off the worker claims action tasks alone, and only while orchestrator.actions_open (a live grant, the
     nervous settings readable and not halted; owner decision D-N7); otherwise it waits, as before. Idle, with web
-    access on or off, it runs conversation's slow pass when that is due (_dialogue_pass)."""
+    access on or off, it runs conversation's slow pass when that is due (_dialogue_pass). With `idle`, each turn of the
+    loop starts with Rest's tick (_rest_pass), whatever web access, quiet or a write pause then allow: the tick also
+    has to end a period."""
     from .. import background as owner_switch
     from . import orchestrator, services as service_builder
     db = store.open_existing(db_path)
     done, svc, built_for, paused, deferred, quiet = [], None, None, None, None, None
+    resting, rest_after = False, 0.0        # Rest is on; no Rest tick before this time after one failed (monotonic)
     holder, beating = service_builder.holder_id(), threading.Event()
     if sleep is None or (stop is not None and getattr(sleep, "__self__", None) is stop):
         def sleep(seconds):
@@ -1049,6 +1071,10 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
             if sampled is None or time.monotonic() - sampled >= internal_state.RECORD_EVERY:
                 internal_state.record_quietly(db_path)
                 sampled = time.monotonic()
+            # a long task holds the loop: Rest's watch and its period's lease are kept from here
+            if resting:
+                from ..rest import run
+                run.beat_file(db_path, holder, clock)
             beating.wait(HEARTBEAT_EVERY)
     beater = threading.Thread(target=beat, daemon=True, name="nsf-worker-heartbeat")
     beater.start()
@@ -1056,6 +1082,11 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
         while not (stop is not None and stop.is_set()):
             if max_tasks is not None and len(done) >= max_tasks:
                 break
+            if idle and time.monotonic() >= rest_after:
+                rested = _rest_pass(db, db_path, clock, stop, holder)
+                resting = bool(rested)
+                if rested is None:
+                    rest_after = time.monotonic() + REST_RETRY
             cfg = state.get_config(db)
             acts_only = False
             if not cfg.enabled:
