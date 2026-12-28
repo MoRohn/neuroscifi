@@ -15,9 +15,12 @@ governance.forget_research, projects.tag and autonomy.admission.
 Test kit and stand-ins: the model is `Scripted` of tests/nervous/nervous_loopkit.py, the place layout and the rename
 plan come from tests/nervous/nervous_skillkit.py; resources.policy.background_gate (it reads this host's load) always
 allows, and webcortex.scheduler.worker_status is not consulted because research stays off until the last probe;
-time.time is the script's clock; uuid4 and secrets.token_* count instead of drawing random bytes. No other product
-function is replaced. tests/nervous/conftest.py's default-policy patch is NOT applied: a plan request is given
-policy.ORIGINAL, a typed one the product's default.
+time.time is the script's clock; uuid4 and secrets.token_* count instead of drawing random bytes, with one count for each
+function that asks and each kind of id it asks for. Routing seeds its draw with the task's id: with one shared count, one
+more skill or trial would give every later task another id and so another draw. So the n-th task has the same id, and the
+same draw, however many ids other records took; the product still makes the draw, from the seed it derives itself. No
+other product function is replaced. tests/nervous/conftest.py's default-policy patch is NOT applied: a plan request is
+given policy.ORIGINAL, a typed one the product's default.
 
 The record: {"tables": the table names, "events": web_events in order, "steps": what each step of the week returned,
 "live.<table>" and "restored.<table>": the rows of the individual and of the restored copy}. Rows are in insertion
@@ -29,7 +32,8 @@ task ran on) <varies>.
 from __future__ import annotations
 
 import argparse
-import itertools
+from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -107,11 +111,19 @@ def stand_ins():
 
     clock = kit.Clock(DAY0 + 12 * 3600)
     time.time = clock
-    count = itertools.count(1)
-    uuid.uuid4 = lambda: uuid.UUID(int=(next(count) << 96) | (4 << 76) | (2 << 62))
-    secrets.token_bytes = lambda n=32: (next(count).to_bytes(8, "big") * (n // 8 + 1))[:n]
-    secrets.token_hex = lambda n=32: secrets.token_bytes(n).hex()
-    secrets.token_urlsafe = lambda n=32: secrets.token_bytes(n).hex()
+    drawn: Counter = Counter()
+
+    def draw(n: int) -> bytes:
+        """The next n bytes for the function that asked: its count, then a mark that no other function's ids carry."""
+        asked = sys._getframe(2)
+        kind = asked.f_locals.get("kind") or asked.f_locals.get("prefix") or ""
+        who = f"{asked.f_globals['__name__']}.{asked.f_code.co_name}:{kind}"
+        drawn[who] += 1
+        return (drawn[who].to_bytes(4, "big") + hashlib.sha256(who.encode()).digest() * (n // 32 + 1))[:n]
+    uuid.uuid4 = lambda: uuid.UUID(bytes=draw(16), version=4)
+    secrets.token_bytes = lambda n=32: draw(n)
+    secrets.token_hex = lambda n=32: draw(n).hex()
+    secrets.token_urlsafe = lambda n=32: draw(n).hex()
     policy.background_gate = lambda *a, **k: {"allowed": True, "reason": None, "why": None}
     return clock
 
