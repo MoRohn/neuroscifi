@@ -30,9 +30,10 @@ def _ledger_of(db, skill: str):
 def test_known_defect_a_restore_keeps_only_the_latest_revert_per_capability(live, tmp_path):
     """INVERT THIS TEST WHEN THE DEFECT IS MENDED: it asserts the wrong behaviour, present on 05ee925e. The scripted week
     (test_twin_run.py) no longer exercises it: the defect needs two skills undone after one checkpoint, and since a
-    folder skill is learned only from goals that say a folder (difference 14) the week has one skill to undo there. Two skills in use are archived, then the owner undoes both. The restore carries the
-    live skill rows with their ledger_id, but of the two reverts only the latest, under a new id. Right would be: in the
-    copy each skill's ledger_id names its own revert, as in the live file."""
+    folder skill is learned only from goals that say a folder (difference 14) the week has one skill to undo there.
+    Two skills in use are archived, then the owner undoes both. The restore carries the live skill rows with their
+    ledger_id, but of the two reverts only the latest, under a new id. Right would be: in the copy each skill's
+    ledger_id names its own revert, as in the live file."""
     db, path = live
     with store.write(db):
         for skill, lineage in ((FIRST, "a" * 16), (SECOND, "b" * 16)):

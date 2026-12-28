@@ -16,12 +16,13 @@ Test kit and stand-ins: the model is `Scripted` of tests/nervous/nervous_loopkit
 plan come from tests/nervous/nervous_skillkit.py; resources.policy.background_gate (it reads this host's load) always
 allows, and webcortex.scheduler.worker_status is not consulted because research stays off until the last probe;
 time.time is the script's clock, and so is the stopwatch of sleep.cycle (_monotonic): it adds what a night really took to
-the night's time, which reaches the decayed route weights (nervous_routes.s); uuid4 and secrets.token_* count instead of drawing random bytes, with one count for each
-function that asks and each kind of id it asks for. Routing seeds its draw with the task's id: with one shared count, one
-more skill or trial would give every later task another id and so another draw. So the n-th task has the same id, and the
-same draw, however many ids other records took; the product still makes the draw, from the seed it derives itself. No
-other product function is replaced. tests/nervous/conftest.py's default-policy patch is NOT applied: a plan request is
-given policy.ORIGINAL, a typed one the product's default.
+the night's time, which reaches the decayed route weights (nervous_routes.s); uuid4 and secrets.token_* count instead
+of drawing random bytes, with one count for each function that asks and each kind of id it asks for. Routing seeds its
+draw with the task's id: with one shared count, one more skill or trial would give every later task another id and so
+another draw. So the n-th task has the same id, and the same draw, however many ids other records took; the product
+still makes the draw, from the seed it derives itself. No other product function is replaced.
+tests/nervous/conftest.py's default-policy patch is NOT applied: a plan request is given policy.ORIGINAL, a typed one
+the product's default.
 
 The record: {"tables": the table names, "events": web_events in order, "steps": what each step of the week returned,
 "live.<table>" and "restored.<table>": the rows of the individual and of the restored copy}. Rows are in insertion
