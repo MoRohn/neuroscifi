@@ -140,6 +140,18 @@ def test_loading_checkers_and_cases_loads_nothing_else():
     assert f"{NAME}.verdicts" in _loaded(f"import {NAME}.cases, {NAME}.verdicts")       # the probe sees one more
 
 
+def test_the_streams_reach_the_cases_and_the_manifest_only():
+    """What the sealer runs and the runner loads: no verdict, no ledger, no live run and nothing of the product."""
+    allowed = (f"{NAME}.cases", f"{NAME}.manifest", CHECKERS)
+    path = PACKAGE / "streams.py"
+    assert beyond(path.read_text(), path, allowed) == []
+    for planted in ("from . import live", "from .verdicts import holm", "from ...growth import store"):
+        assert beyond(planted, path, allowed)
+    loaded = _loaded(f"import {NAME}.streams")
+    assert f"{NAME}.streams" in loaded
+    assert [m for m in loaded if m not in ("neuroscifi", "neuroscifi.acceptance") and not _within(m, NAME)] == []
+
+
 def signature(fn) -> list:
     return [(p.name, p.kind.name, p.default is p.empty) for p in inspect.signature(fn).parameters.values()]
 

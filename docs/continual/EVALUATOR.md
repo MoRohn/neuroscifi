@@ -10,6 +10,7 @@ It decides whether a request was carried out by reading what is there afterwards
 | `checkers/` | A pure `check(state, params)` for each operation: `moved`, `folder_made`, `removed`, `permissions`, `sorted_unique`, `unique_in_order`, `column`, `rows_as_json`, `ini_value`, `counted`; also `chain` for several in one request and `unchanged` where the right answer is to change nothing |
 | `cases.py`, `exclusions.json` | Needs from a namespace and a seed: four cues, a competence check, a retest and a near-match |
 | `manifest.py` | Freezes the expected effects, protected state, negative shapes and launch conditions under one digest; binds a case to the world just before it is asked |
+| `streams.py` | Builds, seals and loads whole streams: needs, unrelated work, rests, Sleep windows, restarts and snapshots |
 | `snapshot.py` | Reads a files place, copies a profile's database with the backup API, reads rows from that copy |
 | `ledger.py` | Holds every eligible request of one arm and gives `verdicts.py` its rows |
 | `live.py` | Preflight, records and verdicts of the five-night run, which has not been run ([FIVE_NIGHTS.md](FIVE_NIGHTS.md)) |
@@ -48,14 +49,39 @@ stand in the product's documented trash, unchanged and once, unless the request 
 
 | Namespace | Families | Who may generate it |
 |---|---|---|
-| `dev` | 80, each with at least one excluded operation | anyone |
-| `study` | 34 of the 67 others | the study; its seeds are no secret |
-| `confirm` | the other 33 | the sealer, with the sealer's key file |
+| `dev` | 48, each with at least one excluded operation | anyone |
+| `study` | 9 of the 18 others | the study; the generator needs no key for it |
+| `confirm` | the other 9 | the sealer, with the sealer's key file |
 
-A family is in one namespace only, so no need can be in two. An operation in `exclusions.json` puts every family that
-contains it in `dev`. The list there is that of section 4 of the registration, and a test compares them. The key goes into
-every draw of `confirm`: which families are taken, the names, the contents and the wording. The seed alone gives
-nothing.
+A family is a set of operations and the way they feed each other. What differs only in parameters is one family and one
+need: which permission is set, a rename or a move, one operation asked for twice. The 18 are divided by turns in the order of a
+hash of their names, so no seed moves a family. A family is in one namespace only, so no need can be in two. An operation
+in `exclusions.json` puts every family that contains it in `dev`. The list there is that of section 4 of the
+registration, and a test compares them. The key goes into every draw of `confirm`: which families are taken, the names,
+the contents and the wording. The seed alone gives nothing.
+
+## Sealed streams
+
+`streams.build` makes the streams of one namespace from seeds that the caller gives. `streams.write(root, built)` puts them in
+the new folder `root/<namespace>` and returns the hash to publish. `streams.load(folder, hash)` reads them back. The
+registered root is `.omc/sealed/continual` of the main checkout; the sealer makes it first.
+
+| File | Holds |
+|---|---|
+| `manifest.json` | version, namespace, designs with their number of streams, conditions, sha256 of every other file, and one sha256 over all of this |
+| `seeds.json` | the seed of each stream; its hash is in the manifest |
+| `stream-NN.json` | the offered needs with every request and its expected effects; the unrelated requests; the events with their minute: `request`, `rest`, `sleep`, `restart`, `snapshot`; and for each snapshot its fresh needs with a timetable of their own |
+
+Files have mode 600 and the folder 700. A folder that is there is never written over. The loader checks modes, hashes and
+expected answers again. It also checks the rules of the timetable: a competence check within 14 days of the last cue, a
+retest 7 to 14 days later after 20 unrelated requests and a restart, no request in a quiet time, each family offered once, and
+none assessed that the stream offers. The other times, such as four new needs a day, are the evaluator's choice and
+stand at the top of `streams.py`.
+
+**The registered sizes cannot be built.** They take 76 or 16 different needs in a stream, and `study` and `confirm` have
+9 each. `build` refuses and never makes a design smaller. What follows from that is proposed in
+[ADDENDUM-1-PROPOSED.md](ADDENDUM-1-PROPOSED.md) and waits for a decision. A smaller design can be asked for by name and is
+marked `"registered": false`.
 
 ## Limits
 
@@ -63,10 +89,9 @@ nothing.
   names of all families, the confirmation ones too, are in the repository. What is sealed is which are drawn and with what
   content.
 - **The confirmation families rest on few operations.** After the exclusions four remain: lines once in order, a
-  setting of an INI file, a count, and permissions in four forms. The 67 families are combinations of these. They share
-  parts, so they are less independent than 67 separate tasks, and an interval clustered by family is narrower than it
-  should be. The registration also counts parameter variants of one operation as one need; here the four permission
-  changes are counted as different operations.
+  setting of an INI file, a count, and permissions. The 18 families are combinations of these. They share parts, so they
+  are not independent, and no interval is taken over families.
+- **Unrelated requests only ask for an answer.** Whether the answer was right is not judged, only that no file changed.
 - **The evaluator is an AI in a separate context**, not a person, and can share blind spots with the builders.
 - The snapshot is consistent for a profile in use, but it is taken at one moment, and the files are read one after
   another. The runner takes it when the request has ended.

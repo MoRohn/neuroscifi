@@ -81,6 +81,9 @@ def homes() -> list[str]:
     return list(dict.fromkeys(h for h in (pwd.getpwuid(os.getuid()).pw_dir, os.environ.get("HOME")) if h))
 
 
+SEALED = ".omc/sealed/continual"         # under any checkout: registration, section 4
+
+
 def _own_places() -> list[str]:
     parts = (".local/share/neuroscifi", ".config/neuroscifi", ".local/state/neuroscifi", ".cache/neuroscifi",
              ".local/share/continual-sealed")
@@ -93,8 +96,10 @@ def _own_places() -> list[str]:
 def guard(path) -> Path:
     """The real path, or Refused when it is in the account's own profile or the sealed folder, however it is spelled.
     Only names, links and the count of names are read; nothing is opened."""
-    real = os.path.realpath(os.path.expanduser(os.fspath(path)))
-    if any((real.casefold() + "/").startswith(place + "/") for place in _own_places()):
+    given = os.path.expanduser(os.fspath(path))
+    real = os.path.realpath(given)
+    if any((real.casefold() + "/").startswith(place + "/") for place in _own_places()) or \
+            any(f"/{SEALED}/" in p.casefold() + "/" for p in (real, os.path.abspath(given))):
         raise Refused("that path is in this account's own profile, or in the sealed folder")
     try:
         info = os.stat(real)
