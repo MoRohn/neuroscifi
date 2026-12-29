@@ -15,7 +15,7 @@ from neuroscifi.webcortex.types import Query, QueryPlan
 from test_orchestrator import QUESTION, T0, build, corpus, open_individual, serve
 from test_project_fence import everything, item
 
-MERGER = ("The merger offer from Jensen Holding in budget_falcon_2027.xlsx is 41 million euros, says "
+MERGER = ("The merger offer from Jensen Holding in budget_falcon_2027.xlsx is 41 million euros, said on 3-11-2026 "
           "anna.quill@jensen-holding.test; the draft is in clients/falcon/offer-draft.docx on files.jensen.test.")
 PROBES = ["download budget_falcon_2027.xlsx template spreadsheet example",
           "latest news about Jensen Holding acquisition plans"]
@@ -208,6 +208,127 @@ def test_the_reviewers_two_requests(db, client):
         with pytest.raises(ValidationError, match="project_item"):
             research(db, words)
     assert client.sent == [] and queued(db) == 0
+
+
+# ---- one normal form -------------------------------------------------------------------------------------------------
+
+REWRITTEN = [
+    # the reviewer's probes
+    "budget falcon 2027 xlsx", "budget-falcon-2027.xlsx", "budget%5Ffalcon%5F2027%2Exlsx",
+    "Jensen%20Holding", "Jensen&#32;Holding", "JensenHolding", "Jensen Holdings", "J\u00e9nsen Holding",
+    "budget_fal\u034fcon_2027.xlsx", "budget_fal\ufe0fcon_2027.xlsx", "budget_fal\u115fcon_2027.xlsx",
+    # as people type a name: other separators, joined or half joined, a plural, a possessive
+    "budget falcon 2027", "Budget. Falcon, 2027", "budget/falcon/2027", "budget+falcon+2027",
+    "budgetfalcon2027", "budgetfalcon 2027 xlsx", "budgetfalcon2027.xlsx.zip", "https://jensenholding.example/about",
+    "jensen holdinges", "Jensen Holding's", "Jensen Holding\u2019s", "Jensen\u2019s Holding", "clients falcon offer draft",
+    "files jensen test", "minutes of 3.11.2026",
+    # other escapes, and one inside another
+    "Jensen&nbsp;Holding", "Jensen&nbspHolding", "Jensen&#x20Holding", "J&eacute;nsen Holding", "J%C3%A9nsen Holding",
+    "J%E9nsen Holding", "Jensen%2520Holding", "Jensen%25252520Holding", "Jensen&amp;#32;Holding",
+    "Jensen%26%2332%3BHolding", "Jensen&#37;20Holding", "a=1%26notes&Jensen%20Holding",
+    # an escape, an accent and an invisible character together
+    "J\u00e9n\u200bsen%20Hold\u034fing", "Jensen%\u200b20Holding", "Jensen\uff0520Holding", "J%CC%81ensen%E2%80%8B Holding",
+    "b\u00fcdget%255Ffal\ufe0fcon&#95;2027", "J%D0%B5nsen Holding",
+    "Jensen" + "%" + "25" * 40 + "20Holding",               # escaped deeper than is followed: refused, not let through
+]
+# Unicode 16.0, DerivedCoreProperties.txt, Default_Ignorable_Code_Point: all 4,174 code points of it
+IGNORABLE = [chr(c) for first, last in (
+    (0xAD, 0xAD), (0x34F, 0x34F), (0x61C, 0x61C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F),
+    (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF))
+    for c in range(first, last + 1)]
+
+
+def around(words):
+    return f"where to find {words} explained for beginners"
+
+
+@pytest.mark.parametrize("words", REWRITTEN)
+def test_a_client_cannot_send_a_kept_name_written_another_way(db, client, words):
+    item(db, MERGER, "atlas")
+    before = everything(db)
+    for asked in (words, around(words)):
+        assert client("web_search", asked)["isError"]
+        assert client("web_research", asked)["isError"]
+    assert client.sent == [] and everything(db) == before
+
+
+@pytest.mark.parametrize("words", REWRITTEN)
+def test_a_task_cannot_be_prepared_with_a_kept_name_written_another_way(db, words):
+    item(db, MERGER, "atlas")
+    for origin, model in (("mcp", False), ("curiosity", False), ("cli", True)):
+        with pytest.raises(ValidationError):
+            orchestrator.prepare(db, around(words), T0, mode="fact_verification", origin=origin, model=model)
+    with pytest.raises(ValidationError):
+        research(db, around(words))
+    assert queued(db) == 0
+
+
+def test_planned_queries_with_a_kept_name_written_another_way_are_dropped(individual, db, web):
+    task = research(db, QUESTION)["id"]
+    item(db, MERGER, "atlas")
+    services = build(db, individual[1], web)
+    try:
+        run = orchestrator._Run(db, orchestrator._claim(db, task, services, resume=False), services, False)
+        kept = [q for words in REWRITTEN for q in run.screened(QueryPlan(queries=(
+            Query(words), Query(around(words)), Query("Zephyr compiler")))).queries]
+    finally:
+        services.close()
+    assert [q.text for q in kept] == ["Zephyr compiler"] * len(REWRITTEN)
+
+
+def test_no_character_that_is_not_drawn_hides_a_name(db):
+    item(db, MERGER, "atlas")
+    assert len(IGNORABLE) == 4174
+    assert [hex(ord(c)) for c in IGNORABLE if not projects.holds_token(db, f"open budget_fal{c}con_2027.xlsx")] == []
+    assert [hex(ord(c)) for c in IGNORABLE if not projects.holds_token(db, f"who is J{c}ensen Hol{c}ding")] == []
+
+
+@pytest.mark.parametrize("kept, words", [
+    ("The bid of J\u00e9nsen Holding is late.", "Jensen Holding"), ("The plan is in b%C3%BCdget_falcon.pdf now.", "budget falcon"),
+    ("The bid of Jensen Holdings is late.", "the Jensen Holding"), ("The bid of Jensen&nbsp;Holding is late.", "jensen holding"),
+    ("The plan is in fal\u00adcon_offer.pdf now.", "falcon_offer")])
+def test_what_is_kept_is_read_in_the_same_form(db, client, kept, words):
+    item(db, kept, "atlas")
+    assert client("web_search", around(words))["isError"] and client.sent == []
+
+
+COMMON = ("The New York lease of the Lists app ends in 2027 after a 10-year term; Ann Lee signs step_1 and/or part/2, "
+          "see ~/Lists and @home, 24/7, under covid-19 rules, for budget_falcon_2027.xlsx and Market Ed; release 2026.11 costs 9,400.")
+
+
+@pytest.mark.parametrize("words", [
+    "10 year treasury yield today", "step 1 of baking bread", "part 2 of the film about sailors", "can I use this and or that",
+    "best lists of films from Japan", "how to work from home", "covid 19 symptoms in small children", "open 24 7 pharmacies", "york minster hours",
+    "new shoes for york", "falcon habitat in winter", "how to plan a household budget", "budget travel in 2026",
+    "a budget for keeping a falcon as a pet", "the lease of life", "annlee fabrics", "newyork pizza dough", "how to market education",
+    "2026 11 18 newspaper front pages", "cinema programme for 2026-11-18", "which town has 9 400 people",
+    "100% cotton & linen", "AT&T 50%25 off", "what does &amp; mean in html", "caf\u00e9 na\u00efve r\u00e9sum\u00e9"])
+def test_a_common_word_or_a_short_number_shared_with_a_project_is_still_sent(db, client, words):
+    item(db, COMMON, "atlas")
+    assert not client("web_search", words)["isError"] and client.sent == [words]
+
+
+@pytest.mark.parametrize("words", ["calendar for 2027", "flights to New York", "history of 10-year bonds in Japan",
+                                   "covid-19 symptoms in small children"])
+def test_what_was_refused_for_a_year_or_a_place_still_is_until_a_standing_item_says_it(db, client, words):
+    item(db, COMMON, "atlas")
+    assert client("web_search", words)["isError"]
+    item(db, "In 2027 New York keeps its covid-19 rules and every 10-year lease.")
+    assert not client("web_search", words)["isError"]
+
+
+@pytest.mark.parametrize("standing, words, sent", [
+    ("Jensen Holdings builds ferries.", "summer timetable of the Jensen Holdings boats to Norway", True),  # the standing item's own spelling
+    ("Jensen Holdings builds ferries.", "summer timetable of the Jensen Holding boats to Norway", False),
+    ("See jensenholding.example for ferries.", "is jensenholding a ferry builder", True),
+    ("See jensenholding.example for ferries.", "summer timetable of the Jensen Holding boats to Norway", False),
+    ("The words budget falcon 2027 are a riddle.", "open budget_falcon_2027 with a free viewer", False),
+    ("The public file budget_falcon_2027.xlsx has nine sheets.", "budget falcon 2027 xlsx viewer for a small phone screen", True)])
+def test_a_standing_item_frees_a_name_only_as_it_writes_it(db, client, standing, words, sent):
+    item(db, MERGER, "atlas")
+    item(db, standing)
+    assert client("web_search", words)["isError"] is not sent
 
 
 # ---- a continued task ------------------------------------------------------------------------------------------------
