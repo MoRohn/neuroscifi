@@ -88,12 +88,13 @@ def test_a_skill_that_fails_is_stopped_then_tried_once_more_a_day_later(world, m
     assert set(lifecycle(world)) == {"done"}
 
 
-def test_the_day_has_one_total_for_reviews_too(world):
+def test_the_day_has_one_total_for_reviews_too(world, monkeypatch):
     open_one(world)
+    ran = ck.begun(monkeypatch)
     cap = world.charged() + len(world.skills()[0]["body"]["steps"])                    # room for one case of three
     ck.advance(world, cap=cap)
     assert world.charged() == cap and reviews(world) == [("inactive", "")] and lifecycle(world) == ["queued"]
-    assert looks(world)[0]["hold"] == "budget"
+    assert looks(world)[0]["hold"] == "budget" and len(ran) == 1                       # the second case did not even run
     world.clock.t += DAY
     ck.advance(world)
     assert reviews(world) == [("inactive", "keep")]

@@ -142,6 +142,34 @@ def test_the_day_takes_no_more_than_its_total_whoever_asks(world):
     ck.in_use_once(world)
 
 
+def test_no_trial_runs_that_the_day_cannot_take(world, monkeypatch):
+    ran = ck.begun(monkeypatch)
+    ck.advance(world, cap=5)
+    assert len(ran) == len(world.trials("sandbox")) == world.charged() == 5        # none ran and went uncounted
+    waits = [s for s in queue.steps(world.db) if s["state"] == "queued"][0]
+    assert (waits["kind"], waits["why"], waits["not_before"]) == ("trial", "budget", midnight(world))
+
+
+def test_a_day_another_worker_fills_in_the_middle_stops_the_next_trial(world, monkeypatch):
+    """The room is asked before each trial, not once a step: 397 operations go to someone else during the third."""
+    day = datetime.fromtimestamp(world.clock(), timezone.utc).date().isoformat()
+    ran = ck.begun(monkeypatch)
+    ck.at_trial(monkeypatch, 3, lambda: learn.charge(world.db, day, 397, 400))
+    ck.advance(world, cap=400)
+    assert len(ran) == len(world.trials("sandbox")) == 3 and world.charged() == 400
+
+
+def test_a_retest_the_day_cannot_finish_waits_for_the_next(world, monkeypatch):
+    ck.advance(world)
+    ck.in_use_once(world)
+    world.clock.t += 30 * DAY + 60
+    before, ran = world.charged(), ck.begun(monkeypatch)
+    ck.advance(world, cap=1)
+    assert len(ran) == 1 and world.charged() == before + 1
+    (waits,) = [s for s in queue.steps(world.db) if s["kind"] == "settle"]
+    assert (waits["state"], waits["why"], waits["not_before"]) == ("queued", "budget", midnight(world))
+
+
 def test_the_hourly_pass_draws_on_the_same_total_when_learning_is_in_sleep_only(tmp_path, monkeypatch):
     world = ck.World(tmp_path, monkeypatch, enabled=True, idle=False, trial_operations=3)
     ledger = work.hourly(world.db, world.clock)["ledger"]
