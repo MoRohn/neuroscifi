@@ -90,6 +90,13 @@ mistake.
 - Rest notices you on the console, Pocket, voice, MCP and the terminal; automatic requests do not count.
 - `nsf growth list`, `show`, `methods` and `undo` show what Neuro noticed it could learn, what it learned and what it
   left alone and why, and take back for good what was put to use. `nsf rest summary` says what Rest did, when you ask.
+- New, and off by default: `nsf rest methods on` lets your Neuro agent try other built-in ways of learning while Rest is
+  on. Turning Rest on does not turn this on. `nsf rest methods status` says what it can and cannot change. No study has
+  shown that it learns better this way. The switch is in the terminal only.
+- With it on, your Neuro agent looks at which learned skills and choices went wrong. It keeps another built-in way only if
+  that did better on your past requests, at least six to none, on cases it did not use to find the fault. This work takes
+  at most a fifth of the day's trials, after everything else. If something learned the new way fails later, the change is
+  taken back and what was learned with it is checked again. It has been tested on made-up histories only.
 - `nsf rest timing show`, `off`, `on` and `forget` show what is kept about your breaks, stop it and delete it, for you,
   one family member or everyone.
 - The Sleep report adds *Learned while you were away* when there is something to say. Asked what it learned, the voice

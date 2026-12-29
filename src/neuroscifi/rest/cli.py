@@ -8,6 +8,9 @@
     nsf rest summary      what Rest did in the last 7 days; said only when you ask
     nsf rest timing show | off | on | forget [--person ID|all]
                           what is kept about your breaks (start and end, rounded), turning it off and deleting it
+    nsf rest methods on | off | status
+                          whether your Neuro agent may try other ways of learning. Off unless you turn it on here:
+                          `nsf rest on` does not, and neither the console nor another device can
 
 Plain words; --json prints one object. Exit status: 0 done, 2 refused, with one line on stderr. A fixed word that says
 why follows its sentence in parentheses, for scripts. `status` writes nothing, and nothing here calls a model.
@@ -22,8 +25,8 @@ import time
 from ..instance import store
 from ..instance.errors import InstanceError
 from . import config, observe, period, run, timing, work
-from .view import (CLOSED, TIMING, WHY, looks_again, open_period, people, refusal, summary, summary_line,
-                   timing_lines)
+from .view import (CLOSED, TIMING, WHY, looks_again, methods_lines, open_period, people, refusal, summary,
+                   summary_line, timing_lines)
 
 BY = "owner:cli"
 _now = time.time
@@ -149,6 +152,26 @@ def _cmd_timing_forget(db, args, now):
     return forget(db, args.person, now)
 
 
+# ---- the ways of learning --------------------------------------------------------------------------------------------
+
+def methods_switch(db, on: bool, now: float) -> tuple[dict, list[str]]:
+    """Let the ways of learning change, or not: the owner's own choice, made at the terminal only."""
+    loaded = config.load(db)
+    cfg, word = replace(loaded.config, method_changes=on), "on" if on else "off"
+    if loaded.problem is None and cfg == loaded.config:
+        return {"on": on, "changed": False}, [f"Trying other ways of learning is already {word}."]
+    with store.write(db):
+        config.write_row(db, cfg, now, by=BY)
+    lines = ["The old settings could not be read; the defaults are used."] if loaded.problem else []
+    return {"on": on, "changed": True}, methods_lines(cfg) + lines
+
+
+def _cmd_methods_status(db, args, now):
+    cfg = config.load(db).config
+    return ({"on": cfg.method_changes, "rest": cfg.enabled, "works": cfg.method_changes and cfg.enabled},
+            methods_lines(cfg))
+
+
 def _cmd_summary(db, args, now):
     out = summary(db, now)
     lines = [summary_line(out)]
@@ -213,6 +236,19 @@ def register(sub):
             ("tick", "one pass by hand (the research worker makes them by itself)", _cmd_tick),
             ("summary", "what Rest did in the last 7 days", _cmd_summary)):
         q = rsub.add_parser(name, help=help_text, description=help_text[:1].upper() + help_text[1:] + ".")
+        store.add_db_argument(q)
+        q.add_argument("--json", action="store_true", help="print one JSON object instead of plain words")
+        q.set_defaults(handler=_handler(command))
+    m = rsub.add_parser("methods", help="whether your Neuro agent may try other ways of learning (off unless you turn "
+                                        "it on)",
+                        description="Whether your Neuro agent may try other ways of learning. Off unless you turn it on.")
+    msub = m.add_subparsers(dest="methods_command", required=True, metavar="COMMAND")
+    for name, help_text, command in (
+            ("on", "let it try other ways of learning", lambda db, args, now: methods_switch(db, True, now)),
+            ("off", "keep the ways of learning as they are", lambda db, args, now: methods_switch(db, False, now)),
+            ("status", "whether it may, what it can and cannot change, and how to take a change back",
+             _cmd_methods_status)):
+        q = msub.add_parser(name, help=help_text, description=help_text[:1].upper() + help_text[1:] + ".")
         store.add_db_argument(q)
         q.add_argument("--json", action="store_true", help="print one JSON object instead of plain words")
         q.set_defaults(handler=_handler(command))

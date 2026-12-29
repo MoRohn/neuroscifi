@@ -291,10 +291,10 @@ def test_each_switch_leaves_out_its_own_and_nothing_else(me):
 
 def test_the_switch_is_refused_on_the_live_profile_before_anything_is_written(me, monkeypatch, tmp_path):
     from nervous_loopkit import act_task, run
-    from neuroscifi.instance import ablation
+    from neuroscifi.instance import scratch
     from neuroscifi.instance.errors import ValidationError
     task_id = act_task(me.db, trip()[0])
-    monkeypatch.setattr(ablation, "_own", lambda: [str(tmp_path).casefold()])
+    monkeypatch.setattr(scratch, "_own", lambda: [str(tmp_path).casefold()])
     before = me.db.total_changes
     with pytest.raises(ValidationError, match="own profile"):
         run(me.db, me.path, task_id, None, clock=me.clock, ablate=("composites",))

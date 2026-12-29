@@ -99,6 +99,24 @@ def timing_lines(out: dict) -> list[str]:
     return lines
 
 
+def methods_lines(cfg) -> list[str]:
+    """Whether the ways of learning may change, what that covers, and how to take a change back."""
+    if not cfg.method_changes:
+        return ["Trying other ways of learning is off: your Neuro agent learns in the ways it has now. It is off unless "
+                "you turn it on.",
+                "A way it changed before stays in use until you take it back: nsf growth methods shows them.",
+                "To let it try others: nsf rest methods on"]
+    lines = ["Your Neuro agent may now try other ways of learning, while Rest or Sleep gives it time.",
+             "It can change: which need it works on first, which skills it builds a new one from, how it tries a new "
+             "skill, when it checks one again, and which step it does next. It only picks from ways that are built in, "
+             "and keeps another one only when that did better on your own past requests.",
+             "It cannot change: what it may do or reach, how much it may try in a day, how good a skill must be, or how "
+             "that is checked.",
+             "To see what changed: nsf growth methods. To take a change back, for good: nsf learned undo ID.",
+             "To stop this: nsf rest methods off"]
+    return lines if cfg.enabled else [*lines, "Rest is off, so nothing is tried until you turn it on: nsf rest on"]
+
+
 def card(db, now: float, m) -> dict:
     """The console's Rest card: `record` and growth's listing, in sentences. {on, mode, problem, state, ran, groups,
     timing}. Read only."""
