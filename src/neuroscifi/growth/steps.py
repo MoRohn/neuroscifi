@@ -90,6 +90,7 @@ class _Worker:
         self.started = time.monotonic()
         self.until = self.started + seconds
         self.passed_over: set = set()
+        self.size = 0                               # the operations one trial of the step in hand takes; 0: it tries none
         self.out = {"left": False, "steps": 0, "trials": 0, "operations": 0, "promoted": 0, "opportunities": [],
                     "handoffs": 0}
 
@@ -274,10 +275,18 @@ class _Worker:
             return why, None
         if self.left() < check_s:
             return "unavailable", None
-        skill = _tried_by(self, step)
-        if skill and learn.room(self.db, self.day(), self.cap) < learn.size(self.db, skill):
+        tried = _tried_by(self, step)
+        skill = tried or _reviewed_by(self, step)
+        self.size = learn.size(self.db, skill) if skill else 0
+        if tried and self.full():                   # (a review may be decided without a trial)
             return "budget", self.tomorrow()
         return ""
+
+    def full(self) -> bool:
+        """Whether the day has no room left for one more trial of the step in hand."""
+        from ..nervous import learn
+
+        return self.size > 0 and learn.room(self.db, self.day(), self.cap) < self.size
 
     def guard(self, step: dict):
         """Asked inside every transaction of a step's work: the lease is still held, and the day takes the operations."""
@@ -293,11 +302,11 @@ class _Worker:
     def stop(self, renew):
         def stop() -> bool:
             renew()
-            return self.over()
+            return self.over() or self.full()
         return stop
 
     def give_way(self, word: str):
-        raise Stopped(*(("budget", self.tomorrow()) if word == "budget" else ("unavailable",)))
+        raise Stopped(*(("budget", self.tomorrow()) if word == "budget" or self.full() else ("unavailable",)))
 
 
 def _alternatives(others: list[dict]) -> list:
@@ -329,6 +338,16 @@ def _tried_by(worker, step) -> str | None:
     if step["kind"] == "trial":
         return _made(worker, step)[0]
     return _retest_of(worker, step)["skill"].removeprefix("skill:") if step["kind"] == "settle" else None
+
+
+def _reviewed_by(worker, step) -> str | None:
+    """The skill a review may try in the sandbox."""
+    from ..nervous import learn
+
+    if step["kind"] != "lifecycle":
+        return None
+    skill = learn.decided_review(worker.db, lifecycle._review(worker, step))["skill_id"]
+    return skill if learn.tried(worker.db, skill)["state"] in ("active", "quarantined") else None
 
 
 # ---- the kinds of step -----------------------------------------------------------------------------------------------

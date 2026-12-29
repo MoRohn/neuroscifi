@@ -7,6 +7,7 @@ import pytest
 
 from neuroscifi import background
 from neuroscifi.instance import store
+from neuroscifi.instance.errors import ValidationError
 from neuroscifi.webcortex import (autonomy, claims, curiosity, knowledge, orchestrator, predictions, projects,
                                   scheduler, state)
 from test_orchestrator import QUESTION, T0, build, open_individual, serve
@@ -244,7 +245,13 @@ def test_a_standing_choice_does_not_start_a_proposal_for_a_project(db, services)
     assert closed(db, task)
 
 
-@pytest.mark.parametrize("origin", ["console", "cli", "voice", "pocket", "mcp"])
+def test_a_clients_task_with_a_projects_words_is_refused_below_its_tools_too(db):
+    item(db, TAGGED, PROJECT)
+    with pytest.raises(ValidationError, match="project_item"):
+        orchestrator.submit(db, TAGGED, T0, mode="fact_verification", origin="mcp")
+
+
+@pytest.mark.parametrize("origin", ["console", "cli", "voice", "pocket"])
 def test_what_the_owner_asks_is_never_refused(db, services, origin):
     item(db, TAGGED, PROJECT)
     task = orchestrator.submit(db, TAGGED, T0, mode="fact_verification", origin=origin)["id"]

@@ -196,6 +196,17 @@ def at_trial(monkeypatch, n, do):
     return ran
 
 
+def begun(monkeypatch):
+    """One entry for every trial that starts to run on a copy, recorded afterwards or not."""
+    real, ran = trials._run, []
+
+    def run_(*args, **kwargs):
+        ran.append(1)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(trials, "_run", run_)
+    return ran
+
+
 def person_asks(world):
     now = world.clock()
     with store.write(world.db):

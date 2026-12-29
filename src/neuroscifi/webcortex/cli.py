@@ -59,7 +59,8 @@ def web_search(db, services, text, *, kind="web", limit=8, origin="cli") -> dict
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise ValidationError("limit must be an integer from 1 to 20")
     text = " ".join(text.split())
-    findings = orchestrator.screen(db, text, orchestrator.screening(db, cfg, origin))
+    findings = orchestrator.screen(db, text, orchestrator.screening(db, cfg, origin),
+                                   fence=orchestrator.fenced(origin))
     if findings:
         raise ValidationError(f"query contains private data ({', '.join(sorted({f['kind'] for f in findings}))}); "
                               "it was not sent anywhere")

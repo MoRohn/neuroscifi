@@ -20,16 +20,19 @@ private terms of every autonomous request and planned query (`names`, orchestrat
 project's task or item is the project's (`of_origin`, `of_task`): the owner's runs and what it finds stays there; one
 nobody asked for is refused at submission, or closed when it is claimed if it was queued already (orchestrator._claim).
 A model's tool and an outside client (MCP) can read what a project keeps, and nothing tells the owner's own request
-through them from one made up from what was read: a request that `repeats` a project's words is refused
-(orchestrator.refuse_project_words), and the projects' names are private terms of it too.
+through them from one made up from what was read: a request that `repeats` a project's words or holds one of its
+distinctive tokens (`holds_token`, asked of autonomous requests and of every query planned for one of these too) is refused
+(orchestrator.refuse_project_words, orchestrator.screen), and the projects' names are private terms of it too.
 
 web_surfaces (migration 36) holds, per surface, the active project and the task last talked about (D-V1: the console
 may keep it in the individual's database; it falls under forget and checkpoints like any other row: a forgotten task
 leaves it through the table's trigger)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import unicodedata
 
 from ..instance.errors import ValidationError
 
@@ -211,27 +214,118 @@ def of_words(db, text) -> str | None:
     return next((project for project, _ in found if project is not None), None)
 
 
-def repeats(db, text) -> bool:
-    """Whether `text` repeats what a project keeps: a statement, a hypothesis, the question of a project's task or a
-    claim it found, in the same words, with the same subject key, or with most of its topical words in common, either
-    way round (intent.covers; a kept text of one or two such words is too general to find in a longer one). A text a live standing item states word for word is not a project's. A paraphrase in
-    other words is not recognised."""
-    from . import claims, intent
+def _standing(db) -> list[str]:
+    """The statements of the live items outside every project."""
     from .state import LIVE_KNOWLEDGE
-    words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
-    if any(" ".join(s.split()).casefold() == words for (s,) in db.execute(
-            "SELECT statement FROM web_knowledge WHERE id NOT IN (SELECT CAST(ref AS INTEGER) FROM web_projects WHERE "
-            f"kind='knowledge') AND status IN ({','.join('?' * len(LIVE_KNOWLEDGE))})", LIVE_KNOWLEDGE)):
-        return False
+    return [s for (s,) in db.execute(
+        "SELECT statement FROM web_knowledge WHERE id NOT IN (SELECT CAST(ref AS INTEGER) FROM web_projects WHERE "
+        f"kind='knowledge') AND status IN ({','.join('?' * len(LIVE_KNOWLEDGE))})", LIVE_KNOWLEDGE)]
+
+
+def _kept(db) -> list[str]:
+    """What the projects keep in words: their statements, tasks' questions, claims found and hypotheses."""
     kept = [s for (s,) in db.execute(
         "SELECT k.statement FROM web_knowledge k JOIN web_projects p ON p.kind='knowledge' AND p.ref=CAST(k.id AS TEXT) "
         "UNION SELECT t.objective FROM web_tasks t JOIN web_projects p ON p.kind='task' AND p.ref=t.id "
         "UNION SELECT c.text FROM web_claims c JOIN web_projects p ON p.kind='task' AND p.ref=c.task_id")]
     hypotheses = held(db)["hypothesis"]
-    kept += [s for i, s in db.execute("SELECT id, statement FROM web_hypotheses") if i in hypotheses]
-    return any(" ".join(s.split()).casefold() == words or (key and claims.claim_key(s) == key) or
-               intent.covers({"statement": s}, text) or
-               (len(intent.keywords(s)) >= 3 and intent.covers({"statement": text}, s)) for s in kept)
+    return kept + [s for i, s in db.execute("SELECT id, statement FROM web_hypotheses") if i in hypotheses]
+
+
+_EDGE = ".,;:!?*'\"`()[]{}<>«»“”„…–—-"
+_JOINS = re.compile(r"[/@:=?&#;|()\[\]{}<>\"«»“”+]+|(?<!\d),|,(?!\d)")
+_DOTTED = re.compile(r"(?:[\w-]{3,}\.[^\W\d_]|[\w-]+\.[^\W\d_]\w)\w{0,9}$")       # a file name or a host, not "e.g" or "U.S"
+_NAME_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
+_TOKENS: dict = {}          # {digest of a kept text: its distinctive tokens}, only of the texts kept at the last call
+
+
+def _plain(text) -> str:
+    """NFKC without format characters, one spelling of the apostrophe and the path separator, single spaces."""
+    if not text.isascii():
+        text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
+    return " ".join(re.sub(r"[\\/]+", "/", text.replace("\u2019", "'")).split())
+
+
+def _is_token(word) -> bool:
+    if not any(c.isalpha() for c in word):
+        return sum(c.isdigit() for c in word) >= 3
+    return any(c.isdigit() or c in "_/@" for c in word) or _DOTTED.search(word) is not None
+
+
+def _tokens(text) -> frozenset:
+    """The distinctive tokens of a text, casefolded: words that are a path, a file or host name or an e-mail address, or
+    hold a digit or an underscore, each also in its parts and without its extension; and, with a space between, every two
+    capitalised words in a row (function words apart). A number of fewer than three digits is none."""
+    from .intent import STOPWORDS
+    found, before = set(), None
+    for chunk in _plain(text).split():
+        steps = [s for s in chunk.split("/") if s]
+        parts = [chunk, *_JOINS.split(chunk), *(f"{a}/{b}" for a, b in zip(steps, steps[1:]))]
+        for part in parts:
+            part = part.strip(_EDGE).removesuffix("'s").removeprefix("www.")
+            while part and _is_token(part):
+                found.add(part.casefold())
+                part = part.rpartition(".")[0] if _DOTTED.search(part) else ""
+        words = _NAME_WORD.findall(chunk)
+        for word in words:
+            word = word.removesuffix("'s")
+            name_ = word[0].isupper() and word.casefold() not in STOPWORDS - {"will", "may"}     # (Will and May are names)
+            if name_ and before and len(before) + len(word) > 2:
+                found.add(f"{before} {word}".casefold())
+            before = word if name_ else None
+        if chunk[-1] in "!?;:,)" or chunk[-1] == "." and words and len(words[-1]) > 3:         # ("J." and "Dr." go on)
+            before = None
+    return frozenset(found)
+
+
+def _spellings(text) -> tuple[str, str]:
+    """A text as a word is looked for in it, and as two words of a name are: whatever separates them is one space."""
+    plain = _plain(text).casefold()
+    return plain, re.sub(r"[\W_]+", " ", plain.replace("'s", " "))
+
+
+def _holds(spellings, token) -> bool:
+    text = spellings[" " in token]
+    if " " in token:
+        token = re.sub(r"[\W_]+", " ", token)
+    return token in text and re.search(rf"(?<![^\W_]){re.escape(token)}(?![^\W_])", text) is not None
+
+
+def holds_token(db, text) -> bool:
+    """Whether `text` holds a distinctive token (`_tokens`) of what a project keeps, whatever other words are around it
+    and in any case; not one that a live standing item holds too."""
+    global _TOKENS
+    kept = {hashlib.sha256(s.encode("utf-8", "replace")).digest(): s for s in _kept(db)}
+    before = _TOKENS
+    _TOKENS = known = {digest: before[digest] if digest in before else _tokens(s) for digest, s in kept.items()}
+    asked = _spellings(text)
+    found = {token for tokens in known.values() for token in tokens if _holds(asked, token)}
+    for statement in _standing(db) if found else ():
+        said = _spellings(statement)
+        found = {token for token in found if not _holds(said, token)}
+        if not found:
+            break
+    return bool(found)
+
+
+def repeats(db, text) -> bool:
+    """Whether `text` repeats what a project keeps: a statement, a hypothesis, the question of a project's task or a
+    claim it found, in the same words, with the same subject key, or with most of its topical words in common, either
+    way round (intent.covers; a kept text of one or two such words is too general to find in a longer one); or holds one
+    of its distinctive tokens, however many other words are around it (`holds_token`). A text a live standing item states
+    word for word is not a project's.
+
+    What still passes: a paraphrase, or a few plain words of a kept text among others ("a merger offer worth millions");
+    a name of one word ("Jensen"), one written in lower case where it is kept, or two words of it written as one; a
+    number of one or two digits; a name in a script without capitals; a token translated, misspelt or taken apart."""
+    from . import claims, intent
+    words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
+    if any(" ".join(s.split()).casefold() == words for s in _standing(db)):
+        return False
+    return holds_token(db, text) or any(
+        " ".join(s.split()).casefold() == words or (key and claims.claim_key(s) == key) or
+        intent.covers({"statement": s}, text) or
+        (len(intent.keywords(s)) >= 3 and intent.covers({"statement": text}, s)) for s in _kept(db))
 
 
 def of_origin(db, origin, objective) -> str | None:

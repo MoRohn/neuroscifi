@@ -18,7 +18,8 @@ envelopes. There is no forget, config, review or
 monitor tool: an agent cannot change what the individual accepts, forgets or is allowed to do. Arguments are
 checked against the published input schemas (types, lengths, enums; unknown fields refused). Enablement and the
 privacy screen apply exactly as on the command line; besides, a query or an objective that names one of the owner's
-projects or repeats what one keeps is refused (orchestrator.refuse_project_words): a client can read those items, and
+projects, repeats what one keeps or holds a name, file or number from it is refused
+(orchestrator.refuse_project_words): a client can read those items, and
 whether the owner asked for the search is not known here. Every piece of retrieved content in a result is wrapped in a
 `safety.untrusted` envelope and the result text starts with UNTRUSTED_HEADER. Failures become `isError` results
 with a one-line message, never a stack trace. A malformed message (non-finite numbers, nesting too deep, an id
@@ -217,7 +218,7 @@ class Server:
             args = validate(self.tools[name]["inputSchema"], args)
             db = store.open_existing(self.db_path)
             try:
-                if name in ("web_search", "web_task"):     # O1: the person's tool; status reads are monitor traffic
+                if name == "web_research":      # O1: work started for the person; an agent also reads and polls by itself
                     observe.touch(db, "owner", "tool")
                 payload = getattr(self, "_" + name)(db, args, float(self.clock()))
             finally:
