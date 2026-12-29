@@ -1,5 +1,6 @@
 """The boundaries of the rest package: rest -> growth -> nervous, and nothing that observes or calls it. The scans are
 tests/growth/growth_scans.py's."""
+import ast
 from pathlib import Path
 import sys
 
@@ -61,3 +62,44 @@ def test_only_the_settings_module_writes_the_settings_row():
     assert found == SETTINGS_WRITERS
     assert names_the_writer("def f(db):\n    from ..rest import config\n    config.write_row(db, 1, 2, by='x')\n",
                             "webcortex/planted.py")
+
+
+# O1: the places outside rest/ that tell Rest a person was there. A new caller, or one gone, is a decision.
+WRITE_SITES = {"cli.py": 1, "console/server.py": 1, "pocket/server.py": 1, "voice/hub.py": 1, "webcortex/mcp.py": 1}
+WRITERS = ("mark", "touch", "command", "console_post")
+
+
+def write_calls(source):
+    """How often a module calls a writer of rest/observe.py, by the name it imported."""
+    tree = ast.parse(source)
+    modules, names = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "observe" and (node.module or "").split(".")[-1] == "rest":
+                    modules.add(alias.asname or alias.name)
+                if (node.module or "").split(".")[-2:] == ["rest", "observe"] and alias.name in WRITERS:
+                    names.add(alias.asname or alias.name)
+    found = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            f = node.func
+            found += isinstance(f, ast.Name) and f.id in names or (
+                isinstance(f, ast.Attribute) and f.attr in WRITERS
+                and isinstance(f.value, ast.Name) and f.value.id in modules)
+    return found
+
+
+def test_the_write_sites_of_observation_are_these_and_no_others():
+    found = {rel: n for rel, source in scans.sources().items()
+             if not rel.startswith("rest/") and (n := write_calls(source))}
+    assert found == WRITE_SITES
+
+
+@pytest.mark.parametrize("source", [
+    "def f(db):\n    from ..rest import observe\n    observe.mark(db, 'owner', 'typed', 1, 1, 'b')\n",
+    "def f(db):\n    from ..rest.observe import touch as t\n    t(db, 'owner', 'typed')\n",
+])
+def test_the_write_site_scan_catches_a_planted_caller(source):
+    assert write_calls(source) == 1
+    assert write_calls("def f(db):\n    from ..rest import observe\n    observe.marks(db)\n") == 0
