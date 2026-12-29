@@ -396,6 +396,7 @@ class _Pass:
                                                evidence=skills.evidence_of(row) | {"unused_days": int(unused // DAY)},
                                                decision="revert", decided_by="gate", now=self.now)
                     record.move_skill(self.db, row["id"], "active", "retired", "decayed", self.now, ledger_id=ledger)
+                    skills.set_aside_built_on(self.db, self.now)
                 counts["decayed"] += 1
                 self.note("decayed", row["id"])
         nights = stalled_nights(self.db, self.now, set(self.lists.get("stalled", ())))

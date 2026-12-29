@@ -219,7 +219,8 @@ def test_a_composite_whose_part_was_retired_is_retired_as_obsolete(built):
 def test_a_composite_whose_part_the_owner_took_back_is_not_called_obsolete(built):
     me, parts, whole = built
     skills.retire(me.db, parts["rename"]["id"], me.clock())
-    assert worked(me) == "quarantine" and stands(me, whole) == ("quarantined", "dependency")
+    assert stands(me, whole) == ("quarantined", "dependency")                      # at once, with its part
+    assert worked(me) == "retire" and stands(me, whole) == ("retired", "review")
 
 
 # ---- coming back ---------------------------------------------------------------------------------------------------------

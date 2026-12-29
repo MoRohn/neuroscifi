@@ -1778,8 +1778,8 @@ SETTINGS = {
                              "undo is permanent, so the copy holds the archive's marks and the live file's."),
     "learning_gate.refused": ("joined", "The changes never to make again, written by an undo: a setting or a skill's "
                               "lineage and a direction, a digest of what an undone skill does (skills.contract_of), a "
-                              "way of learning, or a skill's lineage and the id of an episode the owner took "
-                              "back from it. The copy holds the archive's and the live file's; a mark that names an "
+                              "way of learning, the id of a skill built on one the owner took back, or a skill's "
+                              "lineage and the id of an episode the owner took back from it. The copy holds the archive's and the live file's; a mark that names an "
                               "episode goes with it, live and in the copy (nervous/record.purge_orphans; tests/nervous/"
                               "test_typed_skill_refusals.py::test_a_mark_is_carried_by_a_restore_and_goes_with_its_"
                               "episode). For an episode made after the archive the copy marks its class of task instead "

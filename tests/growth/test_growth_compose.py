@@ -184,6 +184,9 @@ def test_a_composite_whose_part_the_owner_took_back_is_no_longer_in_use(world):
     (skill,) = built(world)
     assert skill["state"] == "active"
     gate.undo(world.db, skill["body"]["uses"][0]["skill"], world.clock())
+    assert (record.skill(world.db, skill["id"])["state"], record.skill(world.db, skill["id"])["reason"]) == (
+        "quarantined", "dependency")                                               # with the undo itself
+    assert [o["state"] for o in composites(world)] == ["withdrawn"]
     for _ in range(3):
         world.machine.awake(86400.0)
         ck.advance(world, cap=10_000)

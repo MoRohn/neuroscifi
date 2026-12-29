@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from neuroscifi.instance import learning_gate as gate
+from neuroscifi.instance import learning_gate as gate, store
 from neuroscifi.nervous import compose, record, skills
 from neuroscifi.rest import config as rest
 
@@ -200,12 +200,23 @@ def undone(me, whole):
 
 def part_undone(me, whole):
     gate.undo(me.db, me.named["rename"], me.clock())
+    assert me.row(whole["id"])["state"] == "quarantined"            # it left use with its part
+
+
+def part_refused(me, whole):
+    with store.write(me.db):
+        gate.refuse(me.db, f"skill.{me.row('rename')['lineage']}")
     assert me.row(whole["id"])["state"] == "active"                 # its row does not say so
 
 
 def part_set_aside(me, whole):
     skills.demote(me.db, me.named["folder"], me.clock(), reason="live_failure")
-    assert me.row(whole["id"])["state"] == "active"
+    assert me.row(whole["id"])["state"] == "quarantined"
+
+
+def part_moved(me, whole):
+    record.move_skill(me.db, me.named["folder"], "active", "quarantined", "review", me.clock())
+    assert me.row(whole["id"])["state"] == "active"                 # its row does not say so
 
 
 def set_aside(me, whole):
@@ -232,8 +243,8 @@ def part_without_trials(me, _whole):
     me.sql("DELETE FROM nervous_trials WHERE skill_id=?", me.named["rename"])
 
 
-@pytest.mark.parametrize("lost", [undone, part_undone, part_set_aside, set_aside, part_replaced, pin_unresolved,
-                                  without_trials, part_without_trials])
+@pytest.mark.parametrize("lost", [undone, part_undone, part_refused, part_set_aside, part_moved, set_aside,
+                                  part_replaced, pin_unresolved, without_trials, part_without_trials])
 def test_a_composite_that_no_longer_stands_is_not_used(me, lost):
     whole = me.in_use()
     carried(me, whole, trip())

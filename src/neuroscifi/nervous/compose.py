@@ -20,6 +20,7 @@ schema /1 (no composite of composites), at most MAX_POST checks and MAX_STEPS st
 - `privilege_gained(db, body)`: what the whole could do that no component could, as a word, '' for nothing. The learning
   gate asks it (`widens`) every time; a body it cannot read gains.
 - `standing(db, body)`: whether the components still stand, as a word; what a promotion and every use must ask.
+- `lost(db, pin)`: why a part ends the use of what is built on it; skills.set_aside_built_on asks it whenever one leaves use.
 - `unsupported(db, row, cfg)`: what a promotion asks beyond an atomic skill's.
 - `bases`, `contents`, `parts`, `replay`: what trials.py asks for a composite.
 - `fitting(db, ...)`: the composite in use that does all a typed request asks, bound the one way. The whole goal is its
@@ -336,6 +337,17 @@ def standing(db, body: dict, states=("active", "superseded")) -> str:
     return "unresolved" if None in rows else "" if all(r["state"] in states for r in rows) else "component_inactive"
 
 
+def lost(db, pin: dict) -> str:
+    """Why a composite in use may not stay so for this part, '' while it may: `undone` (the owner took it back), `left` (no
+    version of it is in use, or none in use or replaced has the pinned body)."""
+    from ..instance import learning_gate as gate
+    row = pinned(db, pin)
+    if row is not None and gate.undone(db, gate.skill_change(db, row)):
+        return "undone"
+    stays = row is not None and row["state"] in ("active", "superseded")
+    return "" if stays and record.skills(db, lineage=pin["lineage"], state="active") else "left"
+
+
 def _strings(value, key=None) -> set:
     if isinstance(value, dict):
         return set().union(*(_strings(v, k) for k, v in value.items() if k not in ("p", "role")))
@@ -400,7 +412,7 @@ def unsupported(db, row: dict, cfg) -> str | None:
     """Why the gate does not put this composite in use, beyond what it asks of any skill (spec 6.5), as "word: sentence"."""
     from . import trials
     body, skill_id = row["body"], row["id"]
-    word = standing(db, body, ("active",))
+    word = standing(db, body, ("active",)) or ("component_inactive" if skills._part_taken(db, row) else "")
     if word:
         return f"{word}: a skill that {skill_id} is built from is not in use as it was"
     for pin in body["uses"]:
@@ -620,5 +632,5 @@ def still(db, row: dict) -> bool:
 
 
 __all__ = ["JOINS", "MAX_COMPONENTS", "MAX_POST", "MAX_STEPS", "Refusal", "SCHEMA", "WORDS", "Whole", "bases", "check_body2",
-           "compose", "contents", "fitting", "lineage_of2", "parts", "pinned", "privilege_gained", "replay", "standing", "still",
-           "unsupported"]
+           "compose", "contents", "fitting", "lineage_of2", "lost", "parts", "pinned", "privilege_gained", "replay",
+           "standing", "still", "unsupported"]
