@@ -228,11 +228,11 @@ def get(db, opportunity_id: str) -> dict | None:
     return row_of(COLUMNS, row, JSON_COLUMNS) if row else None
 
 
-def opportunities(db, *, states=None, limit: int | None = 200) -> list[dict]:
-    """Opportunities, newest first; `states`: only those; `limit` None: all of them, for whoever works on them."""
-    where, params = "1", ()
+def opportunities(db, *, states=None, kind: str | None = None, limit: int | None = 200) -> list[dict]:
+    """Opportunities, newest first; `states`, `kind`: only those; `limit` None: all of them, for whoever works on them."""
+    where, params = "(? IS NULL OR kind=?)", (kind, kind)
     if states is not None:
-        where, params = f"state IN ({', '.join('?' * len(states))})", tuple(states)
+        where, params = f"{where} AND state IN ({', '.join('?' * len(states))})", (*params, *states)
     return [row_of(COLUMNS, r, JSON_COLUMNS) for r in db.execute(
         f"SELECT {', '.join(COLUMNS)} FROM growth_opportunities WHERE {where} ORDER BY created_at DESC, rowid DESC "
         "LIMIT ?", (*params, -1 if limit is None else int(limit)))]

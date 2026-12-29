@@ -77,10 +77,10 @@ def note(db, now: float) -> None:
     """One look for an acquisition that failed on the person's own files, for one type of source: the next that neither it
     nor, in the last KEEP seconds, anything that does the same was looked for in (vocab.LOOKS has their order). No look
     follows another for the same before APART, or while that is open, or once a skill does what failed."""
-    held = store.opportunities(db)
-    looks = [o for o in held if o["kind"] == "research"]
-    done, recent = {o["digest"] for o in held if o["state"] == "active"}, None
-    for need in held:
+    # (every look and all that is in use, for what is missed there is looked for again; of the needs only the newest)
+    looks = store.opportunities(db, kind="research", limit=None)
+    done, recent = {o["digest"] for o in store.opportunities(db, states=("active",), limit=None)}, None
+    for need in store.opportunities(db):
         if need["kind"] not in process.ACQUIRED or need["decision_reason"] not in FAILED or need["digest"] in done \
                 or need["environment"] != "files" or need["depth"] >= vocab.MAX_DEPTH \
                 or process.standing(db, need, now):
@@ -311,7 +311,7 @@ def _hinting(db, held: dict) -> list[dict]:
     effect = effect_of(db, held) if found else None
     if effect is None:
         return []
-    of = {o["id"] for o in store.opportunities(db) if o["kind"] == "research" and effect_of(db, o) == effect}
+    of = {o["id"] for o in store.opportunities(db, kind="research", limit=None) if effect_of(db, o) == effect}
     return [s for s in found if any(ref in of for _, _, ref in store.refs(db, "source", s["id"], "result"))]
 
 
