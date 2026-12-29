@@ -107,7 +107,8 @@ def methods_lines(cfg) -> list[str]:
     if not cfg.method_changes:
         return ["Trying other ways of learning is off: your Neuro agent learns in the ways it has now. It is off unless "
                 "you turn it on.",
-                "A way it changed before stays in use until you take it back: nsf growth methods shows them.",
+                "A way it changed before stays in use until you take it back, or until it fails later and is taken "
+                "back by itself: nsf growth methods shows them.",
                 "To let it try others: nsf rest methods on"]
     lines = ["Your Neuro agent may now try other ways of learning, while Rest or Sleep gives it time.",
              "It can change: which need it works on first, which skills it builds a new one from, how it tries a new "
