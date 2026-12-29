@@ -173,6 +173,8 @@ def _bases(db, body: dict) -> list[dict]:
         summary = record.percept_summary(db, found["initial"]) if found is not None else None
         files = ((summary or {}).get("facts") or {}).get("files")
         if found is not None and isinstance(files, dict) and not summary.get("cut"):
+            if found["typed_derived"]:          # CONTINUAL L17 (`objective_of`)
+                found["plan"]["once"] = verify.asks_once(skills._said(db, ep))
             out.append(dict(found, files=files))
     return out
 
@@ -303,9 +305,11 @@ def _word_params(body: dict) -> list:
 
 def objective_of(plan: dict) -> str:
     """The words a trial's derived values and relations may use: the variant plan's own parameters (each was copied
-    from the request it was made for, intent.check_plan, and changed with the variant)."""
-    return " ".join(v for it in plan.get("intentions") or () for v in (it.get("parameters") or {}).values()
-                    if isinstance(v, str))
+    from the request it was made for, intent.check_plan, and changed with the variant), and, for a typed lesson whose
+    write was kept as derived (CONTINUAL L17), the words of its request that ask for each line once (`once`): verify.relate
+    asks the request for them, and no parameter holds them."""
+    return " ".join([v for it in plan.get("intentions") or () for v in (it.get("parameters") or {}).values()
+                     if isinstance(v, str)] + ([plan["once"]] if plan.get("once") else []))
 
 
 _TOKENS = ("alpha", "beta", "gamma", "delta", "omega", "kappa", "sigma", "theta", "lambda", "zeta")

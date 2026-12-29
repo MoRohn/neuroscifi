@@ -73,10 +73,13 @@ class Person:
                                             "risk_max": "persistent"}, **granted))
         self.clock = Clock()
 
-    def ask(self, said, files, goal, calls, *, dies_after=None, dying=die, **task):
-        """One typed request. `calls`: (tool, arguments) the model makes, one a round, then `done`. `dies_after` n: the
-        worker dies after n calls (`dying`: the turn it dies in) and the task is resumed for the rest."""
-        lay_out(self.ws, {f: f"{f} body\n" for f in files}, "index.txt")
+    def ask(self, said, files, goal, calls, *, dies_after=None, dying=die, before=None, **task):
+        """One typed request. `files`: names, or a name -> text map. `calls`: (tool, arguments) the model makes, one a
+        round, then `done`. `dies_after` n: the worker dies after n calls (`dying`: the turn it dies in) and the task is
+        resumed for the rest. `before`: called once the folder is laid out."""
+        lay_out(self.ws, files if isinstance(files, dict) else {f: f"{f} body\n" for f in files}, "index.txt")
+        if before is not None:
+            before()
         self.clock.advance(60)
         task_id = act_task(self.db, said, **task)
         turns = [[call(name, **arguments)] for name, arguments in calls]

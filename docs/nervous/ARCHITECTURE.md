@@ -420,6 +420,21 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   `unchanged`), is not counted. The forget of a source of the version in use
   puts the newest superseded version that still qualifies back (`skills.after_forget`), or leaves the lineage free to
   be induced again.
+- **Typed writes that are a transform** (CONTINUAL L17, `Loop.derived_write`): text a model wrote teaches nothing. When a
+  typed task ends `verified` on the independent channel, a file it wrote is kept as derived content only if all of this
+  holds: the task's goal states a relation of `vocab.DERIVED_CONTENT` between that file and a source; an earlier call
+  read the source; the bytes written are exactly what `derived.produce` makes of the source as read back (as it was
+  before the acts, for a setting changed in place); and the request is one of the sentences of `derived.ASKED`. The mark
+  is kept with the task's calls in its checkpoint. The step's row is not changed: it says the model wrote text.
+  Induction, replay, sandbox trials on other contents, the gate and the lookup are those of any skill. The skill's `post`
+  must state the same relation of the same source, so it is used only for a goal that states it.
+  - Why the sentences: an ordinary task can end `verified` with a part of the request undone, so three requests such as
+    "Write the sorted unique lines of a into b and create a file" would teach a skill that never makes the other file.
+    The words only keep a lesson out; they never decide which relation holds or what a verdict is.
+  - Limits: English, and a few sentences for each relation. "Sort the lines of a into b" is not one of them, because it
+    does not say that repeated lines go. Not learned either: the lines once in their order (`unique_in_order`, which
+    has no transform); a file whose last line break is missing; a source the model only counted with the `count` tool
+    and did not read; a source that is too large, not UTF-8 text, or flagged by the injection scan.
 - **File or folder** (CONTINUAL L23): words can only keep a skill quiet; the kind is in the goal. The goal check
   `folder_exists` is true of a folder only and is offered to the model on both interfaces beside `file_exists`. A skill
   that makes a folder is learned only from tasks whose goal names that folder by `folder_exists`, and used only when the

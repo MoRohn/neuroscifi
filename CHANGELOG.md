@@ -43,6 +43,11 @@ mistake.
 - Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
   It uses one only when you ask in words it learned from; otherwise the model does the task. Tested with a scripted
   model only.
+- Neuro can now also learn to write one file from another on its default action route: the sorted unique lines of a file,
+  a column of a table, rows as JSON, the number of lines with a word, or a setting in an INI file. It learns this only
+  when code gets exactly the same file from the same source, and only from short requests that ask for nothing else,
+  such as "Write the sorted unique lines of a.txt into b.txt". It then works on files with other contents. Tested with a
+  scripted model only.
 - A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
   called it verified). A skill's use counts as a success only when the task ends verified.
 - Learned skills now answer less often, also the ones you already had before this version. Neuro uses a skill only
