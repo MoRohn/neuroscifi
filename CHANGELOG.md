@@ -43,6 +43,9 @@ mistake.
 - Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
   It uses one only when you ask in words it learned from; otherwise the model does the task. Tested with a scripted
   model only.
+- When a skill Neuro tried to learn fails its trials, it can look up how such a task is usually done and try those
+  awkward cases first. This is off unless you turned Rest on and allowed the research Neuro starts itself. The search
+  is made from a fixed list of words. It never contains your words or a project's name. Tested offline only.
 - Neuro can now also learn to write one file from another on its default action route: the sorted unique lines of a file,
   a column of a table, rows as JSON, the number of lines with a word, or a setting in an INI file. It learns this only
   when code gets exactly the same file from the same source, and only from short requests that ask for nothing else,

@@ -1770,7 +1770,8 @@ class _Run:
                                                         "flags": {k: v for k, v in doc.flags.items()
                                                                   if k in ("js_suspected", "hidden_removed",
                                                                            "truncated")},
-                                                        "injection": len(doc.flags.get("injection") or [])},
+                                                        "injection": len(doc.flags.get("injection") or [])}
+                            | ({"network": True} if getattr(self.services, "network", False) else {}),
                             now, stage="reading")
         entry = {"source_id": sid, "url": doc.url, "final_url": doc.final_url, "canonical_url": doc.canonical_url,
                  "sha256": doc.content_sha256, "kind": doc.kind, "content_type": doc.content_type,
