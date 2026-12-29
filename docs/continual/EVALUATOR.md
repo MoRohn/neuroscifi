@@ -109,10 +109,12 @@ any module from elsewhere, and a test holds that there is none.
 | 10.3 reactive, project-aware | anticipation left out | frequency-based: no switch |
 | 10.4 full, without outside research | discovery left out | without the connectome's learned context: no switch |
 | 10.5 no learned skills, single skill, full, and full without each skill | typed skills and composites, composites, or one lineage left out | direct reuse without adaptation: no switch |
-| 11 A, B | the original commit; `method_changes` off | C and D: not written yet |
+| 11 A, B, C, D | the original commit; `rest.method_changes` off; the whole system; `first_revision_only` | |
 
-`method_changes` is the registered switch of copy B. The product reads it now (`growth/loop.py`; off unless the owner turns
-it on), and copies C and D still have to be written for it. Copies with one configuration are run once and named together.
+C is the integrated system: `BASE`, with `rest.method_changes` on (the product ships it off). B has it off, and proposes,
+compares and adopts nothing. D is C until a method version was adopted; then the actor switches `method_changes` off in D's
+profile, as `nsf rest methods off` does, and D goes on learning skills. In a stream without an adoption C and D stay alike.
+Copies with one configuration are run once and named together.
 
 **Time.** The clock is injected and turns once a minute. Between two events up to 30 minutes apart the machine is on;
 through a longer time without an event it is suspended, so a copy rests only where the stream says so. Sleep's timer ticks
@@ -129,9 +131,15 @@ success rates here are higher than a real model's.
 commit's, and once. The opening is written to `.omc/continual-openings.jsonl`, beside the sealed folder's parent, before anything is read. A failed try counts.
 Today it refuses both, because the frozen commit is owed.
 
-**Assessments** begin from a fresh profile that is given only which rule each learning method uses, and its figures. Before the first
-request the whole database is compared with that of a fresh profile; any difference outside `growth_methods` voids the study. The
-product has no entry that puts another profile's adopted version in force, so such a version is refused, not dropped.
+**Assessments** begin from a fresh profile that is given the adopted method versions and nothing else: stage, slot, rule and the digest of
+its code, put in force by the product's `growth.methods.install`. The product keeps no other estimate of a version. `method_changes`
+is off in every assessment. Before the first request the whole database is compared with that of a fresh profile. Two rows of
+`growth_methods` and one of the improvement ledger for each version are what it may have more; anything else voids the study.
+
+**Section 10.7** is `incomplete`. No faulty method was planted: the product admits rules in its source alone, and no entry
+registers another one in a scratch profile (`faults.NO_PLANT`). The loop also lays a source that was fetched twice to no
+stage, so "repeated sources" could not be attributed even if it were planted. Its healthy control is run: 12 individuals that
+learn and use a skill for a month with `method_changes` on, in which nothing may be proposed.
 
 **Fault cases** use fixed requests of their own, in no denominator, and each has an exact expected result. The tests also run each one with Rest
 off, where none may hold except the gap that is too short. Recorded pages, failing trials and deaths are planted by the
@@ -143,8 +151,10 @@ that can be run. Every file it writes says "rehearsal, not evidence".
 What the studies package has to bring: the frozen commit in the registration; for 10.2 the activity (`faults.scripted_days` is a
 development one), and the product uses personal timing only on gaps that are not marked scripted, so both copies of 10.2
 enter alike until there is genuine history; for 10.6 at least 12 `faults.Profile` with all eight registered ingredients,
-which need the product's maintenance (merging, upgrading, retiring, recovery); for 10.7 the method loop, with the four
-answers named in `faults.METHOD_LOOP`; for the latency criterion the milliseconds of matched copies, given to `faults.latency`.
+which need the product's maintenance (merging, upgrading, retiring, recovery); for 10.7 a way
+to plant a faulty rule, and a decision on "repeated sources"; for 11 its negative controls (one earlier stage restored,
+feedback shuffled), for which the product has no switch, and streams in which a method change can qualify at all: a comparison
+takes 20 held-out cases and 5 losses more; for the latency criterion the milliseconds of matched copies, given to `faults.latency`.
 
 ## Limits
 

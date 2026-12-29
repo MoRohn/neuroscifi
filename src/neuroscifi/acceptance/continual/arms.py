@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from .checkers.tree import canonical
 
 ORIGINAL = "05ee925e0bea71fe1a6523bafbcc10a4656226c0"       # copy A, by registration section 11
-NO_LOOP = "the method loop is not built"
 NO_SWITCH = "the product has no switch for it"
 
 BASE = {
@@ -27,6 +26,7 @@ BASE = {
     "rest": {"enabled": True, "idle": True, "mode": "adaptive", "gap_minutes": 30, "min_gap_minutes": 15,
              "observe": True, "scripted": True, "trial_operations": 400, "research_tasks": 2, "method_changes": True},
     "ablate": [],                                           # what the product is told to leave out (Setup.ablate)
+    "first_revision_only": False,                           # method_changes goes off once a version was adopted (copy D)
 }
 
 
@@ -63,9 +63,9 @@ STUDIES = {
         # (both words: with the first alone a combined skill still carries a request)
         Arm("no_learned_skills", {"ablate": ["composites", "typed_skills"]}), Arm("direct_reuse", lacks=NO_SWITCH),
         Arm("single_skill", {"ablate": ["composites"]}), Arm("full_composition"))),
-    "11": Study(("source", "rest.method_changes"), "B", (
-        Arm("A", {"source": "original"}), Arm("B", {"rest.method_changes": False}), Arm("C", lacks=NO_LOOP),
-        Arm("D", lacks=NO_LOOP))),
+    "11": Study(("source", "rest.method_changes", "first_revision_only"), "B", (
+        Arm("A", {"source": "original"}), Arm("B", {"rest.method_changes": False}), Arm("C"),
+        Arm("D", {"first_revision_only": True}))),
 }
 
 
@@ -98,6 +98,11 @@ def without(config_: Mapping, lineage: str) -> dict:
     return turned(config_, {"ablate": sorted({*config_["ablate"], lineage})})
 
 
+def frozen(config_: Mapping) -> dict:
+    """The same copy with its ways of learning held as they are: how a snapshot is assessed (section 11)."""
+    return turned(config_, {"rest.method_changes": False})
+
+
 def flat(value, name: str = "") -> dict:
     """{dotted name: value} of nested settings; a list is one value."""
     if not isinstance(value, Mapping):
@@ -115,5 +120,5 @@ def key(config_: Mapping) -> str:
     return canonical(config_)[:16]
 
 
-__all__ = ["Arm", "BASE", "NO_LOOP", "NO_SWITCH", "ORIGINAL", "STUDIES", "Study", "config", "differences", "flat", "key",
+__all__ = ["Arm", "BASE", "NO_SWITCH", "ORIGINAL", "STUDIES", "Study", "config", "differences", "flat", "frozen", "key",
            "turned", "without"]

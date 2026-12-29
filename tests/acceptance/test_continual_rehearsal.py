@@ -13,12 +13,13 @@ def test_the_rehearsal_runs_through_is_labelled_and_is_not_evidence(tmp_path):
     assert said["minutes"] < 10 and said["control"]["deferral"] == "failed"
     copies = [name for found in said["diagnostics"].values() for d in found for name in d["copies"]]
     assert len(copies) == len(set(copies)) and set(copies) == RUN
-    assert {n["not_run"] for n in said["not_run"]} == {arms.NO_LOOP, arms.NO_SWITCH}
+    assert {n["not_run"] for n in said["not_run"]} == {arms.NO_SWITCH}
     for design, found in said["diagnostics"].items():
         for d in found:
             assert (d["use"], d["registered"], d["offered"]["streams"]) == ("rehearsal, not evidence", False, 2)
             assert d["offered"]["counts"]["assigned"] == 4 and d["requests"]["by_status"].get("unreported") is None
             assert d["requests"]["eligible"] == 28 and d["offered"]["evidence"] == [["stand-in", "scripted"]]
+            assert len(d["methods"]) == 2 and all(set(w) == {"proposed", "compared", "adopted", "reverted"} for w in d["methods"].values())
             assert set(d["snapshots"]) == ({"original", "late"} if design == "recursive" else set())
     assert json.loads((out / "report.json").read_text()) == said
     rows = [json.loads(line) for f in out.glob("*.jsonl") if f.name != "control.jsonl" for line in f.read_text().splitlines()]

@@ -1,9 +1,11 @@
 """The fault cases and protection checks on real copies, and that each can fail; the days and profiles studies; and section
-10.7, which was not run."""
+10.7, of which only the healthy control was run."""
 import json
+import re
 
 import pytest
 
+from continual_history import losing_retention
 from continual_runkit import ROOT, door
 from neuroscifi.acceptance.continual import arms, faults, run, verdicts
 
@@ -85,7 +87,8 @@ def test_a_leaked_word_is_seen():
 def test_a_part_of_the_cases_gives_no_word_over_the_whole(tmp_path):
     report = faults.study(tmp_path, door, use=run.REHEARSAL, only={"10.1": ["a gap just under the minimum"]})
     assert report["sections"]["10.1"] | {"held": 1, "cases": 1, "failed": []} == report["sections"]["10.1"]
-    assert {s: v["word"] for s, v in report["sections"].items()} == dict.fromkeys(faults.CASES, "inconclusive")
+    assert {s: v["word"] for s, v in report["sections"].items()} == {
+        "10.1": "inconclusive", "10.4": "inconclusive", "10.5": "inconclusive", "10.7": "incomplete"}
     line, = map(json.loads, (tmp_path / "faults.jsonl").read_text().splitlines())
     assert (line["use"], line["label"], line["model"], line["holds"]) == (run.REHEARSAL, "stand-in", "scripted", True)
 
@@ -98,15 +101,54 @@ def test_a_case_that_does_not_hold_is_a_failure(tmp_path, monkeypatch):
 
 # ---- 10.7 ----------------------------------------------------------------------------------------------------------
 
-def test_the_method_faults_were_not_run_and_nothing_pretends_they_were():
+def test_no_method_fault_was_planted_and_nothing_pretends_one_was():
     said = faults.planted_methods()
-    assert (said["status"], said["why"]) == ("not run", "the method loop is not built")
-    assert set(said) == {"section", "status", "why", "cases", "needs"} and len(said["cases"]) == 5
-    assert set(said["needs"]) == {"plant", "attribute", "tested", "changed"}
-    # the day a loop exists this state is wrong, and this test says so
-    growth = ROOT / "src/neuroscifi/growth"
-    callers = [p.name for p in growth.glob("*.py") if p.name != "methods.py" and "methods.adopt(" in p.read_text()]
-    assert callers == []
+    assert said["status"] == "not run" and set(said) == {"section", "status", "faults", "owed"}
+    assert set(said["faults"]) == {"repeated sources", "needless rebuilding", "a validator that accepts a wrong answer",
+                                   "neglected rehearsal"}
+    assert all(why.startswith(faults.NO_PLANT) for why in said["faults"].values())
+    # no case of the section says that it planted one, and with every case held the section is still incomplete
+    assert len(faults.CASES["10.7"]) == 12 and all(name.startswith("a healthy control") for name in faults.CASES["10.7"])
+
+
+def test_the_word_over_the_section_is_incomplete_even_with_its_whole_control(tmp_path, monkeypatch):
+    held = {n: lambda bench: (bench.root.mkdir(), ({"n": 0}, {"n": 0}))[1] for n in faults.CASES["10.7"]}
+    monkeypatch.setitem(faults.CASES, "10.7", held)
+    said = faults.study(tmp_path, door, use=run.REHEARSAL, only={"10.7": [*held]})["sections"]["10.7"]
+    assert (said["word"], said["reasons"], said["held"]) == ("incomplete", list(faults.FAULTY), 12)
+
+
+def test_the_gap_of_the_planted_faults_is_still_there(tmp_path):
+    """The day the product takes a rule from outside its source, `not run` is wrong, and this test says so."""
+    faulty = {"stage": "retention", "slot": "due", "rule": "never", "code": "f" * 64}
+    with pytest.raises(run.Refused, match="the name of an admitted rule"):
+        run.Copy(tmp_path / "c", arms.BASE, door, methods=[faulty])
+    product = [p for p in (ROOT / "src/neuroscifi").rglob("*.py") if "acceptance" not in p.parts]
+
+    def admits(text):
+        return re.findall(r"\b(?:SLOTS|DISCOVERY|RETENTION|SELECTION|COVER|VARIANTS|METHODS)(?:\[[^\]]*\] *=[^=]|\.(?:update|setdefault)\()",
+                          text)
+    assert len(product) > 100 and [p.name for p in product if admits(p.read_text())] == []
+    assert admits('RETENTION["never"] = (never,)') and admits("vocab.SLOTS.update(more)")
+    assert "(a source fetched twice, a skill retired and then missed) is laid to none" in (
+        ROOT / "src/neuroscifi/growth/cases.py").read_text()
+
+
+def test_a_control_whose_ways_of_learning_were_changed_does_not_hold(tmp_path, monkeypatch):
+    """The same healthy individual, with a past that gives the loop a reason: the control sees the change."""
+    asked, planted = run.Copy.ask, []
+
+    def once(self, request, **more):
+        done = asked(self, request, **more)
+        if len(planted) == 4:
+            self.close()
+            losing_retention(self.profile, run.EPOCH + 60 * self.minute)
+            self.open()
+        planted.append(request)
+        return done
+    monkeypatch.setattr(run.Copy, "ask", once)
+    found = faults.run_case("10.7", "a healthy control, 1 of 12", faults.Bench(tmp_path, door)).found
+    assert (found["proposed"], found["compared"], found["adopted"]) == (1, 1, 1)
 
 
 # ---- latency -------------------------------------------------------------------------------------------------------

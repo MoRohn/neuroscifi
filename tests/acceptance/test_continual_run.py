@@ -13,6 +13,7 @@ from contextlib import closing
 import pytest
 
 from continual_evalkit import FILES
+from continual_history import losing_retention
 from continual_runkit import ROOT, door, run_studies
 from neuroscifi.acceptance.continual import (arms, cases, checkers, faults, ledger, live, manifest, run, snapshot,
                                               streams, verdicts)
@@ -404,23 +405,56 @@ def assessed(copy, tmp_path):
     return book
 
 
-def test_an_assessment_begins_with_method_versions_and_nothing_else(tmp_path):
+def test_an_assessment_begins_with_nothing_where_no_method_changed(tmp_path):
     with learned(tmp_path) as copy:
         facts = copy.look()
-        given = run.exported(facts)
-        assert facts.active() and given == []       # (no part of the product reads a method version yet)
+        assert facts.active() and facts.methods and run.exported(facts) == []
         fresh = run.contents(run.Copy(tmp_path / "f", arms.BASE, door).profile)
-        begun = run.contents(run.Copy(tmp_path / "g", arms.BASE, door, methods=given).profile)
-        assert run.carried_in(fresh, begun) <= run.CARRIED
-        assert run.carried_in(fresh, run.contents(copy.profile)) > {"nervous_skills", "nervous_episodes", "growth_opportunities"}
+        begun = run.contents(run.Copy(tmp_path / "g", arms.BASE, door).profile)
+        assert run.carried_in(fresh, begun) == {}
+        assert set(run.carried_in(fresh, run.contents(copy.profile))) > {"nervous_skills", "nervous_episodes", "growth_opportunities"}
         assert len(assessed(copy, tmp_path).assigned()) == 1 and not (tmp_path / "s").exists()
 
 
-def test_what_is_exported_of_a_method_is_its_rule_and_figures_and_no_name_or_evidence(tmp_path):
-    first = {"stage": "retention", "slot": "due", "rule": "fixed_30", "params": "{}"}
-    assert run.exported(run.Facts(methods=(first | {"state": "baseline", "id": "gm_1", "evidence": "x"},))) == [first]
-    with run.Copy(tmp_path / "c", arms.BASE, door, methods=[first]) as copy:        # what a fresh profile has anyway
-        assert copy.effective["strays"] == []
+@pytest.mark.parametrize("name", ["C", "D"])
+def test_an_assessment_is_given_the_adopted_versions_alone_and_changes_none(tmp_path, monkeypatch, name):
+    """Of a profile with skills, history and a changed way of learning, the name of the rule and its digest go over."""
+    with run.Copy(tmp_path / "learner", arms.config("11", name), door, minute=200 * 1440 + 720) as copy:
+        faults.teach(copy)
+        copy.close()
+        losing_retention(copy.profile, run.EPOCH + copy.minute * 60)
+        copy.open()
+        copy.awake(60)
+        given = run.exported(copy.look())
+        assert [(m["stage"], m["slot"], m["rule"], len(m["code"])) for m in given] == [("retention", "due", "use_scaled", 64)]
+        assert set(given[0]) == {"stage", "slot", "rule", "code"}
+        with closing(sqlite3.connect(copy.profile)) as db:                  # and the digest is the product's own
+            (code,), = db.execute("SELECT json_extract(design, '$.rule') FROM growth_methods WHERE state='adopted'")
+        assert code == given[0]["code"] and copy.look().active()
+        seen, closed = [], run.Copy.close
+
+        def noting(self):
+            if self.root.name in ("fresh", "assessed") and self.actor is not None:
+                seen.append((self.root.name, self.effective["rest"]["method_changes"], run.contents(self.profile),
+                             run.method_work(self.look())))
+            closed(self)
+        monkeypatch.setattr(run.Copy, "close", noting)
+        assert len(assessed(copy, tmp_path).assigned()) == 1
+    (_, _, fresh, _), (_, _, begun, _), *_, last = seen
+    assert {s[1] for s in seen} == {False}                                  # the ways of learning are held in it
+    extra = run.carried_in(fresh, begun)
+    assert {t: len(rows) for t, rows in extra.items()} == {"growth_methods": 2, "improvement_ledger": 1}
+    assert last[0] == "assessed" and set(last[3].values()) == {0}
+
+
+def test_more_than_the_carried_versions_is_seen(tmp_path):
+    given = [{"stage": "retention", "slot": "due", "rule": "use_scaled", "code": "x"}]
+    right = {"growth_methods": ["a", "b"], "improvement_ledger": ["c"]}
+    assert run.unexplained(right, given) == set() and run.unexplained({}, []) == set()
+    assert run.unexplained(right, []) == set(right)
+    assert run.unexplained(right | {"nervous_skills": ["d"]}, given) == {"nervous_skills"}
+    assert run.unexplained(right | {"improvement_ledger": ["c", "d"]}, given) == {"improvement_ledger"}
+    assert run.carried_in({"a": ["x"], "b": []}, {"a": ["x", "x"], "b": []}) == {"a": ["x"]}
 
 
 @pytest.mark.parametrize("planted", ["a skill", "a setting"])
@@ -443,10 +477,13 @@ def test_anything_else_that_reaches_an_assessment_voids_it(tmp_path, monkeypatch
             assessed(copy, tmp_path)
 
 
-def test_an_adopted_method_version_is_refused_because_no_entry_takes_one(tmp_path):
-    adopted = [{"stage": "retention", "slot": "due", "rule": "use_scaled", "params": "{}"}]
-    with pytest.raises(run.Refused, match="no entry that puts another profile's method version in force"):
-        run.Copy(tmp_path / "c", arms.BASE, door, methods=adopted)
+@pytest.mark.parametrize("wrong,why", [({"code": "0" * 64}, "other code here"), ({"rule": "never"}, "an admitted rule"),
+                                       ({"skill": "nk_1"}, "an admitted rule")])
+def test_a_version_that_the_product_does_not_know_is_refused_and_no_profile_is_left(tmp_path, wrong, why):
+    way = {"stage": "retention", "slot": "due", "rule": "use_scaled", "code": "1" * 64}
+    with pytest.raises(run.Refused, match=why):
+        run.Copy(tmp_path / "c", arms.BASE, door, methods=[way | wrong])
+    assert not (tmp_path / "c" / "profile" / "neuro.sqlite").exists()
 
 
 # ---- verdicts ------------------------------------------------------------------------------------------------------

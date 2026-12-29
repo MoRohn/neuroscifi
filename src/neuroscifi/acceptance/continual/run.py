@@ -18,12 +18,13 @@ import re
 import shutil
 import sqlite3
 import tempfile
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import cases, live, manifest, snapshot, streams, verdicts
+from . import arms, cases, live, manifest, snapshot, streams, verdicts
 from .checkers import verdict as judge
 from .checkers.tree import expected
 from .ledger import Ledger
@@ -160,7 +161,9 @@ class Facts:
     periods: tuple = ()
     gaps: tuple = ()
     days: dict = field(default_factory=dict)            # local day -> sandbox operations charged
-    methods: tuple = ()                                 # the versions in force
+    methods: tuple = ()                                 # the versions in force; `parent` None: the slot's first
+    changed: tuple = ()                                 # every version that was proposed: {"stage", "slot", "rule", "state",
+                                                        # "carried", "fixes", "breaks"}, in order
     forecasts: tuple = ()
     sources: tuple = ()                                 # outside sources: {"type", "status", "hints": how many}
     looks: int = 0                                      # research tasks submitted by the learning process
@@ -217,8 +220,11 @@ def _facts(db) -> Facts:
                                    "FROM rest_periods ORDER BY opened_at")),
         tuple(rows("rest_gaps", "SELECT start_bucket, end_bucket, ended, scripted FROM rest_gaps ORDER BY id")),
         {r["day"]: r["used"] for r in rows("nervous_trial_days", "SELECT day, used FROM nervous_trial_days")},
-        tuple(rows("growth_methods", "SELECT stage, slot, rule, params, state FROM growth_methods WHERE state IN "
-                                     "('baseline','adopted') ORDER BY stage, slot")),
+        tuple(rows("growth_methods", "SELECT stage, slot, rule, params, state, parent, json_extract(design, '$.rule') AS code "
+                                     "FROM growth_methods WHERE state IN ('baseline','adopted') ORDER BY stage, slot")),
+        tuple(rows("growth_methods", "SELECT stage, slot, rule, state, json_extract(design, '$.carried') IS NOT NULL AS carried, "
+                                     "json_extract(evidence, '$.fixes') AS fixes, json_extract(evidence, '$.breaks') AS breaks "
+                                     "FROM growth_methods WHERE parent IS NOT NULL ORDER BY rowid")),
         tuple(r | {"inputs": json.loads(r["inputs"])} for r in rows("growth_forecasts", (
             "SELECT kind, subject, version, probability, state, outcome, committed_at, due_at, inputs, choice "
             "FROM growth_forecasts ORDER BY rowid"))),
@@ -229,6 +235,15 @@ def _facts(db) -> Facts:
                                    "decision='retain'")),
         tuple(rows("nervous_grants", "SELECT environment, scope_kind, scope_value, risk_max, revoked_at "
                                      "FROM nervous_grants ORDER BY id")))
+
+
+def method_work(facts: Facts) -> dict:
+    """What became of the ways of learning in one profile: how often a change was proposed, compared, adopted, reverted."""
+    own = [v for v in facts.changed if not v["carried"]]
+    return {"proposed": sum(n["kind"] == "method" for n in facts.needs.values()),
+            "compared": sum(s["kind"] == "compare" and s["state"] == "done" for s in facts.steps),
+            "adopted": sum(v["state"] in ("adopted", "superseded", "reverted") for v in own),
+            "reverted": sum(v["state"] == "reverted" for v in own)}
 
 
 _MASKS = ((re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16,}"), "<id>"),)
@@ -468,29 +483,42 @@ def play(part: Mapping, copy: Copy, ledger: Ledger, *, cluster: str, log: Callab
 
 # --- an assessment --------------------------------------------------------------------------------------------------
 
-EXPORTED = ("stage", "slot", "rule", "params")
-CARRIED = {"growth_methods"}        # the only table of an assessment that may differ from a fresh profile's
+EXPORTED = ("stage", "slot", "rule", "code")
+# {table: the rows a carried version brings}, all that an assessment may have beyond a fresh profile: the slot's first version,
+# superseded, and the one carried in; and the ledger's row of the change.
+CARRIED = {"growth_methods": 2, "improvement_ledger": 1}
 
 
 def exported(facts: Facts) -> list[dict]:
-    """All that an assessment is given of a learning profile (section 11): which rule each slot uses, and its figures."""
-    return [{k: m[k] for k in EXPORTED} for m in facts.methods]
+    """All that an assessment is given of a learning profile (section 11): the name of each adopted rule and the digest of its
+    code. A slot at its first version is what a fresh profile has. The product keeps no other estimate of a version."""
+    _hold(all(m["params"] == "{}" for m in facts.methods), "a method version has numbers of its own, and nothing carries them")
+    return [{k: m[k] for k in EXPORTED} for m in facts.methods if m["state"] == "adopted" and m["parent"] is not None]
 
 
-def carried_in(fresh: Mapping, begun: Mapping) -> set[str]:
-    """The tables in which a profile that has done nothing yet differs from a fresh one made at the same moment."""
-    return {t for t in fresh.keys() | begun.keys() if fresh.get(t) != begun.get(t)}
+def carried_in(fresh: Mapping, begun: Mapping) -> dict[str, list[str]]:
+    """{table: the rows} by which a profile that has done nothing yet differs from a fresh one made at the same moment."""
+    a, b = ({t: Counter(rows) for t, rows in p.items()} for p in (fresh, begun))
+    out = {t: sorted(((a.get(t, Counter()) - b.get(t, Counter())) + (b.get(t, Counter()) - a.get(t, Counter()))).elements())
+           for t in a.keys() | b.keys()}
+    return {t: rows for t, rows in out.items() if rows or (t in a) != (t in b)}
+
+
+def unexplained(extra: Mapping[str, Sequence[str]], given: Sequence[Mapping]) -> set[str]:
+    """The tables of `carried_in` that hold more than the versions that were given."""
+    return {t for t, rows in extra.items() if len(rows) != CARRIED.get(t, 0) * len(given)}
 
 
 def assess(shot: Mapping, learner: Copy, ledger: Ledger, *, root: Path, cluster: str, log) -> None:
     """The needs of a snapshot, from a fresh library; the profile is thrown away afterwards."""
-    given = exported(learner.look())
-    plain = Copy(root / "fresh", learner.config, learner.door)
+    given, config = exported(learner.look()), arms.frozen(learner.config)
+    plain = Copy(root / "fresh", config, learner.door)
     plain.close()
-    with Copy(root / "assessed", learner.config, learner.door, methods=given) as copy:
+    with Copy(root / "assessed", config, learner.door, methods=given) as copy:
         copy.close()
-        extra = carried_in(contents(plain.profile), contents(copy.profile)) - CARRIED
+        extra = unexplained(carried_in(contents(plain.profile), contents(copy.profile)), given)
         _hold(not extra, f"an assessment began with more than method versions: {', '.join(sorted(extra))}")
+        _hold(exported(copy.look()) == given, "an assessment did not begin with the method versions it was given")
         copy.open()
         play(shot, copy, ledger, cluster=cluster, log=log)
     shutil.rmtree(root)
@@ -549,6 +577,7 @@ def diagnostic(loaded: Mapping, design: str, config: Mapping, *, door, scratch_r
     ours = [s for s in loaded["streams"] if s["design"] == design]
     log = Log(out / f"{name}.events.jsonl", use, name, config)
     ledger = Ledger(out / f"{name}.jsonl", arm=f"{use}: {name}")
+    work = {}
     points = {s: Ledger(out / f"{name}.{s}.jsonl", arm=f"{use}: {name}: {s}") for s, _ in held["snapshots"]}
     for stream in ours:
         root = scratch_root / name / stream["id"][-8:]
@@ -557,13 +586,14 @@ def diagnostic(loaded: Mapping, design: str, config: Mapping, *, door, scratch_r
             assess(snap, learner, points[snap["name"]], root=root / "s", cluster=stream["id"],
                    log=lambda **row: log(stream=stream["id"], snapshot=snap["name"], **row))
         with Copy(root / "learner", config, door) as copy:
-            play(stream, copy, ledger, cluster=stream["id"], log=lambda **row: log(stream=stream["id"], **row), shot=shot)
+            work[stream["id"]] = method_work(play(stream, copy, ledger, cluster=stream["id"], shot=shot,
+                                                  log=lambda **row: log(stream=stream["id"], **row)))
         shutil.rmtree(root)
     offered = [n for s in ours for n in streams.needs(s["needs"])]
     assessed = {p: [n for s in ours for shot in s["snapshots"] if shot["name"] == p for n in streams.needs(shot["needs"])]
                 for p in points}
     return {"use": use, "design": design, "registered": False, "copy": name, "offered": _counted(ledger, offered),
-            "requests": ledger.summary(), "snapshots": {p: _counted(points[p], assessed[p]) for p in points}}
+            "requests": ledger.summary(), "methods": work, "snapshots": {p: _counted(points[p], assessed[p]) for p in points}}
 
 
 # --- the verdict of a section ---------------------------------------------------------------------------------------
@@ -596,4 +626,4 @@ def verdict(section: str, checks: Sequence[Check], more: Sequence[verdicts.Crite
 
 __all__ = ["Asked", "CARRIED", "Check", "Copy", "Died", "Facts", "Played", "REHEARSAL", "Refused", "STUDY", "Void",
            "assess", "carried_in", "contents", "control", "diagnostic", "exported", "frozen_commit", "label", "look",
-           "open_set", "play", "scratch", "script", "verdict"]
+           "method_work", "open_set", "play", "scratch", "script", "unexplained", "verdict"]
