@@ -17,6 +17,8 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
 - `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
 - `settle`: the delayed retest, queued RETEST_AFTER after the gate put a skill in use, with its forecast. `lost` ends the
   opportunity as lapsed; the skill's own demotion rules are untouched.
+- `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). Only a Rest period submits
+  (`research`, the setting rest.research_tasks); the task itself is the research worker's.
 
 No step calls a model, opens a socket or touches a real place. Sandbox operations are charged to the day's one total
 (`cap`, the setting rest.trial_operations) in the transaction that records the trial.
@@ -29,7 +31,7 @@ import time
 
 from ..instance import store as instance_store
 from ..instance.errors import LostLease
-from . import forecasts, planner, process, queue, store, vocab
+from . import forecasts, outside, planner, process, queue, store, vocab
 from .process import Plan, Result, Stopped
 
 DAY = 86400.0
@@ -45,14 +47,15 @@ Executor = namedtuple("Executor", "intent probe work")
 
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
-            sleep_step: str | None = None, seconds: float = SLICE, db_path=None) -> dict:
+            sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
-    take now, `cap` and `tz` the day's total of sandbox operations and whose day. Returns {"left": whether something could
+    take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
+    may submit in 24 hours. Returns {"left": whether something could
     go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids worked on, "handoffs":
     how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
-    worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path)
+    worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research)
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -71,9 +74,9 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 
 class _Worker:
-    def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path):
+    def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
-        self.mode, self.owner_ref, self.sleep_step = mode, owner_ref, sleep_step
+        self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
@@ -95,6 +98,9 @@ class _Worker:
         midnight = datetime.fromtimestamp(self.now, self.tz).replace(hour=0, minute=0, second=0, microsecond=0)
         return (midnight + timedelta(days=1)).timestamp()
 
+    def yesterday(self) -> str:
+        return (datetime.fromisoformat(self.day()) - timedelta(days=1)).date().isoformat()
+
     # ---- what there is to do -----------------------------------------------------------------------------------------
 
     def prepare(self) -> None:
@@ -111,12 +117,15 @@ class _Worker:
         self.queue()
 
     def queue(self) -> None:
+        outside.note(self.db, self.now)
         for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active")):
             if held["state"] == "active":
                 process.answer_retention(self.db, held["id"], self.now)
                 self.owe_retest(held["id"])
             elif held["kind"] in process.ACQUIRED:
                 process.queue_next(self.db, held["id"], self.now)
+            elif held["kind"] == "research":
+                outside.go_on(self.db, held, self.now, self.research)
 
     def owe_retest(self, opportunity_id: str) -> None:
         """Commit that the skill still works RETEST_AFTER from now, and queue the check, once."""
@@ -163,6 +172,8 @@ class _Worker:
         times, outcomes, found = self.times(), self.outcomes(), []
         for step in queue.ready(self.db, self.now):
             if step["kind"] not in EXECUTORS or step["id"] in self.passed_over:
+                continue
+            if step["kind"] == "research" and self.mode != "rest":      # (Sleep's record of its own tasks has no place for it)
                 continue
             held = store.get(self.db, step["opportunity_id"])
             if step["why"] == "error" and step["tries"] >= MOST_ERRORS:
@@ -342,9 +353,12 @@ def _trial(worker, step, renew) -> Result:
 
     skill, _ = _made(worker, step)
     before = learn.tried(worker.db, skill)["trials"]
+    held = store.get(worker.db, step["opportunity_id"])
     word = learn.trial(worker.db, skill, worker.now, db_path=worker.db_path, stop=worker.stop(renew),
-                       guard=worker.guard(step))
+                       guard=worker.guard(step), flavours=outside.flavours(worker.db, held))
     stand = _reported(worker, step)
+    if stand["trials"] > before:
+        outside.tried(worker.db, held)
     worker.out["trials"] += stand["trials"] - before
     if stand["state"] == "retired":
         return Result({"trials": stand["new"]}, "failed", learn.reason(worker.db, skill))
@@ -423,4 +437,6 @@ EXECUTORS = {
     "trial": Executor(_of_skill, _tried, _trial),
     "gate": Executor(_of_skill, _promoted, _gate),
     "settle": Executor(_retest_of, _retested, _settle),
+    "research": Executor(lambda worker, step: {"submit": 1}, outside.submitted, outside.submit),
+    "harvest": Executor(lambda worker, step: {"read": 1}, _nothing_yet, outside.harvest),
 }

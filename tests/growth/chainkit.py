@@ -86,7 +86,8 @@ class World(typed.Person):
 
     @property
     def opportunity(self):
-        (held,) = growth.opportunities(self.db)
+        """The one acquisition (a look outside is noted beside one that failed)."""
+        (held,) = [o for o in growth.opportunities(self.db) if o["kind"] != "research"]
         return held
 
     def opportunity_state(self):

@@ -73,6 +73,7 @@ GOAL_WINDOW = 7 * 86400.0
 CHANGE_WINDOW = 7 * 86400.0
 MAX_CANDIDATES = 50
 MAX_DERIVATION_DEPTH = 1       # autonomous steps a subject may be away from the owner's records and still be pursued
+CAPABILITY = "capability:"          # the key of what growth looks for outside (growth/outside.py)
 MIN_RELEVANCE = 1 / 3          # word overlap (share of the smaller set) with the owner subject it was derived from
 AUTONOMOUS_SQL = "(origin='curiosity' OR origin LIKE 'refresh:%')"
 _WORD = re.compile(r"[^\W_]{3,}")
@@ -652,6 +653,8 @@ def _lineage(db):
         if key is None:
             return 1, frozenset({objective or ""})
         d, roots = depth(key)
+        if key.startswith(CAPABILITY):       # nobody's subject: what it found is a by-product, two steps away
+            return MAX_DERIVATION_DEPTH + 1, frozenset()
         return (1, frozenset({f"{objective} {key}"})) if d == 0 else (d + 1, roots)
 
     def depth(key):
@@ -689,7 +692,9 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
     A record of one of the owner's projects is refused before anything is merged or ranked (projects.ITEM): its words
     are never an objective, and the refusal names its id only.
     `offered`: further candidates offered by a caller (the knowledge re-check, recheck.rank: {kind, key, statement,
-    mode, info_gain, signals, extra}); they go through exactly the same rule as every other candidate."""
+    mode, info_gain, signals, extra}); they go through exactly the same rule as every other candidate. An offered item of
+    kind `capability` (growth/outside.py: a missing capability, its statement words of fixed lists) makes no claim, so its
+    shape is not asked for, and its words are its objective as they are."""
     from . import claims, curiosity, evolution, intent, projects
     from .config import MODE_BUDGETS
     pol = policy(db)
@@ -832,7 +837,7 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
         if round(read_gain, 6) != item["info_gain"]:
             item["info_gain_as_read"] = round(read_gain, 6)
         statement = item["statement"] or ""
-        if item["kind"] == "hypothesis_prediction" and statement:
+        if item["kind"] in ("hypothesis_prediction", "capability") and statement:
             # a hypothesis is checked as the statement it makes (fact verification of its claim slots); the
             # orchestrator plans the queries and the privacy screen applies at submit
             item["objective"] = " ".join(statement.split())[:300]
@@ -844,7 +849,8 @@ def candidates(db, now, *, limit=10, offered=()) -> dict:
         item["depth"] = depth if depth != math.inf else None
         relevance = max((_overlap_share(_words(statement) | _words(item["key"]), _words(r)) for r in roots),
                         default=0.0)
-        shape = None if item["owner"] or "knowledge_id" in item else curiosity.claim_shaped(statement)
+        shape = None if item["owner"] or "knowledge_id" in item or item["kind"] == "capability" \
+            else curiosity.claim_shaped(statement)
         if item["info_gain"] < min_gain:
             refused.append(item | {"reason": f"expected information gain {item['info_gain']:.3f} bits < minimum "
                                              f"{min_gain:g}: not researched (no browsing to generate activity)"})
@@ -909,6 +915,8 @@ def admission(db, now, *, path, rule="unified", limit=5, offered=()) -> dict:
     Path 'sleep' (ADR-110, sleep's research): the idle path exactly (the same pool, rule and order), with the day's
     allowance that idle() checks before it (refusal, the rolling task count) as the gate; each chosen item carries
     the mode admission chose. No threshold, order or origin of its own.
+    Path 'rest' (CONTINUAL, growth's look outside in a Rest period): the same gate as Sleep's. On both, a pool that is
+    `offered` is all that is answered with.
     When strategy selection is in force (strategies.active: promoted through its gate, never by default), the admitted
     candidates are re-ordered by it; it never admits or refuses one."""
     if rule not in ADMISSION_RULES or (rule == "legacy" and path != "tick") or (path == "recheck" and rule != "unified"):
@@ -937,7 +945,7 @@ def admission(db, now, *, path, rule="unified", limit=5, offered=()) -> dict:
         out["gate"] = ("autonomy is not enabled by a recorded owner switch (`nsf web autonomy enable` or the "
                        "console switch)")
         return out
-    if path == "sleep":       # sleep's research (ADR-110): the idle path's rules, the day's allowance first, as idle()
+    if path in ("sleep", "rest"):     # the idle path's rules, the day's allowance first, as idle() (ADR-110)
         out["gate"] = refusal(db, "autonomous", now) or _tasks_spent(db, now)
         if out["gate"]:
             return out
@@ -963,7 +971,11 @@ def admission(db, now, *, path, rule="unified", limit=5, offered=()) -> dict:
         pool = {c["target"].get("key"): c["kind"] for c in curiosity.rank(db, now, limit=10)
                 if not c["excluded"] and "knowledge_id" in c["target"] and c["kind"] != "prediction"}
         out["pool"] = dict(pool)        # key -> kind: what the timer's curiosity could launch in this pass
-    ranked = candidates(db, now, limit=10 ** 6 if path == "tick" else limit)
+    if offered and path in ("sleep", "rest"):
+        ranked, keys = candidates(db, now, limit=10 ** 6, offered=offered), {item["key"] for item in offered}
+        ranked |= {part: [c for c in ranked[part] if c["key"] in keys][:limit] for part in ("chosen", "refused")}
+    else:
+        ranked = candidates(db, now, limit=10 ** 6 if path == "tick" else limit)
     out["min_gain"], out["refused"] = ranked["min_gain"], ranked["refused"]
     for item in ranked["chosen"]:
         if pool is not None and item["key"] not in pool:

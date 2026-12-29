@@ -102,8 +102,10 @@ ACTIVITIES = {
         "kind": "cognition", "what": "a Rest period (rest/run.py): time for learning in a sustained gap of the owner's "
                                      "use, outside Sleep, ended as soon as the owner is back; off unless the owner "
                                      "turns Rest on. A repeated request becomes a skill, tried in a "
-                                     "sandbox (growth/steps.py: no model call, no network)",
-        "sites": ("neuroscifi.rest.admit:_admit", "neuroscifi.rest.run:tick",
+                                     "sandbox (growth/steps.py: no model call). With autonomous research "
+                                     "enabled, one that failed may be looked up outside: a research task of fixed "
+                                     "words, through autonomy.admission (growth/outside.py)",
+        "sites": ("neuroscifi.growth.outside:submit", "neuroscifi.rest.admit:_admit", "neuroscifi.rest.run:tick",
                   "neuroscifi.webcortex.scheduler:_rest_pass", "neuroscifi.sleep.cli:_rest_pass",
                   "neuroscifi.rest.cli:_cmd_tick")},
     "sleep.close": {

@@ -54,6 +54,25 @@ EDGE_CASES = ("space_in_name", "unicode_name", "leading_dot", "long_name", "nest
               "quoted_comma")
 OPERATIONS = ("rename files", "move files", "make directory", "remove files", "file permissions", "sort unique lines",
               "csv column", "csv to json", "ini value", "count words")
+# What a look outside may ask for (growth/outside.py): every word of a query is one of these, and no other list or value
+# is ever read into one. One template a type of source.
+TEMPLATES = {"repository": "open source {name} {operation} {shape} edge cases",
+             "paper": "study of {operation} {shape} errors {name}",
+             "tool": "{name} {operation} {shape} manual edge cases"}
+SHAPES = ("folder", "text", "lines", "csv", "json", "ini")
+PUBLIC_NAMES = ("python", "bash", "coreutils", "pandas", "jq")
+# what the requests did (nervous.learn.EFFECTS) -> the query asked for it: a template, and places in OPERATIONS, SHAPES
+# and PUBLIC_NAMES
+LOOKS = {"move_path": ("tool", 1, 0, 0), "make_dir": ("tool", 2, 0, 0),
+         "remove_path": ("tool", 3, 0, 0), "sorted_unique": ("tool", 5, 1, 2), "column_of": ("tool", 6, 3, 0),
+         "rows_as_json": ("tool", 7, 4, 0), "ini_value": ("tool", 8, 5, 0), "counted": ("tool", 9, 1, 2)}
+# a phrase of a page (lower case, single spaces) -> the edge case it names
+PHRASES = {"spaces in file names": 0, "spaces in filenames": 0, "names with spaces": 0, "names containing spaces": 0,
+           "non-ascii": 1, "unicode file names": 1, "unicode filenames": 1, "leading dot": 2, "hidden files": 2,
+           "long file names": 3, "long filenames": 3, "file name too long": 3, "nested folders": 4,
+           "nested directories": 4, "destination exists": 5, "target exists": 5, "already exists": 5,
+           "empty directory": 6, "empty folder": 6, "trailing slash": 7, "case-insensitive": 8, "column order": 9,
+           "crlf": 10, "byte order mark": 11, "newline at end of file": 12, "trailing newline": 12, "quoted comma": 13}
 # hint word -> (how many indexes, into a list of what length)
 HINTS = {"edge_case": (1, len(EDGE_CASES)), "workflow": (2, len(OPERATIONS))}
 # SPDX ids a source's licence is recorded as; anything else is `unknown`, and none found is `none_stated`.
