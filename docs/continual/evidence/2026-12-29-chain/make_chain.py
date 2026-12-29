@@ -10,7 +10,9 @@ learning gain.
 It writes `records.jsonl` and `cycles.md` to FOLDER (this folder when none is named). Exit 2: it refused to run (HOME, an XDG
 folder or the profile is the real account's, or the profile folder is not empty). Exit 1: a link is missing.
 
-Every row under "row" was written by the product and is read back through the product's own readers. The stand-ins are those
+Every row under "row" was written by the product and is read back through the product's own readers; the "label" beside it is
+this program's. Rest's own switch `scripted` is on, so the product marks every break it notes as scripted. A "cycle" record is
+put together here from several rows of the product, and the planned time of a Rest period is computed here. The stand-ins are those
 of the tests (tests/growth/chainkit.py): a scripted model, an injected clock, a background gate that always allows. An
 audit hook refuses every network connection. The history that the last decision rests on is chosen: the requests that fail
 do so because the script put a file in their way.
@@ -34,7 +36,8 @@ for part in ("scripts/continual", "tests/growth"):
 
 import slice_demo  # noqa: E402
 
-LABEL = "scripted demonstration, no evidence of a learning gain"
+LABEL = "scripted"                                  # stands beside the product's row in every record, never in it
+ABOUT = "scripted demonstration, no evidence of a learning gain"
 LINKS = ("missed_opportunity", "rejected_hypothesis", "verified_acquisition", "ordinary_use", "delayed_retention",
          "next_method_decision", "refused_promotion")
 MINUTE, HOUR, DAY = 60.0, 3600.0, 86400.0
@@ -52,7 +55,7 @@ class Chain:
 
         profile.mkdir(parents=True, exist_ok=True)
         self.ck, self.patch = ck, monkeypatch
-        self.world = ck.World(profile, monkeypatch, enabled=True)
+        self.world = ck.World(profile, monkeypatch, enabled=True, scripted=True)
         self.db, self.gaps, self.checks, self.links = self.world.db, [], [], []
         state.set_config(self.db, {"enabled": True}, self.now)          # (a question may be asked; nothing is reached)
         # requests come in by the product's own intake, not by the row the tests write
@@ -198,7 +201,7 @@ class Chain:
         from neuroscifi.growth import forecasts, methods, store
         from neuroscifi.instance import learning_gate as gate
 
-        self.world.rest(enabled=True, method_changes=True, trial_operations=RAISED)
+        self.world.rest(enabled=True, scripted=True, method_changes=True, trial_operations=RAISED)
         later = Later(self)
         for _ in later.requests():
             self.pause()
@@ -356,7 +359,8 @@ def play(profile: Path) -> list[dict]:
             chain.used()
             chain.retained(need)
             chain.method_decided()
-            return [header(chain.db), *chain.links, *chain.gaps, *chain.checks, *chain.cycles()]
+            records = [header(chain.db), *chain.links, *chain.gaps, *chain.checks, *chain.cycles()]
+            return [{"label": LABEL} | r for r in records]
         finally:
             chain.db.close()
 
@@ -365,9 +369,11 @@ def header(db) -> dict:
     def tree(folder):
         got = subprocess.run(["git", "-C", str(REPO), "rev-parse", f"HEAD:{folder}"], capture_output=True, text=True)
         return got.stdout.strip() if got.returncode == 0 else "unknown"
-    return {"record": "header", "label": LABEL, "model": "scripted", "clock": "injected", "network": "refused",
+    breaks, scripted = db.execute("SELECT count(*), sum(scripted) FROM rest_gaps").fetchone()
+    return {"record": "header", "about": ABOUT, "model": "scripted", "clock": "injected", "network": "refused",
             "links": list(LINKS), "git_tree_of_src": tree("src"), "git_tree_of_scripts_continual": tree("scripts/continual"),
-            "schema": db.execute("PRAGMA user_version").fetchone()[0]}
+            "schema": db.execute("PRAGMA user_version").fetchone()[0],
+            "breaks_noted_by_rest": breaks, "breaks_marked_scripted_by_rest": scripted}
 
 
 def private(text: str, profile: Path) -> list[str]:
@@ -426,11 +432,14 @@ def table(records: list[dict]) -> str:
     lines = ["| " + " | ".join(r) + " |" for r in (head, ["---"] * len(head), *rows)]
     return "\n".join([
         "# The Rest periods and Sleep cycles of the scripted chain", "",
-        f"Label: **{LABEL}**. Written by `make_chain.py`; do not edit.",
+        f"Label: **{LABEL}**, {ABOUT.partition(', ')[2]}. Written by `make_chain.py`; do not edit.",
         "All times are UTC on the injected clock. No real night passed.", "",
         "- A Rest period is planned for 30 minutes after the person's last activity, a Sleep cycle for the start of its window.",
         "- An id is cut to eight digits here; `records.jsonl` has it whole.",
         "- A forecast is the stated chance that a step ends as expected, with what came of it.",
+        "- A row is put together by this program from several rows of the product. A Rest period's planned time is computed",
+        "  here, not recorded by the product.",
+        "- Every count is that of this one run. Another run differs.",
         "- The last column is the evaluator's own look at the folder, not the product's word.",
         "- The row of many periods holds the other procedures that the last decision rests on; each period is in",
         "  `records.jsonl`. Their requests were not checked by the evaluator.",
