@@ -1,14 +1,17 @@
 """The learning process builds a composite from skills in use (CONTINUAL, spec 6): noticed in one verified request that
 several of them do together, planned, built, tried as a whole and gated like any acquisition; nothing of it with Rest off."""
+from types import SimpleNamespace
+
 import pytest
 
 import chainkit as ck
 import nervous_typedkit as typed
 from neuroscifi.growth import planner, process, queue, steps, view
 from neuroscifi.growth import store as growth
-from neuroscifi.instance import learning_gate as gate
+from neuroscifi.instance import learning_gate as gate, store
 from neuroscifi.nervous import compose, learn, record, skills
 from neuroscifi.rest import work
+from neuroscifi.webcortex import projects
 
 GOAL = [typed.there("trips"), typed.exists("trips/a.txt"), typed.absent("a.txt")]
 
@@ -108,6 +111,33 @@ def test_lessons_of_a_project_are_not_put_together_with_a_request_of_none(world)
     assert learn.gaps(world.db, world.clock(), lambda e: None if e["id"] == mine else "p") == []
     made = learn.combine(world.db, [mine], world.clock(), lambda db, n: None, lambda e: e == mine)
     assert made == (None, "not_enough") and built(world) == []
+
+
+def test_a_composite_waiting_on_anothers_request_is_never_given_to_these(world):
+    theirs, ours = (whole(world).episode["id"] for _ in range(2))
+    made, word = learn.combine(world.db, [theirs], world.clock(), lambda db, n: None, lambda e: e != ours)
+    assert word == "induced" and learn.combined(world.db, [ours]) == made
+    assert learn.combined(world.db, [ours], lambda e: e != theirs) is None
+    assert learn.combine(world.db, [ours], world.clock(), lambda db, n: None, lambda e: e != theirs) == (None, "same_body")
+    assert learn.combine(world.db, [theirs], world.clock(), lambda db, n: None, lambda e: e != ours) == (made, "induced")
+
+
+def test_the_probe_of_an_interrupted_build_gives_no_composite_of_another_project(world, monkeypatch):
+    asked, real = whole(world), steps.EXECUTORS["compose"]
+
+    def dies(worker, step, renew):
+        real.work(worker, step, renew)
+        raise ck.Killed()
+    with monkeypatch.context() as m:
+        m.setitem(steps.EXECUTORS, "compose", real._replace(work=dies))
+        with pytest.raises(ck.Killed):
+            ck.advance(world, cap=10_000)
+    (need,), (skill,) = composites(world), built(world)
+    worker = SimpleNamespace(db=world.db, version=lambda *slot: ("", "goal_order"))
+    assert steps._combined(worker, {"opportunity_id": need["id"]}) == {"skill": f"skill:{skill['id']}"}
+    with store.write(world.db):
+        projects.tag(world.db, "task", asked.task, projects.name("Garden"))
+    assert need["project_digest"] is None and steps._combined(worker, {"opportunity_id": need["id"]}) is None
 
 
 def test_without_a_place_to_try_it_the_need_waits_for_evidence(world, monkeypatch):

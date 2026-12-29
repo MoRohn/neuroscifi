@@ -2264,7 +2264,8 @@ class Loop:
                                     verdict=verdict.verdict, channel=verdict.channel, failed=list(verdict.failed),
                                     unexpected=verdict.unexpected, prediction_error=verdict.error, recovery=rung,
                                     latency_ms=effect.ms, tokens=0)
-                if effect.result == "performed":
+                if effect.result == "performed" and (           # (what a skill taken back meanwhile did counts for nothing)
+                        self.reflex is None or record.skill(self.db, self.reflex)["state"] in ("active", "eligible")):
                     routing.update(self.db, {"env_class": pending.before.env_class, "environment": self.env.kind,
                                              "verb": pending.intention.verb, "level": op.level,
                                              "device": self.env.device, "verdict": verdict.verdict,

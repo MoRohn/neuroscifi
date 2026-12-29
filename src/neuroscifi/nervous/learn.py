@@ -214,7 +214,8 @@ def combination(db, episode_ids, *, cover: str = "goal_order") -> tuple[str | No
 def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True, *,
             cover: str = "goal_order") -> tuple[str | None, str]:
     """(the composite proposed for these requests, or the version of it already waiting, or None; a word: `induced`, one of
-    compose.WORDS, `not_enough`, `same_body`, or `evidence` when its components' lessons give no place to try it in)."""
+    compose.WORDS, `not_enough`, `same_body`, or `evidence` when its components' lessons give no place to try it in).
+    `usable`: which lessons may teach it. Nothing is made or returned that rests on another."""
     with record.transaction(db):
         guard(db, 0)
         asked = _newest(db, episode_ids)
@@ -225,21 +226,22 @@ def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True, 
             return None, "not_enough"
         if not compose.bases(db, body):
             return None, "evidence"
-        made = skills.propose(db, body, now) or _waiting(db, body)
+        made = skills.propose(db, body, now) or _waiting(db, body, usable)
         return made, "induced" if made else "same_body"
 
 
-def combined(db, episode_ids, *, cover: str = "goal_order") -> str | None:
-    """The composite for these requests that waits to be tried or decided."""
+def combined(db, episode_ids, usable=lambda episode_id: True, *, cover: str = "goal_order") -> str | None:
+    """The composite for these requests that waits to be tried or decided, if it rests on `usable` lessons only."""
     asked = _newest(db, episode_ids)
     body = _together(db, *asked, cover) if asked else None
-    return _waiting(db, body) if isinstance(body, dict) else None
+    return _waiting(db, body, usable) if isinstance(body, dict) else None
 
 
-def _waiting(db, body: dict) -> str | None:
+def _waiting(db, body: dict, usable) -> str | None:
     digest = skills.digest_of(body)
     return next((r["id"] for r in record.skills(db, lineage=compose.lineage_of2(body)) if r["state"] in WAITING
-                 and r["body"] is not None and r["body_digest"] == digest), None)
+                 and r["body"] is not None and r["body_digest"] == digest
+                 and all(map(usable, record.skill_sources(db, r["id"])))), None)
 
 
 # ---- trials ----------------------------------------------------------------------------------------------------------
@@ -547,7 +549,8 @@ def _twin(db, row: dict, owner) -> dict | None:
     """Another skill in use that does the same (CONTINUAL, spec 8.1 `near_duplicate`), by code alone: both are atomic, of
     one place class and one intent class, with one contract (skills.contract_of: the same checks before and after), under
     two lineages (two wordings, or two ways of doing it), and both still stand on what they were made from. Their lessons
-    are all of one owner, neither was put in use by the owner, and the two were not looked at together before."""
+    are all of one owner, neither was put in use by the owner, and the two were not looked at together before, nor joined
+    into a version that the owner rolled back (`_let_apart`)."""
     def plain(r):
         return r["body"] is not None and not r["body"]["uses"] and not _owners(db, r) and not skills._by_owner(db, r)
 
@@ -563,7 +566,18 @@ def _twin(db, row: dict, owner) -> dict | None:
                                    key=lambda r: (r["created_at"], r["id"]))
                  if r["lineage"] != row["lineage"] and frozenset((row["id"], r["id"])) not in met and plain(r)
                  and skills.contract_of(r) == contract and len(mine) == 1 and whose(r) == mine
-                 and _changed(db, r) is None), None)
+                 and _changed(db, r) is None and not _let_apart(db, row["lineage"], r["lineage"])), None)
+
+
+def _let_apart(db, *lineages: str) -> bool:
+    """Whether the owner rolled back the version that two lineages were joined into: they are not joined again by
+    themselves."""
+    joined = [i for r in record.reviews(db) if r["decision"] == "consolidate" for i in (r["skill_id"], r["other"])
+              if {record.skill(db, r["skill_id"])["lineage"], record.skill(db, r["other"])["lineage"]} == set(lineages)
+              and record.skill(db, i)["reason"] == "consolidated"]
+    back = [set(record.skill_sources(db, r["id"])) for lineage in lineages for r in record.skills(db, lineage=lineage)
+            if (r["state"], r["reason"]) == ("rolled_back", "owner")]
+    return any(set(record.skill_sources(db, i)) <= held for i in joined for held in back)
 
 
 def regression_set(db, row: dict) -> list[dict]:
@@ -598,7 +612,10 @@ def regression_set(db, row: dict) -> list[dict]:
 
 
 def _newest_first(db, body: dict) -> list[str]:
-    held = [e for e in (record.episode(db, i) for i in dict.fromkeys(body["sources"] + body["held"])) if e is not None]
+    """A body's lessons that are held and that the owner did not take back."""
+    refused = record.refused_sources(db, skills._class_lineage(body))
+    held = [e for e in (record.episode(db, i) for i in dict.fromkeys(body["sources"] + body["held"])
+                        if i not in refused) if e is not None]
     return [e["id"] for e in sorted(held, key=lambda e: (-e["finished_at"], e["id"]))]
 
 
@@ -717,7 +734,7 @@ def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tu
             _pass_on(db, held, of["id"], guard)
     if not figures.get("history"):
         return "review", figures | {"history": 0}       # none of its lessons can be tried: nothing shows that it works
-    if (stopped or held["trigger_word"] == "evidence_changed") and not _owners(db, row) \
+    if (stopped or held["trigger_word"] == "evidence_changed") and (row["body"]["uses"] or not _owners(db, row)) \
             and skills._unsupported(db, row) is not None:
         return "review", figures | {"unsupported": 1}
     return None, figures

@@ -194,3 +194,13 @@ def test_one_on_an_old_version_of_a_part_that_then_left_use_is_set_aside(me, mon
     assert used(me) is None                                         # not even before its review
     assert worked(me, whole) == "quarantine" and stands(me, whole) == ("quarantined", "dependency")
     assert used(me) is None
+
+
+def test_a_composite_the_owner_put_in_use_is_set_aside_once_a_part_lacks_the_support_its_use_asks_for(me):
+    """It would stay in use and never run: `compose.fitting` asks of it what the gate does, whoever promoted it."""
+    _word, row = me.tried()
+    skills.promote(me.db, row["id"], me.clock(), cfg=kit.CFG)
+    assert used(me) == row["id"]
+    me.sql("DELETE FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", me.named["folder"])
+    assert used(me) is None and worked(me, row, "evidence_changed") == "quarantine"
+    assert stands(me, row) == ("quarantined", "review")

@@ -125,7 +125,7 @@ def test_a_part_that_is_no_longer_there_opens_one_for_what_is_built_on_it(me):
         "intent_class": row["intent_class"], "verbs": row["verbs"], "body": body, "body_digest": skills.digest_of(body),
         "support": 2, "origin_device": "home"}, body["sources"], me.clock())
     record.move_skill(me.db, built, "proposed", "eligible", "trials_passed", me.clock())
-    skills.promote(me.db, built, me.clock())
+    record.move_skill(me.db, built, "eligible", "active", "owner", me.clock())       # (as an earlier build let them)
     assert [d["skill"] for d in learn.due_reviews(me.db, me.clock())] == [built]
     assert worked(me) == "quarantine" and record.skill(me.db, built)["reason"] == "dependency"
     assert stands(me, row)[0] == "active"

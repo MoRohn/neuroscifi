@@ -133,7 +133,7 @@ def test_what_is_built_on_the_skill_is_tried_with_it(me):
         "origin_device": "home"}, body["sources"], me.clock())
     record.move_skill(me.db, built, "proposed", "eligible", "trials_passed", me.clock())
     assert named(of(me, row), "downstream") == []                                     # (it is not in use yet)
-    skills.promote(me.db, built, me.clock())
+    record.move_skill(me.db, built, "eligible", "active", "owner", me.clock())       # (as an earlier build let them)
     case = only(of(me, row), "downstream")
     assert case["digest"] == skills.digest_of(body) and case["expect"] == "pass"
 

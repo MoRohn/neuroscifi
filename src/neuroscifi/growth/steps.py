@@ -503,7 +503,8 @@ def _lessons(db, held: dict) -> list[str]:
 def _combined(worker, step):
     from ..nervous import learn
 
-    found = learn.combined(worker.db, _lessons(worker.db, store.get(worker.db, step["opportunity_id"])),
+    held = store.get(worker.db, step["opportunity_id"])
+    found = learn.combined(worker.db, _lessons(worker.db, held), _of_the_same(worker.db, held),
                            cover=worker.version("development", "cover")[1])
     return {"skill": f"skill:{found}"} if found else None
 

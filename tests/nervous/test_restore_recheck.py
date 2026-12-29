@@ -128,7 +128,7 @@ def test_a_skill_built_from_others_needs_each_of_them(place, part):
         "intent_class": "e" * 16, "verbs": row["verbs"], "body": body, "body_digest": skills.digest_of(body),
         "support": 2, "origin_device": "home"}, body["sources"], place.clock())
     record.move_skill(place.db, built, "proposed", "eligible", "trials_passed", place.clock())
-    skills.promote(place.db, built, place.clock())
+    record.move_skill(place.db, built, "eligible", "active", "owner", place.clock())       # (as an earlier build let them)
     archived = place.archive()
     if part == "undone":
         gate.undo(place.db, place.first, place.clock())

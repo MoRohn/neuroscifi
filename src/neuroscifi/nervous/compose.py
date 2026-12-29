@@ -28,7 +28,7 @@ schema /1 (no composite of composites), at most MAX_POST checks and MAX_STEPS st
   each; what a promotion asks holds now (`skills._unsupported`); and no name of where a component was learned comes along
   (`_fixed`). Which reading of a goal is meant ("delete x, rename a to b" does not say in its goal which file became b)
   only the words decide; when they leave more than one, none is used.
-- `still(db, row)`: whether it may go on, asked before each component.
+- `still(db, row)`: whether a skill may go on, asked before each step.
 """
 from __future__ import annotations
 
@@ -612,9 +612,10 @@ def _fixed(body: dict, plan: dict, bound: dict) -> set:
 
 
 def still(db, row: dict) -> bool:
-    """Whether a composite and every component is still in use as it was: the owner may take one back while it runs."""
-    row = record.skill(db, row["id"])
-    return row is not None and row["state"] == "active" and standing(db, row["body"], ("active",)) == "" \
+    """Whether a running skill and every component is still in use as it was (or still waits, one on trial in use): the owner
+    may take one back while it runs."""
+    began, row = row["state"], record.skill(db, row["id"])
+    return row is not None and row["state"] in ("active", began) and standing(db, row["body"], ("active",)) == "" \
         and not skills._unfit(db, row)
 
 

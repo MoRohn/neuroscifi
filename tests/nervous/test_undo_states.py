@@ -4,6 +4,7 @@ restores are real; a scripted model plays the model."""
 import pytest
 
 from nervous_typedkit import PAIRS, Person, renaming
+from neuroscifi.cli import main
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
 from neuroscifi.instance.errors import NotFound
 from neuroscifi.nervous import learn, record, skills, trials
@@ -232,3 +233,32 @@ def test_a_restore_that_replays_the_forget_takes_the_steps_back_in_the_copy_too(
         assert {r[:2]: r[2] for r in copy.execute("SELECT env_class, verb, n FROM nervous_routes")} == learned
     finally:
         copy.close()
+
+
+# ---- an undo of what waits, when something else already refuses it -----------------------------------------------------------
+
+@pytest.mark.parametrize("state", ["proposed", "eligible", "quarantined"])
+def test_a_waiting_twin_of_an_undone_skill_is_taken_back_itself(me, state):
+    row = me.learn(RENAMES)
+    twin = skills.propose(me.db, row["body"], me.clock(), lineage="e" * 16)
+    for old, new, why in (("proposed", "eligible", "trials_passed"), ("eligible", "active", "validated"),
+                          ("active", "quarantined", "review"))[:{"proposed": 0, "eligible": 1, "quarantined": 3}[state]]:
+        record.move_skill(me.db, twin, old, new, why, me.clock())
+    gate.undo(me.db, row["id"], me.clock())
+    assert undone(me.db, record.skill(me.db, twin))                                # (the same procedure)
+    assert gate.undo(me.db, twin, me.clock())["undone"] == twin
+    now = record.skill(me.db, twin)
+    assert (now["state"], now["reason"]) == ("retired", "owner") and [f"skill.{'e' * 16}", 0] in record._refusals(me.db)
+    with pytest.raises(NotFound):
+        gate.undo(me.db, twin, me.clock())
+
+
+def test_an_undo_says_that_another_skill_that_does_the_same_stays_in_use(me, capsys):
+    row = me.learn(RENAMES)
+    twin = skills.propose(me.db, row["body"], me.clock(), lineage="e" * 16)
+    record.move_skill(me.db, twin, "proposed", "eligible", "trials_passed", me.clock())
+    record.move_skill(me.db, twin, "eligible", "active", "validated", me.clock())
+    assert main(["learned", "undo", row["id"], "--db", str(me.path)]) == 0
+    assert capsys.readouterr().out.splitlines()[1:] == [gate.STILL]
+    assert record.skill(me.db, twin)["state"] == "active"
+    assert gate.undo(me.db, twin, me.clock()) == {"undone": twin, "kind": "skill"}

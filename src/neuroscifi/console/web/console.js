@@ -4064,9 +4064,9 @@ async function loadLearned() {
     h('span', { class: 'sub', text: LEARNED_STATE[i.state] ?? i.state }), ' ',
     h('button', { type: 'button', 'aria-label': `Undo: ${i.words}`, text: 'Undo',
                   onclick: (e) => act(e.currentTarget, $('learnedMsg'), async () => {
-                    await api('POST', '/api/learned/undo', { id: i.id });
+                    const done = await api('POST', '/api/learned/undo', { id: i.id });
                     await loadLearned();
-                    return `Undone: ${i.words}`;
+                    return done.note ? `Undone: ${i.words}. ${done.note}` : `Undone: ${i.words}`;
                   }) })))));
 }
 
