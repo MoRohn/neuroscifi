@@ -39,7 +39,8 @@ Items written `D-C1` to `D-C13` wait for the owner; they are in [STATUS.md](STAT
 
 ## §2 One learning process
 
-- With Rest off, which is the default, Sleep keeps its older learner. The wish for "one learning process" is **not
+- With Rest off, which is the default, Sleep keeps its older learner, with the changes listed in
+  [STATUS.md](STATUS.md#what-changes-also-with-rest-off). The wish for "one learning process" is **not
   met** while Rest is off (`docs/architecture/ARCHITECTURAL_DECISIONS.md:11391`; D-C2).
 - Study 10.1's Sleep-only copy turns Rest off. It so compares two implementations, not only two times of day (D-C2).
 - The one daily limit of practice operations, shared by Rest and Sleep, holds only while Rest is on

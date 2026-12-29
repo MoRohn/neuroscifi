@@ -9,7 +9,7 @@ that it helps with a real model, that it gets better at learning, or that it hol
 
 Date: 2026-12-29. Written for commit `19224ca4` of the branch `continual-learning`, the candidate for the
 registration's frozen commit. Nothing here is on `main` and nothing was pushed or released. **The registered studies
-have not been run at this commit.** The sealed diagnostic sets are opened only after this commit is frozen.
+have not been run.** The sealed diagnostic sets are opened only after this commit is frozen.
 
 What does not work, or is weaker than it sounds, is in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Read it with
 this page.
@@ -60,7 +60,7 @@ gain.
   (`docs/continual/EVALUATOR.md:109`).
 - **Effect:** None measured.
 - **Uncertainty:** Not estimated. Scripted requests never count as a person's own demand.
-- **State:** active; off by default, because it works only while Rest is on.
+- **State:** active; off by default, because it runs only while Rest is on.
 - **Missing:** requests of a real person; the frequency copy; enough different needs (D-C8).
 
 ### 3. Transfer
@@ -109,10 +109,10 @@ gain.
 
 ### 6. Adaptive scheduling
 
-- **What ran:** Entry after 30 minutes, entry by a person's own proved timing, and the return to 30 minutes when the
-  proof fails, on made-up histories (`tests/rest/test_rest_entry.py:52`, `tests/rest/test_rest_entry.py:99`).
-  Handing work from Rest to Sleep and back (`tests/rest/test_rest_handoff.py:41`,
-  `tests/rest/test_rest_handoff.py:87`).
+- **What ran:** Entry after 30 minutes, entry by timing drawn from a person's own breaks, and the return to 30
+  minutes when the proof fails, on made-up histories (`tests/rest/test_rest_entry.py:52`,
+  `tests/rest/test_rest_entry.py:99`). Handing work from Rest to Sleep and back
+  (`tests/rest/test_rest_handoff.py:41`, `tests/rest/test_rest_handoff.py:87`).
 - **Comparison:** Registration 10.2 (fixed against personal timing): `inconclusive`. It needs real days and real
   history.
 - **Effect:** None measured.
@@ -176,16 +176,18 @@ Not run when this page was written.
 
 ## Decisions waiting for you
 
-Nothing here is decided for you. What was built is always the side that can be undone.
+Nothing here is decided for you. Each choice can be changed later. What it did in the meantime is not always undone
+(D-C13, and the changes with Rest off).
 
 - **D-C1. Arming the five-night run on your machine.** Built: everything up to arming; nothing is armed. It means
-  five days of machine time and real web searches from a test profile. Recommended: you start it yourself. Other
-  options: the programme's lead arms it, or it runs without live research and one criterion stays unmet. Sleep's own
-  look-ups also need you to raise the night limit for trying things out on that profile, which is 0; nobody raises
-  it for you.
+  five days of machine time and real web searches from a test profile, through your own search service. A failed run
+  cannot be patched together; it needs a new frozen build. Recommended: you start it yourself. Other options: the
+  programme's lead arms it, or it runs without live research and one criterion stays unmet. Sleep's own look-ups
+  also need you to raise the night limit for trying things out on that profile, which is 0; nobody raises it for
+  you.
 - **D-C2. Is Rest on by default?** Built: off, with its own switch. The other option is on at setup. Recommended:
   off until the five-night run has passed. With Rest off, Sleep's older learner runs, so the wish for one learning
-  process is not met then; the older one could be retired once Rest has been on by default for a release.
+  process is not met then; the older one could be retired once Rest has been the default for a release.
 - **D-C3. A daily limit for practice on copies.** Built: an allowance of its own, 400 operations a day, shared by
   Rest, Sleep and the hourly pass while Rest is on. The other option is to count practice under the night limit for
   trying things out, which is 0, so nothing could be learned in Rest. Recommended: accept the separate limit.
@@ -197,11 +199,12 @@ Nothing here is decided for you. What was built is always the side that can be u
   end unverified. The other option is to leave it.
 - **D-C6. May a skill take on new wordings?** Built: no. A skill answers only the words it was learned from, because
   an ordinary task can end `verified` with half of it undone, and a skill would repeat that. The other option is to
-  accept a wording after three checked successes. Recommended: first repair the check that misses the undone half,
-  then that option.
+  accept a wording after three checked successes; a model that is wrong every time would still teach it.
+  Recommended: first repair the check that misses the undone half, then that option.
 - **D-C7. May the check trust a file that the same task made on the way?** Built: no, so "take a column, then sort
   it" is not learned as one skill. Recommended: yes, when the check itself verified that file earlier in the task,
-  and only after a separate review. The other option is to allow it in practice copies only.
+  and only after a separate review. This changes what `verified` means for chained tasks. The other option is to
+  allow it in practice copies only.
 - **D-C8. More kinds of operation for the studies?** The evaluator has too few different needs, so the registered
   comparisons are `inconclusive`. Built: that is stated, and no smaller study is run in their place. Recommended:
   about ten new operations as a package of their own, chosen by someone who does not know what your Neuro agent can
@@ -209,25 +212,26 @@ Nothing here is decided for you. What was built is always the side that can be u
 - **D-C9. How strict should the project fence be?** Built: strict, but only a filter. Outside programs, the model
   and research that your Neuro agent starts itself are refused most searches with distinctive words that a project
   keeps. Paraphrases and plain one-word names pass. The cost is harmless searches: a year, a place or a name like
-  `JavaScript` in a project blocks them, and a project named "kid's" blocks "kids". A word is free again when
-  something you keep outside every project has it too. Other options: a list of well-known names that are never
-  blocked, or keeping project items away from those programs altogether. Recommended: strict now, the last option
-  later. Names disguised with look-alike letters still pass; recommended is to refuse words that mix alphabets,
-  decided with examples.
+  `JavaScript`, `PowerPoint`, `LinkedIn` or `windows11` in a project blocks them, and a project named "kid's" blocks
+  "kids". A word is free again when something you keep outside every project has it too. Other options: a list of
+  well-known names that are never blocked, or keeping project items away from those programs altogether.
+  Recommended: strict now, the last option later. Names disguised with look-alike letters still pass; recommended is
+  to refuse words that mix alphabets, decided with examples.
 - **D-C10. Learning from requests in varied words.** Built: nothing; the limit is stated. Recommended: a programme
   of its own, in this order: a check that can tell which words do not matter, then new wordings by count, then more
-  kinds of written content. The other option, loosening a rule directly, was refused by three reviews.
+  kinds of written content. Each step needs a run with a real model and a new registered study, which needs the
+  operations of D-C8. The other option, loosening a rule directly, was refused by three reviews.
 - **D-C11. May it try other ways of learning by default?** Built: off, with its own switch, also when Rest is on.
   The other option is on whenever Rest is on. Recommended: off until a registered study shows a gain.
 - **D-C12. Is "I need FILE to hold ..." a request to change a file?** Built: no, such a request is refused as one
   that only looks. This also changes what shipped before. "..., order kept" at the end was read as buying something,
   which let the change through; now it is not, so such a request that passed before is refused, with Rest off too.
-  The other option is to read it as an ordinary change that can be undone. That is reasonable, but
-  your Neuro agent would then act without a verb. Recommended: decide with examples.
+  The other option is to read it as an ordinary change that can be undone. That is reasonable, but your Neuro agent
+  would then act without a verb. Recommended: decide with examples.
 - **D-C13. Taking back a version that only waited.** Built: the version in use keeps working. If it later leaves
-  use, it does not come back by itself. No command brings it back, and a skill built from it ends too. The other
-  reading lets it return after a review. Recommended: keep what is built until there are real cases. The cost is a
-  lost skill.
+  use, it does not come back by itself. No command brings it back, and a skill built from it ends too. You can only
+  put another waiting version in use. The other reading lets it return after a review. Recommended: keep what is
+  built until there are real cases. The cost is a lost skill.
 
 ## What changed
 
@@ -354,7 +358,7 @@ only stops the use of learned skills. The list was made by going through every f
 6. **Idle skills** are marked for review and no longer retired (D-C4).
 7. **A check for folders.** The model can state that a folder, not a file, must be there. Ordinary checks that a
    file exists still accept a folder (D-C5).
-8. **Undo** works on a skill in any state and is for good, unless you put the skill in use again yourself. It also
+8. **Undo** applies to a skill in any state and is for good, unless you put the skill in use again yourself. It also
    covers the same skill under another name, what is built on it, and the wording it had learned.
 9. **Forget** also clears what the new tables hold of a forgotten task, project or phone. A skill lost with a
    forgotten task can be learned again.
@@ -368,8 +372,8 @@ only stops the use of learned skills. The list was made by going through every f
 
 ## Safe rollback
 
-**Turn a new thing off.** Each works at once. A switch can be turned on again. An undo of a skill or a change is for
-good.
+**Turn a new thing off.** Each takes effect at once. A switch can be turned on again. An undo of a skill or a change
+is for good.
 
 | To stop | Type | What stays |
 |---|---|---|
