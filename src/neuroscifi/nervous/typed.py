@@ -275,9 +275,9 @@ def step_messages(loop) -> list:
 
 def _rel(loop, path) -> str | None:
     """A path the model gave, relative to the place: '' and '/' are the place itself, an absolute path inside the
-    place is made relative; None when it is no string, leaves the place by '..', or is an absolute path outside the
-    place (security review T-1: it was once made relative by dropping its "/", and written inside the place)."""
-    if not isinstance(path, str):
+    place is made relative; None when it is no string or no text a record can hold (a lone surrogate), leaves the place by
+    '..', or is an absolute path outside the place (security review T-1: it was once made relative by dropping its "/", and written inside the place)."""
+    if not isinstance(path, str) or any("\ud800" <= c <= "\udfff" for c in path):
         return None
     path = path.strip()
     if path.strip("/") and path.startswith("/"):

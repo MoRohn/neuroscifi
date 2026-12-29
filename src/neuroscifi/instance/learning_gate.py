@@ -449,8 +449,11 @@ TUNING = {   # what the person will notice, per field: (more, less), with no pro
     "replay_weights": ("look first at a different kind of earlier attempt when learning procedures",) * 2,
     "retention_half_life_days": ("remember which way worked in a place for about AFTER days instead of BEFORE",
                                  "forget sooner which way worked in a place: after about AFTER days instead of BEFORE"),
-    "night_operations": ("run up to AFTER small trials a day in a separate copy of a place instead of BEFORE",
-                         "run at most AFTER small trials a day in a separate copy of a place instead of BEFORE"),
+    "night_operations": ("run up to AFTER small trials a day in a separate copy of a place instead of BEFORE, and make up "
+                         "to that many look-ups on the web during Sleep, with fixed general words only, when background "
+                         "research is on", "run at most AFTER small trials a day in a separate copy of a place instead of "
+                         "BEFORE, and make at most that many look-ups on the web during Sleep, with fixed general words "
+                         "only, when background research is on"),
 }
 METHODS = {   # each way of learning but the first of its slot (growth/vocab.py SLOTS)
     "failure_first": "What it learns first: what went wrong or nearly fitted counts double",

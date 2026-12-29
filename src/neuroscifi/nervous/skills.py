@@ -1517,7 +1517,9 @@ def promote_validated(db, now: float, cfg=None) -> list[str]:
 def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: bool = False) -> dict:
     """active -> rolled_back (`reason` "owner" or "live_failure") with one ledger row `revert`; with `restore` an
     earlier version of the lineage returns to active (`restored_by_rollback`): the newest superseded one for the owner
-    that they did not undo, and after live failures the newest that qualifies (`_qualified`), else none, and a review is due. Returns
+    that they did not undo, and after live failures the newest that qualifies (`_qualified`), else none, and a review is due. After
+    the owner undid a skill that was joined into this version, a rollback of it restores nothing, not the first wording either:
+    the undo refused what both do (`contract_of`), and nothing taken back returns by itself. Returns
     {"rolled_back", "restored"}."""
     if reason not in ("owner", "live_failure"):
         raise ValidationError("a skill is demoted by the owner or by its live failures")

@@ -548,3 +548,12 @@ def test_nsf_learned_lists_and_undoes_by_id_and_has_no_switch(tmp_path, capsys):
     learn.consolidate(db, T0 + 12 * DAY)
     assert habits(db) == []               # undone: the same signs do not bring it back
     db.close()
+
+
+@pytest.mark.parametrize("before, after, first", [(0, 10, "up to 10 small trials"), (20, 10, "at most 10 small trials")])
+def test_the_words_of_the_night_limit_name_the_look_ups_it_also_allows(before, after, first):
+    """Sleep's look outside is within the same limit (sleep/phases.py _Night)."""
+    words = gate.tuning_words("night_operations", before, after)
+    assert first in words and f"instead of {before}" in words
+    assert "look-ups on the web during Sleep" in words and "fixed general words only" in words
+    assert "when background research is on" in words
