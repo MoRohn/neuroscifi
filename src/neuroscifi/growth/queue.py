@@ -133,9 +133,29 @@ def finish(db, step_id: str, holder: str, state: str, *, effect: dict | None = N
 
 
 def release(db, step_id: str, holder: str, *, not_before: float | None = None, why: str = "") -> None:
-    """Give the step back to the queue; its intent stays."""
+    """Give the step back to the queue; its intent stays. `error` is counted (`errors`), any other word is not."""
     with transaction(db):
-        _fenced(db, f"state='queued', not_before=?, why=?, {_FREE}", (not_before, why), step_id, holder)
+        _fenced(db, f"state='queued', not_before=?, why=?, cost=?, {_FREE}",
+                (not_before, why, dumps(_returned(db, step_id, why))), step_id, holder)
+
+
+def _returned(db, step_id: str, why: str) -> dict:
+    """What an unfinished step holds as its cost: how often its work raised, and how often in a row its worker was lost with
+    it. What it ends with replaces it."""
+    errors, lost = returns(get(db, step_id) or {"cost": {}})
+    counts = {"errors": errors + (why == "error"), "lost": lost + 1 if why == "lost" else 0}
+    return {k: n for k, n in counts.items() if n}
+
+
+def returns(step: dict) -> tuple[int, int]:
+    """(the times a queued step raised, the last times in a row that its worker was lost)."""
+    return step["cost"].get("errors", 0), step["cost"].get("lost", 0)
+
+
+def put_off(db, step_id: str, until: float) -> None:
+    """A queued step waits until then, and what counted against it is counted anew."""
+    with transaction(db):
+        db.execute("UPDATE growth_steps SET not_before=?, cost='{}' WHERE id=? AND state='queued'", (until, step_id))
 
 
 def lease_over(holder: str, lease_mono: float, lease_boot: str, mono: float, boot: str) -> bool:
@@ -145,13 +165,14 @@ def lease_over(holder: str, lease_mono: float, lease_boot: str, mono: float, boo
 
 
 def reclaim(db, mono: float, boot: str) -> int:
-    """Put every step whose lease is over back in the queue; returns how many."""
+    """Put every step whose lease is over back in the queue, counted as `lost`; returns how many."""
     with transaction(db):
         over = [(i, h) for i, h, m, b in db.execute(
             "SELECT id, holder, lease_mono, lease_boot FROM growth_steps WHERE state='leased'").fetchall()
             if lease_over(h, m, b, mono, boot)]
         for step_id, holder in over:
-            _fenced(db, f"state='queued', why='lost', {_FREE}", (), step_id, holder)
+            _fenced(db, f"state='queued', why='lost', cost=?, {_FREE}", (dumps(_returned(db, step_id, "lost")),),
+                    step_id, holder)
     return len(over)
 
 

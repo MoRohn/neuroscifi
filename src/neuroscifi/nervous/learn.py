@@ -488,6 +488,11 @@ def open_review(db, skill_id: str, trigger: str, now: float) -> None:
     record.add_review(db, skill_id, trigger, now)
 
 
+def reviewed_since(db, skill_id: str, at: float) -> bool:
+    """Whether a review of the skill was opened then or later, decided or not."""
+    return any(r["opened_at"] >= at for r in record.reviews(db, skill_id=skill_id))
+
+
 def due_reviews(db, now: float, owner=lambda episode: None) -> list[dict]:
     """The reviews to work, oldest first, those of a skill in use that no longer stands on what it was made from
     (`_changed`), that is built on one with a newer version (`_behind`) or that does what another does (`_twin`) opened

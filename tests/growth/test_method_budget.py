@@ -96,3 +96,20 @@ def test_rest_brings_the_setting_and_both_switches_are_needed(tmp_path, monkeypa
         world.rest(enabled=on, method_changes=changes)
         work._advance(world.db, "h", world.clock, lambda: 1.0, mode="use")
     assert given == [False, False, False, True]
+
+
+def test_rest_asks_the_setting_again_before_a_change_is_put_in_force(tmp_path, monkeypatch):
+    from neuroscifi.growth import steps
+    from neuroscifi.rest import work
+
+    said = []
+    world = ck.World(tmp_path, monkeypatch, enabled=True, method_changes=True)
+
+    def advance(db, **kw):
+        for on, changes in ((True, True), (True, False), (False, True)):
+            world.rest(enabled=on, method_changes=changes)
+            said.append(kw["still"]())
+        return {"opportunities": []}
+    monkeypatch.setattr(steps, "advance", advance)
+    work._advance(world.db, "h", world.clock, lambda: 1.0, mode="use")
+    assert said == [True, False, False]

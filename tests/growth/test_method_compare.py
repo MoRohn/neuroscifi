@@ -7,7 +7,7 @@ import pytest
 import chainkit as ck
 import growthkit as kit
 import methodkit as mk
-from neuroscifi.growth import forecasts, loop, methods
+from neuroscifi.growth import cases, forecasts, loop, methods, queue
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import learning_gate as gate
 from neuroscifi.nervous import learn, record
@@ -125,6 +125,50 @@ def test_no_two_comparisons_of_a_slot_share_a_case(p):
     assert len(used) == 2 and not used[0] & used[1] and [len(u) for u in used] == [20, 20]
 
 
+def version_of(p, lineage, number, lost):
+    """One more version of a lineage, lost or not, as mk.of makes the first of one."""
+    p.n += 1
+    mk.skill(p, p.n, made=p.now - 3 * DAY, at=p.now - 2 * DAY, slot=mk.VARIANTS, version=p.version, lineage=lineage,
+             number=number, **({"state": "rolled_back", "reason": "live_failure", "good": 1, "bad": 2, "planted": "edge"}
+                               if lost else {"good": 3}))
+
+
+def lineages(p, method_id):
+    return [p.db.execute("SELECT lineage FROM nervous_skills WHERE id=?", (r,)).fetchone()[0]
+            for _, _, r in growth.refs(p.db, "method", method_id, "subject")]
+
+
+def test_versions_of_one_lineage_are_one_case_of_a_comparison(p):
+    """Six failures of one lineage are not six independent signs."""
+    mk.history(p, mk.VARIANTS, p.version, losses=0, sound=14)
+    one = f"{p.number(mk.VARIANTS, True):016x}"
+    for number in range(1, 7):
+        version_of(p, one, number, True)
+    p.days(2)
+    assert loop.located(p.db, p.now) and p.changes == []            # 15 lineages, one of them lost: neither is enough
+    mk.history(p, mk.VARIANTS, p.version, probes=0, losses=6, sound=0)
+    p.advance()
+    (made,) = [v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]
+    assert made["state"] == "adopted" and len(set(lineages(p, made["id"]))) == len(lineages(p, made["id"])) == 20
+
+
+def test_a_lineage_that_one_comparison_used_decides_no_later_one(p):
+    rows = mk.history(p, mk.VARIANTS, p.version)
+    for _, ref in rows["losses"]:
+        mk.PLANTED[ref] = "hidden"
+    p.advance()
+    (made,) = [v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]
+    assert made["state"] == "rejected"
+    mk.history(p, mk.VARIANTS, p.version, losses=0, sound=0, at=p.now - 2 * DAY)          # five new losses to find it by
+    for n, group in enumerate(lineages(p, made["id"])):                                   # new versions of the same twenty
+        version_of(p, group, 2, n < 10)
+    p.days(2)
+    assert len([v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]) == 1
+    mk.history(p, mk.VARIANTS, p.version, probes=0, at=p.now - 2 * DAY)                   # twenty other lineages
+    p.advance()
+    assert len([v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]) > 1
+
+
 def test_selection_by_chance_is_compared_like_any_other_and_never_switched_silently(p):
     """fixed_value against thompson: the choices that were made, chosen again."""
     version = methods.active(p.db, *mk.NEXT, kit.T0)[0]
@@ -149,6 +193,37 @@ def test_an_interrupted_comparison_goes_on_and_runs_no_trial_twice(p):
     assert p.rule(mk.VARIANTS) == "edge_first"
     assert len(p.ran) == 20 * 32 + 10 * 16 + 10 * 5
     assert p.db.execute("SELECT used, method_used FROM nervous_trial_days").fetchall() == [(len(p.ran), len(p.ran))]
+
+
+@pytest.mark.parametrize("slot", [mk.DUE, mk.RANK, mk.NEXT], ids="_".join)
+def test_a_comparison_from_the_record_stops_at_the_next_case_when_the_person_returns(p, monkeypatch, slot):
+    mk.history(p, slot, methods.active(p.db, *slot, kit.T0)[0])
+    p.advance(left=lambda: 600.0 if not methods.versions(p.db)[-1]["parent"] else 0.0)     # to the proposal, no further
+    real, ran, away = cases.right, [], [True]
+
+    def right(*args):
+        ran.append(args)
+        away[0] = len(ran) < 4
+        return real(*args)
+    monkeypatch.setattr(cases, "right", right)
+    p.advance(left=lambda: 600.0 if away[0] else 0.0)
+    (step,) = [s for s in queue.steps(p.db) if s["kind"] == "compare"]
+    assert len(ran) <= 2 * loop.RUNS and (step["state"], step["why"]) == ("queued", "unavailable")
+    assert methods.versions(p.db, *slot)[-1]["state"] == "challenger"
+    monkeypatch.setattr(cases, "right", real)
+    p.advance()
+    assert methods.versions(p.db, *slot)[-1]["state"] in ("adopted", "rejected")
+
+
+def test_a_comparison_the_person_switched_off_meanwhile_puts_nothing_in_force(p):
+    mk.history(p, mk.VARIANTS, p.version)
+    p.advance(still=lambda: len(p.ran) < 100)           # (switched off after the hundredth trial)
+    assert p.states(mk.VARIANTS) == [("seeded", "baseline"), ("edge_first", "challenger")]
+    p.days(3, methods=False)
+    assert p.rule(mk.VARIANTS) == "seeded"
+    before = len(p.ran)
+    p.advance()                                         # on again: what was tried stands, and is not tried twice
+    assert p.rule(mk.VARIANTS) == "edge_first" and len(p.ran) == before
 
 
 def test_what_was_forgotten_meanwhile_is_not_tried_and_leaves_too_few(p):

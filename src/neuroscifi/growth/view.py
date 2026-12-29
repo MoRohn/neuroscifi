@@ -53,6 +53,7 @@ WHY = {
     "no_transfer": "Nothing learned here would carry over to new requests.",
     "missing_primitive": "Your Neuro agent has no action that could do this.",
     "step_failed": "A learning step failed too often.",
+    "cut_off": "A learning step was cut off too often before it could finish.",
     "forgotten": "What it rested on was forgotten.",
     "revoked": "The permission for that place was taken away.",
     "expired": "Its time ran out before it was finished.",

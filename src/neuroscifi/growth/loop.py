@@ -1,11 +1,13 @@
 """How the ways of learning may themselves change (CONTINUAL, spec 11.2), when Rest is on and the owner allowed it
-(`nsf rest methods on`). growth/steps.py calls it; with that switch off it calls nothing here, and what is in force stays.
+(`nsf rest methods on`). growth/steps.py calls it. With that switch off nothing is proposed, written or compared (1 to 4), and
+what is in force stays and is watched (5): a loss still takes it back. That tries nothing and costs the day nothing.
 
 1. `located`: for each slot, the cases that the version in force lost in the last SINCE (growth/cases.py says which stage a
    loss is laid to), of the half that may show a fault. Fewer than MIN_LOSSES say nothing: a healthy record is left alone.
 2. `propose`: the slot with the most of them, and the first of its other registered rules, in their order from the
    one in force on and round, for which MIN_LOSSES of them are new: not among those an earlier version of that rule rested on. No code is made and no number is chosen. And only when
-   there are HELD_OUT cases of the other half to hold it to, that no comparison of the slot used, enough of each kind.
+   there are HELD_OUT cases of the other half to hold it to, enough of each kind, each of another lineage or class of
+   request (the versions of one fail for one reason, so they are one sign), and of none that a comparison of the slot used.
 3. `challenge`, a step: writes it as a `challenger` that names its evidence and those cases, with a forecast.
 4. `compare`, a step: the way in use twice, the other once, on each of those cases. A trial on a copy is charged to the day's
    total and to the share of it for this (nervous/learn.py METHOD_SHARE), is counted on no skill, and is run once however
@@ -80,15 +82,16 @@ def _refs(db, method_id: str, role: str) -> list[tuple]:
 
 
 def _held_out(db, stage: str, slot: str, now: float) -> list:
-    """HELD_OUT cases that no comparison of the slot used, [] when there are not enough: the losses of the version in force
-    first, and of the rest those that went well and what earlier versions lost. In the order of their ids, which says
-    nothing of them."""
-    used = {ref for v in methods.versions(db, stage, slot) for ref in _refs(db, v["id"], "subject")}
-    version = methods.active(db, stage, slot, now)[0]
-    free = sorted((c for c in cases.found(db, stage, slot, now) if c.ref not in used and cases.half(db, stage, slot, c.group)),
-                  key=lambda c: cases.digest([c.ref]))
-    lost = [c for c in free if c.lost and c.version == version][:HELD_LOSSES]
-    rest = [c for c in free if not (c.lost and c.version == version)][:HELD_OUT - len(lost)]
+    """HELD_OUT cases, one of a group and none of a group that a comparison of the slot used, [] when there are not enough:
+    the losses of the version in force first, and of the rest those that went well and what earlier versions lost. In the
+    order of their ids, which says nothing of them; the first of a group stands for it."""
+    used = {cases.group_of(db, ref) for v in methods.versions(db, stage, slot) for ref in _refs(db, v["id"], "subject")}
+    version, free = methods.active(db, stage, slot, now)[0], {}
+    for c in sorted(cases.found(db, stage, slot, now), key=lambda c: cases.digest([c.ref])):
+        if c.group not in used and cases.half(db, stage, slot, c.group):
+            free.setdefault(c.group, c)
+    lost = [c for c in free.values() if c.lost and c.version == version][:HELD_LOSSES]
+    rest = [c for c in free.values() if not (c.lost and c.version == version)][:HELD_OUT - len(lost)]
     held = lost + rest
     enough = len(held) == HELD_OUT and len(lost) >= QUOTA and sum(not c.lost for c in held) >= QUOTA
     return held if enough else []
@@ -115,12 +118,19 @@ def note(db, now: float) -> None:
             store.update(db, noted.id, now, expires_at=now + KEEP)
 
 
+def watched(db, now: float) -> None:
+    """All that is done with the switch off: `watch`, of the changes that are in force."""
+    with store.transaction(db):
+        watch(db, now)
+
+
 def _class(*words) -> str:
     return store._sha("growth", *words)[:16]
 
 
 def _open(db) -> list[dict]:
-    return [o for o in store.opportunities(db, states=(*vocab.UNDECIDED_STATES, "active")) if o["kind"] == "method"]
+    return [o for o in store.opportunities(db, states=(*vocab.UNDECIDED_STATES, "active"), limit=None)
+            if o["kind"] == "method"]
 
 
 def _version(db, opportunity_id: str) -> dict | None:
@@ -267,10 +277,12 @@ def compare(worker, step, renew) -> Result:
     parent, rule, _ = methods.active(db, stage, slot, worker.now)
     named = set(_refs(db, version["id"], "subject"))
     held = [c for c in cases.found(db, stage, slot, worker.now) if c.ref in named]
-    ways, answers, spent = (rule, rule, version["rule"]), [], [0, 0, 0]
-    if parent == version["parent"] and len(held) == HELD_OUT:
+    ways, answers, spent, stop = (rule, rule, version["rule"]), [], [0, 0, 0], worker.stop(renew)
+    if parent == version["parent"] and len({c.group for c in held}) == HELD_OUT:
         for case in held:
             ran = []
+            if stage not in _TRIED and (stop() or worker.barred()):      # (a trial asks for itself, below)
+                worker.give_way("stopped")
             for run, way in enumerate(ways):
                 if stage in _TRIED:
                     good, operations = _TRIED[stage](worker, step, renew, version["id"], case, run, way)
@@ -284,6 +296,8 @@ def compare(worker, step, renew) -> Result:
     with store.transaction(db):
         queue.assert_held(db, step["id"], worker.holder)
         now = worker.now
+        if not worker.still():                      # (switched off meanwhile: what was tried stands until it is on again)
+            worker.give_way("stopped")
         try:
             if len(answers) < HELD_OUT:
                 raise Conflict("too few cases are left")

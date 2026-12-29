@@ -22,7 +22,8 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
 - `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
 - `settle`: the delayed retest, queued 30 days after the gate put a skill in use (or as the version of `retention` in
   force has it, rules.DAYS), with its forecast. `lost` ends the
-  opportunity as lapsed and opens a review of the skill.
+  opportunity as lapsed and opens a review of the skill. One that comes after its forecast ran out opens a review too, and one
+  that kept raising waits a day (lifecycle.AGAIN) and is tried again.
 - `lifecycle`: one due review of a skill in use (growth/lifecycle.py).
 - `challenge`, `compare`: another way of learning, held to cases of the past (growth/loop.py), only when `methods` says
   the ways may change, and only while no other step can be taken.
@@ -51,7 +52,8 @@ SLICE = 20.0                                        # seconds after which one ca
 CHOICE_KEEP = DAY                                   # the window of a step's forecast
 PLAN_KEEP = 30 * DAY                                # a plan not carried out by then expires
 RETEST_KEEP = 30 * DAY                              # how long the answer of a retest is waited for
-MOST_ERRORS = 3                                     # a step that raised on this take, or a later one, is given up
+MOST_ERRORS = 3                                     # a step whose work raised so often is given up; giving way never counts
+MOST_LOST = 3                                       # and one whose worker was lost with it so often in a row
 LEFT_OUT = {"compose": "composites", "research": "discovery", "harvest": "discovery"}   # a step already queued, too
 SHOWN = 4                                           # other steps named with a choice
 
@@ -60,18 +62,19 @@ Executor = namedtuple("Executor", "intent probe work")
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
             sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0,
-            scripted: bool = False, ablate=(), methods: bool = False, night=None) -> dict:
+            scripted: bool = False, ablate=(), methods: bool = False, night=None, still=lambda: True) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
     may submit in 24 hours, `scripted` whether the requests are a script's, `ablate` what a study's arm leaves out
     (instance/ablation.py; no product path gives it), `methods` whether the ways of learning may change, `night` what a Sleep
-    cycle allows of a look outside (sleep/phases.py; without it Sleep submits none). Returns {"left":
+    cycle allows of a look outside (sleep/phases.py; without it Sleep submits none), and `still()` whether the ways of
+    learning still may change, asked again before a change is put in force. Returns {"left":
     whether something could go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids
     worked on, "handoffs": how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
     worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                     scripted, ablation.checked(ablate, db, db_path), methods, night)
+                     scripted, ablation.checked(ablate, db, db_path), methods, night, still)
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -91,10 +94,10 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 class _Worker:
     def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                 scripted, off=frozenset(), methods=False, night=None):
+                 scripted, off=frozenset(), methods=False, night=None, still=lambda: True):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
         self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
-        self.scripted, self.off, self.methods, self.night = scripted, off, methods, night
+        self.scripted, self.off, self.methods, self.night, self.still = scripted, off, methods, night, still
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
@@ -163,12 +166,14 @@ class _Worker:
                            evidence=[("episode", e) for e in gap["episodes"]], now=self.now)
         if self.methods:
             loop.note(self.db, self.now)
+        else:                                       # (what was changed before is still in force, so it is still watched)
+            loop.watched(self.db, self.now)
         self.queue()
 
     def queue(self) -> None:
         if "discovery" not in self.off:
             outside.note(self.db, self.now)
-        for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active")):
+        for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active"), limit=None):
             if held["kind"] == "method":
                 if self.methods:
                     loop.go_on(self.db, held, self.now)
@@ -263,9 +268,15 @@ class _Worker:
             if step["kind"] in LEFT_OUT and LEFT_OUT[step["kind"]] in self.off:
                 continue
             held = store.get(self.db, step["opportunity_id"])
-            if step["why"] == "error" and step["tries"] >= MOST_ERRORS:
+            if lifecycle.waits(self.db, held, self.now):
+                continue
+            errors, lost = queue.returns(step)
+            if errors >= MOST_ERRORS or lost >= MOST_LOST:
                 if held["state"] in vocab.UNDECIDED_STATES:
-                    process.close(self.db, held["id"], "rejected", "step_failed", self.now)
+                    process.close(self.db, held["id"], "rejected", "step_failed" if errors >= MOST_ERRORS else "cut_off",
+                                  self.now)
+                else:                                   # (the retest of a skill in use is owed: it only waits)
+                    queue.put_off(self.db, step["id"], self.now + lifecycle.AGAIN)
                 continue
             if step["kind"] in loop.KINDS:              # (after everything else)
                 if self.methods and times[step["kind"]]["check_s"] <= left:
@@ -620,8 +631,15 @@ def _retest_of(worker, step) -> dict:
 
 
 def _retested(worker, step):
+    """The answer the retest has. One whose forecast ran out before anything was tried is made up for by a review."""
+    from ..nervous import learn
+
     made = _retention(worker.db, step["opportunity_id"])
-    return {"outcome": made["outcome"]} if made and made["state"] == "resolved" else None
+    if not made or made["state"] != "resolved":
+        return None
+    if made["outcome"] == "unknown" and not made["resolved_ref"]:
+        learn.open_review(worker.db, _retest_of(worker, step)["skill"].removeprefix("skill:"), "overdue", worker.now)
+    return {"outcome": made["outcome"]}
 
 
 def _settle(worker, step, renew) -> Result:

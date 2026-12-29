@@ -74,10 +74,10 @@ class Profile:
                 return self.n
 
     def advance(self, *, methods=True, cap=100_000, left=600.0, seconds=120.0, mode="rest", owner_ref=kit.PERIOD,
-                holder=kit.OWNER):
+                holder=kit.OWNER, **kw):
         return steps.advance(self.db, holder=holder, clock=lambda: process.Clock(self.now, self.now, kit.BOOT),
                              left=left if callable(left) else lambda: left, cap=cap, tz=timezone.utc, mode=mode,
-                             seconds=seconds, owner_ref=owner_ref, db_path=self.path, methods=methods)
+                             seconds=seconds, owner_ref=owner_ref, db_path=self.path, methods=methods, **kw)
 
     def days(self, n, **kw):
         for _ in range(n):
@@ -102,15 +102,15 @@ class Profile:
 # ---- the rows --------------------------------------------------------------------------------------------------------
 
 def skill(p, n, *, made, state="superseded", reason="superseded_by_version", good=0, bad=0, at=None, version=None, slot=None,
-          body=None, planted=None):
-    """A version of a lineage of its own (`n`), with what its uses came to; linked to `version` of `slot`."""
+          body=None, planted=None, lineage=None, number=1):
+    """A version of a lineage of its own (`n`), or version `number` of `lineage`, with what its uses came to; linked to `version` of `slot`."""
     at = made if at is None else at
     body = body or {"schema": "skill1", "environment": "files", "env_class": kit.CLASS, "verbs": ["organize"], "params": [],
                     "steps": [{"i": 0, "verb": "organize", "level": "cli", "op": "move_path", "expect": []}], "pre": [], "post": [], "uses": [], "sources": [], "held": []}
     kit.write(p.db, "INSERT INTO nervous_skills(id, lineage, version, state, reason, environment, env_class, intent_class, "
               "verbs, body, body_digest, support, origin_device, live_passed, live_failed, created_at, state_at, updated_at) "
-              "VALUES(?, ?, 1, ?, ?, 'files', ?, ?, '[\"organize\"]', ?, ?, 2, 'home', ?, ?, ?, ?, ?)",
-              (kit.skill_id(n), f"{n:016x}", state, reason, kit.CLASS, f"{n:016x}", json.dumps(body), f"{n:064x}", good,
+              "VALUES(?, ?, ?, ?, ?, 'files', ?, ?, '[\"organize\"]', ?, ?, 2, 'home', ?, ?, ?, ?, ?)",
+              (kit.skill_id(n), lineage or f"{n:016x}", number, state, reason, kit.CLASS, f"{n:016x}", json.dumps(body), f"{n:064x}", good,
                bad, made, at, at))
     if version:
         with growth.transaction(p.db):
@@ -151,11 +151,11 @@ def opportunity(p, n, at, *, kind="atomic", end="promote", reason="", skill_id=N
     return oid
 
 
-def decision(p, n, at, *, chosen, passed, slot=None, version=None):
+def decision(p, n, at, *, chosen, passed, slot=None, version=None, kind="atomic"):
     """One choice of a step: `chosen` and `passed`, each {score, end, later: requests in the two weeks after}."""
     took = {}
     for key, of, number, asked in (("chosen", chosen, n, 2), ("passed", passed, 5_000_000 + n, 3)):
-        oid = opportunity(p, number, at, end=of["end"], asked=asked, methods_={"_".join(slot): f"method:{version}"} if version else {})
+        oid = opportunity(p, number, at, kind=kind, end=of["end"], asked=asked, methods_={"_".join(slot): f"method:{version}"} if version else {})
         took[key] = (oid, queue.add(p.db, oid, "plan", 1, {}, at))
         for k in range(of["later"]):
             request(p, number, at + (k + 1) * DAY)

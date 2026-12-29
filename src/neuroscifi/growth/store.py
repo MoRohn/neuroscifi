@@ -183,9 +183,10 @@ def _merge(db, opportunity_id: str, evidence: list, counts: dict | None) -> None
 
 def note(db, *, kind: str, source: str, environment: str, env_class: str, effect_class: str, shape: dict, evidence,
          now: float, lineages=(), counts: dict | None = None, project: str | None = None, parent: str | None = None,
-         depth: int = 0, next_step: str | None = None) -> Noted:
+         depth: int = 0, next_step: str | None = None, again: bool = False) -> Noted:
     """Write an opportunity as `noted`, resting on `evidence` ((kind, id) pairs, at least one, all of one project or of
-    none: `project_of`). See the module's docstring for when the id of one already held is returned instead."""
+    none: `project_of`). See the module's docstring for when the id of one already held is returned instead. `again`: what
+    was closed on the same evidence holds nothing back (a review that is still due, growth/lifecycle.py)."""
     word(kind, vocab.KINDS, "an opportunity's kind")
     word(source, vocab.NEEDS, "what shows an opportunity")
     evidence = list(dict.fromkeys((k, str(r)) for k, r in evidence))
@@ -206,7 +207,7 @@ def note(db, *, kind: str, source: str, environment: str, env_class: str, effect
             return Noted(held[0], False)
         turned_down = db.execute(f"SELECT id, evidence_digest FROM growth_opportunities WHERE digest=? AND state IN "
                                  f"{closed} ORDER BY updated_at DESC, rowid DESC", (digest, *vocab.CLOSED_STATES)).fetchall()
-        if turned_down and (turned_down[0][1] == rests_on or counts is None and set().union(
+        if turned_down and not again and (turned_down[0][1] == rests_on or counts is None and set().union(
                 *(_evidence(db, i) for i, _ in turned_down)).issuperset(evidence)):
             db.execute("UPDATE growth_opportunities SET hold='suppressed' WHERE id=?", (turned_down[0][0],))
             return Noted(turned_down[0][0], False)
@@ -227,14 +228,14 @@ def get(db, opportunity_id: str) -> dict | None:
     return row_of(COLUMNS, row, JSON_COLUMNS) if row else None
 
 
-def opportunities(db, *, states=None, limit: int = 200) -> list[dict]:
-    """Opportunities, newest first; `states`: only those."""
+def opportunities(db, *, states=None, limit: int | None = 200) -> list[dict]:
+    """Opportunities, newest first; `states`: only those; `limit` None: all of them, for whoever works on them."""
     where, params = "1", ()
     if states is not None:
         where, params = f"state IN ({', '.join('?' * len(states))})", tuple(states)
     return [row_of(COLUMNS, r, JSON_COLUMNS) for r in db.execute(
         f"SELECT {', '.join(COLUMNS)} FROM growth_opportunities WHERE {where} ORDER BY created_at DESC, rowid DESC "
-        "LIMIT ?", (*params, int(limit)))]
+        "LIMIT ?", (*params, -1 if limit is None else int(limit)))]
 
 
 def _sets(fields: dict) -> tuple[str, tuple]:

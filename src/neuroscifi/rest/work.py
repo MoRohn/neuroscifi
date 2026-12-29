@@ -23,6 +23,12 @@ def on(db) -> bool:
     return config.load(db).config.enabled
 
 
+def _methods(db) -> bool:
+    """Whether the ways of learning may change now."""
+    cfg = config.load(db).config
+    return cfg.enabled and cfg.method_changes
+
+
 def _advance(db, holder, clock, left, **kw) -> dict:
     from ..growth import process, steps
     from ..sleep import admit as sleep_admit
@@ -32,7 +38,7 @@ def _advance(db, holder, clock, left, **kw) -> dict:
         return process.Clock(m.now, m.mono, m.boot) if m else process.Clock(float(clock()), time.monotonic(), "unknown")
     cfg = config.load(db).config
     return steps.advance(db, holder=holder, clock=at, left=left, cap=cfg.trial_operations,
-                         research=cfg.research_tasks, scripted=cfg.scripted, methods=cfg.enabled and cfg.method_changes,
+                         research=cfg.research_tasks, scripted=cfg.scripted, methods=_methods(db), still=lambda: _methods(db),
                          tz=sleep_admit.boundary(db, float(clock()))[2], **kw)
 
 

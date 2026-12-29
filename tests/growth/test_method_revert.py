@@ -51,6 +51,30 @@ def test_a_delayed_failure_takes_it_back_and_opens_reviews_of_what_was_learned_u
         ("retain", "gate"), ("revert", "gate")]
 
 
+def test_with_the_switch_off_a_delayed_failure_still_takes_it_back_and_starts_nothing_new(p):
+    from neuroscifi.growth import queue
+
+    p.now += DAY
+    one, other = learned(p), learned(p, 901)
+    mk.history(p, mk.VARIANTS, p.base, at=p.now - 2 * DAY)              # (reason enough for another change, were it on)
+    charged = p.db.execute("SELECT sum(method_used) FROM nervous_trial_days").fetchone()
+    p.now += DAY
+    fails(p, one)
+    p.advance(methods=False)
+    assert p.rule(mk.VARIANTS) == "seeded" and methods.get(p.db, p.made)["state"] == "reverted"
+    assert (other, "method_reverted") in {r[:2] for r in p.reviews()}
+    assert [o["state"] for o in p.changes] == ["lapsed"]
+    p.days(3, methods=False)
+    assert len(p.changes) == 1 and not queue.steps(p.db, state="queued")
+    assert len([v for v in methods.versions(p.db) if v["parent"]]) == 1
+    assert p.db.execute("SELECT sum(method_used) FROM nervous_trial_days").fetchone() == charged
+
+
+def test_with_the_switch_off_the_watch_ends_as_it_does_with_it_on(p):
+    p.days(15, methods=False)
+    assert p.rule(mk.VARIANTS) == "edge_first" and [o["state"] for o in p.changes] == ["retained"]
+
+
 def test_a_failure_of_what_was_made_before_or_by_the_way_before_does_not(p):
     p.now += DAY
     old = mk.skill(p, 903, made=p.now, state="active", reason="validated", slot=mk.VARIANTS, version=p.base)
