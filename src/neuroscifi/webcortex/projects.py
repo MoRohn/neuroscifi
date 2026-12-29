@@ -231,8 +231,10 @@ def _standing(db) -> list[str]:
 def _kept(db) -> dict[str, bool]:
     """What the projects keep in words: their statements, tasks' questions, claims found and hypotheses; each with whether
     the owner wrote it. A page wrote every claim, and with it the conclusions of consolidation, the hypotheses not the
-    owner's own, and the question of a task that asks one of these again (a refresh, a monitor, curiosity, and the owner's
-    continuation of such a task: the same question under it). An outside client's question is not the owner's either."""
+    owner's own, and the question of a task that asks one of these again (a refresh, curiosity, a device's monitor, and the
+    owner's continuation of such a task: the same question under it). An outside client's question is not the owner's either.
+    The topic of a monitor `authorized_by` the owner is: scheduler.monitor_add alone stores one, and says "owner" only for
+    what was typed in the console's form or given to `nsf web monitor add`."""
     from .orchestrator import MCP_ORIGIN, USER_ORIGINS
     asked = tuple(o for o in USER_ORIGINS if o != MCP_ORIGIN)
     marks = ",".join("?" * len(asked))
@@ -242,7 +244,8 @@ def _kept(db) -> dict[str, bool]:
         "line l JOIN web_tasks a ON a.id=l.up AND a.objective=l.objective) "
         "SELECT k.statement, k.provenance='user_asserted' FROM web_knowledge k JOIN web_projects p ON p.kind='knowledge' AND "
         "p.ref=CAST(k.id AS TEXT) "
-        f"UNION SELECT objective, min(origin IN ({marks})) FROM line GROUP BY task "
+        f"UNION SELECT objective, min(origin IN ({marks}) OR origin IN (SELECT 'monitor:' || id FROM web_monitors WHERE "
+        "authorized_by='owner')) FROM line GROUP BY task "
         "UNION SELECT c.text, 0 FROM web_claims c JOIN web_projects p ON p.kind='task' AND p.ref=c.task_id", asked).fetchall()
     hypotheses = held(db)["hypothesis"]
     kept += [(s, own) for i, s, own in db.execute("SELECT id, statement, origin='owner' FROM web_hypotheses")

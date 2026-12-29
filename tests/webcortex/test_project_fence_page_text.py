@@ -10,10 +10,11 @@ import pytest
 from neuroscifi.growth import outside, vocab
 from neuroscifi.instance import store
 from neuroscifi.instance.errors import ValidationError
-from neuroscifi.webcortex import claims, evolution, orchestrator, projects, state
+from neuroscifi.webcortex import claims, evolution, orchestrator, projects, scheduler, state
 from neuroscifi.webcortex.types import Document
 from test_orchestrator import T0
 from test_project_fence import finished, item
+from test_project_fence_tasks import PHONE
 from test_project_fence_tokens import client, db, individual  # noqa: F401
 
 ODD = "Our SoftWare directory shows InforMation about JavaScript and WordPress to every new reader of today."
@@ -83,6 +84,18 @@ def test_no_text_a_page_wrote_blocks_a_word_whatever_record_holds_it(db, client)
         assert ways(db, client, words) == (True, True, True)
 
 
+@pytest.mark.parametrize("words", SEARCHES)
+def test_a_monitor_the_owner_did_not_set_cannot_block_a_word(db, client, words):  # noqa: F811
+    """A device's proposal, one whose record is gone, and the owner's continuation of its task: none is the owner's text."""
+    mon = scheduler.monitor_add(db, ODD, T0, interval=7200, authorized_by=PHONE)
+    first = finished(db, ODD, "atlas", origin=f"monitor:{mon['id']}")
+    finished(db, ODD, "atlas", origin="monitor:99")
+    child = finished(db, f"{ODD} Again.", "atlas")
+    with store.write(db):
+        db.execute("UPDATE web_tasks SET objective=?, parent_id=? WHERE id=?", (ODD, first, child))
+    assert ways(db, client, words) == (True, True, True)
+
+
 # ---- what the owner wrote is protected in every form -------------------------------------------------------------------
 
 @pytest.mark.parametrize("record", ["item", "question", "hypothesis"])
@@ -100,6 +113,17 @@ def test_a_name_of_one_word_the_owner_wrote_is_still_refused(db, client, record)
     read(db, "The harbour office wrote that BudgetFalcon and other plans are in the drawer.", "Which plans are in the drawer?")
     for words in ("best budget falcon pictures", "budgetfalcon explained"):
         assert ways(db, client, words) == (False, False, False)
+
+
+@pytest.mark.parametrize("words", ["budget falcon price", "budgetfalcon explained"])
+def test_a_name_in_the_topic_of_the_owners_monitor_is_refused(db, client, words):  # noqa: F811
+    """The owner typed the topic (scheduler.monitor_add with authorized_by "owner"); the page's item has no such form."""
+    item(db, "The budgetfalcon plan is late this year.", "atlas")
+    assert ways(db, client, words) == (True, True, True)
+    scheduler.monitor_add(db, "The BudgetFalcon plan is late this year", T0, interval=7200, authorized_by="owner")
+    task = scheduler.tick(db, T0, None, queue=True)["queued"][0]["task_id"]
+    assert projects.of(db, "task", task) == "atlas"
+    assert ways(db, client, words) == (False, False, False)
 
 
 # ---- what a page wrote keeps its older protection ----------------------------------------------------------------------
