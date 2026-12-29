@@ -231,8 +231,10 @@ def _standing(db) -> list[str]:
 def _kept(db) -> dict[str, bool]:
     """What the projects keep in words: their statements, tasks' questions, claims found and hypotheses; each with whether
     the owner wrote it. A page wrote every claim, and with it the conclusions of consolidation, the hypotheses not the
-    owner's own, and the question of a task that asks one of these again (a refresh, a monitor, curiosity, and the owner's
-    continuation of such a task: the same question under it). An outside client's question is not the owner's either."""
+    owner's own, and the question of a task that asks one of these again (a refresh, curiosity, a device's monitor, and the
+    owner's continuation of such a task: the same question under it). An outside client's question is not the owner's either.
+    The topic of a monitor `authorized_by` the owner is: scheduler.monitor_add alone stores one, and says "owner" only for
+    what was typed in the console's form or given to `nsf web monitor add`."""
     from .orchestrator import MCP_ORIGIN, USER_ORIGINS
     asked = tuple(o for o in USER_ORIGINS if o != MCP_ORIGIN)
     marks = ",".join("?" * len(asked))
@@ -242,7 +244,8 @@ def _kept(db) -> dict[str, bool]:
         "line l JOIN web_tasks a ON a.id=l.up AND a.objective=l.objective) "
         "SELECT k.statement, k.provenance='user_asserted' FROM web_knowledge k JOIN web_projects p ON p.kind='knowledge' AND "
         "p.ref=CAST(k.id AS TEXT) "
-        f"UNION SELECT objective, min(origin IN ({marks})) FROM line GROUP BY task "
+        f"UNION SELECT objective, min(origin IN ({marks}) OR origin IN (SELECT 'monitor:' || id FROM web_monitors WHERE "
+        "authorized_by='owner')) FROM line GROUP BY task "
         "UNION SELECT c.text, 0 FROM web_claims c JOIN web_projects p ON p.kind='task' AND p.ref=c.task_id", asked).fetchall()
     hypotheses = held(db)["hypothesis"]
     kept += [(s, own) for i, s, own in db.execute("SELECT id, statement, origin='owner' FROM web_hypotheses")
@@ -633,18 +636,22 @@ def holds_token(db, text) -> bool:
 def holds_name(db, text) -> bool:
     """Whether `text` holds the name of a project in a writing the privacy screen does not see (it looks for the names as
     private terms): the same skeleton (`holds_token`) as whole words, or as whole parts of them (`_parted`) from `_ENOUGH`
-    letters on. A name with a sign in it ("c++") only as written."""
+    letters on. A name with a sign in it ("c++") only as written, but an apostrophe in a name is a separator or nothing,
+    there and in the text ("anna's kitchen" is in "annas-kitchen2")."""
     held_names = names(db)
     readings, readable = _readings(text) if held_names else ([], True)
     if _unreadable(readings, readable):
         return True
-    asked = _asked(readings + _readings(text, above=True)[0])
+    readings += _readings(text, above=True)[0]
+    asked, apart = _asked(readings), _asked([r.replace("'", " ") for r in readings])
     for folded in {_folded(n) for held_name in held_names for n in (held_name, *_readings(held_name, spelled=True)[0])}:
-        token = _token(folded, project=True)
-        if re.sub(r"[\s\-_.\u00b7]+", "", folded) != "".join(_words(folded)):
-            token = _Token("", folded, "")
-        if any(_writings(asked, token)):
-            return True
+        # (the name as it is comes last, so one without an apostrophe is looked for in the text as it is only)
+        for said, where in {folded.replace("'", " "): apart, folded.replace("'", ""): apart, folded: asked}.items():
+            token = _token(said, project=True)
+            if re.sub(r"[\s\-_.\u00b7]+", "", said) != "".join(_words(said)):
+                token = _Token("", said, "")
+            if any(_writings(where, token)):
+                return True
     return False
 
 
@@ -662,8 +669,9 @@ def repeats(db, text) -> bool:
     one word ("annlee"); a number of one or two digits, one written with other separators or none ("9400" for 9,400), and
     a token that is everyday words without its own ("10 year" for 10-year, `_token`); a token translated, misspelt,
     reordered, split over two requests or with other words put inside it; and a disguise: look-alike letters of a script
-    other than Latin (one of Cyrillic or Greek among Latin ones is refused), digits for letters, another alphabet's
-    spelling, and other codes (base64 or hexadecimal of fewer than 24 characters, "=20", "\\040")."""
+    other than Latin (one of Cyrillic or Greek among Latin ones is refused), small letters above others of which one is
+    a letter and another decoration ("J\\u0364nsen Ho\\u0364lding" for "Jensen Holding"), digits for letters, another
+    alphabet's spelling, and other codes (base64 or hexadecimal of fewer than 24 characters, "=20", "\\040")."""
     from . import claims, intent
     words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
     if any(" ".join(s.split()).casefold() == words for s in _standing(db)):

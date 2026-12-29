@@ -114,3 +114,24 @@ def test_the_name_of_a_project_is_not_found_in_longer_words_nor_a_short_one_in_p
     called(db, project)
     assert not projects.holds_name(db, around(words))
     assert ways(db, client, around(words)) == (True, True, True)
+
+
+@pytest.mark.parametrize("project, words", [
+    ("anna's kitchen", "Anna's Kitchen"), ("anna's kitchen", "anna's-kitchen2"), ("anna's kitchen", "annas kitchen"),
+    ("anna's kitchen", "Annas_Kitchen.pdf"), ("anna's kitchen", "anna s kitchen"), ("anna's kitchen", "AnnasKitchen"),
+    ("anna's kitchen", "Anna\u2019s_Kitchen"), ("anna's kitchen", "Anna%27s-Kitchen2"), ("anna\u2019s kitchen", "annas-kitchen"),
+    ("o'brien", "OBrien"), ("o'brien", "O-Brien"), ("bo's bar", "bo's-bar"), ("bo's bar", "Bos Bar"), ("bo's bar", "BO'S_BAR"),
+    ("anna's c++", "annas c++"), ("anna's c++", "Anna's C++"), ("the bells' inn", "the-bells-inn")])
+def test_the_name_of_a_project_with_an_apostrophe_is_refused_with_and_without_it(db, client, project, words):  # noqa: F811
+    called(db, project)
+    assert projects.holds_name(db, around(words))
+    assert ways(db, client, around(words)) == (False, False, False)
+
+
+@pytest.mark.parametrize("project, words", [
+    ("anna's kitchen", "Susannas Kitchen"), ("anna's kitchen", "Annas Kitchenware"), ("anna's kitchen", "a kitchen of Anna"),
+    ("bo's bar", "Bos Barn"), ("bo's bar", "Bos Bar2"), ("o'brien", "OBriens")])
+def test_the_name_of_a_project_with_an_apostrophe_is_not_found_in_longer_words(db, client, project, words):  # noqa: F811
+    called(db, project)
+    assert not projects.holds_name(db, around(words))
+    assert ways(db, client, around(words)) == (True, True, True)
