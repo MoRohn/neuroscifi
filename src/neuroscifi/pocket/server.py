@@ -915,6 +915,25 @@ def talked_reply(db, digest, follows, objective, tag, *, authorized=None, previo
                        surface="pocket", request=tag, authorized=authorized)
 
 
+def owner_here(server, token, route, data):
+    """Tell Rest that the person holding this paired device acted (rest/observe.py): as the owner on the owner's own
+    devices, else as the family. Never raises: the request answers for its own credential."""
+    from ..rest import observe
+    path = getattr(server, "instance_db", None)
+    if not observe.pocket_act(route, data) or not observe.switched_on(path):
+        return
+    from ..instance import store as individual
+    from ..webcortex import state
+    try:
+        family = server.store.family(token)
+        with closing(individual.connect(path)) as db:
+            observe.touch(db, talk_person(state.family_digest(db, family), server.store.is_own(family)), "pocket")
+    except PermissionError:
+        pass
+    except Exception:  # noqa: BLE001 - a missed mark never fails the request
+        print("nsf-pocket: a use was not noted for rest", file=sys.stderr, flush=True)
+
+
 def forget_family(instance_db, family, *, keep_research=False) -> bool:
     """A family no device speaks for any more (unpaired or erased): its conversation, its research (WEB-22) and what was
     learned from them go through the one forget (instance/forgetting.py); then its switches. True when it had any.
@@ -1299,6 +1318,7 @@ class Handler(BaseHTTPRequestHandler):
             auth = self.headers.get("Authorization","")
             if not auth.startswith("Bearer "):
                 return self.reply(403)
+            owner_here(self.server, auth[7:], route, data)    # O1: before the request acts, so an unpair takes it too
             if route=="link":
                 if data: raise ValueError()
                 self.server.store.action(auth[7:],"authorize_link",{})

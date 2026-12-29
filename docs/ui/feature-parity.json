@@ -13623,7 +13623,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/console/server.py",
-        "line": 38,
+        "line": 39,
         "match": "MAX_TEXT_BODY = 8192"
       },
       "label": "Question size in bytes (console)",
@@ -14408,7 +14408,7 @@
         "view": "spark",
         "section": "handoff",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 1311,
+        "line": 1331,
         "match": "now+300"
       },
       "label": "How long a link code works",
