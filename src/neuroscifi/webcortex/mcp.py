@@ -212,10 +212,13 @@ class Server:
     def call(self, name, args) -> dict:
         from ..instance import store
         from ..instance.errors import InstanceError
+        from ..rest import observe
         try:
             args = validate(self.tools[name]["inputSchema"], args)
             db = store.open_existing(self.db_path)
             try:
+                if name in ("web_search", "web_task"):     # O1: the person's tool; status reads are monitor traffic
+                    observe.touch(db, "owner", "tool")
                 payload = getattr(self, "_" + name)(db, args, float(self.clock()))
             finally:
                 db.close()

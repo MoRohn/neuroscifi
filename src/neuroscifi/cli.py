@@ -1,6 +1,7 @@
 """The `nsf` command. Sub-commands live in the modules listed in COMMAND_MODULES."""
 import argparse
 from importlib import import_module
+import sys
 
 COMMAND_MODULES = [
     "neuroscifi.pocket.cli",
@@ -67,6 +68,8 @@ def main(argv=None):
     args, args.extra = parser.parse_known_args(argv)
     if args.extra and not getattr(args, "passthrough", False):
         parser.error("unrecognized arguments: " + " ".join(args.extra))
+    from .rest import observe
+    observe.command(sys.argv[1:] if argv is None else argv, getattr(args, "db", None))     # O1
     return args.handler(args)
 
 

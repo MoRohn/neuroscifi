@@ -29,6 +29,7 @@ from ..instance import (approvals, beliefs, checkpoints, datasets, evidence, exe
 from ..instance.errors import Conflict, InstanceError, NotFound, ValidationError
 from .. import presence
 from ..webcortex import state as wstate
+from ..rest import observe
 from ..webcortex.types import MODES, TASK_STATES, TERMINAL_STATES
 
 BIND = "127.0.0.1"
@@ -1403,6 +1404,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 db.execute(f"PRAGMA busy_timeout={self.server.post_busy_ms}")
                 governance.sweep(db, now, wait=governance.SHORT_WAIT)   # a request waits briefly on the files beside
+                observe.console_post(db, urlsplit(self.path).path, body)          # O1: the person at the desk
             result = handler(_Context(db, self.server.db_path, now, self.server), params, query, body)
             if isinstance(result, artifact_view.Raw):
                 self.reply_raw(200, result.body, result.mime)

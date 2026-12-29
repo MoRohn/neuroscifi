@@ -59,6 +59,7 @@ import time
 from ..instance import store
 from ..instance.errors import Conflict, Gone, InstanceError, NotFound, ValidationError
 from ..resources import idle
+from ..rest import observe
 from . import bridge as vbridge, commands as vcommands, config as vconfig, engines as vengines, selftest as vselftest, \
     state as vstate, transcripts as tx
 
@@ -1083,6 +1084,7 @@ class VoiceHub:
             try:
                 with self.db() as db, activity.track("interpreting", subsystem="voice", purpose="voice request",
                                                      priority="communication"):
+                    observe.touch(db, s.principal.person, "voice")     # O1: a final utterance or a typed turn
                     ctx = tx.session(db, s.id)["context"]
                     reply = self.bridge.handle(db, s.principal, ctx, text, pending, session=s.id)
             except Exception as exc:   # the owner hears that something failed, never silence
