@@ -73,9 +73,11 @@ def _updates(db, t0, seed=0):
     copies, then a confirmation of the start time, a near-match for the Lakeside picnic, a source about an older period, a new
     item and unrelated news, in a seeded order."""
     from neuroscifi.instance import store
-    from neuroscifi.webcortex import orchestrator
+    from neuroscifi.webcortex import orchestrator, scheduler
     rnd = random.Random(seed)
-    task = orchestrator.submit(db, "Willow Park picnic news", t0 - 1500, origin="monitor:1")["id"]
+    topic = "Willow Park picnic news"       # a project's subject: only a monitor the owner added may follow it
+    monitor = scheduler.monitor_add(db, topic, t0 - 1500, interval=DAY, authorized_by="owner")["id"]
+    task = orchestrator.submit(db, topic, t0 - 1500, origin=f"monitor:{monitor}")["id"]
     hosts = iter(rnd.sample([f"{w}{i}.example" for w in ("wire", "daily", "post", "news", "blog") for i in range(9)], 40))
     plan = [CORRECTION, rnd.choice(["The Willow Park picnic begins at 11 am.", START_TIME]),
             (OTHER.replace("2 May", rnd.choice(["9 May", "16 May"])), None),
