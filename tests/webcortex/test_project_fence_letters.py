@@ -86,3 +86,31 @@ def test_a_standing_item_frees_a_possessive_as_it_writes_it(db, client):  # noqa
     item(db, "Jensen's Holding builds ferries.")
     assert ways(db, client, around("Jensen's Holding"))[1:] == (True, True)      # (the client's has most of the item's words)
     assert ways(db, client, around("Jen's en Holding")) == (False, False, False)
+
+
+# ---- the name of a project itself --------------------------------------------------------------------------------------
+
+def called(db, project):  # noqa: F811
+    """A project of that name, whose one item says nothing of it."""
+    test_project_fence.item(db, "The bridge is late.", project)
+
+
+@pytest.mark.parametrize("project, words", [
+    ("anna bell", "anna-bell2"), ("anna bell", "Anna_Bell2027.pdf"), ("anna bell", "Anna BellCEO"),
+    ("anna bell", "2027Anna Bell"), ("anna bell", "CEOAnnaBell"), ("anna bell", "Anna's Bell"), ("anna bell", "Anna Bell's"),
+    ("anna bell", "Anna%20Bell2"), ("anna bell", "\u0363nna Bell"), ("jens bell", "Jen's Bell"),
+    ("quillon harbour", "quillon-harbour2"), ("quillon harbour", "Quillon HarbourCEO"), ("jensen holding", "Jen's en Holding")])
+def test_the_name_of_a_project_is_refused_with_digits_or_capitals_set_against_it(db, client, project, words):  # noqa: F811
+    called(db, project)
+    assert projects.holds_name(db, around(words))
+    assert ways(db, client, around(words)) == (False, False, False)
+
+
+@pytest.mark.parametrize("project, words", [
+    ("anna bell", "Susanna Bell"), ("anna bell", "Anna Bella"), ("anna bell", "annabelle"), ("quillon harbour", "Quillon Harbourside"),
+    # shorter names, as whole words only
+    ("atlas", "Atlas2"), ("atlas", "AtlasCEO"), ("ann bell", "ann-bell2"), ("go", "GoPro"), ("model s", "the model's price")])
+def test_the_name_of_a_project_is_not_found_in_longer_words_nor_a_short_one_in_parts(db, client, project, words):  # noqa: F811
+    called(db, project)
+    assert not projects.holds_name(db, around(words))
+    assert ways(db, client, around(words)) == (True, True, True)

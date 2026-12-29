@@ -297,7 +297,7 @@ class _Token(NamedTuple):
 class _Asked:
     """One reading of a text that tokens are looked for in: folded; its words, and with one space between and around them;
     its skeleton, the words as one; and where in that each begins, and the last ends, and the same for their parts.
-    `ended`: with "'s" as a word of its own ("Jen's en" is "jensen"), where other tokens than of the "same" words are found."""
+    `ended`: with "'s" as a word of its own ("Jen's en" is "jensen"), where only tokens of `_ENOUGH` letters are found."""
     text: str
     words: list
     spaced: str
@@ -480,7 +480,8 @@ def _token(folded, *, name_=False, camel=False, stem=False, project=False, own=T
     words with an inner capital or a digit, and eight letters or three digits. That form counts only in the owner's words
     (`own`): a page could write any everyday word so ("SoftWare"). The others only as written: "10-year", "step_1", "version_2",
     "and/or", "@home" and "2026.11" are everyday words, or a year and a month, otherwise. A skeleton shorter than `_ENOUGH`
-    is found only as the same words, one of numbers alone, or the name of a `project`, only as whole words."""
+    is found only as the same words, that of a `project`'s name as whole words; one of numbers alone, or a longer name of a
+    `project`, only as whole parts of words."""
     words = _words(folded)
     joined, numbers = "".join(words), all(w.isdigit() for w in words)
     if not words:
@@ -490,7 +491,7 @@ def _token(folded, *, name_=False, camel=False, stem=False, project=False, own=T
         formed = len(words) == 1 and (camel or digits) or stem and len(words) > 1 and not numbers
         if not own or len(joined) < _ENOUGH or not formed and (not (camel or digits) or len(joined) - digits < 8 and digits < 3):
             return _Token(words[0], folded, "")
-    reach = "whole" if project else "same" if len(joined) < _ENOUGH else "parts" if numbers else \
+    reach = ("whole" if project else "same") if len(joined) < _ENOUGH else "parts" if numbers or project else \
         "inside" if len(joined) == _ENOUGH else "any"
     skeleton = [(" ", False)] if reach == "same" else []
     for i, word in enumerate(words):
@@ -566,7 +567,7 @@ def _written(readings, writing) -> bool:
 def _writings(readings, token):
     """The writings of `token` that a text (`_asked`) holds: each as the words of the text it lies in."""
     for asked in readings:
-        if token.first not in asked.flat or asked.ended and token.reach == "same":
+        if token.first not in asked.flat or asked.ended and token.reach in ("same", "whole"):
             continue
         if token.exact and _written([asked], token.exact):
             yield token.exact
@@ -631,7 +632,8 @@ def holds_token(db, text) -> bool:
 
 def holds_name(db, text) -> bool:
     """Whether `text` holds the name of a project in a writing the privacy screen does not see (it looks for the names as
-    private terms): the same skeleton (`holds_token`) as whole words. A name with a sign in it ("c++") only as written."""
+    private terms): the same skeleton (`holds_token`) as whole words, or as whole parts of them (`_parted`) from `_ENOUGH`
+    letters on. A name with a sign in it ("c++") only as written."""
     held_names = names(db)
     readings, readable = _readings(text) if held_names else ([], True)
     if _unreadable(readings, readable):
