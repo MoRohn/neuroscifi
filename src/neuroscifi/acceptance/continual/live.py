@@ -579,6 +579,14 @@ def _inside(at: float, spans: Iterable[Mapping]) -> bool:
     return any(s["opened_at"] <= at <= s["closed_at"] for s in spans)
 
 
+def _searches(copy: Path, steps: Sequence[Mapping], source: str) -> list[Mapping]:
+    """The finished research steps that sent the search a source came from: through its task, to the opportunity that holds it."""
+    held = {r["owner_id"] for r in rows(
+        copy, "SELECT o.owner_id FROM growth_refs s JOIN growth_refs o ON o.kind='task' AND o.ref=s.ref AND "
+              "o.owner_kind='opportunity' WHERE s.owner_kind='source' AND s.kind='task' AND s.owner_id=?", source)}
+    return [s for s in steps if s["kind"] == "research" and s["state"] == "done" and s["opportunity_id"] in held]
+
+
 def _learned(copy: Path, sealed: Mapping, since: float, now: float) -> dict:
     """What the learning process advanced since the last record, and where every new capability came from."""
     steps = rows(copy, "SELECT id, opportunity_id, kind, mode, state, why, created_at, finished_at FROM growth_steps WHERE "
@@ -601,9 +609,10 @@ def _learned(copy: Path, sealed: Mapping, since: float, now: float) -> dict:
         mine = [s for s in steps if need and s["opportunity_id"] == need[0]["id"] and s["state"] == "done"]
         gate = next((n for n, s in enumerate(mine) if s["kind"] == "gate"), -1)
         mine = mine[:gate + 1]                      # to its use; later reviews are no part of the acquisition
-        sources = rows(copy, "SELECT g.type, g.retrieved_at FROM growth_refs r JOIN growth_sources g ON g.id=r.ref WHERE "
+        sources = rows(copy, "SELECT g.id, g.type, g.retrieved_at FROM growth_refs r JOIN growth_sources g ON g.id=r.ref WHERE "
                              "r.owner_kind='opportunity' AND r.owner_id=? AND r.kind='source' AND g.evidence='live'",
                        need[0]["id"] if need else "")
+        searched = {s["id"]: _searches(copy, steps, s["id"]) for s in sources}
         modes, one = {s["mode"] for s in mine}, versions[0]
         (uses,) = rows(copy, f"SELECT count(*) AS n FROM nervous_episodes WHERE origin='task' AND reflex=1 AND "
                              f"outcome='verified' AND skill_id IN ({marks}) AND finished_at<=?", *ids, now)
@@ -614,8 +623,11 @@ def _learned(copy: Path, sealed: Mapping, since: float, now: float) -> dict:
             # from the need to its use inside one Rest period
             "in_one_rest": bool(mine) and modes == {"rest"} and any(
                 p["opened_at"] <= need[0]["created_at"] and mine[-1]["finished_at"] <= p["closed_at"] for p in periods),
-            # from a live source found in a scheduled cycle to the gate in one
-            "from_research": any(_inside(s["retrieved_at"], scheduled) for s in sources) and any(
+            # from a search that Sleep itself sent in a scheduled cycle, over the live source it found in one, to the gate in one
+            "searched_in": sorted({k["mode"] for found in searched.values() for k in found}),
+            "from_research": any(_inside(s["retrieved_at"], scheduled) and any(
+                k["mode"] == "sleep" and _inside(k["finished_at"], scheduled) and k["finished_at"] <= s["retrieved_at"]
+                for k in searched[s["id"]]) for s in sources) and any(
                 s["kind"] == "gate" and s["mode"] == "sleep" and _inside(s["finished_at"], scheduled) for s in mine),
             "verified_uses": uses["n"]})
     fresh = [s for s in steps if s["finished_at"] >= since]
