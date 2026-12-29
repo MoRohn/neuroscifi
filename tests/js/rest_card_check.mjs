@@ -71,4 +71,8 @@ await press(c.button('Delete my timing'));
 assert.deepEqual(c.sent.at(-1), ['POST', '/api/rest/timing', { action: 'forget', person: 'owner' }]);
 await press(c.button('Delete everyone’s timing'));
 assert.deepEqual(c.sent.at(-1), ['POST', '/api/rest/timing', { action: 'forget', person: 'all' }]);
+assert.match(c.words(), /while you are away, and stops when you are back/);
+c = await card({ ...on, sleep_only: true });
+assert.match(c.words(), /set to learn only during Sleep\. Turning Rest off and on again lets your Neuro agent learn while you are away too\./);
+assert.doesNotMatch(c.words(), /stops when you are back/);
 console.log('rest card: ok');

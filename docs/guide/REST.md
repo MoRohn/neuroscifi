@@ -12,6 +12,10 @@ nsf rest off       # turn it off
 nsf rest status    # on or off, and why it is or is not resting right now
 ```
 
+If you want it to learn only at night, use `nsf rest on --sleep-only`. It then does nothing while you are away and works
+only during [Sleep](SLEEP.md), which has to be on. `nsf rest on` without it brings the breaks back; so does turning Rest
+off and on in the console.
+
 ## What it does
 
 Rest needs three things: a folder you have allowed (see [acting in places you allow](ACTING.md)), `nsf start`

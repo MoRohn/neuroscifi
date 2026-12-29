@@ -1,8 +1,10 @@
 """`nsf rest`: the owner's switch for Rest, and what it is doing, in plain words.
 
     nsf rest on | off     turn Rest on or off. Only the `rest` settings row is written; the other settings in it stay.
-                          `on` also gives learning its gaps back where it was set to Sleep only. An open period ends
-                          at the research worker's next turn after `off`
+                          An open period ends at the research worker's next turn after `off`
+    nsf rest on --sleep-only
+                          turn it on, but learn only during Sleep: nothing is done while you are away. `nsf rest on`
+                          without it lets it learn in both
     nsf rest status       on or off, why it is not resting now, the open period, today's trial allowance, the timing
     nsf rest tick         one pass by hand (the research worker makes one on every turn of its loop)
     nsf rest summary      what Rest did in the last 7 days; said only when you ask
@@ -25,7 +27,7 @@ import time
 from ..instance import store
 from ..instance.errors import InstanceError
 from . import config, observe, period, run, timing, work
-from .view import (CLOSED, TIMING, WHY, looks_again, methods_lines, open_period, people, refusal, summary,
+from .view import (CLOSED, SLEEP_ONLY, TIMING, WHY, looks_again, methods_lines, open_period, people, refusal, summary,
                    summary_line, timing_lines)
 
 BY = "owner:cli"
@@ -42,29 +44,34 @@ def _because(word: str) -> str:
 
 # ---- the switch ------------------------------------------------------------------------------------------------------
 
-def switch(db, on: bool, now: float, *, by: str) -> tuple[dict, list[str]]:
-    """Turn Rest on or off, for the terminal and the console: ({"on", "changed"}, the sentences)."""
+def switch(db, on: bool, now: float, *, by: str, sleep_only: bool = False) -> tuple[dict, list[str]]:
+    """Turn Rest on or off, for the terminal and the console: ({"on", "sleep_only", "changed"}, the sentences).
+    `sleep_only`, with `on`: learning works only during Sleep; without it, in the breaks too."""
     loaded = config.load(db)
-    cfg = replace(loaded.config, enabled=on, idle=on or loaded.config.idle)
-    word = "on" if on else "off"
+    cfg = replace(loaded.config, enabled=on, idle=not sleep_only if on else loaded.config.idle)
+    word, out = "on" if on else "off", {"on": on, "sleep_only": on and sleep_only}
     if loaded.problem is None and cfg == loaded.config:
-        return {"on": on, "changed": False}, [f"Rest is already {word}."]
+        return out | {"changed": False}, [f"Rest is already {word}.", *([SLEEP_ONLY] if on and sleep_only else [])]
     held = period.current(db)
     with store.write(db):
         config.write_row(db, cfg, now, by=by)
     lines = [f"Rest is {word}."]
     if loaded.problem:
         lines.append("The old settings could not be read; the defaults are used.")
-    if on:
+    if on and sleep_only:
+        lines += [SLEEP_ONLY, "Sleep has to be on for that: nsf sleep status."]
+        if held:
+            lines.append("The open period ends at the research worker's next turn.")
+    elif on:
         lines.append(f"It starts once you have been away for {cfg.gap_minutes} minutes, while the research worker "
                      "runs, and stops when you are back.")
     elif held:
         lines.append("The open period ends at the research worker's next turn.")
-    return {"on": on, "changed": True}, lines
+    return out | {"changed": True}, lines
 
 
 def _switch(on: bool):
-    return lambda db, args, now: switch(db, on, now, by=BY)
+    return lambda db, args, now: switch(db, on, now, by=BY, sleep_only=on and args.sleep_only)
 
 
 # ---- status ----------------------------------------------------------------------------------------------------------
@@ -79,13 +86,16 @@ def _cmd_status(db, args, now):
     gap = m.mono - seen["gap_mono"] if m and seen and seen["boot"] == m.boot else 0.0
     plan = timing.plan(db, cfg, m, gap, tz) if m else timing.delay(cfg, "unwatched")
     day, used = work.spent_today(db, now)
-    out = {"on": cfg.enabled, "settings_problem": loaded.problem, "resting": why is None, "why": why,
-           "next_check_seconds": round(wait),
+    sleep_only = cfg.enabled and not cfg.idle
+    out = {"on": cfg.enabled, "sleep_only": sleep_only, "settings_problem": loaded.problem,
+           "resting": why is None, "why": why, "next_check_seconds": round(wait),
            "period": held and {k: held[k] for k in ("id", "opened_at", "entry", "spent")},
            "trial_operations": {"day": day, "used": used, "limit": cfg.trial_operations},
            "timing": {"status": plan.entry, "reason": plan.reason, "wait_seconds": round(plan.wait)}}
     lines = [f"Rest is {'on' if cfg.enabled else 'off'}."]
-    if why is None:
+    if sleep_only:
+        lines.append(SLEEP_ONLY)
+    elif why is None:
         lines.append("It is resting now.")
     elif why != "rest_off":
         lines.append(f"It is not resting now: {_because(why)}.")
@@ -97,7 +107,8 @@ def _cmd_status(db, args, now):
         lines.append("Open period: none.")
     lines.append(f"Trial allowance today: {used} of {cfg.trial_operations} sandbox operations used.")
     word = plan.entry + (f": {plan.reason}" if plan.reason and plan.reason != plan.entry else "")
-    lines.append(f"Timing: it waits {round(plan.wait / 60)} minutes, {TIMING.get(plan.reason, 'a plain delay')} ({word}).")
+    if not sleep_only:
+        lines.append(f"Timing: it waits {round(plan.wait / 60)} minutes, {TIMING.get(plan.reason, 'a plain delay')} ({word}).")
     return out, lines
 
 
@@ -238,6 +249,9 @@ def register(sub):
         q = rsub.add_parser(name, help=help_text, description=help_text[:1].upper() + help_text[1:] + ".")
         store.add_db_argument(q)
         q.add_argument("--json", action="store_true", help="print one JSON object instead of plain words")
+        if name == "on":
+            q.add_argument("--sleep-only", action="store_true",
+                           help="learn only during Sleep, not while you are away")
         q.set_defaults(handler=_handler(command))
     m = rsub.add_parser("methods", help="whether your Neuro agent may try other ways of learning (off unless you turn "
                                         "it on)",

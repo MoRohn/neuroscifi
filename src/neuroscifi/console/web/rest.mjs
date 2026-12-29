@@ -35,7 +35,8 @@ function switchControl(card) {
       h('span', { class: 'switchtrack', 'aria-hidden': 'true' }, h('span', { class: 'knob' })),
       h('span', { text: 'Rest' }),
       h('span', { class: 'switchword', 'aria-hidden': 'true', text: card.on ? 'On' : 'Off' })),
-    h('p', { id: 'restSwitchHelp', class: 'sub', text: agentText('When it is on, {agent} learns from your repeated requests while you are away, and stops when you are back.') }));
+    h('p', { id: 'restSwitchHelp', class: 'sub', text: agentText(card.sleep_only ? 'It is set to learn only during Sleep. Turning Rest off and on again lets {agent} learn while you are away too.'
+      : 'When it is on, {agent} learns from your repeated requests while you are away, and stops when you are back.') }));
 }
 
 function item(it) {

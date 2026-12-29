@@ -57,6 +57,7 @@ CARD_WHY = {
     "settings_unreadable": "its settings cannot be read, so it is off; turning Rest on writes new ones",
     "writes_paused": "saving is paused for now",
 }
+SLEEP_ONLY = "It learns only during Sleep, not while you are away."
 CARD_GRANT = "It waits until you allow the place."          # growth/view.WHY["grant"] without its command
 DAMAGED = "Your saved Rest settings could not be read, so Rest is off. Turning it on writes new ones."
 
@@ -118,8 +119,8 @@ def methods_lines(cfg) -> list[str]:
 
 
 def card(db, now: float, m) -> dict:
-    """The console's Rest card: `record` and growth's listing, in sentences. {on, mode, problem, state, ran, groups,
-    timing}. Read only."""
+    """The console's Rest card: `record` and growth's listing, in sentences. {on, sleep_only, mode, problem, state, ran,
+    groups, timing}. Read only."""
     from ..growth import store as growth_store, view as growth
     from ..sleep import admit as sleep_admit
 
@@ -127,7 +128,10 @@ def card(db, now: float, m) -> dict:
     cfg, tz = loaded.config, sleep_admit.boundary(db, now)[2]
     held = period.current(db)
     state = [f"Rest is {'on' if cfg.enabled else 'off'}."]
-    if cfg.enabled:
+    sleep_only = cfg.enabled and not cfg.idle
+    if sleep_only:
+        state.append(SLEEP_ONLY)
+    elif cfg.enabled:
         why = rec["reason"]
         state.append("It is resting now." if why is None else f"It is not resting now: {CARD_WHY.get(why, WHY[why])}.")
         if why == "nothing_to_do":
@@ -161,7 +165,7 @@ def card(db, now: float, m) -> dict:
         others = any(p["person"] != "owner" for p in kept["people"])
         timed = {"on": kept["on"], "lines": lines,
                  "forget": ["owner", "all"] if others else ["owner"] if kept["people"] else []}
-    return {"on": cfg.enabled, "mode": rec["mode"], "problem": DAMAGED if loaded.problem else None, "state": state,
+    return {"on": cfg.enabled, "sleep_only": sleep_only, "mode": rec["mode"], "problem": DAMAGED if loaded.problem else None, "state": state,
             "ran": ran, "groups": groups, "timing": timed}
 
 
