@@ -418,13 +418,16 @@ def same_in_use(db, row: dict) -> dict | None:
 
 def _recoverable(db, body: dict, lineage: str, digest: str) -> bool:
     """Whether a body its lineage held may be proposed again (CONTINUAL L19): every version with it was retired as
-    RECOVERABLE says, none of the class with it was ended by the owner or rolled back, and the procedure was not undone. A
-    composite retired because another skill does the same waits until that one has left use."""
+    RECOVERABLE says, none of the class with it was ended by the owner or rolled back (but for the version the lineage was
+    joined into, when the owner took only that one back), and the procedure was not undone. A composite retired because
+    another skill does the same waits until that one has left use."""
     from ..instance import learning_gate as gate
     same = [r for r in _of_class(db, body) if r["body_digest"] == digest]
     held = [r for r in same if r["lineage"] == lineage]
     return bool(held) and all(r["state"] == "retired" and r["reason"] in RECOVERABLE for r in held) \
-        and not any(r["state"] == "rolled_back" or r["reason"] == "owner" and r["state"] == "retired" for r in same) \
+        and not any(r["state"] == "rolled_back" and not (r["reason"] == "owner" and lineage in {
+            a["lineage"] for a in absorbed(db, r["lineage"])}) or r["reason"] == "owner" and r["state"] == "retired"
+            for r in same) \
         and not gate.undone(db, gate.skill_change(db, held[0])) \
         and not (body["uses"] and any(r["reason"] == "consolidated" for r in held) and same_in_use(db, held[0]))
 
@@ -517,11 +520,11 @@ def _of_class(db, row: dict) -> list[dict]:
 def _taken_back(db, row: dict):
     """CONTINUAL L21: whether an episode (its id) may no longer teach the class of `row` (a skill, a body or an episode):
     the owner took it back with a version (`_refuse_sources`), or it was asked in words that only such episodes brought: no
-    source of a version that was not stopped has them."""
+    source of a version that was not stopped, or that ended only because it was joined into another, has them."""
     refused = record.refused_sources(db, _class_lineage(row))
     if not refused:
         return lambda _episode_id: False
-    held = [e for r in _of_class(db, row) if not _stopped(db, r) and r["state"] not in (
+    held = [e for r in _of_class(db, row) if (r["reason"] == "consolidated" or not _stopped(db, r)) and r["state"] not in (
         "proposed", "eligible") for e in (r["body"]["sources"] if r["body"] else record.skill_sources(db, r["id"]))]
     lost = {_asked(db, e) for e in refused} - {_asked(db, e) for e in held if e not in refused} - {None}
     return lambda episode_id: episode_id in refused or _asked(db, episode_id) in lost
@@ -1479,7 +1482,8 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
             | ({"restored_version": found["version"]} if found is not None else {}), decision="revert",
             decided_by="owner" if reason == "owner" else "gate", now=now)
         if reason == "owner":
-            _refuse_sources(db, row)
+            _refuse_sources(db, row, {e for r in absorbed(db, row["lineage"]) for e in record.skill_sources(db, r["id"])}
+                            if restore else ())
         record.move_skill(db, skill_id, "active", "rolled_back", reason, now, ledger_id=ledger)
         _unroute(db, skill_id, now, row["state_at"])
         if reason == "owner":
@@ -1508,18 +1512,19 @@ def _verified(db, row: dict) -> list[str]:
                                      (row["environment"], row["intent_class"], row["env_class"]))]
 
 
-def _refuse_sources(db, row: dict) -> None:
+def _refuse_sources(db, row: dict, spared=()) -> None:
     """CONTINUAL L21: the owner takes a version back. The episodes that only it was drawn from (no version before it, in
     use or superseded, nor the one in use now, names them; or one only tried itself on them, and never admitted their words) are refused for its
     lineage, as any undo is (learning_gate.refuse): for good, carried by a restore, and gone with the episode
-    (record.py)."""
+    (record.py). `spared`: those of the skills joined into it, which a rollback (`rollback`, not an undo) leaves free to be
+    learned from again."""
     from ..instance import learning_gate as gate
     before = [r for r in record.skills(db, lineage=row["lineage"], state=("active", "superseded"))
               if r["version"] < row["version"] or r["state"] == "active" and r["id"] != row["id"]]
     named = {e for r in before for e in record.skill_sources(db, r["id"])}
     words = {_asked(db, e) for r in before for e in r["body"]["sources"]}
     for episode_id in record.skill_sources(db, row["id"]):
-        if episode_id not in named or _asked(db, episode_id) not in words:
+        if episode_id not in spared and (episode_id not in named or _asked(db, episode_id) not in words):
             gate.refuse(db, f"skill.{_class_lineage(row)}.{episode_id}")
 
 
@@ -1597,7 +1602,8 @@ def after_forget(db, now: float) -> list[str]:
 
 
 def rollback(db, skill_id: str, now: float) -> dict:
-    """The owner's rollback: the active version goes and the previous one (the newest superseded) returns."""
+    """The owner's rollback: the active version goes and the previous one (the newest superseded) returns. A skill that was
+    joined into it stays retired; its lessons may teach a new version of it, which is tried and gated like any."""
     return demote(db, skill_id, now, reason="owner", restore=True)
 
 

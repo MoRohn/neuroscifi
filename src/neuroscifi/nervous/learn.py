@@ -547,7 +547,8 @@ def _twin(db, row: dict, owner) -> dict | None:
     """Another skill in use that does the same (CONTINUAL, spec 8.1 `near_duplicate`), by code alone: both are atomic, of
     one place class and one intent class, with one contract (skills.contract_of: the same checks before and after), under
     two lineages (two wordings, or two ways of doing it), and both still stand on what they were made from. Their lessons
-    are all of one owner, neither was put in use by the owner, and the two were not looked at together before."""
+    are all of one owner, neither was put in use by the owner, and the two were not looked at together before, nor joined
+    into a version that the owner rolled back (`_let_apart`)."""
     def plain(r):
         return r["body"] is not None and not r["body"]["uses"] and not _owners(db, r) and not skills._by_owner(db, r)
 
@@ -563,7 +564,18 @@ def _twin(db, row: dict, owner) -> dict | None:
                                    key=lambda r: (r["created_at"], r["id"]))
                  if r["lineage"] != row["lineage"] and frozenset((row["id"], r["id"])) not in met and plain(r)
                  and skills.contract_of(r) == contract and len(mine) == 1 and whose(r) == mine
-                 and _changed(db, r) is None), None)
+                 and _changed(db, r) is None and not _let_apart(db, row["lineage"], r["lineage"])), None)
+
+
+def _let_apart(db, *lineages: str) -> bool:
+    """Whether the owner rolled back the version that two lineages were joined into: they are not joined again by
+    themselves."""
+    joined = [i for r in record.reviews(db) if r["decision"] == "consolidate" for i in (r["skill_id"], r["other"])
+              if {record.skill(db, r["skill_id"])["lineage"], record.skill(db, r["other"])["lineage"]} == set(lineages)
+              and record.skill(db, i)["reason"] == "consolidated"]
+    back = [set(record.skill_sources(db, r["id"])) for lineage in lineages for r in record.skills(db, lineage=lineage)
+            if (r["state"], r["reason"]) == ("rolled_back", "owner")]
+    return any(set(record.skill_sources(db, i)) <= held for i in joined for held in back)
 
 
 def regression_set(db, row: dict) -> list[dict]:
