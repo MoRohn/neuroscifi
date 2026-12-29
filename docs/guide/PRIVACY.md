@@ -18,17 +18,18 @@ show` shows the breaks, `off` stops new ones (the exact last times are still kep
 deletes both.
 
 *(Added 2026-12-29.)* Rest looks things up on the web only if research your Neuro agent starts by itself is on too. It
-sends only fixed, general words from a built-in list, never yours, a file's name or a project's: at most 2 searches in
-24 hours. [Sleep](SLEEP.md) can send the same kind of search when both are on, within that same limit and the night's
-own limit for trying things out. That night limit is 0 unless you changed it, and at 0 Sleep sends none of these
-searches.
+does so after a procedure it tried did not work, or when it could draw none from your requests. It sends only fixed,
+general words from a built-in list, never yours, a file's name or a project's: at most 2 look-ups in 24 hours, with up to
+3 searches each. [Sleep](SLEEP.md) can do the same kind of look-up when both are on, within that same limit and the
+night's own limit for trying things out. That night limit is 0 unless you changed it, and at 0 Sleep does none of these
+look-ups.
 
 ## What leaves the host
 
 | What | To whom | When |
 |---|---|---|
 | Search queries, after the privacy screen and local-context stripping | SearXNG's upstream engines, Brave with a key, the structured APIs | Web access on |
-| Fixed, general words for a procedure that did not work, never yours (at most 2 searches in 24 hours) | The same search services | Rest and research on its own both on |
+| Fixed, general words for a procedure that did not work or could not be drawn, never yours (at most 2 look-ups in 24 hours, up to 3 searches each) | The same search services | Rest and research on its own both on |
 | Page fetches with an honest User-Agent, robots.txt respected | The sites read | Web access on |
 | An action's operations | The one site, service or network a grant of yours allows | An action task in that place, web access on or off |
 | A news page's own sub-requests, rendered in the Chromium sandbox | That news site and the hosts it loads | A person's news question, one page per task |
