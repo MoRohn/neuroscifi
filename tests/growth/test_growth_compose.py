@@ -178,6 +178,19 @@ def test_a_component_taken_back_ends_the_need_and_no_request_is_carried_by_the_c
     assert whole(world).episode["skill_id"] is None and asked.episode["skill_id"] is None
 
 
+def test_a_composite_whose_part_the_owner_took_back_is_no_longer_in_use(world):
+    whole(world)
+    ck.advance(world, cap=10_000)
+    (skill,) = built(world)
+    assert skill["state"] == "active"
+    gate.undo(world.db, skill["body"]["uses"][0]["skill"], world.clock())
+    for _ in range(3):
+        world.machine.awake(86400.0)
+        ck.advance(world, cap=10_000)
+    assert record.skill(world.db, skill["id"])["state"] != "active"
+    assert skill["id"] not in {i["id"] for i in gate.listing(world.db, now=world.clock())["items"]}
+
+
 def test_a_component_replaced_while_the_composite_waits_is_pinned_anew(world):
     whole(world)
     done = []
