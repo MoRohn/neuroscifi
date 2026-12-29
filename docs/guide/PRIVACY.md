@@ -12,6 +12,9 @@
 | **Evidence over generation** | Model text never changes a claim's state or becomes knowledge; web text never edits a belief, graph or weight. Sensitive voice commands need a same-session confirmation within 60 s. |
 | **Forgetting with tombstones** | `nsf forget`, `nsf web forget` and `nsf voice forget` cascade and leave payload-free tombstones; a restore replays them, so forgotten records do not come back. |
 
+While [Rest](REST.md) is on it keeps the timing of your breaks on your machine, rounded to five minutes and without
+any words of a request; `nsf rest timing show`, `off` and `forget` show it, stop it and delete it.
+
 ## What leaves the host
 
 | What | To whom | When |
