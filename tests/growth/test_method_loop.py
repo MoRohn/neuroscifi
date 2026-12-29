@@ -116,7 +116,7 @@ def test_the_stage_that_lost_most_comes_first_and_one_change_is_made_at_a_time(p
 
 # ---- off -------------------------------------------------------------------------------------------------------------
 
-def test_off_nothing_is_proposed_compared_adopted_or_taken_back(p, monkeypatch):
+def test_off_nothing_is_proposed_compared_or_adopted(p, monkeypatch):
     """Copy B of the study: the same record, and nothing of the loop."""
     version = methods.active(p.db, *mk.VARIANTS, kit.T0)[0]
     mk.history(p, mk.VARIANTS, version)

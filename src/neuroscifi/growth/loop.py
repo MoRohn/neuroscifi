@@ -1,5 +1,6 @@
 """How the ways of learning may themselves change (CONTINUAL, spec 11.2), when Rest is on and the owner allowed it
-(`nsf rest methods on`). growth/steps.py calls it; with that switch off it calls nothing here, and what is in force stays.
+(`nsf rest methods on`). growth/steps.py calls it. With that switch off nothing is proposed, written or compared (1 to 4), and
+what is in force stays and is watched (5): a loss still takes it back. That tries nothing and costs the day nothing.
 
 1. `located`: for each slot, the cases that the version in force lost in the last SINCE (growth/cases.py says which stage a
    loss is laid to), of the half that may show a fault. Fewer than MIN_LOSSES say nothing: a healthy record is left alone.
@@ -113,6 +114,12 @@ def note(db, now: float) -> None:
                                evidence=[c.ref for c in found.losses], now=now)
         if noted.how == "new":
             store.update(db, noted.id, now, expires_at=now + KEEP)
+
+
+def watched(db, now: float) -> None:
+    """All that is done with the switch off: `watch`, of the changes that are in force."""
+    with store.transaction(db):
+        watch(db, now)
 
 
 def _class(*words) -> str:

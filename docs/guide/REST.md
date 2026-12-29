@@ -59,10 +59,13 @@ is **off unless you turn it on**, also when Rest is on, and it works only while 
 ```sh
 nsf rest methods status   # whether it may, and what that covers
 nsf rest methods on       # let it try other ways
-nsf rest methods off      # stop; a way it changed before stays until you take it back
+nsf rest methods off      # stop; a way it changed before stays, and is still watched
 nsf growth methods        # what was changed
 nsf learned undo ID       # take a change back, for good
 ```
+
+When something learned in the first two weeks of a changed way fails later, the way before it comes back by itself. This goes
+on after you turn the switch off, as long as Rest is on.
 
 It cannot change what it may do or reach, how much it may try in a day, how good a skill must be, or how that is checked.
 Another way is kept only when it did better on your own past requests, and few people will have enough of them for that.

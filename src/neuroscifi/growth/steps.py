@@ -153,6 +153,8 @@ class _Worker:
                            evidence=[("episode", e) for e in gap["episodes"]], now=self.now)
         if self.methods:
             loop.note(self.db, self.now)
+        else:                                       # (what was changed before is still in force, so it is still watched)
+            loop.watched(self.db, self.now)
         self.queue()
 
     def queue(self) -> None:
