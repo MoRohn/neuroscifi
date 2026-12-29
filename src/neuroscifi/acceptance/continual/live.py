@@ -164,6 +164,62 @@ def _object(text) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+# The product's own rules for two of its settings rows, stated again here because nothing of it is imported
+# (neuroscifi/rest/config.py and nervous/config.py; tests/acceptance/test_continual_preflight.py holds both readings to one).
+REST_OFF = {"enabled": False, "idle": True, "mode": "adaptive", "gap_minutes": 30, "min_gap_minutes": 15, "observe": True,
+            "scripted": False, "trial_operations": 400, "research_tasks": 2, "method_changes": False}
+REST_RANGES = {"gap_minutes": (15, 720), "min_gap_minutes": (15, 720), "trial_operations": (0, 2000), "research_tasks": (0, 6)}
+NERVOUS_FIELDS = (
+    "version", "halted", "origins", "promotion", "reflexes", "max_steps", "max_seconds", "max_tokens", "max_rounds",
+    "max_replans", "daily_tasks", "capture_days", "capture_bytes", "episodes_max", "exploration_share", "skill_k",
+    "promotion_floor", "trial_variants", "replay_weights", "retention_half_life_days", "night_operations_cap",
+    "night_operations", "pinned", "mesh_address", "max_open_action_questions", "regulation_frozen")
+
+
+def _strict(text) -> dict:
+    """The object of a settings row, or {}: also for one that repeats a key."""
+    def once(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("repeated key")
+        return dict(pairs)
+    try:
+        value = json.loads(text, object_pairs_hook=once)
+    except (TypeError, ValueError, RecursionError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _whole(value, low, high) -> bool:
+    return type(value) is int and low <= value <= high
+
+
+def rest_row(text) -> dict:
+    """The Rest settings a row's text means. One that breaks a rule is off as a whole; version 1 wrote `method_changes`
+    unasked, so that field of it is false."""
+    raw = _strict(text)
+    by, at = raw.get("set_by"), raw.get("set_at")
+    sound = (
+        set(raw) == {"v", *REST_OFF, "set_by", "set_at"} and not isinstance(raw["v"], bool) and raw["v"] in (1, 2)
+        and isinstance(by, str) and 0 < len(by) <= 64 and by.isprintable() and type(at) in (int, float) and 0 <= at <= 2.0**40
+        and all(isinstance(raw[k], bool) for k, v in REST_OFF.items() if isinstance(v, bool))
+        and raw["mode"] in ("adaptive", "fixed") and all(_whole(raw[k], *REST_RANGES[k]) for k in REST_RANGES)
+        and raw["min_gap_minutes"] <= raw["gap_minutes"])
+    if not sound:
+        return dict(REST_OFF)
+    return {k: raw[k] for k in REST_OFF} | ({} if raw["v"] == 2 else {"method_changes": False})
+
+
+def night_limit(text) -> int:
+    """The night exploration limit (`night_operations`) of a nervous row's text, 0 for one that is not used. Judged here: its
+    version, its fields' names, and this limit under the owner's cap; not the values of its other fields."""
+    raw = _strict(text)
+    limit, cap = raw.get("night_operations"), raw.get("night_operations_cap")
+    sound = (set(raw) - {"set_by", "set_at"} == set(NERVOUS_FIELDS) and ("set_by" in raw) == ("set_at" in raw)
+             and type(raw["version"]) is int and raw["version"] == 1
+             and _whole(cap, 0, 200) and _whole(limit, 0, cap))
+    return limit if sound else 0
+
+
 def settings(copy: Path) -> dict:
     """{row: its value} of the rows the owner sets."""
     return {r["key"]: r["value"] for r in rows(copy, "SELECT key, value FROM meta ORDER BY key")
@@ -318,7 +374,8 @@ class Line:
 
 
 def _profile_lines(taken: Taken, host: Mapping, now: float) -> tuple[list[Line], dict]:
-    held = {k: _object(v) for k, v in settings(taken.profile).items()}
+    texts = settings(taken.profile)
+    held = {k: _object(v) for k, v in texts.items()}
     lines, windows = [], []
 
     def line(name, holds, seen, gap):
@@ -328,7 +385,7 @@ def _profile_lines(taken: Taken, host: Mapping, now: float) -> tuple[list[Line],
         line("sleep_scheduled", True, f"{NIGHTS} windows from {_utc(windows[0][0])} to {_utc(windows[-1][1])}", "")
     except Refused as gap:
         line("sleep_scheduled", False, "", str(gap))
-    rest = held.get("rest", {})
+    rest, looks = rest_row(texts.get("rest")), night_limit(texts.get("nervous"))
     wrong = [k for k, v in REST_ON.items() if rest.get(k) is not v]
     wrong += [k for k in ("trial_operations", "research_tasks") if not rest.get(k)]
     line("rest_settings", not wrong, "on, labelled scripted, methods may change",
@@ -354,17 +411,20 @@ def _profile_lines(taken: Taken, host: Mapping, now: float) -> tuple[list[Line],
                                      ("the record of who enabled it", record.get("enabled_at")
                                       and not record.get("disabled_at"))) if not on]
     line("live_research", not missing, "enabled, with its record", f"missing: {', '.join(missing)}")
+    line("night_look_outside", looks, f"night_operations is {looks}, so Sleep may send a search of its own",
+         "night_operations is 0, so Sleep sends no search: a capability from live outside research during Sleep, due at the "
+         "end of cycle 3, cannot come about; only the owner raises it (D-C1)")
     model = held.get("inference", {})
     captured = {"windows": windows, "model": {"url": model.get("base_url", ""), "name": model.get("model", "")},
                 "modes": {"sleep": held.get("sleep", {}).get("intensity"), "rest": rest.get("mode"),
-                          "night_operations": held.get("nervous", {}).get("night_operations", 0)}
+                          "night_operations": looks}
                 | {k: rows(taken.profile, "SELECT value FROM meta WHERE key=?", k)[0]["value"]
                    for k in ("learning", "foresight.mode") if k in held}}
     return lines, captured
 
 
 PROFILE_LINES = ("sleep_scheduled", "rest_settings", "nothing_paused", "grants", "project_places", "home_evidence",
-                 "baseline_workflow", "live_research")
+                 "baseline_workflow", "live_research", "night_look_outside")
 
 
 def _utc(at: float) -> str:

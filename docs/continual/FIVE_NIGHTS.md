@@ -40,7 +40,7 @@ spelling, link or `..`. The folder of sealed cases is refused too, and so is any
    from neuroscifi.rest import config
    db = store.open_existing(sys.argv[1])
    with store.write(db):
-       config.write_row(db, config.RestConfig(enabled=True, scripted=True), time.time(), by="owner:cli")
+       config.write_row(db, config.RestConfig(enabled=True, scripted=True, method_changes=True), time.time(), by="owner:cli")
    PY
    ```
 3. **Write two user units**, a worker and a 15-minute timer pass, modelled on `deploy/systemd/neuroscifi-webcortex.service`
@@ -110,13 +110,14 @@ The file is a rule, not a lock: any program of your account could write it.
 | `profile_apart` | the profile is not your own (otherwise nothing is read at all) |
 | `profile_readable` | a consistent copy could be made and read |
 | `sleep_scheduled` | Sleep is on, with a window on five days in a row |
-| `rest_settings` | Rest is on, marked as a test's, keeps gaps, may practise, research and change methods |
+| `rest_settings` | Rest is on, marked as a test's, keeps gaps, may practise, research and change methods; the row is read as the product reads it, so a damaged one is off and one of version 1 changes no methods |
 | `nothing_paused` | neither quiet nor the halt of actions is on |
 | `grants` | a grant lasts to the end of the run |
 | `project_places` | three separate folders are granted |
 | `home_evidence` | at least three requests were done and verified |
 | `baseline_workflow` | an active procedure of several steps exists, to be protected |
 | `live_research` | web access and research on its own are on, with the record of who enabled them |
+| `night_look_outside` | the night exploration limit (`night_operations`) is above 0; at 0 Sleep sends no search and `capability_from_research` cannot be met. Only you raise it, as part of D-C1 |
 | `owner_decision` | the D-C1 record exists in its form; `arm.py` checks that it names the seal |
 
 It also records the kernel, hardware, memory, zone, model, modes, the five windows and the digests of the build, the
@@ -163,9 +164,6 @@ than five nights are `incomplete`. Each check below is `met`, `failed` or `missi
 | `forecast_before_request` | a need foreseen, and ready, before its request came |
 | `three_source_types` | live sources of three types (for external discovery only, not for the run) |
 | `the_controlled_studies` | always missing here: this run settles no gain in learning |
-
-The learning process sends its searches in Rest only at this commit (`growth/steps.py` passes over a research step in Sleep), so
-`capability_from_research` cannot be met yet: a run started now fails it after the third night.
 
 The three capability checks are due **at the end of cycle 3**: what is not there then is a failure, not missing evidence.
 
