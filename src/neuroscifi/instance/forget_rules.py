@@ -1769,7 +1769,8 @@ SETTINGS = {
                               "back from it. The copy holds the archive's and the live file's; a mark that names an "
                               "episode goes with it, live and in the copy (nervous/record.purge_orphans; tests/nervous/"
                               "test_typed_skill_refusals.py::test_a_mark_is_carried_by_a_restore_and_goes_with_its_"
-                              "episode)."),
+                              "episode). For an episode made after the archive the copy marks its class of task instead "
+                              "(a digest that names no request): there only the owner puts a skill of it in use."),
     "learning_gate.v2": ("kept", "That the gate's one-time step ran on this file, and its counts: the archive's own, so "
                          "an archive from before the step still gets it."),
     "foresight.mode": ("carried", "Foresight's mode (foresight/config.py): off, observe, shadow or active, as "

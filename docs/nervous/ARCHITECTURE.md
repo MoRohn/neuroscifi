@@ -412,8 +412,9 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   nothing more, a restore carries the refusal, and it goes with the task when that is forgotten. The refusal follows
   the wording: other verified tasks of the class asked in those words are refused too (`skills.follow_marks`), so
   forgetting the first one does not bring the wording back; when all of them are forgotten, the removal is forgotten
-  with them. The owner's later promotion of a version ends the refusal of its sources and of every other task asked in
-  their words. Two uses in a row
+  with them. A copy restored from an archive older than such a task does not hold it, so its words are not known there:
+  in that copy no skill of the class is put in use but by the owner (`record.words_lost`). The owner's later promotion of
+  a version ends the refusal of its sources and of every other task asked in their words. Two uses in a row
   whose task ended `unverified` demote as two failures do; the row starts again when a version is put back, and a use
   whose place could not be compared (`place_unchecked`), or whose checks all held before the task (every claim
   `unchanged`), is not counted. The forget of a source of the version in use

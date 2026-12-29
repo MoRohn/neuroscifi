@@ -207,6 +207,13 @@ def refused_sources(db, lineage: str) -> set[str]:
     return {s[1] for s in map(_refused_source, _refusals(db)) if s is not None and s[0] == lineage}
 
 
+def words_lost(db, lineage: str) -> bool:
+    """Whether this is a restored copy that lacks a lesson the owner took back from this class: nobody can tell any more
+    in which words it was asked (learning_gate.carry)."""
+    from ..instance import learning_gate as gate
+    return [f"{gate.WORDS_LOST}.{lineage}", 0] in _refusals(db)
+
+
 def allow_sources(db, lineage: str, episodes) -> None:
     """The owner's later act wins (CONTINUAL L23): the refusals of these episodes for this lineage go."""
     from ..instance import learning_gate as gate
