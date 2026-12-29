@@ -29,7 +29,9 @@ chain stays the loop's own:
   MAX_CALLS), so skills.py induces from it as from a planned task. Before the first call a task looks an active skill up
   by its goal (which says a folder by `folder_exists`), the words of its request and the kind of its names
   (`skills.applicable`); one that fits runs as a reflex
-  (reflex.py), every step decided by authority as a call is. Anything less certain is left to the model.
+  (reflex.py), every step decided by authority as a call is. Anything less certain is left to the model. A written
+  file's content is text the model composed, which teaches nothing, unless it is exactly a closed transform the goal
+  states of a file the task read and the request asks for that alone (`Loop.derived_write`, CONTINUAL L17).
 
 What does not carry over to typed mode (stated, not hidden): skill tools are not offered to the model, and terminal and
 service places never look a skill up; worked examples and earlier tasks' narratives

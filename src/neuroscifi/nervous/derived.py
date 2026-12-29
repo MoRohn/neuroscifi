@@ -43,6 +43,12 @@ space). The caller reads the source (loop.derive_content: an authority-decided r
 refuses a source over MAX_SOURCE bytes, not UTF-8, or whose text carries an injection flag, and never writes more than
 MAX_OUTPUT bytes. The model's own text cannot reach the result: only the source's bytes, the transform and the
 objective's words do.
+
+A typed task (typed.py) writes text of its own. At its end `Loop.derived_write` compares the bytes with `produce` for the
+relation its goal states and keeps the write as derived content when they are equal (CONTINUAL L17), so that a skill can be
+learned from it. `asks_only(transform, said)` can only keep it from being so: ordinary tasks can end verified with a part
+of the request undone, so the request, its values masked (skills.masked), must be one of the sentences of ASKED, each of
+which asks for the transform and nothing else. English only; any other sentence is not learned from.
 """
 from __future__ import annotations
 
@@ -206,6 +212,33 @@ def produce(transform: str, words, text: str) -> str | None:
     return "\n".join(cells) + ("\n" if cells else "")
 
 
+_WORDS = {"put": "(?:write|save|put)", "into": "(?:into|to)", "of": "(?:of|from|in)",
+          "that_contain": "(?:that contain|containing|with)", **{k: f"\x00{k}\x00" for k in (
+              "path", "source", "column", "word", "section", "key", "value")}}
+ASKED = {
+    "sorted_unique": ("{put} the (?:sorted unique|unique sorted) lines {of} {source} {into} {path}",
+                      "sort the unique lines {of} {source} {into} {path}",
+                      "sort the lines {of} {source} {into} {path} and (?:remove|drop) (?:the )?duplicates"),
+    "column_of": ("(?:extract|{put}) the {column} (?:column|values|addresses) {of} {source} {into} {path}",),
+    "rows_as_json": ("{put} the rows {of} {source} as json {into} {path}",
+                     "(?:turn|convert) the rows {of} {source} (?:into|to) json in {path}"),
+    "counted": ("count the lines {that_contain} {word} in {source} and {put} the (?:number|count) {into} {path}",
+                "count the lines {of} {source} {that_contain} {word} and {put} the (?:number|count) {into} {path}",
+                "{put} the number of lines {that_contain} {word} in {source} {into} {path}",
+                "{put} the number of lines {of} {source} {that_contain} {word} {into} {path}"),
+    "ini_value": (r"set {key} in the \[?{section}\]? section of {path} to {value}",
+                  r"set {key} (?:in|under) \[?{section}\]? (?:in|of) {path} to {value}"),
+}
+_ASKED = {name: re.compile("(?:please )?(?:" + "|".join(s.format(**_WORDS) for s in sentences) + ")", re.IGNORECASE)
+          for name, sentences in ASKED.items()}
+
+
+def asks_only(transform: str, said: str | None) -> bool:
+    """Whether a request, its values masked by the relation's argument names (None: it cannot be), asks for this transform
+    and nothing else (module doc)."""
+    return said is not None and _ASKED[transform].fullmatch(said) is not None
+
+
 def in_objective(word: str, objective: str) -> bool:
     """Whether `word` occurs in the objective as it is written, not inside a longer word or number."""
     return re.search(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", objective or "") is not None
@@ -235,5 +268,5 @@ def derive(ref, name, objective: str) -> str | None:
     return posixpath.join(folder, new)
 
 
-__all__ = ["CONTENT_WORD", "MAX_CONTENT_REF", "MAX_OUTPUT", "MAX_REF", "MAX_SOURCE", "WORD", "content_said", "derive",
-           "in_objective", "parse", "parse_content", "produce"]
+__all__ = ["ASKED", "CONTENT_WORD", "MAX_CONTENT_REF", "MAX_OUTPUT", "MAX_REF", "MAX_SOURCE", "WORD", "asks_only",
+           "content_said", "derive", "in_objective", "parse", "parse_content", "produce"]

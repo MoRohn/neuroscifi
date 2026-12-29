@@ -594,6 +594,7 @@ class Loop:
         # ruling R-18: the loop's own reading before the acts (for the relations that compare with it), what the goal
         # check could not check and why, and the state (steps, performed) the last goal check read
         self.baseline: verify.Reads | None = None
+        self.read_back: dict | None = None      # what the last goal check read (check_goal)
         self.not_checked: list[dict] = []
         self.passed_goal: list[dict] = []               # Day 1: the goal predicates the last check passed
         self.passed_steps: list[dict] = []              # Day 1: the paths (and program) of each step verified
@@ -1188,9 +1189,48 @@ class Loop:
         if not rows or [s["intention"]["i"] for s in rows] != list(range(len(rows))) or any(
                 not isinstance(s["args"].get(k), str) for s in rows for k in s["intention"]["params"]):
             return None
-        return {"goal": self.plan["goal"], "intentions": [
-            {"verb": s["intention"]["verb"], "object": s["intention"]["object"], "expect": [],
-             "parameters": {k: s["args"][k] for k in s["intention"]["params"]}} for s in rows]}
+        done = [{"verb": s["intention"]["verb"], "object": s["intention"]["object"], "expect": [],
+                 "parameters": {k: s["args"][k] for k in s["intention"]["params"]}} for s in rows]
+        for n, row in enumerate(rows):
+            found = self.derived_write(row, rows[:n]) if row["op"] == "write_file" else None
+            if found is not None:           # the words are parameters, as in a plan's intention for such a write
+                words, held = found
+                done[n] = dict(done[n], parameters=done[n]["parameters"] | words, derived=held)
+        return {"goal": self.plan["goal"], "intentions": done}
+
+    def derived_write(self, row: dict, before: list) -> tuple[dict, dict] | None:
+        """CONTINUAL L17: ({argument: word}, {"ref", "source"}) of a verified typed write that is a closed transform
+        (vocab.DERIVED_CONTENT), its source named by its handle in the look the write was made on; None for any other
+        write, which stays text the model wrote. All of: the goal states the relation between this very file and a source;
+        an earlier verified call (`before`) read that source; the request asks for this and nothing else
+        (derived.asks_only); and the bytes written, by the digest the step was checked with, are exactly what
+        `derived.produce` makes of the source as the goal's check read it back (as it was before the acts when it is the
+        file written). `produce`'s own limits hold as in `derive_content`."""
+        path = row["args"].get("path")
+        digests = [q.get("sha256") for q in row["predicates"] if q["p"] == "file_digest" and q["path"] == path]
+        look = skills.seen(self.db, row["before_digest"])
+        for goal in self.plan["goal"]:
+            if goal["p"] not in vocab.DERIVED_CONTENT or goal["path"] != path:
+                continue
+            source = goal.get("source", path)
+            words = {k: goal[k] for k in vocab.DERIVED_CONTENT_ARGS.get(goal["p"], ())}
+            ref = ":".join((goal["p"], *words.values()))
+            read = any(s["op"] == "read_file" and s["args"].get("path") == source and "count" not in s["args"]
+                       for s in before)
+            entity = next((e for e in look.entities if e.role == "file" and e.name == source), None) \
+                if look is not None else None
+            files = self.read_back if source != path else self.baseline.files if self.baseline is not None else None
+            held = (files or {}).get(source)
+            text = held.get("text") if isinstance(held, dict) else None
+            if not read or entity is None or text is None or hygiene.flagged(text) \
+                    or derived.parse_content(ref) is None \
+                    or not derived.asks_only(goal["p"], skills.masked(self.objective,
+                                                                      words | {"path": path, "source": source})):
+                continue
+            made = derived.produce(goal["p"], tuple(words.values()), text)
+            if made is not None and digests == [hashlib.sha256(made.encode("utf-8")).hexdigest()]:
+                return words, {"ref": ref, "source": entity.h}
+        return None
 
     def verbs(self) -> list:
         return [it.verb for it in self.intentions.values()][:20] or ["discover"]
@@ -2377,6 +2417,7 @@ class Loop:
         with self.track("verifying", "check the goal"):
             p = self.look_again()
             files, why = self.read_paths(sorted(self.goal_paths(both)))
+            self.read_back = files
             plain = {i: verify.evaluate(g, None, p, files=files) for i, g in enumerate(both)
                      if g["p"] not in pr.RELATIONS}
             # R-12: what each passed plain predicate rests on (made before any reading call changes the latest look)
@@ -3190,6 +3231,9 @@ class Loop:
             with record.transaction(self.db):
                 if done is not None:                # CONTINUAL L15: what a skill may be learned from
                     self.set_plan(done)
+                    kept = {i for i, it in enumerate(done["intentions"]) if "derived" in it}
+                    self.history = [dict(h, role="file") if h["i"] in kept and h["verdict"] == "pass" else h
+                                    for h in self.history]      # its target is its source, as on the plan interface
                     try:
                         self.write(checkpoint=self.checkpoint("verify"))
                     except state.LostLease:         # another worker's task now: its checkpoint is not ours to write

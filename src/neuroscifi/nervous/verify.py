@@ -667,6 +667,11 @@ def _ini(text: str):
     return {(s, k): v for s in parser.sections() for k, v in parser.items(s, raw=True)}
 
 
+def asks_once(objective: str) -> str:
+    """The words of a request that ask for each line once ("" when it has none)."""
+    return " ".join(_ONCE.findall(objective or ""))
+
+
 def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first: dict | None, objective: str):
     """(verdict, why, unchanged) of a files relation (see `relate`)."""
     paths = [pred[k] for k in ("from", "to", "path", "source", "folder") if k in pred]
@@ -1298,6 +1303,6 @@ def uncovered(objective: str, passed, *, place_compared: bool = False) -> list[s
 
 
 __all__ = ["ALL", "ANSWER_KINDS", "COVER_WORDS", "KEPT_WORDS", "NO_CONDITION", "READ_KINDS", "Reader", "Reads",
-           "TOLERANCE", "Verdict", "answer_records", "channel_for", "claim", "composed", "evaluate", "evidence",
-           "found_records", "glob_match", "other_files", "other_records", "read_files", "reads", "record_key", "relate",
+           "TOLERANCE", "Verdict", "answer_records", "asks_once", "channel_for", "claim", "composed", "evaluate",
+           "evidence", "found_records", "glob_match", "other_files", "other_records", "read_files", "reads", "record_key", "relate",
            "relation_paths", "said_path", "select", "subject", "uncovered", "unsaid", "verify", "weakest", "without_answer"]

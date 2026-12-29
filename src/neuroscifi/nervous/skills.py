@@ -36,7 +36,8 @@ secret's value: a value is a reference the authority checks against the plan (`v
   target that does not stops the induction; a target with no name, anchored only by its role and position `nth`, is
   `no_name`: never a general step, lane N18). A step's value is a parameter's, secret's or key's name equal in
   every episode, or (lane N22, ruling R-19) a derived value, a move or a content transform the same in every episode,
-  its words slots of the plan's parameters (`_value_template`); a value the model composed (`text`) or copied from an
+  its words slots of the plan's parameters (`_value_template`; a typed write counts as one when its episode kept it so,
+  `_as_derived`, CONTINUAL L17, and then the `post` must state its relation); a value the model composed (`text`) or copied from an
   entity is `value_not_recorded`. A relation goal becomes the `post` with the same slots. When the full window does not
   align, the oldest episodes are dropped one at a time (the newest ones describe the place as it is now: an interface
   change). The lineage is sha256(environment + intent_class + env_class)[:16], or one of its own for a further wording; a body
@@ -404,8 +405,18 @@ def material(db, episode: dict) -> dict | None:
         {s["before_digest"] for s in steps} | {s["after_digest"] for s in steps}
     if any(flagged(record.percept_summary(db, d)) for d in digests if d):
         return None                                          # a planted instruction was in view
+    kept = {i: it["derived"] for i, it in enumerate(plan["intentions"]) if "derived" in it}
     return {"id": episode["id"], "plan": plan, "params": params_of(plan), "steps": [
-        s for s in steps if s["verdict"] == "pass" or acknowledged(s, episode)], "initial": episode["initial_digest"]}
+        _as_derived(s, kept) for s in steps if s["verdict"] == "pass" or acknowledged(s, episode)],
+        "initial": episode["initial_digest"], "typed_derived": bool(kept)}
+
+
+def _as_derived(step: dict, kept: dict) -> dict:
+    """A step as induction and replay read it: a typed write kept as derived content (CONTINUAL L17, `Loop.derived_write`;
+    `kept`: by intention) as the plan interface records one, its source the target. The row itself is never changed."""
+    held = kept.get(step["intention"]["i"]) if step["op"] == "write_file" else None
+    return step if held is None else dict(step, target=held["source"], args=dict(
+        step["args"], role="file", value={"source": "derived", "ref": held["ref"]}))
 
 
 def acknowledged(step: dict, episode: dict) -> bool:
@@ -663,7 +674,22 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
             "verbs": verbs, "params": slots.params(), "pre": pre, "steps": steps, "post": post,
             "recovery": {"on_fail": "escalate"}, "uses": [], "sources": [e["id"] for e in episodes],
             "held": list(held)}
+    if any(e["typed_derived"] for e in episodes) and not _states_its_content(body):
+        raise NoSkill("unbound_parameter")      # CONTINUAL L17: it would check less than the lessons' goals did
     return check_body(body)
+
+
+def _states_its_content(body: dict) -> bool:
+    """CONTINUAL L17: whether the `post` states, for each derived content step of a body, the relation it mirrors, of the
+    same source and words."""
+    for step in body["steps"]:
+        found = derived.parse_content((step["value"] or {}).get("derived"), template=True)
+        if found is not None and not any(
+                q["p"] == found[0] and q.get("source", q["path"]) == (step["target"] or {}).get("name")
+                and tuple(q[k] for k in vocab.DERIVED_CONTENT_ARGS.get(found[0], ())) == found[1]
+                for q in body["post"] if q["p"] in vocab.DERIVED_CONTENT):
+            return False
+    return True
 
 
 def _value_template(values, slots: _Slots) -> dict | None:
@@ -1100,7 +1126,7 @@ def _by_goal(db, environment, percept, plan, veto) -> tuple[list, list]:
     fit, or []; [(skill id, word of QUIET)] of those a rule held back, or [(None, a limit's word)])."""
     goal, said = plan.get("goal") or [], plan.get("objective") or ""
     rows = [r for r in record.skills(db, state="active", environment=environment, env_class=percept.env_class)
-            if r["body"] is not None]
+            if r["body"] is not None and _states_its_content(r["body"])]
     if not goal or not rows:
         return [], []
     if environment not in GOAL_PLACES:
