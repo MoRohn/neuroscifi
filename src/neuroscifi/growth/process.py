@@ -79,11 +79,12 @@ def _held(db, kind: str, ref: str) -> bool:
 # ---- one need, one opportunity -----------------------------------------------------------------------------------------
 
 def notice(db, *, kind: str, source: str, environment: str, env_class: str, effect_class: str, shape: dict, evidence,
-           now: float, components=(), project: str | None = None, parent: str | None = None, depth: int = 0) -> Noticed:
+           now: float, components=(), project: str | None = None, parent: str | None = None, depth: int = 0,
+           again: bool = False) -> Noticed:
     """What Rest, Sleep or ordinary use found. The same kind, place, effect and component lineages (`components`:
     skill ids, any version) are the same need: an open opportunity gains the evidence it lacks. `suppressed`: closed
     before, and every reference was seen then. `held`: another change of method is open. `gone`: the evidence, or a
-    component, is no longer held; what was forgotten starts nothing."""
+    component, is no longer held; what was forgotten starts nothing. `again`: store.note's."""
     evidence = list(dict.fromkeys((k, str(r)) for k, r in evidence))
     for ref_kind, _ref in evidence:
         store.word(ref_kind, vocab.REF_KINDS, "a kind")
@@ -95,7 +96,7 @@ def notice(db, *, kind: str, source: str, environment: str, env_class: str, effe
         lineages = sorted({p["lineage"] for p in parts})
         noted = store.note(db, kind=kind, source=source, environment=environment, env_class=env_class,
                            effect_class=effect_class, shape=shape, evidence=evidence, now=now, lineages=lineages,
-                           project=project, parent=parent, depth=depth)
+                           project=project, parent=parent, depth=depth, again=again)
         if not noted.new:
             held = store.get(db, noted.id)
             same = held["digest"] == store.digest_of(db, kind, environment, env_class, effect_class, lineages,
@@ -287,12 +288,15 @@ def take(db, step_id: str, holder: str, clock: Clock, *, mode: str, owner_ref: s
 def recheck(db, step_id: str, holder: str, now: float) -> str:
     """'' when the held step may still be done, else why not, with what follows from it done: the opportunity is
     withdrawn (`forgotten`, `undone`, `revoked`) or `expired` and the step gone, or a version its plan rests on is out
-    of use (`stale_version`): the step is cancelled and the opportunity planned again."""
+    of use (`stale_version`): the step is cancelled and the opportunity planned again. A review whose grant ended is
+    given back instead, and waits for the next (growth/lifecycle.py)."""
     with store.transaction(db):
         queue.assert_held(db, step_id, holder)
         held = _opportunity(db, queue.get(db, step_id)["opportunity_id"])
         why = standing(db, held, now)
-        if why:
+        if why == "revoked" and held["kind"] == "review":
+            queue.release(db, step_id, holder, why="grant")
+        elif why:
             close(db, held["id"], "withdrawn", why, now)
         elif held["state"] in vocab.UNDECIDED_STATES and held["expires_at"] is not None and held["expires_at"] <= now:
             why = "expired"

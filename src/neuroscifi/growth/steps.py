@@ -21,7 +21,8 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
 - `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
 - `settle`: the delayed retest, queued 30 days after the gate put a skill in use (or as the version of `retention` in
   force has it, rules.DAYS), with its forecast. `lost` ends the
-  opportunity as lapsed and opens a review of the skill.
+  opportunity as lapsed and opens a review of the skill. One that comes after its forecast ran out opens a review too, and one
+  that kept raising waits a day (lifecycle.AGAIN) and is tried again.
 - `lifecycle`: one due review of a skill in use (growth/lifecycle.py).
 - `challenge`, `compare`: another way of learning, held to cases of the past (growth/loop.py), only when `methods` says
   the ways may change, and only while no other step can be taken.
@@ -49,7 +50,7 @@ SLICE = 20.0                                        # seconds after which one ca
 CHOICE_KEEP = DAY                                   # the window of a step's forecast
 PLAN_KEEP = 30 * DAY                                # a plan not carried out by then expires
 RETEST_KEEP = 30 * DAY                              # how long the answer of a retest is waited for
-MOST_ERRORS = 3                                     # a step that raised on this take, or a later one, is given up
+MOST_ERRORS = 3                                     # a step whose work raised so often is given up; giving way never counts
 LEFT_OUT = {"compose": "composites", "research": "discovery", "harvest": "discovery"}   # a step already queued, too
 SHOWN = 4                                           # other steps named with a choice
 
@@ -249,9 +250,13 @@ class _Worker:
             if step["kind"] in LEFT_OUT and LEFT_OUT[step["kind"]] in self.off:
                 continue
             held = store.get(self.db, step["opportunity_id"])
-            if step["why"] == "error" and step["tries"] >= MOST_ERRORS:
+            if lifecycle.waits(self.db, held, self.now):
+                continue
+            if queue.errors_of(step) >= MOST_ERRORS:
                 if held["state"] in vocab.UNDECIDED_STATES:
                     process.close(self.db, held["id"], "rejected", "step_failed", self.now)
+                else:                                   # (the retest of a skill in use is owed: it only waits)
+                    queue.put_off(self.db, step["id"], self.now + lifecycle.AGAIN)
                 continue
             if step["kind"] in loop.KINDS:              # (after everything else)
                 if self.methods and times[step["kind"]]["check_s"] <= left:
@@ -605,8 +610,15 @@ def _retest_of(worker, step) -> dict:
 
 
 def _retested(worker, step):
+    """The answer the retest has. One whose forecast ran out before anything was tried is made up for by a review."""
+    from ..nervous import learn
+
     made = _retention(worker.db, step["opportunity_id"])
-    return {"outcome": made["outcome"]} if made and made["state"] == "resolved" else None
+    if not made or made["state"] != "resolved":
+        return None
+    if made["outcome"] == "unknown" and not made["resolved_ref"]:
+        learn.open_review(worker.db, _retest_of(worker, step)["skill"].removeprefix("skill:"), "overdue", worker.now)
+    return {"outcome": made["outcome"]}
 
 
 def _settle(worker, step, renew) -> Result:
