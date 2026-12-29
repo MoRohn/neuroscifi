@@ -180,7 +180,7 @@ def note(db, now: float) -> None:
         return
     with store.transaction(db):
         begun = {(o["effect_class"], o["env_class"], o["project_digest"]) for o in store.opportunities(
-            db, states=[s for s in vocab.UNDECIDED_STATES if s != "noted"]) if o["kind"] in process.ACQUIRED}
+            db, states=[s for s in vocab.UNDECIDED_STATES if s != "noted"], limit=None) if o["kind"] in process.ACQUIRED}
         for need in needs:
             digest = None if need.project is None else store.project_digest(db, need.project)
             if (need.effect, need.env_class, digest) in begun:
@@ -207,5 +207,5 @@ def holds_back(db, need: dict) -> bool:
     whose = None if need["owner"] is None else store.project_digest(db, need["owner"])
     wanted = (need["intent_class"], need["env_class"], whose)
     return any(waits(o) and (o["effect_class"], o["env_class"], o["project_digest"]) == wanted
-               for o in store.opportunities(db, states=("noted",))) and \
+               for o in store.opportunities(db, states=("noted",), limit=None)) and \
         set(need["episodes"]) <= _rested_on(db, *wanted[:2])
