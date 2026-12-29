@@ -37,14 +37,21 @@ def period(holder: str, clock=time.time):
         out = _advance(db, holder, clock, stop.left, mode="rest", owner_ref=f"period:{period_id}")
         if out["steps"] or out["operations"]:
             periods.spend(db, period_id, holder, seconds=out["seconds"], steps=out["steps"], operations=out["operations"])
+        if out["handoffs"]:
+            periods.hand_off(db, period_id, holder, "from_sleep")
         return out["left"]
     return work
 
 
-def cycle(db, cycle_id: str, step: str, *, holder: str, clock, stop, seconds: float = NIGHT) -> dict:
+def cycle(db, cycle_id: str, step: str, *, holder: str, clock, stop, since: float, seconds: float = NIGHT) -> dict:
+    """`since`: when the sub-step before this one ended. The opportunities are those of this call and of an earlier try
+    of the same sub-step, which died before Sleep wrote its row."""
+    from ..growth import steps
+
     until = time.monotonic() + seconds
-    return _advance(db, holder, clock, lambda: 0.0 if stop() else max(until - time.monotonic(), 0.0), mode="sleep",
-                    owner_ref=f"cycle:{cycle_id}", sleep_step=step, seconds=seconds)
+    out = _advance(db, holder, clock, lambda: 0.0 if stop() else max(until - time.monotonic(), 0.0), mode="sleep",
+                   owner_ref=f"cycle:{cycle_id}", sleep_step=step, seconds=seconds)
+    return out | {"opportunities": sorted({*out["opportunities"], *steps.ended(db, "sleep", since)})}
 
 
 def _resting(db) -> bool:

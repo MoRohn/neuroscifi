@@ -6,7 +6,7 @@ import pytest
 
 import chainkit as ck
 import sleep_testkit as sk
-from chainkit import DAY, MINUTE
+from chainkit import DAY, MINUTE, finish_task, person_asks
 from neuroscifi.growth import queue
 from neuroscifi.instance import schema
 from neuroscifi.nervous import trials
@@ -79,19 +79,6 @@ def test_the_person_back_in_the_middle_is_served_at_once_and_the_next_period_fin
     ck.in_use_once(world)
     assert len(world.trials("sandbox")) == len(ran) and world.closes[:2] == ["user_returned", "no_work"]
     served(world, before)
-
-
-def person_asks(world):
-    now = world.clock()
-    with ck.store.write(world.db):
-        world.db.execute("INSERT INTO web_tasks(id, objective, mode, status, origin, created_at, updated_at) "
-                         "VALUES('t-1', 'Which plover nests here?', 'quick_lookup', 'reading', 'cli', ?, ?)", (now, now))
-
-
-def finish_task(world):
-    world.machine.awake(MINUTE)
-    with ck.store.write(world.db):
-        world.db.execute("UPDATE web_tasks SET status='completed', finished_at=? WHERE id='t-1'", (world.clock(),))
 
 
 def test_sleep_alone_takes_the_same_chain_to_the_same_end(tmp_path, monkeypatch, no_model):

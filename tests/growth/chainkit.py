@@ -3,6 +3,7 @@ model carries, on a machine whose clocks the test moves, and the real timers tha
 from contextlib import closing
 from datetime import timezone
 from pathlib import Path
+import json
 import sqlite3
 import sys
 
@@ -12,12 +13,14 @@ for folder in ("nervous", "sleep", "rest"):
 import growthkit  # noqa: E402
 import nervous_typedkit as typed  # noqa: E402
 import restkit  # noqa: E402
+import sleep_testkit as sleepkit  # noqa: E402
 from neuroscifi.growth import forecasts, process, queue, steps  # noqa: E402
 from neuroscifi.growth import store as growth  # noqa: E402
 from neuroscifi.instance import store  # noqa: E402
-from neuroscifi.nervous import record  # noqa: E402
+from neuroscifi.nervous import record, trials  # noqa: E402
 from neuroscifi.resources import policy  # noqa: E402
-from neuroscifi.rest import config as rest_config, period, run  # noqa: E402
+from neuroscifi.rest import config as rest_config, period, run, work  # noqa: E402, F401
+from neuroscifi.sleep import cycle  # noqa: E402
 from neuroscifi.webcortex import scheduler  # noqa: E402
 
 MINUTE, DAY = 60.0, 86400.0
@@ -39,6 +42,10 @@ class Machine(restkit.Machine):
     @now.setter
     def now(self, value):
         self.clock.t = float(value)
+
+    def __call__(self, clock=None):
+        m = super().__call__()
+        return m if clock is None else m._replace(now=float(clock()))
 
 
 class World(typed.Person):
@@ -81,6 +88,9 @@ class World(typed.Person):
     def opportunity(self):
         (held,) = growth.opportunities(self.db)
         return held
+
+    def opportunity_state(self):
+        return next((o["state"] for o in growth.opportunities(self.db)), None)
 
     @property
     def steps(self):
@@ -140,3 +150,66 @@ def advance(world, *, holder=WORKER, left=600.0, cap=400, seconds=60.0, db=None,
                          clock=lambda: process.Clock(world.clock(), world.machine.mono, world.machine.boot),
                          tz=timezone.utc, mode=mode, seconds=seconds,
                          owner_ref=owner_ref or growthkit.PERIOD)
+
+
+# ---- between Rest and Sleep ------------------------------------------------------------------------------------------
+
+WINDOW = sleepkit.T0 + DAY                          # Sleep's window of the next day opens; it lasts two hours
+
+
+def until(world, at):
+    world.machine.awake(at - world.clock())
+
+
+def in_reach_of_the_window(tmp_path, monkeypatch, **rest):
+    """Three requests made, Sleep on, and the clock 45 minutes before its window: a gap opens a period before it."""
+    world = World(tmp_path, monkeypatch, **{"enabled": True} | rest)
+    world.three()
+    sleepkit.sleep_on(world.db)
+    until(world, WINDOW - 45 * MINUTE)
+    return world
+
+
+def night(world, passes=20, step=60.0):
+    """Sleep's timer from now on, every `step` seconds, until its cycle ends: the last pass's result."""
+    out = None
+    for _ in range(passes):
+        out = cycle.advance(world.db, world.clock())
+        world.machine.awake(step)
+        if out.get("state") in ("completed", "cancelled"):
+            break
+    return out
+
+
+def at_trial(monkeypatch, n, do):
+    """`do()` while the n-th sandbox trial from now runs; the list grows by one a trial run."""
+    real, ran = trials.sandbox, []
+
+    def sandbox(*args, **kwargs):
+        out = real(*args, **kwargs)
+        ran.append(1)
+        if len(ran) == n:
+            do()
+        return out
+    monkeypatch.setattr(trials, "sandbox", sandbox)
+    return ran
+
+
+def person_asks(world):
+    now = world.clock()
+    with store.write(world.db):
+        world.db.execute("INSERT INTO web_tasks(id, objective, mode, status, origin, created_at, updated_at) "
+                         "VALUES('t-1', 'Which plover nests here?', 'quick_lookup', 'reading', 'cli', ?, ?)", (now, now))
+
+
+def finish_task(world):
+    world.machine.awake(MINUTE)
+    with store.write(world.db):
+        world.db.execute("UPDATE web_tasks SET status='completed', finished_at=? WHERE id='t-1'", (world.clock(),))
+
+
+def night_results(world, cycle_id=None):
+    """{sub-step: its stored result} of the learning sub-steps, in the order they ended."""
+    return {s: json.loads(r) for s, r in world.db.execute(
+        "SELECT step, result FROM sleep_steps WHERE step LIKE 'nervous.%' AND (? IS NULL OR cycle_id=?) "
+        "ORDER BY finished_at, rowid", (cycle_id, cycle_id))}

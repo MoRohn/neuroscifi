@@ -48,7 +48,8 @@ def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref:
             sleep_step: str | None = None, seconds: float = SLICE, db_path=None) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day. Returns {"left": whether something could
-    go on at once, "steps", "trials", "operations", "promoted", "seconds"}."""
+    go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids worked on, "handoffs":
+    how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
     worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path)
@@ -63,6 +64,12 @@ def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref:
     return worker.out
 
 
+def ended(db, mode: str, since: float) -> set[str]:
+    """The opportunities of which a step ended in `mode` after `since`, from the stored steps: what a caller that died
+    before it noted its own work had done."""
+    return {s["opportunity_id"] for s in queue.steps(db, state="done") if s["mode"] == mode and s["finished_at"] > since}
+
+
 class _Worker:
     def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
@@ -71,7 +78,8 @@ class _Worker:
         self.started = time.monotonic()
         self.until = self.started + seconds
         self.passed_over: set = set()
-        self.out = {"left": False, "steps": 0, "trials": 0, "operations": 0, "promoted": 0}
+        self.out = {"left": False, "steps": 0, "trials": 0, "operations": 0, "promoted": 0, "opportunities": [],
+                    "handoffs": 0}
 
     @property
     def now(self) -> float:
@@ -182,12 +190,27 @@ class _Worker:
                 process.foresee_step(self.db, step["id"], self.now, choice=step["kind"], version=planner.VERSION,
                                      probability=step["why"]["success"], inputs=step["why"] | {"left_s": int(left)},
                                      expires_at=self.now + CHOICE_KEEP, alternatives=_alternatives(found[1:]))
+            of, crossed, before = queue.get(self.db, step["id"])["opportunity_id"], self.crossed(step), self.out["operations"]
             word = self.perform(step)
+            if word in ("done", "failed") or self.out["operations"] > before:
+                self.out["opportunities"] = list(dict.fromkeys([*self.out["opportunities"], of]))
+                self.out["handoffs"] += crossed
             if word == "done":
                 self.out["steps"] += 1
+            elif word == "unavailable" and self.over():
+                return True                         # it gave way to the end of the time, and goes on later
             else:                                   # (busy, refused, stopped or failed: not again in this call)
                 self.passed_over.add(step["id"])
             self.queue()
+
+    def crossed(self, chosen: dict) -> bool:
+        """Whether this step goes on with what the other mode began: the last begun step of an acquisition, or this very
+        step, was the other's. (A retest a month later is not a handoff.)"""
+        if chosen["kind"] == "settle" and not chosen["begun"]:
+            return False
+        of = queue.get(self.db, chosen["id"])["opportunity_id"]
+        begun = [s for s in queue.steps(self.db, opportunity_id=of) if s["intent"] is not None]
+        return bool(begun) and begun[-1]["mode"] != self.mode
 
     def perform(self, chosen: dict) -> str:
         do = EXECUTORS[chosen["kind"]]
