@@ -6,10 +6,10 @@ import pytest
 
 import chainkit as ck
 import nervous_typedkit as typed
-from neuroscifi.growth import planner, process, queue, steps, view
+from neuroscifi.growth import planner, queue, steps, view
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import learning_gate as gate, store
-from neuroscifi.nervous import compose, learn, record, skills
+from neuroscifi.nervous import compose, learn, record, skills, trials
 from neuroscifi.rest import work
 from neuroscifi.webcortex import projects
 
@@ -162,13 +162,33 @@ def test_a_refused_composition_ends_with_its_word(world, monkeypatch):
     assert view.item(world.db, need)["why"] == view.WHY["conflict"]
 
 
-def test_a_component_taken_back_ends_the_need_and_the_composite(world):
+def test_a_component_taken_back_ends_the_need_and_no_request_is_carried_by_the_composite(world):
+    asked = whole(world)
+    ck.advance(world, cap=10_000)
+    (skill,), (need,) = built(world), composites(world)
+    assert (skill["state"], need["state"]) == ("active", "active")
+    part = skill["body"]["uses"][0]["skill"]
+    gate.undo(world.db, part, world.clock())
+    ck.advance(world, cap=10_000)
+    assert [(o["id"], o["state"]) for o in composites(world)] == [(need["id"], "withdrawn")]
+    assert {s["state"] for s in queue.steps(world.db, opportunity_id=need["id"])} == {"done"}         # (nothing left to do)
+    assert record.skill(world.db, part)["state"] == "rolled_back"
+    assert compose.standing(world.db, skill["body"]) == "undone"
+    assert [s["id"] for s in built(world)] == [skill["id"]]                       # and none is built in its place
+    assert whole(world).episode["skill_id"] is None and asked.episode["skill_id"] is None
+
+
+def test_a_composite_whose_part_the_owner_took_back_is_no_longer_in_use(world):
     whole(world)
     ck.advance(world, cap=10_000)
     (skill,) = built(world)
+    assert skill["state"] == "active"
     gate.undo(world.db, skill["body"]["uses"][0]["skill"], world.clock())
-    assert process.standing(world.db, composites(world)[0], world.clock()) == "undone"
-    assert compose.standing(world.db, skill["body"]) == "undone"
+    for _ in range(3):
+        world.machine.awake(86400.0)
+        ck.advance(world, cap=10_000)
+    assert record.skill(world.db, skill["id"])["state"] != "active"
+    assert skill["id"] not in {i["id"] for i in gate.listing(world.db, now=world.clock())["items"]}
 
 
 def test_a_component_replaced_while_the_composite_waits_is_pinned_anew(world):
@@ -183,13 +203,15 @@ def test_a_component_replaced_while_the_composite_waits_is_pinned_anew(world):
     part = record.skill(world.db, first["body"]["uses"][0]["skill"])
     body = dict(part["body"], steps=[dict(part["body"]["steps"][0], expect=[])])
     newer = skills.propose(world.db, body, world.clock(), lineage=part["lineage"])
-    record.move_skill(world.db, newer, "proposed", "eligible", "trials_passed", world.clock())
+    trials.evaluate(world.db, newer, world.clock(), db_path=world.path)
     skills.promote(world.db, newer, world.clock())
     for _ in range(3):
         ck.advance(world, cap=10_000)
-    pins = {s["state"]: {p["skill"] for p in s["body"]["uses"]} for s in built(world)}
-    assert newer in set().union(*pins.values())
-    assert part["id"] not in pins.get("active", set())
+    (used,) = [s for s in built(world) if s["state"] == "active"]
+    assert {p["skill"] for p in used["body"]["uses"]} == {newer, first["body"]["uses"][1]["skill"]}
+    assert record.skill(world.db, first["id"])["state"] == "proposed"              # (the one with the old part: never in use)
+    (need,) = composites(world)
+    assert (need["state"], need["decided_by"]) == ("active", f"skill:{used['id']}")
 
 
 def test_every_word_a_composition_can_end_with_has_a_plain_sentence():

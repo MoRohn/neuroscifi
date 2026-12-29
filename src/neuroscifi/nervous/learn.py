@@ -987,8 +987,8 @@ METHOD_SHARE = 0.2                                  # of a day's sandbox operati
 
 
 def room(db, day: str, cap: int, *, method: bool = False) -> int:
-    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass; `method`: for work on the ways
-    of learning, which has a share of them."""
+    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass while Rest is on; `method`: for work
+    on the ways of learning, which has a share of them."""
     used, method_used = record.trial_day(db, day)
     return max(min(cap - used, int(cap * METHOD_SHARE) - method_used) if method else cap - used, 0)
 
