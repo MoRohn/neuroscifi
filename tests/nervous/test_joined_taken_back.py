@@ -146,6 +146,15 @@ def test_undoing_the_joined_version_after_the_one_joined_in_ends_both(me):
     assert in_use(me) == [] and not says_first(me, 1) and not says_other(me, 2)
 
 
+def test_rolling_back_the_joined_version_after_an_undo_of_the_one_joined_in_restores_nothing(me):
+    """The undo refused what both do, so the first version does not return either: too little is put back, never too much."""
+    first, second, kept = joined(me)
+    gate.undo(me.db, second["id"], me.clock())
+    assert skills.rollback(me.db, kept["id"], me.clock())["restored"] is None
+    assert stands(me, first)[0] == "superseded" and stands(me, kept) == ("rolled_back", "owner")
+    assert in_use(me) == [] and not says_first(me, 1) and not says_other(me, 2)
+
+
 def test_undoing_a_waiting_version_joined_from_two_in_use_takes_no_lesson_from_them(me, monkeypatch):
     first, second, made = waiting(me, monkeypatch)
     gate.undo(me.db, made["id"], me.clock())
