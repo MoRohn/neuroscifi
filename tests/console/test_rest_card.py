@@ -204,3 +204,11 @@ def test_a_paired_device_can_neither_read_the_card_nor_flip_the_switch(tmp_path)
             assert config.load(db).config.enabled is False
     finally:
         spark.close()
+
+
+def test_the_card_cannot_let_the_ways_of_learning_change(world):
+    """That switch is the terminal's (L28): a request that names it is refused whole."""
+    for body in ({"method_changes": True}, {"enabled": True, "method_changes": True}):
+        assert world.client.post("/api/rest/config", body)[0] == 400
+    world.client.ok("POST", "/api/rest/config", {"enabled": True})
+    assert settings(world.path).config.method_changes is False
