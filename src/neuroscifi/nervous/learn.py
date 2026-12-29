@@ -45,31 +45,37 @@ def reason(db, skill_id: str) -> str:
     return record.skill(db, skill_id)["reason"]
 
 
-def needs(db, now: float) -> list[dict]:
-    """The classes a skill could be drawn from: {environment, env_class, intent_class, verbs, episodes, skill}. `skill`:
-    the id of the one in use, and then `episodes` are the lessons that came after it and are not among its sources."""
+def needs(db, now: float, owner=lambda episode: None) -> list[dict]:
+    """The classes a skill could be drawn from: {environment, env_class, intent_class, verbs, episodes, skill, owner}.
+    `skill`: the id of the one in use, and then `episodes` are the lessons that came after it and are not among its
+    sources. `owner`: whose a lesson is, any word; lessons of two owners are never counted together."""
     cfg = config.load(db).config
     k, out = max(skills.MIN_SOURCES, int(cfg.skill_k)), []
     for intent_class, env_class in skills.due(db, cfg):
-        lessons = [record.episode(db, found["id"]) for found in skills.candidates(db, intent_class, env_class, k)]
-        if len(lessons) < k:
-            continue
-        need = {"environment": lessons[0]["environment"], "env_class": env_class, "intent_class": intent_class,
-                "verbs": sorted(set(lessons[0]["verbs"])), "skill": None}
-        active = in_use(db, skills.lineage_of(need["environment"], intent_class, env_class))
-        if active is not None:
-            drawn = set(record.skill_sources(db, active["id"]))
-            lessons = [e for e in lessons if e["id"] not in drawn and e["finished_at"] > active["created_at"]]
-            need["skill"] = active["id"]
-        if lessons:
-            out.append(need | {"episodes": [e["id"] for e in lessons]})
+        owned = {}
+        for found in skills.candidates(db, intent_class, env_class, k):
+            lesson = record.episode(db, found["id"])
+            owned.setdefault(owner(lesson), []).append(lesson)
+        for whose, lessons in owned.items():
+            if len(lessons) < k:
+                continue
+            need = {"environment": lessons[0]["environment"], "env_class": env_class, "intent_class": intent_class,
+                    "verbs": sorted(set(lessons[0]["verbs"])), "skill": None, "owner": whose}
+            active = in_use(db, skills.lineage_of(need["environment"], intent_class, env_class))
+            if active is not None:
+                drawn = set(record.skill_sources(db, active["id"]))
+                lessons = [e for e in lessons if e["id"] not in drawn and e["finished_at"] > active["created_at"]]
+                need["skill"] = active["id"]
+            if lessons:
+                out.append(need | {"episodes": [e["id"] for e in lessons]})
     return out
 
 
 def requests(db, intent_class: str, env_class: str, since: float) -> list[dict]:
-    """The class's finished requests since then: when, how long, how many model calls, by a skill or not, verified or not."""
-    return [dict(zip(("at", "seconds", "calls", "reflex", "verified"), r)) for r in db.execute(
-        "SELECT finished_at, max(finished_at-started_at, 0), model_calls, reflex, outcome='verified' FROM "
+    """The class's finished requests since then: which, when, how long, how many model calls, by a skill or not, verified
+    or not."""
+    return [dict(zip(("id", "at", "seconds", "calls", "reflex", "verified"), r)) for r in db.execute(
+        "SELECT id, finished_at, max(finished_at-started_at, 0), model_calls, reflex, outcome='verified' FROM "
         "nervous_episodes WHERE intent_class=? AND env_class=? AND device='home' AND finished_at>=? ORDER BY finished_at",
         (intent_class, env_class, since))]
 
@@ -103,12 +109,31 @@ def built(db, environment: str, intent_class: str, env_class: str) -> str | None
     return max(rows, key=lambda r: r["version"])["id"] if rows else None
 
 
-def build(db, environment: str, intent_class: str, env_class: str, now: float, guard) -> tuple[str | None, str]:
-    """(the skill induced, or the version already waiting when the lessons give nothing new, or None; skills.WORDS)."""
-    with record.transaction(db):
-        guard(db, 0)
-        out = skills.induce(db, intent_class, env_class, now)
-        return out["skill"] or built(db, environment, intent_class, env_class), out["word"]
+class _Mixed(Exception):
+    """A skill would rest on a lesson that is not the need's."""
+
+
+def build(db, environment: str, intent_class: str, env_class: str, now: float, guard,
+          usable=lambda episode_id: True) -> tuple[str | None, str]:
+    """(the skill induced, or the version already waiting when the lessons give nothing new, or None; skills.WORDS).
+    `usable`: which lessons may teach it. Nothing is made that rests on another, an earlier version's included."""
+    k = max(skills.MIN_SOURCES, int(config.load(db).config.skill_k))
+    try:
+        with record.transaction(db):
+            guard(db, 0)
+            asked = {}                              # (each wording alone, as skills.induce has them)
+            for lesson in skills.candidates(db, intent_class, env_class, k):
+                if usable(lesson["id"]):
+                    asked.setdefault(lesson["asked"], []).append(lesson)
+            done = [skills._induce(db, lessons, intent_class, env_class, now, k)
+                    for lessons in asked.values() if len(lessons) >= k]
+            made = [d["skill"] for d in done if d["skill"] is not None]
+            if not all(usable(e) for skill_id in made for e in record.skill_sources(db, skill_id)):
+                raise _Mixed()
+            return (made[0] if made else built(db, environment, intent_class, env_class),
+                    "induced" if made else done[0]["word"] if done else "not_enough")
+    except _Mixed:
+        return None, "not_enough"
 
 
 # ---- trials ----------------------------------------------------------------------------------------------------------
