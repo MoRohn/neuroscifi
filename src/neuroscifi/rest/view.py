@@ -2,6 +2,8 @@
 use. Read only."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from ..instance import store
 from . import config, observe, period, run, timing
 from .admit import ENTRY, REFUSALS, admit
@@ -50,6 +52,101 @@ CLOSED = {
     "no_work": "it found nothing more to do", "no_time": "one pass by hand leaves no period open",
     "lost": "the watch was broken", "rest_off": "Rest is off",
 }
+# the card has no terminal: these three words' sentences above name a command or a thing the page does not say
+CARD_WHY = {
+    "settings_unreadable": "its settings cannot be read, so it is off; turning Rest on writes new ones",
+    "writes_paused": "saving is paused for now",
+}
+CARD_GRANT = "It waits until you allow the place."          # growth/view.WHY["grant"] without its command
+DAMAGED = "Your saved Rest settings could not be read, so Rest is off. Turning it on writes new ones."
+
+
+def looks_again(seconds: float) -> str:
+    return f"It looks again in about {max(round(seconds / 60), 1)} minutes."
+
+
+def open_period(held: dict, tz) -> str:
+    return (f"Open period: since {datetime.fromtimestamp(held['opened_at'], tz):%H:%M}, "
+            f"{held['spent'].get('steps', 0)} learning steps done.")
+
+
+def summary_line(out: dict) -> str:
+    """`summary`'s first sentence."""
+    if not out["periods"] and not out["learned"] and not out["left"]:
+        return f"Nothing to report: Rest has not run in the last {out['days']} days."
+    return (f"In the last {out['days']} days Rest ran {out['periods']} time{'s' if out['periods'] != 1 else ''}, "
+            f"with {out['steps']} learning step{'s' if out['steps'] != 1 else ''}.")
+
+
+def person_name(name: str) -> str:
+    return "You" if name == "owner" else f"A family member ({name})"
+
+
+def timing_lines(out: dict) -> list[str]:
+    """`people`'s sentences."""
+    lines = ["Timing is on: only when a break from you began and ended is kept, to the nearest 5 minutes."
+             if out["on"] else "Timing is off: no new break is recorded, and Rest waits a fixed time."]
+    if not out["people"]:
+        lines.append("Nothing is kept about your breaks yet.")
+    for p in out["people"]:
+        kept = (f"{p['returns']} break{'s' if p['returns'] != 1 else ''} you came back from"
+                f" and {p['censored']} that could not be watched to the end")
+        if p["status"] == "personal":
+            lines.append(f"{person_name(p['person'])}: it uses your own breaks ({kept}).")
+        else:
+            lines.append(f"{person_name(p['person'])}: it waits {out['gap_minutes']} minutes, because "
+                         f"{TIMING.get(p['reason'], 'a plain delay is used')} ({p['reason']}). Kept: {kept}.")
+    return lines
+
+
+def card(db, now: float, m) -> dict:
+    """The console's Rest card: `record` and growth's listing, in sentences. {on, mode, problem, state, ran, groups,
+    timing}. Read only."""
+    from ..growth import store as growth_store, view as growth
+    from ..sleep import admit as sleep_admit
+
+    loaded, rec = config.load(db), record(db, now, m)
+    cfg, tz = loaded.config, sleep_admit.boundary(db, now)[2]
+    held = period.current(db)
+    state = [f"Rest is {'on' if cfg.enabled else 'off'}."]
+    if cfg.enabled:
+        why = rec["reason"]
+        state.append("It is resting now." if why is None else f"It is not resting now: {CARD_WHY.get(why, WHY[why])}.")
+        if why == "nothing_to_do":
+            state.append(looks_again(rec["next_check"]))
+        if held:
+            state.append(open_period(held, tz))
+        plan = timing.plan(db, cfg, m, rec["gap_seconds"], tz) if m else timing.delay(cfg, "unwatched")
+        state.append(f"It waits {round(plan.wait / 60)} minutes: {TIMING.get(plan.reason, 'a plain delay')}.")
+    ran = [summary_line(summary(db, now))]
+    last = period.periods(db, 1)
+    if last:
+        ran.append(f"It last ran on {datetime.fromtimestamp(last[0]['opened_at'], tz):%a %d %b at %H:%M}.")
+    shown = growth.listing(db)
+    for item in shown:
+        source = growth_store.get(db, item["id"])["source"]
+        item["because"] = f"Noticed because {growth.NEEDS[source]}."
+        if item["reason"] == "grant":
+            item["why"] = CARD_GRANT
+    groups = [{"group": group, "heading": heading.rstrip(":"),
+               "items": [{k: i[k] for k in ("id", "words", "because", "why", "undo")} for i in found]}
+              for group, heading in growth.GROUPS if (found := [i for i in shown if i["group"] == group])]
+    kept = people(db, now)
+    timed = None
+    if cfg.enabled or kept["people"]:
+        lines = timing_lines(kept)
+        if not cfg.enabled:
+            lines[0] = "Rest is off, so no new break is recorded."
+        # (the fixed word in parentheses is for scripts, as in the terminal)
+        for p in kept["people"]:
+            lines = [line.replace(f" ({p['reason']})", "") for line in lines]
+        others = any(p["person"] != "owner" for p in kept["people"])
+        timed = {"on": kept["on"], "lines": lines,
+                 "forget": ["owner", "all"] if others else ["owner"] if kept["people"] else []}
+    return {"on": cfg.enabled, "mode": rec["mode"], "problem": DAMAGED if loaded.problem else None, "state": state,
+            "ran": ran, "groups": groups, "timing": timed}
+
+
 def refusal(db, loaded, held, m) -> tuple[str | None, float]:
     """(why it is not resting now, None when it is; the seconds until it looks again, 0 when that is not known)."""
     if m is None:

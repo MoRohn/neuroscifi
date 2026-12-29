@@ -15,7 +15,6 @@ why follows its sentence in parentheses, for scripts. `status` writes nothing, a
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
 import json
 import sys
 import time
@@ -23,7 +22,8 @@ import time
 from ..instance import store
 from ..instance.errors import InstanceError
 from . import config, observe, period, run, timing, work
-from .view import CLOSED, TIMING, WHY, people, refusal, summary
+from .view import (CLOSED, TIMING, WHY, looks_again, open_period, people, refusal, summary, summary_line,
+                   timing_lines)
 
 BY = "owner:cli"
 _now = time.time
@@ -39,26 +39,29 @@ def _because(word: str) -> str:
 
 # ---- the switch ------------------------------------------------------------------------------------------------------
 
+def switch(db, on: bool, now: float, *, by: str) -> tuple[dict, list[str]]:
+    """Turn Rest on or off, for the terminal and the console: ({"on", "changed"}, the sentences)."""
+    loaded = config.load(db)
+    cfg = replace(loaded.config, enabled=on, idle=on or loaded.config.idle)
+    word = "on" if on else "off"
+    if loaded.problem is None and cfg == loaded.config:
+        return {"on": on, "changed": False}, [f"Rest is already {word}."]
+    held = period.current(db)
+    with store.write(db):
+        config.write_row(db, cfg, now, by=by)
+    lines = [f"Rest is {word}."]
+    if loaded.problem:
+        lines.append("The old settings could not be read; the defaults are used.")
+    if on:
+        lines.append(f"It starts once you have been away for {cfg.gap_minutes} minutes, while the research worker "
+                     "runs, and stops when you are back.")
+    elif held:
+        lines.append("The open period ends at the research worker's next turn.")
+    return {"on": on, "changed": True}, lines
+
+
 def _switch(on: bool):
-    def command(db, args, now):
-        loaded = config.load(db)
-        cfg = replace(loaded.config, enabled=on, idle=on or loaded.config.idle)
-        word = "on" if on else "off"
-        if loaded.problem is None and cfg == loaded.config:
-            return {"on": on, "changed": False}, [f"Rest is already {word}."]
-        held = period.current(db)
-        with store.write(db):
-            config.write_row(db, cfg, now, by=BY)
-        lines = [f"Rest is {word}."]
-        if loaded.problem:
-            lines.append("The old settings could not be read; the defaults are used.")
-        if on:
-            lines.append(f"It starts once you have been away for {cfg.gap_minutes} minutes, while the research worker "
-                         "runs, and stops when you are back.")
-        elif held:
-            lines.append("The open period ends at the research worker's next turn.")
-        return {"on": on, "changed": True}, lines
-    return command
+    return lambda db, args, now: switch(db, on, now, by=BY)
 
 
 # ---- status ----------------------------------------------------------------------------------------------------------
@@ -84,11 +87,9 @@ def _cmd_status(db, args, now):
     elif why != "rest_off":
         lines.append(f"It is not resting now: {_because(why)}.")
     if why == "nothing_to_do":
-        lines.append(f"It looks again in about {max(round(wait / 60), 1)} minutes.")
+        lines.append(looks_again(wait))
     if held:
-        spent = held["spent"]
-        lines.append(f"Open period: since {datetime.fromtimestamp(held['opened_at'], tz):%H:%M}, "
-                     f"{spent.get('steps', 0)} learning steps done.")
+        lines.append(open_period(held, tz))
     else:
         lines.append("Open period: none.")
     lines.append(f"Trial allowance today: {used} of {cfg.trial_operations} sandbox operations used.")
@@ -99,68 +100,60 @@ def _cmd_status(db, args, now):
 
 # ---- the timing and the summary --------------------------------------------------------------------------------------
 
-def _person(name: str) -> str:
-    return "You" if name == "owner" else f"A family member ({name})"
-
-
 def _cmd_timing_show(db, args, now):
     out = people(db, now)
-    lines = ["Timing is on: only when a break from you began and ended is kept, to the nearest 5 minutes."
-             if out["on"] else "Timing is off: no new break is recorded, and Rest waits a fixed time."]
-    if not out["people"]:
-        lines.append("Nothing is kept about your breaks yet.")
-    for p in out["people"]:
-        kept = (f"{p['returns']} break{'s' if p['returns'] != 1 else ''} you came back from"
-                f" and {p['censored']} that could not be watched to the end")
-        if p["status"] == "personal":
-            lines.append(f"{_person(p['person'])}: it uses your own breaks ({kept}).")
-        else:
-            lines.append(f"{_person(p['person'])}: it waits {out['gap_minutes']} minutes, because "
-                         f"{TIMING.get(p['reason'], 'a plain delay is used')} ({p['reason']}). Kept: {kept}.")
+    lines = timing_lines(out)
     if out["people"]:
         lines.append("To delete it: nsf rest timing forget (add --person all for everyone).")
     return out, lines
 
 
+def timing_switch(db, on: bool, now: float, *, by: str, delete_how: str = ".") -> tuple[dict, list[str]]:
+    """Record breaks, or record no new one, for the terminal and the console. `delete_how` ends the sentence about
+    what is already kept (the terminal names its command)."""
+    loaded = config.load(db)
+    cfg = replace(loaded.config, observe=on)
+    word = "on" if on else "off"
+    if loaded.problem is None and cfg == loaded.config:
+        return {"on": on, "changed": False}, [f"Timing is already {word}."]
+    with store.write(db):
+        config.write_row(db, cfg, now, by=by)
+    lines = [f"Timing is {word}."]
+    if loaded.problem:
+        lines.append("The old settings could not be read; the defaults are used.")
+    if not on:
+        lines.append(f"No new break is recorded. What is already kept stays until you delete it{delete_how}")
+    return {"on": on, "changed": True}, lines
+
+
 def _timing_switch(on: bool):
-    def command(db, args, now):
-        loaded = config.load(db)
-        cfg = replace(loaded.config, observe=on)
-        word = "on" if on else "off"
-        if loaded.problem is None and cfg == loaded.config:
-            return {"on": on, "changed": False}, [f"Timing is already {word}."]
-        with store.write(db):
-            config.write_row(db, cfg, now, by=BY)
-        lines = [f"Timing is {word}."]
-        if loaded.problem:
-            lines.append("The old settings could not be read; the defaults are used.")
-        if not on:
-            lines.append("No new break is recorded. What is already kept stays until you delete it: "
-                         "nsf rest timing forget")
-        return {"on": on, "changed": True}, lines
-    return command
+    return lambda db, args, now: timing_switch(db, on, now, by=BY, delete_how=": nsf rest timing forget")
 
 
-def _cmd_timing_forget(db, args, now):
+def forget(db, person: str, now: float) -> tuple[dict, list[str]]:
+    """Delete the kept breaks of one person, or of "all", for the terminal and the console."""
     from ..growth import forecasts
 
-    names = {args.person}
-    if args.person == "all":
+    names = {person}
+    if person == "all":
         names = {p["person"] for p in people(db, now)["people"]} | {m["person"] for m in observe.marks(db)}
         names |= {f["subject"] for f in forecasts.forecasts(db, kind=timing.KIND) if f["subject"] != timing.PERIOD}
     removed = sum(observe.forget_person(db, name) for name in sorted(names))
-    whose = {"owner": "your", "all": "everyone's"}.get(args.person, "that person's")
+    whose = {"owner": "your", "all": "everyone's"}.get(person, "that person's")
     if not removed:
         return {"removed": 0}, [f"There was nothing of {whose} timing to delete."]
     return {"removed": removed}, [f"Deleted {whose} timing: {removed} record{'s' if removed != 1 else ''}."]
 
 
+def _cmd_timing_forget(db, args, now):
+    return forget(db, args.person, now)
+
+
 def _cmd_summary(db, args, now):
     out = summary(db, now)
+    lines = [summary_line(out)]
     if not out["periods"] and not out["learned"] and not out["left"]:
-        return out, [f"Nothing to report: Rest has not run in the last {out['days']} days."]
-    lines = [f"In the last {out['days']} days Rest ran {out['periods']} time{'s' if out['periods'] != 1 else ''}, "
-             f"with {out['steps']} learning step{'s' if out['steps'] != 1 else ''}."]
+        return out, lines
     from ..growth import view as growth
 
     lines += growth.said(out["learned"] + ([{"word": "left", "n": out["left"]}] if out["left"] else []))

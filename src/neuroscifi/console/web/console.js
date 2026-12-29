@@ -517,7 +517,7 @@ async function loadOverview() {
 // ---- Growth: development counters, what it imagined, curiosity (PRESENCE_ARCHITECTURE §3.2) ------------------------
 
 async function loadGrowth() {
-  loadImagined(); loadSleep();
+  loadImagined(); loadSleep(); loadRest();
   const r = await load('growth', ['development', 'curiosityList'].map($),
     () => Promise.all([api('GET', '/api/inventory'), api('GET', '/api/web/status')]));
   if (!r) return;
@@ -3888,6 +3888,13 @@ function loadSleep() {
                 ApiError, h, view: () => state.view, offline: () => state.offline };
   import('/sleep.mjs').then((m) => m.show(ctx))
     .catch((error) => { fill($('sleepCard'), h('p', { class: 'msg error', text: `The Sleep card could not load: ${errorText(error)}` })); });
+}
+
+// The Growth view's Rest card (console/web/rest.mjs; GET /api/rest), under the Sleep card and loaded the same way.
+function loadRest() {
+  const ctx = { api, load, act, redraw, empty, badge, agentText, h };
+  import('/rest.mjs').then((m) => m.show(ctx))
+    .catch((error) => { fill($('restCard'), h('p', { class: 'msg error', text: `The Rest card could not load: ${errorText(error)}` })); });
 }
 
 // LIVING S2b-2 (ADR-116): the answer's frame (presence/answer-frame.mjs) above today's report sections: the form the

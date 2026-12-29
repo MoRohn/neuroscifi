@@ -93,12 +93,18 @@ class Refused(Exception):
     pass
 
 
-def _cmd_undo(db, args, now):
-    skill_id = _skill_of(db, args.id)
+def undo(db, ident: str, now: float) -> tuple[dict, list[str]]:
+    """The owner's undo of what an ID of the list put to use, for the terminal and the console: (the learning gate's
+    answer, the sentences). NotFound or Refused."""
+    skill_id = _skill_of(db, ident)
     learning_gate.ensure(db, now)
     named = {i["id"]: i["words"] for i in learning_gate.listing(db, now=now)["items"]}.get(skill_id, "that procedure")
     done = learning_gate.undo(db, skill_id, now)
     return done, [f"Undone: {named}. {words('It is not learned again from the same examples.')}"]
+
+
+def _cmd_undo(db, args, now):
+    return undo(db, args.id, now)
 
 
 def _handler(command):

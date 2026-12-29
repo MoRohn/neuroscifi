@@ -52,12 +52,12 @@ Everything NeuroSciFi's web pages let a person do, tell a person, or hold a pers
 
 | Where | Destinations | Disclosures | Limits | After a failure | Live regions |
 |---|---|---|---|---|---|
-| Owner console | 112 | 57 | 16 | 14 | 64 |
+| Owner console | 113 | 57 | 16 | 14 | 65 |
 | Pocket (phones, tablets and computers) | 65 | 26 | 25 | 60 | 17 |
 | Device setup page | 4 | 3 | 1 | 1 | 1 |
 | Presence gallery (development page) | 6 | 0 | 0 | 0 | 2 |
 | Only on the command line | 19 | — | — | — | — |
-| **All 409 rows** | **206** | **86** | **42** | **75** | **84** |
+| **All 410 rows** | **207** | **86** | **42** | **75** | **85** |
 
 Live regions are counted once each, under the app whose row records them first; the voice panel's and the Presence figure's regions belong to rows of both the console and Pocket.
 
@@ -110,6 +110,7 @@ The owner's console on the machine (`nsf console`, neurosf.localhost on loopback
 | **Language model**<br>`console.research.llm` | Overview · `console/web/index.html:47` | See the state of the local language model that writes summaries from the collected evidence. | Owner | — | Read only; opening it asks the model's server for its state. Since LIVING S3a (owner decision LIVING-ANSWERS 2, ADR-119) on Overview, after Provider health: opening Overview asks it, opening Research no longer does. | System · Control mode · `#overview` |
 | **Curiosity**<br>`console.research.curiosity` | Growth · `console/web/index.html:452` | See what NeuroSciFi would look into next, ranked by how much it expects to learn for the cost. | Owner | — | Read only; making proposals is command line only. | Mind · Control mode · `#growth` (new) |
 | **Sleep**<br>`console.growth.sleep` | Growth · `console/web/index.html:447` | See whether sleep is off, on or in a cycle, its next window, the phase it is in and its last cycles; read the last cycle's report as three plain lines (what was looked over, what was researched and kept, what needs you), with the whole report (each phase's lines in plain words with their counts and, behind Record ids, the records behind them) in one disclosure and its steps under Technical detail; the agenda of research (its counts by status, its items under Technical detail) and the candidate policies with their recorded results; turn sleep on (after confirming) or off, start a cycle now (after confirming its budget), wake it, pause, resume or cancel it, and change its weekly windows, intensity and longest cycle. | Owner | reaches the web | The first card of Growth, drawn by sleep.mjs (loaded on the first visit) from GET /api/sleep only. Turning sleep off cancels an open cycle. Neither the card nor its routes run the cycle: the scheduler (nsf start or the tick timer) does, and the card says plainly when neither runs. Without an id: “Sleep” (tick box); “Sleep now” (button); “Wake” (button); “Pause” (button); “Resume” (button); “Cancel the cycle” (button); “The whole report” (fold); “Record ids: {line}” (fold); “Technical detail: {what}” (fold); “Schedule, intensity and budget” (fold); “Sleep on {day}” (tick box); “{day}: from” (text field); “{day}: until” (text field); “Intensity” (list); “Longest cycle (minutes)” (number field); “Save” (button); “Undo changes” (button). | Mind · Control mode · `#growth` (new) |
+| **Rest**<br>`console.growth.rest` | Growth · `console/web/index.html:553` | See whether Rest is on, why it is or is not resting now and how long it waits, when it last ran and what it did; see what your Neuro agent is learning and has learned, each with its reason, and take back a learned procedure; turn Rest on or off; see what is kept about your breaks, turn that timing off or on and delete it. | Owner | — | Under the Sleep card of Growth, drawn by rest.mjs from GET /api/rest only, in the sentences nsf rest and nsf growth say. Rest is off until you turn it on. No command asks for a confirmation. Owner session only: Pocket has no such route. Without an id: “Rest” (tick box); “Undo: {words}” (button); “{heading} ({n})” (fold); “Turn timing off” (button); “Turn timing on” (button); “Delete my timing” (button); “Delete everyone’s timing” (button). | Mind · Control mode · `#growth` (new) |
 | **Autonomy**<br>`console.autonomy` | Autonomy · `console/web/index.html:185` | Open the page about research NeuroSciFi starts on its own: its switch, daily limits, budgets, candidates, decisions and research nodes. | Owner | — | — | System · Control mode · `#autonomy` |
 | **Owner switch**<br>`console.autonomy.switch` | Autonomy · `console/web/index.html:190` | Switch autonomous research on (after confirming) or off; both are recorded with who did it and when. | Owner | reaches the web | Switching off stops new investigations at once. | System · Control mode · `#autonomy` |
 | **Approvals**<br>`console.autonomy.approvals` | Autonomy · `console/web/index.html:171` | See every question your Neuro agent asks before going ahead, with its state (ask each time, or skipped since a day and where), skip one from now on or have it asked each time again; a question of a type you skip is answered as approved and its record says allowed by your standing choice. | Owner | — | Added 2026-12-14 at the owner's request (instance/approvals.py, docs/guide/APPROVALS.md). The list and its switches (one per type, "Ask each time: {name}") are built by console.js; a type that cannot be skipped says "always asked" and why it is not offered. The confirmation dialog's third button, "Skip the approval on these going forward" (confirmSkip), shown while a type is asked, answers that confirmation and saves the choice; while a type is skipped the dialog is not opened and the action's status line says "Not asked: allowed by your standing choice (…)". Only the owner on the console or the command line can save a choice: Pocket has no route for it and voice's confirm refuses it with 403. Without an id: “Ask each time: {name}” (tick box). | System · Control mode · `#autonomy` |
@@ -534,6 +535,7 @@ The elements through which a screen reader is told what happened without moving 
 | `taskStatusMsg` | `console/web/index.html` | the outcome of an action under “Research history”: Working…, the result, or the error and what to do next | `console.research.history` |
 | `monitorStatus` | `console/web/index.html` | the outcome of an action under “Monitors”: Working…, the result, or the error and what to do next | `console.research.monitors` |
 | `sleepStatus` | `console/web/index.html` | the outcome of an action under “Sleep”: Working…, the result, or the refusal in plain words with its fixed word | `console.growth.sleep` |
+| `restStatus` | `console/web/index.html` | the outcome of an action under “Rest”: Working…, the result, or the refusal in plain words | `console.growth.rest` |
 | `autoLive` | `console/web/index.html` | the autonomy budgets that moved since the last refresh | `console.autonomy` |
 | `autoSwitchStatus` | `console/web/index.html` | the outcome of an action under “Owner switch”: Working…, the result, or the error and what to do next | `console.autonomy.switch` |
 | `approvalsStatus` | `console/web/index.html` | the outcome of a switch under “Approvals”: Working…, the result, or the error and what to do next | `console.autonomy.approvals` |
@@ -748,7 +750,7 @@ The visible words of each application page, pinned as a digest in `page_words` (
 
 | Page | Words | Digest (first 16 characters) |
 |---|---|---|
-| `console/web/index.html` | 2781 | `5d844164f54c518d` |
+| `console/web/index.html` | 2783 | `c4fec786ab11e6f1` |
 | `pocket/web/index.html` | 809 | `eb9c8fb611c6eeb0` |
 | `pocket/web/setup.html` | 439 | `b9f100d7e706addc` |
 | `presence/web/gallery.html` | 130 | `93bb1254cd1824c9` |

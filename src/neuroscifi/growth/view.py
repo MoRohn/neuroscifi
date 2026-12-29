@@ -109,6 +109,14 @@ STEPS = {
     "locate": "looked for the place", "challenge": "proposed a change in how it learns", "compare": "compared two ways",
     "lifecycle": "decided what to do with it",
 }
+STEPS_NOW = {                                       # STEPS, for the step in hand (Presence)
+    "review": "looking at something again", "plan": "making a plan",
+    "induce": "drawing a procedure from your examples", "compose": "joining procedures",
+    "trial": "trying a procedure on copies", "gate": "doing the last check", "research": "looking something up",
+    "harvest": "reading what was found", "settle": "checking a procedure again", "locate": "looking for the place",
+    "challenge": "proposing a change in how it learns", "compare": "comparing two ways",
+    "lifecycle": "deciding what to do with a procedure",
+}
 RETENTION = {"held": "Checked again later: it still works.", "lost": "Checked again later: it no longer works.",
              "unknown": "The later check could not be made."}
 STAGES = {
