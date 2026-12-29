@@ -13,6 +13,9 @@ It decides whether a request was carried out by reading what is there afterwards
 | `streams.py` | Builds, seals and loads whole streams: needs, unrelated work, rests, Sleep windows, restarts and snapshots |
 | `snapshot.py` | Reads a files place, copies a profile's database with the backup API, reads rows from that copy |
 | `ledger.py` | Holds every eligible request of one arm and gives `verdicts.py` its rows |
+| `arms.py` | The copies of sections 10 and 11 as data, each with its one registered switch, or the reason it cannot be run |
+| `run.py` | Plays a loaded set in a copy, checks and records every request, holds the refusals and the assessment |
+| `faults.py` | The fault cases and protection checks, the days (10.2) and the profiles (10.6); 10.7 as not run |
 | `live.py` | Preflight, records and verdicts of the five-night run, which has not been run ([FIVE_NIGHTS.md](FIVE_NIGHTS.md)) |
 
 A checker works out the whole tree the request should leave and compares it with the tree that is there. So each one
@@ -89,7 +92,59 @@ stand at the top of `streams.py`.
 - `verdicts.compare` refuses every other design. `verdicts.diagnostic` gives counts for it, with the number of streams and
   of different families, and no difference, margin, interval or verdict.
 
-The study runner must use `confirmatory` for these sections. `decide` alone does not know which section it decides.
+The study runner uses `confirmatory` for these sections (`run.verdict`). `decide` alone does not know which section it decides.
+
+## Running the copies
+
+`scripts/continual/run_studies.py` runs everything here. `run.py` imports nothing of the product: each copy is a process of its
+own (`scripts/continual/actor.py`) on a fresh scratch folder with its own HOME and nothing of the caller's environment.
+It is told the words of a request, what the stand-in for the model will say, and how the clock moves. Copy A's process
+runs the original commit from a git worktree that is made for the run and removed. The process reports where its product code came from and
+any module from elsewhere, and a test holds that there is none.
+
+| Copies | The single difference | Cannot be run |
+|---|---|---|
+| 10.1 neither, Rest only, Sleep only, both | `rest.enabled`, `sleep.enabled` | |
+| 10.2 fixed entry, personal entry | `rest.mode` | personal entry with task selection: no switch |
+| 10.3 reactive, project-aware | anticipation left out | frequency-based: no switch |
+| 10.4 full, without outside research | discovery left out | without the connectome's learned context: no switch |
+| 10.5 no learned skills, single skill, full, and full without each skill | typed skills and composites, composites, or one lineage left out | direct reuse without adaptation: no switch |
+| 11 A, B | the original commit; `method_changes` off | C and D: the method loop is not built |
+
+`method_changes` is the registered switch of copy B, but nothing in the product reads it yet, so B is today the full system
+under another setting. Copies with one configuration are run once and named together.
+
+**Time.** The clock is injected and turns once a minute. Between two events up to 30 minutes apart the machine is on;
+through a longer time without an event it is suspended, so a copy rests only where the stream says so. Sleep's timer ticks
+each minute in a Sleep window, not every 15 minutes. This is the same in every copy.
+
+**The model** is a script that is always right: it names the goal and makes the calls that the effects of the case need.
+A copy fails a request only by what its product does with right calls. So the rows say nothing about a real model, and
+success rates here are higher than a real model's.
+
+**Labels.** Every row is `stand-in`. `run.label` gives `live` only for a real model on a real clock, and the process has neither.
+
+**Refusals.** The runner refuses a folder in anybody's own profile or in the sealed folder, or one in use. It opens
+`study` or `confirm` only with the published hash, when the registration names the frozen commit and the tree is still that
+commit's, and once. The opening is written to `.omc/continual-openings.jsonl`, beside the sealed folder's parent, before anything is read. A failed try counts.
+Today it refuses both, because the frozen commit is owed.
+
+**Assessments** begin from a fresh profile that is given only which rule each learning method uses, and its figures. Before the first
+request the whole database is compared with that of a fresh profile; any difference outside `growth_methods` voids the study. The
+product has no entry that puts another profile's adopted version in force, so such a version is refused, not dropped.
+
+**Fault cases** use fixed requests of their own, in no denominator, and each has an exact expected result. The tests also run each one with Rest
+off, where none may hold except the gap that is too short. Recorded pages, failing trials and deaths are planted by the
+actor. "An unchanged release" is one release met at two addresses in one look; a second look a month later is not played.
+
+**The rehearsal** (`run_studies.py rehearse OUT`) plays two small development streams per diagnostic design in every copy
+that can be run. Every file it writes says "rehearsal, not evidence".
+
+What the studies package has to bring: the frozen commit in the registration; for 10.2 the activity (`faults.scripted_days` is a
+development one), and the product uses personal timing only on gaps that are not marked scripted, so both copies of 10.2
+enter alike until there is genuine history; for 10.6 at least 12 `faults.Profile` with all eight registered ingredients,
+which need the product's maintenance (merging, upgrading, retiring, recovery); for 10.7 the method loop, with the four
+answers named in `faults.METHOD_LOOP`; for the latency criterion the milliseconds of matched copies, given to `faults.latency`.
 
 ## Limits
 
