@@ -537,8 +537,9 @@ def _because(said: str, word: str) -> str:
     return f"{said}: {WHY_WORDS.get(word, SETTING_WORDS.get(word, 'it was refused'))} ({word})."
 
 
-def _rest_pass(db, now) -> dict:
-    """Rest's tick after Sleep's own pass (rest/run.py). Its failure is a word; the sleep pass is done by then."""
+def _rest_pass(db, clock) -> dict:
+    """Rest's tick after Sleep's own pass (rest/run.py), on a clock that runs on: that pass may have taken minutes, and the
+    person may have come back in them. Its failure is a word; the sleep pass is done by then."""
     from ..resources import policy
     from ..rest import work
     from ..rest.run import tick
@@ -546,8 +547,8 @@ def _rest_pass(db, now) -> dict:
 
     try:
         holder = services.holder_id()
-        return tick(db, policy.db_file(db), holder=holder, clock=lambda: now, once=True,
-                    work=work.period(holder, lambda: now))
+        return tick(db, policy.db_file(db), holder=holder, clock=clock, once=True,
+                    work=work.period(holder, clock))
     except Exception as exc:  # noqa: BLE001 - reported in the pass's result
         if db.in_transaction:
             db.rollback()
@@ -557,7 +558,7 @@ def _rest_pass(db, now) -> dict:
 def _cmd_tick(db, args, now):
     result = cycle.advance(db, now)
     lines = [_tick_words(result)]
-    rested = _rest_pass(db, now)
+    rested = _rest_pass(db, _now)
     if rested["action"] != "off":
         result = result | {"rest": rested}
         lines.append(f"Rest: {rested['action']}" + (f" ({rested['reason']})" if rested.get("reason") else "") + ".")

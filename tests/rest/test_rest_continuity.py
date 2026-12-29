@@ -172,3 +172,53 @@ def test_a_break_censors_the_open_gap_at_the_last_reliable_time(rest, word):
     assert gap["end_bucket"] - gap["start_bucket"] == (0 if word == "downtime" else 4)
     rest.rested(10)
     assert len(observe.gaps(rest.db)) == 1                  # and none begins before the person was seen again
+
+
+def test_a_return_while_sleep_had_its_own_pass_is_no_clock_break(rest, machine, monkeypatch):
+    """`nsf sleep tick`: a minute of a cycle, in which the person comes back, and then Rest's tick in the same process."""
+    from neuroscifi.sleep import cli as sleep_cli, cycle
+
+    monkeypatch.setattr(run, "moment", lambda clock=None: machine() if clock is None else machine()._replace(now=clock()))
+    monkeypatch.setattr(sleep_cli, "_now", lambda: machine.now)
+    rest.on()
+    rest.tick()
+    rest.rested(work=more)
+    held = rest.period["id"]
+
+    def a_minute(db, now):
+        machine.awake(60)
+        observe.touch(db, "owner", "typed")
+        return {"action": "no_window", "cycle": None, "state": None, "reason": None, "steps": [], "missed": 0}
+    monkeypatch.setattr(cycle, "advance", a_minute)
+    result, _ = sleep_cli._cmd_tick(rest.db, None, sleep_cli._now())
+    assert result["rest"] == {"action": "refused", "reason": "period_open"}         # (the worker's, and its to close)
+    assert rest.watch["uncertain"] == "" and rest.period["id"] == held and rest.closed == []
+    assert [k["mono"] for k in observe.marks(rest.db)] == [machine.mono]
+    assert rest.tick(work=more) == {"action": "closed", "reason": "user_returned", "period": held}
+
+
+def test_the_work_of_sleeps_timer_sees_who_came_back_since_it_began(rest, machine, monkeypatch):
+    from neuroscifi.rest import work
+    from neuroscifi.sleep import cli as sleep_cli
+
+    monkeypatch.setattr(run, "moment", lambda clock=None: machine() if clock is None else machine()._replace(now=clock()))
+    monkeypatch.setattr(sleep_cli, "_now", lambda: machine.now)
+    rest.on()
+    rest.tick()
+    rest.rested(29)
+    machine.awake(90)
+    seen = []
+
+    def period_work(holder, clock):
+        def slice_(db, period_id, stop):
+            began = clock()
+            seen.append(stop())
+            machine.awake(10)
+            rest.task(status="reading")
+            seen.append(stop())
+            seen.append(clock() - began)
+            return True
+        return slice_
+    monkeypatch.setattr(work, "period", period_work)
+    result, _ = sleep_cli._cmd_tick(rest.db, None, sleep_cli._now())
+    assert seen == [False, True, 10.0] and result["rest"]["reason"] == "user_returned"
