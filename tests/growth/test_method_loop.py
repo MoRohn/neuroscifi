@@ -273,3 +273,28 @@ def test_a_composite_that_failed_is_no_loss_of_the_choice_as_well(p):
     oid = mk.decision(p, 14, at, chosen={"score": 9.0, "end": "rejected", "later": 0},
                       passed={"score": 1.0, "end": "promote", "later": 0}, kind="composite")
     assert laid_to(p) == [("development", oid)]
+
+
+# ---- more than two hundred at once -----------------------------------------------------------------------------------
+
+def many(p, n=201):
+    """So many other needs, all newer than what there is."""
+    p.now += DAY
+    return [kit.opportunity(p.db, [("episode", mk.request(p, 7_000_000 + k, p.now))], now=p.now,
+                            effect_class=f"{7_000_000 + k:016x}") for k in range(n)]
+
+
+def test_the_oldest_of_more_than_two_hundred_needs_is_served_too(p):
+    oldest, *others = many(p)
+    p.advance(left=0.0)
+    assert {s["opportunity_id"] for s in queue.steps(p.db)} == {oldest, *others}
+
+
+def test_a_running_comparison_is_not_turned_down_for_two_hundred_newer_needs(p):
+    version = methods.active(p.db, *mk.VARIANTS, kit.T0)[0]
+    mk.history(p, mk.VARIANTS, version)
+    p.advance(cap=400)
+    assert p.states(mk.VARIANTS)[-1] == ("edge_first", "challenger")
+    many(p)
+    p.advance(left=0.0)
+    assert p.states(mk.VARIANTS)[-1] == ("edge_first", "challenger") and p.changes[-1]["state"] == "screened"

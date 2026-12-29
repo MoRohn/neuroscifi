@@ -129,7 +129,8 @@ def _class(*words) -> str:
 
 
 def _open(db) -> list[dict]:
-    return [o for o in store.opportunities(db, states=(*vocab.UNDECIDED_STATES, "active")) if o["kind"] == "method"]
+    return [o for o in store.opportunities(db, states=(*vocab.UNDECIDED_STATES, "active"), limit=None)
+            if o["kind"] == "method"]
 
 
 def _version(db, opportunity_id: str) -> dict | None:

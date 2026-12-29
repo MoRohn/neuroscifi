@@ -161,7 +161,7 @@ class _Worker:
     def queue(self) -> None:
         if "discovery" not in self.off:
             outside.note(self.db, self.now)
-        for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active")):
+        for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active"), limit=None):
             if held["kind"] == "method":
                 if self.methods:
                     loop.go_on(self.db, held, self.now)
