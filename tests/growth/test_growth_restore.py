@@ -7,13 +7,13 @@ from pathlib import Path
 import pytest
 
 import growthkit as kit
+import processkit as pk
 from growthkit import BOOT, DAY, OWNER, T0
 from neuroscifi.growth import budgets, discovery, forecasts, methods, queue
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import checkpoints, forget_rules, forgetting, governance, schema, store
 from neuroscifi.nervous import record
 from neuroscifi.rest import config as rest_config, observe, period
-from neuroscifi.webcortex import projects
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "neuroscifi"
 TODAY = "2027-01-15"
@@ -54,9 +54,12 @@ def a_period(db, now=T0):
 def test_nothing_forgotten_undone_or_spent_comes_back(db, tmp_path):
     kit.skill(db, 1, source=1)
     kit.skill(db, 2, source=2)
-    projects.tag(db, "task", kit.task_id(2), "Harbour House")
+    kit.tag(db, "Harbour House", 2)
+    kit.tag(db, "Allotment", 4)
     withdrawn = kit.opportunity(db, named(1))
-    undecided = kit.opportunity(db, named(2), effect_class="d" * 16, project="Harbour House")
+    undecided = kit.opportunity(db, named(3), effect_class="d" * 16)
+    removed = kit.opportunity(db, named(2), effect_class="d" * 16, project="Harbour House")
+    queue.add(db, removed, "trial", 1, {}, T0)
     turned_down = kit.opportunity(db, named(3), effect_class="e" * 16)
     in_use = kit.opportunity(db, named(3), effect_class="f" * 16)
     kit.walk(db, in_use, *kit.TO_GATED, "active")
@@ -90,17 +93,17 @@ def test_nothing_forgotten_undone_or_spent_comes_back(db, tmp_path):
         states = {o["id"]: o["state"] for o in growth.opportunities(copy)}
         assert states == {withdrawn: "withdrawn", undecided: "noted", turned_down: "rejected", in_use: "lapsed",
                           refused: "rejected"} and later not in states
-        assert growth.get(copy, undecided)["project_digest"] is None
-        stripped = growth.get(copy, refused)                                 # digests only
-        assert stripped["shape"] == {} and stripped["project_digest"] is None and growth.refs(copy, "opportunity", refused) == []
+        assert growth.get(copy, removed) is None
+        stripped = growth.get(copy, refused)                                 # its digests and what it rested on
+        assert stripped["shape"] == {} and stripped["project_digest"] == growth.project_digest(copy, "Allotment")
+        assert growth.refs(copy, "opportunity", refused) == [("evidence", *named(4)[0])]
         assert stripped["digest"] == growth.get(db, refused)["digest"]
         assert growth.note(copy, kind="atomic", source="retry", environment="files", env_class=kit.CLASS,
                            effect_class="2" * 16, shape={}, evidence=named(4), now=T0 + 2000) == (refused, False)
         (step,) = queue.steps(copy)
         assert (step["id"], step["state"], step["why"], step["holder"], step["owner_ref"], step["tries"]) == \
             (leased, "queued", "restored", "", None, 1)
-        held = forecasts.get(copy, forecast)
-        assert (held["project_digest"], held["outcome"]) == (None, "unknown")
+        assert forecasts.get(copy, forecast) is None
         assert methods.active(copy, *SLOT, T0)[0] == base and methods.get(copy, better)["state"] == "reverted"
         assert [s["id"] for s in discovery.sources(copy)] == [kept] != [lost]
         assert budgets.day(copy, TODAY) == (2, [ONE, TWO])
@@ -111,6 +114,22 @@ def test_nothing_forgotten_undone_or_spent_comes_back(db, tmp_path):
                        for t in schema.GROWTH_TABLES + schema.NERVOUS_GROWTH_TABLES)
     assert out["growth_carried"] == {"growth_opportunities_carried": 4, "growth_opportunities_closed": 1}
     assert out["rest_carried"] == {"rest_periods_carried": 1}
+
+
+def test_each_piece_of_evidence_of_a_need_turned_down_since_stays_turned_down(db, tmp_path):
+    """The evidence that joined it while it was open, too; what is new to the copy still starts one."""
+    made = archive(db, tmp_path)
+    oid = pk.notice(db, 1).id
+    assert pk.notice(db, 2, now=T0 + 1) == (oid, "merged")
+    assert pk.notice(db, 3, now=T0 + 1) == (oid, "merged")
+    governance.forget_research(db, kit.task_id(3), T0 + 200)
+    growth.advance(db, oid, "noted", "rejected", T0 + 201)
+    opened, _ = restored(db, made, tmp_path)
+    with opened as copy:
+        for again in ((1,), (2,), (2, 1)):
+            assert pk.notice(copy, *again, now=T0 + 2000) == (oid, "suppressed"), again
+        assert growth.refs(copy, "opportunity", oid) == [("evidence", *e) for e in named(1, 2)]
+        assert pk.notice(copy, 4, now=T0 + 2000).how == "new"
 
 
 def test_the_copy_rests_on_no_skill_it_does_not_hold(db, tmp_path):

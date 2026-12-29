@@ -112,10 +112,17 @@ def _unknown(db, where: str, params: tuple, now: float) -> int:
                       f"resolved_at=max(?, committed_at) WHERE state='open' AND {where}", (now, *params)).rowcount
 
 
-def forget_project(db, digest: str, now: float) -> int:
-    """A removed project's open forecasts are resolved `unknown`, then its digest is cleared from every row."""
-    _unknown(db, "project_digest=?", (digest,), now)
-    return db.execute("UPDATE growth_forecasts SET project_digest=NULL WHERE project_digest=?", (digest,)).rowcount
+def close_unknown(db, opportunity_id: str, now: float) -> int:
+    """The open forecasts of a withdrawn opportunity can no longer be observed."""
+    return _unknown(db, "opportunity_id=?", (opportunity_id,), now)
+
+
+def forget_project(db, digest: str, opportunities) -> int:
+    """A removed project's open forecasts go, and every forecast of its `opportunities`, which go too; its digest is
+    cleared from the others. Returns the rows changed."""
+    gone = sum(db.execute("DELETE FROM growth_forecasts WHERE opportunity_id=?", (i,)).rowcount for i in opportunities)
+    gone += db.execute("DELETE FROM growth_forecasts WHERE project_digest=? AND state='open'", (digest,)).rowcount
+    return gone + db.execute("UPDATE growth_forecasts SET project_digest=NULL WHERE project_digest=?", (digest,)).rowcount
 
 
 def forget_subject(db, kind: str, subject: str, before: float | None = None) -> int:

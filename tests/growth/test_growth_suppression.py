@@ -8,7 +8,7 @@ from growthkit import DAY, OWNER, T0
 from neuroscifi.growth import forecasts, process, queue
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import governance, learning_gate
-from neuroscifi.instance.errors import Conflict, LostLease
+from neuroscifi.instance.errors import Conflict, LostLease, ValidationError
 
 
 @pytest.fixture
@@ -45,6 +45,19 @@ def test_what_was_turned_down_returns_only_on_a_reference_not_seen_before(db):
     assert len(growth.opportunities(db)) == 2
 
 
+def test_a_need_of_one_project_is_neither_joined_nor_held_back_by_anothers(db):
+    kit.tag(db, "Harbour House", 1)
+    kit.tag(db, "Allotment", 2)
+    ours, theirs, standing = pk.notice(db, 1), pk.notice(db, 2), pk.notice(db, 3)
+    assert [n.how for n in (ours, theirs, standing)] == ["new"] * 3
+    assert pk.notice(db, 1, project="Harbour House", now=T0 + 1) == (ours.id, "merged")
+    process.close(db, ours.id, "rejected", "below_floor", T0 + 2)
+    assert pk.notice(db, 1, now=T0 + 3) == (ours.id, "suppressed")
+    assert pk.notice(db, 2, now=T0 + 3) == (theirs.id, "merged") and pk.notice(db, 3) == (standing.id, "merged")
+    with pytest.raises(ValidationError):
+        pk.notice(db, 1, 3)
+
+
 def test_forgotten_evidence_starts_and_joins_nothing(db):
     forget(db, 1)
     assert pk.notice(db, 1) == ("", "gone")
@@ -70,7 +83,7 @@ def test_a_forget_stops_the_step_in_hand_and_no_retry_brings_it_back(db):
         process.perform(db, step, OWNER, pk.clock, mode="rest", owner_ref=kit.PERIOD, intent=lambda s: {"n": 1},
                         probe=lambda s: None, work=work)
     assert made == [] and state(db, oid) == "withdrawn" and queue.get(db, step) is None
-    assert forecasts.forecasts(db, state="open")                # the forget itself leaves the choice open
+    assert {f["outcome"] for f in forecasts.forecasts(db)} == {"unknown"}       # by the forget itself
     process.recover(db, pk.clock())
     assert {f["outcome"] for f in forecasts.forecasts(db)} == {"unknown"}
     assert pk.lease(db, step) is None and process.queue_next(db, oid, T0 + 200) is None
@@ -85,9 +98,8 @@ def test_a_plan_that_names_a_forgotten_skill_is_withdrawn(db):
     pk.finish(db, process.queue_next(db, oid, T0), process.Result(plan=pk.plan(parents=["skill:" + kit.skill_id(2)])))
     assert process.sweep(db, T0) == {}
     forget(db, 3)
-    assert state(db, oid) == "planned"                          # (the store looks at evidence and subject only)
-    assert process.sweep(db, T0 + 101) == {"withdrawn": 1}
-    assert growth.get(db, oid)["decision_reason"] == "forgotten" and queue.ready(db, T0 + 200) == []
+    assert state(db, oid) == "withdrawn" and queue.ready(db, T0 + 200) == []             # by the forget itself
+    assert forecasts.forecasts(db, state="open") == [] and process.sweep(db, T0 + 101) == {}
 
 
 @pytest.mark.parametrize("at", ["screened", "planned", "testing", "active", "retained"])
