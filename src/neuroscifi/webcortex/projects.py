@@ -296,13 +296,15 @@ class _Token(NamedTuple):
 @dataclass(frozen=True)
 class _Asked:
     """One reading of a text that tokens are looked for in: folded; its words, and with one space between and around them;
-    its skeleton, the words as one; and where in that each begins, and the last ends, and the same for their parts."""
+    its skeleton, the words as one; and where in that each begins, and the last ends, and the same for their parts.
+    `ended`: with "'s" as a word of its own ("Jen's en" is "jensen"), where other tokens than of the "same" words are found."""
     text: str
     words: list
     spaced: str
     flat: str
     edges: list
     parts: list
+    ended: bool = False
 
     @cached_property
     def places(self) -> dict:
@@ -368,6 +370,10 @@ def _basic(c) -> str:
     return c
 
 
+_ABOVE = {c: _basic(chr(c)) for first, last in ((0x300, 0x36f), (0x1ab0, 0x1aff), (0x1dc0, 0x1dff))
+          for c in range(first, last + 1) if "LATIN" in unicodedata.name(chr(c), "")}       # letters written above others: U+0364 is e
+
+
 def _clean(text) -> str:
     """NFKD of the drawn characters, with one spelling of the apostrophe and the letters written like one (an okina)."""
     if text.isascii() and text.isprintable():
@@ -402,12 +408,14 @@ _DECODERS = (html.unescape, lambda t: _ESCAPED.sub(_unescaped, t), lambda t: _UT
              lambda t: _UTF16.sub(_utf16, t), lambda t: _BYTES.sub(_unescaped, t))
 
 
-def _readings(text, *, spelled=False) -> tuple[list[str], bool]:
+def _readings(text, *, spelled=False, above=False) -> tuple[list[str], bool]:
     """A text plain, and again after each decoding of its HTML character references, percent and backslash escapes that
     changes it (each reading counts: "&notes" is a reference and may be a name), and whether it is one that can be read:
     nothing was left to decode after `_ROUNDS` of them, and no tag character was met. `spelled`: with the letters that
-    have a spelling of two (`_SPELLED`: "Mueller" for "M\u00fcller") written so."""
+    have a spelling of two (`_SPELLED`: "Mueller" for "M\u00fcller") written so; `above`: with the small letters above others
+    (`_ABOVE`) as letters, which `_clean` drops as it does accents."""
     def clean(raw):
+        raw = raw.translate(_ABOVE) if above else raw
         return _clean(unicodedata.normalize("NFC", raw).translate(_SPELLED) if spelled else raw)
     readable, text = not _TAG.search(text), clean(text)
     found = [_plain(text)]
@@ -505,7 +513,7 @@ def _tokens(text, own=True) -> frozenset:
     capitalised words in a row (function words apart). A number of fewer than three digits is none."""
     from .intent import STOPWORDS
     found = set()
-    for reading in dict.fromkeys(_readings(text)[0] + _readings(text, spelled=True)[0]):
+    for reading in dict.fromkeys(_readings(text)[0] + _readings(text, spelled=True)[0] + _readings(text, above=True)[0]):
         before = None
         for chunk in reading.split():
             steps = [s for s in chunk.split("/") if s]
@@ -538,11 +546,14 @@ def _tokens(text, own=True) -> frozenset:
 def _asked(readings) -> list[_Asked]:
     out = []
     for reading in dict.fromkeys(readings):
-        parted = re.sub(r"'s(?!\|?[^\W_])", " ", _folded(_parted(reading)))              # (as `_words`, with the marks)
-        pieces = [word.split("|") for word in _PARTS.findall(parted)]
-        words = ["".join(parts) for parts in pieces]
-        out.append(_Asked(_folded(reading), words, f" {' '.join(words)} ", "".join(words), [0, *accumulate(map(len, words))],
-                          [0, *accumulate(len(part) for parts in pieces for part in parts)]))
+        parted = _folded(_parted(reading))
+        short = re.sub(r"'s(?!\|?[^\W_])", " ", parted)                                  # (as `_words`, with the marks)
+        for said in dict.fromkeys((short, parted)):
+            pieces = [word.split("|") for word in _PARTS.findall(said)]
+            words = ["".join(parts) for parts in pieces]
+            out.append(_Asked(_folded(reading), words, f" {' '.join(words)} ", "".join(words),
+                              [0, *accumulate(map(len, words))],
+                              [0, *accumulate(len(part) for parts in pieces for part in parts)], said != short))
     return out
 
 
@@ -555,7 +566,7 @@ def _written(readings, writing) -> bool:
 def _writings(readings, token):
     """The writings of `token` that a text (`_asked`) holds: each as the words of the text it lies in."""
     for asked in readings:
-        if token.first not in asked.flat:
+        if token.first not in asked.flat or asked.ended and token.reach == "same":
             continue
         if token.exact and _written([asked], token.exact):
             yield token.exact
@@ -606,11 +617,12 @@ def holds_token(db, text) -> bool:
     readings, readable = _readings(text)
     if _unreadable(readings, readable):
         return True
-    asked = _asked(readings)
+    asked = _asked(readings + _readings(text, above=True)[0])
     found = {token: way for tokens in known.values() for token in tokens if (way := next(_writings(asked, token), None))}
     for statement in _standing(db) if found else ():
         said = _asked(_readings(statement)[0] + _readings(statement, spelled=True)[0])
-        found = {token: way for token, way in found.items() if not (_written(said, token.exact or token.kept) or _written(
+        plain = [a for a in said if not a.ended]
+        found = {token: way for token, way in found.items() if not (_written(plain, token.exact or token.kept) or _written(
             said, way) and all(_written(said, other) for other in _writings(asked, token)))}
         if not found:
             break
@@ -624,7 +636,7 @@ def holds_name(db, text) -> bool:
     readings, readable = _readings(text) if held_names else ([], True)
     if _unreadable(readings, readable):
         return True
-    asked = _asked(readings)
+    asked = _asked(readings + _readings(text, above=True)[0])
     for folded in {_folded(n) for held_name in held_names for n in (held_name, *_readings(held_name, spelled=True)[0])}:
         token = _token(folded, project=True)
         if re.sub(r"[\s\-_.\u00b7]+", "", folded) != "".join(_words(folded)):

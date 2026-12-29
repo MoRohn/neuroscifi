@@ -3,6 +3,7 @@ eight letters, a possessive ending inside one, and letters written above others.
 (`Server.call("web_search")`), the requests of a task (`prepare`) and its planned queries (`screen(fence=True)`)."""
 import pytest
 
+from neuroscifi.webcortex import projects
 import test_project_fence
 from test_project_fence_page_text import ways
 from test_project_fence_tokens import client, db, individual  # noqa: F401
@@ -53,3 +54,35 @@ def test_a_standing_item_frees_only_the_words_it_says(db, client):  # noqa: F811
     assert ways(db, client, around("Anna Bell2")) == (True, True, True)
     assert ways(db, client, around("Anna Bell")) == (False, False, False)
     assert ways(db, client, around("Anna Bell3")) == (False, False, False)
+
+
+# ---- a possessive ending inside a name, and letters above letters ------------------------------------------------------
+
+@pytest.mark.parametrize("kept, words", [
+    ("holding", "Jen's en Holding"), ("holding", "Jen\u2019s en Holding"), ("holding", "JEN'S EN HOLDING"),
+    ("holding", "Jen&#39;s en Holding"), ("holding", "Jen%27s-en-Holding"), ("holding", "Jensen's Holding's"),
+    ("holding", "Jen's en HoldingAG"),
+    ("holding", "J\u0364ns\u0364n Holding"), ("holding", "J\\u0364ns\\u0364n Holding"), ("holding", "J%CD%A4ns%CD%A4n Holding"),
+    ("holding", "Jensen Hold\u0365ng"), ("holding", "Je\u0364nsen Holding"), ("muller", "Jorg Mu\u0364ller"),
+    ("german", "Jo\u0364rg Mu\u0364ller"), ("anna", "\u0363nna Bell"), ("anna", "Anna Bell\u0364")])
+def test_a_name_is_refused_with_an_apostrophe_or_a_small_letter_above_in_it(db, client, kept, words):  # noqa: F811
+    item(db, SAID[kept], "atlas")
+    assert ways(db, client, around(words)) == (False, False, False)
+
+
+def test_the_letters_that_stand_above_others_are_read_as_letters():
+    assert "".join(map(chr, range(0x363, 0x370))).translate(projects._ABOVE) == "aeioucdhmrtvx"
+    assert "\u0301\u0308".translate(projects._ABOVE) == "\u0301\u0308"
+
+
+@pytest.mark.parametrize("words", ["what is the phantom's mask", "the model's price", "how to read the author's last page"])
+def test_an_ordinary_possessive_is_still_sent(db, client, words):  # noqa: F811
+    item(db, "The bid for the Tesla Model S of Jensen Holding is late.", "atlas")
+    assert ways(db, client, words) == (True, True, True)
+
+
+def test_a_standing_item_frees_a_possessive_as_it_writes_it(db, client):  # noqa: F811
+    item(db, "The bid of Jensen Holdings is late.", "atlas")
+    item(db, "Jensen's Holding builds ferries.")
+    assert ways(db, client, around("Jensen's Holding"))[1:] == (True, True)      # (the client's has most of the item's words)
+    assert ways(db, client, around("Jen's en Holding")) == (False, False, False)
