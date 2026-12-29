@@ -1,6 +1,17 @@
 """Planted histories for the tests of the method loop: what a way of learning did over some months, written as rows, half
 of them for the finding of a fault and half held out, and the loop run over them. The faulty rules are registered here
-only. Every row is a development case: nothing here says how well anybody learns."""
+only. Every row is a development case: nothing here says how well anybody learns.
+
+What rests on simulated trials: everything a test says of a comparison of `validation.variants` or `development.cover`
+after `plant`, which puts stubs that already know which rule catches which fault in the place of `learn.rehearse`,
+`learn.rehearse_whole` and `learn.size_whole`. That is, for those two slots: every fix, break, adoption and rejection, the
+cost ratios, what a budget or an interruption leaves of a comparison, and each revert, review and restored copy that
+starts from an adoption (test_method_loop.py, test_method_compare.py, test_method_budget.py, test_method_revert.py,
+test_method_example.py and the pass of test_growth_protected.py). They show what the loop, the ledgers and the gate
+make of such answers, not that a trial gives them. The three other slots run no trial: their cases are judged by the
+product's own rules, on planted rows. Real trials: test_method_real.py (a comparison of `validation.variants` to its
+verdict, both ways) and the last two tests of test_method_compare.py (single rehearsals). No comparison of
+`development.cover` has run on real trials."""
 import json
 from datetime import timezone
 
