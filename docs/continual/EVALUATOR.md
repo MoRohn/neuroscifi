@@ -122,7 +122,7 @@ it fails later (`growth/loop.py`, `watched`). No public setting stops that. So:
 - *Snapshots of D are as registered.* `run.carried` gives an assessment of D the first version it adopted, whatever became of it
   in D's profile. The primary comparison, late C against D, rests on these alone. C is given what is in force.
 - *The stream of D is not*, after such a revert: from there D learns with the way it had before. That touches D's counts of offered
-  needs, which no registered comparison uses, and is seen as `reverted` in D's row of `methods`.
+  needs, which the primary comparisons do not use, and is seen as `reverted` in D's row of `methods`.
 
 Under addendum 1 the comparison is reported `inconclusive` in any case.
 
