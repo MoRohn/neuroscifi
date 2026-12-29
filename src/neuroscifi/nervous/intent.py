@@ -116,8 +116,15 @@ _POSITION = (r"(?:^|[" + re.escape("".join(CLAUSE_BREAKS)) + r"]|(?<![\w'])(?:"
              + r")\s+)?")
 
 
+# CONTINUAL L27: the phrases in which "order" at the start of a clause is a sequence ("..., order kept"), not a purchase: a
+# closed list, each a whole clause. What may go on as a thing to buy ("order preserved lemons") is still a purchase
+_SEQUENCE = (r"(?!\s+(?:(?:kept|unchanged)(?=\s*(?:$|[" + re.escape("".join(CLAUSE_BREAKS)) + r"])|\s+(?:and|then)(?!\w))"
+             r"|preserved(?=\s*(?:$|[.;:!?\n]))))")
+
+
 def _verb_pattern(cue: str) -> re.Pattern:
-    return re.compile(_POSITION + r"\s+".join(re.escape(w) for w in cue.split()) + r"(?!\w)")
+    return re.compile(_POSITION + r"\s+".join(re.escape(w) for w in cue.split()) + r"(?!\w)"
+                      + (_SEQUENCE if cue == "order" else ""))
 
 
 _VERBS = {cue: _verb_pattern(cue) for cue in set(NAVIGATE_CUES + CHANGE_CUES + COMMUNICATE_CUES + REMOVE_CUES

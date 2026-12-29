@@ -44,7 +44,8 @@ secret's value: a value is a reference the authority checks against the plan (`v
   equal to an existing version's inserts nothing, except when its sources named kinds of things that the version in use
   does not admit (`_grown`, CONTINUAL L15; new words only with WORDING_GROWTH): the same body is then the next version,
   with a source kept for everything admitted before. Otherwise the next version, `proposed`. A class whose body the shape check refuses (typed
-  tasks recorded before their calls were kept) is `not_inducible`, and the other classes go on. What the owner took
+  tasks recorded before their calls were kept) is `not_inducible`, and the other classes go on. One learned from typed tasks whose
+  goal leaves a parameter out is `goal_incomplete` (`_unchecked`, L27). What the owner took
   back with a version (`_refuse_sources`: a rollback, an undo, a retirement) is no source again, nor is another episode
   that would bring its words back (`_taken_back`, CONTINUAL L21; `follow_marks`, L23). Nor is one whose goal does not
   say the kind of what was made (`_kinds_agree`, L23): a folder made by a step is named by `folder_exists`, and each
@@ -95,6 +96,7 @@ from ..instance.errors import Conflict, NotFound, ValidationError
 from . import config, derived, hygiene, intent, record, verify, vocab
 from . import percept as pc
 from . import predicates as pr
+from .policy import Policy
 
 SCHEMA = "nsf.nervous.skill/1"
 MAX_STEPS = 32
@@ -114,7 +116,7 @@ DEMOTE_STREAK = 2
 DEMOTE_USES = 5
 RECOVERABLE = ("consolidated", "obsolete", "review")    # CONTINUAL L19: a body retired so may be proposed again
 WORDS = ("not_enough", "not_aligned", "unbound_parameter", "value_not_recorded", "no_name", "same_body",
-         "no_plan", "induced", "not_inducible")
+         "no_plan", "induced", "not_inducible", "goal_incomplete")
 # CONTINUAL L15: why a skill that fits a request by its goal (or its plan) stays quiet: the request's words are none of
 # its sources'; a name is of a kind they never had; a call of theirs cannot be told again for these values; more than one
 # skill or binding is left. And the two limits of the lookup by goal
@@ -719,7 +721,20 @@ def anti_unify(db, episodes: list[dict], environment: str, env_class: str, inten
             "held": list(held)}
     if any(e["typed_derived"] for e in episodes) and not _states_its_content(body):
         raise NoSkill("unbound_parameter")      # CONTINUAL L17: it would check less than the lessons' goals did
-    return check_body(body)
+    check_body(body)
+    if _unchecked(db, body):
+        raise NoSkill("goal_incomplete")
+    return body
+
+
+def _unchecked(db, body: dict) -> bool:
+    """CONTINUAL L27: whether a skill learned from typed tasks alone has a parameter its `post` does not name: a typed
+    request is matched by its goal (`goal_bindings`), so it could never run."""
+    if body.get("uses") or {p["name"] for p in body.get("params", ())} <= {
+            n for q in body.get("post", ()) for n in pr.placeholders(q)}:
+        return False
+    sources = [record.episode(db, e) for e in body["sources"]]
+    return bool(sources) and all(e is not None and Policy.from_json(e["policy"]).interface == "typed" for e in sources)
 
 
 def _states_its_content(body: dict) -> bool:
@@ -1321,14 +1336,16 @@ def _by_owner(db, row: dict) -> bool:
 
 def _unfit(db, row: dict) -> bool:
     """What is asked even of a version the owner put in use (CONTINUAL L19): whether the owner took it or a lesson of it
-    back, a lesson is no longer held, or a skill it is built from is gone or has another body now (L20)."""
+    back, a lesson is no longer held, a skill it is built from is gone or has another body now (L20), or it can never
+    run (`_unchecked`)."""
     from ..instance import learning_gate as gate
     body = {"sources": (), "held": (), **(row["body"] or {})}
     return gate.undone(db, gate.skill_change(db, row)) \
         or not record.refused_sources(db, _class_lineage(row)).isdisjoint(body["sources"]) \
         or any(record.episode(db, e) is None for e in (*body["sources"], *body["held"])) \
         or any(not any(r["body_digest"] == pin.get("digest") for r in record.skills(
-            db, lineage=pin.get("lineage") or "", state=("active", "superseded"))) for pin in body.get("uses") or ())
+            db, lineage=pin.get("lineage") or "", state=("active", "superseded"))) for pin in body.get("uses") or ()) \
+        or _unchecked(db, body)
 
 
 def _qualified(db, row: dict) -> dict | None:

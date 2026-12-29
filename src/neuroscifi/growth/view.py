@@ -66,6 +66,7 @@ WHY = {
     "no_plan": "There is no record of the steps to learn from.",
     "induced": "A procedure was drawn from the examples.",
     "not_inducible": "No procedure could be drawn from these examples.",
+    "goal_incomplete": "What was checked did not name everything the procedure needs, so it could never have been used.",
     # a skill's own reasons (nervous/vocab.py SKILL_REASONS)
     "trial_failed": "A trial on a copy did not pass.",
     "regression_failed": "It no longer passed on earlier examples.",

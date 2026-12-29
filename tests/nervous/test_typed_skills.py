@@ -10,7 +10,8 @@ import pytest
 from nervous_loopkit import grant
 from nervous_typedkit import (FOLDERS, PAIRS, Dies, Person, absent, exists, folder, make, move, plan_folder,
                               plan_rename, read, renaming, there, write)
-from neuroscifi.nervous import config, grants, intent, loop, record, reflex, skills, typed
+from neuroscifi.nervous import (config, grants, intent, learn, loop, predicates, record, reflex, skills,
+                                 typed)
 
 RENAMES = [renaming(a, b) for a, b in PAIRS]
 MAKES = [folder(name) for name in FOLDERS]
@@ -80,11 +81,14 @@ def test_a_later_step_is_told_the_new_name(me):
     assert [(s["op"], s["args"]["path"]) for s in out.steps] == [("move_path", "old.txt"), ("read_file", "new.txt")]
 
 
-def test_a_skill_with_a_value_the_goal_does_not_name_stays_quiet(me):
-    """A folder looked at first is a parameter of the skill; no goal says which folder, and none is guessed."""
-    asks = [(said, [*files, "sub/kept.md"], goal, [("list_folder", {"path": "sub"}), *calls])
-            for said, files, goal, calls in RENAMES]
-    row = me.learn(asks)
+LOOKED = [(said, [*files, "sub/kept.md"], goal, [("list_folder", {"path": "sub"}), *calls])
+          for said, files, goal, calls in RENAMES]
+
+
+def test_a_skill_with_a_value_the_goal_does_not_name_stays_quiet(me, monkeypatch):
+    """A folder looked at first is a parameter of the skill; no goal says which folder, and none is guessed. (Such a skill
+    is only one that an earlier build left: it is not induced any more, CONTINUAL L27, below.)"""
+    row = _never_runs(me, monkeypatch, LOOKED)
     said, files, goal, calls = renaming("old.txt", "new.txt")
     out = me.ask(said, [*files, "sub/kept.md"], goal, calls)
     assert out.outcome == "verified" and not out.fired and me.uses(row) == (0, 0)
@@ -566,3 +570,60 @@ def test_a_goal_binds_a_skills_post_both_ways(me):
     assert skills.goal_bindings(body, GOAL[:1]) == [] and skills.goal_bindings(body, GOAL + GOAL[:1]) == []
     assert skills.goal_bindings(body, [exists("new.txt"), absent("../old.txt")]) == []       # the parameter's type
     assert skills.goal_bindings(body, []) == []
+
+
+# ---- a goal that leaves out a name the request gives (CONTINUAL L27) -----------------------------------------------------
+
+LOCKED = [(f"Make a folder named {name}; then make {path} read-only", [path], [there(name)],
+           [make(name), ("set_permissions", {"path": path, "change": "read_only"})])
+          for name, path in zip(FOLDERS, ("a.txt", "b.txt", "c.txt"))]
+
+
+def _never_runs(me, monkeypatch, asks=LOCKED):
+    """A skill of that kind in use, as a build before the rule left it."""
+    with monkeypatch.context() as before:
+        before.setattr(skills, "_unchecked", lambda *_a: False)
+        return me.learn(asks)
+
+
+@pytest.mark.parametrize("asks", [LOCKED, LOOKED], ids=["made read-only", "looked at first"])
+def test_a_skill_whose_goal_leaves_out_one_of_its_names_is_not_induced(me, asks):
+    done = [me.ask(*a) for a in asks]
+    assert [d.outcome for d in done] == ["verified"] * 3
+    me.sleep()
+    assert record.skills(me.db) == []
+    assert [w[2] for (w,) in me.words_of_passes()] == ["goal_incomplete"]
+
+
+def test_a_skill_whose_goal_names_everything_is_induced_as_before(me):
+    row = me.learn(RENAMES)
+    assert {p["name"] for p in row["body"]["params"]} == {n for q in row["body"]["post"] for n in predicates.placeholders(q)}
+    assert me.ask(*renaming("old.txt", "new.txt")[:3], []).fired
+
+
+def test_a_skill_in_use_that_can_never_run_is_set_aside_by_its_review(me, monkeypatch):
+    row = _never_runs(me, monkeypatch)
+    assert not me.ask(*LOCKED[0]).fired
+    (due,) = learn.due_reviews(me.db, me.clock())
+    assert due["skill"] == row["id"] and [r["trigger_word"] for r in record.reviews(me.db)] == ["evidence_changed"]
+    word = learn.review(me.db, due["review"], me.clock(), db_path=me.path, stop=lambda: False, guard=lambda *_a: None)
+    assert word == "quarantine" and me.skill(row)["state"] == "quarantined"
+
+
+def test_a_skill_in_use_that_can_never_run_is_set_aside_by_the_recheck(me, monkeypatch):
+    row = _never_runs(me, monkeypatch)
+    assert skills.recheck(me.db, me.clock(), [], set()) == 1
+    assert (me.skill(row)["state"], me.skill(row)["reason"]) == ("quarantined", "restore")
+    assert [r["trigger_word"] for r in record.reviews(me.db, state="due")] == ["restore"]
+
+
+def test_a_skill_learned_on_the_plan_interface_needs_no_name_in_its_goal(me):
+    """There a skill is found by the plan's intentions, which name every parameter."""
+    for a, b in PAIRS:
+        said, files, plan, turns = plan_rename(a, b)
+        assert me.ask_plan(said, files, dict(plan, goal=[exists(b)]), turns).outcome == "verified"
+    me.sleep()
+    assert [w[2] for (w,) in me.words_of_passes()] == ["induced"]
+    (row,) = record.skills(me.db)
+    assert {n for q in row["body"]["post"] for n in predicates.placeholders(q)} < {p["name"] for p in row["body"]["params"]}
+    assert not skills._unfit(me.db, row)

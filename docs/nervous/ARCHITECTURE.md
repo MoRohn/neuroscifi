@@ -381,7 +381,8 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   one class of verbs and roles that mix two transforms in the same words do not align (`not_aligned`): induction cannot
   separate them (lane N22's record). Each wording of a class is induced on its own (CONTINUAL L24, below). A typed task (the default in a files place) has no plan; one that ends `verified` keeps what its
   verified calls did, at most `typed.MAX_CALLS`, as a plan's intentions (`Loop.calls_done`), so it is a source like any
-  other. A class whose body is refused is `not_inducible` and does not stop the others.
+  other. A class whose body is refused is `not_inducible` and does not stop the others. A skill learned from typed
+  tasks whose goal leaves one of its parameters out is `goal_incomplete`: no request could find it (CONTINUAL L27).
 - **Trials** (`trials.evaluate`, ADR-129): a skill whose checks already pass before it runs is retired as trivial
   (`trials.trivial`); then replays of the held-back episodes (`trials.replay`, no effect), then, for files skills
   only, sandbox variants in a copied folder (`trials.sandbox`), then regressions against the other active skills.
