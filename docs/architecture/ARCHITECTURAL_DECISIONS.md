@@ -11388,9 +11388,11 @@ changing anything when the new switch is off.
 ## Decision
 
 1. Rest is a settings row of its own, off by default. With it off no period, observation or growth step happens.
-2. One learning process (`growth/`) serves Rest, Sleep and ordinary use: one opportunity per need, leased steps, one
-   daily total of sandbox operations while Rest is on, one forecast per choice. Procedures stay in the skill system and pass the same
-   learning gate; the process calls no model.
+2. While Rest is on, one learning process (`growth/`) serves Rest, Sleep and ordinary use. With Rest off, Sleep's older
+   learner runs unchanged (`nervous/consolidate.py`), so until the owner turns Rest on there are two implementations and
+   the wish for a single one is not met. The process keeps one opportunity per need, leased steps, one daily total of
+   sandbox operations, one forecast per choice. Procedures stay in the skill system and pass the same learning gate; the
+   process calls no model.
 3. Rest keeps coarse, per-person timing of breaks and counts on a fixed 30 minutes until a person's own history proves
    a better forecast. It can be shown, turned off and deleted (`nsf rest timing`).
 4. The owner sees it in plain words (`nsf growth`, `nsf rest summary`, the Sleep report) and takes back what was put to
