@@ -24,17 +24,18 @@ def db(tmp_path):
 
 
 def request(db, n, *, at=None, effect=A, verbs=("organize",), outcome="verified", reason=None, asked=None, steps=3,
-            seconds=60.0, project=None, device="home", origin="task"):
-    """The n-th request, an hour after the one before, each asked in words of its own."""
+            seconds=60.0, worked=None, project=None, device="home", origin="task"):
+    """The n-th request, an hour after the one before, each asked in words of its own. `seconds` from its start to its end;
+    `worked`: the working time its record says, the same when None."""
     at = T0 + n * HOUR if at is None else at
     kit.write(db, "INSERT INTO web_tasks(id, objective, mode, status, origin, created_at, updated_at) VALUES(?, ?, 'act', "
                   "'completed', 'cli', ?, ?)", (kit.task_id(n), f"put wages-{n}.txt in Harbour", at, at))
     kit.write(db, "INSERT INTO nervous_episodes(id, task_id, origin, device, environment, env_class, intent_class, verbs, "
-                  "objective_digest, ceiling, initial_digest, started_at, outcome, channel, finished_at, reason, steps) "
-                  "VALUES(?, ?, ?, ?, 'files', ?, ?, ?, ?, 'persistent', ?, ?, ?, ?, ?, ?, ?)",
+                  "objective_digest, ceiling, initial_digest, started_at, outcome, channel, finished_at, reason, steps, seconds) "
+                  "VALUES(?, ?, ?, ?, 'files', ?, ?, ?, ?, 'persistent', ?, ?, ?, ?, ?, ?, ?, ?)",
               (kit.episode_id(n), kit.task_id(n), origin, device, kit.CLASS, effect, json.dumps(list(verbs)),
                f"{asked or n:064x}", "1" * 64, at, outcome, "independent" if outcome == "verified" else "none", at + seconds,
-               reason, steps))
+               reason, steps, seconds if worked is None else worked))
     if project:
         kit.tag(db, project, n)
     return kit.episode_id(n)
@@ -102,6 +103,26 @@ def test_a_slow_path_took_twice_the_usual_of_its_own_class(db, usual, slow, is_s
     assert found(db) == []
     second = request(db, 7, **slow)
     assert found(db) == ([("slow_path", A, None, [first, second])] if is_slow else [])
+
+
+def test_a_request_paused_and_taken_up_again_later_is_not_slow(db):
+    """What counts is the working time over all its runs, not how long ago it was begun."""
+    for n in range(1, 6):
+        request(db, n)
+    for n in (6, 7):
+        request(db, n, seconds=3000.0, worked=61.0)
+    assert found(db) == []
+    slow = [request(db, n, seconds=3000.0, worked=121.0) for n in (8, 9)]
+    assert found(db) == [("slow_path", A, None, slow)]
+
+
+@pytest.mark.parametrize("unknown", ["the usual", "the slow"])
+def test_a_request_whose_working_time_was_not_recorded_says_nothing_of_how_long_it_took(db, unknown):
+    for n in range(1, 6):
+        request(db, n, worked=0.0 if unknown == "the usual" and n > 1 else None)
+    for n in (6, 7):
+        request(db, n, seconds=3000.0, worked=0.0 if unknown == "the slow" else None)
+    assert found(db) == []
 
 
 def test_nothing_is_slow_before_the_class_has_five_checked_requests_or_against_another_class(db):
