@@ -479,6 +479,31 @@ def test_no_earlier_version_returns_after_the_undo_of_one_that_waited(me, newest
     assert stands(me, me.row("rename"))[0] == "superseded" and stands(me, whole) == ASIDE
 
 
+def test_a_forget_does_not_say_it_put_back_a_composite_whose_part_left_with_it(me, monkeypatch):
+    """One task taught the version in use of the composite and that of its part. The part's first version may not return (one
+    that waited was undone), so the composite's first, put back, is set aside at once."""
+    lesson = me.ask(*kit.in_place(kit.renaming("plan.txt", "idea.txt")), ablate=("typed_skills",))
+    _word, first = me.tried()
+    skills.promote(me.db, first["id"], me.clock(), cfg=kit.CFG)
+
+    def taught(row, body):
+        made = skills.propose(me.db, dict(body, sources=[*body["sources"], lesson.episode["id"]]), me.clock(),
+                              again=True, lineage=row["lineage"])
+        assert trials.evaluate(me.db, made, me.clock(), cfg=kit.CFG, db_path=me.path)["state"] == "eligible"
+        skills.promote(me.db, made, me.clock(), cfg=kit.CFG)
+        return made
+    whole, part = taught(first, first["body"]), me.row("rename")
+    second = taught(part, json.loads(json.dumps(part["body"]).replace('"p1"', '"p7"').replace("{p1}", "{p7}")))
+    third = skills.propose(me.db, part["body"], me.clock(), again=True, lineage=part["lineage"])
+    gate.undo(me.db, third, me.clock())
+    assert me.row(whole)["state"] == me.row(second)["state"] == "active"
+    said, real = [], skills.after_forget
+    monkeypatch.setattr(skills, "after_forget", lambda *a: said.append(real(*a)) or said[-1])
+    governance.forget_research(me.db, lesson.episode["task_id"], me.clock())
+    assert stands(me, me.row(whole)) == stands(me, me.row(second)) == ("retired", "source_forgotten")
+    assert stands(me, first) == ASIDE and said == [[]]
+
+
 # ---- a restore -----------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("again", [False, True], ids=["undone", "allowed again"])

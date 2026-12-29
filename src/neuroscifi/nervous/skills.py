@@ -1667,8 +1667,8 @@ def after_forget(db, now: float) -> list[str]:
     lost a source has its newest superseded version that still has its body put back, when the gate still allows the
     lineage, none of its sources was taken back, its body was not stopped, and it is fit and has the support asked of one
     a failed version gives way to (`_qualified`); so none when the owner undid what it does, even only in a version that
-    waited (learning_gate.waited_only). Returns the ids put back; a lineage with none
-    may be induced again (`_free_again`)."""
+    waited (learning_gate.waited_only). Returns the ids put back that are in use: a composite whose part left use too is
+    set aside at once. A lineage with none may be induced again (`_free_again`)."""
     from ..instance import learning_gate as gate
     back = []
     for lineage in dict.fromkeys(r["lineage"] for r in record.skills(db, state="superseded")):
@@ -1684,7 +1684,7 @@ def after_forget(db, now: float) -> list[str]:
                 back.append(row["id"])
                 break
     set_aside_built_on(db, now)
-    return back
+    return [skill_id for skill_id in back if _row(db, skill_id)["state"] == "active"]
 
 
 def rollback(db, skill_id: str, now: float) -> dict:
