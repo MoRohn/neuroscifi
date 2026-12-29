@@ -729,19 +729,24 @@ def present(db) -> bool:
 
 
 def held(db) -> dict | None:
-    """What a restore carries from the live file: its corrections (rows) and its versions (rows); None when the file
-    has no foresight tables."""
+    """What a restore carries from the live file: its corrections (rows) and its versions (rows), with the ids of its
+    decision records and the scopes it holds anything of; None when the file has no foresight tables."""
     if not present(db):
         return None
     return {"corrections": db.execute(f"SELECT {', '.join(_CORRECTION_COLUMNS)} FROM foresight_corrections "
                                       "ORDER BY rowid").fetchall(),
             "versions": db.execute(f"SELECT {', '.join(_VERSION_COLUMNS)} FROM foresight_versions "
-                                   "ORDER BY rowid").fetchall()}
+                                   "ORDER BY rowid").fetchall(),
+            "decisions": {i for (i,) in db.execute("SELECT id FROM foresight_decisions")},
+            "scopes": {s for (s,) in db.execute("SELECT scope FROM foresight_decisions UNION SELECT scope FROM "
+                                                "foresight_corrections UNION SELECT scope FROM foresight_assoc")}}
 
 
 def carry(live: dict | None, copy) -> dict:
     """Give a restored or rewritten copy (inside its replay transaction) the live file's corrections verbatim and the
-    live state of every version both hold; a version the live file retired loses its associations in the copy too.
+    live state of every version both hold; a version the live file retired loses its associations in the copy too. A
+    decision record the live file no longer holds goes, and the associations of a scope it holds nothing of: the owner
+    forgot the place (forget_scope), which no tombstone says.
     A version only the copy holds stays as it is. Returns the counts changed."""
     if live is None or not present(copy):
         return {}
@@ -771,4 +776,10 @@ def carry(live: dict | None, copy) -> dict:
                          f"({', '.join('?' * len(_VERSION_COLUMNS))})", row)
         copy.execute(f"DELETE FROM foresight_assoc WHERE version IN (SELECT id FROM foresight_versions "
                      f"WHERE state='retired' AND id IN ({marks}))", ids)
+    gone = [i for (i,) in copy.execute("SELECT id FROM foresight_decisions") if i not in live["decisions"]]
+    copy.executemany("DELETE FROM foresight_decisions WHERE id=?", [(i,) for i in gone])
+    out["foresight_decisions_dropped"] = len(gone)
+    left = [s for (s,) in copy.execute("SELECT DISTINCT scope FROM foresight_assoc") if s not in live["scopes"]]
+    out["foresight_scopes_dropped"] = len(left)
+    copy.executemany("DELETE FROM foresight_assoc WHERE scope=?", [(s,) for s in left])
     return {k: v for k, v in out.items() if v}

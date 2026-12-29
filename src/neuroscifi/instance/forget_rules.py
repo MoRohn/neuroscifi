@@ -263,6 +263,11 @@ _UNDONE = "tests/growth/test_restore_undone.py::"
 _GROWTH_PROJECT = (_GROWTH_FORGET + "test_a_removed_project_takes_its_opportunities_steps_and_open_forecasts_and_leaves_"
                    "no_digest")
 _GROWTH_BACK = _GROWTH_RESTORE + "test_nothing_forgotten_undone_or_spent_comes_back"
+_PROJECT_BY = "instance.forgetting:_forget_project"
+_PROJECT_REPLAY = (*_WEB_REPLAY, "webcortex.projects:replay")
+_EVERY_FORGET = "tests/instance/test_restore_every_forget.py::"
+_PROJECT_GONE = _EVERY_FORGET + "test_a_removed_projects_name_is_in_no_restored_copy_when_its_archives_could_not_be_replaced"
+_WALK = _EVERY_FORGET + "test_nothing_any_forget_took_comes_back_whatever_the_archives_state"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
 INDIVIDUAL = {
@@ -744,23 +749,27 @@ INDIVIDUAL = {
               "restore_does_not_bring_it_back")),
     "web_projects": Rule(
         "cascade", "The owner's project tag of a task, knowledge item or question (V1 K3): deleted with its row by "
-        "the triggers on web_tasks, web_knowledge and pending, live and when a restore's replay deletes the row.",
-        by=(*_WEB_CORE,), replay=_WEB_REPLAY,
+        "the triggers on web_tasks, web_knowledge and pending, live and when a restore's replay deletes the row, and "
+        "by the owner's removal of the project, live and in a restored copy.",
+        by=(*_WEB_CORE, _PROJECT_BY), replay=_PROJECT_REPLAY,
         test=("tests/webcortex/test_projects_resume.py::test_a_forgotten_task_leaves_the_surface_and_is_never_a_"
-              "candidate",)),
+              "candidate", _PROJECT_GONE)),
     "web_surfaces": Rule(
         "scrub", "Per surface, the project the owner named last and the task last talked about (V1 K3, K4; owner "
         "decision D-V1). A forgotten task is cleared from it by the table's trigger on web_tasks, live and when a "
-        "restore's replay deletes the task. The project name is the owner's own tag, kept until another is named.",
-        by=(*_WEB_CORE,), replay=_WEB_REPLAY, columns=("task_id",),
+        "restore's replay deletes the task. The project name is the owner's own tag, kept until another is named or "
+        "the project is removed, live and in a restored copy.",
+        by=(*_WEB_CORE, _PROJECT_BY), replay=_PROJECT_REPLAY, columns=("project", "task_id"),
         test=("tests/webcortex/test_projects_resume.py::test_a_forgotten_task_leaves_the_surface_and_is_never_a_"
-              "candidate",)),
+              "candidate", _PROJECT_GONE)),
     "web_update_classes": Rule(
         "cascade", "Each new source's class judged for a task (V1 K7): ids, a fixed word and a project tag. Deleted "
         "with its task, its source or the knowledge item it was judged against (triggers), live and in a restored "
-        "copy when the replay deletes those rows.",
-        by=(*_WEB_CORE,), replay=_WEB_REPLAY,
-        test=("tests/webcortex/test_update_triage.py::test_a_forgotten_source_or_task_takes_its_classes",)),
+        "copy when the replay deletes those rows; the tag is cleared when the owner removes the project, live and in "
+        "a restored copy.",
+        by=(*_WEB_CORE, _PROJECT_BY), replay=_PROJECT_REPLAY,
+        test=("tests/webcortex/test_update_triage.py::test_a_forgotten_source_or_task_takes_its_classes",
+              _PROJECT_GONE)),
     "web_rechecks": Rule(
         "orphan", "Re-check marks: a mark whose subject is gone is deleted, a cause naming a forgotten record loses "
         "it and a forgotten task's id is cleared.",
@@ -1304,12 +1313,13 @@ INDIVIDUAL = {
         "whose references (foresight_refs) name it, by trigger (foresight_decisions_follow_task, _follow_episode, "
         "_follow_source), inside the forget's transaction, live and in a replayed copy; the owner's forget of a "
         "place (`nsf nervous foresight forget-place`: nervous.cli_foresight:_cmd_forget_place -> "
-        "foresight.store:forget_place -> forget_scope) deletes the scope's records.",
+        "foresight.store:forget_place -> forget_scope) deletes the scope's records, and a restored copy keeps no "
+        "record the live file no longer holds (foresight.store:carry).",
         by=(*_WEB_CORE, "nervous.cli_foresight:_cmd_forget_place", "foresight.store:forget_place",
-            "foresight.store:forget_scope"), replay=_WEB_REPLAY,
+            "foresight.store:forget_scope"), replay=(*_WEB_REPLAY, "foresight.store:carry"),
         test=(_FORESIGHT_STORE + "test_a_forgotten_task_takes_its_decisions_and_leaves_the_numbers_live_and_restored",
               _FORESIGHT_STORE + "test_a_forgotten_source_or_episode_takes_the_decisions_naming_it",
-              _FORGET_PLACE)),
+              _FORGET_PLACE, _WALK)),
     "foresight_refs": Rule(
         "cascade", "What a decision record derives from: a task id, an episode id or a source id, with a fixed word. "
         "A reference names only what this individual holds (trigger) and goes with its record (trigger "
@@ -1321,7 +1331,7 @@ INDIVIDUAL = {
         "choice words (a local scope's may also hold a 16-hex digest of an environment class or a skill); the "
         "`shared` scope holds fixed words only (schema CHECK). Nothing of what a forget removes: a forgotten "
         "record's counts stay as numbers and decay; the owner's forget of a place (forget-place) deletes its local "
-        "rows.",
+        "rows, and a restored copy holds none of a scope the live file holds nothing of (foresight.store:carry).",
         test=(_FORESIGHT_STORE + "test_shared_rows_carry_only_words_and_counts",
               _FORESIGHT_STORE + "test_a_forgotten_task_takes_its_decisions_and_leaves_the_numbers_live_and_restored",
               _FORGET_PLACE)),

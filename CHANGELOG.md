@@ -31,6 +31,8 @@ mistake.
 - Something you undid in *What it has learned* stays undone when you restore a checkpoint made before the undo.
   Before, the restored copy had forgotten the undo and could use the learning again. The copy's record of changes
   now shows every undo too, not only the last one, and no undone setting change as still in use.
+- A project you removed, or a place you told foresight to forget, no longer comes back when you restore an older
+  checkpoint. Before, the project's name could return if you had forgotten something else after that checkpoint was made.
 - Research that Neuro starts on its own now leaves your projects alone. What you keep in a project is looked up
   only when you ask, and a search Neuro starts itself never contains a project's name. Before, the words of a
   project's item could be sent as a search.
