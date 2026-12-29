@@ -2,13 +2,15 @@
 make an ordinary word a project's by writing it in an odd form. Every way out: a client's search (`Server.call("web_search")`),
 the requests of a task (`prepare`) and its planned queries (`screen(fence=True)`). Offline; synthetic names only."""
 import itertools
+import random
+import time
 
 import pytest
 
 from neuroscifi.growth import outside, vocab
 from neuroscifi.instance import store
 from neuroscifi.instance.errors import ValidationError
-from neuroscifi.webcortex import claims, evolution, orchestrator, state
+from neuroscifi.webcortex import claims, evolution, orchestrator, projects, state
 from neuroscifi.webcortex.types import Document
 from test_orchestrator import T0
 from test_project_fence import finished, item
@@ -110,3 +112,49 @@ def test_a_name_a_page_wrote_is_refused_as_before(db, client, words):  # noqa: F
     read(db, "Jensen Holding put falcon12 and budget_falcon_2027.xlsx and offer-draft.docx on 3-11-2026 for "
              "anna.quill@jensen-holding.test.", "What did Jensen Holding put on the list?")
     assert ways(db, client, words) == (False, False, False)
+
+
+# ---- no text makes a check slow ----------------------------------------------------------------------------------------
+
+BOUND = 0.5         # as test_project_fence_skeleton.py: 0.1 s was asked for, with room for a slow machine
+
+
+def timed(run, *args):
+    before = time.perf_counter()
+    out = run(*args)
+    return out, time.perf_counter() - before
+
+
+@pytest.mark.parametrize("unit, asked", [("s-", "s"), ("aa-", "aa"), ("ss-", "ss"), ("es-", "es")])
+def test_a_page_and_a_search_of_one_letter_repeated_are_compared_at_once(db, client, unit, asked):  # noqa: F811
+    listed = f"The harbour office of today is listed under {unit * 14}xq/quill"
+    read(db, f"{listed} for every new reader.", "Where is the harbour office listed?")
+    joined, apart = asked * (480 // len(asked)), f"{asked} " * (480 // len(asked + " "))         # (512 is the most)
+    for words, held in ((f"what is {joined}", False), (f"what is {apart}xr", False), (f"{joined} xq quill", True),
+                        (f"what is {unit * 14}xq quill", True)):
+        found, took = timed(projects.holds_token, db, words)
+        assert found is held and took < BOUND, words[:30]
+        out, took = timed(client, "web_search", words)
+        assert out["isError"] is held and took < 10 * BOUND, words[:30]                       # (a whole search, not a check)
+
+
+UNITS = ["s-", "aa-", "es-", "ies-", "ss_", "ses.", "aes-", "7-", "77.", "s7-", "es/", "s"]
+
+
+@pytest.mark.parametrize("own", [True, False])
+@pytest.mark.parametrize("unit", UNITS)
+def test_no_kept_name_of_repeated_units_makes_a_check_slow(monkeypatch, unit, own):
+    """Kept texts and queries of 2,000 characters from the same short units, in each other's spellings."""
+    rng = random.Random(unit)
+    kept = [unit * n + end for n in (3, 5, 14, 40, 150) for end in ("xq", "xq/quill", "xq.docx", "s", "")]
+    kept += ["".join(rng.choices(UNITS, k=60)) + "xq" for _ in range(5)] + [(unit * 2000)[:1990] + "xq.docx"]
+    bare = unit.rstrip("-_./")
+    asked = [(piece * 2000)[:2000 - len(end)] + end for piece in (unit, bare, f"{bare} ", f"{bare}s ", f"{bare}es", f"{bare}'s ")
+             for end in ("", "xq", " xr")] + ["".join(rng.choices([*UNITS, " "], k=2000))[:2000]]
+    monkeypatch.setattr(projects, "_kept", lambda _: dict.fromkeys(kept, own))
+    monkeypatch.setattr(projects, "names", lambda _: [f"{unit * 14}xq"])
+    monkeypatch.setattr(projects, "_standing", lambda _: [])
+    projects.holds_token(None, "the first check reads what is kept")
+    for words in asked:
+        for check in (projects.holds_token, projects.holds_name):
+            assert min(timed(check, None, words)[1] for _ in range(2)) < BOUND, (check.__name__, words[:30], words[-5:])
