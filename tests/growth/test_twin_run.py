@@ -35,6 +35,7 @@ DECLARED = {
         "removed stays removed",
     14: "a folder skill is learned and used only when the task's goal says a folder; a removed wording stays removed for "
         "every task that used it",
+    15: "the steps of a skill that is rolled back or replaced leave the routes, as those of a retired one do",
 }
 
 # What 05ee925e already does wrong and the week shows only now. Not a declared difference: nothing here is wanted. Each

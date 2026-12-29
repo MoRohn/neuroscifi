@@ -1,4 +1,4 @@
-"""The declarations of differences 11 to 14 (typed.json, gate.json, refusals.json and kinds.json in
+"""The declarations of differences 11 to 15 (typed.json, gate.json, refusals.json, kinds.json and routes.json in
 tests/data/continual/twin/differences) hold exactly the rows they name: a neighbouring change in the same tables is
 still an undeclared difference. The week itself is not run here: the tree that differs only as declared is built from
 the reference and the declarations."""
@@ -10,8 +10,8 @@ import pytest
 
 from test_twin_run import TWIN, differences, line, undeclared
 
-TYPED, GATE, REFUSALS, KINDS = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
-                                for name in ("typed", "gate", "refusals", "kinds")]
+TYPED, GATE, REFUSALS, KINDS, ROUTES = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
+                                        for name in ("typed", "gate", "refusals", "kinds", "routes")]
 CONTRACT = 21                       # the number the recorder gives the digest of the undone skill's contract
 
 
@@ -65,6 +65,10 @@ def promoting(tree) -> int:
 
 def more_model_calls(tree, step):
     find(tree, "steps", step=step)["value"]["model_calls"] += 1
+
+
+def organized(tree, env_class):
+    return find(tree, "live.nervous_routes", verb="organize", env_class=env_class)
 
 
 NEIGHBOURS = {
@@ -155,6 +159,18 @@ NEIGHBOURS = {
     "a forgotten request is another one":
         lambda t: t["live.web_forgotten"][0].update(json.loads(
             re.sub(r"<hex:\d+>", "<hex:21>", line(t["live.web_forgotten"][0])))),
+    "the undone skill's steps still count in the row of its class":
+        lambda t: organized(t, "<hex:5>").update(n=8),
+    "one of its two steps is taken back":
+        lambda t: organized(t, "*").update(n=11),
+    "its steps are taken back twice":
+        lambda t: organized(t, "*").update(n=8),
+    "the count goes and the weight stays":
+        lambda t: organized(t, "<hex:5>").update(s=7.588332890648356),
+    "another kind of request loses steps too":
+        lambda t: next(r for r in t["live.nervous_routes"] if r["verb"] != "organize").update(n=0),
+    "the restored copy loses steps too":
+        lambda t: next(r for r in t["restored.nervous_routes"] if r["verb"] == "organize").update(n=0),
     "a table nothing declares":
         lambda t: t.update({"live.rest_periods": [{"id": 1}]}),
 }
@@ -172,7 +188,7 @@ def test_a_neighbouring_difference_is_refused(reference, as_declared, neighbour)
     assert undeclared(reference, tree, differences())
 
 
-@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, GATE, REFUSALS, KINDS) for s in d["changes"]],
+@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, GATE, REFUSALS, KINDS, ROUTES) for s in d["changes"]],
                          ids=lambda v: v if isinstance(v, str) else str(v["number"]))
 def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declared, declared, section):
     """One added row left out, there twice or with one more field, or one removed row still there: each is refused. A
@@ -210,3 +226,21 @@ def test_the_refused_contract_changes_three_rows_and_moves_only_the_numbers_of_l
     was, now = json.loads(json.dumps(changed[2][1:]))
     assert (was["value"]["learning_gate_carried"].pop("refused"), now["value"]["learning_gate_carried"].pop("refused")) \
         == (7, 8) and was == now
+
+
+def test_the_routes_lose_the_two_steps_of_the_undone_skill_and_nothing_else(as_declared):
+    """routes.json: in both rows only the count and the weight of passes change, by the steps the skill rolled back that week
+    had performed, each worth what was left of it (it halves in 60 days) when the row was last written."""
+    def at(text):
+        return int(text.removeprefix("T+"))
+    gone, = [s for s in as_declared["live.nervous_skills"] if s["state"] == "rolled_back"]
+    carried = {e["id"] for e in as_declared["live.nervous_episodes"] if e["reflex"] and e["skill_id"] == gone["id"]}
+    steps = [s for s in as_declared["live.nervous_steps"] if s["episode_id"] in carried]
+    assert [(s["result"], s["verdict"]) for s in steps] == [("performed", "pass")] * 2
+    (change,) = ROUTES["changes"].values()
+    assert [r["env_class"] for r in change["removed"]] == [r["env_class"] for r in change["added"]]
+    assert {r["env_class"] for r in change["added"]} == {"<hex:5>", "*"}
+    for was, now in zip(change["removed"], change["added"]):
+        left = sum(0.5 ** ((at(now["updated_at"]) - at(s["at"])) / (60 * 86400)) for s in steps)
+        assert was["n"] - now["n"] == len(steps) and was["s"] - now["s"] == pytest.approx(left, abs=1e-9)
+        assert was | {"n": 0, "s": 0} == now | {"n": 0, "s": 0}

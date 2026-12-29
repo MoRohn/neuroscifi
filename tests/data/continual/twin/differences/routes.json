@@ -1,0 +1,9 @@
+{"number": 15, "description": "a skill that is rolled back or replaced has the steps it performed taken out of the routes, as a retired one always had (commit 9adae9a6): the owner undoes the first skill of the week, which carried two requests, so the row of its class and the row of all classes count two moves fewer",
+ "changes": {
+  "live.nervous_routes": {
+   "removed": [
+    {"device": "home", "env_class": "<hex:5>", "environment": "files", "f": 0.0, "latency_ms": "<varies>", "level": "cli", "n": 8, "s": 7.588332890648356, "tokens": 0.0, "updated_at": "T+547260", "verb": "organize"},
+    {"device": "home", "env_class": "*", "environment": "files", "f": 0.0, "latency_ms": "<varies>", "level": "cli", "n": 12, "s": 11.544376494099641, "tokens": 0.0, "updated_at": "T+558060", "verb": "organize"}],
+   "added": [
+    {"device": "home", "env_class": "<hex:5>", "environment": "files", "f": 0.0, "latency_ms": "<varies>", "level": "cli", "n": 6, "s": 5.674961544800366, "tokens": 0.0, "updated_at": "T+547260", "verb": "organize"},
+    {"device": "home", "env_class": "*", "environment": "files", "f": 0.0, "latency_ms": "<varies>", "level": "cli", "n": 10, "s": 9.633766170805686, "tokens": 0.0, "updated_at": "T+558060", "verb": "organize"}]}}}
