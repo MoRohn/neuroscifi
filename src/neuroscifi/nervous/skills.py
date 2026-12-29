@@ -1409,7 +1409,8 @@ def _unfit(db, row: dict) -> bool:
 def _qualified(db, row: dict) -> dict | None:
     """The version that takes over from one that failed in use: the newest superseded one that is fit and, unless the
     owner put it in use, still has the gate's support, and whose body is neither the failed one nor one stopped before
-    (CONTINUAL L5, L20)."""
+    (CONTINUAL L5, L20). None whose procedure the owner undid is fit, not even when only a version that waited was undone
+    (learning_gate.waited_only): that left the version in use alone, and lets no other return."""
     versions = record.skills(db, lineage=row["lineage"])
     out = {row["body_digest"], *(r["body_digest"] for r in versions if _stopped(db, r))}
     return next((r for r in sorted(versions, key=lambda r: -r["version"])
@@ -1517,7 +1518,8 @@ def promote_validated(db, now: float, cfg=None) -> list[str]:
 def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: bool = False) -> dict:
     """active -> rolled_back (`reason` "owner" or "live_failure") with one ledger row `revert`; with `restore` an
     earlier version of the lineage returns to active (`restored_by_rollback`): the newest superseded one for the owner
-    that they did not undo, and after live failures the newest that qualifies (`_qualified`), else none, and a review is due. After
+    that they did not undo, and after live failures the newest that qualifies (`_qualified`), else none, and a review is due. None
+    returns when the owner undid what it does, even only in a version that waited (learning_gate.waited_only). After
     the owner undid a skill that was joined into this version, a rollback of it restores nothing, not the first wording either:
     the undo refused what both do (`contract_of`), and nothing taken back returns by itself. Returns
     {"rolled_back", "restored"}."""
@@ -1664,8 +1666,9 @@ def after_forget(db, now: float) -> list[str]:
     """CONTINUAL L21: after a forget (record.invalidate_for_forget, in its transaction), each lineage whose version in use
     lost a source has its newest superseded version that still has its body put back, when the gate still allows the
     lineage, none of its sources was taken back, its body was not stopped, and it is fit and has the support asked of one
-    a failed version gives way to (`_qualified`). Returns the ids put back; a lineage with
-    none may be induced again (`_free_again`)."""
+    a failed version gives way to (`_qualified`); so none when the owner undid what it does, even only in a version that
+    waited (learning_gate.waited_only). Returns the ids put back that are in use: a composite whose part left use too is
+    set aside at once. A lineage with none may be induced again (`_free_again`)."""
     from ..instance import learning_gate as gate
     back = []
     for lineage in dict.fromkeys(r["lineage"] for r in record.skills(db, state="superseded")):
@@ -1681,7 +1684,7 @@ def after_forget(db, now: float) -> list[str]:
                 back.append(row["id"])
                 break
     set_aside_built_on(db, now)
-    return back
+    return [skill_id for skill_id in back if _row(db, skill_id)["state"] == "active"]
 
 
 def rollback(db, skill_id: str, now: float) -> dict:

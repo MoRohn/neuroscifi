@@ -8,6 +8,7 @@ import pytest
 
 import composekit as kit
 from composekit import trip
+from neuroscifi import cli
 from neuroscifi.growth import process, store as growth
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
 from neuroscifi.instance.errors import Conflict, NotFound
@@ -392,6 +393,115 @@ def test_a_version_that_waits_is_not_put_in_use_without_its_part(me, by):
     with pytest.raises(Conflict, match="component_inactive"):
         skills.promote(me.db, whole["id"], me.clock(), by=by, cfg=kit.CFG)
     assert word == stands(me, whole)[0] == "eligible"
+
+
+# ---- a version in use that leaves use after the undo of one that waited (L30) ------------------------------------------------
+
+@pytest.fixture
+def newest(me, replaced):
+    """The same, with the composite moved on to the second version: (the composite built on it, the second, the third)."""
+    whole, second, third = replaced
+    assert review(me, whole) == "upgrade"
+    (now,) = record.skills(me.db, lineage=whole["lineage"], state="active")
+    assert second in {p["skill"] for p in now["body"]["uses"]}
+    me.named["second"] = second
+    return now, me.row(second), third
+
+
+def undone_and_set_aside(me, monkeypatch, second, third, order):
+    acts = [lambda: gate.undo(me.db, third, me.clock()), lambda: failing_part(me, monkeypatch, "second")]
+    for act in acts if order == "undone first" else acts[::-1]:
+        act()
+    assert stands(me, me.row(third)) == ("retired", "owner") and stands(me, second) == ("quarantined", "review")
+
+
+ORDERS = pytest.mark.parametrize("order", ["undone first", "set aside first"])
+
+
+@ORDERS
+def test_a_version_set_aside_does_not_come_back_after_the_undo_of_one_that_waited(me, newest, monkeypatch, order):
+    whole, second, third = newest
+    undone_and_set_aside(me, monkeypatch, second, third, order)
+    assert stands(me, whole) == ASIDE and skills._part_taken(me.db, me.row(whole["id"]))
+    me.clock.advance(2 * DAY)
+    assert whole["id"] not in due(me)
+    # it would pass its trials again: what ends it is the undo. The owner did not take this very version back, so "owner"
+    # ("You took it back.") would not be true of it.
+    assert review(me, second) == "retire" and stands(me, second) == ("retired", "review")
+    assert skills.propose(me.db, second["body"], me.clock(), lineage=second["lineage"]) is None
+    assert skills.promote_validated(me.db, me.clock(), cfg=kit.CFG) == []
+    assert stands(me, whole) == ASIDE and record.skills(me.db, lineage=second["lineage"], state="active") == []
+    assert stands(me, me.row("rename")) == ("superseded", "superseded_by_version")
+
+
+@ORDERS
+@pytest.mark.parametrize("ended", [False, True], ids=["still set aside", "ended"])
+def test_allowing_the_procedure_again_puts_only_the_allowed_version_in_use(me, newest, monkeypatch, order, ended):
+    """The owner allows it by putting another version that passed its trials in use (nsf nervous promote ID)."""
+    whole, second, third = newest
+    undone_and_set_aside(me, monkeypatch, second, third, order)
+    me.clock.advance(2 * DAY)
+    if ended:
+        assert review(me, second) == "retire"
+    with pytest.raises(Conflict, match="not eligible"):                            # (not the one set aside itself)
+        skills.promote(me.db, second["id"], me.clock())
+    body = json.loads(json.dumps(second["body"]).replace('"p7"', '"p9"').replace("{p7}", "{p9}"))
+    fourth = skills.propose(me.db, body, me.clock(), lineage=second["lineage"])
+    assert trials.evaluate(me.db, fourth, me.clock(), db_path=me.path)["state"] == "eligible"
+    assert skills.promote_validated(me.db, me.clock(), cfg=kit.CFG) == []
+    skills.promote(me.db, fourth, me.clock())
+    assert stands(me, me.row(fourth)) == ("active", "owner")
+    assert not gate.undone(me.db, gate.skill_change(me.db, me.row(second["id"])))
+    assert stands(me, second) == (("retired", "review") if ended else ("quarantined", "review"))
+    assert stands(me, whole) == ASIDE
+    me.clock.advance(2 * DAY)
+    if not ended:
+        assert review(me, second) == "retire"
+    assert review(me, whole) == "retire" and stands(me, whole) == ("retired", "review")
+    assert stands(me, second) == ("retired", "review") and stands(me, me.row(fourth))[0] == "active"
+
+
+def test_the_undo_of_a_version_that_waits_says_what_becomes_of_the_one_in_use(me, replaced, capsys):
+    _whole, second, third = replaced
+    assert cli.main(["learned", "undo", third, "--db", str(me.path)]) == 0
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "Another procedure that does the same is still in use and keeps working. If it is ever set aside, it will not come "
+        "back by itself until you allow it again. Undo that one too if you want neither."]
+    assert me.row(second)["state"] == "active" and me.row(third)["state"] == "retired"
+
+
+@pytest.mark.parametrize("reason", ["owner", "live_failure"])
+def test_no_earlier_version_returns_after_the_undo_of_one_that_waited(me, newest, reason):
+    whole, second, third = newest
+    gate.undo(me.db, third, me.clock())
+    out = skills.demote(me.db, second["id"], me.clock(), reason=reason, restore=True)
+    assert out == {"rolled_back": second["id"], "restored": None} and stands(me, second) == ("rolled_back", reason)
+    assert stands(me, me.row("rename"))[0] == "superseded" and stands(me, whole) == ASIDE
+
+
+def test_a_forget_does_not_say_it_put_back_a_composite_whose_part_left_with_it(me, monkeypatch):
+    """One task taught the version in use of the composite and that of its part. The part's first version may not return (one
+    that waited was undone), so the composite's first, put back, is set aside at once."""
+    lesson = me.ask(*kit.in_place(kit.renaming("plan.txt", "idea.txt")), ablate=("typed_skills",))
+    _word, first = me.tried()
+    skills.promote(me.db, first["id"], me.clock(), cfg=kit.CFG)
+
+    def taught(row, body):
+        made = skills.propose(me.db, dict(body, sources=[*body["sources"], lesson.episode["id"]]), me.clock(),
+                              again=True, lineage=row["lineage"])
+        assert trials.evaluate(me.db, made, me.clock(), cfg=kit.CFG, db_path=me.path)["state"] == "eligible"
+        skills.promote(me.db, made, me.clock(), cfg=kit.CFG)
+        return made
+    whole, part = taught(first, first["body"]), me.row("rename")
+    second = taught(part, json.loads(json.dumps(part["body"]).replace('"p1"', '"p7"').replace("{p1}", "{p7}")))
+    third = skills.propose(me.db, part["body"], me.clock(), again=True, lineage=part["lineage"])
+    gate.undo(me.db, third, me.clock())
+    assert me.row(whole)["state"] == me.row(second)["state"] == "active"
+    said, real = [], skills.after_forget
+    monkeypatch.setattr(skills, "after_forget", lambda *a: said.append(real(*a)) or said[-1])
+    governance.forget_research(me.db, lesson.episode["task_id"], me.clock())
+    assert stands(me, me.row(whole)) == stands(me, me.row(second)) == ("retired", "source_forgotten")
+    assert stands(me, first) == ASIDE and said == [[]]
 
 
 # ---- a restore -----------------------------------------------------------------------------------------------------------

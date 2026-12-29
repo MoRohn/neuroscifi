@@ -131,6 +131,7 @@ def test_undo_says_that_another_skill_that_does_the_same_stays_in_use(world, nsf
     code, said = nsf("undo", world.opportunity["id"])
     assert code == 0 and said.startswith("Undone: A procedure:")
     assert said.splitlines()[-1] == learning_gate.STILL and record.skill(world.db, other)["state"] == "active"
+    assert "keeps working. If it is ever set aside, it will not come back by itself until you allow it again." in said
 
 
 def test_undo_says_nothing_of_another_skill_when_none_is_in_use(world, nsf):
