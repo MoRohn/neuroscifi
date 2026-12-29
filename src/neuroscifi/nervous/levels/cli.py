@@ -379,10 +379,18 @@ def _walk_to(fd: int, parts, *, create: bool = False) -> tuple[int, list[str]]:
     return current, made
 
 
+def _fits(top: int, parts) -> None:
+    """Raises the system's own error for a name longer than the file system holds, before any folder is made for it."""
+    for name in parts:
+        _lstat(top, name)
+
+
 def _parent(root: str, rel: str, *, create: bool = False) -> tuple[int, str, list[str]]:
     parts = _parts(rel)
     top = _open_root(root)
     try:
+        if create:
+            _fits(top, parts)
         fd, made = _walk_to(top, parts[:-1], create=create)
     finally:
         os.close(top)
@@ -1168,6 +1176,7 @@ class CliProvider:
         parts = _parts(rel)
         top = _open_root(env.root)
         try:
+            _fits(top, parts)
             fd, made = _walk_to(top, parts, create=True)
             os.close(fd)
         finally:

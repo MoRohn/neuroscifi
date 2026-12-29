@@ -1084,11 +1084,16 @@ _NOFOLLOW_FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.
 
 
 def _kind(fd: int, name: str) -> str:
-    """What `name` in the folder `fd` is, links not followed: link, dir, file, other or absent."""
+    """What `name` in the folder `fd` is, links not followed: link, dir, file, other or absent (as is a name longer than
+    the file system can hold: nothing has it)."""
     try:
         mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return "absent"
+    except OSError as error:
+        if error.errno == errno.ENAMETOOLONG:
+            return "absent"
+        raise
     return ("link" if stat.S_ISLNK(mode) else "dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode)
             else "other")
 

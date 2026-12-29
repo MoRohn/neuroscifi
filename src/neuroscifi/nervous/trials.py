@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import replace
+import errno
 import hashlib
 import math
 import os
@@ -558,12 +559,22 @@ def _on_a_copy(row: dict, v: int, db_path, now: float, bases: list[dict], flavou
     texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
     # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
     root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
+    return _run_in(root, body, plan, files, texts, now)
+
+
+def _run_in(root: str, body: dict, plan: dict, files: dict, texts: dict, now: float) -> tuple:
+    """`_run` in a folder made for it and deleted after. A place that cannot be laid out, because a name is longer than the
+    file system holds, is a trial that failed."""
     try:
-        _build(root, files, texts)
         try:
-            return _run(body, plan, root, now)
-        except pr.PredicateError:
-            return False, None, {"bound": 0}
+            _build(root, files, texts)
+        except OSError as error:
+            if error.errno != errno.ENAMETOOLONG:
+                raise
+            return False, None, {"pre": 0}
+        return _run(body, plan, root, now)
+    except pr.PredicateError:
+        return False, None, {"bound": 0}
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -685,12 +696,10 @@ def check(db, row: dict, case: dict, trial_id: str, db_path, now: float, guard=N
         operations = len(body["steps"])
         root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
         try:
-            _build(root, base["files"], contents(body, base["plan"], base["files"], f"{case['digest']}:{episode_id}"))
-            passed, failed_step, figures = _run(body, base["plan"], root, now)
+            texts = contents(body, base["plan"], base["files"], f"{case['digest']}:{episode_id}")
+            passed, failed_step, figures = _run_in(root, body, base["plan"], base["files"], texts, now)
         except pr.PredicateError:
             passed, failed_step, figures = False, None, {"bound": 0}
-        finally:
-            shutil.rmtree(root, ignore_errors=True)
     record.add_trial(db, row["id"], "regression", episode_id, passed, failed_step, figures, now, trial_id=trial_id,
                      guard=_guarded(guard, operations))
     return passed
