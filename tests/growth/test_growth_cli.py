@@ -11,7 +11,7 @@ from neuroscifi import cli
 from neuroscifi.growth import cli as growth_cli, methods, process, view
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import checkpoints, learning_gate, schema, store
-from neuroscifi.nervous import skills, vocab as nervous_vocab
+from neuroscifi.nervous import record, skills, vocab as nervous_vocab
 
 
 @pytest.fixture
@@ -114,6 +114,27 @@ def test_undo_goes_through_the_learning_gate_and_nothing_brings_it_back(world, n
     assert code == 2 and "nothing in use" in said
     listed = nsf("list")[1]
     assert "Left alone:" in listed and "You took it back." in listed and "Learned:" not in listed
+
+
+def twin(world):
+    """A second skill in use that does what the learned one does."""
+    (skill,) = world.skills()
+    with store.write(world.db):
+        ident = skills.propose(world.db, skill["body"], world.clock(), lineage="e" * 16)
+        record.move_skill(world.db, ident, "proposed", "eligible", "trials_passed", world.clock())
+        record.move_skill(world.db, ident, "eligible", "active", "validated", world.clock())
+    return ident
+
+
+def test_undo_says_that_another_skill_that_does_the_same_stays_in_use(world, nsf):
+    other = twin(world)
+    code, said = nsf("undo", world.opportunity["id"])
+    assert code == 0 and said.startswith("Undone: A procedure:")
+    assert said.splitlines()[-1] == learning_gate.STILL and record.skill(world.db, other)["state"] == "active"
+
+
+def test_undo_says_nothing_of_another_skill_when_none_is_in_use(world, nsf):
+    assert learning_gate.STILL not in nsf("undo", world.opportunity["id"])[1]
 
 
 def test_an_undo_stays_undone_after_a_restore_of_an_older_checkpoint(world, nsf, tmp_path):

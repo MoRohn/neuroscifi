@@ -181,6 +181,15 @@ def sweep(db, now: float) -> dict:
     return {k: n for k, n in out.items() if n}
 
 
+def end_undone(db, now: float) -> None:
+    """The owner took a skill back (learning_gate.undo, in its transaction): the needs that a composite built on it served,
+    or was to serve, end at once, as the next `sweep` would end them."""
+    with store.transaction(db):
+        for held in store.opportunities(db, states=_LIVE, limit=None):
+            if held["kind"] == "composite" and standing(db, held, now) == "undone":
+                close(db, held["id"], "withdrawn", "undone", now)
+
+
 def recover(db, clock: Clock, *, clock_broke: bool = False) -> dict:
     """What a worker does before it takes a step, and after a restart: give back the steps whose holder is gone, end
     those past their time, `sweep`. `clock_broke`: the wall clock went back (the caller's watch says so); then nothing

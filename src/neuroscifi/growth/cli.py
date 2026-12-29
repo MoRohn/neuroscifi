@@ -104,7 +104,7 @@ def undo(db, ident: str, now: float) -> tuple[dict, list[str]]:
     done = learning_gate.undo(db, skill_id, now)
     return done, [f"Undone: {named}. " + (
         "This way of learning is not changed again." if done["kind"] == "method" else
-        words('It is not learned again from the same examples.'))]
+        words('It is not learned again from the same examples.'))] + ([done["note"]] if done.get("note") else [])
 
 
 def _cmd_undo(db, args, now):

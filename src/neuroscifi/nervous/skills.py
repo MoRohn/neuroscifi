@@ -1359,14 +1359,46 @@ def _by_owner(db, row: dict) -> bool:
         (row["ledger_id"],)).fetchone() is not None
 
 
+def _part_taken(db, row: dict) -> bool:
+    """Whether the owner took back a part of this very version (`set_aside_built_on`): it does not return to use, even
+    when the part is allowed again, unless it still waits and the owner puts it in use (`_allow`)."""
+    return [f"part_undone.{row['id']}", 0] in record._refusals(db)
+
+
+def set_aside_built_on(db, now: float, taken=()) -> None:
+    """A skill left use, in the caller's transaction: each composite in use that is built on one no longer there
+    (compose.lost), and each built on such a composite, is set aside with it (`quarantined`, `dependency`): its steps leave
+    the routes and a review is due, which waits for the part (learn.due_reviews). `taken`: the lineages of what the owner
+    took back; a composite built on that, in use, waiting, set aside or replaced, is marked for good (`_part_taken`)."""
+    from . import compose
+    from ..instance import learning_gate as gate
+    taken, moved = set(taken), True
+    while moved:
+        moved = False
+        for row in record.skills(db, state=("proposed", "eligible", "active", "quarantined", "superseded"), limit=1_000_000):
+            gone = {pin["lineage"]: word for pin in (row["body"] or {}).get("uses") or ()
+                    if (word := compose.lost(db, pin))}
+            if (taken & set(gone) or "undone" in gone.values()) and not _part_taken(db, row):
+                gate.refuse(db, f"part_undone.{row['id']}")
+                taken.add(row["lineage"])
+                moved = True
+            if gone and row["state"] == "active":
+                ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row), decision="revert",
+                                           decided_by="gate", now=now)
+                record.move_skill(db, row["id"], "active", "quarantined", "dependency", now, ledger_id=ledger)
+                _unroute(db, row["id"], now, row["state_at"])
+                record.add_review(db, row["id"], "dependency_changed", now)
+                moved = True
+
+
 def _unfit(db, row: dict) -> bool:
-    """What is asked even of a version the owner put in use (CONTINUAL L19): whether the owner took it or a lesson of it
-    back (but for one it does without, `_withdrawn`), a lesson is no longer held, a skill it is built from is gone or has
-    another body now (L20), or it can never run (`_unchecked`)."""
+    """What is asked even of a version the owner put in use (CONTINUAL L19): whether the owner took it, a part of it
+    (`_part_taken`) or a lesson of it back (but for one it does without, `_withdrawn`), a lesson is no longer held, a skill
+    it is built from is gone or has another body now (L20), or it can never run (`_unchecked`)."""
     from ..instance import learning_gate as gate
     body = {"sources": (), "held": (), **(row["body"] or {})}
     gone = record.refused_sources(db, _class_lineage(row)).intersection(body["sources"])
-    return gate.undone(db, gate.skill_change(db, row)) \
+    return gate.undone(db, gate.skill_change(db, row)) or _part_taken(db, row) \
         or bool(gone) and not gone <= _withdrawn(db, row) \
         or any(record.episode(db, e) is None for e in (*body["sources"], *body["held"])) \
         or any(not any(r["body_digest"] == pin.get("digest") for r in record.skills(
@@ -1393,7 +1425,7 @@ def _allow(db, row: dict) -> None:
     refused = record.refused_sources(db, _class_lineage(row))
     record.allow_sources(db, _class_lineage(row), {*record.skill_sources(db, row["id"]),
                                                    *(e for e in refused if _asked(db, e) in words)})
-    gate.allow(db, f"skill.{row['lineage']}", f"contract.{contract_of(row)}")
+    gate.allow(db, f"skill.{row['lineage']}", f"contract.{contract_of(row)}", f"part_undone.{row['id']}")
 
 
 def recheck(db, now: float, live_refusals: list, ended: set) -> int:
@@ -1413,7 +1445,9 @@ def recheck(db, now: float, live_refusals: list, ended: set) -> int:
             _unroute(db, row["id"], now, row["state_at"])
             record.add_review(db, row["id"], "restore", now)
             count += 1
-    return count
+    before = len(record.skills(db, state="active", limit=1_000_000))
+    set_aside_built_on(db, now)
+    return count + before - len(record.skills(db, state="active", limit=1_000_000))
 
 
 def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
@@ -1490,7 +1524,8 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
         elif reason == "owner":
             from ..instance import learning_gate as gate
             found = max((r for r in record.skills(db, lineage=row["lineage"], state="superseded")
-                         if not gate.undone(db, gate.skill_change(db, r))), key=lambda r: r["version"], default=None)
+                         if not gate.undone(db, gate.skill_change(db, r)) and not _part_taken(db, r)),
+                        key=lambda r: r["version"], default=None)
         else:
             found = _qualified(db, row)
         unverified = (row["evidence"] or {}).get("unverified_streak", 0)
@@ -1512,6 +1547,7 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
             _put_back(db, back, now)
         elif restore and reason == "live_failure" and record.present(db, "nervous_reviews"):
             record.add_review(db, skill_id, "live_failure", now)
+        set_aside_built_on(db, now, {row["lineage"]} if reason == "owner" else ())
     return {"rolled_back": skill_id, "restored": back}
 
 
@@ -1634,6 +1670,7 @@ def after_forget(db, now: float) -> list[str]:
                 _put_back(db, row["id"], now)
                 back.append(row["id"])
                 break
+    set_aside_built_on(db, now)
     return back
 
 
@@ -1658,6 +1695,7 @@ def retire(db, skill_id: str, now: float) -> dict:
         follow_marks(db, row, _verified(db, row))
         if row["state"] != "quarantined":                            # (taken back when it was set aside)
             _unroute(db, skill_id, now, row["state_at"] if row["state"] == "active" else 0.0)
+        set_aside_built_on(db, now, {row["lineage"]})
     return {"retired": skill_id}
 
 
@@ -1749,4 +1787,4 @@ def record_use(db, skill_id: str, passed: bool | None, now: float, cfg=None) -> 
 __all__ = ["GOAL_PLACES", "MAX_GOAL_FOUND", "MAX_STEPS", "NoSkill", "QUIET", "SCHEMA", "Seen", "WORDS",
            "absorbed", "acknowledged", "anti_unify", "applicable", "bind_all", "bind_steps", "bindings", "candidates",
            "check_body", "contract_of", "demote", "digest_of", "due", "goal_bindings", "induce", "lineage_of", "masked", "matching", "material", "params_of", "plan_said", "promote", "promote_validated",
-           "propose", "quiet", "recheck", "record_use", "resolve", "retire", "rollback", "seen", "take_back", "told", "type_ok"]
+           "propose", "quiet", "recheck", "record_use", "resolve", "retire", "rollback", "seen", "set_aside_built_on", "take_back", "told", "type_ok"]

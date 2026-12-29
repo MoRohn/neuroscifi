@@ -3857,7 +3857,8 @@ _MIGRATION_42 = _rebuild_nervous_skills() + _rebuild_sleep_agenda() + f"""
       WHEN OLD.state = 'closed' {_lrefuse("a closed period is never rewritten")};
     {_g_json_triggers("rest_periods", {"spent": "object"}, "a period")}
     {_sleep_never_replaced("rest_periods", ("id",), "a period")}
-    -- The daily total of sandbox operations, over Rest, Sleep and the hourly pass (nervous/record.charge_trial_day).
+    -- The daily total of sandbox operations, over Rest, Sleep and the hourly pass while Rest is on
+    -- (nervous/record.charge_trial_day).
     CREATE TABLE IF NOT EXISTS nervous_trial_days(
       day TEXT PRIMARY KEY CHECK({_g_day("day")}),
       used INTEGER NOT NULL DEFAULT 0 CHECK({_lcount("used")}),

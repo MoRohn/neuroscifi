@@ -569,7 +569,7 @@ STILL = "Another procedure that does the same is still in use. Undo that one too
 def undo(db, ident, now, *, person=OWNER) -> dict:
     """Take back one learning by its id from listing(), for good (the same evidence never brings it back): a habit is
     retired; a regulation change puts the setting back; a procedure, whatever its state, stops being used (skills.take_back),
-    and is put in use under no other lineage by itself; a place's routing and the forecasts' calibration stop applying; a way of learning gives
+    and is put in use under no other lineage by itself, and what is built on it leaves use with it, for good; a place's routing and the forecasts' calibration stop applying; a way of learning gives
     way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits.
     `note` in the answer: STILL, when a procedure that does the same as the undone one is still in use."""
     from ..dialogue import store as dstore
@@ -601,6 +601,7 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
             refuse(db, method_change(db, row, row["evidence"]))
         return {"undone": ident, "kind": "method"}
     if ident.startswith(vocab.ID_PREFIXES["skill"]):
+        from ..growth import process, store as gstore
         from ..nervous import record as nrecord, skills
         if nrecord.skill(db, ident) is None:
             raise NotFound("nothing learned with that id")
@@ -610,6 +611,9 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
                 if not nrecord.skills(db, lineage=row["lineage"], state="active"):  # (else another version is in use)
                     refuse(db, skill_change(db, row))
                 refuse(db, f"contract.{skills.contract_of(row)}")
+                skills.set_aside_built_on(db, now, {row["lineage"]})
+                if gstore.present(db):
+                    process.end_undone(db, now)
         except Conflict:
             raise NotFound("that procedure was taken back already") from None
         same = any(skills.contract_of(r) == skills.contract_of(row) for r in nrecord.skills(

@@ -496,7 +496,8 @@ def reviewed_since(db, skill_id: str, at: float) -> bool:
 def due_reviews(db, now: float, owner=lambda episode: None) -> list[dict]:
     """The reviews to work, oldest first, those of a skill in use that no longer stands on what it was made from
     (`_changed`), that is built on one with a newer version (`_behind`) or that does what another does (`_twin`) opened
-    first. Idle time, live failures, a failed retest, a restore and a forget open theirs where they happen."""
+    first. Idle time, live failures, a failed retest, a restore, a forget and a part that left use open theirs where they
+    happen. That of a composite that waits for a part (`_waits`) is not worked yet."""
     if not record.present(db, "nervous_reviews"):
         return []
     for row in record.skills(db, state="active", limit=1_000_000):
@@ -512,11 +513,23 @@ def due_reviews(db, now: float, owner=lambda episode: None) -> list[dict]:
     out = []
     for held in record.reviews(db, state="due"):
         row = record.skill(db, held["skill_id"])
+        if _waits(db, row):
+            continue
         stopped = row["state"] == "quarantined" and row["reason"] != "restore"
         out.append({"review": held["id"], "skill": row["id"], "episodes": record.skill_sources(db, row["id"]),
                     "not_before": held["opened_at"] + RETEST_WAIT if stopped else None}
                    | {k: row[k] for k in ("lineage", "environment", "env_class", "intent_class", "verbs")})
     return out
+
+
+def _waits(db, row: dict) -> bool:
+    """Whether a composite that was set aside waits for its parts: each one it lacks is itself set aside and may come back,
+    or was taken back by the owner, when nothing is left to look at."""
+    if row["state"] != "quarantined" or not (row["body"] or {}).get("uses"):
+        return False
+    gone = [(pin, word) for pin in row["body"]["uses"] if (word := compose.lost(db, pin))]
+    return bool(gone) and all(word == "undone" or record.skills(db, lineage=pin["lineage"], state="quarantined")
+                              for pin, word in gone)
 
 
 def _changed(db, row: dict) -> str | None:
@@ -710,6 +723,8 @@ def decided_review(db, review_id: str) -> dict | None:
 def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tuple[str | None, dict]:
     """(why the skill may not be in use, `obsolete`, `dependency` or `review`, or None; the figures)."""
     stopped = row["state"] == "quarantined"
+    if _waits(db, row):
+        raise _Later("stopped")
     if _unresolved(db, row):
         return "obsolete" if not stopped and _gone(db, row) else "dependency", {"unresolved": 1}
     if skills._unfit(db, row):
@@ -978,6 +993,8 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
                              other=other["id"] if other else None)
         if decision == "quarantine":
             record.add_review(db, skill_id, held["trigger_word"], now)
+        if fault:
+            skills.set_aside_built_on(db, now)
     return decision
 
 
@@ -987,8 +1004,8 @@ METHOD_SHARE = 0.2                                  # of a day's sandbox operati
 
 
 def room(db, day: str, cap: int, *, method: bool = False) -> int:
-    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass; `method`: for work on the ways
-    of learning, which has a share of them."""
+    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass while Rest is on; `method`: for work
+    on the ways of learning, which has a share of them."""
     used, method_used = record.trial_day(db, day)
     return max(min(cap - used, int(cap * METHOD_SHARE) - method_used) if method else cap - used, 0)
 

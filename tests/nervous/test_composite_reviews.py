@@ -147,7 +147,8 @@ def test_a_composite_that_fails_only_on_what_a_newer_part_brought_counts_against
     word = worked(me, newer, "inactive")
     due = {r["skill_id"] for r in record.reviews(me.db, state="due")}
     if alone:
-        assert word == "quarantine" and stands(me, newer) == ("quarantined", "review") and due == {newer["id"]}
+        assert word == "quarantine" and stands(me, newer) == ("quarantined", "review")
+        assert stands(me, whole) == ("quarantined", "dependency") and due == {newer["id"], whole["id"]}    # (it waits)
     else:
         assert word in ("keep", "retest") and stands(me, newer)[0] == "active" and due == {whole["id"]}
 
@@ -187,6 +188,9 @@ def test_one_on_an_old_version_of_a_part_that_then_left_use_is_set_aside(me, mon
         assert worked(me, whole) == "keep"                          # it stays on the version it pins
     if how == "rolled_back":
         skills.demote(me.db, newer["id"], me.clock(), reason="live_failure")
+        assert stands(me, whole) == ("quarantined", "dependency") and used(me) is None       # at once
+        assert worked(me, whole) == "retire" and stands(me, whole) == ("retired", "review")
+        return
     else:
         record.move_skill(me.db, newer["id"], "active", "quarantined", "review", me.clock())
         if how == "retired":

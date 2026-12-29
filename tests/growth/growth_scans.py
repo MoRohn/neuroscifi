@@ -36,11 +36,11 @@ def imported(source, rel):
     out = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            out += [(a.name, id(node) in inner) for a in node.names]
+            out += [("import" if a.name.split(".")[0] == "importlib" else a.name, id(node) in inner) for a in node.names]
         elif isinstance(node, ast.ImportFrom):
             base = package[:len(package) - node.level + 1] if node.level else []
             module = ".".join([*base, *([node.module] if node.module else [])])
-            out += [(f"{module}.{a.name}", id(node) in inner) for a in node.names]
+            out += [("import" if module == "importlib" else f"{module}.{a.name}", id(node) in inner) for a in node.names]
         elif isinstance(node, ast.Name) and node.id in ("__import__", "import_module", "importlib"):
             out.append(("import", id(node) in inner))
     return out
@@ -88,4 +88,77 @@ def foreign_writes(all_sources) -> set:
             if WRITERS.get(table, rel) != rel or (table.startswith("{") and rel.startswith(("growth/", "rest/"))
                                                   and (rel, function) not in BY_NAME):
                 out.add((rel, table))
+    return out
+
+
+# ---- who writes a row of `meta` ----------------------------------------------------------------------------------
+_META = re.compile(r"\b(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+"
+                   r"[\"`\[]?(?:main\.)?meta\b", re.IGNORECASE)
+_IN_SQL = re.compile(r"(?:\bkey\s*=\s*|\bVALUES\s*\(\s*)'([^']*)'", re.IGNORECASE)
+_ANY = "?"                                              # a key the source does not say
+
+
+def constants(source) -> dict:
+    """{name: text} of a module's top level constants that are a text, in one assignment or several at once."""
+    out = {}
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                pairs = zip(target.elts, node.value.elts) if isinstance(target, ast.Tuple) and isinstance(
+                    node.value, ast.Tuple) else [(target, node.value)]
+                out |= {n.id: v.value for n, v in pairs
+                        if isinstance(n, ast.Name) and isinstance(v, ast.Constant) and isinstance(v.value, str)}
+    return out
+
+
+def meta_keys(source, rel, all_sources) -> set:
+    """{(function, key)} of every statement in a module that writes a row of `meta`: the key in the SQL, or its value where
+    one of the statement's parameters is a constant of this module or of the one it is imported from; `?` where the source
+    does not say."""
+    tree, own = ast.parse(source), constants(source)
+    package = Path(rel).parent.parts
+    modules, names = {}, dict(own)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            base = [*(package[:len(package) - node.level + 1] if node.level else []),
+                    *((node.module or "").removeprefix("neuroscifi.").split(".") if node.module else [])]
+            for alias in node.names:
+                name = alias.asname or alias.name
+                if (whole := "/".join([*base, alias.name]) + ".py") in all_sources:
+                    modules[name] = constants(all_sources[whole])
+                elif (text := constants(all_sources.get("/".join(base) + ".py", "")).get(alias.name)) is not None:
+                    names[name] = text
+    out = set()
+
+    def said(node):
+        if isinstance(node, ast.Constant):
+            return node.value if isinstance(node.value, str) else None
+        if isinstance(node, ast.Name):
+            return names.get(node.id)
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            return modules.get(node.value.id, {}).get(node.attr)
+        return None
+
+    def text(node):
+        """The SQL an expression spells: its constants, those of a sum and of a formatted text included."""
+        return " ".join(n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str))
+
+    def visit(node, function):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            function = node.name
+        if isinstance(node, ast.Call) and node.args and not isinstance(node.args[0], ast.Lambda) and _META.search(
+                re.sub(r"\s+", " ", text(node.args[0]))):
+            keys = _IN_SQL.findall(text(node.args[0]))
+            if not keys and len(node.args) > 1:
+                given = node.args[1].elts if isinstance(node.args[1], (ast.Tuple, ast.List)) else [node.args[1]]
+                # the key is the first parameter of an insert or a delete, the last of an update
+                place = -1 if re.search(r"\bUPDATE\b.*\bmeta\s+SET\b", text(node.args[0]), re.IGNORECASE) else 0
+                keys = [said(given[place]) or _ANY]
+            out.update((function, key) for key in keys or [_ANY])
+            return
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and _META.search(re.sub(r"\s+", " ", node.value)):
+            out.add((function, _ANY))                   # (a statement kept in a name, to be run elsewhere)
+        for child in ast.iter_child_nodes(node):
+            visit(child, function)
+    visit(tree, "")
     return out
