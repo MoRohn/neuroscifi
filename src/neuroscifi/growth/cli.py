@@ -79,13 +79,13 @@ def _cmd_methods(db, args, now):
 
 
 def _skill_of(db, ident: str) -> str:
-    """The skill in use that an ID of `nsf growth list` stands for. NotFound or Refused."""
+    """The skill in use, or the changed way of learning, that an ID of `nsf growth list` stands for. NotFound or Refused."""
     if not ident.startswith(growth.vocab.ID_PREFIXES["opportunity"]):
         raise Refused(ELSEWHERE)
     held = growth.get(db, ident) if growth.present(db) else None
     if held is None:
         raise NotFound(UNKNOWN)
-    used = view.in_use(db, view._skill(db, held))
+    used = view.item(db, held)["skill"]
     if used is None:
         raise Refused(NOT_IN_USE)
     return used
@@ -102,7 +102,9 @@ def undo(db, ident: str, now: float) -> tuple[dict, list[str]]:
     learning_gate.ensure(db, now)
     named = {i["id"]: i["words"] for i in learning_gate.listing(db, now=now)["items"]}.get(skill_id, "that procedure")
     done = learning_gate.undo(db, skill_id, now)
-    return done, [f"Undone: {named}. {words('It is not learned again from the same examples.')}"]
+    return done, [f"Undone: {named}. " + (
+        "This way of learning is not changed again." if done["kind"] == "method" else
+        words('It is not learned again from the same examples.'))]
 
 
 def _cmd_undo(db, args, now):

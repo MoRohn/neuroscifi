@@ -5,13 +5,14 @@ one in force per slot (vocab.SLOTS), and which versions made a skill.
 rule or other parameters on the evidence that located a fault: the same proposal on the same evidence (`basis`) is
 refused, whatever became of the first. `adopt` asks the learning gate, supersedes the one in force and `revert` puts its
 parent back, each in one transaction with a row of the improvement ledger. A version holds the digest of its rule's code
-(`design.rule`, rules.digest) and is adopted only while the code is that.
+(`design.rule`, rules.digest) and is adopted only while the code is that. `record_progress` keeps what a comparison found so
+far on the challenger. `adopted` and `install` take the changed ways, as names and digests, to a profile made for a study.
 """
 from __future__ import annotations
 
 import json
 
-from ..instance import learning_gate as gate, store as instance_store
+from ..instance import learning_gate as gate, scratch, store as instance_store
 from ..instance.errors import Conflict, NotFound, ValidationError
 from . import rules, vocab
 from .store import dumps, new_id, put, row_of, transaction
@@ -121,6 +122,46 @@ def adopt(db, method_id: str, evidence: dict, now: float) -> int:
         _move(db, method_id, ("challenger",), "adopted", now, evidence, ledger_id)
         instance_store.bump_state_version(db)
     return ledger_id
+
+
+def record_progress(db, method_id: str, found: dict) -> None:
+    """What a comparison under way has recorded, in the caller's transaction; the figures it ends with replace it."""
+    if db.execute("UPDATE growth_methods SET evidence=? WHERE id=? AND state='challenger'",
+                  (dumps(found), method_id)).rowcount != 1:
+        raise Conflict("the method version is not compared any more")
+
+
+def adopted(db) -> list[dict]:
+    """The changed ways of learning in force, and nothing that was learned with them: {stage, slot, rule, code}, `code` the
+    digest of the rule."""
+    return [{"stage": v["stage"], "slot": v["slot"], "rule": v["rule"], "code": v["design"]["rule"]}
+            for v in versions(db) if v["state"] == "adopted" and v["rule"] != vocab.SLOTS[v["stage"], v["slot"]][0]]
+
+
+def install(db, ways: list[dict], now: float) -> None:
+    """Put `adopted`'s answer of one profile in force in another that was made for a study: never the account's own, whose
+    ways change by a comparison alone. ValidationError for a way that is not registered here with the same code, or whose
+    slot the owner closed or was changed here already; then nothing is written."""
+    scratch.only(db, what="no way of learning is carried into")
+    with transaction(db):
+        for way in ways:
+            if set(way) != {"stage", "slot", "rule", "code"} or way["rule"] not in vocab.SLOTS.get(
+                    (way["stage"], way["slot"]), ()):
+                raise ValidationError("a carried way of learning is the name of an admitted rule and its digest")
+            stage, slot, rule = way["stage"], way["slot"], way["rule"]
+            if way["code"] != rules.digest(stage, slot, rule, {}):
+                raise ValidationError("a carried way of learning has other code here")
+            active(db, stage, slot, now)
+            held = versions(db, stage, slot)
+            if len(held) > 1 or held[0]["rule"] == rule:
+                raise ValidationError("a carried way of learning goes where none was changed")
+            made = challenge(db, stage, slot, rule, {}, basis=way["code"][:32], design={"carried": 1}, now=now)
+            version = get(db, made)
+            if gate.undone(db, gate.method_change(db, version, {})):
+                raise ValidationError("the owner took back a change of this way of learning")
+            ledger_id = _ledger(db, version, {"carried": 1}, "retain", now)
+            _move(db, held[0]["id"], vocab.IN_FORCE, "superseded", now)
+            _move(db, made, ("challenger",), "adopted", now, {"carried": 1}, ledger_id)
 
 
 def reject(db, method_id: str, evidence: dict, now: float) -> None:

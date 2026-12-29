@@ -551,6 +551,39 @@ def _guarded(guard, operations: int):
     return None if guard is None else lambda db: guard(db, operations)
 
 
+def _on_a_copy(row: dict, v: int, db_path, now: float, bases: list[dict], flavour: str) -> tuple:
+    """(passed, failed step, figures) of variant `v` on a fresh folder, which is deleted after."""
+    body = row["body"]
+    plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases), flavour)
+    texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
+    # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
+    root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
+    try:
+        _build(root, files, texts)
+        try:
+            return _run(body, plan, root, now)
+        except pr.PredicateError:
+            return False, None, {"bound": 0}
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def rehearse(db, row: dict, v: int, db_path, now: float, rule: str = "seeded") -> bool:
+    """Whether variant `v` passes, tried as `evaluate` would with `rule`, and recorded nowhere. False where nothing can be
+    tried."""
+    if row["body"] is None or not _copyable(row["body"], db_path):
+        return False
+    bases = _placed(db, row, _bases(db, row["body"]), rule)
+    if not bases:
+        return False
+    return _on_a_copy(row, v, db_path, now, bases, _flavour(methods.forms(FLAVOURS, (), rule), v - len(bases)))[0]
+
+
+def _flavour(flavours, renamed: int) -> str:
+    """The form of name of the n-th renamed variant."""
+    return flavours[renamed] if 0 <= renamed < len(flavours) else ""
+
+
 def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, flavour: str = "") -> str | None:
     """Run sandbox variant `v` of a skill (see the module docstring) and record it; the trial id, or None when the
     skill's place cannot be copied (not a files place, no individual file, no usable source). `guard(db, operations)`
@@ -561,20 +594,8 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, 
     bases = _bases(db, body) if bases is None else bases
     if not bases:
         return None
-    base = bases[v % len(bases)]
-    plan, files = variant(body, row["body_digest"], base, v, len(bases), flavour)
-    texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
-    trial_id = sandbox_id(row["id"], v)
-    # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
-    root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
-    try:
-        _build(root, files, texts)
-        try:
-            passed, failed_step, figures = _run(body, plan, root, now)
-        except pr.PredicateError:
-            passed, failed_step, figures = False, None, {"bound": 0}
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
+    base, trial_id = bases[v % len(bases)], sandbox_id(row["id"], v)
+    passed, failed_step, figures = _on_a_copy(row, v, db_path, now, bases, flavour)
     try:
         record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(
             figures, variant=v, **({"flavour": FLAVOURS.index(flavour)} if flavour else {}),
@@ -780,8 +801,7 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         if decided(passes, n, cfg) or (stop is not None and stop()):
             break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
-        renamed = v - len(bases)
-        flavour = flavours[renamed] if 0 <= renamed < len(flavours) else ""
+        flavour = _flavour(flavours, v - len(bases))
         sandbox(db, row, v, db_path, now, bases, guard, **({"flavour": flavour} if flavour else {}))
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",
@@ -804,4 +824,4 @@ def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[d
 
 __all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "case_id", "check", "contents", "decided", "distract", "evaluate",
            "evaluate_due", "needed", "objective_of", "reachable",
-           "regression", "replay", "sandbox", "settle", "takes", "trivial", "usable", "variant", "wilson_lower", "wilson_upper"]
+           "regression", "rehearse", "replay", "sandbox", "settle", "takes", "trivial", "usable", "variant", "wilson_lower", "wilson_upper"]

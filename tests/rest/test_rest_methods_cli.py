@@ -16,8 +16,9 @@ from neuroscifi.rest import cli as rest_cli, config  # noqa: E402
 from neuroscifi.webcortex import mcp  # noqa: E402
 
 NAMES = ("method_changes", "methods_switch")
-# Who names the setting: the settings, the owner's command and its sentences, and the evaluator, which sets its copies' own.
-HOLDERS = {"rest/config.py", "rest/cli.py", "rest/view.py", "acceptance/continual/arms.py", "acceptance/continual/live.py"}
+# Who names the setting: the settings, the owner's command and its sentences, what hands it
+# to the learning process, and the evaluator, which sets its copies' own.
+HOLDERS = {"rest/config.py", "rest/cli.py", "rest/view.py", "rest/work.py", "acceptance/continual/arms.py", "acceptance/continual/live.py"}
 
 
 @pytest.fixture
