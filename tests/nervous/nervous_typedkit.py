@@ -73,10 +73,10 @@ class Person:
                                             "risk_max": "persistent"}, **granted))
         self.clock = Clock()
 
-    def ask(self, said, files, goal, calls, *, dies_after=None, dying=die, before=None, **task):
+    def ask(self, said, files, goal, calls, *, dies_after=None, dying=die, before=None, ablate=(), **task):
         """One typed request. `files`: names, or a name -> text map. `calls`: (tool, arguments) the model makes, one a
         round, then `done`. `dies_after` n: the worker dies after n calls (`dying`: the turn it dies in) and the task is
-        resumed for the rest. `before`: called once the folder is laid out."""
+        resumed for the rest. `before`: called once the folder is laid out. `ablate`: what an arm leaves out."""
         lay_out(self.ws, files if isinstance(files, dict) else {f: f"{f} body\n" for f in files}, "index.txt")
         if before is not None:
             before()
@@ -94,7 +94,7 @@ class Person:
             self.clock.advance(runner.LEASE_SECONDS + 1)
             turns, resume = turns[dies_after:], True
         gateway = Scripted({"goal": goal}, turns + ending)
-        run(self.db, self.path, task_id, gateway, clock=self.clock, policy=TYPED, resume=resume)
+        run(self.db, self.path, task_id, gateway, clock=self.clock, policy=TYPED, resume=resume, ablate=ablate)
         return self.seen(task_id, gateway)
 
     def ask_plan(self, said, files, plan, turns=()):

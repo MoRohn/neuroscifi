@@ -6,9 +6,10 @@ import sqlite3
 from types import SimpleNamespace
 
 from neuroscifi.instance import store
-from neuroscifi.nervous import compose, config, record, skills, trials
+from neuroscifi.nervous import compose, config, grants, record, skills, trials
 
-from nervous_typedkit import Person, absent, exists, folder, renaming, there
+from nervous_loopkit import Clock, grant
+from nervous_typedkit import Person, absent, exists, folder, make, move, renaming, there
 from test_typed_derived import as_json, column, counting, setting, sorting
 
 KEEP = {"keep/old.txt": "x\n"}                      # the same shape of place for every lesson: one class
@@ -137,3 +138,38 @@ class Taught:
     def sql(self, text, *values):
         with store.write(self.db):
             self.db.execute(text, values)
+
+
+class Ticking(Clock):
+    """A clock each reading of which is a little later, as the rows of a taught individual need."""
+
+    def __call__(self):
+        self.t += 0.001
+        return self.t
+
+
+class Asked(Taught, Person):
+    """A copy of the taught individual that is asked for things in another folder than the one it was taught in, which it
+    may no longer use."""
+
+    def __init__(self, learned, tmp_path):
+        super().__init__(learned, tmp_path)
+        self.clock, self.ws = Ticking(learned.now + 60), tmp_path / "elsewhere"
+        self.ws.mkdir()
+        grants.revoke_all(self.db, self.clock(), by="owner_cli")
+        self.grant = grant(self.db, now=self.clock(), environment="files", scope_value=str(self.ws), risk_max="irreversible")
+
+    def texts(self):
+        return {p.relative_to(self.ws).as_posix(): p.read_text() for p in sorted(self.ws.rglob("*")) if p.is_file()
+                and ".nervous-trash" not in p.parts}
+
+
+def trip(said="Create a folder named trips and rename a.txt to b.txt", folder="trips", src="a.txt", dst="b.txt"):
+    """(request, files, goal, calls) of the first of BUILT, as Person.ask takes them."""
+    return said, {src: "one\n", **KEEP}, [there(folder), *renamed(src, dst)], [make(folder), move(src, dst)]
+
+
+def swap(said):
+    """A removal and a rename, whose goal does not say which file became b.txt."""
+    return said, {"a.txt": "one\n", "x.txt": "two\n", **KEEP}, [absent("x.txt"), *renamed("a.txt", "b.txt")], \
+        [("remove_file", {"path": "x.txt"}), move("a.txt", "b.txt")]

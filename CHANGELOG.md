@@ -89,6 +89,14 @@ mistake.
 - The Sleep report adds *Learned while you were away* when there is something to say. Asked what it learned, the voice
   names the new procedures, and its status says when Rest is on. A guide page, [Rest](docs/guide/REST.md), explains all
   of it.
+- Neuro can combine skills it already uses. A combined skill does what two to four single skills do together, such as
+  making a folder and then renaming a file. While Neuro rests it builds one from a request you made and it checked, tries
+  the whole in a sandbox and puts it in use only when that works.
+- A combined skill is used only when your request asks for exactly what its parts do, in the words each part was learned
+  from. Each part is checked before the next one starts. If one fails, the model finishes the task and keeps what was
+  already checked. If your words leave two readings open, no combined skill is used.
+- A combined skill is refused when it could do something none of its parts could do alone. It also stops being used when
+  you undo one of its parts. All of this was tested with a scripted model only, not with a real one.
 
 ## 1.1.5 (2026-12-24)
 

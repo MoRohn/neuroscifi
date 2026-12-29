@@ -910,7 +910,7 @@ def _by_plan(db, environment, percept, plan, states, veto) -> tuple[list, list]:
     out, held = [], []
     for row in record.skills(db, state=states, environment=environment, env_class=percept.env_class):
         body = row["body"]
-        if body is None or body["verbs"] != verbs or body.get("uses"):      # (no request is given a composite)
+        if body is None or body["verbs"] != verbs or body.get("uses"):      # (compose.fitting: typed only)
             continue
         bound = bindings(body, plan)
         if bound is None or not _applies(row, body, environment, percept, plan, bound, veto):

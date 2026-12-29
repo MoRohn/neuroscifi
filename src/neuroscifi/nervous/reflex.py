@@ -31,6 +31,13 @@ task has ended `verified` (`Loop.ended`); a task that ends `unverified` is count
 skill too; not when the place could not be compared or all of it was so before), and any other end counts nothing. A stop word (halted, cancelled, budget,
 lease) ends the task as it would anywhere and counts neither way.
 
+A composite (compose.py) runs its components' steps the same way, when a typed request is, clause by clause, what its
+components were learned from (`compose.fitting`) and no single skill does it or was in doubt. Before each component it is
+asked again whether all still stand (`compose.still`: one taken back meanwhile hands the task over and counts nothing), and
+after each but the last that component's own checks are read back (`Loop.check_goal(midway=True)`) before the next begins.
+A failure is the composite's alone, not a component's; what was verified stays and is told to the model, which does the
+rest. The end says how the first attempt ended and whether the task was recovered, apart (`account`).
+
 What a reflex used is recorded as measured numbers, never as a gain: a `stage` event with phase `reflex` holds the
 task's model calls, tokens and seconds and the means of the same over the skill's source episodes.
 
@@ -42,7 +49,7 @@ channels.MAX_SKILLS): active skills that apply, and eligible ones only when the 
 from __future__ import annotations
 
 from ..inference.tools import Tool
-from . import channels, intent, record, skills
+from . import channels, compose, intent, record, skills
 from . import predicates as pr
 from .levels import Effect
 
@@ -72,10 +79,14 @@ def run(loop, row: dict, body: dict, bound: dict) -> dict:
         post = skills.bind_all(body["post"], bound)
     except pr.PredicateError:
         return _fail(loop, row, "unbound_parameter", 0)
+    parts = compose.parts(body, post)
     loop.reflex = row["id"]
     try:
         for k, step in enumerate(steps, 1):
             loop.check()
+            if any(k == first for first, _last, _own in parts) and not compose.still(loop.db, row):
+                loop.event("stage", {"phase": "reflex", "skill": row["id"], "withdrawn": True, "step": k})
+                return {"skill": row["id"], "outcome": "escalate", "stopped": "withdrawn", "step": k, "demoted": False}
             it = loop.intentions.get(step["i"])
             if it is None or it.verb != step["verb"] or step["level"] not in loop.s.providers:
                 return _fail(loop, row, "mismatch", k)
@@ -96,6 +107,11 @@ def run(loop, row: dict, body: dict, bound: dict) -> dict:
             out = loop.conclude(pending)
             if out["verdict"] != "pass":
                 return _not_passed(loop, row, out["verdict"], k, pending.effect.result == "performed")
+            own = next((own for _first, last, own in parts if k == last < len(steps)), None)
+            if own is not None:             # a component's result is read back before the next begins
+                loop.check_goal(extra=own, midway=True)
+                if loop.post != "pass":
+                    return _not_passed(loop, row, "post", k, True)
         # N22: the skill's post on the loop's own final check (R-18: a fresh look and a read-back of the files and
         # records, each decided by authority at `observe`), with the plan's goal on the same read-back; the outcome
         # rests on the goal's claims alone (R-12, R-15): no shortcut for a skill
@@ -127,6 +143,12 @@ def measured(loop, body: dict) -> dict:
     return out
 
 
+def _veto(loop):
+    """The loop's veto, and that of each skill the setup leaves out by its lineage (`Setup.ablate`)."""
+    veto = loop.veto()
+    return veto if not loop.off else lambda row: row["lineage"] in loop.off or veto is not None and veto(row)
+
+
 def _asked(loop) -> dict:
     """What a skill must fit: the task's plan and the words of its request."""
     return dict(loop.plan, objective=loop.objective)
@@ -139,18 +161,28 @@ def attempt(loop) -> str | None:
         return None
     if loop.typed and loop.n:
         return None                        # a resumed typed task that already acted: its goal is half done
-    plan, veto = _asked(loop), loop.veto()
-    found = skills.applicable(loop.db, loop.env.kind, loop.percept, plan, veto=veto)
+    plan, veto = _asked(loop), _veto(loop)
+    found = None if loop.typed and "typed_skills" in loop.off else \
+        skills.applicable(loop.db, loop.env.kind, loop.percept, plan, veto=veto)
+    held = skills.quiet(loop.db, loop.env.kind, loop.percept, plan, veto=veto) \
+        if found is None and not (loop.typed and "typed_skills" in loop.off) else []
+    whole = None
+    if loop.typed and found is None and "ambiguous" not in (rule for _id, rule in held):
+        whole, more = compose.fitting(loop.db, loop.env.kind, loop.percept, plan, veto=veto, off=loop.off, cfg=loop.s.cfg)
+        held += more
+        if whole is not None:
+            found = whole.row, whole.row["body"], whole.bound
     # PREDICTIVE: the decision at skill matching, before the skill runs
     loop.foresight("skill_match", None, found[0]["id"] if found is not None else None)
     if found is None:
-        for skill_id, rule in skills.quiet(loop.db, loop.env.kind, loop.percept, plan, veto=veto):
+        for skill_id, rule in held:
             loop.event("decision", {"phase": "reflex", "quiet": "near_match", "skill": skill_id, "rule": rule}
                        if skill_id is not None else {"phase": "reflex", "quiet": "limit", "rule": rule})
         return None
     row, body, bound = found
     if loop.typed:                         # the skill's own calls, as an ordinary typed call is its own intention
         loop.intentions = {it.i: it for it in intent.intentions(
+            {"intentions": whole.intentions} if whole is not None else
             skills.plan_said(skills.told(loop.db, body), body, bound, loop.objective))}
     mark(loop, row)
     try:                                   # N22: the reading the post's relations compare with, before any step
@@ -174,6 +206,20 @@ def mark(loop, row: dict) -> None:
     with record.transaction(loop.db):
         record.update_episode(loop.db, loop.episode_id, reflex=1, skill_id=row["id"])
         loop.write(checkpoint=loop.checkpoint("reflex"))
+
+
+def account(loop, outcome: str) -> None:
+    """Of a task a composite was used for: how its first attempt ended and whether the task was recovered, apart, from
+    the recorded events, so a resumed task's says the same."""
+    row = record.skill(loop.db, loop.skill_id) if loop.skill_id else None
+    if row is None or not (row["body"] or {}).get("uses"):
+        return
+    said = loop.db.execute(
+        "SELECT max(json_extract(detail,'$.stopped') IS NOT NULL), max(json_extract(detail,'$.withdrawn') IS NOT NULL) FROM "
+        "web_events WHERE task_id=? AND kind='stage' AND json_extract(detail,'$.skill')=?", (loop.task_id, row["id"])).fetchone()
+    first = "fail" if said[0] else "withdrawn" if said[1] else "pass" if outcome == "verified" else outcome
+    loop.event("stage", {"phase": "reflex", "skill": row["id"], "first_attempt": first,
+                         "recovered": first in ("fail", "withdrawn") and outcome == "verified"})
 
 
 def use(loop, skill_id: str) -> dict:
@@ -215,4 +261,4 @@ def tools(loop) -> list:
     return out
 
 
-__all__ = ["LADDER", "attempt", "mark", "measured", "run", "tools", "use"]
+__all__ = ["LADDER", "account", "attempt", "mark", "measured", "run", "tools", "use"]
