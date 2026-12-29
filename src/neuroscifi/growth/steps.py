@@ -464,7 +464,9 @@ def _gate(worker, step, renew) -> Result:
     if worker.over():
         worker.give_way("stopped")
     skill, _ = _made(worker, step)
-    decision, reason = learn.promote(worker.db, skill, worker.now, worker.guard(step))
+    decision, reason = learn.promote(worker.db, skill, worker.now, worker.guard(step), stop=worker.stop(renew))
+    if decision in ("stopped", "budget"):
+        worker.give_way(decision)
     worker.out["promoted"] += decision == "promote"
     return Result({"decision": decision, "reason": reason, "skill": f"skill:{skill}"})
 

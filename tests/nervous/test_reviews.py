@@ -137,10 +137,10 @@ def test_a_version_a_forget_puts_back_is_reviewed_and_needs_trials_of_its_own(me
     me.sleep("cycle-2")
     (second,) = record.skills(me.db, state="active")
     assert second["version"] == 2
-    with store.write(me.db):                                      # as versions the first gate let in, before it asked
-        me.db.execute("DELETE FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", (first["id"],))
     governance.forget_research(me.db, taught.task, me.clock())
     assert stands(me, first) == ("active", "restored_by_rollback") and reviews(me) == [("evidence_changed", "")]
+    with store.write(me.db):                                      # as one put back before a forget asked for its passes
+        me.db.execute("DELETE FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", (first["id"],))
     assert worked(me) == "quarantine" and stands(me, first) == ("quarantined", "review")
     me.clock.advance(2 * DAY)
     assert worked(me) == "retest" and stands(me, first) == ("active", "revalidated")

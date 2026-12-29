@@ -565,8 +565,8 @@ def applies(db, mechanism, target) -> bool:
 
 def undo(db, ident, now, *, person=OWNER) -> dict:
     """Take back one learning by its id from listing(), for good (the same evidence never brings it back): a habit is
-    retired; a regulation change puts the setting back; a procedure stops being used, and is put in use under
-    no other lineage by itself; a place's routing and the forecasts' calibration stop applying; a way of learning gives
+    retired; a regulation change puts the setting back; a procedure, whatever its state, stops being used (skills.take_back),
+    and is put in use under no other lineage by itself; a place's routing and the forecasts' calibration stop applying; a way of learning gives
     way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits."""
     from ..dialogue import store as dstore
     from ..growth import vocab as growth
@@ -598,14 +598,16 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
         return {"undone": ident, "kind": "method"}
     if ident.startswith(vocab.ID_PREFIXES["skill"]):
         from ..nervous import record as nrecord, skills
-        row = nrecord.skill(db, ident)
+        if nrecord.skill(db, ident) is None:
+            raise NotFound("nothing learned with that id")
         try:
             with _txn(db):
-                skills.demote(db, ident, now, reason="owner")
-                refuse(db, skill_change(db, row))
+                row = skills.take_back(db, ident, now)
+                if not nrecord.skills(db, lineage=row["lineage"], state="active"):  # (else another version is in use)
+                    refuse(db, skill_change(db, row))
                 refuse(db, f"contract.{skills.contract_of(row)}")
         except Conflict:
-            raise NotFound("no procedure in use with that id") from None
+            raise NotFound("that procedure was taken back already") from None
         return {"undone": ident, "kind": "skill"}
     kind, _, target = ident.partition(":")
     if kind in ("routing", "ranking") and target and ident in {i["id"] for i in listing(db)["items"]}:

@@ -9,12 +9,14 @@ adds no rule: induction, trials, the floor and the gate are those of skills.py, 
   `guard(db, operations)` in its own transaction: the caller's lease, and for a sandbox trial the day's total. A guard
   that raises leaves nothing written.
 - `due_reviews`, `regression_set`, `review`: a skill in use looked at again, on what it must still do; the one place that
-  stops one for what a review found, brings it back, or retires it.
+  stops one for what a review found, brings it back, retires it, joins two that do the same (`_joined`) or moves a
+  composite to the versions in use of its parts (`_moved_on`).
 - `effect`: what requests did, as one word of EFFECTS: all that growth's look outside is ever told of them.
 - `built`, `combined`, `tried`, `unmet`, `in_use`: what the record says was already done, for a step that was interrupted.
 """
 from __future__ import annotations
 
+from ..instance import store
 from ..instance.errors import Conflict
 from . import compose, config, consolidate, predicates, record, skills, trials, vocab
 
@@ -271,14 +273,30 @@ def trial(db, skill_id: str, now: float, *, db_path, stop, guard, flavours=()) -
 
 # ---- the gate --------------------------------------------------------------------------------------------------------
 
-def promote(db, skill_id: str, now: float, guard) -> tuple[str, str]:
+def promote(db, skill_id: str, now: float, guard, *, stop=lambda: False) -> tuple[str, str]:
     """Ask the learning gate and put the skill in use when it answers `automatic` and the validated rule holds:
-    (promote | inactive | rejected, a fixed word). The question and the move are one transaction."""
+    (promote | inactive | rejected, a fixed word). The question and the move are one transaction. A version that would
+    take over from one in use first does what that one, and the lineage's first, must still do (`_stands_for`), or is
+    retired as `regression_failed`; (stopped | budget, "") when that gave way."""
     from ..instance import learning_gate as gate
 
+    row, before = record.skill(db, skill_id), []
+    if row["state"] == "eligible" and skills._unsupported(db, row) is None:
+        before = _before(db, row)
+        try:
+            able = _stands_for(db, row, before, now, store.database_path(db), stop, guard)
+        except _Later as later:
+            return str(later), ""
+        if not able:
+            with record.transaction(db):
+                guard(db, 0)
+                record.move_skill(db, skill_id, "eligible", "retired", "regression_failed", now)
+            return "rejected", "regression_failed"
     with record.transaction(db):
         guard(db, 0)
         row = record.skill(db, skill_id)
+        if row["state"] == "eligible" and before and [r["id"] for r in _before(db, row)] != [r["id"] for r in before]:
+            return "stopped", ""                                  # (another version was put in use meanwhile)
         if row["state"] == "active":
             return "promote", "validated"
         if row["state"] != "eligible":
@@ -296,6 +314,61 @@ def promote(db, skill_id: str, now: float, guard) -> tuple[str, str]:
                 record.add_review(db, skill_id, "near_duplicate", now)
             return "inactive", word if word in _REFUSALS else "not_home_only"
         return "promote", answer.reason
+
+
+def _before(db, row: dict) -> list[dict]:
+    """What a version would take over from: the lineage's version in use and, so that small losses do not add up, the first
+    one that no decision stopped; [] when none is in use."""
+    now = in_use(db, row["lineage"])
+    first = min((r for r in record.skills(db, lineage=row["lineage"]) if r["state"] in ("active", "superseded")
+                 and r["body"] is not None and not skills._stopped(db, r)), key=lambda r: r["version"], default=None)
+    return [] if now is None else [now] if first is None or first["id"] == now["id"] else [now, first]
+
+
+def _serves(db, row: dict, episode_id: str) -> bool:
+    """Whether a skill would carry the request of an episode: it takes it, and can say what its plan is."""
+    if not trials.takes(db, row["body"], row, episode_id):
+        return False
+    ep = record.episode(db, episode_id)
+    bound = skills.bindings(row["body"], skills._plan_of(db, ep["task_id"]))
+    return bound is not None and skills.plan_said(
+        skills.told(db, row["body"]), row["body"], bound, skills._said(db, ep)) is not None
+
+
+def _stands_for(db, new: dict, olds: list[dict], now: float, db_path, stop, guard, *, same: bool = False) -> bool:
+    """Whether a version may take over from `olds`: it takes every lesson each of them takes, and does each one's history,
+    rare and corrected cases on copies, judged by the old one's checks as well as its own; what the owner took back is not
+    asked of it. A version with the old body does them as that did, so they are run only for another body (or for `same`).
+    Each is a `regression` trial of `new`, once."""
+    for old in olds:
+        taken_back = skills._taken_back(db, old)
+        lessons = [e for e in dict.fromkeys(old["body"]["sources"] + old["body"]["held"])
+                   if record.episode(db, e) and not taken_back(e)]
+        if any(_serves(db, old, e) and not _serves(db, new, e) for e in lessons):
+            return False
+        for case in regression_set(db, old) if same or old["body_digest"] != new["body_digest"] else ():
+            if case["kind"] not in ("history", "rare", "corrected") or taken_back(case["episode"]):
+                continue
+            if not trials.usable(db, new["body"], case["episode"]):
+                return False
+            plan = skills._plan_of(db, record.episode(db, case["episode"])["task_id"])
+            asked = skills.bind_all(old["body"]["post"], skills.bindings(old["body"], plan))
+            post = new["body"]["post"] + [q for q in asked if q not in new["body"]["post"]]
+            case = dict(case, body=dict(new["body"], post=post), digest=new["body_digest"])
+            if not _tried_once(db, new, case, trials.case_id(f"{new['id']}:{old['id']}", case), now, db_path, stop, guard):
+                return False
+    return True
+
+
+def _tried_once(db, row: dict, case: dict, trial_id: str, now: float, db_path, stop, guard) -> bool:
+    """Whether a case passes; what was recorded of it already is not tried again."""
+    done = db.execute("SELECT passed FROM nervous_trials WHERE id=?", (trial_id,)).fetchone()
+    if done is None and (stop() or why_not(db, now)):
+        raise _Later("stopped")
+    try:
+        return bool(done[0]) if done else trials.check(db, row, case, trial_id, db_path, now, guard)
+    except Spent:
+        raise _Later("budget") from None
 
 
 # ---- the delayed retest ----------------------------------------------------------------------------------------------
@@ -347,15 +420,22 @@ def open_review(db, skill_id: str, trigger: str, now: float) -> None:
     record.add_review(db, skill_id, trigger, now)
 
 
-def due_reviews(db, now: float) -> list[dict]:
-    """The reviews to work, oldest first, those of a skill in use that no longer stands on what it was made from opened
-    first (`_changed`). Idle time, live failures, a failed retest, a restore and a forget open theirs where they happen."""
+def due_reviews(db, now: float, owner=lambda episode: None) -> list[dict]:
+    """The reviews to work, oldest first, those of a skill in use that no longer stands on what it was made from
+    (`_changed`), that is built on one with a newer version (`_behind`) or that does what another does (`_twin`) opened
+    first. Idle time, live failures, a failed retest, a restore and a forget open theirs where they happen."""
     if not record.present(db, "nervous_reviews"):
         return []
     for row in record.skills(db, state="active", limit=1_000_000):
-        changed = _changed(db, row)
+        changed = _changed(db, row) or ("dependency_changed" if _behind(db, row) else None)
         if changed:
             record.add_review(db, row["id"], changed, now)
+    waiting = {r["skill_id"] for r in record.reviews(db, state="due")}
+    for row in record.skills(db, state="active", limit=1_000_000):
+        twin = _twin(db, row, owner) if row["id"] not in waiting else None
+        if twin is not None and twin["id"] not in waiting:
+            record.add_review(db, row["id"], "near_duplicate", now)
+            waiting |= {row["id"], twin["id"]}
     out = []
     for held in record.reviews(db, state="due"):
         row = record.skill(db, held["skill_id"])
@@ -386,11 +466,43 @@ def _unresolved(db, row: dict) -> bool:
         db, lineage=pin.get("lineage") or "", state=("active", "superseded"))) for pin in body["uses"])
 
 
+def _behind(db, row: dict) -> bool:
+    """Whether a composite pins a version that another body has replaced since its parts were last looked at."""
+    seen = max((r["decided_at"] for r in record.reviews(db, skill_id=row["id"], state="done")
+                if r["trigger_word"] == "dependency_changed"), default=0.0)
+    parts = [(pin, in_use(db, pin["lineage"])) for pin in row["body"]["uses"]]
+    return any(now is not None and now["body_digest"] != pin["digest"] and now["state_at"] > seen for pin, now in parts)
+
+
+def _twin(db, row: dict, owner) -> dict | None:
+    """Another skill in use that does the same (CONTINUAL, spec 8.1 `near_duplicate`), by code alone: both are atomic, of
+    one place class and one intent class, with one contract (skills.contract_of: the same checks before and after), under
+    two lineages (two wordings, or two ways of doing it), and both still stand on what they were made from. Their lessons
+    are all of one owner, neither was put in use by the owner, and the two were not looked at together before."""
+    def plain(r):
+        return r["body"] is not None and not r["body"]["uses"] and not _owners(db, r) and not skills._by_owner(db, r)
+
+    def whose(r):
+        return {owner(e) for e in map(lambda i: record.episode(db, i), record.skill_sources(db, r["id"])) if e}
+    if not plain(row):
+        return None
+    met = {frozenset((r["skill_id"], r["other"])) for r in record.reviews(db, state="done")
+           if r["trigger_word"] == "near_duplicate"}
+    contract, mine = skills.contract_of(row), whose(row)
+    return next((r for r in sorted(record.skills(db, state="active", environment=row["environment"],
+                                                 env_class=row["env_class"], intent_class=row["intent_class"]),
+                                   key=lambda r: (r["created_at"], r["id"]))
+                 if r["lineage"] != row["lineage"] and frozenset((row["id"], r["id"])) not in met and plain(r)
+                 and skills.contract_of(r) == contract and len(mine) == 1 and whose(r) == mine
+                 and _changed(db, r) is None), None)
+
+
 def regression_set(db, row: dict) -> list[dict]:
     """What a skill must still do, made now from what is held (nothing keeps it): at most CASES of each kind, each an
     episode, the body tried on it and what is expected (`pass`, or `quiet`: the skill must not take that request). Its
-    newest lessons; the lessons whose names are of the rarest kinds; tasks its lineage failed and the model then did;
-    requests this version stayed quiet on; one lesson of each skill built on it, and of others in use in the place."""
+    newest lessons; the lessons that only a skill joined into it brought, then those whose names are of the rarest kinds;
+    tasks its lineage failed and the model then did; requests this version stayed quiet on; one lesson of each skill built
+    on it, and of others in use in the place."""
     lessons = [e for e in (record.episode(db, i) for i in dict.fromkeys(row["body"]["sources"] + row["body"]["held"]))
                if e is not None]
     lessons = [e["id"] for e in sorted(lessons, key=lambda e: (-e["finished_at"], e["id"]))]
@@ -401,7 +513,7 @@ def regression_set(db, row: dict) -> list[dict]:
     beside = [r for r in others if r["env_class"] == row["env_class"] and r not in built_on]
     history = [e for e in lessons if trials.usable(db, row["body"], e)][:CASES["history"]]
     found = {"history": history,
-             "rare": [e for e in _rarest(db, row["body"], lessons)
+             "rare": [e for e in dict.fromkeys(_joined_only(db, row, lessons) + _rarest(db, row["body"], lessons))
                       if e not in history and trials.usable(db, row["body"], e)],
              "corrected": [e for e in _told_of(db, versions, "$.stopped") if trials.usable(db, row["body"], e, copied=True)],
              "near_match": [e for e in _told_of(db, [row["id"]], "$.quiet") if e not in lessons]}
@@ -422,6 +534,21 @@ def _rarest(db, body: dict, lessons: list[str]) -> list[str]:
     return sorted(kinds, key=lambda e: (list(kinds.values()).count(kinds[e]), e))
 
 
+def _joined_only(db, row: dict, lessons: list[str]) -> list[str]:
+    """Of each skill joined into this one, one lesson that admits what no other skill's lesson does (its words, a kind of
+    name), if it has one."""
+    joined = skills.absorbed(db, row["lineage"])
+    said = {s["id"]: skills._admits(s) for s in skills.told(db, dict(row["body"], sources=lessons, held=[]))} \
+        if joined else {}
+    out = []
+    for other in joined:
+        theirs = {*other["body"]["sources"], *other["body"]["held"]}
+        others = set().union(*(a for e, a in said.items() if e not in theirs))
+        out += [e for e in lessons if e in theirs and e in said and not said[e] <= others
+                and trials.usable(db, row["body"], e)][:1]
+    return out
+
+
 def _told_of(db, skill_ids: list[str], what: str) -> list[str]:
     """The episodes, newest first, in which one of these skills stopped (`$.stopped`) and the task then ended verified, or
     stayed quiet for the words or the kinds of the names (`$.quiet`): what the loop recorded of it."""
@@ -434,7 +561,7 @@ def _told_of(db, skill_ids: list[str], what: str) -> list[str]:
         "ORDER BY e.started_at DESC, e.id", (what, *skill_ids))]
 
 
-def review(db, review_id: str, now: float, *, db_path, stop, guard) -> str:
+def review(db, review_id: str, now: float, *, db_path, stop, guard, owner=lambda episode: None) -> str:
     """Work one due review and return its decision (vocab.REVIEW_DECISIONS), or `stopped` or `budget` when it gave way.
 
     A skill in use that no longer stands on what it was made from, whose last trial on a copy failed, or that fails one
@@ -442,17 +569,25 @@ def review(db, review_id: str, now: float, *, db_path, stop, guard) -> str:
     does the task, nothing is deleted, and one more review is due. That one brings it back (`retest`) when it passes
     `trial_variants` variants it never met, the set again and the gate (`skills._unsupported`), and retires it
     otherwise. A skill already out of use for its live failures stays out (`revert`): what could have taken over did
-    (skills.demote). Any other is kept."""
+    (skills.demote). A composite one of whose parts was retired is retired (`_gone`). One that passes may be joined with
+    another that does the same (`consolidate`) or moved to the newer versions of its parts (`upgrade`). Any other is kept."""
     held = decided_review(db, review_id)
     if held["state"] == "done":
         return held["decision"]
-    row, fault, figures = record.skill(db, held["skill_id"]), None, {}
+    row, fault, figures, other = record.skill(db, held["skill_id"]), None, {}, None
     if row["state"] in ("active", "quarantined"):
         try:
             fault, figures = _examined(db, held, row, now, db_path, stop, guard)
+            if row["state"] == "active" and fault is None:
+                run = {"db_path": db_path, "stop": stop, "guard": guard}
+                other = _twin(db, row, owner) if held["trigger_word"] == "near_duplicate" else None
+                word = _joined(db, held, row, other, figures, now, run) if other else \
+                    _moved_on(db, held, row, figures, now, run, owner) if _behind(db, row) else None
+                if word:
+                    return word
         except _Later as later:
             return str(later)
-    return _decided(db, held, row, fault, figures, now, guard)
+    return _decided(db, held, row, fault, figures, now, guard, other)
 
 
 def decided_review(db, review_id: str) -> dict | None:
@@ -460,10 +595,10 @@ def decided_review(db, review_id: str) -> dict | None:
 
 
 def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tuple[str | None, dict]:
-    """(why the skill may not be in use, `dependency` or `review`, or None; the figures)."""
+    """(why the skill may not be in use, `obsolete`, `dependency` or `review`, or None; the figures)."""
     stopped = row["state"] == "quarantined"
     if _unresolved(db, row):
-        return "dependency", {"unresolved": 1}
+        return "obsolete" if not stopped and _gone(db, row) else "dependency", {"unresolved": 1}
     if skills._unfit(db, row):
         return "review", {"unfit": 1}
     if stopped:
@@ -481,14 +616,7 @@ def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tu
         return "review", {"retest": 0}
     figures = {}
     for case in regression_set(db, row):
-        trial_id = trials.case_id(held["id"], case)
-        done = db.execute("SELECT passed FROM nervous_trials WHERE id=?", (trial_id,)).fetchone()
-        if done is None and (stop() or why_not(db, now)):
-            raise _Later("stopped")
-        try:
-            passed = done[0] if done else trials.check(db, row, case, trial_id, db_path, now, guard)
-        except Spent:
-            raise _Later("budget") from None
+        passed = _tried_once(db, row, case, trials.case_id(held["id"], case), now, db_path, stop, guard)
         figures[case["kind"]] = figures.get(case["kind"], 0) + 1
         if not passed:
             return "review", figures | {"failed": 1}
@@ -500,14 +628,140 @@ def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tu
     return None, figures
 
 
+def _gone(db, row: dict) -> bool:
+    """Whether a composite's part was retired by a review or with it, not by the owner and not by a forget, and no version of
+    it is left: there is nothing for the composite to wait for."""
+    parts = [record.skills(db, lineage=pin.get("lineage") or "") for pin in row["body"]["uses"]]
+    return any(rows and all(r["state"] == "retired" and r["reason"] in (*skills.RECOVERABLE, "decayed") for r in rows)
+               for rows in parts)
+
+
+def _built_on(db, row: dict) -> bool:
+    return any(pin.get("lineage") == row["lineage"] for r in record.skills(
+        db, state=("active", *WAITING, "quarantined"), limit=1_000_000) for pin in (r["body"] or {}).get("uses") or ())
+
+
+def _again(db, body: dict, lineage: str, now: float, run: dict, again: bool) -> dict | None:
+    """`body` as a version of a lineage, through its own trials: the one that waits already, or proposed now; its row when it
+    is eligible, else None (it failed, now or before, or nothing can decide it)."""
+    held = [r for r in record.skills(db, lineage=lineage) if r["body"] is not None
+            and r["body_digest"] == skills.digest_of(body) and set(r["body"]["sources"]) == set(body["sources"])]
+    made = next((r["id"] for r in held if r["state"] in WAITING), None)
+    if made is None and not held:
+        with record.transaction(db):
+            run["guard"](db, 0)
+            made = skills.propose(db, body, now, again=again, lineage=lineage)
+    if made is None:
+        return None
+    word = trial(db, made, now, **run)
+    if word in ("stopped", "budget"):
+        raise _Later(word)
+    row = record.skill(db, made)
+    if row["state"] == "eligible" and skills._unfit(db, row):
+        return _refused(db, row, now, run)
+    return row if row["state"] == "eligible" else _refused(db, row, now, run) if row["state"] == "proposed" else None
+
+
+def _refused(db, row: dict, now: float, run: dict) -> None:
+    with record.transaction(db):
+        run["guard"](db, 0)
+        record.move_skill(db, row["id"], row["state"], "retired", "regression_failed", now)
+
+
+def _joined(db, held: dict, row: dict, twin: dict, figures: dict, now: float, run: dict) -> str | None:
+    """Two skills that do the same become one (spec 8.2, 8.5): the one that stays gets a version with its own body and the
+    lessons of both, tried like any other, which must do what each of the two must still do. Then, in one transaction, it
+    takes over, the other is retired as `consolidated`, its steps leave the routes and the review is decided. The one of
+    the class's own lineage stays, else the older; when that one cannot stand for both, or a composite is built on the
+    other, the other is asked. None when neither can."""
+    def order(r):
+        return r["lineage"] != skills._class_lineage(r), r["created_at"], r["id"]
+    first, second = sorted((row, twin), key=order)
+    for keep, gone in ((first, second), (second, first)):
+        if _built_on(db, gone) or skills.absorbed(db, gone["lineage"]) \
+                or len(skills.absorbed(db, keep["lineage"])) >= CASES["rare"]:
+            continue
+        sources = list(dict.fromkeys(keep["body"]["sources"] + gone["body"]["sources"]))
+        lessons = [e for e in dict.fromkeys(keep["body"]["held"] + gone["body"]["held"]) if e not in sources]
+        if len(sources) > skills.MAX_SOURCES:
+            continue
+        new = _again(db, dict(keep["body"], sources=sources, held=lessons), keep["lineage"], now, run, True)
+        if new is None:
+            continue
+        if not (_stands_for(db, new, [keep, gone], now, run["db_path"], run["stop"], run["guard"], same=True)
+                and _stays_quiet(db, new, [keep, gone], now, run)):
+            _refused(db, new, now, run)
+            continue
+        try:
+            with record.transaction(db):
+                run["guard"](db, 0)
+                if any(record.skill(db, r["id"])["state"] != r["state"] for r in (keep, gone, new)) or _built_on(db, gone):
+                    return "stopped"
+                number = record.add_ledger(db, change=skills.change_words(gone), evidence=skills.evidence_of(gone) | {
+                    "review": figures, "joined_version": new["version"]}, decision="revert", decided_by="gate", now=now)
+                record.move_skill(db, gone["id"], "active", "retired", "consolidated", now, ledger_id=number)
+                skills._unroute(db, gone["id"], now, gone["state_at"])
+                skills.promote(db, new["id"], now, by="validated")
+                for due in record.reviews(db, skill_id=gone["id"], state="due"):
+                    if due["id"] != held["id"]:
+                        record.decide_review(db, due["id"], "retire", now)
+                record.decide_review(db, held["id"], "consolidate", now, figures=figures, ledger_id=number,
+                                     other=gone["id"] if row["id"] == keep["id"] else keep["id"])
+            return "consolidate"
+        except Conflict:                                          # (the gate refuses it: both stay)
+            _refused(db, new, now, run)
+    return None
+
+
+def _stays_quiet(db, new: dict, olds: list[dict], now: float, run: dict) -> bool:
+    """Whether a joined version stays quiet on what each of the two must stay quiet on, unless the other takes it."""
+    for old in olds:
+        for case in regression_set(db, old):
+            if case["kind"] == "near_match" and not any(trials.takes(db, r["body"], r, case["episode"]) for r in olds):
+                case = dict(case, body=new["body"], digest=new["body_digest"])
+                if not _tried_once(db, new, case, trials.case_id(f"{new['id']}:{old['id']}", case), now, **run):
+                    return False
+    return True
+
+
+def _moved_on(db, held: dict, row: dict, figures: dict, now: float, run: dict, owner) -> str | None:
+    """A composite built on a version that was replaced (spec 8.2 `upgrade`; L6: never changed in silence): the same parts, in
+    the versions in use now, are composed again for a verified request for the whole among its lessons, and that body takes
+    over after its own trials and the old one's cases. None when it cannot: the old one stands on the versions it pins."""
+    asked = _newest(db, row["body"]["sources"])
+    body = _together(db, *asked) if asked else None
+    if not isinstance(body, dict) or compose.lineage_of2(body) != row["lineage"] or \
+            len({owner(record.episode(db, e)) for e in body["sources"]}) != 1:
+        return None
+    body = dict(body, sources=list(dict.fromkeys(body["sources"] + [
+        e for e in row["body"]["sources"] if trials.usable(db, body, e)])))
+    new = _again(db, body, row["lineage"], now, run, False)
+    if new is None:
+        return None
+    if not _stands_for(db, new, _before(db, new), now, run["db_path"], run["stop"], run["guard"]):
+        return _refused(db, new, now, run)
+    try:
+        with record.transaction(db):
+            run["guard"](db, 0)
+            if any(record.skill(db, r["id"])["state"] != r["state"] for r in (row, new)):
+                return "stopped"
+            skills.promote(db, new["id"], now, by="validated")
+            record.decide_review(db, held["id"], "upgrade", now, figures=figures, other=new["id"],
+                                 ledger_id=record.skill(db, new["id"])["ledger_id"])
+        return "upgrade"
+    except Conflict:
+        return _refused(db, new, now, run)
+
+
 def _owners(db, row: dict) -> bool:
     """Whether the owner put this version in use, whatever was decided of it since."""
     return db.execute("SELECT 1 FROM improvement_ledger WHERE capability=? AND change=? AND decision='retain' AND "
                       "decided_by='owner'", (record.LEDGER_CAPABILITY, skills.change_words(row))).fetchone() is not None
 
 
-def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: float, guard) -> str:
-    """Write a review's decision and all that follows from it, in one transaction. `stopped`: the skill moved meanwhile."""
+def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: float, guard, other=None) -> str:
+    """Write a review's decision and all that follows from it, in one transaction. `stopped`: the skill moved meanwhile.
+    `other`: the skill it was compared with and not joined to."""
     skill_id = row["id"]
 
     def ledger(decision):
@@ -518,7 +772,11 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
         if record.skill(db, skill_id)["state"] != row["state"]:
             return "stopped"
         number, decision = None, "revert" if row["state"] == "rolled_back" else "keep"
-        if row["state"] == "active" and fault:
+        if row["state"] == "active" and fault == "obsolete":
+            decision, number = "retire", ledger("revert")
+            record.move_skill(db, skill_id, "active", "retired", "obsolete", now, ledger_id=number)
+            skills._unroute(db, skill_id, now, row["state_at"])
+        elif row["state"] == "active" and fault:
             decision, number = "quarantine", ledger("revert")
             record.move_skill(db, skill_id, "active", "quarantined", fault, now, ledger_id=number)
             skills._unroute(db, skill_id, now, row["state_at"])
@@ -532,7 +790,8 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
         elif row["state"] == "quarantined":
             decision, number = "retest", ledger("retain")
             record.move_skill(db, skill_id, "quarantined", "active", "revalidated", now, ledger_id=number)
-        record.decide_review(db, held["id"], decision, now, figures=figures, ledger_id=number)
+        record.decide_review(db, held["id"], decision, now, figures=figures, ledger_id=number,
+                             other=other["id"] if other else None)
         if decision == "quarantine":
             record.add_review(db, skill_id, held["trigger_word"], now)
     return decision

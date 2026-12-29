@@ -97,6 +97,14 @@ mistake.
   already checked. If your words leave two readings open, no combined skill is used.
 - A combined skill is refused when it could do something none of its parts could do alone. It also stops being used when
   you undo one of its parts. All of this was tested with a scripted model only, not with a real one.
+- Undo now works on a learned skill whatever became of it, also one that is waiting, set aside for a second look or
+  replaced. It stays undone, also in a restored copy.
+- When you forget a task, an earlier version of the skill comes back only if it passed enough trial runs itself.
+- What a skill did no longer counts in choosing how to act once that skill is replaced or stopped.
+- While Rest is on, two learned skills that do the same become one. It first passes trials of its own and the examples of
+  both, and it then answers the wordings of both. Skills you put in use yourself are left as they are.
+- While Rest is on, a new version of a skill replaces the one in use only after it did that one's examples too. A skill
+  built from others stays on the version it was tried with until it has passed its own trials with the new one.
 
 ## 1.1.5 (2026-12-24)
 
