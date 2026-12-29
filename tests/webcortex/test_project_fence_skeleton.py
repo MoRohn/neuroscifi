@@ -263,6 +263,21 @@ def test_what_a_check_costs(db):  # noqa: F811
     assert min(took) < 0.5
 
 
+def test_what_a_check_costs_when_a_text_repeats_a_name(db):  # noqa: F811
+    """Every writing of a kept name is looked at, so a long text full of one is the dearest."""
+    for i in range(100):
+        item(db, f"The bid{i:03d} of Jensen Holding is in Jensen_Holding_part{i:03d}.xlsx, Jensen Holding{chr(97 + i // 26)}{chr(97 + i % 26)}.",
+             "atlas")
+    text = ("Jensen Holding " * 140)[:2000]
+    assert projects.holds_token(db, text)
+    took = []
+    for _ in range(5):
+        before = time.perf_counter()
+        projects.holds_token(db, text)
+        took.append(time.perf_counter() - before)
+    assert min(took) < 0.5
+
+
 # ---- the names of the projects themselves ----------------------------------------------------------------------------
 
 NAMES = ["Quillon%20Harbour", "Quillon\\u0020Harbour", "Quillon&#32;Harbour", "Quillon/Harbour", "Qu\u00edllon Harbour",

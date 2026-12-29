@@ -277,9 +277,10 @@ class _Token(NamedTuple):
 
 
 class _Asked(NamedTuple):
-    """One reading of a text that tokens are looked for in: folded; its words, one space between and around them; its
-    skeleton, the words as one; and where in that each begins, and the last ends."""
+    """One reading of a text that tokens are looked for in: folded; its words, and with one space between and around them;
+    its skeleton, the words as one; and where in that each begins, and the last ends."""
     text: str
+    words: list
     spaced: str
     flat: str
     edges: list
@@ -461,7 +462,7 @@ def _asked(readings) -> list[_Asked]:
     out = []
     for text in dict.fromkeys(map(_folded, readings)):
         words = _words(text)
-        out.append(_Asked(text, f" {' '.join(words)} ", "".join(words), [0, *accumulate(map(len, words))]))
+        out.append(_Asked(text, words, f" {' '.join(words)} ", "".join(words), [0, *accumulate(map(len, words))]))
     return out
 
 
@@ -485,7 +486,7 @@ def _found(readings, token) -> set:
             whole = asked.edges[start] == m.start() and (asked.edges[end] == m.end() or token.reach == "inside" and re.fullmatch(
                 _ENDING, asked.flat[m.end():asked.edges[end]]))
             if whole or token.reach == "any" or token.reach == "inside" and end - start == 1:
-                out.add(f" {' '.join(asked.spaced.split()[start:end])} ")
+                out.add(f" {' '.join(asked.words[start:end])} ")
             m = token.skeleton.search(asked.flat, m.start() + 1)
     return out
 
