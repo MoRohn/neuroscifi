@@ -1,12 +1,21 @@
 {
  "class": "pending",
  "package": "MS-13",
- "about": "fsync of the individual, archives and keys; local socket paths",
+ "about": "fsync of the individual, archives and keys; local socket paths; its records: the continual-learning evaluator (acceptance.continual) keeps its own, because it may import only the standard library and itself",
  "sites": {
   "neuroscifi.acceptance.cognition.sleep_bench:_append": {
    "call:os.fsync": 2
   },
   "neuroscifi.acceptance.cognition.sleep_bench:_mark_opened": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.acceptance.continual.ledger:Ledger._write": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.acceptance.continual.run:open_set": {
+   "call:os.fsync": 1
+  },
+  "neuroscifi.acceptance.continual.streams:write": {
    "call:os.fsync": 1
   },
   "neuroscifi.acceptance.journeys.__main__:<module>": {

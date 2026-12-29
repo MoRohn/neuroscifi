@@ -1,8 +1,14 @@
 {
  "class": "pending",
  "package": "MS-09",
- "about": "machine facts: memory, pressure, load, GPU, the memory a process holds, the machine's name for its OS",
+ "about": "machine facts: memory, pressure, load, GPU, the memory a process holds, the machine's name for its OS; the kernel and the boot it records: the continual-learning evaluator (acceptance.continual) keeps its own, because it may import only the standard library and itself",
  "sites": {
+  "neuroscifi.acceptance.continual.live:host_facts": {
+   "read:os.uname": 1
+  },
+  "neuroscifi.acceptance.continual.live:real_clock": {
+   "path:/proc": 1
+  },
   "neuroscifi.acceptance.nervous.bench.common:host": {
    "read:platform.system": 1
   },

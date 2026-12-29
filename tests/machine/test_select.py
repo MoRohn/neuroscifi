@@ -138,6 +138,17 @@ def test_darwin_facts_parse_what_the_macos_runner_printed():
     assert isinstance(broken.memory_total_bytes, Unreadable) and broken.accelerators == ()
 
 
+def test_only_linux_names_the_boot_it_is_in_and_the_others_say_why_not():
+    asked = []
+    linux = linux_facts.Facts()
+    assert linux.boot(read=lambda p: asked.append(str(p)) or "9c1f-b00t\n") == "9c1f-b00t"
+    assert asked == ["/proc/sys/kernel/random/boot_id"]
+    for nothing in (None, "", "\n"):
+        assert isinstance(linux.boot(read=lambda p, said=nothing: said), Unreadable)
+    for kernel in ("darwin", "sunos5"):
+        assert isinstance(select.build(kernel).facts.boot(), Unreadable)
+
+
 def test_aarch64_and_arm64_are_one_architecture():
     assert facts.normalise_arch("aarch64") == facts.normalise_arch("arm64") == "arm64"
     assert facts.normalise_arch("AMD64") == facts.normalise_arch("x86_64") == "x86_64"

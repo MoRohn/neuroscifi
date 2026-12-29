@@ -24,6 +24,9 @@ def memory(run=None) -> int | Unreadable:
 
 
 class Facts:
+    def boot(self) -> Unreadable:
+        return Unreadable("telling one start of a Mac from the next is not built yet")
+
     def describe(self, *, run=None, which=None, uname=None):
         run = run or common.run
         u = uname or select.uname()

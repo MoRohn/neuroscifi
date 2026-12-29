@@ -29,6 +29,7 @@ import logging
 import time
 from typing import NamedTuple
 
+from .. import machine
 from ..instance.errors import LostLease
 from . import config, model, observe, period, signals, timing
 from .admit import ENTRY, SLACK, admit, needed
@@ -72,9 +73,10 @@ class Moment(NamedTuple):
 
 def moment(clock=time.time) -> Moment | None:
     """The clocks, or None where the machine does not tell suspension and boots apart (macOS: not built yet)."""
+    boot = machine.current().facts.boot()
+    if not boot:
+        return None
     try:
-        with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as fh:
-            boot = fh.read().strip()
         return Moment(float(clock()), time.clock_gettime(time.CLOCK_MONOTONIC),
                       time.clock_gettime(time.CLOCK_BOOTTIME), boot)
     except (OSError, AttributeError):
