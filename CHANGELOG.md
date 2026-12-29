@@ -63,6 +63,14 @@ mistake.
   again. Before, it could be lost for good.
 - A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays
   alone waits for you.
+- New, and off by default: Rest. Turn it on with `nsf rest on`. While Rest is on, a request repeated three times in the
+  same words can become a skill while you are away: it is tried in a sandbox, admitted by the same check as any learned
+  skill, and tried again after 30 days. Rest starts after about 30 minutes without you while the research worker runs,
+  and stops when you ask for something. It calls no model, and it shares one limit with Sleep: 400 sandbox operations a
+  day. Tested with a scripted model only.
+- `nsf rest status` says why Rest is not resting now, how much of the day's limit is used and how the waiting time was
+  chosen. `nsf rest off` turns it off; Sleep and the hourly learning pass then work as before. On a Mac Rest does not
+  start yet.
 
 ## 1.1.5 (2026-12-24)
 

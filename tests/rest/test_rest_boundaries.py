@@ -12,8 +12,8 @@ import growth_scans as scans  # noqa: E402
 SEAMS = ("growth", *scans.SEAMS)                        # growth too is reached inside a function only
 # What Rest reads of Sleep, inside functions: the foreground signals, and what Sleep says to it.
 SLEEP_READS = {"neuroscifi.sleep.foreground", "neuroscifi.sleep.admit"}
-# Who may import rest/config's writer: nothing yet; the owner's surfaces join this list with their package.
-SETTINGS_WRITERS = {"rest/config.py"}
+# Who writes the settings row through rest/config's writer: the owner's command; other surfaces join with their package.
+SETTINGS_WRITERS = {"rest/config.py", "rest/cli.py"}
 
 
 def problems(source, rel="rest/planted.py"):

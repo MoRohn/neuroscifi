@@ -75,6 +75,17 @@ def _ledger(db, clock):
     return lambda n: record.charge_trial_day(db, datetime.fromtimestamp(float(clock()), tz).date().isoformat(), n, cap)
 
 
+def spent_today(db, now: float) -> tuple[str, int]:
+    """(the local day, the sandbox operations charged to it), for display."""
+    from datetime import datetime
+
+    from ..nervous import record
+    from ..sleep import admit as sleep_admit
+
+    day = datetime.fromtimestamp(now, sleep_admit.boundary(db, now)[2]).date().isoformat()
+    return day, record.trial_day(db, day)[0]
+
+
 def notice(db, holder: str, clock) -> None:
     if _resting(db):
         _advance(db, holder, clock, lambda: 0.0, mode="use")
