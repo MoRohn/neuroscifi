@@ -32,9 +32,9 @@ skill too; not when the place could not be compared or all of it was so before),
 lease) ends the task as it would anywhere and counts neither way.
 
 A composite (compose.py) runs its components' steps the same way, when a typed request is, clause by clause, what its
-components were learned from (`compose.fitting`) and no single skill does it or was in doubt. Before each component it is
-asked again whether all still stand (`compose.still`: one taken back meanwhile hands the task over and counts nothing), and
-after each but the last that component's own checks are read back (`Loop.check_goal(midway=True)`) before the next begins.
+components were learned from (`compose.fitting`) and no single skill does it or was in doubt. Before each step of any skill
+it is asked again whether it and its components still stand (`compose.still`: one taken back meanwhile hands the task over
+as `withdrawn` and counts nothing, and the step it was taken back in moves no route, `Loop.conclude`), and after each but the last that component's own checks are read back (`Loop.check_goal(midway=True)`) before the next begins.
 A failure is the composite's alone, not a component's; what was verified stays and is told to the model, which does the
 rest. The end says how the first attempt ended and whether the task was recovered, apart (`account`).
 
@@ -84,7 +84,7 @@ def run(loop, row: dict, body: dict, bound: dict) -> dict:
     try:
         for k, step in enumerate(steps, 1):
             loop.check()
-            if any(k == first for first, _last, _own in parts) and not compose.still(loop.db, row):
+            if not compose.still(loop.db, row):
                 loop.event("stage", {"phase": "reflex", "skill": row["id"], "withdrawn": True, "step": k})
                 return {"skill": row["id"], "outcome": "escalate", "stopped": "withdrawn", "step": k, "demoted": False}
             it = loop.intentions.get(step["i"])
