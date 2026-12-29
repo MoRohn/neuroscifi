@@ -7,7 +7,7 @@ import pytest
 import chainkit as ck
 import growthkit as kit
 import methodkit as mk
-from neuroscifi.growth import forecasts, loop, methods
+from neuroscifi.growth import cases, forecasts, loop, methods, queue
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import learning_gate as gate
 from neuroscifi.nervous import learn, record
@@ -193,6 +193,37 @@ def test_an_interrupted_comparison_goes_on_and_runs_no_trial_twice(p):
     assert p.rule(mk.VARIANTS) == "edge_first"
     assert len(p.ran) == 20 * 32 + 10 * 16 + 10 * 5
     assert p.db.execute("SELECT used, method_used FROM nervous_trial_days").fetchall() == [(len(p.ran), len(p.ran))]
+
+
+@pytest.mark.parametrize("slot", [mk.DUE, mk.RANK, mk.NEXT], ids="_".join)
+def test_a_comparison_from_the_record_stops_at_the_next_case_when_the_person_returns(p, monkeypatch, slot):
+    mk.history(p, slot, methods.active(p.db, *slot, kit.T0)[0])
+    p.advance(left=lambda: 600.0 if not methods.versions(p.db)[-1]["parent"] else 0.0)     # to the proposal, no further
+    real, ran, away = cases.right, [], [True]
+
+    def right(*args):
+        ran.append(args)
+        away[0] = len(ran) < 4
+        return real(*args)
+    monkeypatch.setattr(cases, "right", right)
+    p.advance(left=lambda: 600.0 if away[0] else 0.0)
+    (step,) = [s for s in queue.steps(p.db) if s["kind"] == "compare"]
+    assert len(ran) <= 2 * loop.RUNS and (step["state"], step["why"]) == ("queued", "unavailable")
+    assert methods.versions(p.db, *slot)[-1]["state"] == "challenger"
+    monkeypatch.setattr(cases, "right", real)
+    p.advance()
+    assert methods.versions(p.db, *slot)[-1]["state"] in ("adopted", "rejected")
+
+
+def test_a_comparison_the_person_switched_off_meanwhile_puts_nothing_in_force(p):
+    mk.history(p, mk.VARIANTS, p.version)
+    p.advance(still=lambda: len(p.ran) < 100)           # (switched off after the hundredth trial)
+    assert p.states(mk.VARIANTS) == [("seeded", "baseline"), ("edge_first", "challenger")]
+    p.days(3, methods=False)
+    assert p.rule(mk.VARIANTS) == "seeded"
+    before = len(p.ran)
+    p.advance()                                         # on again: what was tried stands, and is not tried twice
+    assert p.rule(mk.VARIANTS) == "edge_first" and len(p.ran) == before
 
 
 def test_what_was_forgotten_meanwhile_is_not_tried_and_leaves_too_few(p):

@@ -74,10 +74,10 @@ class Profile:
                 return self.n
 
     def advance(self, *, methods=True, cap=100_000, left=600.0, seconds=120.0, mode="rest", owner_ref=kit.PERIOD,
-                holder=kit.OWNER):
+                holder=kit.OWNER, **kw):
         return steps.advance(self.db, holder=holder, clock=lambda: process.Clock(self.now, self.now, kit.BOOT),
                              left=left if callable(left) else lambda: left, cap=cap, tz=timezone.utc, mode=mode,
-                             seconds=seconds, owner_ref=owner_ref, db_path=self.path, methods=methods)
+                             seconds=seconds, owner_ref=owner_ref, db_path=self.path, methods=methods, **kw)
 
     def days(self, n, **kw):
         for _ in range(n):

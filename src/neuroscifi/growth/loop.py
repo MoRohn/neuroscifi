@@ -276,10 +276,12 @@ def compare(worker, step, renew) -> Result:
     parent, rule, _ = methods.active(db, stage, slot, worker.now)
     named = set(_refs(db, version["id"], "subject"))
     held = [c for c in cases.found(db, stage, slot, worker.now) if c.ref in named]
-    ways, answers, spent = (rule, rule, version["rule"]), [], [0, 0, 0]
+    ways, answers, spent, stop = (rule, rule, version["rule"]), [], [0, 0, 0], worker.stop(renew)
     if parent == version["parent"] and len({c.group for c in held}) == HELD_OUT:
         for case in held:
             ran = []
+            if stage not in _TRIED and (stop() or worker.barred()):      # (a trial asks for itself, below)
+                worker.give_way("stopped")
             for run, way in enumerate(ways):
                 if stage in _TRIED:
                     good, operations = _TRIED[stage](worker, step, renew, version["id"], case, run, way)
@@ -293,6 +295,8 @@ def compare(worker, step, renew) -> Result:
     with store.transaction(db):
         queue.assert_held(db, step["id"], worker.holder)
         now = worker.now
+        if not worker.still():                      # (switched off meanwhile: what was tried stands until it is on again)
+            worker.give_way("stopped")
         try:
             if len(answers) < HELD_OUT:
                 raise Conflict("too few cases are left")

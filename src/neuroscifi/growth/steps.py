@@ -60,17 +60,18 @@ Executor = namedtuple("Executor", "intent probe work")
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
             sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0,
-            scripted: bool = False, ablate=(), methods: bool = False) -> dict:
+            scripted: bool = False, ablate=(), methods: bool = False, still=lambda: True) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
     may submit in 24 hours, `scripted` whether the requests are a script's, `ablate` what a study's arm leaves out
-    (instance/ablation.py; no product path gives it), `methods` whether the ways of learning may change. Returns {"left":
-    whether something could go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids
-    worked on, "handoffs": how many times it went on with what the other mode had begun}."""
+    (instance/ablation.py; no product path gives it), `methods` whether the ways of learning may change, and `still()`
+    whether they still may, asked again before a change is put in force. Returns
+    {"left": whether something could go on at once, "steps", "trials", "operations", "promoted", "seconds",
+    "opportunities": the ids worked on, "handoffs": how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
     worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                     scripted, ablation.checked(ablate, db, db_path), methods)
+                     scripted, ablation.checked(ablate, db, db_path), methods, still)
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -90,10 +91,10 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 class _Worker:
     def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                 scripted, off=frozenset(), methods=False):
+                 scripted, off=frozenset(), methods=False, still=lambda: True):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
         self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
-        self.scripted, self.off, self.methods = scripted, off, methods
+        self.scripted, self.off, self.methods, self.still = scripted, off, methods, still
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
