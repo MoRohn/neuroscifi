@@ -16,6 +16,12 @@ RENAMES = [renaming(a, b) for a, b in PAIRS]
 MAKES = [folder(name) for name in FOLDERS]
 
 
+def _into(name, place="archive"):
+    """(request, files, goal, calls) of a move into a folder that is there."""
+    return f"Move {name} to {place}/{name}", [name, f"{place}/kept.md"], [exists(f"{place}/{name}"), absent(name)], \
+        [move(name, f"{place}/{name}")]
+
+
 @pytest.fixture
 def me(tmp_path):
     person = Person(tmp_path)
@@ -28,6 +34,7 @@ def me(tmp_path):
 @pytest.mark.parametrize("asks, new, verb, parameters", [
     (RENAMES, renaming("old.txt", "new.txt"), "organize", {"path": "notes.txt", "to": "ideas.txt"}),
     (MAKES, folder("letters"), "create", {"path": "reports"}),
+    ([_into(a) for a, _b in PAIRS], _into("old.txt"), "organize", {"path": "notes.txt", "to": "archive/notes.txt"}),
 ])
 def test_three_typed_requests_become_a_skill_that_carries_the_fourth(me, asks, new, verb, parameters):
     done = [me.ask(*a) for a in asks]
@@ -146,7 +153,7 @@ def test_the_event_of_a_near_match_holds_no_word_of_the_request(me):
     assert event["rule"] in skills.QUIET
 
 
-# ---- what a skill admits grows from evidence only ------------------------------------------------------------------
+# ---- what a skill admits: a new kind of name joins it, a new wording does not ---------------------------------------
 
 def _grown(me, first, ask, again):
     """`ask` is refused, runs the ordinary way and is learned; `again`, of the same kind, is then carried."""
@@ -165,7 +172,24 @@ def _grown(me, first, ask, again):
     return row
 
 
-def test_a_new_wording_joins_the_skill_at_the_next_induction(me):
+def test_a_new_wording_joins_no_skill_at_the_next_induction(me):
+    """CONTINUAL L24 (owner decision D-C6): one verified task in other words teaches the skill nothing."""
+    first = me.learn(RENAMES)
+    said = "Please rename the file {} to {}"
+    taught = me.ask(*renaming("old.txt", "new.txt", said))
+    assert taught.outcome == "verified" and taught.quiet == [("near_match", first["id"], "words")]
+    me.sleep("cycle-2")
+    (row,) = record.skills(me.db)
+    assert row["id"] == first["id"] and taught.episode["id"] not in row["body"]["sources"] + row["body"]["held"]
+    again = me.ask(*renaming("memo.txt", "letter.txt", said))
+    assert not again.fired and again.outcome == "verified" and again.quiet == taught.quiet
+    assert me.ask(*renaming("plan.txt", "goal.txt")[:3], []).fired and me.uses(row) == (1, 0)
+
+
+def test_with_the_constant_on_a_new_wording_joins_the_skill_as_it_did(me, monkeypatch):
+    """The switched-off path still works; nothing in the product turns it on."""
+    assert skills.WORDING_GROWTH is False
+    monkeypatch.setattr(skills, "WORDING_GROWTH", True)
     first = me.learn(RENAMES)
     said = "Please rename the file {} to {}"
     row = _grown(me, first, renaming("old.txt", "new.txt", said), renaming("memo.txt", "letter.txt", said))
@@ -183,15 +207,17 @@ def test_a_new_kind_of_name_joins_the_skill_at_the_next_induction(me):
     assert me.ask(*renaming("plan.txt", "goal.txt")[:3], []).fired
 
 
-def test_many_wordings_are_all_kept_past_the_window_of_one_induction(me):
-    """An induction reads the newest episodes only; the version it makes keeps a source for every wording admitted
-    before, so a skill never forgets how it may be asked."""
-    me.learn(RENAMES)
+def test_each_of_many_wordings_becomes_a_skill_of_its_own(me):
+    """Three lessons each (skill_k): the wordings learned before stay as they are."""
+    first = me.learn(RENAMES)
     wordings = ["Please rename {} to {}", "Rename the file {} to {}", "Now rename {} to {}", "Rename my {} to {}"]
     for k, said in enumerate(wordings):
         for n in range(3):
             assert me.ask(*renaming(f"a{k}{n}.txt", f"b{k}{n}.txt", said)).outcome == "verified"
         me.sleep(f"cycle-{k + 2}")
+    rows = record.skills(me.db)
+    assert [r["state"] for r in rows] == ["active"] * 5 and len({r["lineage"] for r in rows}) == 5
+    assert {r["body_digest"] for r in rows} == {first["body_digest"]} and me.skill(first)["version"] == 1
     for k, said in enumerate(["Rename {} to {}", *wordings]):
         assert me.ask(*renaming(f"x{k}.txt", f"y{k}.txt", said)[:3], []).fired, said
 
@@ -221,12 +247,18 @@ def test_two_renames_in_one_request_are_bound_by_their_order(me):
 
 def test_a_binding_the_words_leave_open_is_never_guessed(me):
     pairs = (("reports", "drafts"), ("archive", "letters"), ("bills", "maps"))
-    asks = [_two_folders(*pairs[0]), _two_folders(*pairs[1]), _two_folders(*pairs[2])]
-    asks[1] = asks[1][:3] + ([make("letters"), make("archive")],)       # one source made them in the other order
-    row = me.learn(asks)
+    row = me.learn([_two_folders(*p) for p in pairs])
+    with record.transaction(me.db):
+        config.write_row(me.db, config.NervousConfig(reflexes=False), me.clock(), by="owner_cli")
+    for a, b in (("tapes", "disks"), ("birds", "trees"), ("cups", "plates")):       # made in the other order
+        assert me.ask(*_two_folders(a, b, [make(b), make(a)])).outcome == "verified"
+    with record.transaction(me.db):
+        config.write_row(me.db, config.NervousConfig(), me.clock(), by="owner_cli")
+    me.sleep("cycle-2")
+    other = next(r for r in record.skills(me.db, state="active") if r["id"] != row["id"])
     out = me.ask(*_two_folders("songs", "films"))
     assert not out.fired and out.outcome == "verified"
-    assert out.quiet == [("near_match", row["id"], "ambiguous")]
+    assert sorted(out.quiet) == sorted(("near_match", r["id"], "ambiguous") for r in (row, other))
 
 
 def test_two_skills_that_both_fit_leave_the_task_to_the_model(me):
@@ -443,7 +475,7 @@ def _as_before(me, *done):
 
 def test_one_class_that_cannot_be_induced_does_not_stop_the_others(me):
     renamed = [me.ask(*a) for a in RENAMES]
-    old = [me.ask(*a) for a in MAKES]                    # the newest, so its class is tried first
+    old = [me.ask(*MAKES[0]) for _ in range(3)]          # the newest, so its class is tried first
     _as_before(me, *old)
     me.sleep()
     (words,) = me.words_of_passes()

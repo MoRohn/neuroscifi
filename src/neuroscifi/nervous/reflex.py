@@ -28,7 +28,7 @@ failed `post` or failed goal stops the reflex: the live failure is counted (`ski
 low upper bound after five uses, demote the skill and restore the previous version) and the task goes on in the
 deliberate loop from where it is, with the steps done recorded and in its history. A success counts a live pass once the
 task has ended `verified` (`Loop.ended`); a task that ends `unverified` is counted on its own (two in a row demote the
-skill too; not when the place could not be compared), and any other end counts nothing. A stop word (halted, cancelled, budget,
+skill too; not when the place could not be compared or all of it was so before), and any other end counts nothing. A stop word (halted, cancelled, budget,
 lease) ends the task as it would anywhere and counts neither way.
 
 What a reflex used is recorded as measured numbers, never as a gain: a `stage` event with phase `reflex` holds the

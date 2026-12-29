@@ -61,8 +61,12 @@ def test_an_acknowledgement_only_episode_gives_no_step(moved, change):
 
 
 @needs_sandbox
-def test_induction_of_the_service_class_stops_at_the_composed_arguments(moved):
+def test_induction_of_the_service_class_stops_at_the_composed_arguments(moved, monkeypatch):
     db, eps, _ = moved
-    out = skills.induce(db, eps[0]["intent_class"], eps[0]["env_class"], 0.0, config.NervousConfig())
+    learn = (db, eps[0]["intent_class"], eps[0]["env_class"], 0.0, config.NervousConfig())
+    # each request is in words of its own (its plan names no parameter), and a wording is learned alone (CONTINUAL L24)
+    assert skills.induce(*learn) == {"word": "not_enough", "skill": None}
+    monkeypatch.setattr(skills, "WORDING_GROWTH", True)                  # taken together, what stops them is the calls
+    out = skills.induce(*learn)
     assert out == {"word": "value_not_recorded", "skill": None}          # was `not_enough` before this lane
     assert db.execute("SELECT count(*) FROM nervous_skills").fetchone()[0] == 0

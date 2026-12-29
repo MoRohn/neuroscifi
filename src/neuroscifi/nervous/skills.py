@@ -24,8 +24,9 @@ secret's value: a value is a reference the authority checks against the plan (`v
   step and goal was checked on an independent channel (a service call, which the api level checks only by its own
   answer, counts when the episode's goal was verified on an independent read-back: `acknowledged`, lane PREDICTIVE
   repair), made on `home` (F2), not by a reflex, with no refused step, no
-  interrupted or failed operation, and no text the injection scan flags in what they saw, up to 2 * skill_k. Fewer than
-  skill_k: nothing. Every third (positions 3, 6) is held back for replay trials; the rest (at least max(2, k - 1))
+  interrupted or failed operation, and no text the injection scan flags in what they saw, up to 2 * skill_k of each
+  wording (`_asked`): each wording is learned alone (CONTINUAL L24, WORDING_GROWTH), and the second one of a class is a
+  skill of its own beside the first (`_lineage_for`). Fewer than skill_k: nothing. Every third (positions 3, 6) is held back for replay trials; the rest (at least max(2, k - 1))
   are anti-unified: their verified steps must align (same intention, verb, how, level, operation, target role at each
   position); a name, path, text, value or pattern that equals a plan parameter in every episode (or holds one inside
   a literal) is that parameter, so a skill always acts on what the plan names; otherwise one equal in every episode
@@ -38,10 +39,10 @@ secret's value: a value is a reference the authority checks against the plan (`v
   its words slots of the plan's parameters (`_value_template`); a value the model composed (`text`) or copied from an
   entity is `value_not_recorded`. A relation goal becomes the `post` with the same slots. When the full window does not
   align, the oldest episodes are dropped one at a time (the newest ones describe the place as it is now: an interface
-  change). The lineage is sha256(environment + intent_class + env_class)[:16]; a body equal to an existing version's
-  inserts nothing, except when its sources were asked in words, or named kinds of things, that the version in use does
-  not admit (`_grown`, CONTINUAL L15): the same body is then the next version, with a source kept for everything
-  admitted before. Otherwise the next version, `proposed`. A class whose body the shape check refuses (typed
+  change). The lineage is sha256(environment + intent_class + env_class)[:16], or one of its own for a further wording; a body
+  equal to an existing version's inserts nothing, except when its sources named kinds of things that the version in use
+  does not admit (`_grown`, CONTINUAL L15; new words only with WORDING_GROWTH): the same body is then the next version,
+  with a source kept for everything admitted before. Otherwise the next version, `proposed`. A class whose body the shape check refuses (typed
   tasks recorded before their calls were kept) is `not_inducible`, and the other classes go on. What the owner took
   back with a version (`_refuse_sources`: a rollback, an undo, a retirement) is no source again, nor is another episode
   that would bring its words back (`_taken_back`, CONTINUAL L21; `follow_marks`, L23). Nor is one whose goal does not
@@ -116,6 +117,9 @@ QUIET = ("words", "shape", "unbound", "ambiguous", "place", "goal_size")
 GOAL_PLACES = ("files",)
 MAX_GOAL_FOUND = 4
 MAX_SOURCES = 64
+# CONTINUAL L24, owner decision D-C6: whether one verified task in a new wording teaches it to a skill already held. False:
+# each wording is learned on its own, from skill_k lessons asked in it, as a skill of its own
+WORDING_GROWTH = False
 # CONTINUAL L23: the kind of thing each existence check of a skill's goal or post is of
 EXISTS = {"file_exists": "file", "folder_exists": "folder"}
 _HEX16 = re.compile(r"[0-9a-f]{16}")
@@ -139,6 +143,12 @@ def canonical(value) -> str:
 
 def lineage_of(environment: str, intent_class: str, env_class: str) -> str:
     return hashlib.sha256((environment + intent_class + env_class).encode("utf-8")).hexdigest()[:16]
+
+
+def _class_lineage(row: dict) -> str:
+    """The lineage of the class of a skill, a body or an episode: its first skill's, and the one every refusal of a source
+    names, whichever skill of the class it was taken back from."""
+    return lineage_of(row["environment"], row["intent_class"], row["env_class"])
 
 
 def digest_of(body: dict) -> str:
@@ -345,12 +355,13 @@ def check_body(body) -> dict:
     return body
 
 
-def propose(db, body: dict, now: float, *, origin_device: str = "home", again: bool = False) -> str | None:
-    """Insert `body` as the next version of its lineage, `proposed`, with references to its sources and held-back
-    episodes; None when a version of the lineage already has this body (nothing is inserted; `again`: the same body is
-    inserted, for its sources, `_grown`). Its id otherwise."""
+def propose(db, body: dict, now: float, *, origin_device: str = "home", again: bool = False,
+            lineage: str | None = None) -> str | None:
+    """Insert `body` as the next version of its lineage (its class's when None), `proposed`, with references to its sources
+    and held-back episodes; None when a version of the lineage already has this body (nothing is inserted; `again`: the
+    same body is inserted, for its sources, `_grown`). Its id otherwise."""
     check_body(body)
-    lineage = lineage_of(body["environment"], body["intent_class"], body["env_class"])
+    lineage = lineage or _class_lineage(body)
     digest = digest_of(body)
     with record.transaction(db):
         versions = db.execute("SELECT version, body_digest FROM nervous_skills WHERE lineage=?", (lineage,)).fetchall()
@@ -407,7 +418,8 @@ def acknowledged(step: dict, episode: dict) -> bool:
 
 
 def candidates(db, intent_class: str, env_class: str, k: int) -> list[dict]:
-    """The usable sources of a class, newest first, at most 2k (see the module docstring)."""
+    """The usable sources of a class, newest first, at most 2k asked in one wording (`asked`; None for all when
+    WORDING_GROWTH), among its newest 8k verified episodes (see the module docstring)."""
     rows = db.execute(
         f"SELECT {', '.join(record.EPISODE_COLUMNS)} FROM nervous_episodes WHERE intent_class=? AND env_class=? "
         "AND outcome='verified' AND channel=? AND reflex=0 AND device='home' "
@@ -415,8 +427,11 @@ def candidates(db, intent_class: str, env_class: str, k: int) -> list[dict]:
     out, taken_back = [], None
     for row in rows:
         row = dict(zip(record.EPISODE_COLUMNS, row))
+        asked = None if WORDING_GROWTH else _asked(db, row["id"])
+        if sum(e["asked"] == asked for e in out) >= 2 * k:
+            continue
         if taken_back is None:
-            taken_back = _taken_back(db, lineage_of(row["environment"], intent_class, env_class))
+            taken_back = _taken_back(db, row)
         if taken_back(row["id"]):
             follow_marks(db, row, [row["id"]])
             continue
@@ -425,20 +440,23 @@ def candidates(db, intent_class: str, env_class: str, k: int) -> list[dict]:
                 found["plan"].get("goal") or [],
                 [s["args"].get("path") or "" for s in found["steps"] if s["args"].get("how") == "make_dir"],
                 _looks(db, row)[0]):
-            out.append(found)
-        if len(out) >= 2 * k:
-            break
+            out.append(dict(found, asked=asked))
     return out
 
 
-def _taken_back(db, lineage: str):
-    """CONTINUAL L21: whether an episode (its id) may no longer teach this lineage: the owner took it back with a version
-    (`_refuse_sources`), or it was asked in words that only such episodes brought: no source of a version that was not
-    stopped has them."""
-    refused = record.refused_sources(db, lineage)
+def _of_class(db, row: dict) -> list[dict]:
+    """Every skill of the class of a skill, a body or an episode, newest first."""
+    return record.skills(db, environment=row["environment"], intent_class=row["intent_class"], env_class=row["env_class"])
+
+
+def _taken_back(db, row: dict):
+    """CONTINUAL L21: whether an episode (its id) may no longer teach the class of `row` (a skill, a body or an episode):
+    the owner took it back with a version (`_refuse_sources`), or it was asked in words that only such episodes brought: no
+    source of a version that was not stopped has them."""
+    refused = record.refused_sources(db, _class_lineage(row))
     if not refused:
         return lambda _episode_id: False
-    held = [e for r in record.skills(db, lineage=lineage) if not _stopped(db, r) and r["state"] not in (
+    held = [e for r in _of_class(db, row) if not _stopped(db, r) and r["state"] not in (
         "proposed", "eligible") for e in (r["body"]["sources"] if r["body"] else record.skill_sources(db, r["id"]))]
     lost = {_asked(db, e) for e in refused} - {_asked(db, e) for e in held if e not in refused} - {None}
     return lambda episode_id: episode_id in refused or _asked(db, episode_id) in lost
@@ -446,13 +464,12 @@ def _taken_back(db, lineage: str):
 
 def follow_marks(db, row: dict, episode_ids) -> None:
     """CONTINUAL L23: a removal follows its wording: each of these episodes (of the class of `row`, a skill or an episode)
-    that may not teach its lineage for its words alone (`_taken_back`) is refused as those that brought them were, so
+    that may not teach it for its words alone (`_taken_back`) is refused as those that brought them were, so
     forgetting them does not bring the wording back. Done when the owner takes a version back, when a verified task ends
     and when induction passes one over: a forget is too late, the words are gone. When every episode asked so is
     forgotten, the removal is forgotten with them."""
     from ..instance import learning_gate as gate
-    lineage = lineage_of(row["environment"], row["intent_class"], row["env_class"])
-    taken_back = _taken_back(db, lineage)
+    lineage, taken_back = _class_lineage(row), _taken_back(db, row)
     with record.transaction(db):
         for episode_id in filter(taken_back, episode_ids):
             gate.refuse(db, f"skill.{lineage}.{episode_id}")
@@ -709,12 +726,22 @@ def _preconditions(db, episodes, steps, slots: _Slots) -> list[dict]:
 
 
 def induce(db, intent_class: str, env_class: str, now: float, cfg=None) -> dict:
-    """One induction of a class (see the module docstring): {"word": WORDS, "skill": id or None, "version"}."""
+    """One induction of a class, each wording on its own (CONTINUAL L24; see the module docstring): {"word": WORDS,
+    "skill": id or None, "version"} of the first wording a skill was induced from, else the newest wording's word; "more":
+    the ids of the skills induced from other wordings."""
     cfg = config.load(db).config if cfg is None else cfg
     k = max(MIN_SOURCES, int(cfg.skill_k))
     found = candidates(db, intent_class, env_class, k)
-    if len(found) < k:
-        return {"word": "not_enough", "skill": None}
+    asked = {e["asked"]: [x for x in found if x["asked"] == e["asked"]] for e in found}
+    done = [_induce(db, lessons, intent_class, env_class, now, k) for lessons in asked.values() if len(lessons) >= k]
+    made = [d for d in done if d["skill"] is not None]
+    if not made:
+        return done[0] if done else {"word": "not_enough", "skill": None}
+    return dict(made[0], more=[d["skill"] for d in made[1:]])
+
+
+def _induce(db, found: list[dict], intent_class: str, env_class: str, now: float, k: int) -> dict:
+    """The skill induced from these lessons, newest first, or the word that says why there is none."""
     environment = db.execute("SELECT environment FROM nervous_episodes WHERE id=?", (found[0]["id"],)).fetchone()[0]
     word = "not_aligned"
     for size in range(len(found), MIN_SOURCES - 1, -1):
@@ -731,33 +758,55 @@ def induce(db, intent_class: str, env_class: str, now: float, cfg=None) -> dict:
         except ValidationError:
             word = "not_inducible"
             continue
-        skill_id = propose(db, body, now)
+        lineage = _lineage_for(db, body, found[0]["asked"])
+        skill_id = propose(db, body, now, lineage=lineage)
         if skill_id is None:
-            grown = _grown(db, body) or (body if _free_again(db, body) else None)
+            grown = _grown(db, body, lineage) or (body if _free_again(db, body, lineage) else None)
             if grown is None:
                 return {"word": "same_body", "skill": None}
-            skill_id = propose(db, grown, now, again=True)
+            skill_id = propose(db, grown, now, again=True, lineage=lineage)
         return {"word": "induced", "skill": skill_id, "version": record.skill(db, skill_id)["version"]}
     return {"word": word, "skill": None}
 
 
-def _grown(db, body: dict) -> dict | None:
+def _lineage_for(db, body: dict, asked: str | None) -> str:
+    """The lineage a body learned from one wording (`asked`, `_asked`) belongs to (CONTINUAL L24): that of the skill in use
+    that answers the wording, else of a skill drawn from it alone, whatever became of it; else the class's own, unless a
+    skill for other words waits or is in use there; else one of its own, named after its newest lesson's id, so that no
+    word of a request is in it."""
+    own = _class_lineage(body)
+    if WORDING_GROWTH:
+        return own
+    rows = _of_class(db, body)
+    for row in rows:
+        if row["state"] == "active" and row["body"] and asked in {_asked(db, t["id"]) for t in told(db, row["body"])}:
+            return row["lineage"]
+    for row in rows:
+        if {_asked(db, e) for e in record.skill_sources(db, row["id"])} == {asked}:
+            return row["lineage"]
+    if not any(r["lineage"] == own and r["state"] in ("proposed", "eligible", "active") for r in rows):
+        return own
+    return hashlib.sha256((own + body["sources"][0]).encode("utf-8")).hexdigest()[:16]
+
+
+def _grown(db, body: dict, lineage: str) -> dict | None:
     """`body`, equal to a version already held, with the sources that make it admit more (CONTINUAL L15): when the
-    lineage's active version has this body and one of `body`'s sources was asked in words, or named a kind of thing,
-    that no version of it was drawn from. A source of the versions in use or on trial is kept for everything only they
-    admit. None when nothing is new, or it would take more than MAX_SOURCES."""
+    lineage's active version has this body and one of `body`'s sources named a kind of thing, or (only with WORDING_GROWTH)
+    was asked in words, that no version of it was drawn from. A source of the versions in use or on trial, asked in the
+    same words unless WORDING_GROWTH, is kept for everything only they admit. None when nothing is new, or it would take
+    more than MAX_SOURCES."""
     digest = digest_of(body)
-    lineage = lineage_of(body["environment"], body["intent_class"], body["env_class"])
     versions = [r for r in record.skills(db, lineage=lineage) if r["body_digest"] == digest and r["body"] is not None]
     if not any(r["state"] == "active" for r in versions):
         return None
     admitted = set().union(*(_admits(t) for t in told(db, body)))
     if admitted <= set().union(*(_admits(t) for r in versions for t in told(db, r["body"]))):
         return None
-    sources, taken_back = list(body["sources"]), _taken_back(db, lineage)
+    sources, taken_back, asked = list(body["sources"]), _taken_back(db, body), _asked(db, body["sources"][0])
     for row in versions:
         for t in told(db, row["body"]) if row["state"] in ("active", "eligible", "proposed") else ():
-            if not _admits(t) <= admitted and not taken_back(t["id"]):
+            if not _admits(t) <= admitted and not taken_back(t["id"]) and (
+                    WORDING_GROWTH or _asked(db, t["id"]) == asked):
                 sources.append(t["id"])
                 admitted |= _admits(t)
     if len(sources) > MAX_SOURCES:
@@ -849,9 +898,15 @@ def _literal(pred) -> str | None:
 
 def told(db, body: dict) -> list[dict]:
     """What each of a body's sources still held says: its request (`words`, `_wording`), its plan's intentions, the body's
-    parameters as it bound them (`own`), and the listings its last and first look recorded."""
-    out = []
-    for episode_id in body["sources"]:
+    parameters as it bound them (`own`), and the listings its last and first look recorded. Of a skill drawn from more than
+    one wording (as builds before CONTINUAL L24 made them) only the sources whose wording at least skill_k of its lessons,
+    the held-back ones too, were asked in."""
+    out, sources = [], body["sources"]
+    asked = [] if WORDING_GROWTH else [_asked(db, e) for e in dict.fromkeys(sources + body["held"])]
+    if len(set(asked)) > 1:
+        k = config.load(db).config.skill_k
+        sources = [e for e in sources if asked.count(_asked(db, e)) >= k]
+    for episode_id in sources:
         ep = record.episode(db, episode_id)
         plan = _plan_of(db, ep["task_id"]) if ep is not None else None
         own = bindings(body, plan) if plan is not None else None
@@ -1123,8 +1178,8 @@ def home_only(db, row: dict) -> bool:
 def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
     of the lineage, if any, is superseded in the same transaction. The owner's promotion ends the refusal of the version's
-    sources (`_refuse_sources`; CONTINUAL L23: the later act wins). The gate refuses (Conflict) a skill not drawn from
-    `home`, one that rests on a source the owner took back (`_taken_back`), and one with fewer than `cfg.trial_variants`
+    sources (`_refuse_sources`; CONTINUAL L23: the later act wins) and of every other task asked in their words (L24).
+    The gate refuses (Conflict) a skill not drawn from `home`, one that rests on a source the owner took back (`_taken_back`), and one with fewer than `cfg.trial_variants`
     (the settings' when None) passed sandbox trials. Returns {"active", "superseded"}."""
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
@@ -1134,7 +1189,7 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
             raise Conflict(f"skill {skill_id} is {row['state']}, not eligible")
         if by == "validated" and not home_only(db, row):
             raise Conflict(f"skill {skill_id} is not drawn from this machine alone: only the owner promotes it")
-        if by == "validated" and any(map(_taken_back(db, row["lineage"]), record.skill_sources(db, skill_id))):
+        if by == "validated" and any(map(_taken_back(db, row), record.skill_sources(db, skill_id))):
             raise Conflict(f"refused_source: skill {skill_id} rests on a task the owner took back; the owner may "
                            "promote it")
         if by == "validated":
@@ -1149,7 +1204,10 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
         if old is not None:
             record.move_skill(db, old[0], "active", "superseded", "superseded_by_version", now)
         if by == "owner":
-            record.allow_sources(db, row["lineage"], record.skill_sources(db, skill_id))
+            words = {_asked(db, e) for e in (row["body"] or {}).get("sources", ())} - {None}
+            refused = record.refused_sources(db, _class_lineage(row))
+            record.allow_sources(db, _class_lineage(row), {*record.skill_sources(db, skill_id),
+                                                           *(e for e in refused if _asked(db, e) in words)})
         ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row), decision="retain",
                                    decided_by="owner" if by == "owner" else "gate", now=now)
         record.move_skill(db, skill_id, "eligible", "active", by, now, ledger_id=ledger)
@@ -1232,7 +1290,7 @@ def _refuse_sources(db, row: dict) -> None:
     words = {_asked(db, e) for r in before for e in r["body"]["sources"]}
     for episode_id in record.skill_sources(db, row["id"]):
         if episode_id not in named or _asked(db, episode_id) not in words:
-            gate.refuse(db, f"skill.{row['lineage']}.{episode_id}")
+            gate.refuse(db, f"skill.{_class_lineage(row)}.{episode_id}")
 
 
 def _lost_in_use(db, lineage: str) -> dict | None:
@@ -1266,10 +1324,9 @@ def _usable(db, lost: dict, digest: str) -> bool:
         _stopped(db, r) for r in record.skills(db, lineage=lost["lineage"]) if r["body_digest"] == digest)
 
 
-def _free_again(db, body: dict) -> bool:
+def _free_again(db, body: dict, lineage: str) -> bool:
     """CONTINUAL L21: whether a body a version already has may be proposed once more: the version in use was lost to a
     forget, and none with this body waits."""
-    lineage = lineage_of(body["environment"], body["intent_class"], body["env_class"])
     lost, digest = _lost_in_use(db, lineage), digest_of(body)
     return lost is not None and _usable(db, lost, digest) and not any(
         r["body_digest"] == digest for r in record.skills(db, lineage=lineage, state=("proposed", "eligible")))
@@ -1286,7 +1343,7 @@ def after_forget(db, now: float) -> list[str]:
         lost = _lost_in_use(db, lineage)
         if lost is None:
             continue
-        taken_back = _taken_back(db, lineage)
+        taken_back = _taken_back(db, lost)
         for row in sorted(record.skills(db, lineage=lineage, state="superseded"), key=lambda r: -r["version"]):
             if _usable(db, lost, row["body_digest"]) and not any(map(taken_back, row["body"]["sources"])) \
                     and gate.tier(db, gate.skill_change(db, row), now=now).tier == "automatic":
