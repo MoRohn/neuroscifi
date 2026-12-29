@@ -73,11 +73,11 @@ def spend(db, period_id: str, holder: str, **figures) -> None:
 
 
 def hand_off(db, period_id: str, holder: str, word: str) -> None:
-    """Record that the period gave work to Sleep, took some from it, or both."""
+    """Record that the period gave work to Sleep, or took some from it: one after the other is `both`."""
     if word not in HANDOFFS:
         raise ValidationError(f"a handoff is one of {', '.join(HANDOFFS)}")
     with transaction(db):
-        _fenced(db, "handoff=?", (word,), period_id, holder)
+        _fenced(db, "handoff=CASE WHEN handoff IN ('', ?) THEN ? ELSE 'both' END", (word, word), period_id, holder)
 
 
 def close(db, period_id: str, holder: str, reason: str, now: float) -> None:

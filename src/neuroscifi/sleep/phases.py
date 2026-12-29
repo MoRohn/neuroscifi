@@ -1238,14 +1238,16 @@ def _nervous(ctx) -> dict:
     """A nervous sub-step (nervous/consolidate.py sleep_step): its part of the pass and its record; ended within a
     part as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen. While the `rest` setting is
     on, what the learning sub-steps induced, tried and promoted is the one learning process's to do (rest/work.py, `cycle`),
-    under this cycle; the pass record is written after it, so a sub-step cut short goes on from the process's records."""
+    under this cycle; the pass record is written after it, so a sub-step cut short goes on from the process's records. Its
+    result names the opportunities advanced, and counts the times it went on with what Rest had begun. An `own` sub-step
+    runs inside Sleep's transaction, where no step of that process may be done: it leaves them to the next that can."""
     from ..nervous import consolidate
     from ..rest import work
     from . import foreground
 
-    def stop() -> bool:
+    def stop(now=ctx.now) -> bool:
         asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
-        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, now) is not None
 
     name = ctx.step.step
     learns = set(consolidate.STEP_PARTS.get(name, ())) & set(consolidate.LEARNING_PARTS)
@@ -1253,10 +1255,23 @@ def _nervous(ctx) -> dict:
         return consolidate.sleep_step(ctx.db, ctx.cycle["id"], name, ctx.now, stop=stop)
     from ..webcortex import services
 
-    done = work.cycle(ctx.db, ctx.cycle["id"], name, holder=services.holder_id(), clock=lambda: ctx.now, stop=stop,
-                      seconds=min(work.NIGHT, consolidate.STEP_SECONDS[name]))
+    began, done = time.monotonic(), {"trials": 0, "steps": 0, "promoted": 0, "opportunities": [], "handoffs": 0}
+
+    def clock() -> float:                           # (a model call begun since the sub-step did is seen)
+        return ctx.now + time.monotonic() - began
+
+    if ctx.step.kind != "own":
+        (since,) = ctx.db.execute("SELECT max(finished_at) FROM sleep_steps WHERE cycle_id=?", (ctx.cycle["id"],)).fetchone()
+        done = work.cycle(ctx.db, ctx.cycle["id"], name, holder=services.holder_id(), clock=clock,
+                          stop=lambda: stop(clock()), since=ctx.cycle["opened_at"] if since is None else since,
+                          seconds=min(work.NIGHT, consolidate.STEP_SECONDS[name]))
     consolidate.sleep_step(ctx.db, ctx.cycle["id"], name, ctx.now, stop=stop, without=consolidate.LEARNING_PARTS)
-    return {"n": done["trials"], "done": done["steps"], "promoted": done["promoted"]}
+    out = {"n": done["trials"], "done": done["steps"], "promoted": done["promoted"]}
+    if done["opportunities"]:
+        out["opportunities"] = [refs.ref("opportunity", o) for o in done["opportunities"][:MAX_REFS]]
+    if done["handoffs"]:
+        out["handoffs"] = done["handoffs"]
+    return out
 
 
 def _nervous_probe(ctx) -> dict | None:
