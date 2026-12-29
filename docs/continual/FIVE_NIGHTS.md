@@ -29,7 +29,8 @@ spelling, link or `..`. The folder of sealed cases is refused too, and so is any
 1. **Make a test home and a test profile**, for example under `/srv/five-nights`, with three separate project folders of
    harmless files. Install the frozen build into an environment of its own there (not an editable install).
 2. **Set the test profile up**, always with `HOME` set to the test home and `--db` naming the test profile: a grant for
-   each project folder, a model on this machine, Sleep on every night, web access and research on its own, and Rest. The
+   each project folder, a model on this machine, Sleep on every night, web access and research on its own, and Rest
+   (also [what you must set and schedule](#what-you-must-set-and-schedule)). The
    Rest settings must be marked as a test's (`scripted`), so that nothing learned about timing counts as a person's. No
    `nsf` command sets that mark yet; the settings' own writer does:
 
@@ -71,6 +72,51 @@ fourth begins:
 [{"id": "ask-1", "kind": "request", "at": 1800000000, "sha256": "<of the request's exact words>"},
  {"id": "restart", "kind": "restart", "at": 1800300000}]
 ```
+
+## What you must set and schedule
+
+The third night's criterion includes a new capability that starts with a look on the web during Sleep
+(`capability_from_research`). For it, do all of this on the run's test profile, never your own. Even then it is not
+certain: no run has shown it.
+
+**Set, before you run `seal.py`.** A setting that differs from the seal later voids the run, except one the software
+regulates itself.
+
+1. **Sleep on every night, Rest on, and a grant for each project folder** (step 2 above).
+2. **Method changes on** (`method_changes=True` in step 2 above; preflight asks for it).
+3. **Web access on, and research your Neuro agent starts by itself on:**
+
+   ```sh
+   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf web config --enable --db /srv/five-nights/profile/test.sqlite
+   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf web autonomy enable --db /srv/five-nights/profile/test.sqlite
+   ```
+4. **The night limit for trying things out above 0, and the cap for it.** The cap must be at least the limit, so set the
+   cap first. Both are 0 until you change them, and can be up to 200. Put your numbers for `CAP` and `LIMIT`:
+
+   ```sh
+   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf nervous config set night_operations_cap CAP --db /srv/five-nights/profile/test.sqlite
+   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf nervous config set night_operations LIMIT --db /srv/five-nights/profile/test.sqlite
+   ```
+
+   Raising the night limit also lets Sleep practise by trying things out, and that practice takes from the same limit.
+   Each look Sleep sends takes one from it too. Your Neuro agent may raise the limit by itself, but only within the cap
+   you set.
+
+**Schedule, in the requests you have sealed.** Rest normally makes the look first: any Rest step after a failed attempt
+notes a look and may send it. Once a look for an operation was made, no other is made for the same operation for two
+days. A look sent by Rest does not count. So for Sleep to be the one that looks:
+
+- The attempt that fails (or from which no procedure can be drawn) must come by the time that night first learns, with no
+  working Rest period between it and the night. Nothing was looked up for the same operation in the two days before.
+- The new checked requests for that operation, made since then, need the same gap: the same examples are never tried
+  twice. If Rest has time between them and the night, it learns from them by day, and then the capability does not count
+  as Sleep's. If they come only after the look, the hint is used in a later cycle, and the look must still have been sent
+  and read in a planned one.
+- Rest and Sleep share 2 look-ups in 24 hours, with up to 3 searches each. Rest may use both by day.
+
+`preflight.py` does not warn that Rest can take the look first. A page found also only helps when it names one of the four
+forms of file name that a trial can take (a space, an accent, a leading dot, a long name). Any other hint changes no
+trial, and its page is not named with the procedure.
 
 ## The decision D-C1
 
@@ -117,7 +163,7 @@ The file is a rule, not a lock: any program of your account could write it.
 | `home_evidence` | at least three requests were done and verified |
 | `baseline_workflow` | an active procedure of several steps exists, to be protected |
 | `live_research` | web access and research on its own are on, with the record of who enabled them |
-| `night_look_outside` | the night exploration limit (`night_operations`) is above 0; at 0 Sleep sends no search and `capability_from_research` cannot be met. Only you raise it, as part of D-C1 |
+| `night_look_outside` | the night exploration limit (`night_operations`) is above 0; at 0 Sleep sends no search and `capability_from_research` cannot be met. It is raised only within the cap you set, as part of D-C1 ([how](#what-you-must-set-and-schedule)) |
 | `owner_decision` | the D-C1 record exists in its form; `arm.py` checks that it names the seal |
 
 It also records the kernel, hardware, memory, zone, model, modes, the five windows and the digests of the build, the
@@ -182,21 +228,8 @@ Records on a made-up clock, or without a real model, give no live verdict: the a
 
 - **Sleep submits outside research itself.** With Rest and research on its own both on, a planned cycle may submit one of
   growth's looks as its own task, wait for it, read it, and try a new procedure with what it hinted, all in that cycle.
-  Sleep still makes no model call. Raising the night limit alone is not enough for `capability_from_research`. All of
-  this is needed:
-  - web access and research on its own are on, by the owner's recorded choice, and Rest is on;
-  - `night_operations` is above 0: at 0 Sleep submits no look. A look takes one from that limit, and raising it also turns
-    on Sleep's own exploration practice, which takes from it too;
-  - some of the shared allowance is left: Rest and Sleep share `research_tasks` (2 look-ups in 24 hours, up to 3 searches
-    each), and Rest may use both by day. A look sent by Rest does not count for this check;
-  - a procedure failed its trials, or none could be drawn, by the time the cycle first learns, and nothing was looked up
-    for the same operation in the two days before;
-  - there are new checked requests for that operation, made since then: the same examples are never tried twice. If they
-    come only after the look, the hint is used in a later cycle, and the look must still have been sent and read in a
-    planned one. If Rest has time between those requests and the night, it learns from them itself, by day, and then the
-    capability does not count for this check;
-  - a page found names one of the four forms of file name that a trial can take (a space, an accent, a leading dot, a long
-    name). Any other hint changes no trial, and its page is not named with the procedure.
+  Sleep still makes no model call. Raising the night limit alone is not enough for `capability_from_research`: see
+  [what you must set and schedule](#what-you-must-set-and-schedule).
 - **Three types of source are looked in on purpose**: a tool's manual, a repository, a paper, one search at a time and at
   least two days apart for the same need. Five nights can hold all three only when the first look falls on the first day.
 - **Needs also show in requests that did not go well** (failed, asked again, given up, slow, or a skill taken back), from
