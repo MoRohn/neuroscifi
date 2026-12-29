@@ -39,7 +39,7 @@ IN_FORCE = ("baseline", "adopted")                 # the method version a slot u
 MAX_DEPTH = 2                                      # growth_opportunities.depth
 ZERO_BASIS = "0" * 32                              # a baseline version rests on no case
 
-# (stage, slot) -> the rules it may use, the baseline first.
+# (stage, slot) -> the rules it may use, the baseline first (their code: rules.admitted).
 SLOTS = {
     ("discovery", "rank"): ("evidence_count", "failure_first", "demand_weighted"),
     ("development", "cover"): ("goal_order", "fewest_components", "most_used"),

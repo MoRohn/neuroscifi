@@ -4,7 +4,8 @@ one in force per slot (vocab.SLOTS), and which versions made a skill.
 `active` is the reader callers use; it writes the slot's baseline row on the first read. `challenge` proposes another
 rule or other parameters on the evidence that located a fault: the same proposal on the same evidence (`basis`) is
 refused, whatever became of the first. `adopt` asks the learning gate, supersedes the one in force and `revert` puts its
-parent back, each in one transaction with a row of the improvement ledger.
+parent back, each in one transaction with a row of the improvement ledger. A version holds the digest of its rule's code
+(`design.rule`, rules.digest) and is adopted only while the code is that.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import json
 
 from ..instance import learning_gate as gate, store as instance_store
 from ..instance.errors import Conflict, NotFound, ValidationError
-from . import vocab
+from . import rules, vocab
 from .store import dumps, new_id, put, row_of, transaction
 
 COLUMNS = ("id", "stage", "slot", "rule", "params", "parent", "state", "design", "evidence", "basis", "ledger_id",
@@ -30,6 +31,7 @@ def _slot(stage: str, slot: str, rule: str | None = None) -> tuple:
 
 def _insert(db, stage, slot, rule, params, parent, state, design, basis, now) -> str:
     method_id = new_id("method")
+    design = design | {"rule": rules.digest(stage, slot, rule, json.loads(params))}
     db.execute("INSERT INTO growth_methods(id, stage, slot, rule, params, parent, state, design, basis, created_at, "
                "state_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                (method_id, stage, slot, rule, params, parent, state, dumps(design), basis, now, now))
@@ -109,6 +111,8 @@ def adopt(db, method_id: str, evidence: dict, now: float) -> int:
     the figures of its comparison (learning_gate.METHOD_FIGURES)."""
     with transaction(db):
         version = _known(db, method_id)
+        if version["design"].get("rule") != rules.digest(*(version[k] for k in ("stage", "slot", "rule", "params"))):
+            raise Conflict("the code of this rule was changed since it was compared")
         answer = gate.tier(db, gate.method_change(db, version, evidence), now=now)
         if answer.tier != "automatic":
             raise Conflict(f"{answer.reason}: the learning gate does not allow this change of method")
@@ -134,6 +138,15 @@ def revert(db, method_id: str, evidence: dict, now: float, *, by: str = "gate") 
         _move(db, version["parent"], ("superseded",), "adopted", now)
         instance_store.bump_state_version(db)
     return ledger_id
+
+
+def made_with(db, skill_id: str, stage: str, slot: str, method_id: str) -> str:
+    """The version a skill is made with at a slot: that of its link, which is written with `method_id` when it has none."""
+    with transaction(db):
+        held = [m for _skill, *of, m in links(db, skill_id=skill_id) if of == [stage, slot]]
+        if not held:
+            link(db, skill_id, stage, slot, method_id)
+        return held[0] if held else method_id
 
 
 def link(db, skill_id: str, stage: str, slot: str, method_id: str) -> None:

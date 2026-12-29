@@ -561,7 +561,8 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, 
     bases = _bases(db, body) if bases is None else bases
     if not bases:
         return None
-    plan, files = variant(body, row["body_digest"], bases[methods.variants(v, len(bases))[0]], v, len(bases), flavour)
+    base = bases[v % len(bases)]
+    plan, files = variant(body, row["body_digest"], base, v, len(bases), flavour)
     texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
     trial_id = sandbox_id(row["id"], v)
     # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
@@ -576,7 +577,8 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, 
         shutil.rmtree(root, ignore_errors=True)
     try:
         record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(
-            figures, variant=v, **({"flavour": FLAVOURS.index(flavour)} if flavour else {})), now,
+            figures, variant=v, **({"flavour": FLAVOURS.index(flavour)} if flavour else {}),
+            **({"base": base["place"]} if "place" in base else {})), now,
                          trial_id=trial_id, guard=_guarded(guard, len(body["steps"])))
     except sqlite3.IntegrityError:
         if db.execute("SELECT 1 FROM nervous_trials WHERE id=?", (trial_id,)).fetchone() is None:
@@ -730,15 +732,30 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
     return {"state": move[0], "word": move[2], "evidence": evidence}
 
 
+def _placed(db, row: dict, bases: list[dict], rule: str) -> list[dict]:
+    """The starting places in the order the trials take them; `place`: which one it was, where a rule moved them."""
+    corrected = [_put_right(db, row, base["id"]) if "id" in base else False for base in bases]
+    order = methods.bases(range(len(bases)), corrected, rule)
+    return bases if order == list(range(len(bases))) else [dict(bases[n], place=n) for n in order]
+
+
+def _put_right(db, row: dict, episode_id: str) -> bool:
+    """Whether the request of the class just before this lesson had failed."""
+    before = db.execute("SELECT outcome FROM nervous_episodes WHERE intent_class=? AND env_class=? AND device='home' AND "
+                        "finished_at<(SELECT started_at FROM nervous_episodes WHERE id=?) ORDER BY finished_at DESC, "
+                        "rowid DESC LIMIT 1", (row["intent_class"], row["env_class"], episode_id)).fetchone()
+    return before is not None and before[0] in ("failed", "unverified", "exhausted")
+
+
 def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None, guard=None,
-             flavours=()) -> dict:
+             flavours=(), rule: str = "seeded") -> dict:
     """The trials of one proposed skill (see the module docstring), then `settle`. What lane N12 calls after
     `skills.propose` to measure how many planted skills reach `eligible`. `stop()`, asked before each sandbox trial,
     ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded. `guard(db,
     operations)`: asked in every transaction that writes, with the operations of the sandbox trial it records, else 0.
-    `flavours`: those of FLAVOURS the first renamed variants take, one each; they change neither how many trials there are
-    nor what decides."""
-    flavours = [f for f in FLAVOURS if f in flavours]
+    `flavours`: those of FLAVOURS the first renamed variants take, one each; `rule` (methods.VARIANTS):
+    which of them, and which lesson's place, come first. Neither changes how many trials there are nor what decides."""
+    flavours = methods.forms(FLAVOURS, flavours, rule)
     cfg = config.load(db).config if cfg is None else cfg
     row = record.skill(db, skill_id)
     if row is None:
@@ -754,14 +771,15 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
             passed, step, figures = replay(db, body, episode_id)
             record.add_trial(db, skill_id, "replay", episode_id, passed, step, figures, now, guard=_guarded(guard, 0))
     copyable = body["environment"] in SANDBOX_ENVIRONMENTS and db_path is not None
-    bases = _bases(db, body) if copyable else []
+    bases = _placed(db, row, _bases(db, body), rule) if copyable else []
     v = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", (skill_id,)).fetchone()[0]
     while bases:
         row = record.skill(db, skill_id)
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         if decided(passes, n, cfg) or (stop is not None and stop()):
             break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
-        flavour = methods.variants(v, len(bases), flavours)[1]
+        renamed = v - len(bases)
+        flavour = flavours[renamed] if 0 <= renamed < len(flavours) else ""
         sandbox(db, row, v, db_path, now, bases, guard, **({"flavour": flavour} if flavour else {}))
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",

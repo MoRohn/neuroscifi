@@ -14,12 +14,16 @@ Three estimates, each from its own records, none reading another's answer:
 time over 30 days. P is the product of how often each remaining kind of step succeeded (Beta, prior PRIOR). Waiting is 0.
 
 `rank`: only a step whose checkpoint fits the time left, only a score above 0 (or a step OWED: a check of what is in
-use already, which saves nothing by itself), the highest first, the older on a tie.
-Nothing here is learned; the version recorded with each choice is VERSION.
+use already, which saves nothing by itself), the highest first, the older on a tie. `screen`: of those, the steps of needs
+nothing was built for yet (OPENING) in the order of discovery, in the places they had among the others.
+Both orders are a rule's (rules.py), VERSION and the baseline of discovery unless another version is in force; which steps
+there are to order, and every figure, are not. Nothing here is learned.
 """
 from __future__ import annotations
 
 import math
+
+from . import rules
 
 OWED = ("settle", "lifecycle")
 VERSION = "fixed_value"                             # vocab.SLOTS["selection", "rank"], the baseline
@@ -33,6 +37,7 @@ CALL = 2.0                                          # seconds a model call takes
 FAILED = 300.0                                      # seconds a request that did not end verified stands for
 COMPUTE = 0.02                                      # what a second of the machine's time counts, in the person's
 PRIOR = (9.0, 1.0)                                  # a step kind nobody ran yet: nine in ten end as expected
+OPENING = ("plan", "induce", "compose")
 REMAINING = {"plan": ("plan", "induce", "trial", "gate"), "induce": ("induce", "trial", "gate"),
              "compose": ("compose", "trial", "gate"),
              "trial": ("trial", "gate"), "gate": ("gate",), "settle": ("settle",),
@@ -82,7 +87,31 @@ def score(kind: str, wanted: dict, value: dict, times: dict, outcomes: dict) -> 
     return round(p * wanted["uses_30d"] * value["saved_s"] - COMPUTE * sum(times[k]["done_s"] for k in REMAINING[kind]), 3)
 
 
-def rank(steps: list[dict], left: float) -> list[dict]:
-    """The steps worth doing now, best first. Each has `kind`, `score`, `check_s` and `since` (when its need was noticed)."""
-    return sorted((s for s in steps if s["check_s"] <= left and (s["score"] > 0 or s["kind"] in OWED)),
-                  key=lambda s: (-s["score"], s["since"]))
+def odds(kind: str, wanted: dict, value: dict, times: dict, outcomes: dict, seed: int) -> dict:
+    """The parts of `score` that rules.Step has beside it."""
+    good, bad = outcomes.get(kind, (0, 0))
+    p = math.prod(success(k, outcomes) for k in REMAINING[kind] if k != kind)
+    return {"gain": p * wanted["uses_30d"] * value["saved_s"], "seconds": times[kind]["done_s"], "good": good, "bad": bad,
+            "cost": COMPUTE * sum(times[k]["done_s"] for k in REMAINING[kind]), "seed": seed}
+
+
+def rank(steps: list[dict], left: float, rule: str = VERSION) -> list[dict]:
+    """The steps worth doing now, best first. Each has `kind`, `score`, `check_s` and `since` (when its need was noticed),
+    and `odds` where the rule asks for them."""
+    worth_it = sorted((s for s in steps if s["check_s"] <= left and (s["score"] > 0 or s["kind"] in OWED)),
+                      key=lambda s: s["since"])
+    return sorted(worth_it, key=lambda s: early(s, rule), reverse=True)
+
+
+def early(step: dict, rule: str) -> float:
+    return rules.SELECTION[rule][0](rules.Step(step["score"], **step.get("odds", {})))
+
+
+def screen(ranked: list[dict], rule: str = "evidence_count") -> list[dict]:
+    """The same steps, those of new needs in the order of discovery. `need` of each: rules.Need, as a dict."""
+    out, places = list(ranked), [n for n, s in enumerate(ranked) if s["kind"] in OPENING]
+    first = sorted((ranked[n] for n in places), reverse=True,
+                   key=lambda s: rules.DISCOVERY[rule][0](rules.Need(**s.get("need", {}))))
+    for n, step in zip(places, first):
+        out[n] = step
+    return out

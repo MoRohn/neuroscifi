@@ -162,14 +162,14 @@ def _alone(db, ep: dict, goal: list) -> str | None:
                  if r["body"] is not None and skills.goal_bindings(r["body"], goal)), None)
 
 
-def _together(db, ep: dict, goal: list):
+def _together(db, ep: dict, goal: list, cover: str = "goal_order"):
     """What the skills in use make of a request: a composite body that rests on the request too, so that a forget of it
-    takes the composite along, or a compose.Refusal."""
-    out = compose.compose(db, goal, ep["environment"], ep["env_class"])
+    takes the composite along, or a compose.Refusal. `cover`: which of them are taken first (methods.COVER)."""
+    out = compose.compose(db, goal, ep["environment"], ep["env_class"], rule=cover)
     return dict(out, sources=list(dict.fromkeys([*out["sources"], ep["id"]]))) if isinstance(out, dict) else out
 
 
-def gaps(db, now: float, owner=lambda episode: None) -> list[dict]:
+def gaps(db, now: float, owner=lambda episode: None, *, cover: str = "goal_order") -> list[dict]:
     """The recent verified requests that skills in use do together and none does alone, as `needs` gives a class, with
     `skills`: the components. Lessons of two owners are never put together: the components' are all the request's."""
     out = []
@@ -181,7 +181,7 @@ def gaps(db, now: float, owner=lambda episode: None) -> list[dict]:
             f"environment IN ({marks}) AND finished_at>=? ORDER BY finished_at DESC, rowid DESC LIMIT ?",
             (skills.SOURCE_CHANNEL, *skills.GOAL_PLACES, now - GAP_DAYS * 86400, GAPS)).fetchall():
         asked = _asked(db, episode_id)
-        body = _together(db, *asked) if asked and _alone(db, *asked) is None else None
+        body = _together(db, *asked, cover) if asked and _alone(db, *asked) is None else None
         if not isinstance(body, dict):
             continue
         ep, whose = asked[0], owner(asked[0])
@@ -196,24 +196,25 @@ def _newest(db, episode_ids) -> tuple[dict, list] | None:
     return next((a for a in (_asked(db, e) for e in reversed(episode_ids)) if a), None)
 
 
-def combination(db, episode_ids) -> tuple[str | None, str | None, list[str]]:
+def combination(db, episode_ids, *, cover: str = "goal_order") -> tuple[str | None, str | None, list[str]]:
     """(the skill in use that already does these requests, why they cannot be composed, the components), by the newest of
     them; the word is None when they can be."""
     asked = _newest(db, episode_ids)
     if asked is None:
         return None, "not_enough", []
-    alone, body = _alone(db, *asked), _together(db, *asked)
+    alone, body = _alone(db, *asked), _together(db, *asked, cover)
     return (alone, None, list(dict.fromkeys(pin["skill"] for pin in body["uses"]))) if isinstance(body, dict) else \
         (alone, body.word, [])
 
 
-def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True) -> tuple[str | None, str]:
+def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True, *,
+            cover: str = "goal_order") -> tuple[str | None, str]:
     """(the composite proposed for these requests, or the version of it already waiting, or None; a word: `induced`, one of
     compose.WORDS, `not_enough`, `same_body`, or `evidence` when its components' lessons give no place to try it in)."""
     with record.transaction(db):
         guard(db, 0)
         asked = _newest(db, episode_ids)
-        body = _together(db, *asked) if asked else None
+        body = _together(db, *asked, cover) if asked else None
         if not isinstance(body, dict):
             return None, body.word if body else "not_enough"
         if not all(usable(e) for e in body["sources"]):
@@ -224,10 +225,10 @@ def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True) 
         return made, "induced" if made else "same_body"
 
 
-def combined(db, episode_ids) -> str | None:
+def combined(db, episode_ids, *, cover: str = "goal_order") -> str | None:
     """The composite for these requests that waits to be tried or decided."""
     asked = _newest(db, episode_ids)
-    body = _together(db, *asked) if asked else None
+    body = _together(db, *asked, cover) if asked else None
     return _waiting(db, body) if isinstance(body, dict) else None
 
 
@@ -250,10 +251,11 @@ def tried(db, skill_id: str) -> dict:
     return {"trials": row["trials_passed"] + row["trials_failed"], "passed": row["trials_passed"], "state": row["state"]}
 
 
-def trial(db, skill_id: str, now: float, *, db_path, stop, guard, flavours=()) -> str:
+def trial(db, skill_id: str, now: float, *, db_path, stop, guard, flavours=(), variants: str = "seeded") -> str:
     """Try a proposed skill until the interval rule decides or `stop()`, asked before each sandbox trial. Returns
     `decided`, `stopped`, `budget`, or why no trial can decide it: `replay_only` (its place cannot be copied) or
-    `insufficient`. `flavours`: which of trials.FLAVOURS the first renamed variants take."""
+    `insufficient`. `flavours`: which of trials.FLAVOURS the first renamed variants take. `variants`:
+    methods.VARIANTS."""
     ended = []
 
     def halt() -> bool:
@@ -263,7 +265,8 @@ def trial(db, skill_id: str, now: float, *, db_path, stop, guard, flavours=()) -
     if record.skill(db, skill_id)["state"] != "proposed":
         return "decided"
     try:
-        out = trials.evaluate(db, skill_id, now, db_path=db_path, stop=halt, guard=guard, flavours=flavours)
+        out = trials.evaluate(db, skill_id, now, db_path=db_path, stop=halt, guard=guard, flavours=flavours,
+                              rule=variants)
     except Spent:
         return "budget"
     if out["state"] != "proposed":
@@ -372,6 +375,19 @@ def _tried_once(db, row: dict, case: dict, trial_id: str, now: float, db_path, s
 
 
 # ---- the delayed retest ----------------------------------------------------------------------------------------------
+
+LATELY = 90 * 86400.0                               # a failure in use is remembered this long by `record_of`
+
+
+def record_of(db, lineage: str, now: float) -> dict:
+    """What the versions of a lineage showed: `sure`, the lower bound of how often their trials and uses went well over the
+    floor (1: just what the gate asks), and `failed`, whether one failed in use and was still counted or moved LATELY."""
+    rows = record.skills(db, lineage=lineage)
+    good = sum(r["trials_passed"] + r["live_passed"] for r in rows)
+    bad = sum(r["trials_failed"] + r["live_failed"] for r in rows)
+    return {"sure": trials.wilson_lower(good, good + bad) / config.load(db).config.promotion_floor,
+            "failed": any(r["live_failed"] and r["updated_at"] >= now - LATELY for r in rows)}
+
 
 def unmet(db, skill_id: str) -> int:
     """The first sandbox variant a skill has not met."""

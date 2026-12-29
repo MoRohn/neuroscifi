@@ -4,7 +4,9 @@ one queue, and a step is held under one lease, so what one of them took is busy 
 
 One call: tidy up (`process.recover`, the forecasts whose window closed), answer and write what is foreseen in each
 project (growth/anticipate.py), then notice needs in the lessons of ordinary use (`nervous.learn.needs`; the lessons of one
-project, or of none, never counted or drawn on together with another's), queue the next step of each, then do steps, best first (planner.rank), while there is time. A
+project, or of none, never counted or drawn on together with another's), queue the next step of each, then do steps, best
+first (planner.rank, planner.screen), while there is time. Which way each choice is made is the method version in force
+(`_Worker.version`, growth/methods.py), and a skill is linked to those it was made with. A
 caller without a period or a cycle can hold no step (growth_steps.owner_ref), so it notices and queues only.
 
 Before a step is taken, what it is expected to do is committed (`foresee_step`) with the figures of the choice: demand,
@@ -17,7 +19,8 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
 - `plan`: reuse the skill in use, or induce one; the contract is what the gate will ask.
 - `compose`: build one from skills in use, for a request that several of them do together (`nervous.learn.gaps`).
 - `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
-- `settle`: the delayed retest, queued RETEST_AFTER after the gate put a skill in use, with its forecast. `lost` ends the
+- `settle`: the delayed retest, queued 30 days after the gate put a skill in use (or as the version of `retention` in
+  force has it, rules.DAYS), with its forecast. `lost` ends the
   opportunity as lapsed and opens a review of the skill.
 - `lifecycle`: one due review of a skill in use (growth/lifecycle.py).
 - `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). Only a Rest period submits
@@ -30,19 +33,19 @@ from __future__ import annotations
 
 from collections import namedtuple
 from datetime import datetime, timedelta
+import hashlib
 import time
 
 from ..instance import ablation, store as instance_store
 from ..instance.errors import LostLease
-from . import anticipate, forecasts, lifecycle, outside, planner, process, queue, store, vocab
+from . import anticipate, forecasts, lifecycle, methods, outside, planner, process, queue, rules, store, vocab
 from .process import Plan, Result, Stopped
 
 DAY = 86400.0
 SLICE = 20.0                                        # seconds after which one call starts no other step
 CHOICE_KEEP = DAY                                   # the window of a step's forecast
 PLAN_KEEP = 30 * DAY                                # a plan not carried out by then expires
-RETEST_AFTER = 30 * DAY                             # vocab.SLOTS["retention", "due"], the baseline "fixed_30"
-RETEST_KEEP = 30 * DAY                              # and how long its answer is waited for
+RETEST_KEEP = 30 * DAY                              # how long the answer of a retest is waited for
 MOST_ERRORS = 3                                     # a step that raised on this take, or a later one, is given up
 LEFT_OUT = {"compose": "composites", "research": "discovery", "harvest": "discovery"}   # a step already queued, too
 SHOWN = 4                                           # other steps named with a choice
@@ -111,6 +114,10 @@ class _Worker:
     def yesterday(self) -> str:
         return (datetime.fromisoformat(self.day()) - timedelta(days=1)).date().isoformat()
 
+    def version(self, stage: str, slot: str) -> tuple[str, str]:
+        """(the id, the rule) of the method version in force: the one place a rule is chosen."""
+        return methods.active(self.db, stage, slot, self.now)[:2]
+
     # ---- what there is to do -----------------------------------------------------------------------------------------
 
     def prepare(self) -> None:
@@ -132,7 +139,8 @@ class _Worker:
                            shape={"verbs": need["verbs"]}, evidence=[("episode", e) for e in need["episodes"]],
                            now=self.now)
         for gap in () if "composites" in self.off else learn.gaps(
-                self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
+                self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])]),
+                cover=self.version("development", "cover")[1]):
             process.notice(self.db, kind="composite", source="composition_gap", project=gap["owner"],
                            environment=gap["environment"], env_class=gap["env_class"], effect_class=gap["intent_class"],
                            components=gap["skills"], shape={"verbs": gap["verbs"]},
@@ -155,18 +163,24 @@ class _Worker:
         lifecycle.note(self.db, self.now)
 
     def owe_retest(self, opportunity_id: str) -> None:
-        """Commit that the skill still works RETEST_AFTER from now, and queue the check, once."""
+        """Commit that the skill still works some days from now (the version of `retention` says how many), and queue the
+        check, once."""
+        from ..nervous import learn
+
         with store.transaction(self.db):
             held, now = store.get(self.db, opportunity_id), self.now
             if held["state"] != "active" or _retention(self.db, opportunity_id) or process.standing(self.db, held, now):
                 return
             skill = held["decided_by"].removeprefix("skill:")
+            lineage, (version, rule) = process._skill(self.db, skill)["lineage"], self.version("retention", "due")
+            after = rules.retest_days(rule, **learn.record_of(self.db, lineage, now)) * DAY
+            methods.made_with(self.db, skill, "retention", "due", version)
             forecasts.commit(self.db, kind="hypothesis", subject=skill, check_word="delayed_success", now=now,
-                             due_at=now + RETEST_AFTER, expires_at=now + RETEST_AFTER + RETEST_KEEP,
-                             probability=planner.success("settle", self.outcomes()), inputs={"after_s": int(RETEST_AFTER)},
-                             version="fixed_30", opportunity_id=opportunity_id)
-            process.queue_step(self.db, opportunity_id, "settle", now, not_before=now + RETEST_AFTER,
-                               subject=process._skill(self.db, skill)["lineage"])
+                             due_at=now + after, expires_at=now + after + RETEST_KEEP,
+                             probability=planner.success("settle", self.outcomes()), inputs={"after_s": int(after)},
+                             version=rule, opportunity_id=opportunity_id)
+            process.queue_step(self.db, opportunity_id, "settle", now, not_before=now + after,
+                               subject=lineage)
 
     def outcomes(self) -> dict:
         """{step kind: (forecasts that came true, failed)}: a closed opportunity's failed steps are gone, these are not."""
@@ -184,21 +198,26 @@ class _Worker:
                 runs[step["kind"]].append((spent / max((step["effect"] or {}).get("trials", 1), 1), spent))
         return {kind: planner.timing(kind, found) for kind, found in runs.items()}
 
-    def figures(self, held: dict, kind: str, times: dict, outcomes: dict) -> dict:
-        """What a choice rests on: three estimates, each from its own records, and the score that joins them."""
+    def asked(self, held: dict) -> list[dict]:
+        """The requests of an opportunity's class, of its project or of none as it is."""
         from ..nervous import learn
 
-        now = self.now
         ours = _of_the_same(self.db, held)
-        asked = [r for r in learn.requests(self.db, held["effect_class"], held["env_class"],
-                                           now - planner.DEMAND_DAYS * DAY) if ours(r["id"])]
-        wanted, value = planner.demand([r["at"] for r in asked], now), planner.worth(asked)
+        return [r for r in learn.requests(self.db, held["effect_class"], held["env_class"],
+                                          self.now - planner.DEMAND_DAYS * DAY) if ours(r["id"])]
+
+    def figures(self, asked: list[dict], kind: str, times: dict, outcomes: dict) -> dict:
+        """What a choice rests on: three estimates, each from its own records, and the score that joins them."""
+        wanted, value = planner.demand([r["at"] for r in asked], self.now), planner.worth(asked)
         return {"demand": wanted, "value": value, "timing": times[kind],
                 "success": round(planner.success(kind, outcomes), 4),
                 "score": planner.score(kind, wanted, value, times, outcomes)}
 
     def ranked(self, left: float) -> list[dict]:
+        """The steps to take, first first, each with the figures it was placed by; `rule`: that of the choice of steps."""
         times, outcomes, found = self.times(), self.outcomes(), []
+        rule = self.version("selection", "rank")[1]
+        chosen = len(forecasts.forecasts(self.db, kind="step_choice"))
         for step in queue.ready(self.db, self.now):
             if step["kind"] not in EXECUTORS or step["id"] in self.passed_over:
                 continue
@@ -211,10 +230,15 @@ class _Worker:
                 if held["state"] in vocab.UNDECIDED_STATES:
                     process.close(self.db, held["id"], "rejected", "step_failed", self.now)
                 continue
-            why = self.figures(held, step["kind"], times, outcomes)
-            found.append({"id": step["id"], "kind": step["kind"], "since": held["created_at"], "score": why["score"],
+            asked = self.asked(held)
+            why = self.figures(asked, step["kind"], times, outcomes)
+            seed = hashlib.sha256(":".join(map(str, (self.owner_ref, chosen, held["kind"], held["effect_class"],
+                                                     held["env_class"], step["seq"]))).encode()).hexdigest()
+            found.append({"rule": rule, "need": _need(asked, why["demand"]["uses_30d"]), "odds": planner.odds(
+                step["kind"], why["demand"], why["value"], times, outcomes, int(seed[:12], 16)),
+                "id": step["id"], "kind": step["kind"], "since": held["created_at"], "score": why["score"],
                           "check_s": why["timing"]["check_s"], "why": why, "begun": step["intent"] is not None})
-        return planner.rank(found, left)
+        return planner.screen(planner.rank(found, left, rule), self.version("discovery", "rank")[1])
 
     # ---- doing it ----------------------------------------------------------------------------------------------------
 
@@ -229,8 +253,9 @@ class _Worker:
                 return True
             step = found[0]
             if not step["begun"]:
-                process.foresee_step(self.db, step["id"], self.now, choice=step["kind"], version=planner.VERSION,
-                                     probability=step["why"]["success"], inputs=step["why"] | {"left_s": int(left)},
+                process.foresee_step(self.db, step["id"], self.now, choice=step["kind"], version=step["rule"],
+                                     probability=step["why"]["success"],
+                                     inputs=step["why"] | {"left_s": int(left)} | _drawn(step),
                                      expires_at=self.now + CHOICE_KEEP, alternatives=_alternatives(found[1:]))
             of, crossed, before = queue.get(self.db, step["id"])["opportunity_id"], self.crossed(step), self.out["operations"]
             word = self.perform(step)
@@ -309,6 +334,18 @@ class _Worker:
         raise Stopped(*(("budget", self.tomorrow()) if word == "budget" or self.full() else ("unavailable",)))
 
 
+def _need(asked: list[dict], uses_30d: float) -> dict:
+    """The figures of rules.Need."""
+    return {"requests": len(asked), "failed": sum(not r["verified"] for r in asked), "uses_30d": uses_30d,
+            "carried": sum(bool(r["reflex"]) for r in asked) / max(len(asked), 1)}
+
+
+def _drawn(step: dict) -> dict:
+    """What a rule by chance chose by, so that the choice can be worked out again; nothing for the baseline."""
+    return {} if step["rule"] == planner.VERSION else {
+        "drawn": {"score": step["score"]} | step["odds"] | {"value": planner.early(step, step["rule"])}}
+
+
 def _alternatives(others: list[dict]) -> list:
     return [{"step": f"step:{s['id']}", "kind": s["kind"], "score": s["score"]} for s in others[:SHOWN]] + [
         {"way": "wait", "score": 0}]
@@ -366,23 +403,30 @@ def _plan(worker, step, renew) -> Result:
         return _plan_whole(worker, held)
     serving = learn.serving(db, held["environment"], held["effect_class"], held["env_class"])
     times, outcomes = worker.times(), worker.outcomes()
-    why = worker.figures(held, "induce", times, outcomes)
+    why = worker.figures(worker.asked(held), "induce", times, outcomes)
     ways = [{"way": "induce", "score": why["score"]}, {"way": "none", "score": 0}]
     if held["kind"] == "atomic" and serving:
         return Result(plan=Plan("reuse", [{"way": "reuse", "skill": f"skill:{serving}"}, *ways], {}, now, {}))
     return Result(plan=Plan(
         "induce", ways, {"checker": "sandbox_post", "collateral": 0} | learn.needed(db), now + PLAN_KEEP,
-        {"probability": why["success"], "inputs": why, "version": planner.VERSION, "expires_at": now + CHOICE_KEEP},
+        {"probability": why["success"], "inputs": why, "version": worker.version("selection", "rank")[1],
+         "expires_at": now + CHOICE_KEEP}, _chose(worker),
         parents=[f"skill:{r}" for role, kind, r in store.refs(db, "opportunity", held["id"], "component")],
         predicted={"uses_30d": why["demand"]["uses_30d"], "saved_s": why["value"]["saved_s"]}))
+
+
+def _chose(worker) -> dict:
+    """The versions in force that chose this need and its steps."""
+    return {f"{stage}_{slot}": f"method:{worker.version(stage, slot)[0]}"
+            for stage, slot in (("discovery", "rank"), ("selection", "rank"))}
 
 
 def _plan_whole(worker, held: dict) -> Result:
     from ..nervous import learn
 
     db, now = worker.db, worker.now
-    why = worker.figures(held, "compose", worker.times(), worker.outcomes())
-    serving, word, parts = learn.combination(db, _lessons(db, held))
+    why = worker.figures(worker.asked(held), "compose", worker.times(), worker.outcomes())
+    serving, word, parts = learn.combination(db, _lessons(db, held), cover=worker.version("development", "cover")[1])
     ways = [{"way": "compose", "score": why["score"]}, {"way": "none", "score": 0}]
     if serving:
         return Result(plan=Plan("reuse", [{"way": "reuse", "skill": f"skill:{serving}"}, *ways], {}, now, {}))
@@ -390,7 +434,8 @@ def _plan_whole(worker, held: dict) -> Result:
         return Result(state="failed", why=word)
     return Result(plan=Plan(
         "compose", ways, {"checker": "sandbox_post", "collateral": 0} | learn.needed(db), now + PLAN_KEEP,
-        {"probability": why["success"], "inputs": why, "version": planner.VERSION, "expires_at": now + CHOICE_KEEP},
+        {"probability": why["success"], "inputs": why, "version": worker.version("selection", "rank")[1],
+         "expires_at": now + CHOICE_KEEP}, _chose(worker),
         parents=[f"skill:{r}" for r in dict.fromkeys(parts)],
         predicted={"uses_30d": why["demand"]["uses_30d"], "saved_s": why["value"]["saved_s"]}))
 
@@ -402,7 +447,8 @@ def _lessons(db, held: dict) -> list[str]:
 def _combined(worker, step):
     from ..nervous import learn
 
-    found = learn.combined(worker.db, _lessons(worker.db, store.get(worker.db, step["opportunity_id"])))
+    found = learn.combined(worker.db, _lessons(worker.db, store.get(worker.db, step["opportunity_id"])),
+                           cover=worker.version("development", "cover")[1])
     return {"skill": f"skill:{found}"} if found else None
 
 
@@ -410,8 +456,12 @@ def _compose(worker, step, renew) -> Result:
     from ..nervous import learn
 
     held = store.get(worker.db, step["opportunity_id"])
-    skill, word = learn.combine(worker.db, _lessons(worker.db, held), worker.now, worker.guard(step),
-                                _of_the_same(worker.db, held))
+    with store.transaction(worker.db):
+        version, rule = worker.version("development", "cover")
+        skill, word = learn.combine(worker.db, _lessons(worker.db, held), worker.now, worker.guard(step),
+                                    _of_the_same(worker.db, held), cover=rule)
+        if skill:
+            methods.made_with(worker.db, skill, "development", "cover", version)
     if word == "evidence":
         raise Stopped("evidence", worker.tomorrow())
     return Result({"skill": f"skill:{skill}"}) if skill else Result(state="failed", why=word)
@@ -447,6 +497,13 @@ def _tried(worker, step):
     return {"trials": stand["new"], "undecided": 0} if stand["state"] == "eligible" and stand["new"] > 0 else None
 
 
+def _variants(worker, skill: str) -> str:
+    """The rule a skill's trials began with, as long as that version was not taken back; else the one in force."""
+    version, rule = worker.version("validation", "variants")
+    began = methods.get(worker.db, methods.made_with(worker.db, skill, "validation", "variants", version))
+    return began["rule"] if began and began["state"] not in ("rejected", "reverted") else rule
+
+
 def _trial(worker, step, renew) -> Result:
     from ..nervous import learn
 
@@ -454,7 +511,8 @@ def _trial(worker, step, renew) -> Result:
     before = learn.tried(worker.db, skill)["trials"]
     held = store.get(worker.db, step["opportunity_id"])
     word = learn.trial(worker.db, skill, worker.now, db_path=worker.db_path, stop=worker.stop(renew),
-                       guard=worker.guard(step), flavours=outside.flavours(worker.db, held))
+                       guard=worker.guard(step), flavours=outside.flavours(worker.db, held),
+                       variants=_variants(worker, skill))
     stand = _reported(worker, step)
     if stand["trials"] > before:
         outside.tried(worker.db, held)

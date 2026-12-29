@@ -3,7 +3,7 @@ alone and why, and the owner's undo.
 
     nsf growth list       every possibility, grouped: learned, working on, noticed, left alone
     nsf growth show ID    one of them: why it was noticed, what it rests on, what was done, and how to take it back
-    nsf growth methods    whether any way of learning has been changed
+    nsf growth methods    whether any way of learning has been changed, and every version there was
     nsf growth undo ID    take back what was put to use, for good (the learning gate's undo, instance/learning_gate.py)
 
 Plain words; --json prints one object. Exit status: 0 done, 1 no such id, 2 refused. `list`, `show` and `methods` write
@@ -71,9 +71,11 @@ def _cmd_show(db, args, now):
 
 
 def _cmd_methods(db, args, now):
-    changed = view.ways(db)
-    lines = [f"{c['what']}: {c['now']} (before: {c['before']})." for c in changed] or [view.NO_METHOD_CHANGE]
-    return {"changed": changed}, lines
+    changed, versions = view.ways(db), view.versions(db)
+    lines = [f"{c['what']}: {c['now']} (before: {c['before']}). To take it back: nsf learned undo {c['id']}"
+             for c in changed] or [view.NO_METHOD_CHANGE]
+    lines += [f"  {v['id']}  {v['words']} ({v['said']})." for v in versions if v["parent"]]
+    return {"changed": changed, "versions": versions}, lines
 
 
 def _skill_of(db, ident: str) -> str:
