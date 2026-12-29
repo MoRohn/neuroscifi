@@ -20,7 +20,8 @@ STORE_SIDE = ("config", "store", "learn")
 TABLE_SQL = {"instance/schema.py"}
 # ... and that may name foresight's meta keys: the forget rules' settings register (a description, no write) and the
 # checkpoints' carried rows (a restore copies the owner's current mode into the copy, as for every carried setting).
-META_KEYS = {"instance/forget_rules.py", "instance/checkpoints.py"}
+# The five-night evaluator's settings snapshot reads the mode with a SELECT and writes nothing (the test below holds it).
+META_KEYS = {"instance/forget_rules.py", "instance/checkpoints.py", "acceptance/continual/live.py"}
 KEYS = ("foresight.mode", "foresight.salt")
 WRITE = re.compile(r"\b(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+"
                    r"[\"`\[]?foresight_\w+", re.IGNORECASE)
@@ -109,6 +110,12 @@ def test_no_module_outside_foresight_writes_its_tables_or_keys():
     assert tables == {} and keys == {}
     assert writes((SRC / "instance/schema.py").read_text())[0]                       # the scan sees the migration
     assert writes((SRC / "instance/checkpoints.py").read_text())[1] == ["foresight.mode"]
+
+
+def test_the_five_night_snapshot_only_reads_the_mode():
+    source = (SRC / "acceptance/continual/live.py").read_text()
+    assert writes(source) == ([], ["foresight.mode"])
+    assert not re.search(r"\b(?:INSERT|REPLACE|UPDATE|DELETE)\b[^\n]*\bmeta\b", source, re.IGNORECASE)
 
 
 # ---- the scans, proved on planted source ----------------------------------------------------------------------------
