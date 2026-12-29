@@ -1432,7 +1432,8 @@ def _allow(db, row: dict) -> None:
 def recheck(db, now: float, live_refusals: list, ended: set) -> int:
     """In a restored copy (record.carry): each skill in use is asked again, and one that is unfit, or that the learning gate
     does not allow and the owner did not put in use, is set aside (`quarantined`) with a review due. A refusal only the
-    archive holds does not count against a skill the owner put in use since (`live_refusals`: the live file's; `ended`: the
+    archive holds does not count against a skill the owner put in use since, and is lifted; one the live file holds stays
+    whatever the owner put in use (`live_refusals`: the live file's; `ended`: the
     skills the archive holds as retired or rolled back, which no such refusal is older than). Returns how many."""
     from ..instance import learning_gate as gate
     count = 0
@@ -1440,7 +1441,11 @@ def recheck(db, now: float, live_refusals: list, ended: set) -> int:
         mine, own = _by_owner(db, row), _class_lineage(row)
         targets = {f"skill.{row['lineage']}", *(f"skill.{own}.{e}" for e in (row["body"] or {}).get("sources", ()))}
         if mine and row["id"] not in ended and targets.isdisjoint(m[0] for m in live_refusals):
+            held = record._refusals(db)
             _allow(db, row)
+            for mark in held:                                     # (what the live file still refuses is a later undo)
+                if mark in live_refusals:
+                    gate.refuse(db, *mark)
         if _unfit(db, row) or not mine and gate.tier(db, gate.skill_change(db, row)).tier != "automatic":
             record.move_skill(db, row["id"], "active", "quarantined", "restore", now)
             _unroute(db, row["id"], now, row["state_at"])

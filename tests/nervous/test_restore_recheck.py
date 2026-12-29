@@ -225,6 +225,31 @@ def test_undoing_one_of_two_skills_for_one_procedure_leaves_the_other_in_use_her
         assert stands(copy, place.first) == ("active", "validated") and stands(copy, other)[0] == "rolled_back"
 
 
+@pytest.mark.parametrize("archived_first", [True, False], ids=["archive, undo", "undo, archive"])
+def test_an_undo_stands_in_a_copy_beside_the_owners_own_version_of_the_same_procedure(place, archived_first):
+    """The owner put a second skill for one procedure in use, and later took the first back. That promotion is older than
+    the undo, so the copy it is asked again in lifts no refusal of the live file, and a third that waits is not put in use."""
+    place.validated()
+    lessons = [rename(place.db, place.path, place.ws, f"a{n}.txt", f"b{n}.txt", clock=place.clock,
+                      turns=[])[1]["episode"] for n in range(2)]
+    body = place.row()["body"]
+    other = place.owners(dict(body, sources=lessons, held=[]), lineage=OTHER)
+    third = copying.deepcopy(dict(body, sources=lessons, held=[]))
+    third["steps"][0]["expect"] = third["steps"][0]["expect"][:1]
+    third = place.waiting(third, lineage="d" * 16)
+    place.ran(third)
+    archived = place.archive() if archived_first else None
+    gate.undo(place.db, place.first, place.clock())
+    said = record._refusals(place.db)
+    assert [f"contract.{skills.contract_of(place.row())}", 0] in said
+    assert skills.promote_validated(place.db, place.clock(), VALIDATED) == []
+    with place.restored(archived or place.archive()) as copy:
+        assert [m for m in said if m not in record._refusals(copy)] == []
+        assert skills.promote_validated(copy, place.clock(), VALIDATED) == []
+        assert {r["id"] for r in record.skills(copy, state="active")} == {other}
+        assert gate.tier(copy, gate.skill_change(copy, record.skill(copy, third))) == gate.Decision("never", "undone")
+
+
 # ---- a composite body ----------------------------------------------------------------------------------------------------
 
 def test_a_skill_built_from_others_is_never_put_in_use_by_the_gate_until_its_reach_is_computed(place):
