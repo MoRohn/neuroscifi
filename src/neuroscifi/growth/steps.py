@@ -17,7 +17,8 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
 - `plan`: reuse the skill in use, or induce one; the contract is what the gate will ask.
 - `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
 - `settle`: the delayed retest, queued RETEST_AFTER after the gate put a skill in use, with its forecast. `lost` ends the
-  opportunity as lapsed; the skill's own demotion rules are untouched.
+  opportunity as lapsed and opens a review of the skill.
+- `lifecycle`: one due review of a skill in use (growth/lifecycle.py).
 - `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). Only a Rest period submits
   (`research`, the setting rest.research_tasks); the task itself is the research worker's.
 
@@ -32,7 +33,7 @@ import time
 
 from ..instance import store as instance_store
 from ..instance.errors import LostLease
-from . import anticipate, forecasts, outside, planner, process, queue, store, vocab
+from . import anticipate, forecasts, lifecycle, outside, planner, process, queue, store, vocab
 from .process import Plan, Result, Stopped
 
 DAY = 86400.0
@@ -135,6 +136,9 @@ class _Worker:
                 process.queue_next(self.db, held["id"], self.now)
             elif held["kind"] == "research":
                 outside.go_on(self.db, held, self.now, self.research)
+            elif held["kind"] == "review":
+                lifecycle.go_on(self.db, held, self.now)
+        lifecycle.note(self.db, self.now)
 
     def owe_retest(self, opportunity_id: str) -> None:
         """Commit that the skill still works RETEST_AFTER from now, and queue the check, once."""
@@ -442,6 +446,8 @@ def _settle(worker, step, renew) -> Result:
         queue.assert_held(worker.db, step["id"], worker.holder)
         forecasts.resolve(worker.db, _retention(worker.db, step["opportunity_id"])["id"], outcome, worker.now,
                           ref=of["skill"])
+        if word == "lost":
+            learn.open_review(worker.db, of["skill"].removeprefix("skill:"), "overdue", worker.now)
     return Result({"outcome": outcome})
 
 
@@ -458,4 +464,5 @@ EXECUTORS = {
     "settle": Executor(_retest_of, _retested, _settle),
     "research": Executor(lambda worker, step: {"submit": 1}, outside.submitted, outside.submit),
     "harvest": Executor(lambda worker, step: {"read": 1}, _nothing_yet, outside.harvest),
+    "lifecycle": Executor(lifecycle.intent, lifecycle.decided, lifecycle.work),
 }
