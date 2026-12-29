@@ -30,8 +30,10 @@ leaves it through the table's trigger)."""
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
+from typing import NamedTuple
 import unicodedata
 
 from ..instance.errors import ValidationError
@@ -237,13 +239,70 @@ _JOINS = re.compile(r"[/@:=?&#;|()\[\]{}<>\"«»“”+]+|(?<!\d),|,(?!\d)")
 _DOTTED = re.compile(r"(?:[\w-]{3,}\.[^\W\d_]|[\w-]+\.[^\W\d_]\w)\w{0,9}$")       # a file name or a host, not "e.g" or "U.S"
 _NAME_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
 _TOKENS: dict = {}          # {digest of a kept text: its distinctive tokens}, only of the texts kept at the last call
+_ESCAPED = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
+_ROUNDS = 8                 # how often escapes are decoded: one inside another; deeper is refused (holds_token)
+_WORD = re.compile(r"[^\W_]+")
+_JOINED = 8                 # the shortest name found written as one word: of all pairs of words in an English word list,
+#                             1 in 2,000 make a part of another word at 8 letters ("home less"), 1 in 480 at 7, 1 in 90 at 6
+
+
+class _Token(NamedTuple):
+    """A distinctive token in the normal form. `exact`: as a text of the same writing holds it, separators included ("" for
+    a name, whose words any separators may part); `spaced`: its words with one space between and around them, first as
+    they are, then with other endings; `joined`: the same as one word. Empty where that writing is not looked for. `first`: its first word, which
+    every writing holds."""
+    first: str
+    exact: str
+    spaced: tuple = ()
+    joined: tuple = ()
+
+
+class _Asked(NamedTuple):
+    """One reading of a text that tokens are looked for in: folded; its words, one space between and around them; the
+    words as one; and where in that each begins or ends."""
+    text: str
+    spaced: str
+    flat: str
+    edges: frozenset
+
+
+def _drawn(c) -> bool:
+    """Whether a character stands for itself: not a combining mark (M*: the variation selectors and U+034F are such), a
+    format, control, private or unassigned one (C*), nor a Hangul filler. With what C* and M* hold beyond it, this covers
+    Unicode's whole Default_Ignorable_Code_Point, which the standard library does not give."""
+    kind = unicodedata.category(c)
+    return c.isspace() or not (kind[0] in "MC" or kind == "Lo" and unicodedata.name(c, "").endswith(" FILLER"))
 
 
 def _plain(text) -> str:
-    """NFKC without format characters, one spelling of the apostrophe and the path separator, single spaces."""
-    if not text.isascii():
-        text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
-    return " ".join(re.sub(r"[\\/]+", "/", text.replace("\u2019", "'")).split())
+    """NFKD of the drawn characters, one spelling of the apostrophe and the path separator, single spaces."""
+    if not text.isascii() or not text.isprintable():
+        text = "".join(c for c in unicodedata.normalize("NFKD", text) if _drawn(c))
+        text = re.sub("[\u2018\u2019\u201b\u02bc]", "'", text)
+    return " ".join(re.sub(r"[\\/]+", "/", text).split())
+
+
+def _unescaped(match) -> str:
+    raw = bytes.fromhex(match[0].replace("%", ""))
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def _readings(text) -> tuple[list[str], bool]:
+    """A text plain, and again after each decoding of its HTML character references and percent escapes that changes it
+    (each reading counts: "&notes" is a reference and may be a name), and whether nothing was left to decode after
+    `_ROUNDS` of them."""
+    found = [_plain(text)]
+    for _ in range(_ROUNDS):
+        before = len(found)
+        for decoded in (html.unescape, lambda t: _ESCAPED.sub(_unescaped, t)):
+            if (plain := _plain(decoded(found[-1]))) != found[-1]:
+                found.append(plain)
+        if len(found) == before:
+            return found, True
+    return found, False
 
 
 def _is_token(word) -> bool:
@@ -252,57 +311,123 @@ def _is_token(word) -> bool:
     return any(c.isdigit() or c in "_/@" for c in word) or _DOTTED.search(word) is not None
 
 
-def _tokens(text) -> frozenset:
-    """The distinctive tokens of a text, casefolded: words that are a path, a file or host name or an e-mail address, or
-    hold a digit or an underscore, each also in its parts and without its extension; and, with a space between, every two
-    capitalised words in a row (function words apart). A number of fewer than three digits is none."""
+def _folded(plain) -> str:
+    return _plain(plain.casefold())
+
+
+def _words(folded) -> list[str]:
+    """The words of a folded text, whatever separates them; a possessive ending is no part of one."""
+    return _WORD.findall(re.sub(r"'s(?![^\W_])", " ", folded))
+
+
+def _token(folded, *, name_=False) -> _Token:
+    """The normal form of a token. A name is looked for with any separators, and so is a token that says enough without
+    its own: two words of two letters or more (function words apart) or numbers of three digits, or numbers in three
+    parts or more with four digits in all ("2026-11-03"). The others only as written: "10-year", "step_1", "and/or", "@home" and "2026.11" are
+    everyday words, or a year and a month, otherwise."""
     from .intent import STOPWORDS
-    found, before = set(), None
-    for chunk in _plain(text).split():
-        steps = [s for s in chunk.split("/") if s]
-        parts = [chunk, *_JOINS.split(chunk), *(f"{a}/{b}" for a, b in zip(steps, steps[1:]))]
-        for part in parts:
-            part = part.strip(_EDGE).removesuffix("'s").removeprefix("www.")
-            while part and _is_token(part):
-                found.add(part.casefold())
-                part = part.rpartition(".")[0] if _DOTTED.search(part) else ""
-        words = _NAME_WORD.findall(chunk)
-        for word in words:
-            word = word.removesuffix("'s")
-            name_ = word[0].isupper() and word.casefold() not in STOPWORDS - {"will", "may"}     # (Will and May are names)
-            if name_ and before and len(before) + len(word) > 2:
-                found.add(f"{before} {word}".casefold())
-            before = word if name_ else None
-        if chunk[-1] in "!?;:,)" or chunk[-1] == "." and words and len(words[-1]) > 3:         # ("J." and "Dr." go on)
-            before = None
+    words = _words(folded)
+    numbers = all(w.isdigit() for w in words)
+    telling = [w for w in words if (len(w) > 2 if w.isdigit() else len(w) > 1 and w not in STOPWORDS)]
+    if not name_ and (len(words) < 2 or (len(words) < 3 or sum(map(len, words)) < 4 if numbers else len(telling) < 2)):
+        return _Token(words[0] if words else "", folded)
+    *first, last = words
+    ends = [last]
+    if not numbers:
+        ends += [last + "s", last + "es"]
+        if last.isalpha() and len(last) > 4 and last.endswith("s") and not last.endswith("ss"):
+            ends += [last[:-1]] + ([last[:-2]] if last.endswith("es") else [])
+    joined = "".join(words)
+    return _Token(words[0], "" if name_ else folded, tuple(f" {' '.join([*first, end])} " for end in ends),
+                  () if numbers or len(joined) < _JOINED else tuple("".join([*first, end]) for end in ends))
+
+
+def _tokens(text) -> frozenset:
+    """The distinctive tokens of a text, each a `_Token`: words that are a path, a file or host name or an e-mail address,
+    or hold a digit or an underscore, each also in its parts and without its extension; and every two capitalised words in
+    a row (function words apart). A number of fewer than three digits is none."""
+    from .intent import STOPWORDS
+    found = set()
+    for reading in _readings(text)[0]:
+        before = None
+        for chunk in reading.split():
+            steps = [s for s in chunk.split("/") if s]
+            parts = [chunk, *_JOINS.split(chunk), *(f"{a}/{b}" for a, b in zip(steps, steps[1:]))]
+            for part in parts:
+                part = part.strip(_EDGE).removesuffix("'s").removeprefix("www.")
+                while part and _is_token(part):
+                    found.add(_token(_folded(part)))
+                    part = part.rpartition(".")[0] if _DOTTED.search(part) else ""
+            words = _NAME_WORD.findall(chunk)
+            for word in words:
+                word = word.removesuffix("'s")
+                named = word[0].isupper() and word.casefold() not in STOPWORDS - {"will", "may"}  # (Will and May are names)
+                if named and before and len(before) + len(word) > 2:
+                    found.add(_token(_folded(f"{before} {word}"), name_=True))
+                before = word if named else None
+            if chunk[-1] in "!?;:,)" or chunk[-1] == "." and words and len(words[-1]) > 3:     # ("J." and "Dr." go on)
+                before = None
     return frozenset(found)
 
 
-def _spellings(text) -> tuple[str, str]:
-    """A text as a word is looked for in it, and as two words of a name are: whatever separates them is one space."""
-    plain = _plain(text).casefold()
-    return plain, re.sub(r"[\W_]+", " ", plain.replace("'s", " "))
+def _asked(readings) -> list[_Asked]:
+    out = []
+    for text in map(_folded, readings):
+        words, edges = _words(text), [0]
+        for word in words:
+            edges.append(edges[-1] + len(word))
+        out.append(_Asked(text, f" {' '.join(words)} ", "".join(words), frozenset(edges)))
+    return out
 
 
-def _holds(spellings, token) -> bool:
-    text = spellings[" " in token]
-    if " " in token:
-        token = re.sub(r"[\W_]+", " ", token)
-    return token in text and re.search(rf"(?<![^\W_]){re.escape(token)}(?![^\W_])", text) is not None
+def _in_one(asked, joined) -> bool:
+    """Whether a name written as one lies within a word, or is what whole words of the text make together."""
+    at = asked.flat.find(joined)
+    if at < 0 or joined in asked.spaced:
+        return at >= 0
+    while at >= 0 and not (at in asked.edges and at + len(joined) in asked.edges):
+        at = asked.flat.find(joined, at + 1)
+    return at >= 0
+
+
+def _found(readings, token) -> set:
+    """The writings of `token` that a text (`_asked`) holds."""
+    out = set()
+    for asked in readings:
+        if token.first not in asked.flat:
+            continue
+        if token.exact and token.exact in asked.text and re.search(
+                rf"(?<![^\W_]){re.escape(token.exact)}(?![^\W_])", asked.text):
+            out.add(token.exact)
+        out.update(s for s in token.spaced if s in asked.spaced)
+        out.update(j for j in token.joined if _in_one(asked, j))
+    return out
 
 
 def holds_token(db, text) -> bool:
-    """Whether `text` holds a distinctive token (`_tokens`) of what a project keeps, whatever other words are around it
-    and in any case; not one that a live standing item holds too."""
+    """Whether `text` holds a distinctive token (`_tokens`) of what a project keeps, whatever other words are around it;
+    not one that a live standing item writes as it is kept, or in every way `text` writes it.
+
+    Both are compared in one normal form: escapes decoded (`_readings`), accents and characters that are not drawn dropped
+    (`_plain`), case folded, any run of separators one space (`_words`); then also written as one word, and with a plural
+    or possessive ending (`_token`). A text with escapes nested deeper than is decoded, or with a look-alike letter of
+    another script behind an escape (safety.privacy_screen finds a bare one), is refused."""
+    from . import safety
     global _TOKENS
     kept = {hashlib.sha256(s.encode("utf-8", "replace")).digest(): s for s in _kept(db)}
     before = _TOKENS
     _TOKENS = known = {digest: before[digest] if digest in before else _tokens(s) for digest, s in kept.items()}
-    asked = _spellings(text)
-    found = {token for tokens in known.values() for token in tokens if _holds(asked, token)}
+    if not known:
+        return False
+    readings, whole = _readings(text)
+    if not whole or any(f["kind"] == "mixed_script" for r in readings[1:] for f in safety.privacy_screen(r)):
+        return True
+    asked = _asked(readings)
+    found = {token: ways for tokens in known.values() for token in tokens if (ways := _found(asked, token))}
     for statement in _standing(db) if found else ():
-        said = _spellings(statement)
-        found = {token for token in found if not _holds(said, token)}
+        said = _asked(_readings(statement)[0])
+        found = {token: ways for token, ways in found.items()
+                 if not ((writes := _found(said, token)) and ((token.exact or token.spaced[0]) in writes or ways <= writes))}
         if not found:
             break
     return bool(found)
@@ -315,9 +440,11 @@ def repeats(db, text) -> bool:
     of its distinctive tokens, however many other words are around it (`holds_token`). A text a live standing item states
     word for word is not a project's.
 
-    What still passes: a paraphrase, or a few plain words of a kept text among others ("a merger offer worth millions");
-    a name of one word ("Jensen"), one written in lower case where it is kept, or two words of it written as one; a
-    number of one or two digits; a name in a script without capitals; a token translated, misspelt or taken apart."""
+    What still passes: a paraphrase (the owner's decision D-C9), or a few plain words of a kept text among others ("a
+    merger offer worth millions"); a name of one word ("Jensen"), one written in lower case where it is kept, or one of
+    fewer than eight letters written as one word ("annlee"); a number of one or two digits, one written with other
+    separators or none ("9400" for 9,400), and a token that is everyday words without its own ("10 year" for 10-year, `_token`); a
+    name in a script without capitals; a token translated, misspelt, reordered or with other words put inside it."""
     from . import claims, intent
     words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
     if any(" ".join(s.split()).casefold() == words for s in _standing(db)):
