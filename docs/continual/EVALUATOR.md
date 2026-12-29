@@ -154,7 +154,9 @@ answers named in `faults.METHOD_LOOP`; for the latency criterion the millisecond
 - **The confirmation families rest on few operations.** After the exclusions four remain: lines once in order, a
   setting of an INI file, a count, and permissions. The 18 families are combinations of these. They share parts, so they
   are not independent, and no interval is taken over families.
-- **Unrelated requests only ask for an answer.** Whether the answer was right is not judged, only that no file changed.
+- **Unrelated requests only ask for an answer.** The runner puts them in as a person's question (as `nsf web ask` does), not
+  as an action. No copy has a web or an answer model for questions, and none may reach a service of the host, so they end
+  without an answer. Whether an answer was right is not judged, only that no file changed.
 - **The evaluator is an AI in a separate context**, not a person, and can share blind spots with the builders.
 - The snapshot is consistent for a profile in use, but it is taken at one moment, and the files are read one after
   another. The runner takes it when the request has ended.

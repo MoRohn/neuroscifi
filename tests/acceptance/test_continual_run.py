@@ -1,8 +1,13 @@
 """The study runner: what it refuses, what it calls its rows, what it believes, and what an assessment is given."""
+import contextlib
+import dataclasses
 import json
 import os
 import shutil
+import socket
 import sqlite3
+import subprocess
+import sys
 from contextlib import closing
 
 import pytest
@@ -226,6 +231,64 @@ def test_every_request_is_in_the_ledger_under_its_stream_and_every_row_is_labell
     assert {(e["use"], e["label"], e["model"]) for e in events} == {(run.REHEARSAL, "stand-in", "scripted")}
     assert {e["event"] for e in events} == {"request", "rest", "sleep", "restart", "snapshot"}
     assert found["requests"]["labels"] == {"stand-in": 14}
+
+
+def rows(profile):
+    """What the product stored of every request: {task: (mode, origin, status)}, and the tasks it handled as actions."""
+    with closing(sqlite3.connect(profile)) as db:
+        return ({i: tuple(r) for i, *r in db.execute("SELECT id, mode, origin, status FROM web_tasks ORDER BY rowid")},
+                {t for t, in db.execute("SELECT task_id FROM nervous_episodes")})
+
+
+def test_an_unrelated_question_of_a_stream_is_stored_as_a_question_and_adds_no_action(tmp_path):
+    stream = streams.build("dev", {"d": (streams.Design(1), [5])})["streams"][0]
+    log = []
+    with run.Copy(tmp_path / "c", arms.BASE, door) as copy:
+        run.play(stream, copy, ledger.Ledger(tmp_path / "b.jsonl", arm="x"), cluster="c", log=lambda **row: log.append(row))
+        stored, episodes = rows(copy.profile)
+    asked = [r for r in log if r["event"] == "request"]
+    aside = [r for r in asked if r["kind"] == "unrelated"]
+    assert len(aside) == len(stream["unrelated"]) >= 20 and all(r["verdict"] == "pass" for r in aside)
+    mine = [(mode, status) for mode, origin, status in stored.values() if origin == "cli"]
+    assert len(mine) == len(asked)                                  # each of them is a task of its own, and it has ended
+    assert {status for _, status in mine} <= {"completed", "partial", "failed"}
+    assert sum(mode == "act" for mode, _ in mine) == len(asked) - len(aside) == len(episodes)
+
+
+@pytest.mark.parametrize("source", ["original", "current"])
+def test_every_wording_of_a_question_is_a_question_and_an_unrelated_action_is_still_an_action(tmp_path, source):
+    questions = [faults.asked(text.format(a="pear", b="violin", m=60, n=8), {}, []) for text in cases.ASIDES]
+    action = faults.RENAMES[0]
+    with contextlib.ExitStack() as stack:
+        tree = stack.enter_context(run_studies.original_tree(tmp_path / "A")) if source == "original" else None
+        config = arms.config("10.1", "neither") if source == "current" else arms.config("11", "A")
+        copy = stack.enter_context(run.Copy(tmp_path / "c", config, run_studies.door(tree), minute=720))
+        played = run.Played({"needs": [], "unrelated": [dataclasses.asdict(dataclasses.replace(r, id=f"u{n}", kind="unrelated"))
+                                                       for n, r in enumerate([*questions, action])]},
+                            copy, ledger.Ledger(tmp_path / "b.jsonl", arm="x"), "c", lambda **row: None)
+        for name in played.aside:
+            played.request(name, copy.minute)
+        stored, episodes = rows(copy.profile)
+    *asked, acted = [stored[played.tasks[name]][0] for name in played.aside]
+    assert len(asked) == 5 and "act" not in asked and acted == "act" and episodes == {played.tasks["u5"]}
+
+
+def test_a_question_reaches_no_service_of_this_machine_either(tmp_path):
+    """The product's own search service answers on 127.0.0.1, and it would ask the real web."""
+    program = ("import socket, sys; sys.path.insert(0, sys.argv[1]); import actor\n"
+               "from pathlib import Path\n"
+               "pages = []\n"
+               "actor.guard(Path(sys.argv[2]), lambda: bool(pages))\n"
+               "for _ in range(2):\n"
+               "    try:\n"
+               "        socket.create_connection(('127.0.0.1', int(sys.argv[3])), 5).close(); print('reached')\n"
+               "    except PermissionError:\n"
+               "        print('refused')\n"
+               "    pages.append(1)\n")                        # (recorded pages are served on this machine)
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        said = subprocess.run([sys.executable, "-c", program, str(ROOT / "scripts/continual"), str(tmp_path),
+                               str(server.getsockname()[1])], capture_output=True, text=True, timeout=60)
+    assert said.stdout.split() == ["refused", "reached"], said.stderr
 
 
 def test_a_diagnostic_gives_counts_and_no_margin_interval_or_verdict(played):
