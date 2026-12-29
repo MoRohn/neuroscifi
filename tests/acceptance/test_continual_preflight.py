@@ -44,6 +44,28 @@ def tools(monkeypatch):
 
 # --- the account's own profile --------------------------------------------------------------------------------------
 
+def _sealed_folders(tmp_path):
+    """The registered folder of the main checkout and of any other one, however it is spelled."""
+    repo = tmp_path / "repo"
+    sealed = repo / live.SEALED
+    sealed.mkdir(parents=True)
+    (tmp_path / "away").mkdir()
+    (tmp_path / "to-sealed").symlink_to(sealed)
+    (tmp_path / "other/.omc").mkdir(parents=True)
+    (tmp_path / "other/.omc/sealed").symlink_to(tmp_path / "away")          # the folder itself lies somewhere else
+    return {"sealed": sealed / "confirm/manifest.json",
+            "sealed of a worktree": repo / ".claude/worktrees/one" / live.SEALED / "study/x",
+            "sealed capitals": repo / ".OMC/Sealed/Continual/x", "sealed linked": tmp_path / "to-sealed/study/x",
+            "sealed through a link": tmp_path / "other" / live.SEALED / "x", "sealed itself": sealed}
+
+
+def test_the_guarded_folder_is_the_registered_one_and_its_neighbours_are_free(tmp_path):
+    text = (REPO / "docs/continual/PREREGISTRATION.md").read_text()
+    assert f"`{live.SEALED}/study/` and `{live.SEALED}/confirm/` of the main checkout" in text
+    for free in ("repo/.omc/sealed-notes/x", "repo/.omc/handoffs/x", "repo/sealed/continual/x"):
+        assert live.guard(tmp_path / free) == tmp_path / free
+
+
 def _spellings(home, tmp_path):
     own = home / ".local/share/neuroscifi/individual.sqlite"
     (tmp_path / "link.sqlite").symlink_to(own)
@@ -56,11 +78,13 @@ def _spellings(home, tmp_path):
             "slashes": str(own).replace("/", "//"), "tilde": "~/.local/share/neuroscifi/individual.sqlite",
             "capitals": str(own).replace("neuroscifi", "NeuroSciFi"), "relative": os.path.relpath(own),
             "through proc": f"/proc/self/root{own}", "another file there": own.with_name("other.sqlite"),
-            "settings": home / ".config/neuroscifi/setup.json", "sealed": home / ".local/share/continual-sealed/x"}
+            "settings": home / ".config/neuroscifi/setup.json", "sealed elsewhere": home / ".local/share/continual-sealed/x",
+            **_sealed_folders(tmp_path)}
 
 
 SPELLINGS = ("plain", "link", "linked folder", "link to a link", "dots", "dots from elsewhere", "slashes", "tilde",
-             "capitals", "relative", "through proc", "another file there", "settings", "sealed")
+             "capitals", "relative", "through proc", "another file there", "settings", "sealed elsewhere", "sealed",
+             "sealed of a worktree", "sealed capitals", "sealed linked", "sealed through a link", "sealed itself")
 OPENED: list = []
 _WATCHING: list = []
 
