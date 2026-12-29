@@ -123,6 +123,8 @@ mistake.
   such as "Make a folder reports; then make a.txt read-only". `nsf growth show` now gives the reason. A skill of that
   kind you already have is set aside when it is next reviewed (while Rest is on) or when you restore a checkpoint. The
   model does those requests, as before.
+- "Order kept" at the end of a request ("write the unique lines into b.txt, order kept") is no longer read as buying
+  something. Requests to order or buy something are read as before.
 
 ## 1.1.5 (2026-12-24)
 
