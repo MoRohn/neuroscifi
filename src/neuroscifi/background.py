@@ -104,7 +104,8 @@ ACTIVITIES = {
                                      "turns Rest on. A repeated request becomes a skill, tried in a "
                                      "sandbox (growth/steps.py: no model call, no network)",
         "sites": ("neuroscifi.rest.admit:_admit", "neuroscifi.rest.run:tick",
-                  "neuroscifi.webcortex.scheduler:_rest_pass", "neuroscifi.sleep.cli:_rest_pass")},
+                  "neuroscifi.webcortex.scheduler:_rest_pass", "neuroscifi.sleep.cli:_rest_pass",
+                  "neuroscifi.rest.cli:_cmd_tick")},
     "sleep.close": {
         "kind": "maintenance", "what": "closing a sleep cycle: the cancel of its unfinished research tasks is "
                                        "requested, its agenda items are deferred, what it spent is counted; no "

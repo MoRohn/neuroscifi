@@ -14,7 +14,7 @@ from neuroscifi import cli, start_cli  # noqa: E402
 from neuroscifi.instance import store  # noqa: E402
 from neuroscifi.nervous import grants  # noqa: E402
 from neuroscifi.resources import policy  # noqa: E402
-from neuroscifi.rest import observe, run  # noqa: E402
+from neuroscifi.rest import observe, run, work  # noqa: E402
 from neuroscifi.webcortex import orchestrator, scheduler, state  # noqa: E402
 
 MINUTE = 60.0
@@ -132,6 +132,76 @@ def test_with_rest_off_the_worker_writes_no_rest_row_and_beats_nothing(rest, mon
     before = rest.db.execute("PRAGMA data_version").fetchone()
     loop(rest, 40 * MINUTE, 30.0)
     assert set(rest.rows().values()) == {0} and rest.db.execute("PRAGMA data_version").fetchone() == before
+
+
+@pytest.mark.parametrize("beating", [True, False])
+def test_a_ten_minute_background_task_neither_loses_the_period_nor_censors_the_gap(rest, monkeypatch, beating):
+    """The task holds the worker's loop; only its heartbeat thread keeps the watch. Without it (the control) both go."""
+    ran = held_for_ten_minutes(rest, monkeypatch, "curiosity", beating)
+    rest.on()
+    loop(rest, 60)
+    rest.finish(rest.task())
+    loop(rest, 36 * MINUTE)
+    held = rest.period
+    assert held is not None and [g["ended"] for g in observe.gaps(rest.db)] == ["open"]
+    ran.wanted = True
+    loop(rest, 60)
+    assert ran.done == [True] and failures(rest) == 0
+    if beating:
+        assert rest.period["id"] == held["id"] and rest.closed == []
+        assert [g["ended"] for g in observe.gaps(rest.db)] == ["open"]
+    else:
+        assert rest.closed == ["lost"] and "censored_stale" in [g["ended"] for g in observe.gaps(rest.db)]
+
+
+def test_a_ten_minute_task_the_person_asked_for_is_a_return_and_the_gap_begins_at_its_end(rest, monkeypatch):
+    ran = held_for_ten_minutes(rest, monkeypatch, "cli", True)
+    rest.on()
+    loop(rest, 60)
+    rest.finish(rest.task())
+    loop(rest, 20 * MINUTE)
+    ran.wanted = True
+    loop(rest, 39 * MINUTE)                                 # ten of them the task's
+    assert ran.done == [True] and rest.period is None and rest.closed == []
+    loop(rest, 3 * MINUTE)
+    assert rest.period is not None and rest.closed == []
+    assert [g["ended"] for g in observe.gaps(rest.db)] == ["returned", "open"]
+
+
+class held_for_ten_minutes:
+    """The worker claims one task when `wanted`; it runs ten minutes on the machine's clocks, a beat of the real
+    heartbeat thread between any two moves of them. Rest always has more to do."""
+
+    def __init__(self, rest, monkeypatch, origin, beating):
+        self.rest, self.origin, self.wanted, self.done = rest, origin, False, []
+        self.beaten = threading.Event()
+        state.set_config(rest.db, {"enabled": True}, rest.machine.now)
+        real = run.beat_file
+
+        def beat_file(*args):
+            if beating:
+                real(*args)
+            self.beaten.set()
+        monkeypatch.setattr(run, "beat_file", beat_file)
+        monkeypatch.setattr(scheduler, "HEARTBEAT_EVERY", 0.002)
+        monkeypatch.setattr(work, "period", lambda holder, clock: restkit.more)
+        monkeypatch.setattr(scheduler, "claim_next", self.claim)
+        monkeypatch.setattr(orchestrator, "run", self.run)
+
+    def claim(self, db, holder, now, **kw):
+        if not self.wanted:
+            return None
+        self.wanted = False
+        return self.rest.task(2, origin=self.origin, status="reading"), False
+
+    def run(self, db, task, svc):
+        for _ in range(150):
+            self.beaten.clear()
+            self.rest.machine.awake(4)                      # (under admit.SLACK: a beat may read between two clocks)
+            assert self.beaten.wait(30)
+        self.rest.finish(task)
+        self.done.append(True)
+        return {"id": task, "status": "completed"}
 
 
 # ---- nsf start ------------------------------------------------------------------------------------------------------
