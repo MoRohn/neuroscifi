@@ -7,7 +7,7 @@ name: macos (informational)
 #   and `summary` are skipped. GitHub's free macOS machines are few: when every push to main started 13 suite jobs,
 #   GitHub cancelled some of them for lack of a machine, and the run ended "failure" for that alone;
 # - the nightly schedule (it always runs on main) and a run by hand (workflow_dispatch): `probes`, then the suite as
-#   ci.yml cuts it (scripts/ci_shards.py tests: 13 macOS jobs, at most 4 at a time), then `summary`.
+#   ci.yml cuts it (scripts/ci_shards.py tests: 17 macOS jobs, at most 4 at a time), then `summary`.
 # The suite's evidence for one merge: the next nightly run, or at once by hand after the push:
 # `gh workflow run macos.yml --ref main`.
 # Runs from a branch that is not main: the repository has only main on GitHub and the lead pushes merges only, so a
