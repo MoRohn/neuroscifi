@@ -8,7 +8,7 @@ import pytest
 import chainkit as ck
 import growthkit as kit
 from growthkit import DAY, T0
-from neuroscifi.growth import outside, signs, view
+from neuroscifi.growth import outside, process, signs, view
 from neuroscifi.growth import store as growth
 from neuroscifi.nervous import skills
 
@@ -24,17 +24,18 @@ def db(tmp_path):
 
 
 def request(db, n, *, at=None, effect=A, verbs=("organize",), outcome="verified", reason=None, asked=None, steps=3,
-            seconds=60.0, project=None, device="home", origin="task"):
-    """The n-th request, an hour after the one before, each asked in words of its own."""
+            seconds=60.0, worked=None, project=None, device="home", origin="task"):
+    """The n-th request, an hour after the one before, each asked in words of its own. `seconds` from its start to its end;
+    `worked`: the working time its record says, the same when None."""
     at = T0 + n * HOUR if at is None else at
     kit.write(db, "INSERT INTO web_tasks(id, objective, mode, status, origin, created_at, updated_at) VALUES(?, ?, 'act', "
                   "'completed', 'cli', ?, ?)", (kit.task_id(n), f"put wages-{n}.txt in Harbour", at, at))
     kit.write(db, "INSERT INTO nervous_episodes(id, task_id, origin, device, environment, env_class, intent_class, verbs, "
-                  "objective_digest, ceiling, initial_digest, started_at, outcome, channel, finished_at, reason, steps) "
-                  "VALUES(?, ?, ?, ?, 'files', ?, ?, ?, ?, 'persistent', ?, ?, ?, ?, ?, ?, ?)",
+                  "objective_digest, ceiling, initial_digest, started_at, outcome, channel, finished_at, reason, steps, seconds) "
+                  "VALUES(?, ?, ?, ?, 'files', ?, ?, ?, ?, 'persistent', ?, ?, ?, ?, ?, ?, ?, ?)",
               (kit.episode_id(n), kit.task_id(n), origin, device, kit.CLASS, effect, json.dumps(list(verbs)),
                f"{asked or n:064x}", "1" * 64, at, outcome, "independent" if outcome == "verified" else "none", at + seconds,
-               reason, steps))
+               reason, steps, seconds if worked is None else worked))
     if project:
         kit.tag(db, project, n)
     return kit.episode_id(n)
@@ -102,6 +103,26 @@ def test_a_slow_path_took_twice_the_usual_of_its_own_class(db, usual, slow, is_s
     assert found(db) == []
     second = request(db, 7, **slow)
     assert found(db) == ([("slow_path", A, None, [first, second])] if is_slow else [])
+
+
+def test_a_request_paused_and_taken_up_again_later_is_not_slow(db):
+    """What counts is the working time over all its runs, not how long ago it was begun."""
+    for n in range(1, 6):
+        request(db, n)
+    for n in (6, 7):
+        request(db, n, seconds=3000.0, worked=61.0)
+    assert found(db) == []
+    slow = [request(db, n, seconds=3000.0, worked=121.0) for n in (8, 9)]
+    assert found(db) == [("slow_path", A, None, slow)]
+
+
+@pytest.mark.parametrize("unknown", ["the usual", "the slow"])
+def test_a_request_whose_working_time_was_not_recorded_says_nothing_of_how_long_it_took(db, unknown):
+    for n in range(1, 6):
+        request(db, n, worked=0.0 if unknown == "the usual" and n > 1 else None)
+    for n in (6, 7):
+        request(db, n, seconds=3000.0, worked=0.0 if unknown == "the slow" else None)
+    assert found(db) == []
 
 
 def test_nothing_is_slow_before_the_class_has_five_checked_requests_or_against_another_class(db):
@@ -244,6 +265,44 @@ def test_failures_do_not_bring_back_what_was_turned_down_without_new_lessons(tmp
     spoiled(w, 903, like)                                               # one more: the two before were counted
     ck.advance(w)
     assert len([o for o in noted(w.db) if o["source"] == "failure"]) == 1
+
+
+def crowd(db, like, n=210):
+    """`n` newer opportunities in the state of `like`, each of a class of its own."""
+    row = dict(zip(growth.COLUMNS, db.execute(f"SELECT {', '.join(growth.COLUMNS)} FROM growth_opportunities WHERE id=?",
+                                              (like["id"],)).fetchone()))
+    for i in range(1, n + 1):
+        new = row | {"id": f"go_{i:032x}", "digest": f"{i:032x}", "effect_class": f"{i:016x}", "created_at": row["created_at"] + i}
+        kit.write(db, f"INSERT INTO growth_opportunities({', '.join(new)}) VALUES({', '.join('?' * len(new))})",
+                  tuple(new.values()))
+
+
+def test_what_was_turned_down_stays_so_however_many_other_needs_wait(db):
+    done = [request(db, n) for n in (1, 2, 3)]
+    need = {"owner": None, "intent_class": A, "env_class": kit.CLASS, "episodes": done}
+    turned = process.notice(db, kind="atomic", source="repeat_success", environment="files", env_class=kit.CLASS,
+                            effect_class=A, shape={"verbs": ["organize"]}, evidence=[("episode", e) for e in done], now=T0 + DAY)
+    process.close(db, turned.id, "rejected", "trial_failed", T0 + DAY)
+    for n in (4, 5):
+        request(db, n, outcome="failed")
+    signs.note(db, T0 + DAY)
+    (waiting,) = growth.opportunities(db, states=("noted",))
+    assert signs.waits(waiting) and signs.holds_back(db, need)
+    crowd(db, waiting)
+    assert signs.holds_back(db, need)
+
+
+def test_a_need_that_was_begun_gains_nothing_however_many_others_were_begun_since(db):
+    done = [request(db, n) for n in (1, 2, 3)]
+    begun = process.notice(db, kind="atomic", source="repeat_success", environment="files", env_class=kit.CLASS,
+                           effect_class=A, shape={"verbs": ["organize"]}, evidence=[("episode", e) for e in done], now=T0 + DAY)
+    growth.advance(db, begun.id, "noted", "screened", T0 + DAY)
+    held = growth.get(db, begun.id)
+    crowd(db, held)
+    for n in (4, 5):
+        request(db, n, outcome="failed")
+    signs.note(db, T0 + DAY)
+    assert rests_on(db, held) == set(done)
 
 
 def test_a_failed_request_among_the_evidence_does_not_hide_what_the_others_did(tmp_path, monkeypatch):

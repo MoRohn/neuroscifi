@@ -121,7 +121,8 @@ def standing(db, opportunity: dict, now: float) -> str:
     skills = [_skill(db, r) for r in named]
     if None in skills or not any(role == "evidence" and _held(db, kind, r) for role, kind, r in refs):
         return "forgotten"
-    if any(learning_gate.tier(db, learning_gate.skill_change(db, s)).reason == "undone" for s in skills):
+    if any(learning_gate.tier(db, learning_gate.skill_change(db, s)).reason == "undone" and not learning_gate.spared(db, s)
+           for s in skills):
         return "undone"
     if opportunity["kind"] != "method" and db.execute(
             "SELECT 1 FROM nervous_grants WHERE environment=? AND device='home' AND revoked_at IS NULL "

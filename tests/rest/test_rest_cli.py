@@ -97,7 +97,9 @@ def test_choosing_sleep_only_ends_an_open_period(rest, nsf):
     rest.tick()
     rest.rested(work=more)
     assert "next turn" in nsf("on", "--sleep-only")[1]
-    assert rest.tick()["action"] == "off" and rest.closed == ["rest_off"]
+    assert rest.tick()["action"] == "off" and rest.closed == ["sleep_only"]
+    from neuroscifi.rest import cli as rest_cli
+    assert rest_cli._because("sleep_only") == "you chose learning during Sleep only"
 
 
 def test_off_ends_the_open_period_at_the_workers_next_turn(rest, nsf):

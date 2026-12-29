@@ -3365,7 +3365,8 @@ REST_GAP_ENDS = ("returned", "censored_suspend", "censored_down", "censored_stal
 REST_SESSIONS = ("brief", "short", "long")
 REST_UNCERTAIN = ("suspend", "downtime", "stale", "clock", "restore")
 REST_CLOSE_REASONS = ("user_returned", "sleep_boundary", "no_work", "no_time", "quiet", "audio", "pressure",
-                      "writes_paused", "halted", "budget_spent", "lost", "error", "restored", "rest_off")
+                      "writes_paused", "halted", "budget_spent", "lost", "error", "restored", "rest_off",
+                      "sleep_only")                 # sleep_only: Rest is on, and learns during Sleep only
 REST_ENTRIES = ("fixed", "fallback", "personal")
 REST_HANDOFFS = ("to_sleep", "from_sleep", "both")
 NERVOUS_REVIEW_TRIGGERS = ("inactive", "overdue", "evidence_changed", "dependency_changed", "live_failure",

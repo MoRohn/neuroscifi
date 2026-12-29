@@ -234,6 +234,21 @@ def undone(db, change) -> bool:
         or [change.target, sign] in _meta(db, REFUSED, [])
 
 
+def waited_only(db, contract: str) -> bool:
+    """Whether what does this was undone only in versions that waited: that takes back those versions, and neither one in
+    use nor one that was (refuse_contract). Its contract is refused to every version that waits all the same."""
+    held = _meta(db, REFUSED, [])
+    return [f"waited.{contract}", 0] in held and [f"taken.{contract}", 0] not in held
+
+
+def spared(db, row) -> bool:
+    """Whether a replaced version of a skill is refused for no more than that (`waited_only`): the owner did not take it
+    back, so what is built on it stays."""
+    from ..nervous import skills
+    return row.get("state") == "superseded" and [f"skill.{row['lineage']}", 0] not in _meta(db, REFUSED, []) \
+        and waited_only(db, skills.contract_of(row)) and not skills.built_from(db, row.get("body") or {})[1]
+
+
 def _direction(before, after) -> int:
     if isinstance(before, (int, float)) and isinstance(after, (int, float)):
         return (after > before) - (after < before)
@@ -249,6 +264,18 @@ def refuse(db, change_or_target, direction=0) -> None:
     held = _meta(db, REFUSED, [])
     if [target, direction] not in held:
         _put(db, REFUSED, held + [[target, direction]])
+
+
+def refuse_contract(db, contract: str, waiting: bool) -> None:
+    """Record the undo of a version that does this: `waited` beside it when it only waited (`waiting`), and `taken` when
+    one that had not is undone after such a one. `waited` is never lifted (skills._allow), so every later undo is told
+    from it, and a restore, which joins the marks, never makes less of one. Caller owns the transaction."""
+    held = _meta(db, REFUSED, [])
+    if waiting and [f"contract.{contract}", 0] not in held:
+        refuse(db, f"waited.{contract}")
+    elif not waiting and [f"waited.{contract}", 0] in held:
+        refuse(db, f"taken.{contract}")
+    refuse(db, f"contract.{contract}")
 
 
 def allow(db, *targets) -> None:
@@ -569,7 +596,8 @@ STILL = "Another procedure that does the same is still in use. Undo that one too
 def undo(db, ident, now, *, person=OWNER) -> dict:
     """Take back one learning by its id from listing(), for good (the same evidence never brings it back): a habit is
     retired; a regulation change puts the setting back; a procedure, whatever its state, stops being used (skills.take_back),
-    and is put in use under no other lineage by itself, and what is built on it leaves use with it, for good; a place's routing and the forecasts' calibration stop applying; a way of learning gives
+    and is put in use under no other lineage by itself, and what is built on it leaves use with it, for good (one that
+    only waited takes nothing along that is built on the version in use, or on one that was); a place's routing and the forecasts' calibration stop applying; a way of learning gives
     way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits.
     `note` in the answer: STILL, when a procedure that does the same as the undone one is still in use."""
     from ..dialogue import store as dstore
@@ -610,7 +638,7 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
                 row = skills.take_back(db, ident, now)
                 if not nrecord.skills(db, lineage=row["lineage"], state="active"):  # (else another version is in use)
                     refuse(db, skill_change(db, row))
-                refuse(db, f"contract.{skills.contract_of(row)}")
+                refuse_contract(db, skills.contract_of(row), row["state"] in ("proposed", "eligible"))
                 skills.set_aside_built_on(db, now, {row["lineage"]})
                 if gstore.present(db):
                     process.end_undone(db, now)

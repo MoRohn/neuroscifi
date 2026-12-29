@@ -1425,13 +1425,15 @@ def _allow(db, row: dict) -> None:
     refused = record.refused_sources(db, _class_lineage(row))
     record.allow_sources(db, _class_lineage(row), {*record.skill_sources(db, row["id"]),
                                                    *(e for e in refused if _asked(db, e) in words)})
-    gate.allow(db, f"skill.{row['lineage']}", f"contract.{contract_of(row)}", f"part_undone.{row['id']}")
+    gate.allow(db, f"skill.{row['lineage']}", f"part_undone.{row['id']}",
+               f"contract.{contract_of(row)}", f"taken.{contract_of(row)}")
 
 
 def recheck(db, now: float, live_refusals: list, ended: set) -> int:
     """In a restored copy (record.carry): each skill in use is asked again, and one that is unfit, or that the learning gate
     does not allow and the owner did not put in use, is set aside (`quarantined`) with a review due. A refusal only the
-    archive holds does not count against a skill the owner put in use since (`live_refusals`: the live file's; `ended`: the
+    archive holds does not count against a skill the owner put in use since, and is lifted; one the live file holds stays
+    whatever the owner put in use (`live_refusals`: the live file's; `ended`: the
     skills the archive holds as retired or rolled back, which no such refusal is older than). Returns how many."""
     from ..instance import learning_gate as gate
     count = 0
@@ -1439,7 +1441,11 @@ def recheck(db, now: float, live_refusals: list, ended: set) -> int:
         mine, own = _by_owner(db, row), _class_lineage(row)
         targets = {f"skill.{row['lineage']}", *(f"skill.{own}.{e}" for e in (row["body"] or {}).get("sources", ()))}
         if mine and row["id"] not in ended and targets.isdisjoint(m[0] for m in live_refusals):
+            held = record._refusals(db)
             _allow(db, row)
+            for mark in held:                                     # (what the live file still refuses is a later undo)
+                if mark in live_refusals:
+                    gate.refuse(db, *mark)
         if _unfit(db, row) or not mine and gate.tier(db, gate.skill_change(db, row)).tier != "automatic":
             record.move_skill(db, row["id"], "active", "quarantined", "restore", now)
             _unroute(db, row["id"], now, row["state_at"])
@@ -1548,6 +1554,8 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
         elif restore and reason == "live_failure" and record.present(db, "nervous_reviews"):
             record.add_review(db, skill_id, "live_failure", now)
         set_aside_built_on(db, now, {row["lineage"]} if reason == "owner" else ())
+        if back is not None and _row(db, back)["state"] != "active":
+            back = None                                           # (a composite without its part: set aside at once)
     return {"rolled_back": skill_id, "restored": back}
 
 
@@ -1704,14 +1712,17 @@ def take_back(db, skill_id: str, now: float) -> dict:
     retired, one that already left use stays where it is; each time its own sources are refused, and a review still due is
     closed. The version in use that it was joined into stays in use for the other words alone. Returns the skill as it was;
     Conflict for one that left use and that the owner already took back itself (not only a skill it is built from)."""
+    from ..instance import learning_gate as gate
     with record.transaction(db):
         row = _row(db, skill_id)
+        # (a version that was in use is not taken back yet when only one that waited, and does the same, was)
+        itself = row["reason"] == "owner" or not gate.waited_only(db, contract_of(row))
         if row["state"] == "active":
             demote(db, skill_id, now, reason="owner")
         elif row["state"] in ("proposed", "eligible", "quarantined"):
             retire(db, skill_id, now)
-        elif any([target, 0] in record._refusals(db) for target in (
-                f"skill.{row['lineage']}", f"contract.{contract_of(row)}")) and not (_into(db, row) and set(
+        elif ([f"skill.{row['lineage']}", 0] in record._refusals(db)
+              or itself and [f"contract.{contract_of(row)}", 0] in record._refusals(db)) and not (_into(db, row) and set(
                     record.skill_sources(db, skill_id)) - record.refused_sources(db, _class_lineage(row))):
             raise Conflict(f"skill {skill_id} was taken back already")
         else:

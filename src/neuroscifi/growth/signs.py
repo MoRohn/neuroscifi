@@ -12,7 +12,9 @@ What shows a need (`SOURCES`, in this order when several show the same one), eac
   permission, and one left `unverified` may have been done: neither is a failure.
 - `abandoned`: the person cancelled it (`cancelled`, by that word; a stop of the whole machine's work is not theirs).
 - `slow_path`: it ended verified, but took at least TWICE the median steps, or the median seconds, of the checked requests of
-  its class before it, of which there are at least HISTORY, and at least MORE_STEPS steps or MORE_SECONDS seconds more.
+  its class before it, of which there are at least HISTORY, and at least MORE_STEPS steps or MORE_SECONDS seconds more. The
+  seconds are the working time an episode records over all its runs, so a pause does not count; a request without them (0)
+  shows nothing by its time and is no part of the usual.
 
 A need is noted from FEWEST different requests on, never from one, and once a class, place and project: the requests of two
 projects, or of one and of none, are never counted together. Requests from before the skill in use was made, or that a
@@ -54,7 +56,7 @@ def _requests(db, since: float) -> list[Request]:
     """The finished home requests, oldest first."""
     return [Request(*row[:4], tuple(json.loads(row[4])), *row[5:]) for row in db.execute(
         "SELECT id, environment, env_class, intent_class, verbs, objective_digest, started_at, finished_at, outcome, reason, "
-        "outcome='verified' AND channel='independent', steps, max(finished_at-started_at, 0), "
+        "outcome='verified' AND channel='independent', steps, seconds, "
         "CASE WHEN reflex THEN skill_id END FROM nervous_episodes WHERE origin='task' AND device='home' AND "
         "outcome IS NOT NULL AND finished_at>=? ORDER BY started_at, rowid", (since,))]
 
@@ -86,13 +88,15 @@ def _shown(asked: list[Request]):
             yield "abandoned", r
         elif r.checked:
             done = history.setdefault((r.environment, r.env_class, r.effect), [])
-            if len(done) >= HISTORY and (_slow(r.steps, [d.steps for d in done], MORE_STEPS)
-                                         or _slow(r.seconds, [d.seconds for d in done], MORE_SECONDS)):
+            if _slow(r.steps, [d.steps for d in done], MORE_STEPS) \
+                    or _slow(r.seconds, [d.seconds for d in done if d.seconds > 0], MORE_SECONDS):
                 yield "slow_path", r
             done.append(r)
 
 
 def _slow(took: float, usual: list, more: float) -> bool:
+    if len(usual) < HISTORY:
+        return False
     middle = median(usual)
     return took >= TWICE * middle and took - middle >= more
 
@@ -176,7 +180,7 @@ def note(db, now: float) -> None:
         return
     with store.transaction(db):
         begun = {(o["effect_class"], o["env_class"], o["project_digest"]) for o in store.opportunities(
-            db, states=[s for s in vocab.UNDECIDED_STATES if s != "noted"]) if o["kind"] in process.ACQUIRED}
+            db, states=[s for s in vocab.UNDECIDED_STATES if s != "noted"], limit=None) if o["kind"] in process.ACQUIRED}
         for need in needs:
             digest = None if need.project is None else store.project_digest(db, need.project)
             if (need.effect, need.env_class, digest) in begun:
@@ -203,5 +207,5 @@ def holds_back(db, need: dict) -> bool:
     whose = None if need["owner"] is None else store.project_digest(db, need["owner"])
     wanted = (need["intent_class"], need["env_class"], whose)
     return any(waits(o) and (o["effect_class"], o["env_class"], o["project_digest"]) == wanted
-               for o in store.opportunities(db, states=("noted",))) and \
+               for o in store.opportunities(db, states=("noted",), limit=None)) and \
         set(need["episodes"]) <= _rested_on(db, *wanted[:2])

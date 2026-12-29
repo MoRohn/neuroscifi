@@ -556,11 +556,15 @@ def due_reviews(db, now: float, owner=lambda episode: None) -> list[dict]:
 def _waits(db, row: dict) -> bool:
     """Whether a composite that was set aside waits for its parts: each one it lacks is itself set aside and may come back,
     or was taken back by the owner, when nothing is left to look at."""
-    if row["state"] != "quarantined" or not (row["body"] or {}).get("uses"):
-        return False
-    gone = [(pin, word) for pin in row["body"]["uses"] if (word := compose.lost(db, pin))]
+    gone = _parts_out(db, row)
     return bool(gone) and all(word == "undone" or record.skills(db, lineage=pin["lineage"], state="quarantined")
                               for pin, word in gone)
+
+
+def _parts_out(db, row: dict) -> list[tuple[dict, str]]:
+    """The parts that a composite which was set aside lacks now, each with why (compose.lost)."""
+    return [(pin, word) for pin in (row["body"] or {}).get("uses") or () if (word := compose.lost(db, pin))] \
+        if row["state"] == "quarantined" else []
 
 
 def _changed(db, row: dict) -> str | None:
@@ -752,7 +756,8 @@ def decided_review(db, review_id: str) -> dict | None:
 
 
 def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tuple[str | None, dict]:
-    """(why the skill may not be in use, `obsolete`, `dependency` or `review`, or None; the figures)."""
+    """(why the skill may not be in use, `obsolete`, `dependency` or `review`, or None; the figures). `part_out`: a part
+    of a composite that was set aside left use while it was tried again, so it waits for that part (`_decided`)."""
     stopped = row["state"] == "quarantined"
     if _waits(db, row):
         raise _Later("stopped")
@@ -787,7 +792,7 @@ def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tu
         return "review", figures | {"history": 0}       # none of its lessons can be tried: nothing shows that it works
     if (stopped or held["trigger_word"] == "evidence_changed") and (row["body"]["uses"] or not _owners(db, row)) \
             and skills._unsupported(db, row) is not None:
-        return "review", figures | {"unsupported": 1}
+        return "part_out" if _parts_out(db, row) else "review", figures | {"unsupported": 1}
     return None, figures
 
 
@@ -991,6 +996,8 @@ _LEFT = {"rolled_back": "revert", "retired": "retire", "superseded": "upgrade"}
 
 def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: float, guard, other=None) -> str:
     """Write a review's decision and all that follows from it, in one transaction. `stopped`: the skill moved meanwhile.
+    A composite that passed returns to use only with every part it is built from: without one it stays set aside, for
+    that reason (`dependency`), and is looked at again with the part.
     `other`: the skill it was compared with and not joined to."""
     skill_id = row["id"]
 
@@ -1002,6 +1009,9 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
         if record.skill(db, skill_id)["state"] != row["state"]:
             return "stopped"
         number, decision = None, _LEFT.get(row["state"], "keep")
+        part_out = fault in (None, "part_out") and bool(_parts_out(db, row))
+        if fault == "part_out" and not part_out:
+            return "stopped"                                      # (the part is back: what is missing now is asked anew)
         if row["state"] == "active" and fault == "obsolete":
             decision, number = "retire", ledger("revert")
             record.move_skill(db, skill_id, "active", "retired", "obsolete", now, ledger_id=number)
@@ -1014,6 +1024,9 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
             passed = db.execute("SELECT max(at) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
                                 (skill_id,)).fetchone()[0]
             decision = "keep" if passed is not None and passed >= now - FRESH else "retest"
+        elif part_out:                                            # (through `active`: only so does its reason change)
+            decision = "quarantine"
+            record.move_skill(db, skill_id, "quarantined", "active", "revalidated", now)
         elif row["state"] == "quarantined" and fault:
             decision, number = "retire", ledger("revert")
             record.move_skill(db, skill_id, "quarantined", "retired", "review", now, ledger_id=number)
@@ -1022,9 +1035,9 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
             record.move_skill(db, skill_id, "quarantined", "active", "revalidated", now, ledger_id=number)
         record.decide_review(db, held["id"], decision, now, figures=figures, ledger_id=number,
                              other=other["id"] if other else None)
-        if decision == "quarantine":
+        if decision == "quarantine" and not part_out:
             record.add_review(db, skill_id, held["trigger_word"], now)
-        if fault:
+        if fault or part_out:
             skills.set_aside_built_on(db, now)
     return decision
 
