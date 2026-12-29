@@ -1,5 +1,5 @@
 """Composites: a skill built from skills in use (CONTINUAL, spec 6; L6, L20). It is a `nervous_skills` row like any other,
-tried and gated as a whole; nothing here runs one for a request.
+tried and gated as a whole. For a request, `fitting` says which one does it; reflex.py runs it.
 
 The body (schema SCHEMA) has the keys of skills.py's, flat: `verbs`, `steps`, `pre`, `post` and `params` are those of its
 components, one after another, each step's `i` moved on. It is 2 to MAX_COMPONENTS skills of one place class, each of
@@ -22,6 +22,13 @@ schema /1 (no composite of composites), at most MAX_POST checks and MAX_STEPS st
 - `standing(db, body)`: whether the components still stand, as a word; what a promotion and every use must ask.
 - `unsupported(db, row, cfg)`: what a promotion asks beyond an atomic skill's.
 - `bases`, `contents`, `parts`, `replay`: what trials.py asks for a composite.
+- `fitting(db, ...)`: the composite in use that does all a typed request asks, bound the one way. The whole goal is its
+  components' `post`s, nothing left over; the request is one clause for each component, joined by JOINS, each in words
+  that component was learned from, with its own values in it; every rule of a single skill's lookup (skills.py) holds for
+  each; what a promotion asks holds now (`skills._unsupported`); and no name of where a component was learned comes along
+  (`_fixed`). Which reading of a goal is meant ("delete x, rename a to b" does not say in its goal which file became b)
+  only the words decide; when they leave more than one, none is used.
+- `still(db, row)`: whether it may go on, asked before each component.
 """
 from __future__ import annotations
 
@@ -34,7 +41,7 @@ import re
 from typing import NamedTuple
 
 from ..instance.errors import ValidationError
-from . import intent, methods, record, skills, vocab
+from . import intent, methods, record, skills, verify, vocab
 from . import predicates as pr
 
 SCHEMA = "nsf.nervous.skill/2"
@@ -46,6 +53,8 @@ WRITES = {"column_of": "lines", "sorted_unique": "lines", "counted": "number", "
 READS = {"column_of": "csv", "rows_as_json": "csv", "ini_value": "ini", "sorted_unique": "lines", "counted": "lines"}
 _PATH_OPS = ("list_dir", "read_file", "write_file", "make_dir", "move_path", "remove_path")    # a path may be shared by
 _USE_KEYS = {"skill", "lineage", "version", "digest", "inputs", "verbs", "steps", "post"}
+JOINS = (" and then ", ", then ", " then ", " and ", ", ", "; ")       # what may stand between two clauses of a request
+MAX_CUTS = 12                                       # a request that could be parted in more places is not read as parts
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _LINEAGE = re.compile(r"[0-9a-f]{16}")
 
@@ -504,5 +513,108 @@ def replay(db, body: dict, episode_id: str) -> tuple:
     return False, None, {"usable": 0}
 
 
-__all__ = ["MAX_COMPONENTS", "MAX_POST", "MAX_STEPS", "Refusal", "SCHEMA", "WORDS", "bases", "check_body2", "compose",
-           "contents", "lineage_of2", "parts", "pinned", "privilege_gained", "replay", "standing", "unsupported"]
+# ---- a request -------------------------------------------------------------------------------------------------------
+
+class Whole(NamedTuple):
+    row: dict                           # the composite, in use
+    bound: dict
+    intentions: list                    # the components' own calls, told for this request's values
+
+
+def fitting(db, environment: str, percept, plan: dict, *, veto=None, off=frozenset(),
+            cfg=None) -> tuple[Whole | None, list[tuple[str, str]]]:
+    """(the Whole for a typed task's `goal` and `objective`, or None; [(id, word of skills.QUIET)] of each composite in use
+    that the gate allows, that the goal fits, and that a rule held back). `off`: instance/ablation.py's words."""
+    said, fits, held = " ".join((plan.get("objective") or "").split()), [], []
+    try:
+        goal = [pr.parse(g, literal=True) for g in plan.get("goal") or ()]
+    except (pr.PredicateError, TypeError):
+        return None, []
+    if environment not in skills.GOAL_PLACES or not 2 <= len(goal) <= MAX_POST or "composites" in off:
+        return None, []
+    for row in record.skills(db, state="active", environment=environment, env_class=percept.env_class):
+        body = row["body"]
+        if body is None or not body["uses"]:
+            continue
+        ways = skills.goal_bindings(body, goal)
+        if not ways or skills._unsupported(db, row, cfg) is not None or veto is not None and veto(row):
+            continue
+        rows = [pinned(db, pin) for pin in body["uses"]]
+        told = [skills.told(db, r["body"]) for r in rows]
+        found = [_fits(row, rows, told, bound, goal, said, environment, percept, veto) for bound in ways]
+        fits += [out for out in found if isinstance(out, Whole)]
+        words = [out for out in found if isinstance(out, str)]
+        if words and len(words) == len([out for out in found if out is not None]):
+            held.append((row["id"], max(words, key=skills.QUIET.index)))
+    if len(fits) > 1:
+        return None, held + [(i, "ambiguous") for i in dict.fromkeys(w.row["id"] for w in fits)]
+    return fits[0] if fits else None, held
+
+
+def _fits(row, rows, told, bound, goal, said, environment, percept, veto) -> Whole | str | None:
+    """The Whole a composite is with these values, the word of skills.QUIET that holds it back, or None when it does not
+    fit this goal and place so."""
+    pairs = [(part, {name: bound[whole] for name, whole in pin["inputs"].items()})
+             for pin, part in zip(row["body"]["uses"], rows)]
+    checks = [goal.index(q) for part, own in pairs for q in skills.bind_all(part["body"]["post"], own)]
+    effects, flat = [_effects(r["body"], b) for r, b in pairs], _expanded(pairs)
+    # with these values, too: every check done once, by one component; the procedure that was tried (which names are one
+    # name, and which lie in a folder made on the way); an order that works; and a place that has what each needs
+    if sorted(checks) != list(range(len(goal))) or any(flat[k] != row["body"][k] for k in (
+            "verbs", "params", "pre", "steps", "post")) or _clash(effects) \
+            or _ordered(pairs, effects) != tuple(range(len(pairs))) \
+            or _missing(effects, (percept.facts or {}).get("files") or {}):
+        return None
+    for (part, own), sources in zip(pairs, told):
+        mine = skills.bind_all(part["body"]["post"], own)
+        if not skills._applies(part, part["body"], environment, percept, {"goal": mine}, own, veto) \
+                or not skills._of_kind(part["body"], sources, mine, own) \
+                or all(q["p"] not in pr.RELATIONS and verify.evaluate(q, None, percept) == "pass" for q in mine):
+            return None                                         # (the last: nothing is left for it to do)
+    cuts = sorted((n, n + len(join)) for join in JOINS for n in range(len(said)) if said.startswith(join, n))
+    clauses = next(_clauses(said, cuts, [lambda clause, p=part, s=sources, own=own: skills._worded(p["body"], s, clause, own)
+                                         for (part, own), sources in zip(pairs, told)]), None) if len(cuts) <= MAX_CUTS else None
+    if clauses is None or verify.uncovered(said, goal, place_compared=True):
+        return "words"
+    if not all(skills._shaped(part["body"], sources, own, percept) for (part, own), sources in zip(pairs, told)):
+        return "shape"
+    intentions = []
+    for n, ((part, own), sources) in enumerate(zip(pairs, told)):
+        plan = skills.plan_said(sources, part["body"], own, clauses[n])
+        if plan is None or not all(text in said for text in _fixed(part["body"], plan, own)):
+            return "unbound"
+        intentions += plan["intentions"]
+    return Whole(row, bound, intentions)
+
+
+def _clauses(said: str, cuts, worded, at: int = 0, done=()):
+    """Every way the request is one clause for each component ({its number: the clause}), in any order, with a join of
+    JOINS between two and nothing left over."""
+    for end, after in [*(c for c in cuts if c[0] > at), (len(said), None)]:
+        for n in (n for n in range(len(worded)) if n not in done and worded[n](said[at:end])):
+            if after is None:
+                yield from [{n: said[at:end]}] if len(done) == len(worded) - 1 else ()
+            else:
+                yield from ({n: said[at:end], **rest} for rest in _clauses(said, cuts, worded, after, (*done, n)))
+
+
+def _fixed(body: dict, plan: dict, bound: dict) -> set:
+    """The names and texts a component would bring along from where it was learned: what its checks and targets say beside
+    their parameters, and each value of its calls that is none of the request's. A request that does not say them all
+    itself is not for it."""
+    kept = [body["pre"], body["post"], *([s["target"], s["expect"]] for s in body["steps"])]
+    said = {piece.strip("/") for text in _strings(kept) for piece in pr.PLACEHOLDER.sub("\0", text).split("\0")}
+    said |= {str(v) for it in plan["intentions"] for v in it["parameters"].values()} - set(bound.values())
+    return said - {""}
+
+
+def still(db, row: dict) -> bool:
+    """Whether a composite and every component is still in use as it was: the owner may take one back while it runs."""
+    row = record.skill(db, row["id"])
+    return row is not None and row["state"] == "active" and standing(db, row["body"], ("active",)) == "" \
+        and not skills._unfit(db, row)
+
+
+__all__ = ["JOINS", "MAX_COMPONENTS", "MAX_POST", "MAX_STEPS", "Refusal", "SCHEMA", "WORDS", "Whole", "bases", "check_body2",
+           "compose", "contents", "fitting", "lineage_of2", "parts", "pinned", "privilege_gained", "replay", "standing", "still",
+           "unsupported"]

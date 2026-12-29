@@ -88,6 +88,7 @@ import stat
 import time
 
 from ..inference import tools as itools
+from ..instance import ablation
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, forethought, hygiene, intent, levels,
@@ -272,6 +273,7 @@ class Setup:
     secrets: dict = field(default_factory=dict, repr=False)
     trial_in_use: bool = False          # eligible skills offered as tools (lane N9); no product path sets it
     skipped: dict = field(default_factory=dict)        # level -> why no provider of it is available (B2)
+    ablate: tuple = ()                  # CONTINUAL: what a study's arm leaves out (instance/ablation.py); never the product's
 
 
 @dataclass
@@ -529,6 +531,7 @@ class Loop:
     subsystem = "nervous"
 
     def __init__(self, setup: Setup):
+        self.off = ablation.checked(setup.ablate, setup.db, setup.db_path)
         self.s, self.db, self.env = setup, setup.db, setup.env
         self.task_id = setup.task["id"]
         self.objective = setup.task["objective"]
@@ -2393,14 +2396,15 @@ class Loop:
         return "give_up"
 
     # -- the goal --
-    def check_goal(self, extra=()) -> verify.Verdict:
+    def check_goal(self, extra=(), *, midway: bool = False) -> verify.Verdict:
         """The final check (R-12, R-18): a fresh look and a read-back of the goal's files and records, each decided by
         authority at `observe`; the plain predicates on what they show, the relations by `verify.relate`; one claim
         per passed predicate with its evidence, one `verify` decision event. Asked again with nothing performed since
         (the model's `finish`, then its plain answer), the last check's verdict stands: nothing is read or written
         twice. `extra` (lane N22): a reflex's skill `post`, checked on the SAME decided read-back as the goal (never
         an in-process read of its own); its word is `self.post` and it makes no claim: the outcome rests on the goal's
-        claims alone (R-12, no shortcut for skills)."""
+        claims alone (R-12, no shortcut for skills). `midway`: a composite's component ended, not the task: no
+        decision to finish is foreseen."""
         goal = list(self.plan["goal"]) if self.plan is not None else []
         extra = list(extra)
         key = _canonical(extra)
@@ -2412,7 +2416,7 @@ class Loop:
             self.goal, self.goal_channel = verify.Verdict("unknown", (), 0, 0.0, "none"), "none"
             return self.goal
         both = goal + extra
-        if goal:
+        if goal and not midway:
             self.foresight("before_finish")
         with self.track("verifying", "check the goal"):
             p = self.look_again()
@@ -3228,6 +3232,7 @@ class Loop:
             final = self.percept
             done = self.calls_done() if self.typed and outcome == "verified" and channel == "independent" \
                 and self.skill_id is None and self.env.kind in skills.GOAL_PLACES and self.env.device == "home" else None
+            reflex.account(self, outcome)
             with record.transaction(self.db):
                 if done is not None:                # CONTINUAL L15: what a skill may be learned from
                     self.set_plan(done)

@@ -248,9 +248,10 @@ def fake_web(world):
     return [FakeStructure, FakeInput]
 
 
-def run(db, path, task_id, gateway, *, clock=None, resume=False, factories=None, policy=None):
+def run(db, path, task_id, gateway, *, clock=None, resume=False, factories=None, policy=None, ablate=()):
     services = Services(path, clock or Clock())
-    return runner.run(db, task_id, services, resume=resume, gateway=gateway, factories=factories, policy=policy)
+    return runner.run(db, task_id, services, resume=resume, gateway=gateway, factories=factories, policy=policy,
+                      ablate=ablate)
 
 
 def rows(db, table):

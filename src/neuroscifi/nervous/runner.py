@@ -34,7 +34,7 @@ import hashlib
 import json
 import os
 
-from ..instance import store
+from ..instance import ablation, store
 from ..instance.errors import Conflict, ValidationError
 from ..webcortex import state
 from . import authority, config, loop, places, record, report, vocab, words
@@ -190,9 +190,12 @@ def settle(db, task, services, result: loop.Result) -> dict:
     return state.task(db, task_id)
 
 
-def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=None, policy=None) -> dict:
+def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=None, policy=None,
+        ablate=()) -> dict:
     """Claim, loop, settle one action task (see the module docstring). `gateway` and `factories` stand in for the
-    answer model and the level providers in tests; `policy` is the evaluator's (products pass none: the default)."""
+    answer model and the level providers in tests; `policy` and `ablate` (instance/ablation.py: what an arm leaves out,
+    refused before anything is written on the account's own profile) are the evaluator's (products pass none: the default)."""
+    ablate = ablation.checked(ablate, db, services.db_path)
     claimed = _claim(db, task_id, services, resume=resume)
     if claimed is None:
         return state.task(db, task_id)
@@ -241,7 +244,8 @@ def run(db, task_id, services, *, resume: bool = False, gateway=None, factories=
         setup = loop.Setup(db, services.db_path, task, env, providers,
                            gateway if gateway is not None else loop.gateway_for(db, services.db_path, task_id),
                            clock, services.holder, cfg, ceiling, ceiling_reason,
-                           policy if policy is not None else loop.DEFAULT_POLICY, secrets=secrets, skipped=skipped)
+                           policy if policy is not None else loop.DEFAULT_POLICY, secrets=secrets, skipped=skipped,
+                           ablate=ablate)
         current.append(loop.Loop(setup))
         result = current[0].run(resume=resume)
     finally:
