@@ -1,9 +1,9 @@
 """Sleep's research agenda: the table sleep_agenda (spec sections 4, 7, 8 and 16).
 
 An agenda item stands on one record of the individual (`ref`, a whole reference "<kind>:<id>": knowledge, hypothesis,
-prediction, claim or feedback) and names its subject only by `subject_digest`, the instance-salted digest of the
-subject's key (digest(): 16 hex, modelled on governance.root_digest and mcs.lineage.digest; never a bare hash of a
-subject). No question text is stored: a question is rebuilt from `ref`. One subject has one item: an item admitted
+prediction, claim, feedback, or the opportunity whose look outside the cycle submitted) and names its subject only by
+`subject_digest`, the instance-salted digest of the subject's key (digest(): 16 hex, modelled on governance.root_digest
+and mcs.lineage.digest; never a bare hash of a subject). No question text is stored: a question is rebuilt from `ref`. One subject has one item: an item admitted
 again is the same row (attempts + 1, last_cycle the new cycle), so three cycles keep one agenda.
 
 Kinds (KINDS): question (a subject the existing admission admitted), recheck (a knowledge item the owner's re-check

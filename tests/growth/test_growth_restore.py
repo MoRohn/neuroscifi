@@ -116,6 +116,23 @@ def test_nothing_forgotten_undone_or_spent_comes_back(db, tmp_path):
     assert out["rest_carried"] == {"rest_periods_carried": 1}
 
 
+def test_the_nights_item_for_a_look_goes_with_its_opportunity_live_and_restored(db, tmp_path):
+    from neuroscifi.sleep import agenda
+    gone, kept = (kit.opportunity(db, named(n), kind="research", effect_class=e * 16)
+                  for n, e in ((1, "d"), (2, "e")))
+    with store.write(db):
+        for n, oid in enumerate((gone, kept)):
+            assert agenda.place(db, "slc_" + "1" * 32, "question", f"opportunity:{oid}", f"{n:016x}", T0)
+    made = archive(db, tmp_path)
+    db.execute("DELETE FROM growth_opportunities WHERE id=?", (gone,))
+    governance.purge_sleep(db, T0 + 200)
+    assert [i["ref"] for i in agenda.listing(db)] == [f"opportunity:{kept}"]
+    opened, _ = restored(db, made, tmp_path)
+    with opened as copy:
+        held = {f"opportunity:{o['id']}" for o in growth.opportunities(copy)}
+        assert {i["ref"] for i in agenda.listing(copy)} <= held
+
+
 def test_each_piece_of_evidence_of_a_need_turned_down_since_stays_turned_down(db, tmp_path):
     """The evidence that joined it while it was open, too; what is new to the copy still starts one."""
     made = archive(db, tmp_path)

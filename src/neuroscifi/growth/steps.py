@@ -25,8 +25,9 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
 - `lifecycle`: one due review of a skill in use (growth/lifecycle.py).
 - `challenge`, `compare`: another way of learning, held to cases of the past (growth/loop.py), only when `methods` says
   the ways may change, and only while no other step can be taken.
-- `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). Only a Rest period submits
-  (`research`, the setting rest.research_tasks); the task itself is the research worker's.
+- `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). A Rest period submits, and a
+  Sleep cycle within its own limits (`may_look`); `research`, the setting rest.research_tasks, counts both. The task itself
+  is the research worker's.
 
 No step calls a model, opens a socket or touches a real place. Sandbox operations are charged to the day's one total
 (`cap`, the setting rest.trial_operations), a comparison's also to the share of it that such work has, in the transaction
@@ -58,17 +59,18 @@ Executor = namedtuple("Executor", "intent probe work")
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
             sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0,
-            scripted: bool = False, ablate=(), methods: bool = False) -> dict:
+            scripted: bool = False, ablate=(), methods: bool = False, night=None) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
     may submit in 24 hours, `scripted` whether the requests are a script's, `ablate` what a study's arm leaves out
-    (instance/ablation.py; no product path gives it), `methods` whether the ways of learning may change. Returns {"left":
+    (instance/ablation.py; no product path gives it), `methods` whether the ways of learning may change, `night` what a Sleep
+    cycle allows of a look outside (sleep/phases.py; without it Sleep submits none). Returns {"left":
     whether something could go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids
     worked on, "handoffs": how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
     worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                     scripted, ablation.checked(ablate, db, db_path), methods)
+                     scripted, ablation.checked(ablate, db, db_path), methods, night)
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -88,10 +90,10 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 class _Worker:
     def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                 scripted, off=frozenset(), methods=False):
+                 scripted, off=frozenset(), methods=False, night=None):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
         self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
-        self.scripted, self.off, self.methods = scripted, off, methods
+        self.scripted, self.off, self.methods, self.night = scripted, off, methods, night
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
@@ -107,6 +109,10 @@ class _Worker:
 
     def over(self) -> bool:
         return time.monotonic() >= self.until or self.left() <= 0
+
+    def may_look(self) -> bool:
+        """Whether a look outside may be submitted: in a Rest period, or in a Sleep cycle that has room for one."""
+        return self.mode == "rest" or self.mode == "sleep" and self.night is not None and self.night.open()
 
     def day(self) -> str:
         return datetime.fromtimestamp(self.now, self.tz).date().isoformat()
@@ -244,7 +250,7 @@ class _Worker:
         for step in queue.ready(self.db, self.now):
             if step["kind"] not in EXECUTORS or step["id"] in self.passed_over:
                 continue
-            if step["kind"] == "research" and self.mode != "rest":      # (Sleep's record of its own tasks has no place for it)
+            if step["kind"] == "research" and not self.may_look():
                 continue
             if step["kind"] in LEFT_OUT and LEFT_OUT[step["kind"]] in self.off:
                 continue

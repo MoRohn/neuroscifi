@@ -1,6 +1,8 @@
 """Looking outside for how a missing capability is usually done (CONTINUAL, spec 10): two steps of an opportunity of kind
-`research`, noted beside the one whose skill failed, which is never touched. Only a Rest period submits; it is off until
-the owner's recorded enablement of autonomous research, and until then the look holds with one written abstention.
+`research`, noted beside the one whose skill failed, which is never touched. A Rest period submits, or a Sleep cycle, which
+also takes it from its own tasks and from the night's exploration limit (sleep/phases.py `_Night`); that limit says nothing
+of Rest. Both are off until the owner's recorded enablement of autonomous research, and until then the look holds with one
+written abstention.
 
 What is sent: `query(...)`, words of the fixed lists of vocab.py chosen by one word of nervous.learn.EFFECTS. No function
 here takes a request, a path, a file's or a project's name, and what rests on a project is never looked for. The task goes
@@ -148,14 +150,16 @@ def submit(worker, step, renew) -> Result:
     from ..webcortex import autonomy, orchestrator, state
 
     db, now, tomorrow = worker.db, worker.now, worker.tomorrow()
-    held = store.get(db, step["opportunity_id"])
+    held, night = store.get(db, step["opportunity_id"]), worker.night if worker.mode == "sleep" else None
     if not permitted(db, worker.research):
         raise Stopped("research_off", tomorrow)
+    if not worker.may_look():                               # (spent since the step was chosen)
+        raise Stopped("budget", now + HOUR)
     effect = effect_of(db, held)
     if effect is None:
         return Result(state="failed", why="not_asked")
     words = query(*vocab.LOOKS[effect])
-    admitted = autonomy.admission(db, now, path="rest", offered=[{
+    admitted = autonomy.admission(db, now, path=worker.mode, offered=[{
         "kind": "capability", "key": _CAPABILITY + held["digest"], "statement": words, "mode": "quick_lookup",
         "info_gain": 1.0, "signals": {"gap": 1.0}}])
     if admitted["gate"] or not admitted["chosen"]:
@@ -165,7 +169,8 @@ def submit(worker, step, renew) -> Result:
     (pick,) = admitted["chosen"]
     cfg = state.get_config(db)
     try:
-        prepared = orchestrator.prepare(db, words, now, mode=pick["mode"], origin="curiosity", nervous_offer=False)
+        prepared = orchestrator.prepare(db, words, now, mode=pick["mode"], origin="curiosity", nervous_offer=False,
+                                        budget=night.budget(cfg.budget_for(pick["mode"])) if night else None)
         admissible = autonomy.sleep_admissible(db, now) if cfg.sleep_reserve else None
         with instance_store.write(db):
             queue.assert_held(db, step["id"], worker.holder)
@@ -180,6 +185,8 @@ def submit(worker, step, renew) -> Result:
             task = orchestrator.insert(db, prepared | {"request": _tag(step)}, now)
             state.log_event(db, task, "decision", {"autonomy": autonomy.decision_inputs(pick, admitted)}, now)
             store.add_ref(db, "opportunity", held["id"], "task", "task", task)
+            if night is not None and not night.take(held["id"], _CAPABILITY + held["digest"], task, now):
+                raise Stopped("budget", now + HOUR)
             instance_store.bump_state_version(db)
     except autonomy.BudgetRefused:
         raise Stopped("budget", tomorrow) from None

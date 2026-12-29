@@ -312,7 +312,7 @@ def test_an_outage_leaves_the_opportunity_exactly_as_it_was(world, monkeypatch, 
     assert discovery.sources(world.db) == [] and lk.look(world)["decision_reason"] == "nothing_found"
 
 
-def test_sleep_submits_nothing_and_reads_what_rest_asked_for(world, monkeypatch, web):
+def test_sleep_without_room_for_a_look_submits_nothing_and_reads_what_rest_asked_for(world, monkeypatch, web):
     lk.failed(world, monkeypatch)
     lk.allow(world)
     cycle = {"mode": "sleep", "owner_ref": ck.growthkit.CYCLE, "sleep_step": "nervous.induce"}

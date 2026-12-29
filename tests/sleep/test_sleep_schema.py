@@ -340,7 +340,8 @@ BAD = [
         "knowledge:abc", "knowledge:1 ", " knowledge:1", "knowledge:\n1", "knowledge:01", "knowledge:0",
         "knowledge:-1", "knowledge:" + "1" * 20, "Knowledge:1", "task:t-11", "task:" + UUID.upper(), "task:" + UUID[:-1],
         "task:" + UUID + "0", "task:" + UUID.replace("-", ""), "claim:c-9", "claim:" + "a" * 23, "claim:" + "A" * 24,
-        "claim:" + "a" * 25, "feedback:1.5")),
+        "claim:" + "a" * 25, "feedback:1.5", "opportunity:1", "opportunity:go_" + "0F" * 16, "opportunity:go_" + "0" * 31,
+        "opportunity:gs_" + "0f" * 16)),
     # L2: subject_digest is exactly 16 lowercase hex
     ("sleep_agenda", {"subject_digest": "0" * 64}), ("sleep_agenda", {"subject_digest": "0" * 17}),
     ("sleep_agenda", {"subject_digest": DIGEST.upper()}),
@@ -382,7 +383,7 @@ def test_every_reference_shape_a_missed_row_and_a_value_at_its_cap_are_accepted(
     db, _ = instance
     cycle(db)
     refs = ("knowledge:1", "hypothesis:22", "prediction:9223372036854775807", "feedback:7", "claim:" + "0a" * 12,
-            "task:" + UUID)
+            "task:" + UUID, "opportunity:go_" + "0f" * 16)
     for n, ref in enumerate(refs):
         item(db, f"sla_{n:032x}", ref=ref)
     big, small = ('{"x":"' + "a" * (cap - 8) + '"}' for cap in (262144, 65536))
