@@ -276,6 +276,9 @@ def held(db):
         out["skills"] = {"nervous_skills": _rows_of(db, "nervous_skills"),
                          "nervous_trials": _rows_of(db, "nervous_trials"),
                          "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'skill'")}
+    if present(db, "nervous_policies"):
+        out["policies"] = {"nervous_policies": _rows_of(db, "nervous_policies"),
+                           "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'policy'")}
     if present(db, "nervous_reviews"):
         out["side"] = {t: _rows_of(db, t) for t in ("nervous_reviews", "nervous_trial_days")}
     return out
@@ -298,7 +301,29 @@ def _insert_rows(copy, table, held_rows, keep=None, at=0):
     return len(rows)
 
 
-def _carry_skills(live, copy) -> dict:
+def _renumbered(held_rows, ledger):
+    """The live rows (from _rows_of) with each `ledger_id` as the copy numbers it (`ledger`, checkpoints._carry_ledger;
+    None: as they are); a ledger row the copy does not hold is named by none."""
+    if ledger is None:
+        return held_rows
+    at = held_rows["columns"].index("ledger_id")
+    return held_rows | {"rows": [(*r[:at], ledger.get(r[at]), *r[at + 1:]) for r in held_rows["rows"]]}
+
+
+def _carry_policies(live, copy) -> dict:
+    """Regulation's changes of a restored copy: the live file's rows verbatim, as the settings row whose values they
+    moved is, so a change undone since the archive is not in force again. `live` None (no live file was read, or it has
+    no such table): the copy's stand."""
+    if live is None:
+        return {}
+    copy.execute("DELETE FROM nervous_policies")
+    copy.execute("DELETE FROM nervous_refs WHERE owner_kind='policy'")
+    carried = _insert_rows(copy, "nervous_policies", live["nervous_policies"])
+    _insert_rows(copy, "nervous_refs", live["nervous_refs"])
+    return {"nervous_policies_carried": carried} if carried else {}
+
+
+def _carry_skills(live, copy, ledger=None) -> dict:
     """The skills of a restored copy (SPEC 4.8, AMENDMENTS B4): of the skills the archive holds, the copy keeps only
     those the live file still holds, and each as the live file holds it, with the live file's trials and source
     references, so a restore never brings back a retired, rolled-back, superseded or demoted skill, never undoes a
@@ -311,7 +336,7 @@ def _carry_skills(live, copy) -> dict:
     mine = {r[0] for r in copy.execute("SELECT id FROM nervous_skills")}
     keep = mine & held_ids
     copy.execute("DELETE FROM nervous_skills")          # their trials and references go by trigger
-    carried = _insert_rows(copy, "nervous_skills", live["nervous_skills"], keep,
+    carried = _insert_rows(copy, "nervous_skills", _renumbered(live["nervous_skills"], ledger), keep,
                            live["nervous_skills"]["columns"].index("id"))
     _insert_rows(copy, "nervous_trials", live["nervous_trials"], keep, live["nervous_trials"]["columns"].index(
         "skill_id"))
@@ -322,14 +347,14 @@ def _carry_skills(live, copy) -> dict:
     return out
 
 
-def _carry_side(live, copy) -> None:
+def _carry_side(live, copy, ledger=None) -> None:
     """Schema 42's side tables, after the skills (whose delete took the copy's reviews with them): the live file's
     reviews of the skills the copy holds, and per day the higher count of trial operations of the two files. `live`
     None (the live file has no such tables): the copy's days stand."""
     if live is None:
         return
     skills = {i for (i,) in copy.execute("SELECT id FROM nervous_skills")}
-    reviews = live["nervous_reviews"]
+    reviews = _renumbered(live["nervous_reviews"], ledger)
     copy.execute("DELETE FROM nervous_reviews")
     _insert_rows(copy, "nervous_reviews", reviews, skills, reviews["columns"].index("skill_id"))
     for row in live["nervous_trial_days"]["rows"]:
@@ -338,12 +363,14 @@ def _carry_side(live, copy) -> None:
         _put_trial_day(copy, spent["day"], max(used, spent["used"]), max(method_used, spent["method_used"]))
 
 
-def carry(live, copy) -> dict:
+def carry(live, copy, ledger=None) -> dict:
     """AMENDMENTS B4: inside a restore's transaction on `copy` (checkpoints._replay; or one of its own), delete every
     row of each CARRIED table the copy has and insert the live file's rows verbatim (`live`, from held()), so a
     restore never brings back a revoked grant, a grant the live file does not hold, or a refunded budget. `live` None
     (no live file read, or one without nervous tables): the copy keeps no grant and no usage; nothing is granted until
-    the owner grants again. Then the copy's orphan references go. Returns the counts."""
+    the owner grants again. Regulation's changes, the skills and their reviews: _carry_policies, _carry_skills,
+    _carry_side; `ledger` says which row of the copy's improvement ledger is which of the live file's. Then the copy's
+    orphan references go. Returns the counts."""
     if not present(copy, "nervous_grants"):
         return {}
     out = {}
@@ -362,10 +389,12 @@ def carry(live, copy) -> dict:
                              rows)
             if rows:
                 out[f"{table}_carried"] = len(rows)
+        if present(copy, "nervous_policies"):
+            out.update(_carry_policies(live.get("policies") if live else None, copy))
         if present(copy, "nervous_skills"):
-            out.update(_carry_skills(live.get("skills") if live else None, copy))
+            out.update(_carry_skills(live.get("skills") if live else None, copy, ledger))
         if present(copy, "nervous_reviews"):
-            _carry_side(live.get("side") if live else None, copy)
+            _carry_side(live.get("side") if live else None, copy, ledger)
         orphans = purge_orphans(copy)
         if orphans:
             out["nervous_refs"] = orphans

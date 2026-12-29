@@ -7,6 +7,7 @@ import json
 from neuroscifi.growth import discovery, forecasts, queue
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import store
+from neuroscifi.webcortex import projects
 
 T0 = 1_800_000_000.0
 DAY = 86400.0
@@ -76,6 +77,13 @@ def skill(db, n: int, *, source: int | None = None, state: str = "active", reaso
         write(db, "INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES('skill', ?, 'episode', ?)",
               (skill_id(n), episode_id(source)))
     return skill_id(n)
+
+
+def tag(db, project: str, *tasks) -> None:
+    """The owner's tag of tasks, in its stored form."""
+    with store.write(db):
+        for n in tasks:
+            projects.tag(db, "task", task_id(n), projects.name(project))
 
 
 def opportunity(db, evidence, *, now=T0, kind="atomic", effect_class=EFFECT, **kw) -> str:

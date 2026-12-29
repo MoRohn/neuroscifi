@@ -194,6 +194,18 @@ def test_a_withdrawn_opportunity_keeps_only_the_steps_that_were_done(db, oid):
     assert growth.get(db, oid) is not None
 
 
+def test_a_step_that_failed_or_ran_out_of_time_is_kept_when_its_opportunity_is_withdrawn(db, oid):
+    ended = {}
+    for n, end in enumerate(("done", "failed", "cancelled", "expired"), 1):
+        ended[queue.add(db, oid, "trial", n, {}, T0)] = end
+    for step, end in ended.items():
+        kit.lease(db, step)
+        queue.finish(db, step, OWNER, end, why="no_room", now=T0 + 1)
+    waiting = queue.add(db, oid, "trial", 5, {}, T0)
+    assert queue.drop_unfinished(db, oid) == 1 and queue.get(db, waiting) is None
+    assert {s["id"]: s["state"] for s in queue.steps(db)} == ended
+
+
 def test_a_lease_names_its_holder_and_what_it_was_taken_for(db, oid):
     step = queue.add(db, oid, "trial", 1, {}, T0)
     for kw in ({"holder": ""}, {"mode": "dream"}, {"owner_ref": "task:7"}):

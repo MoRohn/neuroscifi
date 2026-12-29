@@ -259,6 +259,9 @@ _REST_FAMILY = _DIALOGUE_SURFACES + "test_a_removed_family_leaves_no_timing_eith
 _NERVOUS_42 = "tests/nervous/test_nervous_schema_42.py::"
 _GROWTH_BY = ("instance.governance:purge_growth", "growth.store:purge")
 _GROWTH_REPLAY = ("instance.governance:_premise_cascade", "growth.store:carry", *_WEB_REPLAY)
+_UNDONE = "tests/growth/test_restore_undone.py::"
+_GROWTH_PROJECT = (_GROWTH_FORGET + "test_a_removed_project_takes_its_opportunities_steps_and_open_forecasts_and_leaves_"
+                   "no_digest")
 _GROWTH_BACK = _GROWTH_RESTORE + "test_nothing_forgotten_undone_or_spent_comes_back"
 _ENTITY_CASE = _REACH + "test_an_entity_holding_the_name_in_another_case_is_relabelled"
 
@@ -770,10 +773,12 @@ INDIVIDUAL = {
         test=(_LANE_K + "test_forgetting_drops_the_reflection_lines_that_name_it",)),
     "improvement_ledger": Rule(
         "audit", "Every adopted or reverted change of a strategy: run ids, numbers and reason codes, never a scope or "
-        "free text; append-only (triggers). The owner's reverts are carried into a restored copy.",
-        replay=("instance.checkpoints:_live_reverts",),
+        "free text; append-only (triggers). The owner's reverts are carried into a restored copy, and every row that a "
+        "skill, a review or a method version the copy holds names.",
+        replay=("instance.checkpoints:_live_reverts", "instance.checkpoints:_carry_ledger"),
         test=(_LANE_K + "test_the_permanent_ledger_keeps_no_free_text",
-              _LANE_K + "test_a_restore_keeps_the_owners_revert_in_force")),
+              _LANE_K + "test_a_restore_keeps_the_owners_revert_in_force",
+              _UNDONE + "test_a_restore_keeps_every_revert_of_a_capability_and_each_skill_names_its_own")),
     # ---- voice (migrations 9, 11) ----
     "voice_sessions": Rule(
         "cascade", "`nsf voice forget` deletes the session (and the research its words created); every session's "
@@ -1253,8 +1258,11 @@ INDIVIDUAL = {
               _NERVOUS_SCHEMA_31 + "test_a_trial_is_figures_only_append_only_and_goes_with_its_skill")),
     "nervous_policies": Rule(
         "numbers", "Regulation's policy changes: a regulated field's name, its value before and after (numbers), the "
-        "signal and the guard measured (figures), fixed words and times.",
-        test=(_NERVOUS_SCHEMA_31 + "test_a_policy_holds_figures_only_and_moves_once",)),
+        "signal and the guard measured (figures), fixed words and times. A restore carries the live file's rows verbatim, "
+        "so a change undone since is not in force again.",
+        replay=("nervous.record:carry",),
+        test=(_NERVOUS_SCHEMA_31 + "test_a_policy_holds_figures_only_and_moves_once",
+              _UNDONE + "test_a_tuning_undone_after_the_archive_is_not_in_force_in_the_copys_history")),
     # (migration 32; nervous/record.py writes them for the mesh: a device's request, the owner's approval or
     # revocation, a delegated operation and its result, the nonces of signed messages)
     "nervous_devices": Rule(
@@ -1402,13 +1410,14 @@ INDIVIDUAL = {
     # ---- growth and Rest (migration 42; growth/, rest/ and nervous/record.py write them) ----
     "growth_opportunities": Rule(
         "orphan", "What could be learned or changed, and what became of it: digests, fixed words, predicate names, "
-        "figures and typed references. When a forget takes its last evidence, or its skill or the skill's body, it is "
-        "withdrawn (`lapsed` when it was retained): the row stays, naming nothing, so that it is not proposed again "
-        "on the same evidence. A removed project's digest is cleared (instance.forgetting:forget). A restore keeps "
-        "what both files hold as the live file has it, and brings the live file's closed ones stripped to digests.",
+        "figures and typed references. When a forget takes its last evidence, or its skill, a skill its plan rests on "
+        "or the body of one, it is withdrawn (`lapsed` when it was retained): the row stays, naming nothing, so that it "
+        "is not proposed again on the same evidence. A removed project's go (instance.forgetting:forget). A restore "
+        "keeps what both files hold as the live file has it, and brings the live file's closed ones stripped to their "
+        "digests and the evidence the copy holds.",
         by=(*_GROWTH_BY, "growth.store:forget_project"), replay=_GROWTH_REPLAY,
         test=(_GROWTH_FORGET + "test_forgetting_the_evidence_withdraws_what_rested_on_it",
-              _GROWTH_FORGET + "test_a_removed_project_leaves_no_digest", _GROWTH_BACK)),
+              _GROWTH_PROJECT, _GROWTH_BACK)),
     "growth_refs": Rule(
         "cascade", "What a row of growth rests on or made, as a kind and an id. A row goes with what it names (an "
         "episode, a skill, a research task, a knowledge item, the last claim of an id: the triggers "
@@ -1417,19 +1426,24 @@ INDIVIDUAL = {
         test=(_GROWTH_FORGET + "test_every_reference_goes_with_what_it_names", _GROWTH_BACK)),
     "growth_steps": Rule(
         "orphan", "The leased work queue: fixed words, figures, typed references, a worker's name and times. The steps "
-        "not done go with their opportunity's withdrawal. A restore keeps the live file's steps of the opportunities "
+        "still queued or leased go with their opportunity's withdrawal, and all of them with a removed project's "
+        "opportunity. A restore keeps the live file's steps of the opportunities "
         "both hold, none leased.",
-        by=(*_GROWTH_BY, "growth.queue:drop_unfinished"), replay=(*_GROWTH_REPLAY, "growth.queue:carry"),
-        test=(_GROWTH_FORGET + "test_forgetting_the_evidence_withdraws_what_rested_on_it", _GROWTH_BACK)),
+        by=(*_GROWTH_BY, "growth.queue:drop_unfinished", "growth.store:forget_project", "growth.queue:drop"),
+        replay=(*_GROWTH_REPLAY, "growth.queue:carry"),
+        test=(_GROWTH_FORGET + "test_forgetting_the_evidence_withdraws_what_rested_on_it", _GROWTH_PROJECT,
+              _GROWTH_BACK)),
     "growth_forecasts": Rule(
-        "orphan", "What was expected and what came of it: a probability, figures, fixed words and digests. A removed "
-        "project's open forecasts are resolved `unknown` and its digest is cleared from every row; a restore keeps the "
-        "live file's rows of those both hold, and none whose opportunity the copy lacks. Those about when a person comes "
+        "orphan", "What was expected and what came of it: a probability, figures, fixed words and digests. The "
+        "open ones of an opportunity a forget withdraws are resolved `unknown`. A removed project's open forecasts and "
+        "those of its opportunities are deleted, and its digest is cleared from the rest; a restore keeps the live "
+        "file's rows of those both hold, and none whose opportunity the copy lacks. Those about when a person comes "
         "back are deleted with the person, and with the gaps they were made from (rest.observe:prune).",
-        by=("growth.store:forget_project", "growth.forecasts:forget_project", "growth.forecasts:forget_subject",
+        by=(*_GROWTH_BY, "growth.forecasts:close_unknown", "growth.store:forget_project",
+            "growth.forecasts:forget_project", "growth.forecasts:forget_subject",
             "rest.observe:forget_person"),
         replay=("growth.store:carry", "growth.forecasts:carry"),
-        test=(_GROWTH_FORGET + "test_a_removed_project_leaves_no_digest", _GROWTH_BACK,
+        test=(_GROWTH_PROJECT, _GROWTH_BACK,
               "tests/rest/test_rest_entry.py::test_a_forgotten_person_takes_their_forecasts_and_leaves_the_others",
               "tests/rest/test_rest_entry.py::test_a_restore_brings_back_no_forgotten_timing")),
     "growth_methods": Rule(
@@ -1750,8 +1764,12 @@ SETTINGS = {
                               "measured (learning_gate.py): the live file's, field by field; numbers only."),
     "learning_gate.undone": ("joined", "What the owner undid of what the agent learned, by id or kind of place: an "
                              "undo is permanent, so the copy holds the archive's marks and the live file's."),
-    "learning_gate.refused": ("joined", "The changes never to make again (a setting or procedure id and a direction), "
-                              "written by an undo: the archive's and the live file's."),
+    "learning_gate.refused": ("joined", "The changes never to make again, written by an undo: a setting or a skill's "
+                              "lineage and a direction, or a skill's lineage and the id of an episode the owner took "
+                              "back from it. The copy holds the archive's and the live file's; a mark that names an "
+                              "episode goes with it, live and in the copy (nervous/record.purge_orphans; tests/nervous/"
+                              "test_typed_skill_refusals.py::test_a_mark_is_carried_by_a_restore_and_goes_with_its_"
+                              "episode)."),
     "learning_gate.v2": ("kept", "That the gate's one-time step ran on this file, and its counts: the archive's own, so "
                          "an archive from before the step still gets it."),
     "foresight.mode": ("carried", "Foresight's mode (foresight/config.py): off, observe, shadow or active, as "

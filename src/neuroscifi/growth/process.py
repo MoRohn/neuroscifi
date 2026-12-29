@@ -86,30 +86,18 @@ def notice(db, *, kind: str, source: str, environment: str, env_class: str, effe
         if (given and not evidence) or None in parts:
             return Noticed("", "gone")
         lineages = sorted({p["lineage"] for p in parts})
-        digest = store.digest_of(db, kind, environment, env_class, effect_class, lineages)
-        same = db.execute("SELECT id, state, updated_at FROM growth_opportunities WHERE digest=? "
-                          "ORDER BY updated_at DESC, rowid DESC", (digest,)).fetchall()
-        for opportunity_id, state, _at in same:
-            if state not in vocab.CLOSED_STATES:
-                _add_evidence(db, opportunity_id, evidence)
-                return Noticed(opportunity_id, "merged")
-        seen = {(k, r) for i, *_ in same for _role, k, r in store.refs(db, "opportunity", i, "evidence")}
-        if same and seen.issuperset(evidence):
-            store.update(db, same[0][0], same[0][2], hold="suppressed")
-            return Noticed(same[0][0], "suppressed")
         noted = store.note(db, kind=kind, source=source, environment=environment, env_class=env_class,
                            effect_class=effect_class, shape=shape, evidence=evidence, now=now, lineages=lineages,
                            project=project, parent=parent, depth=depth)
         if not noted.new:
-            return Noticed(noted.id, "suppressed" if same else "held")
+            held = store.get(db, noted.id)
+            same = held["digest"] == store.digest_of(db, kind, environment, env_class, effect_class, lineages,
+                                                     store.project_of(db, evidence, project))
+            return Noticed(noted.id, "suppressed" if held["state"] in vocab.CLOSED_STATES else
+                           "merged" if same else "held")
         for part in parts:
             store.add_ref(db, "opportunity", noted.id, "component", "skill", part["id"])
         return Noticed(noted.id, "new")
-
-
-def _add_evidence(db, opportunity_id: str, evidence) -> None:
-    for ref_kind, ref in evidence:
-        store.add_ref(db, "opportunity", opportunity_id, "evidence", ref_kind, ref)
 
 
 # ---- what an opportunity rests on ---------------------------------------------------------------------------------------

@@ -173,8 +173,14 @@ def on_clock_break(db, now: float) -> int:
 
 
 def drop_unfinished(db, opportunity_id: str) -> int:
-    """The steps of a withdrawn opportunity go, but for those done."""
-    return db.execute("DELETE FROM growth_steps WHERE opportunity_id=? AND state!='done'", (opportunity_id,)).rowcount
+    """The steps of a withdrawn opportunity that are still queued or leased go; what ended, well or not, is kept."""
+    return db.execute("DELETE FROM growth_steps WHERE opportunity_id=? AND state IN ('queued','leased')",
+                      (opportunity_id,)).rowcount
+
+
+def drop(db, opportunity_id: str) -> int:
+    """Every step of an opportunity that is itself removed (store.forget_project)."""
+    return db.execute("DELETE FROM growth_steps WHERE opportunity_id=?", (opportunity_id,)).rowcount
 
 
 def carry(live: list | None, copy, keep) -> set:

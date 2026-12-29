@@ -8,7 +8,9 @@ import pytest
 import growthkit as kit
 from growthkit import DAY, T0
 from neuroscifi.growth import store as growth, vocab
+from neuroscifi.instance import store
 from neuroscifi.instance.errors import Conflict, NotFound, ValidationError
+from neuroscifi.webcortex import projects
 
 
 @pytest.fixture
@@ -110,7 +112,9 @@ def test_one_open_opportunity_stands_for_a_thing(db):
     again = growth.note(db, kind="atomic", source="retry", environment="files", env_class=kit.CLASS,
                         effect_class=kit.EFFECT, shape={}, evidence=[("episode", kit.episode_id(2))], now=T0 + 1)
     assert first.new and again == (first.id, False)
-    assert growth.refs(db, "opportunity", first.id) == [("evidence", "episode", kit.episode_id(1))]
+    both = [("episode", kit.episode_id(n)) for n in (1, 2)]
+    assert growth.refs(db, "opportunity", first.id) == [("evidence", *e) for e in both]
+    assert growth.get(db, first.id)["evidence_digest"] == growth.evidence_digest(both)
     digest = growth.get(db, first.id)["digest"]
     with pytest.raises(sqlite3.IntegrityError):               # the file refuses a second one too
         kit.write(db, "INSERT INTO growth_opportunities(id, digest, kind, source, state, environment, env_class, "
@@ -130,11 +134,29 @@ def test_what_was_turned_down_comes_back_only_on_new_evidence(db):
     assert grown.new and grown.id != first
 
 
+def test_what_joined_an_open_opportunity_was_turned_down_with_it(db):
+    first = noted(db, 1)
+    same = dict(kind="atomic", source="retry", environment="files", env_class=kit.CLASS, effect_class=kit.EFFECT,
+                shape={})
+    one, two = [("episode", kit.episode_id(1))], [("episode", kit.episode_id(2))]
+    assert growth.note(db, **same, evidence=two, now=T0 + 1) == (first, False)
+    growth.advance(db, first, "noted", "rejected", T0 + 2)
+    for seen in (one, two, two + one):
+        assert growth.note(db, **same, evidence=seen, now=T0 + 3) == (first, False)
+    assert growth.get(db, first)["hold"] == "suppressed"
+    again = growth.note(db, **same, evidence=one, counts={"files_create": 9}, now=T0 + 4)
+    assert again.new                                            # (seen more often than before)
+    assert growth.note(db, **same, evidence=one, counts={"files_create": 10}, now=T0 + 5) == (again.id, False)
+    growth.advance(db, again.id, "noted", "rejected", T0 + 6)
+    assert growth.note(db, **same, evidence=one, counts={"files_create": 10}, now=T0 + 7) == (again.id, False)
+
+
 def test_one_change_of_method_is_looked_at_at_a_time(db):
     first = noted(db, 1, kind="method")
     other = growth.note(db, kind="method", source="method", environment="web", env_class="f" * 16,
                         effect_class="f" * 16, shape={}, evidence=[("episode", kit.episode_id(2))], now=T0)
     assert other == (first, False)
+    assert growth.refs(db, "opportunity", first) == [("evidence", "episode", kit.episode_id(1))]
     assert noted(db, 1, effect_class="f" * 16) != first        # (another kind is not held back by it)
 
 
@@ -173,7 +195,44 @@ def test_a_reference_is_typed_and_written_once(db):
             growth.add_ref(db, *bad)
 
 
+def test_the_evidence_of_two_projects_and_of_none_makes_three_opportunities(db):
+    for n in (3, 4):
+        kit.task(db, n)
+    kit.tag(db, "Harbour House", 1, 4)
+    kit.tag(db, "Allotment", 2)
+    ours, theirs, standing = (noted(db, n) for n in (1, 2, 3))              # the same need three times
+    held = [growth.get(db, o) for o in (ours, theirs, standing)]
+    assert [h["project_digest"] for h in held] == [growth.project_digest(db, "Harbour House"),
+                                                   growth.project_digest(db, "allotment"), None]
+    assert len({h["digest"] for h in held}) == 3
+    same = dict(kind="atomic", source="retry", environment="files", env_class=kit.CLASS, effect_class=kit.EFFECT,
+                shape={}, now=T0 + 1)
+    assert growth.note(db, **same, evidence=[("episode", kit.episode_id(4))], project="harbour house") == (ours, False)
+    assert growth.refs(db, "opportunity", ours) == [("evidence", "episode", kit.episode_id(n)) for n in (1, 4)]
+    before = kit.rows(db, "growth_refs")
+    for episodes, project in (((1, 2), None), ((1, 3), None), ((2,), "Harbour House"), ((3,), "Allotment"), ((1,), " ")):
+        with pytest.raises(ValidationError):
+            growth.note(db, **same, evidence=[("episode", kit.episode_id(n)) for n in episodes], project=project)
+    assert kit.rows(db, "growth_refs") == before
+
+
+def test_whose_evidence_is_says_the_owners_tag_and_for_what_has_none_the_caller(db):
+    known, claim = kit.knowledge(db, 12), kit.claim(db, 7, 1)
+    kit.tag(db, "Harbour House", 1)
+    with store.write(db):
+        projects.tag(db, "knowledge", known, "allotment")
+    skill = [("skill", kit.skill_id(1))]
+    for evidence, project, owner in (([("task", kit.task_id(1))], None, "harbour house"),
+                                     ([("claim", claim)], None, "harbour house"),
+                                     ([("knowledge", str(known))], None, "allotment"),
+                                     ([("task", kit.task_id(2))], None, None), (skill, None, None),
+                                     (skill, "Allotment", "allotment"),
+                                     ([*skill, ("episode", kit.episode_id(1))], None, "harbour house")):
+        assert growth.project_of(db, evidence, project) == owner, evidence
+
+
 def test_a_projects_name_is_held_as_a_salted_digest(db, tmp_path):
+    kit.tag(db, "Harbour House", 1)
     oid = noted(db, 1, project="Harbour House")
     digest = growth.get(db, oid)["project_digest"]
     assert len(digest) == 16 and digest == growth.project_digest(db, "Harbour House")

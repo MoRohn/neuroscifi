@@ -145,11 +145,12 @@ def links(db, *, skill_id: str | None = None, method_id: str | None = None) -> l
                       ).fetchall()
 
 
-def carry(live: list, live_links: list, copy) -> set:
-    """In a restored copy: the live file's versions as they stand, and its links of the skills the copy holds."""
+def carry(live: list, live_links: list, copy, ledger: dict | None = None) -> set:
+    """In a restored copy: the live file's versions as they stand, each naming its row of the improvement ledger by the
+    copy's number (`ledger`, checkpoints._carry_ledger; None: as they are), and its links of the skills the copy holds."""
     copy.execute("DELETE FROM growth_method_links")
     copy.execute("DELETE FROM growth_methods")
-    put(copy, "growth_methods", live)
+    put(copy, "growth_methods", live if ledger is None else [r | {"ledger_id": ledger.get(r["ledger_id"])} for r in live])
     skills = {i for (i,) in copy.execute("SELECT id FROM nervous_skills")}
     put(copy, "growth_method_links", [r for r in live_links if r["skill_id"] in skills])
     return {r["id"] for r in live}

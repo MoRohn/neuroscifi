@@ -302,12 +302,14 @@ def _forget_project(db, name, now) -> dict:
     with store.write(db):
         surfaces = db.execute("UPDATE web_surfaces SET project=NULL WHERE project=?", (project,)).rowcount
         tags = db.execute("DELETE FROM web_projects WHERE project=?", (project,)).rowcount
-        grown = growth.forget_project(db, project, now)
+        grown = growth.forget_project(db, project)
         if not surfaces and not tags and not grown:
             return {"status": "absent", "effects": {}}
         from . import governance
+        sleep = governance.purge_sleep(db, now) if grown else {}     # (a night's report may name what went)
         stale = governance._stale_all(db)
-        effects = {"surfaces": surfaces, "tags": tags, **({"growth": grown} if grown else {}), "checkpoints_stale": stale,
+        effects = {"surfaces": surfaces, "tags": tags, **({"growth": grown} if grown else {}),
+                   **({"sleep": sleep} if sleep else {}), "checkpoints_stale": stale,
                    "state_version": store.bump_state_version(db)}
         db.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES('project','project',?,?)",
                    (now, json.dumps(effects, sort_keys=True)))
