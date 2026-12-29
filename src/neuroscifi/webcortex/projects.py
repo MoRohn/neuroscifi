@@ -636,18 +636,22 @@ def holds_token(db, text) -> bool:
 def holds_name(db, text) -> bool:
     """Whether `text` holds the name of a project in a writing the privacy screen does not see (it looks for the names as
     private terms): the same skeleton (`holds_token`) as whole words, or as whole parts of them (`_parted`) from `_ENOUGH`
-    letters on. A name with a sign in it ("c++") only as written."""
+    letters on. A name with a sign in it ("c++") only as written, but an apostrophe in a name is a separator or nothing,
+    there and in the text ("anna's kitchen" is in "annas-kitchen2")."""
     held_names = names(db)
     readings, readable = _readings(text) if held_names else ([], True)
     if _unreadable(readings, readable):
         return True
-    asked = _asked(readings + _readings(text, above=True)[0])
+    readings += _readings(text, above=True)[0]
+    asked, apart = _asked(readings), _asked([r.replace("'", " ") for r in readings])
     for folded in {_folded(n) for held_name in held_names for n in (held_name, *_readings(held_name, spelled=True)[0])}:
-        token = _token(folded, project=True)
-        if re.sub(r"[\s\-_.\u00b7]+", "", folded) != "".join(_words(folded)):
-            token = _Token("", folded, "")
-        if any(_writings(asked, token)):
-            return True
+        # (the name as it is comes last, so one without an apostrophe is looked for in the text as it is only)
+        for said, where in {folded.replace("'", " "): apart, folded.replace("'", ""): apart, folded: asked}.items():
+            token = _token(said, project=True)
+            if re.sub(r"[\s\-_.\u00b7]+", "", said) != "".join(_words(said)):
+                token = _Token("", said, "")
+            if any(_writings(where, token)):
+                return True
     return False
 
 
