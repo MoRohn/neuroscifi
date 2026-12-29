@@ -48,6 +48,9 @@ class Facts(_Refuses):
     """The portable facts (kernel name, version, architecture, processor count, memory from the C library); the
     rest is unreadable, with the sentence."""
 
+    def boot(self) -> Unreadable:
+        return Unreadable(sentence(self._kernel, "facts"))
+
     def describe(self, *, run=None, which=None, uname=None):
         u = uname or select.uname()
         why = Unreadable(sentence(self._kernel, "facts"))

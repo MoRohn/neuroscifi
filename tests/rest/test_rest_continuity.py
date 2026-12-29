@@ -1,7 +1,11 @@
 """rest/run.py's watch: what breaks it, what that does to the gap, the history and an open period, and what does not."""
+from types import SimpleNamespace
+
 import pytest
 
+from neuroscifi import machine as machine_layer
 from neuroscifi.growth import queue
+from neuroscifi.machine import select
 from neuroscifi.rest import observe, run
 from restkit import HOLDER, MINUTE, NOON, OTHER, more
 
@@ -143,6 +147,15 @@ def test_the_clocks_of_this_machine():
         pytest.skip("no boot identity here")
     assert first.now == 5.0 and first.boot == second.boot and first.mono <= second.mono
     assert first.boottime >= first.mono
+
+
+def test_the_boot_is_asked_of_the_machine_layer_and_without_one_there_are_no_clocks():
+    named = SimpleNamespace(facts=SimpleNamespace(boot=lambda: "boot-1"))
+    with machine_layer.use(named):
+        assert run.moment(lambda: 5.0).boot == "boot-1"
+    for kernel in ("darwin", "sunos5"):
+        with machine_layer.use(select.build(kernel)):
+            assert run.moment() is None
 
 
 @pytest.mark.parametrize("word", BREAKS)
