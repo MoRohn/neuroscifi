@@ -988,13 +988,56 @@ _LEDGER_ROW = ("capability", "level", "change", "evidence", "generalisation", "r
 
 def _live_reverts(db):
     """The improvement ledger's owner reverts in force in the live file: for each capability whose latest row is the
-    owner's 'revert', that row (_LEDGER_ROW). A restore carries them like quiet (review1 CL3): an archive taken before
+    owner's 'revert', that row (its id, then _LEDGER_ROW). A restore carries them like quiet (review1 CL3): an archive taken before
     the revert must not switch strategy selection back on."""
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='improvement_ledger'").fetchone() is None:
         return []
-    return db.execute(f"SELECT {','.join('l.' + c for c in _LEDGER_ROW)} FROM improvement_ledger l WHERE l.id IN "
+    return db.execute(f"SELECT {','.join('l.' + c for c in ('id', *_LEDGER_ROW))} FROM improvement_ledger l WHERE l.id IN "
                       "(SELECT max(id) FROM improvement_ledger GROUP BY capability) AND l.decision='revert' AND "
                       "l.decided_by='owner' ORDER BY l.id").fetchall()
+
+
+def _live_named(db):
+    """The improvement ledger's rows that a row a restore carries names (`ledger_id`): (the skill it is about, None for
+    a method version, which is always carried; the ledger row's id; _LEDGER_ROW)."""
+    out = []
+    for table, skill in (("nervous_skills", "t.id"), ("nervous_reviews", "t.skill_id"), ("growth_methods", "NULL")):
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+            out += db.execute(f"SELECT {skill},{','.join('l.' + c for c in ('id', *_LEDGER_ROW))} FROM {table} t "
+                              "JOIN improvement_ledger l ON l.id=t.ledger_id").fetchall()
+    return out
+
+
+def _carry_ledger(copy, reverts, named, carried):
+    """Append to the copy's improvement ledger the owner's reverts in force (`reverts`, noted in `carried`) and every
+    row that a skill, review or method version the copy will hold names (`named`), in the live file's order. Returns
+    {a row's id in the live file: its id in the copy}: the same one, unless the copy uses that number for another row."""
+    skills = {i for (i,) in copy.execute("SELECT id FROM nervous_skills")}
+    rows = {number: row for skill, number, *row in named if skill is None or skill in skills}
+    again = set()
+    for number, *row in reverts:
+        # The owner's revert of a strategy or rule (improvement ledger, append-only) is carried like a setting: the
+        # copy gets the same row appended unless its own latest row for that capability is already that revert.
+        capability, created_at = row[0], row[-1]
+        latest = copy.execute("SELECT decision, decided_by, created_at FROM improvement_ledger WHERE capability=? "
+                              "ORDER BY id DESC LIMIT 1", (capability,)).fetchone()
+        if latest is not None and latest[:2] == ("revert", "owner") and latest[2] >= created_at:
+            continue
+        rows[number] = row
+        again.add(number)
+        carried[f"improvement_ledger:{capability}"] = {"from": latest[0] if latest else None, "to": "revert"}
+    out = {}
+    for number, row in sorted(rows.items()):
+        same = None if number in again else copy.execute(
+            f"SELECT id FROM improvement_ledger WHERE {' AND '.join(c + '=?' for c in _LEDGER_ROW)} "
+            "ORDER BY id=? DESC LIMIT 1", (*row, number)).fetchone()
+        if same is None:
+            last = copy.execute("SELECT coalesce(max(id), 0) FROM improvement_ledger").fetchone()[0]
+            same = (max(number, last + 1),)
+            copy.execute(f"INSERT INTO improvement_ledger(id,{','.join(_LEDGER_ROW)}) "
+                         f"VALUES(?{',?' * len(row)})", (*same, *row))
+        out[number] = same[0]
+    return out
 
 
 def _artifact_store():
@@ -1050,7 +1093,7 @@ def _read_forgets(db, now, wanted=None):
         # What the owner undid of what the agent learned, and their own values of what it tunes: joined with the
         # copy's, so a restore never brings an undone learning back (learning_gate.carry).
         "learning_gate": learning_gate.held(db),
-        "reverts": _live_reverts(db),
+        "reverts": _live_reverts(db), "ledger": _live_named(db),
         # Cameras and partners forgotten by name (governance.SCOPE_KINDS): their changepoints carry no tombstone, so
         # the deletion log is the record, as for epochs below.
         "scopes": [(kind, label, json.loads(effects).get("state_version", float("inf")), requested_at, effects)
@@ -1084,7 +1127,8 @@ def _read_forgets(db, now, wanted=None):
         # other, and what the live file invalidated or rolled back stays so (learning/record.replay; None: no tables).
         "learning": _learning_record().held(db),
         # The nervous grants, their usage (and devices) the live file holds: the copy holds exactly these, so a restore
-        # never brings back a revoked grant or refunds a spent budget (nervous/record.carry; None: no nervous tables).
+        # never brings back a revoked grant or refunds a spent budget; and regulation's changes, so one undone since is
+        # not in force again (nervous/record.carry; None: no nervous tables).
         "nervous": _nervous_record().held(db),
         # The owner's foresight corrections and the versions' states the live file holds: the copy gets them verbatim,
         # so a deleted correction or a rollback is never undone (foresight/store.carry; None: no foresight tables).
@@ -1240,17 +1284,7 @@ def _replay(copy, forgets, now):
     # The clean-up the live file's own forgets left beside it (governance.schedule_cleanup) is not the copy's: an
     # archive written while one was pending would otherwise keep its salted digests of a forgotten task's URLs.
     copy.execute("DELETE FROM meta WHERE key=?", (governance.CLEANUP_KEY,))
-    for row in (forgets.get("reverts") or []) if forgets else []:
-        # The owner's revert of a strategy or rule (improvement ledger, append-only) is carried like a setting: the
-        # copy gets the same row appended unless its own latest row for that capability is already that revert.
-        capability, created_at = row[0], row[-1]
-        latest = copy.execute("SELECT decision, decided_by, created_at FROM improvement_ledger WHERE capability=? "
-                              "ORDER BY id DESC LIMIT 1", (capability,)).fetchone()
-        if latest is not None and latest[:2] == ("revert", "owner") and latest[2] >= created_at:
-            continue
-        copy.execute(f"INSERT INTO improvement_ledger({','.join(_LEDGER_ROW)}) VALUES({','.join('?' * len(row))})",
-                     row)
-        carried[f"improvement_ledger:{capability}"] = {"from": latest[0] if latest else None, "to": "revert"}
+    ledger = _carry_ledger(copy, forgets["reverts"], forgets["ledger"], carried) if forgets else None
     candidates = _root_candidates(copy) if roots or kind_scopes else {}
     applied = 0
     for tomb in tombstones:
@@ -1395,7 +1429,7 @@ def _replay(copy, forgets, now):
     archived_removed = {"artifact_bytes": _artifact_store().replay_archived(copy),
                         "captures": _capture_store().replay_archived(copy)}
     # And the nervous grants and usage (schema 29): the live file's rows verbatim (AMENDMENTS B4).
-    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
+    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy, ledger)
     # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
     nervous_carried.update(_nervous_record().empty_mesh(copy))
     # And foresight's corrections and version states (schema 38): the live file's (the replayed forgets' triggers
@@ -1405,7 +1439,7 @@ def _replay(copy, forgets, now):
     # partner scrub above took what they reach).
     dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy, now)
     # Growth's and Rest's (schema 42), after the nervous skills, whose replacement took the rows that name them.
-    growth_carried = _growth_store().carry(forgets.get("growth") if forgets else None, copy, now)
+    growth_carried = _growth_store().carry(forgets.get("growth") if forgets else None, copy, now, ledger)
     rest_carried = _rest_observe().carry(forgets.get("rest") if forgets else None, copy, now)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now

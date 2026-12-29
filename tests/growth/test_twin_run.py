@@ -40,7 +40,8 @@ DECLARED = {
 # What 05ee925e already does wrong and the week shows only now. Not a declared difference: nothing here is wanted. Each
 # entry holds the exact wrong rows; the comparison fails when one changes or is gone, so whoever mends the defect
 # deletes its entry and declares the right rows. None today: the week undoes one skill only since difference 14, so the
-# restore defect of tests/growth/test_twin_known_defects.py no longer shows in it.
+# restore defect of 05ee925e (of two skills undone, one revert carried) no longer showed in it; it is mended, and
+# tests/growth/test_restore_undone.py holds it.
 KNOWN_DEFECTS = []
 
 # An entry as KNOWN_DEFECTS holds them, for the tests of the mechanism itself; its rows are planted there.
