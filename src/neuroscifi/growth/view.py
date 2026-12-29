@@ -35,6 +35,17 @@ WHY = {
     "not_home_only": "It does not rest only on work done on your machine.",
     "refused_source": "It rests on a request you took back.",
     "no_sandbox_trials": "No trial on a copy was passed, so it was not used.",
+    "component_inactive": "A procedure it is built from is no longer in use as it was.",
+    "component_unsupported": "A procedure it is built from has not enough checked examples or passed trials itself.",
+    "incomplete_run": "The trials of the whole on copies were not enough to use it.",
+    "duplicate": "A procedure in use already does the same.",
+    # building one from others (nervous/compose.py WORDS)
+    "no_cover": "The procedures in use do not do all of it together.",
+    "unmet_pre": "One of the procedures needs something that is not there.",
+    "incompatible": "One procedure leaves a file in a form the next one cannot read.",
+    "input_changed": "One procedure would read what another has just made, and that cannot be checked yet.",
+    "conflict": "The procedures would undo each other's work.",
+    "privilege": "Together the procedures would do more than each may alone, so it was not built.",
     "replay_only": "It cannot be tried on a copy, so it waits for you.",
     "insufficient": "There were not enough passed trials to use it.",
     # planning and doing (growth/process.py)
