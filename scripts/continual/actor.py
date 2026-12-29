@@ -11,7 +11,8 @@ Real product code, through its own doors: the store, a files grant, orchestrator
 (webcortex.scheduler.work: Rest's tick, the hourly background pass and the action loop with it) and Sleep's pass
 (sleep.cycle.advance). Stand-ins: the answer model (`Model`: it says what the evaluator scripted); every clock, moved by the
 commands; the background gate, which reads this host's load and here says what the commands set. An audit hook refuses
-every connection to another machine, every name lookup, and every database outside the scratch folder.
+every connection but one to a fault case's recorded pages, every name lookup, and every database outside the scratch
+folder.
 
 For the fault cases it can also: say that a voice session is open, turn quiet on, serve recorded pages in place of the web,
 let the sandbox trials fail, tick from a second timer, and, at the n-th trial, build or research task, let a request come
@@ -57,13 +58,15 @@ class Clocks:
     epoch = 0.0
 
 
-def guard(root: Path) -> None:
-    """Refuse the network, and every database outside the scratch folder."""
+def guard(root: Path, pages) -> None:
+    """Refuse the network, and every database outside the scratch folder. This machine's own services are refused too,
+    unless `pages()`: the recorded pages of a fault case are served here."""
     inside = os.path.realpath(root) + os.sep
 
     def hook(event, args):
-        if event == "socket.getaddrinfo" and args[0] != "127.0.0.1" or event == "socket.connect" and not isinstance(args[1], (str, bytes)) \
-                and args[1][0] != "127.0.0.1":      # (the pages of a fault case are served on this machine)
+        where = args[0] if event == "socket.getaddrinfo" else args[1][0] if event == "socket.connect" and not isinstance(
+            args[1], (str, bytes)) else None
+        if where is not None and not (where == "127.0.0.1" and pages()):
             raise PermissionError("a study reaches no network")
         if event == "sqlite3.connect":
             name = os.fsdecode(args[0]) if isinstance(args[0], (str, bytes, os.PathLike)) else str(args[0])
@@ -246,9 +249,11 @@ class Actor:
 
         self.model = Model(c["script"], lambda: self.long(c.get("takes", 0)))
         self.began, self.begun = time.monotonic(), None
+        # a question goes in as `nsf web ask` sends it: the product chooses what kind of request it is
+        how = {"surface": "cli", "resume": True} if c.get("question") else {
+            "mode": "act", "authorization": "owner-approved-disclosure"}
         with closing(store.open_existing(self.path)) as db:         # as another process would
-            self.task = orchestrator.submit(db, c["text"], self.clocks(), mode="act", origin="cli",
-                                            authorization="owner-approved-disclosure")["id"]
+            self.task = orchestrator.submit(db, c["text"], self.clocks(), origin="cli", **how)["id"]
 
     def gateway(self, *_args, **_kwargs):
         if self.begun is None:
@@ -413,8 +418,9 @@ def main(argv=None) -> int:
     root = parser.parse_args(argv).root.resolve()
     out = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)                                   # what the product prints is not an answer
-    guard(root)
-    Actor(root, out).serve()
+    actor = Actor(root, out)
+    guard(root, lambda: actor.pages is not None)
+    actor.serve()
     out.flush()
     os._exit(0)                                     # (a page server's threads are not waited for)
 

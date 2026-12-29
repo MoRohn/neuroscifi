@@ -346,8 +346,11 @@ class Copy:
                      said.get("release_ms"))
 
     def ask(self, request: cases.Request, **more) -> Asked:
+        """An unrelated request that wants nothing done is asked as a question, every other one as an action."""
         params = self.lay_out(request)
-        return self.judged(request, params, self.tell(do="ask", text=request.shown()["text"], script=script(request), **more))
+        question = request.kind == "unrelated" and not request.params["effects"]
+        return self.judged(request, params, self.tell(do="ask", text=request.shown()["text"], script=script(request),
+                                                      question=question, **more))
 
 
 # --- one stream, or one assessment ----------------------------------------------------------------------------------
