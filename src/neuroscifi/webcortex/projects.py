@@ -669,8 +669,9 @@ def repeats(db, text) -> bool:
     one word ("annlee"); a number of one or two digits, one written with other separators or none ("9400" for 9,400), and
     a token that is everyday words without its own ("10 year" for 10-year, `_token`); a token translated, misspelt,
     reordered, split over two requests or with other words put inside it; and a disguise: look-alike letters of a script
-    other than Latin (one of Cyrillic or Greek among Latin ones is refused), digits for letters, another alphabet's
-    spelling, and other codes (base64 or hexadecimal of fewer than 24 characters, "=20", "\\040")."""
+    other than Latin (one of Cyrillic or Greek among Latin ones is refused), small letters above others of which one is
+    a letter and another decoration ("J\\u0364nsen Ho\\u0364lding" for "Jensen Holding"), digits for letters, another
+    alphabet's spelling, and other codes (base64 or hexadecimal of fewer than 24 characters, "=20", "\\040")."""
     from . import claims, intent
     words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
     if any(" ".join(s.split()).casefold() == words for s in _standing(db)):
