@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from neuroscifi.acceptance.continual import verdicts
 from neuroscifi.growth import methods, vocab
 from neuroscifi.instance import checkpoints, learning_gate as gate, store
 from neuroscifi.instance.errors import Conflict, NotFound
@@ -112,6 +113,13 @@ def test_undoing_the_second_change_gives_the_first_back_which_can_be_undone_too(
     assert [i["id"] for i in gate.listing(db)["items"]] == [first]
     gate.undo(db, first, T0 + 4)
     assert methods.active(db, *SLOT, T0)[1] == "goal_order" and gate.listing(db)["items"] == []
+
+
+def test_the_product_asks_what_was_registered():
+    """The product holds the registered numbers itself: it does not import the evaluator."""
+    assert (gate.LIMITS["method_fixes"], gate.LIMITS["method_sound"], gate.LIMITS["method_defective"],
+            gate.LIMITS["method_noise_z"], gate.LIMITS["method_cost"]) == (
+        verdicts.MIN_FIXES, verdicts.MIN_SOUND, verdicts.MIN_DEFECTIVE, verdicts.NOISE_Z, verdicts.MAX_COST_RATIO)
 
 
 def test_every_way_of_learning_has_plain_words():

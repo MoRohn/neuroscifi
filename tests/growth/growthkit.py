@@ -17,6 +17,7 @@ PERIOD = "period:rp_" + "1" * 32
 CYCLE = "cycle:slc_" + "2" * 32
 CLASS, EFFECT, SUBJECT = "a" * 16, "b" * 16, "c" * 16
 FAMILY = "pocket:" + "d" * 16
+WON = {"fixes": 6, "breaks": 0, "lost_correct": 0, "sound": 6, "defective": 6, "unstable": 0, "cost_ratio": 1.0}
 
 
 def task_id(n: int) -> str:

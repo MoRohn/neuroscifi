@@ -8,9 +8,9 @@ import pytest
 
 from neuroscifi.instance import checkpoints, learning_gate as gate, store
 from neuroscifi.instance.errors import Conflict
-from neuroscifi.nervous import config, learn, record, skills
+from neuroscifi.nervous import cli_skills, config, learn, record, skills, vocab
 
-from nervous_skillkit import Clock, episodes_then_induce, tried_and_settled, world
+from nervous_skillkit import Clock, episodes_then_induce, rename, tried_and_settled, world
 
 VALIDATED = config.NervousConfig(promotion="validated")
 OTHER = "f" * 16
@@ -163,6 +163,13 @@ def test_a_skill_the_archive_holds_as_undone_is_not_in_use_because_a_file_that_l
     assert stands(place.db, place.first) == ("quarantined", "restore")
 
 
+def test_the_owners_list_has_words_for_every_state_a_skill_can_be_in(place):
+    row = place.row()
+    for state, reason in [*((new, why) for _old, new, why in vocab.SKILL_TRANSITIONS), ("proposed", "recovered")]:
+        said = cli_skills._line(dict(row, state=state, reason=reason))
+        assert "STATE" not in said and "REASON" not in said and "_" not in said.replace(row["id"], "")
+
+
 # ---- an undone procedure under another name ------------------------------------------------------------------------------
 
 def test_one_procedure_has_one_contract_however_it_is_written(place):
@@ -208,7 +215,9 @@ def test_an_undone_procedure_is_not_put_in_use_under_another_lineage_name(place)
 
 def test_undoing_one_of_two_skills_for_one_procedure_leaves_the_other_in_use_here_and_in_a_copy(place):
     place.validated()
-    other = place.owners(place.row()["body"], lineage=OTHER)
+    lessons = [rename(place.db, place.path, place.ws, f"a{n}.txt", f"b{n}.txt", clock=place.clock,
+                      turns=[])[1]["episode"] for n in range(2)]
+    other = place.owners(dict(place.row()["body"], sources=lessons, held=[]), lineage=OTHER)
     archived = place.archive()
     gate.undo(place.db, other, place.clock())
     assert gate.tier(place.db, gate.skill_change(place.db, place.row())).tier == "automatic"

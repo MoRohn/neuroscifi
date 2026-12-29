@@ -46,12 +46,15 @@ RETIRED = "Skill ID is retired."
 STATES = {"proposed": "proposed, waiting for its trials",
           "eligible": "passed its trials; adopt it with: nsf nervous promote ID",
           "active": "in use", "retired": "retired (REASON)", "rolled_back": "rolled back (REASON)",
-          "superseded": "replaced by a newer version"}
+          "superseded": "replaced by a newer version", "quarantined": "set aside, not in use (REASON)"}
 REASONS = {"trial_failed": "it did not pass its trials", "regression_failed": "it broke another skill's checks",
            "owner": "by you", "live_failure": "it failed when used", "source_forgotten": "a task it came from was "
            "forgotten", "decayed": "unused for long", "superseded_by_version": "a newer version",
            "restored_by_rollback":
-           "an earlier version returned", "induced": "new", "trials_passed": "trials passed", "validated": "validated"}
+           "an earlier version returned", "induced": "new", "trials_passed": "trials passed", "validated": "validated",
+           "dependency": "a skill it is built from changed", "review": "after a review", "restore": "it did not pass the "
+           "checks of a restored copy", "revalidated": "validated again", "consolidated": "another skill does the same",
+           "obsolete": "no longer of use", "recovered": "proposed again"}
 _ROW_KEYS = ("id", "lineage", "version", "state", "reason", "environment", "verbs", "support", "trials_passed",
              "trials_failed", "regressions_failed", "live_passed", "live_failed", "live_streak_failed", "lower",
              "evidence", "ledger_id", "created_at", "state_at")

@@ -3,14 +3,14 @@ one in force per slot (vocab.SLOTS), and which versions made a skill.
 
 `active` is the reader callers use; it writes the slot's baseline row on the first read. `challenge` proposes another
 rule or other parameters on the evidence that located a fault: the same proposal on the same evidence (`basis`) is
-refused, whatever became of the first. `adopt` supersedes the one in force and `revert` puts its parent back, each in
-one transaction with a row of the improvement ledger.
+refused, whatever became of the first. `adopt` asks the learning gate, supersedes the one in force and `revert` puts its
+parent back, each in one transaction with a row of the improvement ledger.
 """
 from __future__ import annotations
 
 import json
 
-from ..instance import store as instance_store
+from ..instance import learning_gate as gate, store as instance_store
 from ..instance.errors import Conflict, NotFound, ValidationError
 from . import vocab
 from .store import dumps, new_id, put, row_of, transaction
@@ -88,11 +88,12 @@ def _move(db, method_id: str, old: tuple, new: str, now: float, evidence: dict |
         raise Conflict(f"the method version is not {' or '.join(old)}")
 
 
-def _ledger(db, version: dict, evidence: dict | None, decision: str, now: float) -> int:
+def _ledger(db, version: dict, evidence: dict | None, decision: str, now: float,
+            by: str = "gate") -> int:
     capability = f"growth.{version['stage']}.{version['slot']}"
     return db.execute("INSERT INTO improvement_ledger(capability, level, change, evidence, generalisation, regressions, "
                       "cost, reproducibility, decision, decided_by, created_at) VALUES(?,?,?,?,'{}','{}','{}','{}',?,"
-                      "'gate',?)", (capability, _LEDGER_LEVEL, version["rule"], dumps(evidence or {}), decision, now)
+                      "?,?)", (capability, _LEDGER_LEVEL, version["rule"], dumps(evidence or {}), decision, by, now)
                       ).lastrowid
 
 
@@ -104,9 +105,13 @@ def _known(db, method_id: str) -> dict:
 
 
 def adopt(db, method_id: str, evidence: dict, now: float) -> int:
-    """Put a challenger in force; returns the ledger row's id."""
+    """Put a challenger in force; returns the ledger row's id. Conflict unless the learning gate allows it on `evidence`,
+    the figures of its comparison (learning_gate.METHOD_FIGURES)."""
     with transaction(db):
         version = _known(db, method_id)
+        answer = gate.tier(db, gate.method_change(db, version, evidence), now=now)
+        if answer.tier != "automatic":
+            raise Conflict(f"{answer.reason}: the learning gate does not allow this change of method")
         ledger_id = _ledger(db, version, evidence, "retain", now)
         _move(db, active(db, version["stage"], version["slot"], now)[0], vocab.IN_FORCE, "superseded", now)
         _move(db, method_id, ("challenger",), "adopted", now, evidence, ledger_id)
@@ -119,11 +124,12 @@ def reject(db, method_id: str, evidence: dict, now: float) -> None:
         _move(db, method_id, ("challenger",), "rejected", now, evidence)
 
 
-def revert(db, method_id: str, evidence: dict, now: float) -> int:
-    """Take an adopted version out of force and put its parent back; returns the ledger row's id."""
+def revert(db, method_id: str, evidence: dict, now: float, *, by: str = "gate") -> int:
+    """Take an adopted version out of force and put its parent back; returns the ledger row's id. `by`: "owner" for the
+    owner's undo (learning_gate.undo)."""
     with transaction(db):
         version = _known(db, method_id)
-        ledger_id = _ledger(db, version, evidence, "revert", now)
+        ledger_id = _ledger(db, version, evidence, "revert", now, by)
         _move(db, method_id, ("adopted",), "reverted", now, evidence, ledger_id)
         _move(db, version["parent"], ("superseded",), "adopted", now)
         instance_store.bump_state_version(db)

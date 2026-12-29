@@ -90,7 +90,7 @@ def test_a_restore_brings_the_ledger_row_of_a_decision_the_gate_made(db, tmp_pat
     skills.promote(db, SECOND, T0 + 4)
     skills.demote(db, SECOND, T0 + 5, reason="live_failure")
     record.decide_review(db, review, "keep", T0 + 6, ledger_id=ledger_of(db, "nervous_skills", FIRST)[0])
-    methods.adopt(db, better, {}, T0 + 7)
+    methods.adopt(db, better, kit.WON, T0 + 7)
     kit.skill(db, 3, state="eligible", reason="trials_passed")
     skills.promote(db, THIRD, T0 + 8)                                 # made after the archive: not in the copy
     with restored(db, archived, tmp_path) as (copy, _):
