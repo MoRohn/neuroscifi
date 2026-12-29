@@ -214,7 +214,8 @@ def combination(db, episode_ids, *, cover: str = "goal_order") -> tuple[str | No
 def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True, *,
             cover: str = "goal_order") -> tuple[str | None, str]:
     """(the composite proposed for these requests, or the version of it already waiting, or None; a word: `induced`, one of
-    compose.WORDS, `not_enough`, `same_body`, or `evidence` when its components' lessons give no place to try it in)."""
+    compose.WORDS, `not_enough`, `same_body`, or `evidence` when its components' lessons give no place to try it in).
+    `usable`: which lessons may teach it. Nothing is made or returned that rests on another."""
     with record.transaction(db):
         guard(db, 0)
         asked = _newest(db, episode_ids)
@@ -225,21 +226,22 @@ def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True, 
             return None, "not_enough"
         if not compose.bases(db, body):
             return None, "evidence"
-        made = skills.propose(db, body, now) or _waiting(db, body)
+        made = skills.propose(db, body, now) or _waiting(db, body, usable)
         return made, "induced" if made else "same_body"
 
 
-def combined(db, episode_ids, *, cover: str = "goal_order") -> str | None:
-    """The composite for these requests that waits to be tried or decided."""
+def combined(db, episode_ids, usable=lambda episode_id: True, *, cover: str = "goal_order") -> str | None:
+    """The composite for these requests that waits to be tried or decided, if it rests on `usable` lessons only."""
     asked = _newest(db, episode_ids)
     body = _together(db, *asked, cover) if asked else None
-    return _waiting(db, body) if isinstance(body, dict) else None
+    return _waiting(db, body, usable) if isinstance(body, dict) else None
 
 
-def _waiting(db, body: dict) -> str | None:
+def _waiting(db, body: dict, usable) -> str | None:
     digest = skills.digest_of(body)
     return next((r["id"] for r in record.skills(db, lineage=compose.lineage_of2(body)) if r["state"] in WAITING
-                 and r["body"] is not None and r["body_digest"] == digest), None)
+                 and r["body"] is not None and r["body_digest"] == digest
+                 and all(map(usable, record.skill_sources(db, r["id"])))), None)
 
 
 # ---- trials ----------------------------------------------------------------------------------------------------------
