@@ -571,10 +571,9 @@ def regression_set(db, row: dict) -> list[dict]:
     episode, the body tried on it and what is expected (`pass`, or `quiet`: the skill must not take that request). Its
     newest lessons; the lessons that only a skill joined into it brought, then those whose names are of the rarest kinds;
     tasks its lineage failed and the model then did; requests this version stayed quiet on; one lesson of each skill built
-    on it, and of others in use in the place. A composite's lessons are also those of its parts, done as a whole (`_lessons`)."""
-    lessons = [e for e in (record.episode(db, i) for i in dict.fromkeys(row["body"]["sources"] + row["body"]["held"]))
-               if e is not None]
-    lessons = [e["id"] for e in sorted(lessons, key=lambda e: (-e["finished_at"], e["id"]))]
+    on it, and of others in use in the place, each with `skill`, the one it is a case of, and the first its own review
+    tries. A composite's lessons are also those of its parts, done as a whole (`_lessons`)."""
+    lessons = _newest_first(db, row["body"])
     versions = [r["id"] for r in record.skills(db, lineage=row["lineage"])]
     others = sorted((r for r in record.skills(db, state="active", limit=1_000_000)
                      if r["lineage"] != row["lineage"] and r["body"] is not None), key=lambda r: r["id"])
@@ -591,10 +590,16 @@ def regression_set(db, row: dict) -> list[dict]:
     out += [{"kind": kind, "episode": e, **own, "expect": "quiet" if kind == "near_match" else "pass"}
             for kind, episodes in found.items() for e in episodes[:CASES[kind]]]
     for kind, rows in (("downstream", built_on), ("control", beside)):
-        tried_on = [(r, next(_lessons(db, r["body"], r["body"]["sources"]), None)) for r in rows]
-        out += [{"kind": kind, **c, "body": r["body"], "digest": r["body_digest"], "expect": "pass"}
+        tried_on = [(r, next(_lessons(db, r["body"], _newest_first(db, r["body"])), None)) for r in rows]
+        out += [{"kind": kind, **c, "body": r["body"], "digest": r["body_digest"], "skill": r["id"],
+                 "expect": "pass"}
                 for r, c in [t for t in tried_on if t[1] is not None][:CASES[kind]]]
     return out
+
+
+def _newest_first(db, body: dict) -> list[str]:
+    held = [e for e in (record.episode(db, i) for i in dict.fromkeys(body["sources"] + body["held"])) if e is not None]
+    return [e["id"] for e in sorted(held, key=lambda e: (-e["finished_at"], e["id"]))]
 
 
 def _lessons(db, body: dict, episode_ids):
@@ -645,7 +650,7 @@ def review(db, review_id: str, now: float, *, db_path, stop, guard, owner=lambda
     """Work one due review and return its decision (vocab.REVIEW_DECISIONS), or `stopped` or `budget` when it gave way.
 
     A skill in use that no longer stands on what it was made from, whose last trial on a copy failed, or that fails one
-    case of `regression_set` leaves use in the same transaction (`quarantine`): its steps leave the routes, the model
+    case of `regression_set` (another skill's only as `_follows` says; else that one is reviewed) leaves use in the same transaction (`quarantine`): its steps leave the routes, the model
     does the task, nothing is deleted, and one more review is due. That one brings it back (`retest`) when it passes
     `trial_variants` variants it never met, the set again and the gate (`skills._unsupported`), and retires it
     otherwise. A skill already out of use for its live failures stays out (`revert`): what could have taken over did
@@ -696,16 +701,50 @@ def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tu
         return "review", {"retest": 0}
     figures = {}
     for case in regression_set(db, row):
-        passed = _tried_once(db, row, case, trials.case_id(held["id"], case), now, db_path, stop, guard)
+        of = record.skill(db, case["skill"]) if "skill" in case else row
+        passed = _tried_once(db, of, case, trials.case_id(held["id"], case), now, db_path, stop, guard)
         figures[case["kind"]] = figures.get(case["kind"], 0) + 1
-        if not passed:
+        if not passed and (of is row or _follows(db, held, row, of, case, now, db_path, stop, guard)):
             return "review", figures | {"failed": 1}
+        if not passed:
+            figures["others_failed"] = figures.get("others_failed", 0) + 1
+            _pass_on(db, held, of["id"], guard)
     if not figures.get("history"):
         return "review", figures | {"history": 0}       # none of its lessons can be tried: nothing shows that it works
     if (stopped or held["trigger_word"] == "evidence_changed") and not _owners(db, row) \
             and skills._unsupported(db, row) is not None:
         return "review", figures | {"unsupported": 1}
     return None, figures
+
+
+def _follows(db, held: dict, row: dict, of: dict, case: dict, now: float, db_path, stop, guard) -> bool:
+    """Whether the failed case of another skill (`of`) comes from the version under review. A neighbour's never does. A
+    composite has steps of its own, those of the versions it pins, so only what a newer version brought can change what it
+    does: its place is made with a lesson no earlier version had, and it still passes in one made without."""
+    if case["kind"] != "downstream":
+        return False
+    earlier = [r["body"] for r in record.skills(db, lineage=row["lineage"]) if r["version"] < row["version"] and r["body"]]
+    brought = {*row["body"]["sources"], *row["body"]["held"]}.difference(*(b["sources"] + b["held"] for b in earlier))
+
+    def lessons(c):
+        return c["base"]["lessons"] if "base" in c else [c["episode"]]
+    if not earlier or brought.isdisjoint(lessons(case)):
+        return False
+    before = next((c for c in _lessons(db, of["body"], _newest_first(db, of["body"]))
+                   if brought.isdisjoint(lessons(c))), None)
+    if before is None:
+        return False
+    before = {**{k: case[k] for k in ("kind", "body", "digest", "expect")}, **before}
+    return _tried_once(db, of, before, trials.case_id(held["id"], before), now, db_path, stop, guard)
+
+
+def _pass_on(db, held: dict, skill_id: str, guard) -> None:
+    """Have the skill whose own case failed in another's review looked at itself. Its review counts as opened when that one
+    was, and a skill has one review of one opening: so two that each find the other failing do not ask for ever."""
+    with record.transaction(db):
+        guard(db, 0)
+        if all(r["opened_at"] != held["opened_at"] for r in record.reviews(db, skill_id=skill_id)):
+            record.add_review(db, skill_id, "overdue", held["opened_at"])
 
 
 def _gone(db, row: dict) -> bool:

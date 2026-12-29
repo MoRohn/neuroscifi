@@ -200,6 +200,80 @@ def test_a_skill_with_nothing_left_to_try_it_on_is_stopped(me, monkeypatch):
     assert worked(me, "inactive") == "quarantine" and stands(me, row)[0] == "quarantined"
 
 
+# ---- a case of another skill ---------------------------------------------------------------------------------------------
+
+SAY = "Kindly rename {} to {}"
+
+
+def three(me):
+    """Three skills in use in one place, for three wordings of one thing."""
+    rows = [me.learn(RENAMES)]
+    for n, said in enumerate((SAY, "Now rename {} to {}"), 2):
+        for a, b in (("a1.txt", "b1.txt"), ("a2.txt", "b2.txt"), ("a3.txt", "b3.txt")):
+            assert me.ask(*renaming(f"{n}{a}", f"{n}{b}", said)).outcome == "verified"
+        me.sleep(f"cycle-{n}")
+        rows.append(next(r for r in record.skills(me.db, state="active") if r["id"] not in {x["id"] for x in rows}))
+    return rows
+
+
+def look(me, row, trigger=None):
+    """A review of this skill worked."""
+    if trigger:
+        record.add_review(me.db, row["id"], trigger, me.clock())
+    (due,) = record.reviews(me.db, skill_id=row["id"], state="due")
+    return learn.review(me.db, due["id"], me.clock(), db_path=me.path, stop=lambda: False, guard=free)
+
+
+def fail_where(monkeypatch, which):
+    """The cases `which(case, row)` says fail."""
+    real = trials.check
+    monkeypatch.setattr(trials, "check", lambda db, row, case, *a, **kw: real(db, row, dict(case, body=dict(
+        case["body"], post=[{"p": "file_exists", "path": "never.txt"}])) if which(case, row) else case, *a, **kw))
+
+
+def test_a_broken_neighbour_is_reviewed_itself_and_the_sound_skill_is_kept(me, monkeypatch):
+    sound, broken, other = three(me)
+    lessons = {*broken["body"]["sources"], *broken["body"]["held"]}
+    fail_where(monkeypatch, lambda case, row: case["episode"] in lessons)
+    assert look(me, sound, "inactive") == "keep" and stands(me, sound)[0] == "active"
+    assert me.skill(sound)["regressions_failed"] == 0 and me.skill(broken)["regressions_failed"] == 1
+    assert [(r["skill_id"], r["trigger_word"]) for r in record.reviews(me.db, state="due")] == [(broken["id"], "overdue")]
+    assert look(me, broken) == "quarantine" and stands(me, broken) == ("quarantined", "review")
+    assert stands(me, sound)[0] == stands(me, other)[0] == "active"
+
+
+def test_a_neighbour_that_fails_twice_has_one_review_due(me, monkeypatch):
+    sound, broken, other = three(me)
+    lessons = {*broken["body"]["sources"], *broken["body"]["held"]}
+    fail_where(monkeypatch, lambda case, row: case["episode"] in lessons)
+    look(me, sound, "inactive"), look(me, other, "inactive")
+    assert [r["skill_id"] for r in record.reviews(me.db, state="due")] == [broken["id"]]
+
+
+def test_skills_that_fail_only_beside_each_other_are_each_looked_at_once(me, monkeypatch):
+    rows = three(me)
+    fail_where(monkeypatch, lambda case, row: case["kind"] == "control")
+    record.add_review(me.db, rows[0]["id"], "inactive", me.clock())
+    worked_on = []
+    while (due := record.reviews(me.db, state="due")) and len(worked_on) < 20:
+        me.clock.advance(60)
+        worked_on.append(due[0]["skill_id"])
+        assert learn.review(me.db, due[0]["id"], me.clock(), db_path=me.path, stop=lambda: False, guard=free) == "keep"
+    assert sorted(worked_on) == sorted(r["id"] for r in rows)
+    assert {stands(me, r)[0] for r in rows} == {"active"}
+    me.clock.advance(DAY)                                               # (a later look may ask for them again)
+    look(me, rows[0], "overdue")
+    assert record.reviews(me.db, state="due")
+
+
+def test_the_case_of_a_neighbour_is_one_its_own_review_tries(me):
+    rows = three(me)
+    for case in learn.regression_set(me.db, rows[0]):
+        if case["kind"] == "control":
+            own = next(c for c in learn.regression_set(me.db, me.skill({"id": case["skill"]})) if c["kind"] == "history")
+            assert (own["episode"], own["digest"]) == (case["episode"], case["digest"])
+
+
 # ---- the two ways out ----------------------------------------------------------------------------------------------------
 
 def quarantined(me, monkeypatch, trigger="inactive"):

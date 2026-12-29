@@ -366,7 +366,9 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   operation or part, a lesson taken back or forgotten, and a restore each open one review of the skill; none of them
   retires it for want of use (`decayed` is written only with `consolidate.INACTIVITY_RETIRES`). The learning process
   works it in Rest or Sleep, on at most 14 cases made at that moment from the skill's own record
-  (`learn.regression_set`). One failed case sets the skill aside (`quarantined`): the model does the task. A day later
+  (`learn.regression_set`). One failed case of its own sets the skill aside (`quarantined`): the model does the task.
+  A failed case of another skill opens a review of that one instead, unless it is a composite that fails only on what the
+  reviewed version brought. A day later
   it is tried once more: new trials, the cases and the gate bring it back, or it is retired.
 
 - **Induction** (`skills.induce`): from the newest `verified` episodes of one intent class that ruling R-15 admits
