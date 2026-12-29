@@ -89,6 +89,10 @@ mistake.
 - The Sleep report adds *Learned while you were away* when there is something to say. Asked what it learned, the voice
   names the new procedures, and its status says when Rest is on. A guide page, [Rest](docs/guide/REST.md), explains all
   of it.
+- Undo now works on a learned skill whatever became of it, also one that is waiting, set aside for a second look or
+  replaced. It stays undone, also in a restored copy.
+- When you forget a task, an earlier version of the skill comes back only if it passed enough trial runs itself.
+- What a skill did no longer counts in choosing how to act once that skill is replaced or stopped.
 
 ## 1.1.5 (2026-12-24)
 
