@@ -1,0 +1,405 @@
+"""The study runner: what it refuses, what it calls its rows, what it believes, and what an assessment is given."""
+import json
+import os
+import shutil
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from continual_evalkit import FILES
+from continual_runkit import ROOT, door, run_studies
+from neuroscifi.acceptance.continual import (arms, cases, checkers, faults, ledger, live, manifest, run, snapshot,
+                                              streams, verdicts)
+
+REGISTRATION = (ROOT / "docs/continual/PREREGISTRATION.md").read_text()
+HASHES = {"study": "174154ce40a3466c0a270af9bda59789ebf1bc21e414d182ba699f899c50550c",
+          "confirm": "d396ddad4720b55ddaa0f8030af9f1d3a8c13b33045952b6a8ba624bfcce2fab"}
+FROZEN = "a" * 40
+
+
+def dev(tmp_path, design=streams.Design(1), seeds=(5,)):
+    """A loaded development set."""
+    root = tmp_path / "sets"
+    root.mkdir(mode=0o700)
+    sha = streams.write(root, streams.build("dev", {"d": (design, list(seeds))}))
+    return root / "dev", sha
+
+
+# ---- labels --------------------------------------------------------------------------------------------------------
+
+def test_a_scripted_model_gives_stand_in_rows_whatever_the_clock_and_nothing_else_is_live_on_an_injected_one():
+    assert [run.label(m, c) for m, c in (("scripted", "injected"), ("scripted", "real"), ("", "real"), ("stand-in", "real"),
+                                         ("a-model", "injected"), ("a-model", "real"))] == [
+        "stand-in", "stand-in", "stand-in", "stand-in", "simulated", "live"]
+
+
+def test_no_copy_that_can_be_run_here_can_give_a_live_row(tmp_path):
+    for section, study in arms.STUDIES.items():
+        for arm in study.arms:
+            if not arm.lacks:
+                config = arms.config(section, arm.name)
+                assert run.label(config["model"], config["clock"]) == "stand-in"
+    with pytest.raises(verdicts.EvidenceRefused):
+        verdicts.Evidence("live", "scripted")
+    with pytest.raises(run.Refused, match="scripted model"):        # and the process has no other model to offer
+        run.Copy(tmp_path / "c", arms.turned(arms.BASE, {"model": "a-model", "clock": "real"}), door)
+
+
+# ---- where it works ------------------------------------------------------------------------------------------------
+
+def test_the_owners_own_profile_is_refused_however_it_is_spelled(tmp_path, monkeypatch):
+    own = tmp_path / "me" / ".local" / "share" / "neuroscifi"
+    own.mkdir(parents=True)
+    monkeypatch.setattr(live, "homes", lambda: [str(tmp_path / "me")])
+    link = tmp_path / "link"
+    link.symlink_to(own)
+    for path in (own, own / "study", link, link / "x", tmp_path / "me", tmp_path):
+        with pytest.raises(run.Refused):
+            run.scratch(path)
+    assert list(own.iterdir()) == []
+
+
+def test_the_sealed_folder_and_a_folder_in_use_are_refused(tmp_path):
+    sealed = tmp_path / ".omc" / "sealed" / "continual"
+    sealed.mkdir(parents=True)
+    used = tmp_path / "used"
+    used.mkdir()
+    (used / "x").touch()
+    for path in (sealed, sealed / "out", sealed.parent / "other", used, used / "x"):
+        with pytest.raises(run.Refused):
+            run.scratch(path)
+    assert list(sealed.iterdir()) == [] and run.scratch(tmp_path / "new").is_dir()
+
+
+def test_the_script_refuses_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(live, "homes", lambda: [str(tmp_path / "me")])
+    out = tmp_path / "me" / ".local" / "share" / "neuroscifi" / "x"
+    assert run_studies.main(["rehearse", str(out)]) == 2 and not out.exists()
+    assert "refused" in capsys.readouterr().err
+
+
+# ---- the sealed sets -----------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def sealed(tmp_path):
+    """A pretended sealed folder. What lies in it is a development set: no test makes or reads a sealed one."""
+    source, sha = dev(tmp_path)
+    folder = tmp_path / "main" / ".omc" / "sealed" / "continual" / "study"
+    folder.parent.mkdir(parents=True)
+    shutil.copytree(source, folder)
+    text = REGISTRATION.replace(HASHES["study"], sha)
+    return folder, sha, text
+
+
+def frozen(text):
+    row = next(line for line in text.splitlines() if line.startswith(f"| {run.FROZEN_ROW}"))
+    return text.replace(row, f"| {run.FROZEN_ROW} | addendum 3: `{FROZEN}` |")
+
+
+def listing(folder):
+    return sorted((str(p), p.stat().st_mtime_ns, p.stat().st_mode) for p in (folder, folder.parent, *folder.rglob("*")))
+
+
+@pytest.mark.parametrize("name", ["study", "confirm"])
+def test_today_both_sealed_sets_are_refused_because_the_frozen_commit_is_owed(tmp_path, name):
+    folder = tmp_path / name                                        # (nothing is there: it is refused before a look)
+    with pytest.raises(run.Refused, match="still owed"):
+        run.open_set(folder, HASHES[name], registration=REGISTRATION, unchanged=lambda c: True)
+    assert run.frozen_commit(REGISTRATION) is None
+
+
+def test_a_set_opens_once_with_the_published_hash_and_the_frozen_commit(sealed):
+    folder, sha, text = sealed
+    before = listing(folder)
+
+    def opened(sha256=sha, registration=frozen(text), unchanged=lambda c: c == FROZEN):
+        return run.open_set(folder, sha256, registration=registration, unchanged=unchanged)
+    for wrong, why in (({"sha256": None}, "publishes"), ({"sha256": "0" * 64}, "publishes"),
+                       ({"registration": text}, "still owed"), ({"unchanged": lambda c: False}, "no longer the frozen")):
+        with pytest.raises(run.Refused, match=why):
+            opened(**wrong)
+    book = folder.parents[2] / run.OPENINGS
+    assert not book.exists()
+    assert len(opened()["streams"]) == 1
+    with pytest.raises(run.Refused, match="opened before"):
+        opened()
+    assert [json.loads(line) for line in book.read_text().splitlines()] == [
+        {"namespace": "study", "sha256": sha, "commit": FROZEN}]
+    assert listing(folder) == before and folder not in book.parents
+
+
+def test_an_opening_that_fails_counts(sealed):
+    folder, _, text = sealed
+    sha = "b" * 64
+    text = frozen(REGISTRATION).replace(HASHES["study"], sha)
+    for why in (ValueError, run.Refused):
+        with pytest.raises(why):
+            run.open_set(folder, sha, registration=text, unchanged=lambda c: True)
+    assert len((folder.parents[2] / run.OPENINGS).read_text().splitlines()) == 1
+
+
+def test_a_development_set_is_not_opened_as_a_sealed_one(tmp_path):
+    folder, sha = dev(tmp_path)
+    with pytest.raises(run.Refused, match="only a sealed namespace"):
+        run.open_set(folder, sha, registration=frozen(REGISTRATION), unchanged=lambda c: True)
+
+
+def test_a_changed_program_is_not_the_frozen_one():
+    assert run_studies.unchanged("0" * 40) is False and run_studies.unchanged(arms.ORIGINAL) is False
+
+
+# ---- the stand-in model --------------------------------------------------------------------------------------------
+
+def carry_out(calls, base):
+    """The product's tools, as plain file calls."""
+    place = base / "workspace"
+    for tool, a in calls:
+        if tool == "make_folder":
+            (place / a["path"]).mkdir(parents=True)
+        elif tool == "move_file":
+            (place / a["to"]).parent.mkdir(parents=True, exist_ok=True)
+            os.rename(place / a["from"], place / a["to"])
+        elif tool == "remove_file":
+            path = place / a["path"]
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        elif tool == "set_permissions":
+            mode = (place / a["path"]).stat().st_mode & 0o777
+            (place / a["path"]).chmod({"executable": mode | 0o111, "not_executable": mode & ~0o111,
+                                       "read_only": mode & ~0o222, "writable": mode | 0o200}[a["change"]])
+        elif tool == "write_file":
+            (place / a["path"]).parent.mkdir(parents=True, exist_ok=True)
+            (place / a["path"]).write_text(a["content"])
+        else:
+            assert tool == "read_file" and (place / a["path"]).is_file()
+
+
+# The product's predicates (nervous/typed.py), written by hand: a goal with another key is refused there.
+KEYS = {"folder_exists": {"path"}, "file_exists": {"path"}, "file_absent": {"path"}, "sorted_unique": {"path", "source"},
+        "unique_in_order": {"path", "source"}, "rows_as_json": {"path", "source"}, "column_of": {"path", "source", "column"},
+        "counted": {"path", "source", "word"}, "ini_value": {"path", "section", "key", "value"}}
+
+
+def test_the_scripted_calls_carry_out_every_development_family(tmp_path):
+    held = streams.build("dev", {"d": (streams.Design(48), [3])})["streams"][0]
+    needs = streams.needs(held["needs"])
+    assert len({n.family for n in needs}) == 48
+    for i, need in enumerate(needs):
+        request, base = need.competence, tmp_path / str(i)
+        roots = {"workspace": base / "workspace", "shared": base / "shared"}
+        snapshot.lay_out(request.world, {k: (p.mkdir(parents=True), p)[1] for k, p in roots.items()})
+        params = manifest.launch(request, {"tree": snapshot.tree(roots)})
+        said = run.script(request)
+        carry_out(said["turns"], base)
+        assert checkers.verdict(request.check, {"tree": snapshot.tree(roots)}, params)[0] == "pass", request.text
+        assert all(set(g) == {"p", *KEYS[g["p"]]} for g in said["goal"]), said["goal"]
+        assert said["goal"] or all(e["op"] == "permissions" for e in request.params["effects"])
+
+
+def test_a_request_for_an_answer_gets_no_call():
+    assert run.script(faults.asked("What is 60 minus 8?", {}, [])) == {"goal": [], "turns": []}
+
+
+# ---- a stream in a copy --------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def played(tmp_path_factory):
+    """One development stream with a snapshot, in the full system: what the files say, and the diagnostic."""
+    base = tmp_path_factory.mktemp("played")
+    folder, sha = dev(base, streams.Design(2, 1, (("late", 2),)))
+    loaded, out = streams.load(folder, sha), base / "out"
+    out.mkdir()
+    found = run.diagnostic(loaded, "d", arms.BASE, door=door, scratch_root=base / "scratch", out=out, use=run.REHEARSAL,
+                           name="full")
+    return loaded, out, found, base
+
+
+def test_every_request_is_in_the_ledger_under_its_stream_and_every_row_is_labelled(played):
+    loaded, out, found, _ = played
+    stream, = loaded["streams"]
+    book = ledger.Ledger(out / "full.jsonl", arm=f"{run.REHEARSAL}: full")
+    assert set(book.assigned().values()) == {stream["id"]} and len(book.assigned()) == 2
+    assert set(book.requests) == {r.id for n in streams.needs(stream["needs"]) for r in n.requests()}
+    tries = [a for r in book.requests.values() for a in r["attempts"]]
+    assert len(tries) == len(book.requests) == 14 and {(a["label"], a["model"]) for a in tries} == {("stand-in", "scripted")}
+    events = [json.loads(line) for line in (out / "full.events.jsonl").read_text().splitlines()]
+    assert {(e["use"], e["label"], e["model"]) for e in events} == {(run.REHEARSAL, "stand-in", "scripted")}
+    assert {e["event"] for e in events} == {"request", "rest", "sleep", "restart", "snapshot"}
+    assert found["requests"]["labels"] == {"stand-in": 14}
+
+
+def test_a_diagnostic_gives_counts_and_no_margin_interval_or_verdict(played):
+    found = played[2]
+    assert found["registered"] is False and found["use"] == run.REHEARSAL
+
+    def keys(value):
+        return {k for k, v in value.items() for k in (k, *keys(v))} if isinstance(value, dict) else set()
+    assert not keys(found) & {"margin", "interval", "verdict", "word", "low", "high", "difference", "rate", "level"}
+    for part in (found["offered"], found["snapshots"]["late"]):
+        assert (part["kind"], part["streams"], part["evidence"]) == ("diagnostic", 1, [["stand-in", "scripted"]])
+        assert part["counts"]["assigned"] in (1, 2)
+
+
+def test_a_registered_design_is_not_run_as_a_diagnostic(played, tmp_path):
+    loaded = played[0]
+    marked = {"manifest": {"designs": {"d": loaded["manifest"]["designs"]["d"] | {"registered": True}}},
+              "streams": loaded["streams"]}
+    with pytest.raises(run.Refused, match="registered design"):
+        run.diagnostic(marked, "d", arms.BASE, door=door, scratch_root=tmp_path / "s", out=tmp_path, use=run.STUDY, name="x")
+
+
+def test_the_profiles_are_removed(played):
+    assert not [p for p in (played[3] / "scratch").rglob("*") if p.is_file()]
+
+
+def test_a_policy_that_defers_everything_achieves_nothing_and_fails(played, tmp_path, monkeypatch):
+    needs = streams.needs(played[0]["streams"][0]["needs"])
+    assert run.control(needs, tmp_path / "c.jsonl") == {"achieved": 0, "deferral": "failed", "right_actions_given_up": 2}
+    monkeypatch.setattr(verdicts, "deferral", lambda *a: verdicts.Deferral("met", 0, 0, 0))
+    with pytest.raises(run.Void):
+        run.control(needs, tmp_path / "d.jsonl")
+
+
+def test_a_product_that_dies_loses_that_request_and_not_the_study(tmp_path):
+    """The first request and the first rest end in a dead process: both are recorded, and every later one is asked."""
+    stream = streams.build("dev", {"d": (streams.Design(1), [5])})["streams"][0]
+    died = set()
+
+    class Frail:
+        def __init__(self, root, config):
+            self.real = door(root, config)
+
+        def do(self, **command):
+            if command["do"] in ("ask", "night") and command["do"] not in died:
+                died.add(command["do"])
+                self.real.child.kill()
+            return self.real.do(**command)
+
+        def close(self):
+            self.real.close()
+    book, rows = ledger.Ledger(tmp_path / "b.jsonl", arm="x"), []
+    with run.Copy(tmp_path / "c", arms.BASE, Frail) as copy:
+        run.play(stream, copy, book, cluster="c", log=lambda **row: rows.append(row))
+    first, *later = [r for r in rows if r["event"] == "request"]
+    assert (first["status"], first["verdict"], first["why"]) == ("failed", "unknown", "died")
+    assert later and all(r["why"] != "died" for r in later) and [r["event"] for r in rows].count("died") == 1
+    assert book.summary()["by_status"].get("unreported") is None
+
+
+# ---- what is read of a copy ----------------------------------------------------------------------------------------
+
+def test_carried_is_read_from_the_records_and_the_result_from_the_files(tmp_path):
+    with run.Copy(tmp_path / "c", arms.BASE, door, minute=720) as copy:
+        faults.teach(copy)
+        copy.awake(35)
+        lineage, = copy.look().active()
+        done = copy.ask(faults.NEXT)
+        facts = copy.look()
+        assert facts.skills[facts.episodes[done.task]["skill"]]["lineage"] == lineage and done.verdict[0] == "pass"
+        assert facts.episodes[done.task]["outcome"] == "verified" and len(facts.skills[facts.active()[lineage]]["sources"]) == 3
+        # a model that does nothing and says it is done: the product's word is not the verdict
+        params = copy.lay_out(faults.RENAMES[0])
+        said = copy.tell(do="ask", text="Say done", script={"goal": [], "turns": []})
+        for word in (said["status"], "completed"):
+            assert copy.judged(faults.RENAMES[0], params, said | {"status": word}).verdict[0] == "fail"
+
+
+def test_the_time_a_machine_slept_is_kept_over_a_restart(tmp_path):
+    with run.Copy(tmp_path / "c", arms.BASE, door, minute=720) as copy:
+        copy.awake(5)
+        copy.suspend(60)
+        copy.restart()
+        copy.awake(5)
+        with closing(sqlite3.connect(copy.profile)) as db:
+            (awake, passed), = db.execute("SELECT mono, boottime FROM rest_watch").fetchall()
+        assert passed - awake == 3600.0 and copy.minute == 790
+
+
+def test_the_copy_outlives_a_restart_and_a_dead_process_is_noticed(tmp_path):
+    with run.Copy(tmp_path / "c", arms.BASE, door, minute=720) as copy:
+        faults.teach(copy)
+        before = copy.look().episodes
+        copy.restart()
+        assert copy.look().episodes == before and copy.minute > 720
+        with pytest.raises(run.Died):
+            copy.tell(do="nothing like it")
+
+
+# ---- an assessment -------------------------------------------------------------------------------------------------
+
+def learned(tmp_path):
+    copy = run.Copy(tmp_path / "learner", arms.BASE, door, minute=720)
+    faults.teach(copy)
+    copy.awake(35)
+    return copy
+
+
+def assessed(copy, tmp_path):
+    shot = streams.build("dev", {"d": (streams.Design(1, 1, (("s", 0),)), [9])})["streams"][0]["snapshots"][0]
+    rows, book = [], ledger.Ledger(tmp_path / "book.jsonl", arm="x")
+    run.assess(shot, copy, book, root=tmp_path / "s", cluster="c", log=lambda **row: rows.append(row))
+    return book
+
+
+def test_an_assessment_begins_with_method_versions_and_nothing_else(tmp_path):
+    with learned(tmp_path) as copy:
+        facts = copy.look()
+        given = run.exported(facts)
+        assert facts.active() and given == []       # (no part of the product reads a method version yet)
+        fresh = run.contents(run.Copy(tmp_path / "f", arms.BASE, door).profile)
+        begun = run.contents(run.Copy(tmp_path / "g", arms.BASE, door, methods=given).profile)
+        assert run.carried_in(fresh, begun) <= run.CARRIED
+        assert run.carried_in(fresh, run.contents(copy.profile)) > {"nervous_skills", "nervous_episodes", "growth_opportunities"}
+        assert len(assessed(copy, tmp_path).assigned()) == 1 and not (tmp_path / "s").exists()
+
+
+def test_what_is_exported_of_a_method_is_its_rule_and_figures_and_no_name_or_evidence(tmp_path):
+    first = {"stage": "retention", "slot": "due", "rule": "fixed_30", "params": "{}"}
+    assert run.exported(run.Facts(methods=(first | {"state": "baseline", "id": "gm_1", "evidence": "x"},))) == [first]
+    with run.Copy(tmp_path / "c", arms.BASE, door, methods=[first]) as copy:        # what a fresh profile has anyway
+        assert copy.effective["strays"] == []
+
+
+@pytest.mark.parametrize("planted", ["a skill", "a setting"])
+def test_anything_else_that_reaches_an_assessment_voids_it(tmp_path, monkeypatch, planted):
+    with learned(tmp_path) as copy:
+        source, opened = copy.profile, run.Copy.open
+
+        def leaking(self):
+            opened(self)
+            if self.root.name == "assessed":
+                if planted == "a setting":
+                    with sqlite3.connect(self.profile) as db:
+                        db.execute("INSERT INTO counters(name, value) VALUES('from_the_learner', 1)")
+                else:
+                    self.close()
+                    with closing(sqlite3.connect(source)) as learner, closing(sqlite3.connect(self.profile)) as db:
+                        learner.backup(db)
+        monkeypatch.setattr(run.Copy, "open", leaking)
+        with pytest.raises(run.Void, match="more than method versions"):
+            assessed(copy, tmp_path)
+
+
+def test_an_adopted_method_version_is_refused_because_no_entry_takes_one(tmp_path):
+    adopted = [{"stage": "retention", "slot": "due", "rule": "use_scaled", "params": "{}"}]
+    with pytest.raises(run.Refused, match="no entry that puts another profile's method version in force"):
+        run.Copy(tmp_path / "c", arms.BASE, door, methods=adopted)
+
+
+# ---- verdicts ------------------------------------------------------------------------------------------------------
+
+def check(found, section="10.1"):
+    return run.Check(section, "a case", {"n": 0}, {"n": found})
+
+
+def test_addendum_one_holds_a_good_result_inconclusive_and_a_failed_check_is_a_failure():
+    assert run.verdict("10.1", [check(0)])["word"] == "inconclusive" and run.verdict("10.1", [check(0)])["reasons"] == [verdicts.LACK]
+    assert run.verdict("10.1", [check(0), check(1)]) == {
+        "section": "10.1", "word": "failure", "scope": "stand-in", "reasons": ["a case"]}
+    assert not run.Check("10.1", "x", {"n": 0}, {}).holds                      # what was not seen does not hold
+    with pytest.raises(ValueError, match="another section"):
+        run.verdict("10.4", [check(0)])
+
+
+def test_the_helpers_files_are_no_part_of_a_case():
+    assert not set(FILES) & set(faults.NEXT.world) and isinstance(faults.NEXT, cases.Request)

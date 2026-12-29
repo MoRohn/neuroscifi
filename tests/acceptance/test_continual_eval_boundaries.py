@@ -78,6 +78,15 @@ def test_the_five_night_tools_reach_the_evaluator_and_nothing_of_the_product():
     assert not [a for a in (*ACTOR, "instance", "cli") if f"neuroscifi.{a}" in loaded] and f"{NAME}.live" in loaded
 
 
+def test_the_study_script_holds_the_evaluator_and_the_copys_process_holds_the_product():
+    """Neither imports the other's side: what the actor is told comes over a pipe, and nothing of a case is in its reach."""
+    folder = ROOT / "scripts" / "continual"
+    script, actor = ([t for t in _targets((folder / f"{n}.py").read_text(), SRC / "tool.py") if _within(t, "neuroscifi")]
+                     for n in ("run_studies", "actor"))
+    assert script and all(_within(t, NAME) for t in script)
+    assert actor and not any(_within(t, "neuroscifi.acceptance") for t in actor)
+
+
 def _loaded(statement: str) -> set:
     out = subprocess.run([sys.executable, "-c", f"import sys; {statement}; print(*sys.modules)"], capture_output=True,
                          text=True, timeout=60, check=True, env={"PYTHONPATH": str(SRC), "PATH": "/usr/bin:/bin"})

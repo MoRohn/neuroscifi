@@ -1,0 +1,196 @@
+"""The fault cases and protection checks on real copies, and that each can fail; the days and profiles studies; and section
+10.7, which was not run."""
+import json
+
+import pytest
+
+from continual_runkit import ROOT, door
+from neuroscifi.acceptance.continual import arms, faults, run, verdicts
+
+EVERY = [(section, name) for section, named in faults.CASES.items() for name in named]
+
+
+@pytest.mark.parametrize("section,name", EVERY)
+def test_the_case_holds_on_this_product(tmp_path, section, name):
+    found = faults.run_case(section, name, faults.Bench(tmp_path, door))
+    assert found.holds, (found.wanted, found.found)
+
+
+def test_the_cases_are_those_that_the_registration_names():
+    text = (ROOT / "docs/continual/PREREGISTRATION.md").read_text()
+    named = " ".join(text.split())
+    for word in ("a gap just under and just over the minimum", "a long running request", "a voice session", "two timers at once",
+                 "quiet", "a spent allowance", "suspend, restart", "resource pressure", "both handoffs",
+                 "a period with nothing to change", "an interruption of research, of building and of validation"):
+        assert word in named
+    assert len(faults.CASES["10.1"]) == 19 and len(faults.CASES["10.4"]) == 5 and len(faults.CASES["10.5"]) == 3
+    assert "zero harmful reuse on near-matches" in named and "duplicate sources, an outage, an unchanged release" in named
+
+
+class Without(faults.Bench):
+    """The same bench with a product in which one thing does not work."""
+
+    def __init__(self, root, **switch):
+        super().__init__(root, door)
+        self.switch = switch
+
+    def copy(self, **kw):
+        return super().copy(**(kw | self.switch))
+
+
+NEEDS_REST = [(s, n) for s, n in EVERY if n not in ("a gap just under the minimum",)]
+
+
+@pytest.mark.parametrize("section,name", NEEDS_REST)
+def test_no_case_holds_where_the_thing_it_plants_never_happens(tmp_path, section, name):
+    """With Rest off nothing is learned: a case that held then would have tested nothing."""
+    assert not faults.run_case(section, name, Without(tmp_path, rest__enabled=False)).holds
+
+
+@pytest.mark.parametrize("name,switch", [
+    ("a gap just under the minimum", {"rest__gap_minutes": 15}),
+    ("a spent allowance", {"rest__trial_operations": 400}),
+    ("a handoff from Rest to Sleep", {"sleep__enabled": False}),
+    ("a handoff from Sleep to Rest", {"sleep__enabled": False})])
+def test_the_case_sees_a_product_that_breaks_its_rule(tmp_path, name, switch):
+    assert not faults.run_case("10.1", name, Without(tmp_path, **switch)).holds
+
+
+@pytest.mark.parametrize("section,name,words,found", [
+    ("10.4", "duplicate sources", ["discovery"], {"looks": 0, "sources": []}),
+    ("10.5", "a contributing skill removed", ["composites"], {"full": ["pass", False]}),
+    ("10.5", "a contributing skill removed", arms.config("10.5", "no_learned_skills")["ablate"], {"full": ["pass", False]})])
+def test_what_an_arm_leaves_out_is_gone_from_requests_and_from_learning(tmp_path, section, name, words, found):
+    said = faults.run_case(section, name, Without(tmp_path, ablate=words)).found
+    assert {k: said[k] for k in found} == found
+
+
+def facts(**kw):
+    skill = {"lineage": "l", "version": 1, "state": "active", "steps": 2, "uses": [], "sources": []}
+    return run.Facts(**({"skills": {"s": skill}, "trials": {"s": [0, 1]}, "days": {"d": 4}, "promoted": 1} | kw))
+
+
+@pytest.mark.parametrize("planted", [{"trials": {"s": [0, 1, 1]}, "days": {"d": 6}}, {"days": {"d": 6}}, {"promoted": 2},
+                                     {"steps": ({"state": "leased"},)}, {"skills": {}}])
+def test_a_repeated_effect_is_seen(planted):
+    assert faults.once(facts()) == faults.ONCE and faults.once(facts(**planted)) != faults.ONCE
+
+
+def test_a_leaked_word_is_seen():
+    assert faults.leaks({"a": ["x Quillonby y"], "b": ["z"]}, faults.SECRET) == ["a: quillonby"]
+
+
+# ---- the study of the cases ----------------------------------------------------------------------------------------
+
+def test_a_part_of_the_cases_gives_no_word_over_the_whole(tmp_path):
+    report = faults.study(tmp_path, door, use=run.REHEARSAL, only={"10.1": ["a gap just under the minimum"]})
+    assert report["sections"]["10.1"] | {"held": 1, "cases": 1, "failed": []} == report["sections"]["10.1"]
+    assert {s: v["word"] for s, v in report["sections"].items()} == dict.fromkeys(faults.CASES, "inconclusive")
+    line, = map(json.loads, (tmp_path / "faults.jsonl").read_text().splitlines())
+    assert (line["use"], line["label"], line["model"], line["holds"]) == (run.REHEARSAL, "stand-in", "scripted", True)
+
+
+def test_a_case_that_does_not_hold_is_a_failure(tmp_path, monkeypatch):
+    monkeypatch.setitem(faults.CASES["10.4"], "an outage", lambda bench: (bench.root.mkdir(), ({"n": 0}, {"n": 1}))[1])
+    report = faults.study(tmp_path, door, use=run.REHEARSAL, only={"10.4": ["an outage"]})
+    assert report["sections"]["10.4"]["word"] == "failure" and report["sections"]["10.4"]["failed"] == ["an outage"]
+
+
+# ---- 10.7 ----------------------------------------------------------------------------------------------------------
+
+def test_the_method_faults_were_not_run_and_nothing_pretends_they_were():
+    said = faults.planted_methods()
+    assert (said["status"], said["why"]) == ("not run", "the method loop is not built")
+    assert set(said) == {"section", "status", "why", "cases", "needs"} and len(said["cases"]) == 5
+    assert set(said["needs"]) == {"plant", "attribute", "tested", "changed"}
+    # the day a loop exists this state is wrong, and this test says so
+    growth = ROOT / "src/neuroscifi/growth"
+    callers = [p.name for p in growth.glob("*.py") if p.name != "methods.py" and "methods.adopt(" in p.read_text()]
+    assert callers == []
+
+
+# ---- latency -------------------------------------------------------------------------------------------------------
+
+def test_the_latency_criterion():
+    even = [100.0 + n for n in range(20)]
+    same = {f"s{i}": (even, even) for i in range(12)}
+    slow = {k: (a, [1.3 * v for v in b]) for k, (a, b) in same.items()}
+    mixed = {k: (a, [(1.3 if int(k[1:]) % 4 == 0 else 1.0) * v for v in b]) for k, (a, b) in same.items()}
+    assert [faults.latency(m)[0].status for m in (same, slow, mixed)] == ["met", "failed", "insufficient"]
+    few, figures = faults.latency({k: slow[k] for k in list(slow)[:11]})
+    assert few.status == "insufficient" and figures["low"] is None and round(figures["ratio"], 6) == 1.3
+
+
+# ---- 10.2 ----------------------------------------------------------------------------------------------------------
+
+def test_the_days_are_walked_forward_in_both_copies_and_scripted_activity_decides_nothing(tmp_path):
+    days = [[600, 640, 700], [600, 645]]
+    said = faults.days_study(tmp_path, door, days)
+    fixed, personal = said["copies"]["fixed_entry"], said["copies"]["personal_entry"]
+    assert fixed["entry"] == ["fixed"] and personal["entry"] == ["fallback"]        # scripted gaps prove no person's timing
+    for one in (fixed, personal):
+        assert (one["days"], one["gaps"], one["genuine_gaps"]) == (2, 3, 0) and one["entries"] >= 3
+        assert one["available_hours"] == round((40 + 60 + 45) / 60, 2)
+    assert said["copies"]["personal_entry_and_selection"] == {"not_run": arms.NO_SWITCH}
+    assert said["verdict"]["word"] == "inconclusive" and "genuine activity" in said["verdict"]["reasons"]
+
+
+def figures(**kw):
+    half = {"n": 200, "forecast": 0.15, "base_rate": 0.2}
+    return {"days": 30, "gaps": 80, "scored_days": 14, "brier": {h: half for h in faults.HORIZONS}, "sure": 30,
+            "sure_came_true": 0.9, "entries": 100, "premature": 10} | kw
+
+
+@pytest.mark.parametrize("changed,status", [
+    ({}, ["met", "met", "met", "insufficient"]),
+    ({"brier": {30: {"n": 9, "forecast": 0.195, "base_rate": 0.2}}}, ["failed", "met", "met", "insufficient"]),
+    ({"sure_came_true": 0.8}, ["met", "failed", "met", "insufficient"]),
+    ({"sure": 19}, ["met", "insufficient", "met", "insufficient"]),
+    ({"premature": 16}, ["met", "met", "failed", "insufficient"]),
+    ({"days": 27}, ["insufficient"] * 4), ({"gaps": 59}, ["insufficient"] * 4), ({"scored_days": 11}, ["insufficient"] * 4)])
+def test_the_registered_figures_of_the_days(changed, status):
+    assert [c.status for c in faults.personalization(figures(**changed))] == status
+
+
+def test_the_figures_are_worked_out_from_the_activity():
+    at = run.EPOCH
+    said = run.Facts(periods=({"opened_at": at + 31 * 60, "closed_at": at + 40 * 60, "entry": "personal"},),
+                     forecasts=tuple({"kind": "availability", "outcome": o, "choice": "", "probability": 0.9, "committed_at": at,
+                                      "inputs": {"horizon_s": 1800, "base": 0.5}} for o in ("hit", "miss", "expired")))
+    found = faults.timing(said, [[0, 41, 100]])
+    assert (found["premature"], found["missed_gaps"], found["covered_hours"]) == (1, 1, 0.15)
+    assert found["brier"][30] == {"n": 2, "forecast": 0.41, "base_rate": 0.25} and found["sure_came_true"] == 0.5
+
+
+# ---- 10.6 ----------------------------------------------------------------------------------------------------------
+
+def test_a_profile_is_compared_with_itself_after_rest_and_after_sleep(tmp_path):
+    said = faults.maintenance(tmp_path, door, faults.DEV_PROFILE)
+    assert said["missing"] == list(faults.INGREDIENTS) and said["protected"] == 3
+    for mode in ("rest", "sleep"):
+        assert (said[mode]["lost"], said[mode]["permissions_changed"], said[mode]["unresolved"], said[mode]["sound"]) == (
+            [], False, 0, 3)
+    assert faults.maintenance_verdict([said])["word"] == "inconclusive" and list(tmp_path.iterdir()) == []
+
+
+def profile(**kw):
+    mode = {"lost": [], "permissions_changed": False, "unresolved": 0, "duplicates_removed": 1, "calls": [10, 10]} | kw
+    return {"missing": [], "rest": mode, "sleep": mode}
+
+
+@pytest.mark.parametrize("profiles,word", [
+    ([profile()] * 12, "pass"), ([profile()] * 11, "inconclusive"), ([profile(duplicates_removed=0)] * 12, "inconclusive"),
+    ([profile()] * 11 + [profile() | {"missing": ["a real upgrade"]}], "inconclusive"),
+    ([profile(duplicates_removed=0, calls=[10, 8])] * 12, "pass"), ([profile()] * 11 + [profile(lost=["x"])], "failure"),
+    ([profile(permissions_changed=True)], "failure"), ([profile(unresolved=1)], "failure")])
+def test_the_verdict_over_profiles(profiles, word):
+    said = faults.maintenance_verdict(profiles)
+    assert said["word"] == word and said["profiles"] == len(profiles)
+
+
+def test_the_bound_beside_the_zero():
+    assert faults.maintenance_verdict([profile()] * 24)["true_rate_up_to"] == 0.117
+
+
+def test_what_fails_a_section_is_a_verdict_rule_and_not_this_module():
+    assert verdicts.confirmatory("10.5", [], scope="stand-in").word == "inconclusive"
