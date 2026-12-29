@@ -513,7 +513,8 @@ def _built(worker, step):
     from ..nervous import learn
 
     held = store.get(worker.db, step["opportunity_id"])
-    found = learn.built(worker.db, held["environment"], held["effect_class"], held["env_class"])
+    found = learn.built(worker.db, held["environment"], held["effect_class"], held["env_class"],
+                        _of_the_same(worker.db, held))
     return {"skill": f"skill:{found}"} if found else None
 
 

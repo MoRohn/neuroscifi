@@ -261,6 +261,95 @@ def test_a_joined_version_that_waits_is_never_put_in_use_beside_the_other(me, mo
     assert {r["id"] for r in in_use(me)} == {first["id"], second["id"]} and says_first(me, 1) and says_other(me, 2)
 
 
+def waiting(me, monkeypatch):
+    """Two in use and the version joined from them, which the worker left waiting: (first, second, joined)."""
+    first, second = two(me)
+    with monkeypatch.context() as m:
+        m.setattr(record, "decide_review", lambda *a, **kw: (_ for _ in ()).throw(Killed()))
+        with pytest.raises(Killed):
+            worked(me)
+    (joined,) = record.skills(me.db, state="eligible")
+    return first, second, joined
+
+
+def look(me, row):
+    (held,) = record.reviews(me.db, skill_id=row["id"], state="due")
+    return learn.review(me.db, held["id"], me.clock(), db_path=me.path, stop=lambda: False, guard=free)
+
+
+def test_a_joined_version_refused_as_a_duplicate_takes_over_from_both_when_it_is_looked_at(me, monkeypatch):
+    first, second, joined = waiting(me, monkeypatch)
+    assert learn.promote(me.db, joined["id"], me.clock(), free) == ("inactive", "duplicate")
+    assert look(me, joined) == "consolidate" and [r["id"] for r in in_use(me)] == [joined["id"]]
+    assert (me.skill(second)["state"], me.skill(second)["reason"]) == ("retired", "consolidated")
+    assert [r["id"] for r in skills.absorbed(me.db, joined["lineage"])] == [second["id"]]
+    assert says_first(me, 1) and says_other(me, 2)
+    for held in record.reviews(me.db, state="due"):                 # (the pair's own, which this one answered)
+        learn.review(me.db, held["id"], me.clock(), db_path=me.path, stop=lambda: False, guard=free)
+    assert [r["id"] for r in in_use(me)] == [joined["id"]] and due(me) == []
+
+
+def test_a_waiting_version_with_lessons_of_its_own_is_joined_into_the_one_in_use(me, monkeypatch):
+    """The one of its own lineage left use meanwhile, and the other has lessons the waiting one has not."""
+    first, second, joined = waiting(me, monkeypatch)
+    with store.write(me.db):
+        me.db.execute("DELETE FROM nervous_reviews")
+    record.move_skill(me.db, first["id"], "active", "quarantined", "review", me.clock())
+    more = me.ask(*renaming("a9.ini", "b9.ini", SAY)).episode["id"]
+    wider = skills.propose(me.db, dict(second["body"], sources=[more, *second["body"]["sources"]]), me.clock(),
+                           again=True, lineage=second["lineage"])
+    assert trials.evaluate(me.db, wider, me.clock(), db_path=me.path)["state"] == "eligible"
+    with store.write(me.db):                                        # (put in use as the gate would, but for the waiting one)
+        record.move_skill(me.db, second["id"], "active", "superseded", "superseded_by_version", me.clock())
+        record.move_skill(me.db, wider, "eligible", "active", "validated", me.clock())
+    assert learn.promote(me.db, joined["id"], me.clock(), free) == ("inactive", "duplicate")
+    assert look(me, joined) == "consolidate"
+    (kept,) = in_use(me)
+    assert kept["lineage"] == second["lineage"] and {more, *joined["body"]["sources"]} <= set(kept["body"]["sources"])
+    assert (me.skill(joined)["state"], me.skill(joined)["reason"]) == ("retired", "consolidated")
+    assert says_first(me, 1) and says_other(me, 2)
+
+
+def test_a_waiting_duplicate_the_join_rule_does_not_take_is_retired(me, monkeypatch):
+    first, second, joined = waiting(me, monkeypatch)
+    learn.promote(me.db, joined["id"], me.clock(), free)
+    (held,) = record.reviews(me.db, skill_id=joined["id"], state="due")
+    owners = {e: "Garden" for e in second["body"]["sources"]}
+    word = learn.review(me.db, held["id"], me.clock(), db_path=me.path, stop=lambda: False, guard=free,
+                        owner=lambda e: owners.get(e["id"]))
+    assert word == "retire" and me.skill(joined)["reason"] == "consolidated"
+    assert {r["id"] for r in in_use(me)} == {first["id"], second["id"]}
+
+
+@pytest.mark.parametrize("where", ["_stays_quiet", "_joined"])
+def test_an_undo_while_a_duplicate_is_being_joined_wins(me, monkeypatch, where):
+    _first, _second, joined = waiting(me, monkeypatch)
+    learn.promote(me.db, joined["id"], me.clock(), free)
+    real = learn._stays_quiet if where == "_stays_quiet" else lambda *a: None
+
+    def undone(*a):
+        gate.undo(me.db, joined["id"], me.clock())
+        return real(*a)
+    monkeypatch.setattr(learn, where, undone)
+    assert look(me, joined) == "stopped"
+    assert (me.skill(joined)["state"], me.skill(joined)["reason"]) == ("retired", "owner")
+
+
+@pytest.mark.parametrize("looked_at", [False, True])
+def test_the_owner_may_undo_a_duplicate_before_and_after_it_is_looked_at(me, monkeypatch, looked_at):
+    _first, _second, joined = waiting(me, monkeypatch)
+    learn.promote(me.db, joined["id"], me.clock(), free)
+    if looked_at:
+        with monkeypatch.context() as m:
+            m.setattr(learn, "_twin", lambda *a: None)
+            assert look(me, joined) == "retire"
+    gate.undo(me.db, joined["id"], me.clock())
+    assert (me.skill(joined)["state"], me.skill(joined)["reason"]) == ("retired", "consolidated" if looked_at else "owner")
+    assert record.reviews(me.db, skill_id=joined["id"], state="due") == []
+    assert skills.propose(me.db, joined["body"], me.clock(), lineage="e" * 16) is None \
+        or skills._unsupported(me.db, record.skills(me.db, lineage="e" * 16)[0]).startswith("undone")
+
+
 # ---- what the retired one alone could do -------------------------------------------------------------------------------
 
 def test_a_case_only_the_retired_one_knew_stays_among_what_the_other_must_do(me):

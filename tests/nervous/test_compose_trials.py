@@ -205,6 +205,35 @@ def test_a_composite_that_does_what_a_skill_in_use_does_is_a_duplicate(me):
     assert me.row(whole["id"])["state"] == "active"
 
 
+def test_a_duplicate_composite_is_retired_once_and_not_made_again_while_the_other_is_in_use(me):
+    whole = me.in_use()
+    _word, row = me.tried(me.body(), again=True, lineage="e" * 16)
+    learn.promote(me.db, row["id"], me.clock(), lambda db, n: None)
+    (due,) = record.reviews(me.db, state="due")
+    word = learn.review(me.db, due["id"], me.clock(), db_path=me.path, stop=lambda: False, guard=lambda db, n: None)
+    assert word == "retire"
+    assert (me.row(row["id"])["state"], me.row(row["id"])["reason"]) == ("retired", "consolidated")
+    assert record.reviews(me.db, skill_id=row["id"])[0]["other"] == whole["id"]
+    assert me.row(whole["id"])["state"] == "active"
+    assert learn.promote(me.db, row["id"], me.clock(), lambda db, n: None) == ("rejected", "consolidated")
+    assert record.reviews(me.db, state="due") == []
+    assert me.proposed(me.body(), lineage="e" * 16) is None
+    record.move_skill(me.db, whole["id"], "active", "quarantined", "review", me.clock())
+    assert me.proposed(me.body(), lineage="e" * 16) is not None
+
+
+def test_a_version_that_is_no_duplicate_any_more_when_it_is_looked_at_waits_as_it_was(me):
+    whole = me.in_use()
+    _word, row = me.tried(me.body(), again=True, lineage="e" * 16)
+    learn.promote(me.db, row["id"], me.clock(), lambda db, n: None)
+    skills.demote(me.db, whole["id"], me.clock(), reason="live_failure")
+    (due,) = record.reviews(me.db, skill_id=row["id"], state="due")
+    assert learn.review(me.db, due["id"], me.clock(), db_path=me.path, stop=lambda: False,
+                        guard=lambda db, n: None) == "keep"
+    assert me.row(row["id"])["state"] == "eligible"
+    assert learn.promote(me.db, row["id"], me.clock(), lambda db, n: None)[0] == "promote"
+
+
 # ---- it does not fire here, and leaves with what it rests on -----------------------------------------------------------
 
 def test_a_composite_is_not_chosen_for_a_request(me):

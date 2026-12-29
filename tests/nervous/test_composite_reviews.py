@@ -6,6 +6,7 @@ import pytest
 
 import composekit as kit
 from composekit import trip
+from nervous_typedkit import renaming
 from neuroscifi.nervous import learn, record, skills, trials
 
 
@@ -111,12 +112,44 @@ def test_one_whose_request_was_done_in_another_order_than_its_own_is_sound_too(m
     assert worked(me, whole, "inactive") in ("keep", "retest") and used(me) == made
 
 
-def test_what_is_built_on_a_component_is_tried_when_the_component_is_reviewed(me, monkeypatch):
+def test_what_is_built_on_a_component_is_tried_with_it_and_a_failure_of_its_own_is_its_own(me, monkeypatch):
     whole = me.in_use()
     (case,) = cases(me, me.row("rename"), "downstream")
     assert case["digest"] == whole["body_digest"]
     fails(monkeypatch, lambda body: body["uses"])
-    assert worked(me, me.row("rename"), "inactive") == "quarantine"
+    assert worked(me, me.row("rename"), "inactive") in ("keep", "retest") and me.row("rename")["state"] == "active"
+    (due,) = record.reviews(me.db, state="due")
+    assert due["skill_id"] == whole["id"]
+    assert worked(me, whole) == "quarantine" and stands(me, whole) == ("quarantined", "review")
+
+
+def grown(me, name="rename"):
+    """A newer version of a component with the same body and one lesson more: (its row, the lesson)."""
+    part = me.row(name)
+    lesson = me.ask(*kit.in_place(renaming("new.md", "newer.md"))).episode["id"]
+    body = dict(part["body"], held=[lesson, *part["body"]["held"]])
+    made = skills.propose(me.db, body, me.clock(), again=True, lineage=part["lineage"])
+    assert trials.evaluate(me.db, made, me.clock(), db_path=me.path)["state"] == "eligible"
+    assert learn.promote(me.db, made, me.clock(), free)[0] == "promote"
+    return record.skill(me.db, made), lesson
+
+
+@pytest.mark.parametrize("alone", [True, False], ids=["only on the new lesson", "everywhere"])
+def test_a_composite_that_fails_only_on_what_a_newer_part_brought_counts_against_the_part(me, monkeypatch, alone):
+    whole = me.in_use()
+    newer, lesson = grown(me)
+    assert newer["body_digest"] == me.row("rename")["body_digest"]
+    (case,) = cases(me, newer, "downstream")
+    assert lesson in case["base"]["lessons"]
+    real = trials._run
+    monkeypatch.setattr(trials, "_run", lambda body, plan, *a: (False, 1, {"post": 0}) if body["uses"] and (
+        not alone or "new.md" in str(plan)) else real(body, plan, *a))
+    word = worked(me, newer, "inactive")
+    due = {r["skill_id"] for r in record.reviews(me.db, state="due")}
+    if alone:
+        assert word == "quarantine" and stands(me, newer) == ("quarantined", "review") and due == {newer["id"]}
+    else:
+        assert word in ("keep", "retest") and stands(me, newer)[0] == "active" and due == {whole["id"]}
 
 
 # ---- its parts change ------------------------------------------------------------------------------------------------------

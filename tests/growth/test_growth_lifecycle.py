@@ -8,7 +8,7 @@ from chainkit import DAY
 from neuroscifi.growth import planner, queue, steps, view
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import store
-from neuroscifi.nervous import consolidate, record, skills, trials
+from neuroscifi.nervous import consolidate, learn, record, skills, trials
 from neuroscifi.webcortex import projects
 
 
@@ -165,6 +165,26 @@ def test_two_that_do_the_same_become_one_in_rest(world):
     assert view.item(world.db, look)["why"] == view.WHY["consolidated"]
     assert world.ask(*typed.renaming("x1.txt", "x2.txt")).fired
     assert world.ask(*typed.renaming("x3.txt", "x4.txt", "Kindly rename {} to {}")).fired
+
+
+def test_a_waiting_duplicate_ends_with_a_plain_word_of_what_became_of_it(world, monkeypatch):
+    row = world.skills()[0]
+    twin = skills.propose(world.db, row["body"], world.clock(), again=True, lineage="e" * 16)
+    assert trials.evaluate(world.db, twin, world.clock(), db_path=world.path)["state"] == "eligible"
+    record.add_review(world.db, twin, "near_duplicate", world.clock())
+    monkeypatch.setattr(learn, "_twin", lambda *a: None)            # (the two may not be joined)
+    ck.advance(world)
+    assert (record.skill(world.db, twin)["state"], record.skill(world.db, twin)["reason"]) == ("retired", "consolidated")
+    look = next(o for o in looks(world) if o["decision_reason"])
+    assert view.item(world.db, look)["why"] == "A procedure in use already does the same."
+
+
+def test_the_look_at_a_skill_the_owner_ended_meanwhile_says_so(world):
+    open_one(world)
+    skills.retire(world.db, world.skills()[0]["id"], world.clock())
+    ck.advance(world)
+    assert reviews(world) == [("inactive", "retire")]
+    assert [(o["decision_reason"], view.item(world.db, o)["why"]) for o in looks(world)] == [("owner", "You took it back.")]
 
 
 def test_a_project_and_the_rest_are_never_joined(world):
