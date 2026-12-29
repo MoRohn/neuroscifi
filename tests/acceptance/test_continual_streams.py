@@ -227,6 +227,17 @@ def test_a_set_with_right_hashes_and_wrong_terms_is_refused(sealed, name, change
         streams.load(sealed[0])
 
 
+def test_a_sound_set_that_is_not_the_one_the_registration_published_is_refused(sealed):
+    """A made-up set stands in for the sealed ones, which no test opens."""
+    published = dict(re.findall(r"sha256 of the `(study|confirm)` manifest: `([0-9a-f]{64})`", TEXT))
+    assert set(published) == {"study", "confirm"} and len(set(published.values())) == 2
+    folder, sha = sealed
+    assert sha not in published.values() and streams.load(folder, sha)["streams"]        # nothing else is wrong with it
+    for expected in published.values():
+        with pytest.raises(streams.SetRefused, match="not the published set"):
+            streams.load(folder, expected)
+
+
 def _event(stream, kind, n=0):
     return [e for e in stream["events"] if e["kind"] == kind][n]
 
