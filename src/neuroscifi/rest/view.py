@@ -38,7 +38,7 @@ WHY = {                                             # admit.REFUSALS, and what o
     "ready": "nothing stands in the way: it starts at the research worker's next turn",
 }
 TIMING = {                                          # timing.REASONS; "" is a person's own, proven timing
-    "": "from your own gaps, whose forecasts came true",
+    "": "from your own gaps, whose forecasts came true often enough",
     "fixed": "the delay you set",
     "thin_history": "too few of your own gaps are known yet",
     "no_better_than_base": "your own gaps say no more than a plain average does",
@@ -85,8 +85,10 @@ def person_name(name: str) -> str:
 
 def timing_lines(out: dict) -> list[str]:
     """`people`'s sentences."""
-    lines = ["Timing is on: only when a break from you began and ended is kept, to the nearest 5 minutes."
-             if out["on"] else "Timing is off: no new break is recorded, and Rest waits a fixed time."]
+    lines = ["Timing is on: your machine keeps when each break began and ended, to the nearest 5 minutes, and the exact "
+             "time you last used each way of reaching your Neuro agent." if out["on"] else
+             "Timing is off: no new break is recorded, and Rest waits a fixed time. The time you last did something is "
+             "still kept while Rest is on."]
     if not out["people"]:
         lines.append("Nothing is kept about your breaks yet.")
     for p in out["people"]:
@@ -96,7 +98,7 @@ def timing_lines(out: dict) -> list[str]:
             lines.append(f"{person_name(p['person'])}: it uses your own breaks ({kept}).")
         else:
             lines.append(f"{person_name(p['person'])}: it waits {out['gap_minutes']} minutes, because "
-                         f"{TIMING.get(p['reason'], 'a plain delay is used')} ({p['reason']}). Kept: {kept}.")
+                         f"{TIMING.get(p['reason'], 'a plain delay is used')}. Kept: {kept}.")
     return lines
 
 
@@ -110,7 +112,7 @@ def methods_lines(cfg) -> list[str]:
     lines = ["Your Neuro agent may now try other ways of learning, while Rest or Sleep gives it time.",
              "It can change: which need it works on first, which skills it builds a new one from, how it tries a new "
              "skill, when it checks one again, and which step it does next. It only picks from ways that are built in, "
-             "and keeps another one only when that did better on your own past requests.",
+             "and keeps another one only when that did better when checked against your own past requests.",
              "It cannot change: what it may do or reach, how much it may try in a day, how good a skill must be, or how "
              "that is checked.",
              "To see what changed: nsf growth methods. To take a change back, for good: nsf learned undo ID.",
@@ -159,9 +161,6 @@ def card(db, now: float, m) -> dict:
         lines = timing_lines(kept)
         if not cfg.enabled:
             lines[0] = "Rest is off, so no new break is recorded."
-        # (the fixed word in parentheses is for scripts, as in the terminal)
-        for p in kept["people"]:
-            lines = [line.replace(f" ({p['reason']})", "") for line in lines]
         others = any(p["person"] != "owner" for p in kept["people"])
         timed = {"on": kept["on"], "lines": lines,
                  "forget": ["owner", "all"] if others else ["owner"] if kept["people"] else []}

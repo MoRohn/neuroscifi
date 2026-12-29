@@ -3,8 +3,8 @@
 > Part of the [NeuroSciFi guide](README.md).
 
 Rest lets your Neuro agent practise while you are away. If you have asked for the same thing several times in the
-same words, it can turn that into a procedure of its own, so that the next time takes less work. **Rest is off until
-you turn it on.**
+same words, it can turn that into a procedure of its own and use it the next time you ask. **Rest is off until you turn
+it on.**
 
 ```sh
 nsf rest on        # turn it on
@@ -27,13 +27,20 @@ running so that the research worker can give Rest its turns, and a break from yo
 - A procedure is used only for the words it was learned from, and for names of the same kind. Anything else is done
   the ordinary way.
 - The moment you ask for something, Rest stops.
-- It shares a daily limit of practice operations with [Sleep](SLEEP.md).
+- While Rest is on, practice in Rest and in [Sleep](SLEEP.md) shares one daily limit.
+- It also notes when requests failed, had to be asked again, were given up, took much longer than usual, or used a
+  procedure you then took back. It notes this from the second time on, as a count and a link to those requests, never
+  as a copy of your words. It learns nothing from a failure itself: it waits for requests that worked.
 
 ## What it does not do
 
 - It gives your Neuro agent no new permission, and it practises on copies, never on your own files.
 - It asks you nothing and calls no model.
-- It looks nothing up on the web.
+- It looks things up on the web only if you have turned on Rest **and** research your Neuro agent starts by itself, and
+  only after a procedure it tried did not work. It then sends only fixed, general words, such as "python move files folder
+  manual edge cases": never your words, a file's name or a project's. The limit is 2 such searches in 24 hours, for Rest
+  and Sleep together, within the daily allowance of [research on its own](SERVICES.md#research-on-its-own-nodes-and-resources).
+  Each is ordinary research, done the usual way. Nothing found is installed or run.
 - It does not run on a Mac yet.
 - Rest has been tested with a scripted stand-in model only.
 
@@ -69,7 +76,7 @@ nsf learned undo ID       # take a change back, for good
 ```
 
 It cannot change what it may do or reach, how much it may try in a day, how good a skill must be, or how that is checked.
-Another way is kept only when it did better on your own past requests, and few people will have enough of them for that.
+Another way is kept only when it did better when checked against your own past requests, and few people will have enough of them for that.
 No study has shown that this makes it learn better. The switch is in the terminal only: the console does not have it yet,
 and no phone, voice command or other program can change it.
 
@@ -77,7 +84,7 @@ and no phone, voice command or other program can change it.
 
 To find a good moment, Rest keeps the time you last did something (one time for each way you reach your Neuro agent,
 replaced each time) and, for each break, when it began and ended, rounded to five minutes. No words of a request are
-kept in it. Breaks older than 180 days go. Each person's breaks are kept apart. Rest waits 30 minutes until a
+kept in it. With timing off no new break is kept, but the time you last did something still is while Rest is on. Breaks older than 180 days go. Each person's breaks are kept apart. Rest waits 30 minutes until a
 person's own breaks have proved a better time.
 
 ```sh
@@ -87,4 +94,5 @@ nsf rest timing forget                # delete yours
 nsf rest timing forget --person all   # delete everyone's
 ```
 
-Removing a family member's phones also deletes their breaks.
+Deleting takes the breaks, the exact times and what was forecast from them. The next time you use your Neuro agent while Rest
+is on, a new time is kept. Removing a family member's phones also deletes their breaks.

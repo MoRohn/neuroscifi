@@ -134,7 +134,7 @@ def test_status_gives_the_refusal_in_words_and_as_a_word(rest, nsf, gate):
     task = rest.task()
     assert status(nsf)["why"] == "owner_task"
     code, said = nsf("status")
-    assert code == 0 and "a task you asked for is running" in said and "(owner_task)" in said
+    assert code == 0 and "a task you asked for is running." in said and "owner_task" not in said
     rest.finish(task)
     rest.rested(29)
     gate.update(allowed=False, why="audio")
@@ -163,7 +163,8 @@ def test_status_names_the_open_period_the_days_allowance_and_the_timing(rest, ns
     assert out["trial_operations"] == {"day": _day(machine), "used": 12, "limit": 50}
     assert (out["timing"]["status"], out["timing"]["reason"]) == ("fallback", "thin_history")
     said = nsf("status")[1]
-    assert "It is resting now" in said and "12 of 50" in said and "fallback: thin_history" in said
+    assert "It is resting now" in said and "12 of 50" in said and "too few of your own gaps are known yet." in said
+    assert "thin_history" not in said
 
 
 def _day(machine):

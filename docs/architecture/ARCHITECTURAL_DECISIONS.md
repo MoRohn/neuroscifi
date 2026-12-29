@@ -11389,7 +11389,7 @@ changing anything when the new switch is off.
 
 1. Rest is a settings row of its own, off by default. With it off no period, observation or growth step happens.
 2. One learning process (`growth/`) serves Rest, Sleep and ordinary use: one opportunity per need, leased steps, one
-   daily total of sandbox operations, one forecast per choice. Procedures stay in the skill system and pass the same
+   daily total of sandbox operations while Rest is on, one forecast per choice. Procedures stay in the skill system and pass the same
    learning gate; the process calls no model.
 3. Rest keeps coarse, per-person timing of breaks and counts on a fixed 30 minutes until a person's own history proves
    a better forecast. It can be shown, turned off and deleted (`nsf rest timing`).

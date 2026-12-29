@@ -110,7 +110,7 @@ def test_no_surface_of_the_product_names_the_switch():
     tree = ast.parse(modules()["rest/work.py"])
     given = {k.arg for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_advance"
              for k in n.keywords}
-    assert given == {"mode", "owner_ref", "sleep_step", "seconds"}
+    assert given == {"mode", "owner_ref", "sleep_step", "seconds", "night"}
     others = [rel for rel, source in modules().items() if rel != "rest/work.py" and "work._advance" in source]
     assert others == []
 

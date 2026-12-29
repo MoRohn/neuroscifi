@@ -5,7 +5,7 @@
     nsf rest on --sleep-only
                           turn it on, but learn only during Sleep: nothing is done while you are away. `nsf rest on`
                           without it lets it learn in both
-    nsf rest status       on or off, why it is not resting now, the open period, today's trial allowance, the timing
+    nsf rest status       on or off, why it is not resting now, the open period, today's practice, the timing
     nsf rest tick         one pass by hand (the research worker makes one on every turn of its loop)
     nsf rest summary      what Rest did in the last 7 days; said only when you ask
     nsf rest timing show | off | on | forget [--person ID|all]
@@ -14,8 +14,8 @@
                           whether your Neuro agent may try other ways of learning. Off unless you turn it on here:
                           `nsf rest on` does not, and neither the console nor another device can
 
-Plain words; --json prints one object. Exit status: 0 done, 2 refused, with one line on stderr. A fixed word that says
-why follows its sentence in parentheses, for scripts. `status` writes nothing, and nothing here calls a model.
+Plain words; --json prints one object, with the fixed word that says why, for scripts. Exit status: 0 done, 2 refused, with
+one line on stderr. `status` writes nothing, and nothing here calls a model.
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ class Refused(Exception):
 
 
 def _because(word: str) -> str:
-    return f"{WHY.get(word) or CLOSED.get(word) or 'it was refused'} ({word})"
+    return f"{WHY.get(word) or CLOSED.get(word) or 'it was refused'}"
 
 
 # ---- the switch ------------------------------------------------------------------------------------------------------
@@ -52,7 +52,7 @@ def switch(db, on: bool, now: float, *, by: str, sleep_only: bool = False) -> tu
     word, out = "on" if on else "off", {"on": on, "sleep_only": on and sleep_only}
     if loaded.problem is None and cfg == loaded.config:
         return out | {"changed": False}, [f"Rest is already {word}.", *([SLEEP_ONLY] if on and sleep_only else [])]
-    held = period.current(db)
+    held, runs = period.current(db), "`nsf start`" if by == BY else "your Neuro agent"      # (a page names no command)
     with store.write(db):
         config.write_row(db, cfg, now, by=by)
     lines = [f"Rest is {word}."]
@@ -63,8 +63,8 @@ def switch(db, on: bool, now: float, *, by: str, sleep_only: bool = False) -> tu
         if held:
             lines.append("The open period ends at the research worker's next turn.")
     elif on:
-        lines.append(f"It starts once you have been away for {cfg.gap_minutes} minutes, while the research worker "
-                     "runs, and stops when you are back.")
+        lines.append(f"It starts once you have been away for {cfg.gap_minutes} minutes, while {runs} is running, "
+                     "and stops when you are back.")
     elif held:
         lines.append("The open period ends at the research worker's next turn.")
     return out | {"changed": True}, lines
@@ -105,10 +105,9 @@ def _cmd_status(db, args, now):
         lines.append(open_period(held, tz))
     else:
         lines.append("Open period: none.")
-    lines.append(f"Trial allowance today: {used} of {cfg.trial_operations} sandbox operations used.")
-    word = plan.entry + (f": {plan.reason}" if plan.reason and plan.reason != plan.entry else "")
+    lines.append(f"Practice today: {used} of {cfg.trial_operations} tries used.")
     if not sleep_only:
-        lines.append(f"Timing: it waits {round(plan.wait / 60)} minutes, {TIMING.get(plan.reason, 'a plain delay')} ({word}).")
+        lines.append(f"Timing: it waits {round(plan.wait / 60)} minutes: {TIMING.get(plan.reason, 'a plain delay')}.")
     return out, lines
 
 
@@ -242,7 +241,7 @@ def register(sub):
     for name, help_text, command in (
             ("on", "turn Rest on", _switch(True)),
             ("off", "turn Rest off", _switch(False)),
-            ("status", "on or off, why it is not resting now, the open period, today's trial allowance and the timing",
+            ("status", "on or off, why it is not resting now, the open period, today's practice and the timing",
              _cmd_status),
             ("tick", "one pass by hand (the research worker makes them by itself)", _cmd_tick),
             ("summary", "what Rest did in the last 7 days", _cmd_summary)):

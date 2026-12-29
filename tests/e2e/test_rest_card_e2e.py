@@ -162,7 +162,7 @@ def test_the_timing_is_shown_turned_off_and_deleted(seeded, new_page):
     page = new_page(1280, 900)
     open_card(page, seeded.url)
     card = page.locator("#restCard")
-    expect(card).to_contain_text("Timing is on: only when a break from you began and ended is kept")
+    expect(card).to_contain_text("Timing is on: your machine keeps when each break began and ended")
     card.get_by_role("button", name="Turn timing off").click()
     expect(page.locator("#restStatus")).to_contain_text("Timing is off.")
     expect(card).to_contain_text("Timing is off: no new break is recorded")
