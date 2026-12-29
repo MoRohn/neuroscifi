@@ -38,21 +38,26 @@ mistake.
 - The model's own research tool and programs connected over MCP can no longer search for what you keep in a project,
   or name one of your projects in a search. To look such a thing up, ask Neuro yourself.
 - Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
-  It uses one only when you ask in words it learned from; otherwise the model does the task, and a new wording is
-  learned once it has worked. Tested with a scripted model only.
+  It uses one only when you ask in words it learned from; otherwise the model does the task. Tested with a scripted
+  model only.
 - A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
   called it verified). A skill's use counts as a success only when the task ends verified.
 - Learned skills now answer less often, also the ones you already had before this version. Neuro uses a skill only
   when you ask in words it was learned from, for names of the same kind (a skill learned on `.txt` files is not used
-  for `.md`), and with each name said once. In every other case the model does the task, which takes longer, and the
-  new wording is learned once it has worked.
+  for `.md`), and with each name said once. In every other case the model does the task, which takes longer.
+- A new wording no longer joins a skill you already have, even when it worked. Each wording is learned on its own, from
+  at least three tasks asked in it that ended verified, and then becomes a skill of its own. The reason is a known
+  defect: a task can end verified with a part of the request undone, and one such task could teach a skill to leave
+  that part out every time. Three such tasks in the same words still can. A skill that had already picked up other
+  wordings answers only those with at least three tasks behind them.
 - Skills that make folders are learned and used only when the task's goal says a folder, and your request calls it
   one. Folder skills you already had stay unused; Neuro can learn them again from new requests.
 - When you take a skill's version back, the wording it had learned stays away: later learning no longer brings it
   back, also after you forget the task that taught it. It can return once you have forgotten every task asked in those
-  words, or if you put a version that has it in use yourself. This covers versions you take back from now on.
+  words, or if you put a version that has it in use yourself; that also lifts the block from every other task asked in its
+  words. This covers versions you take back from now on.
 - A skill whose tasks end not fully checked twice in a row is stopped, as one that fails twice. It is not stopped
-  when the folder was too large to compare.
+  when the folder was too large to compare, or when what you asked for was already there.
 - If you forget a task a skill was learned from, the version before it is used again, or the skill can be learned
   again. Before, it could be lost for good.
 - A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays
