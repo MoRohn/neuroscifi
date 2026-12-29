@@ -1,0 +1,67 @@
+# Rest
+
+> Part of the [NeuroSciFi guide](README.md).
+
+Rest lets your Neuro agent practise while you are away. If you have asked for the same thing several times in the
+same words, it can turn that into a procedure of its own, so that the next time takes less work. **Rest is off until
+you turn it on.**
+
+```sh
+nsf rest on        # turn it on
+nsf rest off       # turn it off
+nsf rest status    # on or off, and why it is or is not resting right now
+```
+
+## What it does
+
+Rest needs three things: a folder you have allowed (see [acting in places you allow](ACTING.md)), `nsf start`
+running so that the research worker can give Rest its turns, and a break from you of about 30 minutes.
+
+- A request counts when it was done in your folder, checked, and asked **three times in the same words**.
+- In the break your Neuro agent draws a procedure from those three, tries it on a copy of the folder, and puts it to
+  use only when those trials pass. It checks it again about 30 days later.
+- A procedure is used only for the words it was learned from, and for names of the same kind. Anything else is done
+  the ordinary way.
+- The moment you ask for something, Rest stops.
+- It shares a daily limit of practice operations with [Sleep](SLEEP.md).
+
+## What it does not do
+
+- It gives your Neuro agent no new permission, and it practises on copies, never on your own files.
+- It asks you nothing and calls no model.
+- It looks nothing up on the web.
+- It does not run on a Mac yet.
+- Rest has been tested with a scripted stand-in model only.
+
+## See what was learned, and take it back
+
+```sh
+nsf growth list          # learned, being worked on, noticed, and left alone with the reason
+nsf growth show ID       # one of them: why it was noticed and what was done
+nsf growth methods       # whether any way of learning has been changed
+nsf growth undo ID       # take a learned procedure back, for good
+nsf rest summary         # what Rest did in the last 7 days
+```
+
+An undo lasts: the same examples do not bring the procedure back, also after you restore an older checkpoint.
+Everything your Neuro agent has learned, from any source, is in `nsf learned` and in *What it has learned* in the
+console.
+
+The [Sleep](SLEEP.md) report in the morning adds a short part, *Learned while you were away*, when there is something
+to say. By voice you can ask "What have you learned since yesterday?"; "Status report" says whether Rest is on.
+
+## The timing of your breaks
+
+To find a good moment, Rest keeps the time you last did something (one time for each way you reach your Neuro agent,
+replaced each time) and, for each break, when it began and ended, rounded to five minutes. No words of a request are
+kept in it. Breaks older than 180 days go. Each person's breaks are kept apart. Rest waits 30 minutes until a
+person's own breaks have proved a better time.
+
+```sh
+nsf rest timing show                  # what is kept, and what it is used for
+nsf rest timing off                   # keep no new breaks (Rest then waits a fixed time); "on" brings it back
+nsf rest timing forget                # delete yours
+nsf rest timing forget --person all   # delete everyone's
+```
+
+Removing a family member's phones also deletes their breaks.

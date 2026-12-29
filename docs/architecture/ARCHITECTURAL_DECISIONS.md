@@ -11374,3 +11374,73 @@ nothing.
 ## Rollback
 
 Restore the safety copy taken at 41 with the software that wrote it. The `rest` row off leaves the tables unused.
+
+# ADR-156: Rest, and one learning process shared with Sleep
+
+Status: accepted (2026-12-28). Built; Rest is off until the owner turns it on.
+
+## Context
+
+The learning a Neuro agent does from its own checked work ran in Sleep's night window and an hourly pass. The owner
+asked for it to be able to run in a break as well, without new authority, without a second learner, and without
+changing anything when the new switch is off.
+
+## Decision
+
+1. Rest is a settings row of its own, off by default. With it off no period, observation or growth step happens.
+2. One learning process (`growth/`) serves Rest, Sleep and ordinary use: one opportunity per need, leased steps, one
+   daily total of sandbox operations, one forecast per choice. Procedures stay in the skill system and pass the same
+   learning gate; the process calls no model.
+3. Rest keeps coarse, per-person timing of breaks and counts on a fixed 30 minutes until a person's own history proves
+   a better forecast. It can be shown, turned off and deleted (`nsf rest timing`).
+4. The owner sees it in plain words (`nsf growth`, `nsf rest summary`, the Sleep report) and takes back what was put to
+   use only through the learning gate's existing undo.
+
+## Consequences
+
+The hourly pass keeps its housekeeping while Rest is on and leaves induction, trials and promotion to the process.
+Everything is tested with a scripted model and a moved clock; no benefit with a real model is shown.
+
+## Alternatives rejected
+
+- Running Sleep cycles in idle time: a cycle has a window, a budget and a report of its own.
+- A second learner for Rest: two inducers would count the same evidence twice.
+
+## Rollback
+
+`nsf rest off`. Skills already put to use stay and can be undone one by one.
+
+# ADR-157: Skills on the typed route, and what three reviews took away
+
+Status: accepted (2026-12-28). Built; tested with a scripted model only.
+
+## Context
+
+On the default action route nothing learned was ever used, and nothing could be learned from ordinary requests. A first
+design chose a skill by the task's goal alone; it ran a make-a-folder skill on a request for a file and ended
+`verified`.
+
+## Decision
+
+1. A verified typed task keeps what its calls did; three verified requests in the same words can become a skill.
+2. The goal only proposes. A skill runs only for a wording it was learned from, for names of the same kind, each said
+   once, and only when one skill and one binding are left.
+3. The kind of thing made is part of the goal (`folder_exists`), not read from the words; words may only make a skill
+   stay quiet.
+4. Growth by wording is off: a new wording never joins an existing skill. Three reviews found the same root, a task that
+   ends `verified` with part of the request undone; no rule that reads words closed it. Turning it on again, and on
+   what evidence, is owner decision D-C6.
+
+## Consequences
+
+Skills answer less often and learn later from paraphrases. The false `verified` of ordinary tasks itself is a known
+defect, not fixed here (owner decision D-C5).
+
+## Alternatives rejected
+
+- Selection by the goal alone, and by similarity of words.
+- A fourth round of word rules.
+
+## Rollback
+
+`nsf learned undo` for a single skill; reflexes follow the nervous settings.

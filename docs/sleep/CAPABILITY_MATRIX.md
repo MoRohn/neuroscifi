@@ -100,9 +100,9 @@ row names, else under `tests/sleep/`.
 | S2-08 | Configurable intensity: named levels mapping to budget sets that can never exceed hard caps | next | built | `sleep/config.py` `BUDGETS` | Three levels from a fixed budget table pinned by a digest test; a sleep cap can only be at or below the existing caps. |
 | S2-17 | Configurable cognitive priorities (weights over the S4 categories) | next | not built | spec 8 | Allocation is fixed constants; the weights belong to the regulator, which is not built (`test_the_settings_have_no_field_for_interests_priorities_or_adaptive_start`). |
 | S2-18 | Owner-set research interests that seed the agenda | next | not built | spec 13; D-S3 | No interests list in the first run. |
-| S2-09 | Optional adaptive start on inactivity | later | not built | spec 13 (later, with the owner); A7 | Adaptive start on inactivity is not built; permission comes only from the window or the owner's `now`. |
-| S2-10 | Optional adaptive start on accumulated experience or learning backlog | later | not built | spec 13 (later, with the owner); A7 | Adaptive start on accumulated experience is not built; permission comes only from the window or the owner's `now`. |
-| S2-11 | Optional adaptive start on resource availability | later | not built | spec 13 (later, with the owner); A7 | Adaptive start on resource availability is not built; permission comes only from the window or the owner's `now`. |
+| S2-09 | Optional adaptive start on inactivity | later | built: reduced | `rest/`, [Rest](../guide/REST.md) | Owner directive of 2026-12-28: Rest (off until turned on) practises learning steps after a break in use. Sleep's own cycle still starts only from its window or the owner's `now`. |
+| S2-10 | Optional adaptive start on accumulated experience or learning backlog | later | not built | spec 13 (later, with the owner); A7 | Adaptive start on accumulated experience is not built: Sleep starts only from its window or the owner's `now`, and Rest only after a break. |
+| S2-11 | Optional adaptive start on resource availability | later | not built | spec 13 (later, with the owner); A7 | Adaptive start on resource availability is not built: a busy machine only holds Sleep and Rest back. |
 
 ## S3A: Metacognitive reflection
 

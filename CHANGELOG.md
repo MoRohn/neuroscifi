@@ -78,6 +78,14 @@ mistake.
 - `nsf rest status` says why Rest is not resting now, how much of the day's limit is used and how the waiting time was
   chosen. `nsf rest off` turns it off; Sleep and the hourly learning pass then work as before. On a Mac Rest does not
   start yet.
+- Rest notices you on the console, Pocket, voice, MCP and the terminal; automatic requests do not count.
+- `nsf growth list`, `show`, `methods` and `undo` show what Neuro noticed it could learn, what it learned and what it
+  left alone and why, and take back for good what was put to use. `nsf rest summary` says what Rest did, when you ask.
+- `nsf rest timing show`, `off`, `on` and `forget` show what is kept about your breaks, stop it and delete it, for you,
+  one family member or everyone.
+- The Sleep report adds *Learned while you were away* when there is something to say. Asked what it learned, the voice
+  names the new procedures, and its status says when Rest is on. A guide page, [Rest](docs/guide/REST.md), explains all
+  of it.
 
 ## 1.1.5 (2026-12-24)
 

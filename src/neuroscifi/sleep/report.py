@@ -35,8 +35,9 @@ Read functions:
                  "supported": [policy words]}
   groups(db, view) -> [{"group": a word of GROUPS, "lines": [a LINE, or {"said": one plain sentence}]}]
 
-The report as it is read is grouped under four plain headings (spec v1 L4), in this order, a group with nothing in
-it left out: `reviewed` (what was reviewed), `changed` (what changed: CHANGED lines), `approval` (what needs your
+The report as it is read is grouped under plain headings (spec v1 L4), in this order, a group with nothing in
+it left out: `reviewed` (what was reviewed), `changed` (what changed: CHANGED lines), `away` (what the learning
+process did in Rest and Sleep since the report before, read from the record when the report is read), `approval` (what needs your
 approval, read from the record when the report is read: changes that passed their own practice test, self-adjustment
 proposals their experiment supported, skills that passed their trials, and the questions the cycle asked you that are
 still open) and `uncertain` (what is still uncertain: UNCERTAIN lines, the learning section's next question and its
@@ -53,7 +54,7 @@ from . import refs
 
 VERSION = 1
 MAX_REFS = 20  # references per line
-GROUPS = ("reviewed", "changed", "approval", "uncertain")
+GROUPS = ("reviewed", "changed", "away", "approval", "uncertain")
 CHANGED = ("swept", "submitted", "rechecked", "harvested", "follow_ups", "snapshot")
 UNCERTAIN = ("missing", "contradictions", "knowledge_disputed", "predictions", "sentinel")
 # what waits for the owner (group `approval`) and what is not settled yet (group `uncertain`), counted in the record
@@ -317,11 +318,24 @@ def groups(db, view) -> list[dict]:
     learning = view.get("learning") or {}
     for group, said in (learning.get("groups") or {"reviewed": learning.get("lines", [])}).items():
         out[group] += [{"said": text} for text in said]
+    out["away"] = [{"said": text} for text in _away(db, view)]
     for word, n in _waiting(db, view["opened_at"], view["closed_at"]).items():
         group, one, more = WAITING[word]
         if n:
             out[group].append({"said": (one if n == 1 else more).format(n=n)})
     return [{"group": g, "lines": out[g]} for g in GROUPS if out[g]]
+
+
+def _away(db, view) -> list[str]:
+    """What the learning process (Rest and Sleep) did since the report before this one; [] when there is nothing to say,
+    and for a cycle that is still open."""
+    from ..growth import view as growth
+
+    if view["closed_at"] is None:
+        return []
+    (before,) = db.execute("SELECT max(closed_at) FROM sleep_cycles WHERE closed_at<=? AND id!=?",
+                           (view["opened_at"], view["cycle"])).fetchone()
+    return growth.said(growth.since(db, before or 0.0, view["closed_at"]))
 
 
 def _waiting(db, opened_at, closed_at) -> dict:
