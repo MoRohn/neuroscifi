@@ -146,7 +146,7 @@ A 2, B 15 and the combined run 0). No live model has run them, and the repairs w
 
 | Capability | Status | Where |
 |---|---|---|
-| Skills induced from at least three independently verified episodes | On (proposes only) | `nervous/skills.py` |
+| Skills induced from at least three independently verified episodes asked in the same words; another wording is learned only as a skill of its own (whether it may join one again is owner decision D-C6). Known defect: an ordinary task can end `verified` with a part of the request undone, and three such tasks in the same words would still teach it | On (proposes only) | `nervous/skills.py` (`WORDING_GROWTH`); `tests/nervous/test_typed_skill_wordings.py` |
 | Trials, in a sandbox copy for file skills; a promotion gate (Wilson lower bound ≥ 0.80, n ≥ 5) | On | `nervous/trials.py`; other skills are replay-only |
 | Reflexes: a promoted skill runs without a model call; only for a request worded like those it was learned from; on the default action route, in folders only | Off until you promote one | `nsf nervous promote`; with a stand-in model 7 of 7, model calls 28 → 7, success unchanged; `tests/nervous/test_typed_skills.py` |
 | Transfer across applications; unfamiliar environments | Groundwork / Experimental | routing statistics only; not shown |

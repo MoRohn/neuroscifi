@@ -362,8 +362,8 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   anchored only by its position is not induced (`no_name`). A step's value is a parameter's, secret's or key's name,
   or (lane N22) a derived value the same in every episode, its words slots of the plan's parameters; a value the
   model composed is never induced (`value_not_recorded`). A goal's relations become the skill's `post`. Episodes of
-  one class of verbs and roles that mix two transforms do not align (`not_aligned`): induction cannot separate them
-  (lane N22's record). A typed task (the default in a files place) has no plan; one that ends `verified` keeps what its
+  one class of verbs and roles that mix two transforms in the same words do not align (`not_aligned`): induction cannot
+  separate them (lane N22's record). Each wording of a class is induced on its own (CONTINUAL L24, below). A typed task (the default in a files place) has no plan; one that ends `verified` keeps what its
   verified calls did, at most `typed.MAX_CALLS`, as a plan's intentions (`Loop.calls_done`), so it is a source like any
   other. A class whose body is refused is `not_inducible` and does not stop the others.
 - **Trials** (`trials.evaluate`, ADR-129): a skill whose checks already pass before it runs is retired as trivial
@@ -392,18 +392,31 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   ending; folder or file), so a skill that makes folders does not answer a request for a file; the skill tools follow
   the same rules. A typed task, in files places only, finds a skill by its goal (at most `skills.MAX_GOAL_FOUND`
   checks); more than one skill or reading left means none, and it is offered no skill tools. What was held back is one event with a word of `skills.QUIET`. The task then runs
-  the ordinary way, and if it ends `verified` its wording and kinds join the skill at the class's next induction, as a
-  new version with its own trials (`skills._grown`). A request or a source that says one of its values twice admits
+  the ordinary way. If it was asked in the skill's own words for a new kind of name and ends `verified`, that kind joins
+  the skill at the class's next induction, as a new version with its own trials (`skills._grown`); a new wording does not. A request or a source that says one of its values twice admits
   nothing, and a skill that makes a folder needs a request that names it as a folder and nothing else
   (`intent.kinds_said`, CONTINUAL L23).
+- **A wording is learned on its own** (CONTINUAL L24): a verified task in new words teaches nothing to a skill already
+  held (`skills.WORDING_GROWTH`, a constant that is False; no setting changes it). Requests are grouped by their words
+  with the values masked, and each group needs its own `skill_k` verified lessons, held case, trials and gate. The
+  first skill of a class has the class's lineage and a further wording gets one of its own (`skills._lineage_for`), so
+  two skills for one procedure stand side by side and the words decide between them. A skill drawn from several
+  wordings before this answers only those that at least `skill_k` of its lessons were asked in (`skills.told`).
+  - Known defect, the reason for the rule: an ordinary task can end `verified` with a part of the request undone. The
+    coverage check (`verify.uncovered`) takes words such as "file", "entry" and "delete" for no condition, so "Create a
+    file in the folder x" can end `verified` with an empty folder. One such task no longer teaches a skill;
+    `skill_k` of them in the same words still would. Whether a wording may join a skill again, and on what evidence, is
+    owner decision D-C6.
 - **What stops a skill's growth or use** (CONTINUAL L21): the owner's rollback, undo or retirement refuses, in the
   learning gate's own record, the tasks only that version was drawn from; they and their wording teach the lineage
   nothing more, a restore carries the refusal, and it goes with the task when that is forgotten. The refusal follows
   the wording: other verified tasks of the class asked in those words are refused too (`skills.follow_marks`), so
   forgetting the first one does not bring the wording back; when all of them are forgotten, the removal is forgotten
-  with them. The owner's later promotion of a version ends the refusal of its sources. Two uses in a row
+  with them. The owner's later promotion of a version ends the refusal of its sources and of every other task asked in
+  their words. Two uses in a row
   whose task ended `unverified` demote as two failures do; the row starts again when a version is put back, and a use
-  whose place could not be compared (`place_unchecked`) is not counted. The forget of a source of the version in use
+  whose place could not be compared (`place_unchecked`), or whose checks all held before the task (every claim
+  `unchanged`), is not counted. The forget of a source of the version in use
   puts the newest superseded version that still qualifies back (`skills.after_forget`), or leaves the lineage free to
   be induced again.
 - **File or folder** (CONTINUAL L23): words can only keep a skill quiet; the kind is in the goal. The goal check

@@ -306,9 +306,9 @@ class _Pass:
             out = skills.induce(self.db, intent_class, env_class, self.now, self.cfg)
             counts["classes"] += 1
             self.note("classes", [intent_class, env_class, out["word"]])
-            if out["skill"] is not None:
+            for skill_id in [out["skill"], *out.get("more", ())] if out["skill"] is not None else ():
                 counts["induced"] += 1
-                self.note("induced", [out["skill"], category])
+                self.note("induced", [skill_id, category])
         return counts
 
     # (c) trials, and the owner told of what became eligible

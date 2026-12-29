@@ -3197,8 +3197,10 @@ class Loop:
                 if outcome == "verified":           # CONTINUAL L15: a use counts only when the task ends verified
                     for skill_id in self.carried:
                         skills.record_use(self.db, skill_id, True, self.now(), self.s.cfg)
-                # CONTINUAL L21: counted on its own, unless the place could not be compared: no fault of the skill (L23)
-                elif outcome == "unverified" and self.place_unchecked in (None, "no_listing"):
+                # CONTINUAL L21: counted on its own, unless the place could not be compared (L23) or everything asked for
+                # was so before the task (L24): no fault of the skill
+                elif outcome == "unverified" and self.place_unchecked in (None, "no_listing") and not (
+                        self.claims and all(c["evidence"] == "unchanged" for c in self.claims)):
                     for skill_id in self.carried:
                         skills.record_use(self.db, skill_id, None, self.now(), self.s.cfg)
                 if self.pending is not None and self.pending.effect is None:     # decided, never performed
