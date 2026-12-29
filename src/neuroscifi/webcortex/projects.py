@@ -249,6 +249,7 @@ _BYTES = re.compile(r"(?:\\+x[0-9A-Fa-f]{2})+")
 _ROUNDS = 8                 # how often escapes are decoded: one inside another; deeper is refused (holds_token)
 _TAG = re.compile("[\U000E0000-\U000E007F]")                             # a second, invisible ASCII
 _WORD = re.compile(r"[^\W_]+")
+_LETTERS = re.compile(r"[^\W\d_]+")
 _ENOUGH = 8                 # the shortest skeleton looked for in a text's: a name of two common words lies across the word
 #                             edges of 1 million words of prose 0.08 times at 8 characters, 0.8 at 7, 0.5 at 6. One of just 8
 #                             begins and ends with words, or lies in one: "Market Ed" is not in "how to market education"
@@ -379,8 +380,8 @@ def _words(folded) -> list[str]:
 
 
 def _camel(word) -> bool:
-    """Whether a word has an inner capital: "BudgetFalcon"."""
-    return any(a.islower() and b.isupper() for a, b in zip(word, word[1:]))
+    """Whether a word has an inner capital: "BudgetFalcon", "ACMEbudget"; not one of capitals only."""
+    return any(not run.isupper() and run[1:] != run[1:].lower() for run in _LETTERS.findall(word))
 
 
 def _telling(words) -> int:
@@ -389,20 +390,23 @@ def _telling(words) -> int:
     return sum(len(w) > 2 if w.isdigit() else len(w) > 1 and w not in STOPWORDS for w in words)
 
 
-def _token(folded, *, name_=False, camel=False, project=False) -> _Token:
+def _token(folded, *, name_=False, camel=False, stem=False, project=False) -> _Token:
     """The normal form of a token. A name is looked for with any separators or none, and so is a token that says enough
-    without its own: two telling words, numbers in three parts or more with four digits in all ("2026-11-03"), or a word
-    that is no everyday one: with an inner capital (`camel`) or a digit, and eight letters or three digits
-    ("BudgetFalcon2027.xlsx"). The others only as written: "10-year", "step_1", "and/or", "@home" and "2026.11" are everyday
-    words, or a year and a month, otherwise. A skeleton shorter than `_ENOUGH` is found only as the same words, one of
-    numbers alone, or the name of a `project`, only as whole words."""
+    without its own: two telling words, numbers in three parts or more with four digits in all ("2026-11-03"), or a form
+    that is no everyday word's, `_ENOUGH` characters long: one word with an inner capital (`camel`) or with letters and
+    digits ("BudgetFalcon", "falcon12"), the parts of a file's name (`stem`: "falcon_12" of "falcon_12.docx"), or several
+    words with an inner capital or a digit, and eight letters or three digits. The others only as written: "10-year",
+    "step_1", "version_2", "and/or", "@home" and "2026.11" are everyday words, or a year and a month, otherwise. A skeleton
+    shorter than `_ENOUGH` is found only as the same words, one of numbers alone, or the name of a `project`, only as whole
+    words."""
     words = _words(folded)
     joined, numbers = "".join(words), all(w.isdigit() for w in words)
     if not words:
         return _Token("", folded, "")
     if not (name_ or project or len(words) > 1 and (len(words) > 2 and len(joined) > 3 if numbers else _telling(words) > 1)):
         digits = sum(c.isdigit() for c in joined)
-        if len(joined) < _ENOUGH or not (camel or digits) or len(joined) - digits < 8 and digits < 3:
+        formed = len(words) == 1 and (camel or digits) or stem and len(words) > 1 and not numbers
+        if len(joined) < _ENOUGH or not formed and (not (camel or digits) or len(joined) - digits < 8 and digits < 3):
             return _Token(words[0], folded, "")
     reach = "whole" if project else "same" if len(joined) < _ENOUGH else "whole" if numbers else \
         "inside" if len(joined) == _ENOUGH else "any"
@@ -419,8 +423,9 @@ def _token(folded, *, name_=False, camel=False, project=False) -> _Token:
 
 def _tokens(text) -> frozenset:
     """The distinctive tokens of a text, each a `_Token`: words that are a path, a file or host name or an e-mail address,
-    or hold a digit or an underscore, each also in its parts and without its extension; and every two capitalised words in
-    a row (function words apart). A number of fewer than three digits is none."""
+    or hold a digit or an underscore, each also in its parts and without its extension; every word with an inner capital, or
+    with letters and digits, that `_token` finds long enough; and every two capitalised words in a row (function words
+    apart). A number of fewer than three digits is none."""
     from .intent import STOPWORDS
     found = set()
     for reading in dict.fromkeys(_readings(text)[0] + _readings(text, spelled=True)[0]):
@@ -433,12 +438,16 @@ def _tokens(text) -> frozenset:
                 while part and _is_token(part):
                     found.add(_token(_folded(part), camel=_camel(part)))
                     part = part.rpartition(".")[0] if _DOTTED.search(part) else ""
-                    stem = _token(_folded(part), camel=_camel(part))
+                    stem = _token(_folded(part), camel=_camel(part), stem="/" not in part)
                     if stem.skeleton and stem.reach != "same":                # "budgetFalconOffer" or "offer-draft" of a file
                         found.add(stem)
             words = _NAME_WORD.findall(chunk)
             for word in words:
                 word = word.removesuffix("'s")
+                if _camel(word) or not (word.isalpha() or word.isdigit()):
+                    formed = _token(_folded(word), camel=_camel(word))
+                    if formed.skeleton and formed.reach != "same":
+                        found.add(formed)
                 named = word[0].isupper() and word.casefold() not in STOPWORDS - {"will", "may"}  # (Will and May are names)
                 if named and before and len(before) + len(word) > 2:
                     found.add(_token(_folded(f"{before} {word}"), name_=True))
@@ -543,13 +552,14 @@ def repeats(db, text) -> bool:
     word for word is not a project's.
 
     What still passes is the owner's decision D-C9: a paraphrase, or a few plain words of a kept text among others ("a
-    merger offer worth millions"); a name of one word ("Jensen", "BudgetFalcon", a file "budgetfalcon.docx"), one written in
-    lower case where it is kept or in a script without capitals, or one of fewer than eight letters written as one word
-    ("annlee"); a number of one or two digits, one written with other separators or none ("9400" for 9,400), and a token
-    that is everyday words without its own ("10 year" for 10-year, `_token`); a token translated, misspelt, reordered, split
-    over two requests or with other words put inside it; and a disguise: look-alike letters of a script other than Latin
-    (one of Cyrillic or Greek among Latin ones is refused), digits for letters, another alphabet's spelling, and other codes
-    (base64 or hexadecimal of fewer than 24 characters, "=20", "\\040")."""
+    merger offer worth millions"); a name of one word without an inner capital or a digit ("Jensen", a file
+    "budgetfalcon.docx"), or of fewer than eight characters ("GitHub"), one written in lower case where it is kept or
+    in a script without capitals, or one of fewer than eight letters written as one word ("annlee"); a number of one or
+    two digits, one written with other separators or none ("9400" for 9,400), and a token that is everyday words
+    without its own ("10 year" for 10-year, `_token`); a token translated, misspelt, reordered, split over two requests
+    or with other words put inside it; and a disguise: look-alike letters of a script other than Latin (one of Cyrillic
+    or Greek among Latin ones is refused), digits for letters, another alphabet's spelling, and other codes (base64 or
+    hexadecimal of fewer than 24 characters, "=20", "\\040")."""
     from . import claims, intent
     words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
     if any(" ".join(s.split()).casefold() == words for s in _standing(db)):

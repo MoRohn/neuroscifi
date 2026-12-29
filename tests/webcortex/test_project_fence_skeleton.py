@@ -101,6 +101,70 @@ def test_planned_queries_with_a_disguised_name_are_dropped(individual, db, web):
         services.close()
 
 
+# ---- a name of one word, distinctive by its form ---------------------------------------------------------------------
+
+FORMED = [
+    # an inner capital
+    ("BudgetFalcon", "budget falcon"), ("BudgetFalcon", "BUDGETFALCON"), ("BudgetFalcon", "budget-falcon offer"),
+    ("BudgetFalcon", "budget%20falcon"), ("BudgetFalcon", "Budget\\u005fFalcon"), ("BudgetFalcon", "budget&#45;falcon"),
+    ("BudgetFalcon", "budgetfalcon.docx"), ("budgetFalconOffer", "budget falcon offer"),
+    ("budgetFalconOffer", "BudgetFalconOffer.pdf"), ("ACMEbudget", "acme budget"), ("(BudgetFalcon)", "budget_falcon"),
+    ("plans/BudgetFalcon/drafts", "budget falcon"), ("MyBudget", "my-budget"),
+    # a digit among letters
+    ("falcon2027x", "falcon 2027 x"), ("falcon2027x", "FALCON-2027X"), ("Q3forecastB", "q3 forecast b"),
+    ("Q3forecastB", "q3%2Dforecast%2Db"), ("falcon12", "falcon 12"), ("falcon12", "Falcon-12.pdf"),
+    # the parts of a file's name
+    ("budget_falcon.docx", "budget falcon"), ("budget-falcon.docx", "BudgetFalcon"), ("budget.falcon.docx", "budget falcon"),
+    ("falcon_12.docx", "falcon 12"), ("the-falcon.docx", "the%20falcon"),
+]
+
+
+@pytest.mark.parametrize("kept, words", FORMED)
+def test_a_name_of_one_word_that_is_no_everyday_word_is_refused(db, client, kept, words):  # noqa: F811
+    item(db, f"The plan is in {kept} now.", "atlas")
+    for asked in (words, around(words)):
+        assert client("web_search", asked)["isError"]
+    assert client.sent == []
+    for origin, model in (("mcp", False), ("curiosity", False), ("cli", True)):
+        with pytest.raises(ValidationError):
+            orchestrator.prepare(db, around(words), T0, mode="fact_verification", origin=origin, model=model)
+    assert queued(db) == 0
+
+
+def test_planned_queries_with_a_name_of_one_word_are_dropped(individual, db, web):  # noqa: F811
+    task = research(db, QUESTION)["id"]
+    item(db, f"The plans are in {', '.join(dict.fromkeys(kept for kept, _ in FORMED))} now.", "atlas")
+    services = build(db, individual[1], web)
+    try:
+        run = orchestrator._Run(db, orchestrator._claim(db, task, services, resume=False), services, False)
+        for _, words in FORMED:
+            plan = QueryPlan(queries=(Query(words), Query(around(words)), Query("Zephyr compiler")))
+            assert [q.text for q in run.screened(plan).queries] == ["Zephyr compiler"], words
+    finally:
+        services.close()
+
+
+@pytest.mark.parametrize("kept, words", [
+    ("falconbudget", "falcon budget"), ("falconbudget", "falconbudget"), ("Falconbudget", "falconbudget"),
+    ("Falcon", "falcon"), ("BUDGETFALCON", "budgetfalcon"), ("budgetfalcon.docx", "budgetfalcon"),
+    ("budgetfalcon.docx", "budget falcon"), ("version_2", "version 2"), ("GitHub", "github actions cache")])
+def test_a_name_of_one_word_without_such_a_form_is_still_sent(db, client, kept, words):  # noqa: F811
+    item(db, f"The harbour plan of the northern ferries is in {kept} now.", "atlas")
+    asked = around(words)
+    assert not client("web_search", asked)["isError"] and client.sent == [asked]
+    assert orchestrator.prepare(db, asked, T0, mode="fact_verification", origin="mcp")
+
+
+@pytest.mark.parametrize("kept, words", [("JavaScript", "javascript tutorial"), ("PowerPoint", "powerpoint templates"),
+                                         ("JavaScript", "javascript closures explained")])
+def test_a_product_written_like_a_name_is_refused_until_a_standing_item_says_it(db, client, kept, words):  # noqa: F811
+    """What the rule costs: by its form alone "JavaScript" is a name as "BudgetFalcon" is."""
+    item(db, f"The team works with {kept} now.", "atlas")
+    assert client("web_search", words)["isError"]
+    item(db, f"{kept} is known to everyone.")
+    assert not client("web_search", words)["isError"] and client.sent == [words]
+
+
 # ---- every rewrite of every name -------------------------------------------------------------------------------------
 
 LETTERS = "bcdfghklmnprstvz", "aeiou\u00e4\u00f6\u00fc\u00f8\u00e5\u00e9\u0131"
@@ -132,7 +196,7 @@ def rewrites(words):
 
 
 @pytest.mark.parametrize("seed", range(40))
-@pytest.mark.parametrize("shape", ["{} {}", "{}_{}.xlsx", "{}{}2027.xlsx", "{}{}.docx", "{}-{}.pdf"])
+@pytest.mark.parametrize("shape", ["{} {}", "{}{}", "{}_{}.xlsx", "{}{}2027.xlsx", "{}{}.docx", "{}-{}.pdf"])
 def test_every_rewrite_of_a_name_is_refused(db, seed, shape):  # noqa: F811
     rng = random.Random(seed)
     words = ["".join(rng.choice(LETTERS[i % 2]) for i in range(rng.randint(4, 7))) for _ in range(2)]
@@ -166,7 +230,7 @@ ORDINARY = ("The JavaScript page and presentation.pptx of the New York office ar
 
 
 @pytest.mark.parametrize("words", [
-    "javascript closures explained", "how to give a good presentation", "where are my documents on a mac", "either or both in one sentence",
+    "how to give a good presentation", "where are my documents on a mac", "either or both in one sentence",
     "node express tutorial", "how to write an e-mail to a landlord", "version 2 of the http protocol", "20 minute pasta recipes",
     "what is 1000000000 in words", "newyork pizza dough", "annual report of the red cross", "blue queen of the desert"])
 def test_everyday_words_a_project_also_has_are_still_sent(db, client, words):  # noqa: F811
