@@ -13,6 +13,7 @@ REGISTRATION = (DOCS / "PREREGISTRATION.md").read_text()
 ADDENDUM, _, SECOND = REGISTRATION.partition("### Addendum 1 ")[2].partition("\n### Addendum 2 ")
 FIRST = "82a6da7698473923fcd2ea32176bc9bcdd1715ada1a2ec92b93d83f11e137472"      # at commit a14ad93f and before
 WITH_ONE = "7692c4d3a4cc36d069fab3936514765ab35f03d2e4af0a56475b98608bf6c7db"   # with addendum 1, at commit 0164d676
+WITH_TWO = "cdecab77c6a4fbdbcfb7276eb778e89f4e5802209d8225245a4c2d0ac157087a"   # with addendum 2, at commit ea1ccbb4
 STANDIN = v.Evidence("stand-in", "scripted")
 SIMULATED = v.Evidence("simulated", "local-model")
 LIVE = v.Evidence("live", "local-model")
@@ -493,11 +494,16 @@ def test_the_registration_and_its_recorded_hash_agree():
 
 
 def test_the_addenda_are_the_only_changes_to_the_registration():
-    """Without its addenda, and with the three rows of section 15 that addendum 2 filled owed again, the file is byte for
-    byte the one first registered; with addendum 1 alone it is the one the sets were sealed under. Each addendum names
-    the hash it replaced."""
+    """Without its addenda, and with the rows of section 15 that they filled owed again, the file is byte for byte the one
+    first registered; with addendum 1 alone it is the one the sets were sealed under. Each addendum names the hash it
+    replaced. Addendum 3 fills one row, the frozen commit; until it is there the row is owed."""
+    text, named = re.subn(r"^(\| Commit of the frozen actor and evaluator \| )addendum 3: `[0-9a-f]{40}` \|$",
+                          r"\1owed before any sealed set is opened |", REGISTRATION, flags=re.M)
+    two, mark_three, third = text.partition("\n### Addendum 3 ")
+    assert hashlib.sha256(two.encode()).hexdigest() == WITH_TWO and named == bool(mark_three)
+    assert not mark_three or f"replaces `{WITH_TWO}`" in third
     owed, filled = re.subn(r"^(\| (?:sha256 of the `(?:study|confirm)` manifest|Seeds of the streams).* \| )addendum 2[^|]* \|$",
-                           r"\1owed by the sealer |", REGISTRATION, flags=re.M)
+                           r"\1owed by the sealer |", two, flags=re.M)
     assert filled == 3 and len(re.findall(r"^\| .* \| owed (?:before|at) .* \|$", owed, re.M)) == 3
     one, mark, _ = owed.partition("\n### Addendum 2 ")
     assert mark and hashlib.sha256(one.encode()).hexdigest() == WITH_ONE and f"replaces `{WITH_ONE}`" in SECOND

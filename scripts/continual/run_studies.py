@@ -3,11 +3,13 @@
 
     PYTHONPATH=src python scripts/continual/run_studies.py rehearse OUT [--jobs N]
     PYTHONPATH=src python scripts/continual/run_studies.py faults OUT
-    PYTHONPATH=src python scripts/continual/run_studies.py diagnostic OUT --set FOLDER --sha256 HASH --design NAME
+    PYTHONPATH=src python scripts/continual/run_studies.py mechanics OUT
+    PYTHONPATH=src python scripts/continual/run_studies.py diagnostic OUT --set FOLDER --sha256 HASH
 
 `rehearse` plays two development streams of each diagnostic design, small, in every copy that can be run; what it writes is
-not evidence. `diagnostic` opens a sealed set: once, with the published hash, and only when the registration names the
-frozen commit. OUT is a new or empty folder; the profiles are made under OUT/scratch and removed.
+not evidence. `mechanics` runs sections 10.2 and 10.6 on development material, as far as they go. `diagnostic` opens a sealed
+set: once, with the published hash, and only when the registration names the frozen commit; so it plays every design of the
+set in that one opening. A copy whose run ends in an error is reported as failed beside the others. OUT is a new or empty folder; the profiles are made under OUT/scratch and removed.
 
 Each copy is a process of its own (actor.py) with its own HOME and PYTHONPATH. Copy A runs from a git worktree of the
 original commit that `original_tree` makes under OUT/scratch and removes at the end: no file of this branch but actor.py is
@@ -35,6 +37,7 @@ REGISTRATION = ROOT / "docs" / "continual" / "PREREGISTRATION.md"
 ANSWER_LIMIT = 900.0                                    # seconds without an answer after which a copy is stopped
 SMALL = {"outcome": streams.Design(2), "recursive": streams.Design(2, 1, (("original", 0), ("late", 2)))}
 SEEDS = {"outcome": (71, 72), "recursive": (73, 74)}
+DAYS = (28, 75)                                         # 10.2: how many scripted days (the registered least), and their seed
 FROZEN = ("src", "scripts/continual")                   # what may not change after the frozen commit
 
 
@@ -147,12 +150,33 @@ def play_designs(loaded, designs: dict, out: Path, *, use: str, jobs: int) -> di
                     run.diagnostic, loaded, design, config, door=door(original), scratch_root=scratch / design, out=out,
                     use=use, name=f"{design}.{key}")))
         for design, names, result in waiting:
-            found.setdefault(design, []).append(result.result() | {"copies": names})
+            try:
+                one = result.result()
+            except Exception as error:                  # a set is not opened again: what the other copies gave is kept
+                one = {"use": use, "design": design, "failed": type(error).__name__, "why": str(error)}
+            found.setdefault(design, []).append(one | {"copies": names})
     shutil.rmtree(scratch)
     return {"use": use, "diagnostics": found, "not_run": lacking}
 
 
 OUTCOME, RECURSIVE = ("10.1", "10.3", "10.4", "10.5"), ("11",)
+SECTIONS = {"diagnostic-outcome": OUTCOME, "diagnostic-recursive": RECURSIVE}
+
+
+def _study(loaded, designs: dict, out: Path, *, use: str, jobs: int) -> dict:
+    """The planted control over the offered needs of a set, then every copy (section 7: the control runs in every study)."""
+    needs = [n for s in loaded["streams"] for n in streams.needs(s["needs"])]
+    return {"control": run.control(needs, out / "control.jsonl")} | play_designs(loaded, designs, out, use=use, jobs=jobs)
+
+
+def mechanics(out: Path, *, days=None) -> dict:
+    """10.2 over scripted days and 10.6 over the one development profile. Neither has what the registration asks for."""
+    (out / "days").mkdir()
+    (out / "profile").mkdir()
+    profile = faults.maintenance(out / "profile", door(), faults.DEV_PROFILE)
+    return {"use": run.STUDY, "label": run.label("scripted", "injected"), "model": "scripted",
+            "10.2": faults.days_study(out / "days", door(), days or faults.scripted_days(*DAYS)),
+            "10.6": {"profiles": [profile], "verdict": faults.maintenance_verdict([profile])}}
 
 
 def rehearse(out: Path, *, jobs: int = 4, sections=(OUTCOME, RECURSIVE)) -> dict:
@@ -162,9 +186,7 @@ def rehearse(out: Path, *, jobs: int = 4, sections=(OUTCOME, RECURSIVE)) -> dict
     built = streams.build("dev", {name: (design, list(SEEDS[name])) for name, design in SMALL.items()})
     (out / "set").mkdir(mode=0o700)
     loaded = streams.load(out / "set" / "dev", streams.write(out / "set", built))
-    needs = [n for s in loaded["streams"] for n in streams.needs(s["needs"])]
-    report = {"control": run.control(needs, out / "control.jsonl")}
-    report |= play_designs(loaded, dict(zip(SMALL, sections)), out, use=run.REHEARSAL, jobs=jobs)
+    report = _study(loaded, dict(zip(SMALL, sections)), out, use=run.REHEARSAL, jobs=jobs)
     report["minutes"] = round((time.monotonic() - began) / 60, 2)
     _write(out / "report.json", report)
     return report
@@ -173,14 +195,13 @@ def rehearse(out: Path, *, jobs: int = 4, sections=(OUTCOME, RECURSIVE)) -> dict
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="The parts of the continual-learning studies that can be run.")
     sub = parser.add_subparsers(dest="what", required=True)
-    for name in ("rehearse", "faults", "diagnostic"):
+    for name in ("rehearse", "faults", "mechanics", "diagnostic"):
         one = sub.add_parser(name)
         one.add_argument("out", type=Path)
         one.add_argument("--jobs", type=int, default=4)
         if name == "diagnostic":
             one.add_argument("--set", type=Path, required=True)
             one.add_argument("--sha256", required=True)
-            one.add_argument("--design", required=True, choices=("diagnostic-outcome", "diagnostic-recursive"))
     args = parser.parse_args(argv)
     try:
         if args.what == "rehearse":
@@ -189,17 +210,20 @@ def main(argv=None) -> int:
             out = run.scratch(args.out)
             report = faults.study(out, door(), use=run.STUDY)
             _write(out / "report.json", report)
+        elif args.what == "mechanics":
+            out = run.scratch(args.out)
+            report = mechanics(out)
+            _write(out / "report.json", report)
         else:
             out = run.scratch(args.out)
             loaded = run.open_set(args.set, args.sha256, registration=REGISTRATION.read_text(), unchanged=unchanged)
-            sections = OUTCOME if args.design == "diagnostic-outcome" else RECURSIVE
-            report = play_designs(loaded, {args.design: sections}, out, use=run.STUDY, jobs=args.jobs)
+            report = _study(loaded, SECTIONS, out, use=run.STUDY, jobs=args.jobs)
             _write(out / "report.json", report)
     except run.Refused as why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
     print(json.dumps(report, indent=1, sort_keys=True))
-    return 0
+    return int(any("failed" in one for found in report.get("diagnostics", {}).values() for one in found))
 
 
 if __name__ == "__main__":

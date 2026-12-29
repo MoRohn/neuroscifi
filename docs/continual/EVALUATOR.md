@@ -178,6 +178,13 @@ to plant a faulty rule, and a decision on "repeated sources"; for 11 its negativ
 feedback shuffled), for which the product has no switch, and streams in which a method change can qualify at all: a comparison
 takes 20 held-out cases and 5 losses more; for the latency criterion the milliseconds of matched copies, given to `faults.latency`.
 
+**One opening.** `run_studies.py diagnostic` plays both designs of a set in its one opening, with the planted control first. A
+copy whose run ends in an error is reported as failed beside the others, and the set is not opened again for it.
+
+**The mechanics** (`run_studies.py mechanics OUT`) are sections 10.2 and 10.6 as far as they go: 28 scripted days
+(`run_studies.DAYS`) in both copies that can be run, and the one development profile. Neither has what the registration asks
+for, and each gets the word that `verdicts.confirmatory` gives it.
+
 ## Limits
 
 - **The key is a rule plus a hash, not a barrier.** All contexts run under one account. The generator, the wording and the
