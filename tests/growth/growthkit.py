@@ -71,8 +71,10 @@ def skill(db, n: int, *, source: int | None = None, state: str = "active", reaso
     """A skill, resting on the episode of task `source` when one is given."""
     write(db, "INSERT INTO nervous_skills(id, lineage, version, state, reason, environment, env_class, intent_class, "
               "verbs, body, body_digest, support, origin_device, created_at, state_at, updated_at) "
-              "VALUES(?, ?, 1, ?, ?, 'files', ?, ?, '[\"create\"]', '{\"steps\": []}', ?, 2, 'home', ?, ?, ?)",
-          (skill_id(n), f"{n:016x}", state, reason, CLASS, EFFECT, f"{n:064x}", T0, T0, T0))
+              "VALUES(?, ?, 1, ?, ?, 'files', ?, ?, '[\"create\"]', ?, ?, 2, 'home', ?, ?, ?)",
+          (skill_id(n), f"{n:016x}", state, reason, CLASS, EFFECT,
+           json.dumps({"steps": [], "sources": [] if source is None else [episode_id(source)], "held": []}), f"{n:064x}",
+           T0, T0, T0))
     if source is not None:
         write(db, "INSERT INTO nervous_refs(owner_kind, owner_id, kind, ref) VALUES('skill', ?, 'episode', ?)",
               (skill_id(n), episode_id(source)))

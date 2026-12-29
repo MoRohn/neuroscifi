@@ -143,6 +143,39 @@ def test_a_mark_is_carried_by_a_restore_and_goes_with_its_episode(me, tmp_path):
     assert mark not in copied(later, "b.sqlite")                   # nor brought back by an archive that held it
 
 
+@pytest.mark.parametrize("holds", ["the lessons and the skill", "the lessons", "none of it"])
+def test_a_skill_for_other_words_taken_back_after_the_archive_never_returns_by_itself_in_the_copy(me, tmp_path, holds):
+    """The skill for a further wording has a lineage named after its newest lesson, so the refusal of that lineage does
+    not name the one the same words would get in a copy without those lessons (`none of it`)."""
+    first = me.learn(RENAMES)
+    archives = {}
+
+    def archive(name):
+        archives[name] = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
+    archive("none of it")
+    _lessons(me, "u", UNWANTED)
+    archive("the lessons")
+    me.sleep("cycle-2")
+    (second,) = [r for r in record.skills(me.db, state="active") if r["id"] != first["id"]]
+    archive("the lessons and the skill")
+    gate.undo(me.db, second["id"], me.clock())
+    checkpoints.restore(me.db, archives[holds], tmp_path / "copy.sqlite", me.clock() + 100)
+    me.db.close()
+    me.path = tmp_path / "copy.sqlite"
+    me.db = store.open_existing(me.path)
+    me.clock.advance(200)
+    _lessons(me, "w", UNWANTED)
+    me.sleep("cycle-3")
+    me.sleep("cycle-4")
+    assert [r["id"] for r in record.skills(me.db, state="active")] == [first["id"]]
+    assert not me.ask(*renaming("a5.txt", "b5.txt", UNWANTED)).fired
+    assert me.ask(*renaming("a6.txt", "b6.txt")[:3], []).fired
+    waiting = record.skills(me.db, state="eligible")
+    assert len(waiting) == (holds == "none of it")
+    for row in waiting:                                                      # the owner still may
+        assert skills.promote(me.db, row["id"], me.clock())["active"] == row["id"]
+
+
 # ---- the kind the request names (finding 1b) --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("interface", ["typed", "plan"])

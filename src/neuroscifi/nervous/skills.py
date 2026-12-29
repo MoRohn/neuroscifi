@@ -1179,8 +1179,9 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
     of the lineage, if any, is superseded in the same transaction. The owner's promotion ends the refusal of the version's
     sources (`_refuse_sources`; CONTINUAL L23: the later act wins) and of every other task asked in their words (L24).
-    The gate refuses (Conflict) a skill not drawn from `home`, one that rests on a source the owner took back (`_taken_back`), and one with fewer than `cfg.trial_variants`
-    (the settings' when None) passed sandbox trials. Returns {"active", "superseded"}."""
+    The gate refuses (Conflict) a skill not drawn from `home`, one that rests on a source the owner took back
+    (`_taken_back`), any of a class whose refused words a restore could not keep (`record.words_lost`), and one with fewer
+    than `cfg.trial_variants` (the settings' when None) passed sandbox trials. Returns {"active", "superseded"}."""
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
     with record.transaction(db):
@@ -1192,6 +1193,9 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
         if by == "validated" and any(map(_taken_back(db, row), record.skill_sources(db, skill_id))):
             raise Conflict(f"refused_source: skill {skill_id} rests on a task the owner took back; the owner may "
                            "promote it")
+        if by == "validated" and record.words_lost(db, _class_lineage(row)):
+            raise Conflict(f"refused_source: skill {skill_id} may be one the owner took back before this copy was "
+                           "restored; the owner may promote it")
         if by == "validated":
             ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
                              (skill_id,)).fetchone()[0]

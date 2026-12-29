@@ -71,6 +71,7 @@ NEVER_META = ("dialogue", "nervous", "rest")      # the settings' rows: only the
 ANCHORS, UNDONE, REFUSED, MIGRATED = (
     "learning_gate.anchors", "learning_gate.undone", "learning_gate.refused", "learning_gate.v2")
 CARRIED = (ANCHORS, UNDONE, REFUSED)      # what a restore joins into the copy (carry); MIGRATED stays the archive's
+WORDS_LOST = "skill_words"     # `skill_words.<class>`: a refused target only a restore writes (carry)
 OLD_META = ("learning_gate.asked", "learning_gate.paused", "learning_gate.v1")   # an earlier build's; removed by migrate
 SCOPES = ("web:learning:", "web:action:")     # questions an earlier build asked; closed by migrate
 # Words that make what a learning rests on sensitive: health, money, passwords and keys (and, from dialogue/facts.py, a
@@ -661,6 +662,15 @@ def _row(key, marks):
     return out
 
 
+def _classes_lost(copy, marks) -> set:
+    """The classes (skills._class_lineage) of the live file's refused lessons that the copy does not hold."""
+    from ..nervous import record
+    named = [s for s in map(record._refused_source, map(list, marks)) if s is not None]
+    return {lineage for lineage, episode_id in named if not (
+        _present(copy, "nervous_episodes")
+        and copy.execute("SELECT 1 FROM nervous_episodes WHERE id=?", (episode_id,)).fetchone())}
+
+
 def carry(live, copy, warnings) -> dict:
     """Join the live file's marks (`live`, from held()) into a restored or rewritten copy (checkpoints._replay). An undo
     is permanent (nothing here lifts one), so the copy's undone and refused marks are the archive's and the live file's
@@ -668,6 +678,8 @@ def carry(live, copy, warnings) -> dict:
     damaged live row what can be read is joined, and `warnings` gains a sentence. `live` None (a restore with
     apply_tombstones=False, which reads nothing of the live file): the copy keeps the archive's marks, so what was
     undone since is not undone there. MIGRATED is never carried: it says the one-time step ran on that very file.
+    A lesson the owner took back after the archive is not in the copy, so its mark goes and with it the words it was asked
+    in: its class is marked instead (WORDS_LOST), and no skill of it is put in use there but by the owner.
     Caller owns the transaction. Returns {"anchors" | "undone" | "refused": how many marks the copy gained or changed}."""
     out, mine = {}, held(copy)
     for key in CARRIED:
@@ -679,6 +691,8 @@ def carry(live, copy, warnings) -> dict:
                             "what can be read of it together with the archive's (check what it has learned on the live "
                             "instance)")
         ours = _marks(key, mine.get(key))[0]
+        if key == REFUSED:
+            theirs |= dict.fromkeys((f"{WORDS_LOST}.{c}", 0) for c in _classes_lost(copy, theirs))
         changed = sum(mark not in ours or ours[mark] != value for mark, value in theirs.items())
         if changed:
             _put(copy, key, _row(key, ours | theirs))
