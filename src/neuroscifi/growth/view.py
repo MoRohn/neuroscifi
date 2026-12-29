@@ -140,7 +140,7 @@ RULES = {
     "demand_weighted": "what you ask for most", "goal_order": "in the order of the goal",
     "fewest_components": "the fewest parts", "most_used": "the most used parts", "seeded": "a fixed mix of cases",
     "edge_first": "awkward cases first", "failed_first": "earlier failures first", "fixed_30": "after 30 days",
-    "use_scaled": "sooner when used a lot", "failure_scaled": "sooner when it failed",
+    "use_scaled": "later the surer it is", "failure_scaled": "sooner when it failed",
     "fixed_value": "by a fixed score", "thompson": "by trying and learning which steps pay off",
 }
 NO_METHOD_CHANGE = "No way of learning has been changed; the built-in ones are in use."
@@ -224,12 +224,26 @@ def ways(db) -> list[dict]:
         return []
     out = []
     for v in methods.versions(db):
-        if v["state"] != "adopted":
+        if v["state"] != "adopted" or v["parent"] is None:       # (a baseline a revert put back is no change)
             continue
         before = methods.get(db, v["parent"]) if v["parent"] else None
         out.append({"id": v["id"], "what": STAGES[v["stage"]], "now": RULES[v["rule"]],
                     "before": RULES[before["rule"]] if before else ""})
     return out
+
+
+VERSION_STATES = {"baseline": "built in", "challenger": "being compared", "adopted": "in use", "rejected": "turned down",
+                  "reverted": "taken back", "superseded": "replaced"}
+
+
+def versions(db) -> list[dict]:
+    """Every stored version of a way of learning, oldest first; `code`: the digest of its rule."""
+    if not store.present(db, "growth_methods"):
+        return []
+    return [{k: v[k] for k in ("id", "stage", "slot", "rule", "params", "parent", "state")} | {
+        "code": v["design"].get("rule", ""), "words": f"{STAGES[v['stage']]}: {RULES[v['rule']]}",
+        "said": VERSION_STATES["baseline"] if v["parent"] is None else VERSION_STATES[v["state"]]}
+        for v in methods.versions(db)]
 
 
 def since(db, start: float, end: float) -> list[dict]:

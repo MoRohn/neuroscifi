@@ -76,7 +76,7 @@ class _Effects(NamedTuple):
 def compose(db, goal, environment: str, env_class: str, *, rule: str = "goal_order", percept=None):
     """The composite body of the skills in use that do exactly what `goal` (bound checks) says, or a Refusal: that of the
     first cover found when every one is refused. `percept`: the place, when it is known; without it what the components
-    need of the place is only the body's `pre`. `rule`: methods.cover."""
+    need of the place is only the body's `pre`. `rule`: methods.COVER."""
     try:
         goal = [pr.parse(g, literal=True) for g in goal]
     except (pr.PredicateError, TypeError):
@@ -86,7 +86,7 @@ def compose(db, goal, environment: str, env_class: str, *, rule: str = "goal_ord
     rows = [r for r in record.skills(db, state="active", environment=environment, env_class=env_class)
             if r["body"] is not None and _component(r["body"])]
     first = None
-    for parts in _covers(goal, list(range(len(goal))), methods.cover(rows, rule), (), itertools.count(1)):
+    for parts in methods.covers(_covers(goal, list(range(len(goal))), methods.cover(rows, rule), (), itertools.count(1)), rule):
         out = _whole(db, parts, percept)
         if isinstance(out, dict):
             return out

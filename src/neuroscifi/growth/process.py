@@ -22,11 +22,12 @@ import json
 
 from ..instance import learning_gate
 from ..instance.errors import Conflict, LostLease, NotFound, ValidationError
-from . import forecasts, queue, store, vocab
+from . import forecasts, methods, queue, store, vocab
 
 Clock = namedtuple("Clock", "now mono boot")
 Noticed = namedtuple("Noticed", "id how")            # how: new | merged | held | suppressed | gone (id is then "")
-# What a planning step decided. `forecast`: probability, inputs, version, expires_at (and without) of the choice.
+# What a planning step decided. `forecast`: probability, inputs, version, expires_at (and without) of the choice. `methods`: the
+# versions in force that chose the need and the step, {"<stage>_<slot>": "method:<id>"}; the skill built is linked to them.
 Plan = namedtuple("Plan", "chosen alternatives contract expires_at forecast methods parents predicted",
                   defaults=({}, [], {}))
 # What a step's work found. `plan` is a plan step's; `why` a fixed word, for a step that failed.
@@ -359,6 +360,8 @@ def _after_build(db, held: dict, result: Result, now: float) -> None:
     if not isinstance(made, str) or _skill(db, made) is None:
         raise ValidationError("a build names the skill it made")
     store.add_ref(db, "opportunity", held["id"], "subject", "skill", made.removeprefix("skill:"))
+    for slot, version in held["methods"].items():
+        methods.made_with(db, made.removeprefix("skill:"), *slot.split("_", 1), version.removeprefix("method:"))
     store.advance(db, held["id"], "planned", "building", now)
 
 
