@@ -303,7 +303,7 @@ def fenced(origin, *, model=False, project=None) -> bool:
 def screen(db, text, cfg, *, fence=False) -> list[dict]:
     from . import projects, safety
     found = safety.privacy_screen(text, private_terms=private_terms(db, cfg))
-    if fence and projects.holds_token(db, text):
+    if fence and (projects.holds_token(db, text) or projects.holds_name(db, text)):
         found.append({"kind": "project_item", "offset": 0, "length": len(text), "excerpt": "\u2026"})
     return found
 
@@ -694,7 +694,7 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         kinds = sorted({f["kind"] for f in findings})
         raise ValidationError(f"objective contains private data ({', '.join(kinds)}); it was not sent anywhere. "
                               f"Remove it, or {PRIVACY_OVERRIDE} to disclose it")
-    if fence and projects.holds_token(db, objective):
+    if fence and (projects.holds_token(db, objective) or projects.holds_name(db, objective)):
         raise ValidationError(projects.ITEM)
     if not isinstance(origin, str) or not 0 < len(origin) <= 64:
         raise ValidationError("origin must be a string of 1 to 64 characters")

@@ -29,8 +29,11 @@ may keep it in the individual's database; it falls under forget and checkpoints 
 leaves it through the table's trigger)."""
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
+from functools import lru_cache
 import hashlib
 import html
+from itertools import accumulate
 import json
 import re
 from typing import NamedTuple
@@ -240,30 +243,45 @@ _DOTTED = re.compile(r"(?:[\w-]{3,}\.[^\W\d_]|[\w-]+\.[^\W\d_]\w)\w{0,9}$")     
 _NAME_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
 _TOKENS: dict = {}          # {digest of a kept text: its distinctive tokens}, only of the texts kept at the last call
 _ESCAPED = re.compile(r"(?:%[0-9A-Fa-f]{2})+")
+_UTF16 = re.compile(r"(?:(?:\\+|%)[uU][0-9A-Fa-f]{4})+")                    # \u0020 and %u0020, a surrogate pair as one
+_UTF32 = re.compile(r"\\+(?:U([0-9A-Fa-f]{8})|u\{([0-9A-Fa-f]{1,8})\})")
+_BYTES = re.compile(r"(?:\\+x[0-9A-Fa-f]{2})+")
 _ROUNDS = 8                 # how often escapes are decoded: one inside another; deeper is refused (holds_token)
+_TAG = re.compile("[\U000E0000-\U000E007F]")                             # a second, invisible ASCII
 _WORD = re.compile(r"[^\W_]+")
-_JOINED = 8                 # the shortest name found written as one word: of all pairs of words in an English word list,
-#                             1 in 2,000 make a part of another word at 8 letters ("home less"), 1 in 480 at 7, 1 in 90 at 6
+_ENOUGH = 8                 # the shortest skeleton looked for in a text's: a name of two common words lies across the word
+#                             edges of 1 million words of prose 0.08 times at 8 characters, 0.8 at 7, 0.5 at 6. One of just 8
+#                             begins and ends with words, or lies in one: "Market Ed" is not in "how to market education"
+_ENDING = "(?:e?s){0,2}"
+_LATIN = re.compile(r"(?:\bLATIN (?:EPIGRAPHIC )?(?:SUBSCRIPT )?(?:SMALL )?(?:CAPITAL )?(?:LETTER|LIGATURE)|REGIONAL INDICATOR SYMBOL "
+                    r"LETTER) (.+?)(?: WITH .+| PRECEDED .+)?$")
+_NAMED = {"ETH": "d", "THORN": "th", "KRA": "k", "ENG": "n", "SCHWA": "e", "ESH": "s", "EZH": "z", "LEZH": "lz",
+          "YOGH": "g", "WYNN": "w", "HWAIR": "hv", "YR": "r", "HENG": "h", "DEZH": "dz", "TESH": "ts", "FENG": "fn",
+          "ALPHA": "a", "BETA": "b", "GAMMA": "g", "DELTA": "d", "IOTA": "i", "LAMBDA": "l", "UPSILON": "u", "PHI": "f",
+          "CHI": "x", "OMEGA": "o"}
+_SPELLED = str.maketrans({"\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue", "\u00f8": "oe", "\u00e5": "aa", "\u0111": "dj", "\u0259": "a",
+                          "\u00c4": "Ae", "\u00d6": "Oe", "\u00dc": "Ue", "\u00d8": "Oe", "\u00c5": "Aa", "\u0110": "Dj", "\u018f": "A"})
 
 
 class _Token(NamedTuple):
-    """A distinctive token in the normal form. `exact`: as a text of the same writing holds it, separators included ("" for
-    a name, whose words any separators may part); `spaced`: its words with one space between and around them, first as
-    they are, then with other endings; `joined`: the same as one word. Empty where that writing is not looked for. `first`: its first word, which
-    every writing holds."""
+    """A distinctive token in the normal form. `first`: letters every writing begins with; `exact`: as a text of the same
+    writing holds it, separators included ("" for a name); `kept`: its words as they are kept, one space between and
+    around them; `skeleton`: what finds its other writings (None: only `exact`), and `reach` where: "same" words
+    of the text, or in its skeleton "whole" words, those or "inside" one, or "any" part."""
     first: str
     exact: str
-    spaced: tuple = ()
-    joined: tuple = ()
+    kept: str
+    skeleton: re.Pattern | None = None
+    reach: str = "any"
 
 
 class _Asked(NamedTuple):
-    """One reading of a text that tokens are looked for in: folded; its words, one space between and around them; the
-    words as one; and where in that each begins or ends."""
+    """One reading of a text that tokens are looked for in: folded; its words, one space between and around them; its
+    skeleton, the words as one; and where in that each begins, and the last ends."""
     text: str
     spaced: str
     flat: str
-    edges: frozenset
+    edges: list
 
 
 def _drawn(c) -> bool:
@@ -274,34 +292,73 @@ def _drawn(c) -> bool:
     return c.isspace() or not (kind[0] in "MC" or kind == "Lo" and unicodedata.name(c, "").endswith(" FILLER"))
 
 
+@lru_cache(maxsize=4096)
+def _basic(c) -> str:
+    """A letter or digit that NFKD leaves outside ASCII, in basic Latin: the letter its Unicode name is built on ("LATIN
+    SMALL LETTER L WITH STROKE": l) or `_NAMED` gives, the digit it stands for; any other character as it is."""
+    if (digit := unicodedata.digit(c, None)) is not None:
+        return str(digit)
+    if not (m := _LATIN.search(unicodedata.name(c, ""))):
+        return c
+    for word in reversed(re.split("[ -]", m[1])):
+        if word in _NAMED or len(word) <= 2:
+            return _NAMED.get(word, word.casefold())
+    return c
+
+
+def _clean(text) -> str:
+    """NFKD of the drawn characters, with one spelling of the apostrophe and the letters written like one (an okina)."""
+    if text.isascii() and text.isprintable():
+        return text
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if _drawn(c))
+    return re.sub("[\u2018\u2019\u201b\u02b9-\u02c1\ua78b\ua78c]", "'", text)
+
+
 def _plain(text) -> str:
-    """NFKD of the drawn characters, one spelling of the apostrophe and the path separator, single spaces."""
-    if not text.isascii() or not text.isprintable():
-        text = "".join(c for c in unicodedata.normalize("NFKD", text) if _drawn(c))
-        text = re.sub("[\u2018\u2019\u201b\u02bc]", "'", text)
-    return " ".join(re.sub(r"[\\/]+", "/", text).split())
+    """`_clean`, one spelling of the path separator, single spaces."""
+    return " ".join(re.sub(r"[\\/]+", "/", _clean(text)).split())
 
 
 def _unescaped(match) -> str:
-    raw = bytes.fromhex(match[0].replace("%", ""))
+    raw = bytes.fromhex(re.sub(r"%|\\+x", "", match[0]))
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
         return raw.decode("latin-1")
 
 
-def _readings(text) -> tuple[list[str], bool]:
-    """A text plain, and again after each decoding of its HTML character references and percent escapes that changes it
-    (each reading counts: "&notes" is a reference and may be a name), and whether nothing was left to decode after
-    `_ROUNDS` of them."""
+def _utf16(match) -> str:
+    return bytes.fromhex(re.sub(r"(?:\\+|%)[uU]", "", match[0])).decode("utf-16-be", "replace")
+
+
+def _utf32(match) -> str:
+    code = int(match[1] or match[2], 16)
+    return chr(code) if code <= 0x10FFFF else match[0]
+
+
+_DECODERS = (html.unescape, lambda t: _ESCAPED.sub(_unescaped, t), lambda t: _UTF32.sub(_utf32, t),
+             lambda t: _UTF16.sub(_utf16, t), lambda t: _BYTES.sub(_unescaped, t))
+
+
+def _readings(text, *, spelled=False) -> tuple[list[str], bool]:
+    """A text plain, and again after each decoding of its HTML character references, percent and backslash escapes that
+    changes it (each reading counts: "&notes" is a reference and may be a name), and whether it is one that can be read:
+    nothing was left to decode after `_ROUNDS` of them, and no tag character was met. `spelled`: with the letters that
+    have a spelling of two (`_SPELLED`: "Mueller" for "M\u00fcller") written so."""
+    def clean(raw):
+        return _clean(unicodedata.normalize("NFC", raw).translate(_SPELLED) if spelled else raw)
+    readable, text = not _TAG.search(text), clean(text)
     found = [_plain(text)]
     for _ in range(_ROUNDS):
-        before = len(found)
-        for decoded in (html.unescape, lambda t: _ESCAPED.sub(_unescaped, t)):
-            if (plain := _plain(decoded(found[-1]))) != found[-1]:
-                found.append(plain)
-        if len(found) == before:
-            return found, True
+        before = text
+        for decode in _DECODERS:
+            decoded = decode(text)
+            readable = readable and not _TAG.search(decoded)
+            if (decoded := clean(decoded)) != text:
+                text = decoded
+                found.append(_plain(text))
+        if text == before:
+            return found, readable
     return found, False
 
 
@@ -312,7 +369,8 @@ def _is_token(word) -> bool:
 
 
 def _folded(plain) -> str:
-    return _plain(plain.casefold())
+    folded = _plain(plain.casefold())
+    return folded if folded.isascii() else "".join(c if c.isascii() else _basic(c) for c in folded)
 
 
 def _words(folded) -> list[str]:
@@ -320,26 +378,43 @@ def _words(folded) -> list[str]:
     return _WORD.findall(re.sub(r"'s(?![^\W_])", " ", folded))
 
 
-def _token(folded, *, name_=False) -> _Token:
-    """The normal form of a token. A name is looked for with any separators, and so is a token that says enough without
-    its own: two words of two letters or more (function words apart) or numbers of three digits, or numbers in three
-    parts or more with four digits in all ("2026-11-03"). The others only as written: "10-year", "step_1", "and/or", "@home" and "2026.11" are
-    everyday words, or a year and a month, otherwise."""
+def _camel(word) -> bool:
+    """Whether a word has an inner capital: "BudgetFalcon"."""
+    return any(a.islower() and b.isupper() for a, b in zip(word, word[1:]))
+
+
+def _telling(words) -> int:
+    """How many of a token's words say something: of two letters or more (function words apart), or numbers of three digits."""
     from .intent import STOPWORDS
+    return sum(len(w) > 2 if w.isdigit() else len(w) > 1 and w not in STOPWORDS for w in words)
+
+
+def _token(folded, *, name_=False, camel=False, project=False) -> _Token:
+    """The normal form of a token. A name is looked for with any separators or none, and so is a token that says enough
+    without its own: two telling words, numbers in three parts or more with four digits in all ("2026-11-03"), or a word
+    that is no everyday one: with an inner capital (`camel`) or a digit, and eight letters or three digits
+    ("BudgetFalcon2027.xlsx"). The others only as written: "10-year", "step_1", "and/or", "@home" and "2026.11" are everyday
+    words, or a year and a month, otherwise. A skeleton shorter than `_ENOUGH` is found only as the same words, one of
+    numbers alone, or the name of a `project`, only as whole words."""
     words = _words(folded)
-    numbers = all(w.isdigit() for w in words)
-    telling = [w for w in words if (len(w) > 2 if w.isdigit() else len(w) > 1 and w not in STOPWORDS)]
-    if not name_ and (len(words) < 2 or (len(words) < 3 or sum(map(len, words)) < 4 if numbers else len(telling) < 2)):
-        return _Token(words[0] if words else "", folded)
-    *first, last = words
-    ends = [last]
-    if not numbers:
-        ends += [last + "s", last + "es"]
-        if last.isalpha() and len(last) > 4 and last.endswith("s") and not last.endswith("ss"):
-            ends += [last[:-1]] + ([last[:-2]] if last.endswith("es") else [])
-    joined = "".join(words)
-    return _Token(words[0], "" if name_ else folded, tuple(f" {' '.join([*first, end])} " for end in ends),
-                  () if numbers or len(joined) < _JOINED else tuple("".join([*first, end]) for end in ends))
+    joined, numbers = "".join(words), all(w.isdigit() for w in words)
+    if not words:
+        return _Token("", folded, "")
+    if not (name_ or project or len(words) > 1 and (len(words) > 2 and len(joined) > 3 if numbers else _telling(words) > 1)):
+        digits = sum(c.isdigit() for c in joined)
+        if len(joined) < _ENOUGH or not (camel or digits) or len(joined) - digits < 8 and digits < 3:
+            return _Token(words[0], folded, "")
+    reach = "whole" if project else "same" if len(joined) < _ENOUGH else "whole" if numbers else \
+        "inside" if len(joined) == _ENOUGH else "any"
+    stems = []
+    for i, word in enumerate(words):
+        last = i == len(words) - 1
+        many = not project and word.isalpha() and len(word) > 4 and word[-1] == "s" and word[-2:] != "ss"
+        stem = re.sub(r"ae|oe|ue|aa", r"\g<0>?", word[:-2] if many and word.endswith("es") else word[:-1] if many else word)
+        ending = "" if numbers or project or last and reach != "same" else _ENDING + "e?" * many
+        stems.append(stem + ending * (word.isalpha() or last))
+    return _Token(re.match(r"[^(?]+(?!\?)", stems[0])[0], "" if name_ else folded, f" {' '.join(words)} ",
+                  re.compile(f" {' '.join(stems)} " if reach == "same" else "".join(stems)), reach)
 
 
 def _tokens(text) -> frozenset:
@@ -348,7 +423,7 @@ def _tokens(text) -> frozenset:
     a row (function words apart). A number of fewer than three digits is none."""
     from .intent import STOPWORDS
     found = set()
-    for reading in _readings(text)[0]:
+    for reading in dict.fromkeys(_readings(text)[0] + _readings(text, spelled=True)[0]):
         before = None
         for chunk in reading.split():
             steps = [s for s in chunk.split("/") if s]
@@ -356,8 +431,11 @@ def _tokens(text) -> frozenset:
             for part in parts:
                 part = part.strip(_EDGE).removesuffix("'s").removeprefix("www.")
                 while part and _is_token(part):
-                    found.add(_token(_folded(part)))
+                    found.add(_token(_folded(part), camel=_camel(part)))
                     part = part.rpartition(".")[0] if _DOTTED.search(part) else ""
+                    stem = _token(_folded(part), camel=_camel(part))
+                    if stem.skeleton and stem.reach != "same":                # "budgetFalconOffer" or "offer-draft" of a file
+                        found.add(stem)
             words = _NAME_WORD.findall(chunk)
             for word in words:
                 word = word.removesuffix("'s")
@@ -372,26 +450,14 @@ def _tokens(text) -> frozenset:
 
 def _asked(readings) -> list[_Asked]:
     out = []
-    for text in map(_folded, readings):
-        words, edges = _words(text), [0]
-        for word in words:
-            edges.append(edges[-1] + len(word))
-        out.append(_Asked(text, f" {' '.join(words)} ", "".join(words), frozenset(edges)))
+    for text in dict.fromkeys(map(_folded, readings)):
+        words = _words(text)
+        out.append(_Asked(text, f" {' '.join(words)} ", "".join(words), [0, *accumulate(map(len, words))]))
     return out
 
 
-def _in_one(asked, joined) -> bool:
-    """Whether a name written as one lies within a word, or is what whole words of the text make together."""
-    at = asked.flat.find(joined)
-    if at < 0 or joined in asked.spaced:
-        return at >= 0
-    while at >= 0 and not (at in asked.edges and at + len(joined) in asked.edges):
-        at = asked.flat.find(joined, at + 1)
-    return at >= 0
-
-
 def _found(readings, token) -> set:
-    """The writings of `token` that a text (`_asked`) holds."""
+    """The writings of `token` that a text (`_asked`) holds: each as the words of the text it lies in."""
     out = set()
     for asked in readings:
         if token.first not in asked.flat:
@@ -399,38 +465,74 @@ def _found(readings, token) -> set:
         if token.exact and token.exact in asked.text and re.search(
                 rf"(?<![^\W_]){re.escape(token.exact)}(?![^\W_])", asked.text):
             out.add(token.exact)
-        out.update(s for s in token.spaced if s in asked.spaced)
-        out.update(j for j in token.joined if _in_one(asked, j))
+        if token.skeleton is None:
+            continue
+        if token.reach == "same":
+            out.update(m[0] for m in token.skeleton.finditer(asked.spaced))
+            continue
+        m = token.skeleton.search(asked.flat)
+        while m:
+            start, end = bisect_right(asked.edges, m.start()) - 1, bisect_left(asked.edges, m.end())
+            whole = asked.edges[start] == m.start() and (asked.edges[end] == m.end() or token.reach == "inside" and re.fullmatch(
+                _ENDING, asked.flat[m.end():asked.edges[end]]))
+            if whole or token.reach == "any" or token.reach == "inside" and end - start == 1:
+                out.add(f" {' '.join(asked.spaced.split()[start:end])} ")
+            m = token.skeleton.search(asked.flat, m.start() + 1)
     return out
+
+
+def _unreadable(readings, readable) -> bool:
+    """Whether what a text says cannot be told: escapes nested deeper than is decoded, a tag character, or a look-alike
+    letter of another script behind an escape (safety.privacy_screen finds a bare one)."""
+    from . import safety
+    return not readable or any(safety._mixed_script(word) for r in readings[1:] for word in safety._SCRIPT_TOKEN.findall(r))
 
 
 def holds_token(db, text) -> bool:
     """Whether `text` holds a distinctive token (`_tokens`) of what a project keeps, whatever other words are around it;
     not one that a live standing item writes as it is kept, or in every way `text` writes it.
 
-    Both are compared in one normal form: escapes decoded (`_readings`), accents and characters that are not drawn dropped
-    (`_plain`), case folded, any run of separators one space (`_words`); then also written as one word, and with a plural
-    or possessive ending (`_token`). A text with escapes nested deeper than is decoded, or with a look-alike letter of
-    another script behind an escape (safety.privacy_screen finds a bare one), is refused."""
-    from . import safety
+    One rule: both become a skeleton, and the token's is looked for anywhere in the text's. Escapes are decoded
+    (`_readings`), accents and characters that are not drawn dropped (`_clean`), case folded, other Latin letters written as
+    the basic ones (`_basic`; "ae", "oe", "ue" and "aa" also as the one letter they may stand for), and all that is no
+    letter or digit deleted (`_words`). Spaces, hyphens, dots, capitals and joined words are then the same. A token too
+    short for that, or of everyday words, is found only as the same words or as written (`_token`). A text that cannot be
+    read (`_unreadable`) is refused."""
     global _TOKENS
     kept = {hashlib.sha256(s.encode("utf-8", "replace")).digest(): s for s in _kept(db)}
     before = _TOKENS
     _TOKENS = known = {digest: before[digest] if digest in before else _tokens(s) for digest, s in kept.items()}
     if not known:
         return False
-    readings, whole = _readings(text)
-    if not whole or any(f["kind"] == "mixed_script" for r in readings[1:] for f in safety.privacy_screen(r)):
+    readings, readable = _readings(text)
+    if _unreadable(readings, readable):
         return True
     asked = _asked(readings)
     found = {token: ways for tokens in known.values() for token in tokens if (ways := _found(asked, token))}
     for statement in _standing(db) if found else ():
-        said = _asked(_readings(statement)[0])
+        said = _asked(_readings(statement)[0] + _readings(statement, spelled=True)[0])
         found = {token: ways for token, ways in found.items()
-                 if not ((writes := _found(said, token)) and ((token.exact or token.spaced[0]) in writes or ways <= writes))}
+                 if not ((writes := _found(said, token)) and ((token.exact or token.kept) in writes or ways <= writes))}
         if not found:
             break
     return bool(found)
+
+
+def holds_name(db, text) -> bool:
+    """Whether `text` holds the name of a project in a writing the privacy screen does not see (it looks for the names as
+    private terms): the same skeleton (`holds_token`) as whole words. A name with a sign in it ("c++") only as written."""
+    held_names = names(db)
+    readings, readable = _readings(text) if held_names else ([], True)
+    if _unreadable(readings, readable):
+        return True
+    asked = _asked(readings)
+    for folded in {_folded(n) for held_name in held_names for n in (held_name, *_readings(held_name, spelled=True)[0])}:
+        token = _token(folded, project=True)
+        if re.sub(r"[\s\-_.\u00b7]+", "", folded) != "".join(_words(folded)):
+            token = _Token("", folded, "")
+        if _found(asked, token):
+            return True
+    return False
 
 
 def repeats(db, text) -> bool:
@@ -440,11 +542,14 @@ def repeats(db, text) -> bool:
     of its distinctive tokens, however many other words are around it (`holds_token`). A text a live standing item states
     word for word is not a project's.
 
-    What still passes: a paraphrase (the owner's decision D-C9), or a few plain words of a kept text among others ("a
-    merger offer worth millions"); a name of one word ("Jensen"), one written in lower case where it is kept, or one of
-    fewer than eight letters written as one word ("annlee"); a number of one or two digits, one written with other
-    separators or none ("9400" for 9,400), and a token that is everyday words without its own ("10 year" for 10-year, `_token`); a
-    name in a script without capitals; a token translated, misspelt, reordered or with other words put inside it."""
+    What still passes is the owner's decision D-C9: a paraphrase, or a few plain words of a kept text among others ("a
+    merger offer worth millions"); a name of one word ("Jensen", "BudgetFalcon", a file "budgetfalcon.docx"), one written in
+    lower case where it is kept or in a script without capitals, or one of fewer than eight letters written as one word
+    ("annlee"); a number of one or two digits, one written with other separators or none ("9400" for 9,400), and a token
+    that is everyday words without its own ("10 year" for 10-year, `_token`); a token translated, misspelt, reordered, split
+    over two requests or with other words put inside it; and a disguise: look-alike letters of a script other than Latin
+    (one of Cyrillic or Greek among Latin ones is refused), digits for letters, another alphabet's spelling, and other codes
+    (base64 or hexadecimal of fewer than 24 characters, "=20", "\\040")."""
     from . import claims, intent
     words, key = " ".join(text.split()).casefold(), claims.claim_key(text)
     if any(" ".join(s.split()).casefold() == words for s in _standing(db)):
