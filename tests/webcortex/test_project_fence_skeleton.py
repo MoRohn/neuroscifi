@@ -14,8 +14,14 @@ from neuroscifi.instance.errors import ValidationError
 from neuroscifi.webcortex import orchestrator, projects
 from neuroscifi.webcortex.types import Query, QueryPlan
 from test_orchestrator import QUESTION, T0, build
-from test_project_fence import item
+import test_project_fence
 from test_project_fence_tokens import (MERGER, REWRITTEN, around, client, db, individual, queued, research)  # noqa: F401
+
+
+def item(db, statement, project=None):  # noqa: F811
+    """An item in the owner's own words: what a page wrote is in test_project_fence_page_text.py."""
+    return test_project_fence.item(db, statement, project, provenance="user_asserted")
+
 
 KEPT = {
     "merger": MERGER,

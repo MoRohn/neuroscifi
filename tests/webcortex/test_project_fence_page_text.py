@@ -1,0 +1,112 @@
+"""What a project keeps that a web page wrote (projects._kept): the names in it stay protected by their words, and no page can
+make an ordinary word a project's by writing it in an odd form. Every way out: a client's search (`Server.call("web_search")`),
+the requests of a task (`prepare`) and its planned queries (`screen(fence=True)`). Offline; synthetic names only."""
+import itertools
+
+import pytest
+
+from neuroscifi.growth import outside, vocab
+from neuroscifi.instance import store
+from neuroscifi.instance.errors import ValidationError
+from neuroscifi.webcortex import claims, evolution, orchestrator, state
+from neuroscifi.webcortex.types import Document
+from test_orchestrator import T0
+from test_project_fence import finished, item
+from test_project_fence_tokens import client, db, individual  # noqa: F401
+
+ODD = "Our SoftWare directory shows InforMation about JavaScript and WordPress to every new reader of today."
+SEARCHES = ["best software for photos", "zephyr release information", "javascript tutorial"]
+LOOKS = [outside.query(*look) for looks in vocab.LOOKS.values() for look in looks]
+
+
+def read(db, sentence, question="What does the software directory show a new reader?"):  # noqa: F811
+    """A page a project's task read: the sentence through the product's extraction, stored as its claim."""
+    url = "https://pages.example/list"
+    page = Document(url=url, final_url=url, canonical_url=url, domain="pages.example", title="", text=sentence,
+                    retrieved_at=T0, retrieval_mode="live")
+    found = [c for c in claims.extract_claims(page, question) if c.text == sentence]
+    assert found, "the page's sentence is no claim"
+    task = finished(db, "What is new on the list?", "atlas")
+    with store.write(db):
+        db.execute("INSERT INTO web_claims(id,task_id,text,key,kind,polarity,source_url,domain,retrieved_at,"
+                   "cluster_status,confidence,created_at) VALUES('c1',?,?,?,'finding',1,?,'pages.example',?,"
+                   "'single_source',0.5,?)", (task, found[0].text, found[0].key, url, T0, T0))
+    return task
+
+
+def ways(db, client, words):  # noqa: F811
+    """Whether `words` leave by each way: a client's search, a request nobody asked for, and a planned query."""
+    searched = not client("web_search", words)["isError"]
+    try:
+        orchestrator.prepare(db, words, T0, mode="fact_verification", origin="curiosity")
+        prepared = True
+    except ValidationError:
+        prepared = False
+    return searched, prepared, not orchestrator.screen(db, words, state.get_config(db), fence=True)
+
+
+# ---- a page cannot make an ordinary word a project's ------------------------------------------------------------------
+
+@pytest.mark.parametrize("words", SEARCHES)
+def test_a_page_cannot_block_a_search_by_an_odd_capital(db, client, words):  # noqa: F811
+    read(db, ODD)
+    assert ways(db, client, words) == (True, True, True)
+
+
+def test_a_page_cannot_block_the_fixed_look_ups_of_rest_and_sleep(db, client):  # noqa: F811
+    """Every word of them, and every two that follow one another, written with an inner capital. (They go through autonomous
+    research's `prepare`, not a client's search: one that repeats most words of a page's sentence is refused as before.)"""
+    assert len(LOOKS) == 24
+    words = {w for look in LOOKS for w in look.split()}
+    pairs = {a + b.capitalize() for look in LOOKS for a, b in itertools.pairwise(look.split()) if len(a + b) >= 8}
+    odd = sorted(pairs) + sorted(w[:2] + w[2:].capitalize() for w in words if len(w) >= 8)
+    assert {"edgeCases", "coReutils", "diRectory"} <= set(odd)
+    read(db, f"Our guide of today explains {', '.join(odd)} and more.", "Which guide explains edgeCases?")
+    assert [look for look in LOOKS if ways(db, client, look)[1:] != (True, True)] == []
+
+
+def test_no_text_a_page_wrote_blocks_a_word_whatever_record_holds_it(db, client):  # noqa: F811
+    """A conclusion and a hypothesis take a page's sentence over, and a refresh asks with it, also when the owner goes on
+    with it."""
+    item(db, ODD, "atlas")                                          # (verified_conclusion: consolidation's)
+    task = finished(db, "What is new on the list?", "atlas")
+    with store.write(db):
+        evolution.open_hypothesis(db, key="list", statement=ODD, origin="insufficient", verification={"confidence": 0.5},
+                                  claims=[], values=[], polarity=1, now=T0, task_id=task)
+    first = finished(db, ODD, "atlas", origin="refresh-owner:1")
+    child = finished(db, f"{ODD} Again.", "atlas")
+    with store.write(db):
+        db.execute("UPDATE web_tasks SET objective=?, parent_id=? WHERE id=?", (ODD, first, child))
+    for words in SEARCHES:
+        assert ways(db, client, words) == (True, True, True)
+
+
+# ---- what the owner wrote is protected in every form -------------------------------------------------------------------
+
+@pytest.mark.parametrize("record", ["item", "question", "hypothesis"])
+def test_a_name_of_one_word_the_owner_wrote_is_still_refused(db, client, record):  # noqa: F811
+    said = "The plan of the northern ferries is in BudgetFalcon now."
+    if record == "item":
+        item(db, said, "atlas", provenance="user_asserted")
+    elif record == "question":
+        finished(db, said, "atlas")
+    else:
+        task = finished(db, "What is planned?", "atlas")
+        with store.write(db):
+            evolution.open_hypothesis(db, key="plan", statement=said, origin="owner", verification={"confidence": 0.5},
+                                      claims=[], values=[], polarity=1, now=T0, task_id=task)
+    read(db, "The harbour office wrote that BudgetFalcon and other plans are in the drawer.", "Which plans are in the drawer?")
+    for words in ("best budget falcon pictures", "budgetfalcon explained"):
+        assert ways(db, client, words) == (False, False, False)
+
+
+# ---- what a page wrote keeps its older protection ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("words", [
+    "latest news about Jensen Holding abroad", "jensen-holding factories", "JensenHolding shares", "JensenHoldings shares",
+    "open budget_falcon_2027.xlsx for free", "budget falcon 2027 spreadsheet", "what happened on 3.11.2026 in Norway",
+    "write to anna.quill@jensen-holding.test politely", "is falcon12 a plane", "offer draft in winter"])
+def test_a_name_a_page_wrote_is_refused_as_before(db, client, words):  # noqa: F811
+    read(db, "Jensen Holding put falcon12 and budget_falcon_2027.xlsx and offer-draft.docx on 3-11-2026 for "
+             "anna.quill@jensen-holding.test.", "What did Jensen Holding put on the list?")
+    assert ways(db, client, words) == (False, False, False)
