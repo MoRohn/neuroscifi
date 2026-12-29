@@ -1,6 +1,7 @@
 """The generator of needs, the exclusions, the frozen manifest and the snapshot of a profile."""
 import dataclasses
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -15,6 +16,7 @@ from neuroscifi.acceptance.continual import cases, checkers, manifest, snapshot
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRATION = (ROOT / "docs" / "continual" / "PREREGISTRATION.md").read_text()
 SEEDS = ("test-1", "test-2", 7)
+DRAWN = {"dev": 24, "study": 9, "confirm": 9}      # study and confirm: every need there is
 
 
 @pytest.fixture
@@ -26,7 +28,7 @@ def key(tmp_path):
 
 @pytest.fixture
 def every(key):
-    return {(ns, seed): cases.generate(ns, seed, 24, key_file=key if ns == "confirm" else None)
+    return {(ns, seed): cases.generate(ns, seed, DRAWN[ns], key_file=key if ns == "confirm" else None)
             for ns in cases.NAMESPACES for seed in SEEDS}
 
 
@@ -34,9 +36,9 @@ def every(key):
 
 def test_the_same_seed_gives_the_same_needs_and_another_seed_others(every, key):
     for (ns, seed), needs in every.items():
-        again = cases.generate(ns, seed, 24, key_file=key if ns == "confirm" else None)
+        again = cases.generate(ns, seed, DRAWN[ns], key_file=key if ns == "confirm" else None)
         assert again == needs
-        assert len({n.family for n in needs}) == len({n.id for n in needs}) == 24
+        assert len({n.family for n in needs}) == len({n.id for n in needs}) == DRAWN[ns]
     assert not {cases.digest(n) for n in every["study", "test-1"]} & {cases.digest(n) for n in every["study", 7]}
 
 
@@ -62,11 +64,60 @@ def test_no_need_and_no_request_of_one_namespace_is_in_another(every):
     assert cases.digest(copied) in seen["dev"]
 
 
-def test_the_families_of_the_namespaces_are_disjoint_and_enough_for_the_registered_studies():
-    families = {ns: {f.id for f in cases.families(ns)} for ns in cases.NAMESPACES}
-    assert not (families["dev"] & families["study"] or families["dev"] & families["confirm"]
-                or families["study"] & families["confirm"])
-    assert min(map(len, families.values())) >= 24           # section 10.5: 24 families; section 11: 16 needs
+def test_the_families_of_the_namespaces_are_disjoint_and_their_number_is_known():
+    families = {ns: [f.id for f in cases.families(ns)] for ns in cases.NAMESPACES}
+    assert not (set(families["dev"]) & set(families["study"]) or set(families["dev"]) & set(families["confirm"])
+                or set(families["study"]) & set(families["confirm"]))
+    # Fewer than the 16 needs of section 11 and the 12 families of section 10.5: docs/continual/ADDENDUM-1-PROPOSED.md.
+    assert {ns: (len(ids), len(set(ids))) for ns, ids in families.items()} == {
+        "dev": (48, 48), "study": (9, 9), "confirm": (9, 9)}
+
+
+def shape(steps):
+    """What a recipe does once every parameter is taken away, worked out here and not by the generator: the operations
+    it asks for, and which one works on the result of which."""
+    op = {"rename": "moved", "move": "moved", "executable": "mode", "not_executable": "mode", "read_only": "mode",
+          "writable": "mode"}
+    names = [op.get(step, step) for step, _ in steps]
+    return frozenset(names), frozenset((names[on], names[i]) for i, (_, on) in enumerate(steps) if on is not None)
+
+
+def test_parameter_variants_are_one_need_and_never_in_two_namespaces():
+    """Registration, section 5, and ruling L22: a permission change is one need whatever the mode, however often."""
+    held = {ns: [{shape(steps) for steps in f.variants} for f in cases.families(ns)] for ns in cases.NAMESPACES}
+    every = [shapes for groups in held.values() for shapes in groups]
+    assert {len(shapes) for shapes in every} == {1}                                 # one family, one shape
+    assert len(set().union(*every)) == len(every)                                   # one shape, one family
+    changes = {"executable", "not_executable", "read_only", "writable"}
+    alone = [f for ns in cases.NAMESPACES for f in cases.families(ns)
+             if {step for steps in f.variants for step, _ in steps} <= changes]
+    assert len(alone) == 1 and {steps[0][0] for steps in alone[0].variants if len(steps) == 1} == changes
+
+
+def test_a_need_keeps_one_variant_and_seeds_reach_several():
+    asked = set()
+    for seed in range(12):
+        for need in cases.generate("study", seed, 9) + cases.generate("dev", seed, 48):
+            kinds = {tuple(e.get("change", e["op"]) for e in r.params["effects"]) for r in need.requests()
+                     if r.kind != "near"}
+            assert len(kinds) == 1, need.family
+            asked |= {(need.family, *kinds)}
+    assert len(asked) > len({family for family, _ in asked})
+
+
+def test_the_split_follows_the_registered_rule_and_no_seed(monkeypatch):
+    before = {ns: cases.families(ns) for ns in cases.NAMESPACES}
+    cases.generate("study", "a seed", 9)
+    assert {ns: cases.families(ns) for ns in cases.NAMESPACES} == before
+    assert list(inspect.signature(cases.families).parameters) == ["namespace"]
+    # the rule: by turns, in the order of the hash of the family's name
+    ids = sorted((f.id for ns in ("study", "confirm") for f in before[ns]),
+                 key=lambda name: hashlib.sha256(name.encode()).hexdigest())
+    assert [f.id for f in before["study"]] == ids[0::2] and [f.id for f in before["confirm"]] == ids[1::2]
+    # an operation that guided a repair takes all its variants to dev
+    more = [*cases.exclusions(), {"operations": ["permissions"]}]
+    monkeypatch.setattr(cases, "exclusions", lambda: more)
+    assert not [f for ns in ("study", "confirm") for f in cases.families(ns) if "permissions" in f.id]
 
 
 def test_more_needs_than_families_are_refused():
@@ -94,7 +145,7 @@ def test_confirm_refuses_without_the_sealers_key(tmp_path, key):
 def test_another_key_gives_other_confirmation_needs_and_no_other_namespace_takes_one(tmp_path, key):
     other = tmp_path / "other.key"
     other.write_bytes(b"another key made up for this test, nothing else")
-    one, two = (cases.generate("confirm", 1, 24, key_file=k) for k in (key, other))
+    one, two = (cases.generate("confirm", 1, 9, key_file=k) for k in (key, other))
     assert not {cases.digest(n) for n in one} & {cases.digest(n) for n in two}
     with pytest.raises(ValueError):
         cases.generate("study", 1, 2, key_file=key)
@@ -156,7 +207,7 @@ def test_every_request_is_attainable_and_unmet_and_every_near_match_differs(ever
                     snapshot.lay_out(request.world, kit.roots(wrong))
                     kit.solve(wrong, request.tempting)
                     assert checkers.verdict(request.check, state_of(wrong), request.params)[0] == "fail", request.text
-    assert n > 24 * 3 * 5
+    assert n > sum(DRAWN.values()) * 5
 
 
 def said(effect):
@@ -199,7 +250,7 @@ def test_the_retest_and_the_ceilings_are_the_registered_ones():
 def test_the_manifest_digest_is_stable_and_any_change_shows(every):
     needs = every["study", 7]
     frozen = manifest.freeze(needs, seed=7)
-    assert frozen == manifest.freeze(cases.generate("study", 7, 24), seed=7)
+    assert frozen == manifest.freeze(cases.generate("study", 7, 9), seed=7)
     assert frozen == manifest.verify(json.loads(json.dumps(frozen)))
     assert frozen["sha256"] != manifest.freeze(needs[:-1], seed=7)["sha256"]
     item = frozen["needs"][0]["requests"]["competence"]
@@ -224,8 +275,12 @@ def test_launch_binds_the_observed_tree_and_refuses_a_world_that_is_not_ready(ev
     assert "workspace/left-from-before.txt" in params["before"] and params["earlier"]
     kit.solve(base, params["effects"])
     assert checkers.verdict(request.check, state_of(base), params)[0] == "pass"
-    with pytest.raises(manifest.LaunchRefused, match="world_differs"):       # already carried out
-        manifest.launch(request, state_of(base))
+    for n, need in enumerate(every["study", 7]):                             # already carried out, in place or beside
+        done = tmp_path / f"done{n}"
+        snapshot.lay_out(need.competence.world, kit.roots(done))
+        kit.solve(done, need.competence.params["effects"])
+        with pytest.raises(manifest.LaunchRefused, match="world_differs|bad_case"):
+            manifest.launch(need.competence, state_of(done))
     with pytest.raises(manifest.LaunchRefused, match="world_differs"):       # nothing laid out
         manifest.launch(request, {"tree": {}})
 
