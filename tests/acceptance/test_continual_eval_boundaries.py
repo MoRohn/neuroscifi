@@ -62,6 +62,22 @@ def test_the_scan_allows_the_standard_library_and_the_package_itself():
                    PACKAGE / "planted.py") == []
 
 
+TOOLS = ("preflight", "seal", "arm", "cycle_evidence", "verdict")
+
+
+def test_the_five_night_tools_reach_the_evaluator_and_nothing_of_the_product():
+    """The scripts are the evaluator's hands: the standard library, live.py, and one another."""
+    def beyond_the_evaluator(source):
+        return [t for t in _targets(source, SRC / "tool.py") if not _within(t, f"{NAME}.live")
+                and t.split(".")[0] not in (*sys.stdlib_module_names, *TOOLS)]
+    folder = ROOT / "scripts" / "continual"
+    assert {n: beyond_the_evaluator((folder / f"{n}.py").read_text()) for n in TOOLS} == {n: [] for n in TOOLS}
+    for planted in ("from neuroscifi.sleep import cycle", "import neuroscifi.growth", "from neuroscifi import cli"):
+        assert beyond_the_evaluator(planted)
+    loaded = _loaded(f"import {NAME}.live")
+    assert not [a for a in (*ACTOR, "instance", "cli") if f"neuroscifi.{a}" in loaded] and f"{NAME}.live" in loaded
+
+
 def _loaded(statement: str) -> set:
     out = subprocess.run([sys.executable, "-c", f"import sys; {statement}; print(*sys.modules)"], capture_output=True,
                          text=True, timeout=60, check=True, env={"PYTHONPATH": str(SRC), "PATH": "/usr/bin:/bin"})

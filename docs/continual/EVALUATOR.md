@@ -12,6 +12,7 @@ It decides whether a request was carried out by reading what is there afterwards
 | `manifest.py` | Freezes the expected effects, protected state, negative shapes and launch conditions under one digest; binds a case to the world just before it is asked |
 | `snapshot.py` | Reads a files place, copies a profile's database with the backup API, reads rows from that copy |
 | `ledger.py` | Holds every eligible request of one arm and gives `verdicts.py` its rows |
+| `live.py` | Preflight, records and verdicts of the five-night run, which has not been run ([FIVE_NIGHTS.md](FIVE_NIGHTS.md)) |
 
 A checker works out the whole tree the request should leave and compares it with the tree that is there. So each one
 judges three things: the asked effect is present, the protected paths have their recorded digests, and nothing else was
