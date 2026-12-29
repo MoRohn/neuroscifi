@@ -2,23 +2,26 @@
 has another version, lacks a field, holds an unknown one or a value out of range reads as off as a whole, and
 Loaded.problem names why with a fixed word (ERRORS). Reading a row never raises.
 
-    {"v": 1, "enabled": false, "idle": true, "mode": "adaptive", "gap_minutes": 30, "min_gap_minutes": 15,
-     "observe": true, "scripted": false, "trial_operations": 400, "research_tasks": 2, "method_changes": true,
+    {"v": 2, "enabled": false, "idle": true, "mode": "adaptive", "gap_minutes": 30, "min_gap_minutes": 15,
+     "observe": true, "scripted": false, "trial_operations": 400, "research_tasks": 2, "method_changes": false,
      "set_by": "owner:cli", "set_at": 1800000000.0}
+
+`method_changes` is a choice of its own (L28): turning Rest on leaves it as it is, and `nsf rest methods on` alone turns it
+on. Version 1 of the row wrote `true` for everyone, unasked, so that field of it reads as false; the rest of it stands.
 
 `write_row` is the row's only writer; it runs in the caller's transaction, and with `enabled` or `observe` false it takes
 the last events and the watch row with it (observe.clear), so that turning Rest off leaves no exact time behind.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 import json
 
 from ..instance import store
 from ..instance.errors import ValidationError
 
 META_KEY = "rest"
-VERSION = 1
+VERSION = 2
 MODES = ("adaptive", "fixed")
 SWITCHES = ("enabled", "idle", "observe", "scripted", "method_changes")
 RANGES = {"gap_minutes": (15, 720), "min_gap_minutes": (15, 720), "trial_operations": (0, 2000), "research_tasks": (0, 6)}
@@ -47,7 +50,7 @@ class RestConfig:
     scripted: bool = False          # every gap of this profile is labelled scripted
     trial_operations: int = 400     # sandbox operations per local day, over Rest, Sleep and the hourly pass
     research_tasks: int = 2         # research tasks growth may submit in 24 hours
-    method_changes: bool = True     # the ways of learning may themselves change
+    method_changes: bool = False    # the ways of learning may themselves change (growth/loop.py), with `enabled` only
 
     def __post_init__(self):
         if not all(isinstance(getattr(self, name), bool) for name in SWITCHES) or self.mode not in MODES:
@@ -106,14 +109,16 @@ def parse(text) -> Loaded:
     except (TypeError, ValueError, RecursionError):
         return Loaded(RestConfig(), "unreadable")
     try:
-        if raw.get("v") != VERSION or isinstance(raw["v"], bool):
+        if raw.get("v") not in (1, VERSION) or isinstance(raw["v"], bool):
             raise ValidationError("unknown_version")
         if set(raw) - {"v", *FIELDS, *RECORD}:
             raise ValidationError("unknown_field")
         if set(FIELDS) - set(raw):
             raise ValidationError("missing_field")
         _record(raw.get("set_by"), raw.get("set_at"))
-        return Loaded(RestConfig(**{name: raw[name] for name in FIELDS}), None, raw["set_by"], float(raw["set_at"]))
+        cfg = RestConfig(**{name: raw[name] for name in FIELDS})
+        return Loaded(cfg if raw["v"] == VERSION else replace(cfg, method_changes=False), None, raw["set_by"],
+                      float(raw["set_at"]))
     except ValidationError as exc:
         return Loaded(RestConfig(), str(exc))
 

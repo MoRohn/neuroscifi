@@ -50,6 +50,25 @@ console.
 The [Sleep](SLEEP.md) report in the morning adds a short part, *Learned while you were away*, when there is something
 to say. By voice you can ask "What have you learned since yesterday?"; "Status report" says whether Rest is on.
 
+## Other ways of learning
+
+Your Neuro agent learns in fixed, built-in ways: which need it works on first, which skills it builds a new one from, how
+it tries a new skill, when it checks one again, and which step it does next. You can let it try other built-in ways. This
+is **off unless you turn it on**, also when Rest is on, and it works only while Rest is on.
+
+```sh
+nsf rest methods status   # whether it may, and what that covers
+nsf rest methods on       # let it try other ways
+nsf rest methods off      # stop; a way it changed before stays until you take it back
+nsf growth methods        # what was changed
+nsf learned undo ID       # take a change back, for good
+```
+
+It cannot change what it may do or reach, how much it may try in a day, how good a skill must be, or how that is checked.
+Another way is kept only when it did better on your own past requests, and few people will have enough of them for that.
+No study has shown that this makes it learn better. The switch is in the terminal only: the console does not have it yet,
+and no phone, voice command or other program can change it.
+
 ## The timing of your breaks
 
 To find a good moment, Rest keeps the time you last did something (one time for each way you reach your Neuro agent,

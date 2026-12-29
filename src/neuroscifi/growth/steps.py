@@ -23,11 +23,14 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
   force has it, rules.DAYS), with its forecast. `lost` ends the
   opportunity as lapsed and opens a review of the skill.
 - `lifecycle`: one due review of a skill in use (growth/lifecycle.py).
+- `challenge`, `compare`: another way of learning, held to cases of the past (growth/loop.py), only when `methods` says
+  the ways may change, and only while no other step can be taken.
 - `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). Only a Rest period submits
   (`research`, the setting rest.research_tasks); the task itself is the research worker's.
 
 No step calls a model, opens a socket or touches a real place. Sandbox operations are charged to the day's one total
-(`cap`, the setting rest.trial_operations) in the transaction that records the trial.
+(`cap`, the setting rest.trial_operations), a comparison's also to the share of it that such work has, in the transaction
+that records the trial.
 """
 from __future__ import annotations
 
@@ -38,7 +41,7 @@ import time
 
 from ..instance import ablation, store as instance_store
 from ..instance.errors import LostLease
-from . import anticipate, forecasts, lifecycle, methods, outside, planner, process, queue, rules, store, vocab
+from . import anticipate, forecasts, lifecycle, loop, methods, outside, planner, process, queue, rules, store, vocab
 from .process import Plan, Result, Stopped
 
 DAY = 86400.0
@@ -55,17 +58,17 @@ Executor = namedtuple("Executor", "intent probe work")
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
             sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0,
-            scripted: bool = False, ablate=()) -> dict:
+            scripted: bool = False, ablate=(), methods: bool = False) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
     may submit in 24 hours, `scripted` whether the requests are a script's, `ablate` what a study's arm leaves out
-    (instance/ablation.py; no product path gives it). Returns {"left": whether something could
-    go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids worked on, "handoffs":
-    how many times it went on with what the other mode had begun}."""
+    (instance/ablation.py; no product path gives it), `methods` whether the ways of learning may change. Returns {"left":
+    whether something could go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids
+    worked on, "handoffs": how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
     worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                     scripted, ablation.checked(ablate, db, db_path))
+                     scripted, ablation.checked(ablate, db, db_path), methods)
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -85,15 +88,16 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 class _Worker:
     def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                 scripted, off=frozenset()):
+                 scripted, off=frozenset(), methods=False):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
         self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
-        self.scripted, self.off = scripted, off
+        self.scripted, self.off, self.methods = scripted, off, methods
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
         self.passed_over: set = set()
         self.size = 0                               # the operations one trial of the step in hand takes; 0: it tries none
+        self.on_methods = False                     # the step in hand is work on the ways of learning
         self.out = {"left": False, "steps": 0, "trials": 0, "operations": 0, "promoted": 0, "opportunities": [],
                     "handoffs": 0}
 
@@ -145,13 +149,18 @@ class _Worker:
                            environment=gap["environment"], env_class=gap["env_class"], effect_class=gap["intent_class"],
                            components=gap["skills"], shape={"verbs": gap["verbs"]},
                            evidence=[("episode", e) for e in gap["episodes"]], now=self.now)
+        if self.methods:
+            loop.note(self.db, self.now)
         self.queue()
 
     def queue(self) -> None:
         if "discovery" not in self.off:
             outside.note(self.db, self.now)
         for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active")):
-            if held["state"] == "active":
+            if held["kind"] == "method":
+                if self.methods:
+                    loop.go_on(self.db, held, self.now)
+            elif held["state"] == "active":
                 process.answer_retention(self.db, held["id"], self.now)
                 self.owe_retest(held["id"])
             elif held["kind"] in process.ACQUIRED:
@@ -182,29 +191,43 @@ class _Worker:
             process.queue_step(self.db, opportunity_id, "settle", now, not_before=now + after,
                                subject=lineage)
 
-    def outcomes(self) -> dict:
-        """{step kind: (forecasts that came true, failed)}: a closed opportunity's failed steps are gone, these are not."""
+    def outcomes(self, until: float = float("inf")) -> dict:
+        """{step kind: (forecasts that came true, failed)}: a closed opportunity's failed steps are gone, these are not.
+        `until`: as it was known then."""
         out = {}
         for f in forecasts.forecasts(self.db, kind="step_choice", state="resolved"):
+            if f["resolved_at"] > until:
+                continue
             good, bad = out.get(f["choice"], (0, 0))
             out[f["choice"]] = (good + (f["outcome"] == "hit"), bad + (f["outcome"] == "failed"))
         return out
 
-    def times(self) -> dict:
+    def times(self, until: float = float("inf")) -> dict:
         runs = {kind: [] for kind in planner.COLD}
         for step in queue.steps(self.db, state="done"):
             spent = step["cost"].get("seconds")
-            if step["kind"] in runs and spent is not None:
+            if step["kind"] in runs and spent is not None and step["finished_at"] <= until:
                 runs[step["kind"]].append((spent / max((step["effect"] or {}).get("trials", 1), 1), spent))
         return {kind: planner.timing(kind, found) for kind, found in runs.items()}
 
-    def asked(self, held: dict) -> list[dict]:
-        """The requests of an opportunity's class, of its project or of none as it is."""
+    def asked(self, held: dict, at: float | None = None) -> list[dict]:
+        """The requests of an opportunity's class, of its project or of none as it is, until `at`."""
         from ..nervous import learn
 
-        ours = _of_the_same(self.db, held)
+        ours, at = _of_the_same(self.db, held), self.now if at is None else at
         return [r for r in learn.requests(self.db, held["effect_class"], held["env_class"],
-                                          self.now - planner.DEMAND_DAYS * DAY) if ours(r["id"])]
+                                          at - planner.DEMAND_DAYS * DAY) if r["at"] <= at and ours(r["id"])]
+
+    def need_at(self, held: dict, at: float) -> dict:
+        """rules.Need of an opportunity as it stood then."""
+        asked = self.asked(held, at)
+        return _need(asked, planner.demand([r["at"] for r in asked], at)["uses_30d"])
+
+    def odds_at(self, held: dict, kind: str, at: float, seed: int) -> dict:
+        """planner.odds of a step as they stood then."""
+        asked = self.asked(held, at)
+        return planner.odds(kind, planner.demand([r["at"] for r in asked], at), planner.worth(asked), self.times(at),
+                            self.outcomes(at), seed)
 
     def figures(self, asked: list[dict], kind: str, times: dict, outcomes: dict) -> dict:
         """What a choice rests on: three estimates, each from its own records, and the score that joins them."""
@@ -215,7 +238,7 @@ class _Worker:
 
     def ranked(self, left: float) -> list[dict]:
         """The steps to take, first first, each with the figures it was placed by; `rule`: that of the choice of steps."""
-        times, outcomes, found = self.times(), self.outcomes(), []
+        times, outcomes, found, last = self.times(), self.outcomes(), [], []
         rule = self.version("selection", "rank")[1]
         chosen = len(forecasts.forecasts(self.db, kind="step_choice"))
         for step in queue.ready(self.db, self.now):
@@ -230,6 +253,10 @@ class _Worker:
                 if held["state"] in vocab.UNDECIDED_STATES:
                     process.close(self.db, held["id"], "rejected", "step_failed", self.now)
                 continue
+            if step["kind"] in loop.KINDS:              # (after everything else)
+                if self.methods and times[step["kind"]]["check_s"] <= left:
+                    last.append(_on_methods(step, rule, times, outcomes))
+                continue
             asked = self.asked(held)
             why = self.figures(asked, step["kind"], times, outcomes)
             seed = hashlib.sha256(":".join(map(str, (self.owner_ref, chosen, held["kind"], held["effect_class"],
@@ -238,7 +265,7 @@ class _Worker:
                 step["kind"], why["demand"], why["value"], times, outcomes, int(seed[:12], 16)),
                 "id": step["id"], "kind": step["kind"], "since": held["created_at"], "score": why["score"],
                           "check_s": why["timing"]["check_s"], "why": why, "begun": step["intent"] is not None})
-        return planner.screen(planner.rank(found, left, rule), self.version("discovery", "rank")[1])
+        return planner.screen(planner.rank(found, left, rule), self.version("discovery", "rank")[1]) + last
 
     # ---- doing it ----------------------------------------------------------------------------------------------------
 
@@ -300,6 +327,7 @@ class _Worker:
             return why, None
         if self.left() < check_s:
             return "unavailable", None
+        self.on_methods = step["kind"] in loop.KINDS
         tried = _tried_by(self, step)
         skill = tried or _reviewed_by(self, step)
         self.size = learn.size(self.db, skill) if skill else 0
@@ -311,7 +339,13 @@ class _Worker:
         """Whether the day has no room left for one more trial of the step in hand."""
         from ..nervous import learn
 
-        return self.size > 0 and learn.room(self.db, self.day(), self.cap) < self.size
+        return self.size > 0 and learn.room(self.db, self.day(), self.cap, method=self.on_methods) < self.size
+
+    def barred(self) -> bool:
+        """Whether nothing may be learned any more: a request to act came, or a permission went."""
+        from ..nervous import learn
+
+        return learn.why_not(self.db, self.now) is not None
 
     def guard(self, step: dict):
         """Asked inside every transaction of a step's work: the lease is still held, and the day takes the operations."""
@@ -320,7 +354,7 @@ class _Worker:
         def guard(db, operations: int) -> None:
             queue.assert_held(db, step["id"], self.holder)
             if operations:
-                learn.charge(db, self.day(), operations, self.cap)
+                learn.charge(db, self.day(), operations, self.cap, method=self.on_methods)
                 self.out["operations"] += operations
         return guard
 
@@ -340,9 +374,17 @@ def _need(asked: list[dict], uses_30d: float) -> dict:
             "carried": sum(bool(r["reflex"]) for r in asked) / max(len(asked), 1)}
 
 
+def _on_methods(step: dict, rule: str, times: dict, outcomes: dict) -> dict:
+    """A step of growth/loop.py as `ranked` gives one: it stands for no request, so it has no score."""
+    kind = step["kind"]
+    return {"rule": rule, "id": step["id"], "kind": kind, "score": 0.0, "check_s": times[kind]["check_s"],
+            "why": {"timing": times[kind], "success": round(planner.success(kind, outcomes), 4), "score": 0.0},
+            "begun": step["intent"] is not None}
+
+
 def _drawn(step: dict) -> dict:
     """What a rule by chance chose by, so that the choice can be worked out again; nothing for the baseline."""
-    return {} if step["rule"] == planner.VERSION else {
+    return {} if step["rule"] == planner.VERSION or "odds" not in step else {
         "drawn": {"score": step["score"]} | step["odds"] | {"value": planner.early(step, step["rule"])}}
 
 
@@ -602,4 +644,6 @@ EXECUTORS = {
     "research": Executor(lambda worker, step: {"submit": 1}, outside.submitted, outside.submit),
     "harvest": Executor(lambda worker, step: {"read": 1}, _nothing_yet, outside.harvest),
     "lifecycle": Executor(lifecycle.intent, lifecycle.decided, lifecycle.work),
+    "challenge": Executor(lambda worker, step: {"propose": 1}, loop.proposed, loop.challenge),
+    "compare": Executor(lambda worker, step: {"compare": 1}, loop.compared, loop.compare),
 }

@@ -7,7 +7,7 @@ import sqlite3
 
 import pytest
 
-from neuroscifi.instance import ablation, store
+from neuroscifi.instance import ablation, scratch as own_profile, store
 from neuroscifi.instance.errors import ValidationError
 
 SRC = Path(ablation.__file__).resolve().parents[1]
@@ -71,7 +71,7 @@ def test_the_account_s_own_profile_is_refused_however_it_is_spelled(tmp_path, ho
 
 def test_the_accounts_home_counts_whatever_home_says(tmp_path, home, monkeypatch):
     from types import SimpleNamespace
-    monkeypatch.setattr(ablation.pwd, "getpwuid", lambda uid: SimpleNamespace(pw_dir=str(tmp_path / "account")))
+    monkeypatch.setattr(own_profile.pwd, "getpwuid", lambda uid: SimpleNamespace(pw_dir=str(tmp_path / "account")))
     db = profile(tmp_path / "account" / ".local" / "share" / "neuroscifi" / "neuro.sqlite")
     assert "own profile" in refused(["discovery"], db)
     db.close()

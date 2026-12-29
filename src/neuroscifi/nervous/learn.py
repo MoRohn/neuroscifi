@@ -418,14 +418,25 @@ def _tried_once(db, row: dict, case: dict, trial_id: str, now: float, db_path, s
 LATELY = 90 * 86400.0                               # a failure in use is remembered this long by `record_of`
 
 
-def record_of(db, lineage: str, now: float) -> dict:
+def record_of(db, lineage: str, now: float, *, then: bool = False) -> dict:
     """What the versions of a lineage showed: `sure`, the lower bound of how often their trials and uses went well over the
-    floor (1: just what the gate asks), and `failed`, whether one failed in use and was still counted or moved LATELY."""
+    floor (1: just what the gate asks), and `failed`, whether one failed in use and was still counted or moved LATELY.
+    `then`: as it stood at `now`, a time gone by: the trials recorded until then, and the uses of versions out of use by then."""
     rows = record.skills(db, lineage=lineage)
+    if then:
+        rows = [_as_of(db, r, now) for r in rows if r["created_at"] <= now]
     good = sum(r["trials_passed"] + r["live_passed"] for r in rows)
     bad = sum(r["trials_failed"] + r["live_failed"] for r in rows)
     return {"sure": trials.wilson_lower(good, good + bad) / config.load(db).config.promotion_floor,
             "failed": any(r["live_failed"] and r["updated_at"] >= now - LATELY for r in rows)}
+
+
+def _as_of(db, row: dict, at: float) -> dict:
+    ran = [bool(p) for (p,) in db.execute("SELECT passed FROM nervous_trials WHERE skill_id=? AND kind<>'regression' AND "
+                                          "at<=?", (row["id"], at))]
+    ended = row["state"] != "active" and row["state_at"] <= at
+    return dict(row, trials_passed=sum(ran), trials_failed=len(ran) - sum(ran),
+                **({} if ended else {"live_passed": 0, "live_failed": 0}))
 
 
 def unmet(db, skill_id: str) -> int:
@@ -873,12 +884,55 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
 
 # ---- the day's total -------------------------------------------------------------------------------------------------
 
-def room(db, day: str, cap: int) -> int:
-    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass."""
-    return max(cap - record.trial_day(db, day)[0], 0)
+METHOD_SHARE = 0.2                                  # of a day's sandbox operations, at most, for the ways of learning
 
 
-def charge(db, day: str, operations: int, cap: int) -> None:
-    """Count operations on the day, in the caller's transaction; Spent when they would pass `cap`."""
-    if not record.charge_trial_day(db, day, operations, cap):
-        raise Spent()
+def room(db, day: str, cap: int, *, method: bool = False) -> int:
+    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass; `method`: for work on the ways
+    of learning, which has a share of them."""
+    used, method_used = record.trial_day(db, day)
+    return max(min(cap - used, int(cap * METHOD_SHARE) - method_used) if method else cap - used, 0)
+
+
+def charge(db, day: str, operations: int, cap: int, *, method: bool = False) -> None:
+    """Count operations on the day, in the caller's transaction; Spent when they would pass `cap` or the share of `method`."""
+    with record.transaction(db):
+        if method and operations > room(db, day, cap, method=True) \
+                or not record.charge_trial_day(db, day, operations, cap, method=method):
+            raise Spent()
+
+
+# ---- two ways of learning on the same cases (growth/loop.py) -----------------------------------------------------------
+
+def rehearse(db, skill_id: str, v: int, now: float, *, db_path, variants: str) -> bool:
+    """Whether a skill passes sandbox variant `v` in the order of `variants` (methods.VARIANTS). Nothing is recorded, and
+    what was found outside plays no part."""
+    return trials.rehearse(db, record.skill(db, skill_id), v, db_path, now, variants)
+
+
+def accepted(db, passed: int, failed: int) -> bool | None:
+    """What the interval rule makes of so many trials, None while it asks for more."""
+    cfg, n = config.load(db).config, passed + failed
+    if not trials.decided(passed, n, cfg):
+        return None
+    return failed <= trials.MAX_FAILURES and trials.wilson_lower(passed, n) >= cfg.promotion_floor
+
+
+def _built_by(db, episode_ids, cover: str) -> dict | None:
+    """The composite that the skills in use now make of these requests, first tried in the order of `cover`, as a row; None
+    when there is none or one of them does it alone."""
+    asked = _newest(db, episode_ids)
+    body = _together(db, *asked, cover) if asked and _alone(db, *asked) is None else None
+    return dict({k: asked[0][k] for k in ("intent_class", "env_class")}, body=body,
+                body_digest=skills.digest_of(body)) if isinstance(body, dict) else None
+
+
+def size_whole(db, episode_ids, cover: str) -> int:
+    """The operations of one trial of it; 0 when there is none."""
+    row = _built_by(db, episode_ids, cover)
+    return len(row["body"]["steps"]) if row else 0
+
+
+def rehearse_whole(db, episode_ids, cover: str, v: int, now: float, *, db_path) -> bool:
+    row = _built_by(db, episode_ids, cover)
+    return row is not None and trials.rehearse(db, row, v, db_path, now)

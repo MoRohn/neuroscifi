@@ -109,10 +109,10 @@ any module from elsewhere, and a test holds that there is none.
 | 10.3 reactive, project-aware | anticipation left out | frequency-based: no switch |
 | 10.4 full, without outside research | discovery left out | without the connectome's learned context: no switch |
 | 10.5 no learned skills, single skill, full, and full without each skill | typed skills and composites, composites, or one lineage left out | direct reuse without adaptation: no switch |
-| 11 A, B | the original commit; `method_changes` off | C and D: the method loop is not built |
+| 11 A, B | the original commit; `method_changes` off | C and D: not written yet |
 
-`method_changes` is the registered switch of copy B, but nothing in the product reads it yet, so B is today the full system
-under another setting. Copies with one configuration are run once and named together.
+`method_changes` is the registered switch of copy B. The product reads it now (`growth/loop.py`; off unless the owner turns
+it on), and copies C and D still have to be written for it. Copies with one configuration are run once and named together.
 
 **Time.** The clock is injected and turns once a minute. Between two events up to 30 minutes apart the machine is on;
 through a longer time without an event it is suspended, so a copy rests only where the stream says so. Sleep's timer ticks

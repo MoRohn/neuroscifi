@@ -145,11 +145,11 @@ class Killed(BaseException):
     """The process died here: nothing of it runs on."""
 
 
-def advance(world, *, holder=WORKER, left=600.0, cap=400, seconds=60.0, db=None, mode="rest", owner_ref=None):
+def advance(world, *, holder=WORKER, left=600.0, cap=400, seconds=60.0, db=None, mode="rest", owner_ref=None, methods=False):
     """One call of the one entry, as a period, or another owner, makes it."""
     return steps.advance(db or world.db, holder=holder, left=left if callable(left) else lambda: left, cap=cap,
                          clock=lambda: process.Clock(world.clock(), world.machine.mono, world.machine.boot),
-                         tz=timezone.utc, mode=mode, seconds=seconds,
+                         tz=timezone.utc, mode=mode, seconds=seconds, methods=methods,
                          owner_ref=owner_ref or growthkit.PERIOD)
 
 

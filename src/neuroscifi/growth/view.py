@@ -156,6 +156,9 @@ def why(word: str) -> str:
 
 def subject(held: dict, skill: dict | None = None) -> str:
     """"A procedure to create and rename in your folders"."""
+    if held["kind"] == "method":
+        way = held["shape"]
+        return KINDS["method"] + (f" ({STAGES[way['stage']]}: {RULES[way['rule']]})" if way else "")
     verbs = sorted(json.loads(skill["verbs"]) if skill else held["shape"].get("verbs") or ())
     doing = f" to {' and '.join(verbs)}" if verbs else ""
     place = learning_gate.PLACE_WORDS.get(held["environment"], held["environment"])
@@ -181,8 +184,14 @@ def item(db, held: dict) -> dict:
     skill = _skill(db, held)
     group, state, reason = _GROUP_OF.get(held["state"], "left"), STATES[held["state"]], held["decision_reason"]
     used = in_use(db, skill)
+    if held["kind"] == "method" and held["decided_by"]:             # (listed until the version left use)
+        way = methods.get(db, held["decided_by"].removeprefix("method:"))
+        used = way["id"] if way and way["state"] == "adopted" else None
     if held["state"] in ("active", "retained") and used is None:
         group, state, reason = "left", "no longer used", skill["reason"] if skill else "obsolete"
+    if held["kind"] == "method" and held["decided_by"] and used is None:
+        reason = "superseded_by_version" if way and way["state"] == "superseded" else "live_failure" if way and store.refs(
+            db, "method", way["id"], "against") else "owner"
     reason = reason if group != "learned" else ""
     if group in ("noticed", "working"):
         reason = held["hold"]
