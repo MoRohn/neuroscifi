@@ -294,9 +294,18 @@ def screening(db, cfg, origin, *, model=False):
     return replace(cfg, private_terms=[*cfg.private_terms, *projects.names(db)])
 
 
-def screen(db, text, cfg) -> list[dict]:
-    from . import safety
-    return safety.privacy_screen(text, private_terms=private_terms(db, cfg))
+def fenced(origin, *, model=False, project=None) -> bool:
+    """Whether `screen` also looks for the distinctive tokens of what the projects keep: for the requests `screening`
+    adds the projects' names to, but not for a background task that runs in a project (only the owner starts one: _claim)."""
+    return model or origin == MCP_ORIGIN or (is_autonomous(origin) and project is None)
+
+
+def screen(db, text, cfg, *, fence=False) -> list[dict]:
+    from . import projects, safety
+    found = safety.privacy_screen(text, private_terms=private_terms(db, cfg))
+    if fence and projects.holds_token(db, text):
+        found.append({"kind": "project_item", "offset": 0, "length": len(text), "excerpt": "\u2026"})
+    return found
 
 
 def refuse_project_words(db, text) -> None:
@@ -666,12 +675,13 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         raise ValidationError(f"{danger_help.text_for(objective, kind=cues.danger(objective).kind)} {DANGER_NOT_SENT}")
     if authorization not in (None, AUTHORIZED_DISCLOSURE):
         raise ValidationError(f"authorization must be omitted or '{AUTHORIZED_DISCLOSURE}'")
+    from . import projects
     if project is None:         # a refresh or a monitor of a project's item is the project's
-        from . import projects
         project = projects.of_origin(db, origin, objective)
         if project is not None and not _may_authorize(db, origin):     # the item's own words would be the query
             raise ValidationError(projects.ITEM)
     screened = screening(db, cfg, origin, model=model)
+    fence = fenced(origin, model=model, project=project)
     findings, excused = screen(db, objective, screened), []
     if findings and nervous_offer:         # Day 1 package 5 (UAT-08): a path inside an allowed folder is the owner's place
         from ..nervous import intake       # ... for an action on it only: checked again once the kind is chosen
@@ -679,11 +689,13 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
             db, origin, family, objective[f["offset"]:f["offset"] + f["length"]].rstrip(".,;:!?"), now)]
         findings = [f for f in findings if f not in excused]
     if context and context.get("presentation"):      # it reaches the model endpoint, so it is screened the same way
-        findings = findings + screen(db, context["presentation"], screened)
+        findings = findings + screen(db, context["presentation"], screened, fence=fence)
     if findings and authorization != AUTHORIZED_DISCLOSURE:
         kinds = sorted({f["kind"] for f in findings})
         raise ValidationError(f"objective contains private data ({', '.join(kinds)}); it was not sent anywhere. "
                               f"Remove it, or {PRIVACY_OVERRIDE} to disclose it")
+    if fence and projects.holds_token(db, objective):
+        raise ValidationError(projects.ITEM)
     if not isinstance(origin, str) or not 0 < len(origin) <= 64:
         raise ValidationError("origin must be a string of 1 to 64 characters")
     if authorization is not None and not _may_authorize(db, origin):
@@ -1598,15 +1610,16 @@ class _Run:
         of dropping the query; any other private value still drops it. The disclosure is recorded as a decision
         event (counts and kinds only)."""
         cfg = screening(self.db, state.get_config(self.db), self.origin, model=bool(self.checkpoint.get("model")))
+        fence = fenced(self.origin, model=bool(self.checkpoint.get("model")), project=self.project)
         allowed, originals = set(), {}
         if self.authorized:
-            for f in screen(self.db, self.objective, cfg):
+            for f in screen(self.db, self.objective, cfg, fence=fence):
                 key = _finding_key(self.objective, f)
                 allowed.add(key)
                 originals.setdefault(f["kind"], {})[key] = self.objective[f["offset"]:f["offset"] + f["length"]]
         kept, dropped, disclosed, restored = [], [], [], 0
         for q in plan.queries:
-            found = screen(self.db, q.text, cfg)
+            found = screen(self.db, q.text, cfg, fence=fence)
             if found and allowed and not all(_finding_key(q.text, f) in allowed for f in found):
                 text = q.text
                 for f in sorted(found, key=lambda f: -f["offset"]):       # right to left: offsets stay valid
@@ -1619,7 +1632,7 @@ class _Run:
                     if len(same) == 1:          # the authorised value, shortened by the planner (+1 dropped)
                         text = text[:f["offset"]] + same[0] + text[f["offset"] + f["length"]:]
                 if text != q.text:
-                    refound = screen(self.db, text, cfg)
+                    refound = screen(self.db, text, cfg, fence=fence)
                     if all(_finding_key(text, f) in allowed for f in refound):
                         q, found, restored = replace(q, text=text), refound, restored + 1
             if found and allowed and all(_finding_key(q.text, f) in allowed for f in found):
@@ -3916,19 +3929,22 @@ def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False)
     extra = {"context": checkpoint["context"]} if checkpoint.get("context") else {}
     if checkpoint.get("authorization") == AUTHORIZED_DISCLOSURE:
         extra["authorization"] = AUTHORIZED_DISCLOSURE
+    model, asked = bool(checkpoint.get("model")), task["origin"]
+    if not (model or asked == MCP_ORIGIN or asked in PAIRED_ORIGINS and origin not in PAIRED_ORIGINS):
+        asked = origin or asked             # (what a model, a client or a phone asked stays theirs, whoever continues it)
     # The parent's kind is given explicitly: the requeued task records no `choice` of its own (the parent's
     # 'submitted' event keeps how its kind was chosen), so the duplicate check compares its kind (L9).
     from . import projects
     prepared = prepare(db, task["objective"], now, mode=task["mode"], budget=task["budget"],
-                       origin=origin or task["origin"], family=task["family"], parent=task_id,
-                       project=projects.of_task(db, task), **extra)
+                       origin=asked, family=task["family"], parent=task_id, project=projects.of_task(db, task),
+                       model=model, **extra)
     with store.write(db):
         existing = _open_child(db, task_id)
         if existing is None:
             if is_autonomous(prepared["origin"]):   # Wave 4 lane D: as submit; the owner's origins are never counted
                 _within_task_count(db, now, path="owner")   # R1-C: the owner's re-queue: the cap only
             child = insert(db, prepared, now)
-            background.asked_by_owner(db, child, origin or task["origin"], now)
+            background.asked_by_owner(db, child, asked, now)
             store.bump_state_version(db)
     if existing is not None:
         return get(db, existing, family=family) | {"resumed_from": task_id, "requeued": "existing"}

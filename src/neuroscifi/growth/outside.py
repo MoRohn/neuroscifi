@@ -186,7 +186,7 @@ def submit(worker, step, renew) -> Result:
     except (Conflict, WritesPaused):
         raise Stopped("unavailable", tomorrow) from None
     except ValidationError:                                 # the privacy screen, or an allowance held by running tasks
-        if orchestrator.screen(db, words, orchestrator.screening(db, cfg, "curiosity")):
+        if orchestrator.screen(db, words, orchestrator.screening(db, cfg, "curiosity"), fence=True):
             return Result(state="failed", why="not_asked")
         raise Stopped("budget", tomorrow) from None
     return Result({"submitted": 1})

@@ -190,12 +190,13 @@ AUTONOMOUS = ["curiosity", "refresh:7"]
 @pytest.mark.parametrize("authorization", [None, orchestrator.AUTHORIZED_DISCLOSURE])
 def test_an_autonomous_objective_naming_a_project_is_refused_and_nothing_lifts_it(db, origin, authorization):
     item(db, TAGGED, PROJECT)
-    with pytest.raises(ValidationError) as refused:
-        orchestrator.submit(db, NAMED, T0, mode="fact_verification", origin=origin, authorization=authorization)
+    with pytest.raises(ValidationError, match="private data" if authorization is None else None) as refused:
+        orchestrator.submit(db, "The Quillon Harbour basin covers many square kilometres.", T0,     # the name alone
+                            mode="fact_verification", origin=origin, authorization=authorization)
     assert PROJECT not in str(refused.value).casefold()
     assert db.execute("SELECT count(*) FROM web_tasks").fetchone()[0] == 0
     # a whole name only: a longer word and half of the name are other words
-    for other in ("The Quillon Harbourside covers 9,400 square kilometres.", "The Quillon basin covers 9,400 km."):
+    for other in ("The Quillon Harbourside covers many square kilometres.", "The Quillon basin covers much land."):
         assert orchestrator.submit(db, other, T0, mode="fact_verification", origin=origin)["status"] == "queued"
 
 
@@ -230,7 +231,8 @@ def test_a_planned_query_naming_a_project_is_dropped_for_an_autonomous_task_only
 def test_a_removed_or_renamed_project_changes_the_next_screen(db):
     def refused():
         try:
-            orchestrator.prepare(db, NAMED, T0, mode="fact_verification", origin="curiosity")
+            orchestrator.prepare(db, "How deep is the Quillon Harbour basin?", T0, mode="fact_verification",
+                                 origin="curiosity")         # (the name alone: nothing else of the item's words)
         except ValidationError:
             return True
         return False
