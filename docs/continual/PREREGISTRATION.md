@@ -403,7 +403,7 @@ Each line is filled by an addendum below, before the event it governs.
 | sha256 of the `study` manifest: seeds, families, expected answers | addendum 2: `174154ce40a3466c0a270af9bda59789ebf1bc21e414d182ba699f899c50550c` (diagnostic designs only) |
 | sha256 of the `confirm` manifest | addendum 2: `d396ddad4720b55ddaa0f8030af9f1d3a8c13b33045952b6a8ba624bfcce2fab` (diagnostic designs only) |
 | Seeds of the streams (the sealed manifests hold them; their hash is published) | addendum 2: the hashes of both `seeds.json` |
-| Commit of the frozen actor and evaluator | owed before any sealed set is opened |
+| Commit of the frozen actor and evaluator | addendum 3: `72ae9090e1a026408f0a91fcad93da3cbfe4a0c2` |
 | Rerun noise of the unchanged incumbent | owed before any margin is used |
 | Hashes of the live run's sets | owed at arming |
 
@@ -453,3 +453,28 @@ Each set holds 2 designs, 48 streams (24 for each design) and 50 files. **All de
 (`registered: false`), as addendum 1 requires. Section 4 reserves `confirm` for confirmatory figures; this sealed set can give
 none. A manifest hash covers the canonical content of the manifest, so `sha256sum manifest.json` gives another
 number. `SEAL.json` in the sealed folder holds both.
+
+### Addendum 3 (2026-12-29). The frozen commit, and what is run on it
+
+This version of the file replaces `cdecab77c6a4fbdbcfb7276eb778e89f4e5802209d8225245a4c2d0ac157087a`. One row of the
+table above is filled. The rerun noise and the hashes of the live run's sets stay owed. The evaluator wrote this
+on the lead's order to freeze, before any sealed set was opened. Both are AIs, not the owner and not a human. The owner
+may overrule it by a later addendum. No case, threshold or gate is changed.
+
+Frozen commit: 72ae9090e1a026408f0a91fcad93da3cbfe4a0c2
+
+1. **What the freeze covers.** For the studies: everything under `src` and `scripts/continual`, which is all that runs in
+   a copy or judges it, beside the original commit in copy A. The runner refuses when one byte of these differs. For the live run: the whole tree but `docs/`, because an
+   installed build is made from more than these two folders. The preflight refuses otherwise. A repair on either side ends
+   this freeze.
+2. **`study` is opened, once. `confirm` stays closed.** Section 4 keeps `confirm` for confirmatory figures, and by
+   addendum 2 this one can give none. A diagnostic does not need it, and opening it would spend it.
+3. **What is run.** Both diagnostic designs of `study`, 24 streams each, in every copy that can be run, with the planted control;
+   the fault cases and protection checks of 10.1, 10.4 and 10.5; the healthy control of 10.7, whose faults cannot be
+   planted; 10.2 over 28 scripted days (seed 75), which are no person's history; and 10.6 on the one development profile,
+   which holds none of the eight registered ingredients.
+4. **What is said of it.** All of it is `stand-in`. The designs give counts, side by side, without a difference, a margin, an
+   interval or a verdict. Section words come from `verdicts.confirmatory` alone, and the counts of the designs do not go into
+   it. The latency criterion of 10.1 is not judged: several copies share the machine during these runs.
+5. **Tightened: nothing is repeated.** Section 12 lets a run that died for a reason of the machine be repeated with the same
+   seeds. For these runs it is not. A copy that fails is reported as failed, and an opened set is not opened again.

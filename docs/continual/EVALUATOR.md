@@ -143,7 +143,7 @@ success rates here are higher than a real model's.
 commit's, and once. The folder must be the main checkout's own `.omc/sealed/continual/study` or `confirm` by its real path: a copy of a set elsewhere is
 refused. The opening is written to the main checkout's `.omc/continual-openings.jsonl`, which is found from the program's own place and
 not from the folder given, before anything is read. A failed try counts.
-Today it refuses both, because the frozen commit is owed.
+The frozen commit is named by addendum 3, which also says that `confirm` stays closed. No code refuses that.
 
 **Assessments** begin from a fresh profile that is given the adopted method versions and nothing else: stage, slot, rule and the digest of
 its code, put in force by the product's `growth.methods.install`. The product keeps no other estimate of a version. `method_changes`
@@ -170,7 +170,7 @@ again keeps the time and the evidence word of its first reading, so a page Rest 
 look. This errs on the safe side. One test takes the
 rows from the product's own night over pages served on this machine; those are `simulated` and meet nothing live.
 
-What the studies package has to bring: the frozen commit in the registration; for 10.2 the activity (`faults.scripted_days` is a
+What a full study would have to bring: a frozen commit of its own if code changes; for 10.2 the activity (`faults.scripted_days` is a
 development one), and the product uses personal timing only on gaps that are not marked scripted, so both copies of 10.2
 enter alike until there is genuine history; for 10.6 at least 12 `faults.Profile` with all eight registered ingredients,
 which need the product's maintenance (merging, upgrading, retiring, recovery); for 10.7 a way
