@@ -235,15 +235,18 @@ def undone(db, change) -> bool:
 
 
 def waited_only(db, contract: str) -> bool:
-    """Whether what does this was undone only in versions that waited: that takes back those versions, and neither one in
-    use nor one that was (refuse_contract). Its contract is refused to every version that waits all the same."""
+    """Whether what does this was undone only in versions that waited (refuse_contract). A version in use then keeps working
+    as long as it stays in use without interruption. The contract is refused to every version that is not in use: one that
+    waits, was replaced or was set aside, before the undo or after it, for whatever reason (a review, a rollback, live
+    failures, a forget), does not return by itself, until the owner allows the procedure again (skills._allow)."""
     held = _meta(db, REFUSED, [])
     return [f"waited.{contract}", 0] in held and [f"taken.{contract}", 0] not in held
 
 
 def spared(db, row) -> bool:
     """Whether a replaced version of a skill is refused for no more than that (`waited_only`): the owner did not take it
-    back, so what is built on it stays."""
+    back, so a composite in use that pins it stays, while a version of its lineage is in use (compose.lost). This lets no
+    version return to use, and it is not so of one that was set aside: what is built on that ends with it."""
     from ..nervous import skills
     return row.get("state") == "superseded" and [f"skill.{row['lineage']}", 0] not in _meta(db, REFUSED, []) \
         and waited_only(db, skills.contract_of(row)) and not skills.built_from(db, row.get("body") or {})[1]
@@ -593,14 +596,15 @@ def applies(db, mechanism, target) -> bool:
     return target not in _meta(db, UNDONE, {}).get(mechanism, [])
 
 
-STILL = "Another procedure that does the same is still in use. Undo that one too if you want neither."
+STILL = ("Another procedure that does the same is still in use and keeps working. If it is ever set aside, it will not come "
+         "back by itself until you allow it again. Undo that one too if you want neither.")
 
 
 def undo(db, ident, now, *, person=OWNER) -> dict:
     """Take back one learning by its id from listing(), for good (the same evidence never brings it back): a habit is
     retired; a regulation change puts the setting back; a procedure, whatever its state, stops being used (skills.take_back),
     and is put in use under no other lineage by itself, and what is built on it leaves use with it, for good (one that
-    only waited takes nothing along that is built on the version in use, or on one that was); a place's routing and the forecasts' calibration stop applying; a way of learning gives
+    only waited takes nothing along while another version stays in use, `waited_only`); a place's routing and the forecasts' calibration stop applying; a way of learning gives
     way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits.
     `note` in the answer: STILL, when a procedure that does the same as the undone one is still in use."""
     from ..dialogue import store as dstore

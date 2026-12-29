@@ -8,6 +8,7 @@ import pytest
 
 import composekit as kit
 from composekit import trip
+from neuroscifi import cli
 from neuroscifi.growth import process, store as growth
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
 from neuroscifi.instance.errors import Conflict, NotFound
@@ -458,6 +459,15 @@ def test_allowing_the_procedure_again_puts_only_the_allowed_version_in_use(me, n
         assert review(me, second) == "retire"
     assert review(me, whole) == "retire" and stands(me, whole) == ("retired", "review")
     assert stands(me, second) == ("retired", "review") and stands(me, me.row(fourth))[0] == "active"
+
+
+def test_the_undo_of_a_version_that_waits_says_what_becomes_of_the_one_in_use(me, replaced, capsys):
+    _whole, second, third = replaced
+    assert cli.main(["learned", "undo", third, "--db", str(me.path)]) == 0
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "Another procedure that does the same is still in use and keeps working. If it is ever set aside, it will not come "
+        "back by itself until you allow it again. Undo that one too if you want neither."]
+    assert me.row(second)["state"] == "active" and me.row(third)["state"] == "retired"
 
 
 @pytest.mark.parametrize("reason", ["owner", "live_failure"])
