@@ -25,6 +25,8 @@ WHY = {
     "undone": "You took this back before, so it is not learned again.",
     "at_limit": "It reached the limit of how far it may change on its own.",
     "support": "There is not enough evidence for it yet.",
+    "unsupported": "It was not shown to work better than the way your Neuro agent learns now, so nothing was changed and "
+                   "there is nothing you need to do.",
     "too_far": "It would change too much at once.",
     "one_on_trial": "Another new habit is being tried first.",
     "adoption_rate": "Another new habit was taken up recently, so this one waits.",

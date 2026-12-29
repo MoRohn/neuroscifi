@@ -1,16 +1,18 @@
-"""The declarations of differences 11, 13 and 14 (typed.json, refusals.json and kinds.json in
+"""The declarations of differences 11 to 14 (typed.json, gate.json, refusals.json and kinds.json in
 tests/data/continual/twin/differences) hold exactly the rows they name: a neighbouring change in the same tables is
 still an undeclared difference. The week itself is not run here: the tree that differs only as declared is built from
 the reference and the declarations."""
 from collections import Counter
 import json
+import re
 
 import pytest
 
 from test_twin_run import TWIN, differences, line, undeclared
 
-TYPED, REFUSALS, KINDS = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
-                   for name in ("typed", "refusals", "kinds")]
+TYPED, GATE, REFUSALS, KINDS = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
+                                for name in ("typed", "gate", "refusals", "kinds")]
+CONTRACT = 21                       # the number the recorder gives the digest of the undone skill's contract
 
 
 @pytest.fixture(scope="module")
@@ -21,14 +23,25 @@ def reference() -> dict:
 @pytest.fixture(scope="module")
 def as_declared(reference) -> dict:
     """The reference with every declared row removed and added, the rows both hold in their order. A row that one
-    difference removes and another puts back keeps its place in the reference."""
+    difference removes and another puts back keeps its place in the reference, and a row two differences add stands
+    where both orders allow it."""
     out = {}
     for section in set(reference) | {s for d in differences() for s in d["changes"]}:
         change = [d["changes"].get(section, {}) for d in differences()]
         rows = [*reference.get(section, ()), *(r for c in change for r in c.get("added", ()))]
         want = Counter(map(line, rows))
         want.subtract(line(r) for c in change for r in c.get("removed", ()))
-        out[section] = [r for r in rows if want[line(r)] > 0 and not want.subtract([line(r)])]
+        kept = {line(r): r for r in rows if want[line(r)] > 0}
+        assert all(want[k] == 1 for k in kept), f"{section} holds a row twice"
+        before = {k: set() for k in kept}
+        for order in [reference.get(section, ()), *(c.get("added", ()) for c in change)]:
+            held = [line(r) for r in order if line(r) in kept]
+            for a, b in zip(held, held[1:]):
+                before[b].add(a)
+        placed = []
+        while len(placed) < len(kept):
+            placed.append(next(k for k in kept if k not in placed and before[k].issubset(placed)))
+        out[section] = [kept[k] for k in placed]
     return out
 
 
@@ -120,7 +133,7 @@ NEIGHBOURS = {
         lambda t: put(find(t, "restored.meta", key="learning_gate.refused"), "value",
                       '["skill.<hex:19>.ne_<ne:9>", 0], ', ""),
     "the restore carries one mark fewer":
-        lambda t: find(t, "steps", step="restore of the checkpoint")["value"]["learning_gate_carried"].update(refused=6),
+        lambda t: find(t, "steps", step="restore of the checkpoint")["value"]["learning_gate_carried"].update(refused=7),
     "the night after the undo induces a removed skill again":
         lambda t: put(find(t, "events", id=171), "detail", '"induced":0', '"induced":1'),
     "the night after the undo still has the sources of one class":
@@ -129,6 +142,19 @@ NEIGHBOURS = {
         lambda t: put(find(t, "events", id=116), "detail", "same_body", "not_enough"),
     "the event of the night after the undo has another id":
         lambda t: find(t, "events", id=171).update(id=172),
+    "the undo does not refuse the contract":
+        lambda t: put(find(t, "live.meta", key="learning_gate.refused"), "value", '["contract.<hex:21>", 0], ', ""),
+    "the undo refuses a contract more":
+        lambda t: put(find(t, "live.meta", key="learning_gate.refused"), "value", '["contract.<hex:21>", 0]',
+                      '["contract.<hex:21>", 0], ["contract.<hex:22>", 0]'),
+    "the undo refuses the contract under the skill's lineage":
+        lambda t: put(find(t, "live.meta", key="learning_gate.refused"), "value", "contract.<hex:21>",
+                      "contract.<hex:19>"),
+    "the restored copy lacks the refused contract":
+        lambda t: put(find(t, "restored.meta", key="learning_gate.refused"), "value", ', ["contract.<hex:21>", 0]', ""),
+    "a forgotten request is another one":
+        lambda t: t["live.web_forgotten"][0].update(json.loads(
+            re.sub(r"<hex:\d+>", "<hex:21>", line(t["live.web_forgotten"][0])))),
     "a table nothing declares":
         lambda t: t.update({"live.rest_periods": [{"id": 1}]}),
 }
@@ -146,7 +172,7 @@ def test_a_neighbouring_difference_is_refused(reference, as_declared, neighbour)
     assert undeclared(reference, tree, differences())
 
 
-@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, REFUSALS, KINDS) for s in d["changes"]],
+@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, GATE, REFUSALS, KINDS) for s in d["changes"]],
                          ids=lambda v: v if isinstance(v, str) else str(v["number"]))
 def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declared, declared, section):
     """One added row left out, there twice or with one more field, or one removed row still there: each is refused. A
@@ -163,3 +189,24 @@ def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declare
             assert undeclared(old, {section: now[:at] + instead + now[at + 1:]}, only), row
     for row in change["removed"]:
         assert undeclared(old, {section: [*now, row]}, only), row
+
+
+def test_the_refused_contract_changes_three_rows_and_moves_only_the_numbers_of_later_digests():
+    """gate.json: the mark, live and restored, and its count. In every other row the digests are the same ones, each
+    numbered one higher from the contract's on; nothing else in the row may differ."""
+    def renumbered(row):
+        return json.loads(re.sub(r"<hex:(\d+)>", lambda m: f"<hex:{int(m[1]) + (int(m[1]) >= CONTRACT)}>", line(row)))
+    changed = []
+    for section, change in GATE["changes"].items():
+        assert len(change["removed"]) == len(change["added"])
+        changed += [(section, was, now) for was, now in zip(change["removed"], change["added"]) if renumbered(was) != now]
+    assert [section for section, _, _ in changed] == ["live.meta", "restored.meta", "steps"]
+    mark = [f"contract.<hex:{CONTRACT}>", 0]
+    for _, was, now in changed[:2]:
+        marks = json.loads(now["value"])
+        assert marks.count(mark) == 1
+        marks.remove(mark)
+        assert now | {"value": json.dumps(marks)} == was
+    was, now = json.loads(json.dumps(changed[2][1:]))
+    assert (was["value"]["learning_gate_carried"].pop("refused"), now["value"]["learning_gate_carried"].pop("refused")) \
+        == (7, 8) and was == now
