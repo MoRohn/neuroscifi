@@ -20,8 +20,8 @@ repository. Items written `D-C1` to `D-C13` wait for the owner; they are in `.om
   gives these comparisons; it is not a measured result.
 - A rehearsal on development data is not evidence. It had 12 copies and 3,704 rows. Every copy met 0 of 4 needs.
   There was no proposal, no adoption and no look outside; the night limit was 0 and research was off
-  (`.omc/handoffs/continual/STATE.md:1062`). The lead's decision record and D-C10 give "0 of 8 needs" for the
-  rehearsal (`LEAD-DECISIONS.md:394`). Either way it is zero.
+  (`.omc/handoffs/continual/STATE.md:1062`). An earlier rehearsal, on a smaller build, met 0 of 8 needs (D-C10).
+  Both are zero.
 - The comparisons of registration sections 10.1, 10.3, 10.4, 10.5 and 11 are reported `inconclusive`: there are too
   few different needs (`docs/continual/PREREGISTRATION.md` section 15, addendum 1, point 6; D-C8). Recursive
   improvement is not claimed.
@@ -102,7 +102,7 @@ repository. Items written `D-C1` to `D-C13` wait for the owner; they are in `.om
 
 The fence stops the model, an MCP program and background research from searching for what you keep in a project
 (D-C9). It does not stop what you type or say yourself. **It is a best-effort filter, not a guarantee.** Each of the
-three security reviews found further spellings that pass.
+three security reviews, and the narrow check after the third, found further spellings that pass.
 
 **Still passes** (`src/neuroscifi/webcortex/projects.py:555`;
 `tests/webcortex/test_project_fence_skeleton.py:306`):
@@ -135,16 +135,29 @@ later checks use a cache. These are the builder's timings (`fix-k-fence3.md`).
 (`.omc/handoffs/continual/reports/fix-j-fence2.md`, point 5). The crossing tests are for file skills
 (`tests/nervous/test_skill_literal_crossing.py`).
 
-**Round 3 of the security review** (`.omc/handoffs/continual/reports/phase4-security-3.md`, findings 1 to 4):
+**Round 3 of the security review** found four more things, and a narrow check of their fixes found three more.
+What was changed (`src/neuroscifi/webcortex/projects.py`; `tests/webcortex/test_project_fence_*.py`):
 
-- words read from a web page by a project's task could make ordinary searches refused;
-- a hostile page together with a hostile query could keep the check running for more than 20 seconds;
-- a name of exactly eight letters passed with digits or letters attached;
-- a name with `'s` or with combining letters inside it passed.
+- Words read from a web page by a project's task could make ordinary searches refused. Now text from pages, from a
+  model or MCP program, from refreshes and from curiosity loses the one-word rule and keeps its older protection.
+  Only what you wrote yourself (your notes, your questions, a watch you set up) gets the one-word rule.
+- A hostile page with a hostile query could keep one check running for more than 20 seconds. The pattern is gone.
+  What remains: one check took 1.9 s with 400 page claims and 50 standing items, in the reviewer's probe.
+- A name of eight letters or more is now refused with digits or letters attached (`anna-bell2`, `Anna BellCEO`).
+- A name with `'s` inside it, and a project name with an apostrophe written without it, are now refused.
 
-Each was found by the third security review; see the changelog for its fix. The commit this page was written on does
-not yet hold a fix.
-<!-- lead: update after FIX M -->
+**Still passes after these fixes**, by the builders' and the reviewers' own lists:
+
+- names under eight letters with a digit attached (`Atlas2`), and a name inside a longer word (`Susanna Bell`);
+- "anna kitchen" and "anna's kitchens" for a project named "anna's kitchen";
+- a name in which one small letter above the line stands for a letter and another is decoration;
+- a page that writes "Soft Ware" as two words still blocks the search "software" (an older rule);
+- a watch topic that came from a phone as a digest counts as page text, also after you approve it.
+
+**New over-blocking from these fixes:** a project named "kid's" blocks the search "kids"; for 30 sampled project
+names with an apostrophe 306 test strings were newly refused, 283 of them by the one name "record's". These are the
+builder's counts. A separate verifier checked the named probes of the last two fixes only; no further open review of
+the fence was made after that. What to accept is the owner's decision D-C9.
 
 ## §8 Not run or not verified
 
