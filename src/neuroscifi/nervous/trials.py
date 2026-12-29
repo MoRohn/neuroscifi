@@ -59,7 +59,7 @@ import sqlite3
 import time
 
 from ..instance.errors import Conflict, NotFound
-from . import config, derived, environments, hygiene, record, skills, verify, vocab
+from . import compose, config, derived, environments, hygiene, methods, record, skills, verify, vocab
 from . import predicates as pr
 from .intent import Intention
 from .levels import cli as cli_level
@@ -121,6 +121,8 @@ def needed(floor: float, variants: int) -> int:
 
 def replay(db, body: dict, episode_id: str) -> tuple[bool, int | None, dict]:
     """(passed, failed step, figures) of one replay trial (see the module docstring)."""
+    if body.get("uses"):
+        return compose.replay(db, body, episode_id)
     ep = record.episode(db, episode_id)
     found = skills.material(db, ep) if ep is not None else None
     bound = skills.bindings(body, found["plan"]) if found is not None else None
@@ -166,6 +168,8 @@ def replay(db, body: dict, episode_id: str) -> tuple[bool, int | None, dict]:
 # ---- sandbox ---------------------------------------------------------------------------------------------------------
 
 def _bases(db, body: dict) -> list[dict]:
+    if body.get("uses"):
+        return compose.bases(db, body)
     out = []
     for episode_id in list(body["held"]) + list(body["sources"]):
         ep = record.episode(db, episode_id)
@@ -207,6 +211,8 @@ def variant(body: dict, digest: str, base: dict, v: int, first: int, flavour: st
             continue
         token = hashlib.sha256(f"{digest}:{v}:{p['name']}".encode("utf-8")).hexdigest()[:4]
         head, tail = posixpath.split(old)
+        if p.get("under"):                      # (of a composite: inside a folder it makes, which is renamed too)
+            head = renames[skills.bindings(body, base["plan"])[p["under"]]]
         renames[old] = posixpath.join(head, _FORMS[flavour].format(token, tail)) if tail else old
     ordered = dict(sorted(renames.items(), key=lambda kv: -len(kv[0])))
     for it in plan["intentions"]:
@@ -355,7 +361,7 @@ def contents(body: dict, plan: dict, files: dict, seed: str) -> dict:
             continue
         rng = random.Random(int(hashlib.sha256(f"{seed}:{rel}:content".encode("utf-8")).hexdigest()[:16], 16))
         out[rel] = _generated(transform, words, rng)
-    return out
+    return out | compose.contents(body, plan, files, seed) if body.get("uses") else out
 
 
 def _generated(transform: str, words, rng) -> str:
@@ -482,7 +488,11 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
         base = verify.Reads(verify.read_files(root, before)) if before else None
         if post and all(v == "pass" for v in _post(post, p, root, base, first, objective)):
             return False, None, {"trivial": 1}
+        parts = compose.parts(body, post)       # of a composite: each component is held to its own checks, too
         for k, step in enumerate(steps, 1):
+            if any(k == start and all(v == "pass" for v in _post(own, p, root, base, first, objective))
+                   for start, _end, own in parts):
+                return False, k, {"steps": len(steps), "reached": k - 1, "trivial": 1}
             intention = plan["intentions"][step["i"]]
             it = Intention(step["i"], step["verb"], intention.get("object") or "", dict(intention.get("parameters")
                                                                                        or {}))
@@ -515,6 +525,9 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
             if verdict.verdict != "pass":
                 return False, k, {"steps": len(steps), "reached": k - 1, "expect": 0}
             p = after
+            for n, (_start, end, own) in enumerate(parts):
+                if k == end and any(v != "pass" for v in _post(own, p, root, base, first, objective)):
+                    return False, k, {"steps": len(steps), "reached": k, "components": n, "post": 0}
         if any(v != "pass" for v in _post(post, p, root, base, first, objective)):
             return False, len(steps), {"steps": len(steps), "reached": len(steps), "post": 0}
         last = dict(p.facts.get("files") or {})
@@ -522,7 +535,7 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
         changed = {rel for rel in set(first) | set(last) if first.get(rel) != last.get(rel)}
         collateral = len(changed - allowed)
         figures = {"steps": len(steps), "reached": len(steps), "collateral": collateral,
-                   "ms": int((time.monotonic() - started) * 1000)}
+                   "ms": int((time.monotonic() - started) * 1000), **({"components": len(parts)} if parts else {})}
         return collateral == 0, (None if collateral == 0 else len(steps)), figures
     finally:
         provider.close()
@@ -547,7 +560,7 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, 
     bases = _bases(db, body) if bases is None else bases
     if not bases:
         return None
-    plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases), flavour)
+    plan, files = variant(body, row["body_digest"], bases[methods.variants(v, len(bases))[0]], v, len(bases), flavour)
     texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
     trial_id = sandbox_id(row["id"], v)
     # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
@@ -681,9 +694,8 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         if decided(passes, n, cfg) or (stop is not None and stop()):
             break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
-        renamed = v - len(bases)
-        sandbox(db, row, v, db_path, now, bases, guard,
-                **({"flavour": flavours[renamed]} if 0 <= renamed < len(flavours) else {}))
+        flavour = methods.variants(v, len(bases), flavours)[1]
+        sandbox(db, row, v, db_path, now, bases, guard, **({"flavour": flavour} if flavour else {}))
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",
                                                      (skill_id,))}:

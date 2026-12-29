@@ -4,20 +4,23 @@ adds no rule: induction, trials, the floor and the gate are those of skills.py, 
 
 - `needs`: the classes with at least skill_k usable lessons (`skills.candidates`), with the lessons not yet drawn on when
   a skill of the class is in use.
-- `build`, `trial`, `promote`, `retest`: one step each. No model, no network, no real place. Every write asks
+- `gaps`: the verified requests that no one skill in use does and several together do (compose.py).
+- `build`, `combine`, `trial`, `promote`, `retest`: one step each. No model, no network, no real place. Every write asks
   `guard(db, operations)` in its own transaction: the caller's lease, and for a sandbox trial the day's total. A guard
   that raises leaves nothing written.
 - `effect`: what requests did, as one word of EFFECTS: all that growth's look outside is ever told of them.
-- `built`, `tried`, `unmet`, `in_use`: what the record says was already done, for a step that was interrupted.
+- `built`, `combined`, `tried`, `unmet`, `in_use`: what the record says was already done, for a step that was interrupted.
 """
 from __future__ import annotations
 
 from ..instance.errors import Conflict
-from . import config, consolidate, record, skills, trials, vocab
+from . import compose, config, consolidate, record, skills, trials, vocab
 
 WAITING = ("proposed", "eligible")                  # a version that has not been decided on
-_REFUSALS = ("refused_source", "no_sandbox_trials")  # the words `skills.promote` starts a refusal with
+_REFUSALS = ("refused_source", "no_sandbox_trials", "component_inactive", "component_unsupported", "incomplete_run",
+             "duplicate")                           # the words `skills.promote` starts a refusal with
 _READS = ("read_file", "list_dir")
+GAP_DAYS, GAPS = 90, 32                             # how old, and how many of the newest, requests `gaps` looks at
 EFFECTS = ("move_path", "make_dir", "remove_path", *vocab.DERIVED_CONTENT)
 
 
@@ -136,6 +139,100 @@ def build(db, environment: str, intent_class: str, env_class: str, now: float, g
         return None, "not_enough"
 
 
+# ---- composition -----------------------------------------------------------------------------------------------------
+
+def _asked(db, episode_id: str) -> tuple[dict, list] | None:
+    """(episode, goal) of a verified request that no skill carried, or None for one that may not teach."""
+    ep = record.episode(db, episode_id)
+    if ep is None or ep["reflex"] or (ep["outcome"], ep["channel"]) != ("verified", skills.SOURCE_CHANNEL):
+        return None
+    goal = (skills._plan_of(db, ep["task_id"]) or {}).get("goal") or []
+    if len(goal) < 2 or skills.material(db, ep) is None or skills._taken_back(db, ep)(ep["id"]):
+        return None
+    return ep, goal
+
+
+def _alone(db, ep: dict, goal: list) -> str | None:
+    """The skill in use that does the whole of a request by itself."""
+    return next((r["id"] for r in record.skills(db, state="active", environment=ep["environment"], env_class=ep["env_class"])
+                 if r["body"] is not None and skills.goal_bindings(r["body"], goal)), None)
+
+
+def _together(db, ep: dict, goal: list):
+    """What the skills in use make of a request: a composite body that rests on the request too, so that a forget of it
+    takes the composite along, or a compose.Refusal."""
+    out = compose.compose(db, goal, ep["environment"], ep["env_class"])
+    return dict(out, sources=list(dict.fromkeys([*out["sources"], ep["id"]]))) if isinstance(out, dict) else out
+
+
+def gaps(db, now: float, owner=lambda episode: None) -> list[dict]:
+    """The recent verified requests that skills in use do together and none does alone, as `needs` gives a class, with
+    `skills`: the components. Lessons of two owners are never put together: the components' are all the request's."""
+    out = []
+    if sum(r["environment"] in skills.GOAL_PLACES for r in record.skills(db, state="active")) < 2:
+        return out
+    marks = ",".join("?" * len(skills.GOAL_PLACES))
+    for (episode_id,) in db.execute(
+            f"SELECT id FROM nervous_episodes WHERE outcome='verified' AND channel=? AND reflex=0 AND device='home' AND "
+            f"environment IN ({marks}) AND finished_at>=? ORDER BY finished_at DESC, rowid DESC LIMIT ?",
+            (skills.SOURCE_CHANNEL, *skills.GOAL_PLACES, now - GAP_DAYS * 86400, GAPS)).fetchall():
+        asked = _asked(db, episode_id)
+        body = _together(db, *asked) if asked and _alone(db, *asked) is None else None
+        if not isinstance(body, dict):
+            continue
+        ep, whose = asked[0], owner(asked[0])
+        if all(owner(record.episode(db, e)) == whose for e in body["sources"]):
+            out.append({"environment": ep["environment"], "env_class": ep["env_class"], "intent_class": ep["intent_class"],
+                        "verbs": sorted(set(ep["verbs"])), "episodes": [episode_id], "owner": whose,
+                        "skills": sorted({pin["skill"] for pin in body["uses"]})})
+    return out
+
+
+def _newest(db, episode_ids) -> tuple[dict, list] | None:
+    return next((a for a in (_asked(db, e) for e in reversed(episode_ids)) if a), None)
+
+
+def combination(db, episode_ids) -> tuple[str | None, str | None, list[str]]:
+    """(the skill in use that already does these requests, why they cannot be composed, the components), by the newest of
+    them; the word is None when they can be."""
+    asked = _newest(db, episode_ids)
+    if asked is None:
+        return None, "not_enough", []
+    alone, body = _alone(db, *asked), _together(db, *asked)
+    return (alone, None, list(dict.fromkeys(pin["skill"] for pin in body["uses"]))) if isinstance(body, dict) else \
+        (alone, body.word, [])
+
+
+def combine(db, episode_ids, now: float, guard, usable=lambda episode_id: True) -> tuple[str | None, str]:
+    """(the composite proposed for these requests, or the version of it already waiting, or None; a word: `induced`, one of
+    compose.WORDS, `not_enough`, `same_body`, or `evidence` when its components' lessons give no place to try it in)."""
+    with record.transaction(db):
+        guard(db, 0)
+        asked = _newest(db, episode_ids)
+        body = _together(db, *asked) if asked else None
+        if not isinstance(body, dict):
+            return None, body.word if body else "not_enough"
+        if not all(usable(e) for e in body["sources"]):
+            return None, "not_enough"
+        if not compose.bases(db, body):
+            return None, "evidence"
+        made = skills.propose(db, body, now) or _waiting(db, body)
+        return made, "induced" if made else "same_body"
+
+
+def combined(db, episode_ids) -> str | None:
+    """The composite for these requests that waits to be tried or decided."""
+    asked = _newest(db, episode_ids)
+    body = _together(db, *asked) if asked else None
+    return _waiting(db, body) if isinstance(body, dict) else None
+
+
+def _waiting(db, body: dict) -> str | None:
+    digest = skills.digest_of(body)
+    return next((r["id"] for r in record.skills(db, lineage=compose.lineage_of2(body)) if r["state"] in WAITING
+                 and r["body"] is not None and r["body_digest"] == digest), None)
+
+
 # ---- trials ----------------------------------------------------------------------------------------------------------
 
 def size(db, skill_id: str) -> int:
@@ -193,6 +290,8 @@ def promote(db, skill_id: str, now: float, guard) -> tuple[str, str]:
             skills.promote(db, skill_id, now, by="validated")
         except Conflict as no:
             word = str(no).split(":")[0]
+            if word == "duplicate":
+                record.add_review(db, skill_id, "near_duplicate", now)
             return "inactive", word if word in _REFUSALS else "not_home_only"
         return "promote", answer.reason
 

@@ -288,6 +288,10 @@ def bindings(body: dict, plan: dict) -> dict | None:
         value = found.get((p["i"], p["key"]))
         if not type_ok(p["type"], value):
             return None
+        # (a composite's: a value two components share, and a path inside a folder that one makes)
+        if any(found.get(tuple(at)) != value for at in p.get("also") or ()) or \
+                p.get("under") and not value.startswith(out[p["under"]] + "/"):
+            return None
         out[p["name"]] = value
     return out
 
@@ -315,7 +319,10 @@ def _template(preds, names: set, what: str) -> None:
 
 
 def check_body(body) -> dict:
-    """`body` when it has the shape of the module docstring, else ValidationError."""
+    """`body` when it has the shape of the module docstring (a composite's: compose.py's), else ValidationError."""
+    from . import compose
+    if isinstance(body, dict) and body.get("schema") == compose.SCHEMA:
+        return compose.check_body2(body)
     if not isinstance(body, dict) or set(body) != _BODY_KEYS or body["schema"] != SCHEMA:
         raise ValidationError(f"a skill body is a {SCHEMA} object with exactly {', '.join(sorted(_BODY_KEYS))}")
     if body["environment"] not in vocab.ENVIRONMENT_KINDS:
@@ -383,8 +390,9 @@ def propose(db, body: dict, now: float, *, origin_device: str = "home", again: b
     """Insert `body` as the next version of its lineage (its class's when None), `proposed`, with references to its sources
     and held-back episodes; None when a version of the lineage already has this body (nothing is inserted; `again`: the
     same body is inserted, for its sources, `_grown`) and may not return (`_recoverable`). Its id otherwise."""
+    from . import compose
     check_body(body)
-    lineage = lineage or _class_lineage(body)
+    lineage = lineage or (compose.lineage_of2(body) if body["uses"] else _class_lineage(body))
     digest = digest_of(body)
     with record.transaction(db):
         versions = db.execute("SELECT version, body_digest FROM nervous_skills WHERE lineage=?", (lineage,)).fetchall()
@@ -838,7 +846,7 @@ def _lineage_for(db, body: dict, asked: str | None) -> str:
     own = _class_lineage(body)
     if WORDING_GROWTH:
         return own
-    rows = _of_class(db, body)
+    rows = [r for r in _of_class(db, body) if not (r["body"] or {}).get("uses")]      # (a composite's is never an atomic one's)
     for row in rows:
         if row["state"] == "active" and row["body"] and asked in {_asked(db, t["id"]) for t in told(db, row["body"])}:
             return row["lineage"]
@@ -902,7 +910,7 @@ def _by_plan(db, environment, percept, plan, states, veto) -> tuple[list, list]:
     out, held = [], []
     for row in record.skills(db, state=states, environment=environment, env_class=percept.env_class):
         body = row["body"]
-        if body is None or body["verbs"] != verbs:
+        if body is None or body["verbs"] != verbs or body.get("uses"):      # (no request is given a composite)
             continue
         bound = bindings(body, plan)
         if bound is None or not _applies(row, body, environment, percept, plan, bound, veto):
@@ -1161,7 +1169,7 @@ def _by_goal(db, environment, percept, plan, veto) -> tuple[list, list]:
     fit, or []; [(skill id, word of QUIET)] of those a rule held back, or [(None, a limit's word)])."""
     goal, said = plan.get("goal") or [], plan.get("objective") or ""
     rows = [r for r in record.skills(db, state="active", environment=environment, env_class=percept.env_class)
-            if r["body"] is not None and _states_its_content(r["body"])]
+            if r["body"] is not None and not r["body"].get("uses") and _states_its_content(r["body"])]
     if not goal or not rows:
         return [], []
     if environment not in GOAL_PLACES:
@@ -1236,12 +1244,23 @@ def home_only(db, row: dict) -> bool:
         f"SELECT 1 FROM nervous_episodes WHERE id IN ({marks}) AND device<>'home'", sources).fetchone()
 
 
+def built_from(db, body: dict) -> tuple[bool, bool]:
+    """(whether a body could do what none of the skills it is built from could, whether the owner took one of them back):
+    what the learning gate asks of a composite; (False, False) of an atomic body."""
+    from . import compose
+    if not body.get("uses") and body.get("schema", SCHEMA) == SCHEMA:
+        return False, False
+    return compose.privilege_gained(db, body) != "", compose.standing(db, body) == "undone"
+
+
 def _unsupported(db, row: dict, cfg=None) -> str | None:
     """Why the gate does not put a version in use, None when it does (CONTINUAL L5): the learning gate does not allow it;
     it is not drawn from `home`; it rests on a source the owner took back (`_taken_back`); it is of a class whose refused
-    words a restore could not keep (`record.words_lost`); or it passed fewer than `cfg.trial_variants` (the settings' when
-    None) sandbox trials."""
+    words a restore could not keep (`record.words_lost`); it passed fewer than `cfg.trial_variants` (the settings' when
+    None) sandbox trials; or, of a composite, what `compose.unsupported` says."""
+    from . import compose
     from ..instance import learning_gate as gate
+    cfg = config.load(db).config if cfg is None else cfg
     skill_id, answer = row["id"], gate.tier(db, gate.skill_change(db, row))
     if answer.tier != "automatic":
         return f"{answer.reason}: the learning gate does not put skill {skill_id} in use; the owner may promote it"
@@ -1254,10 +1273,10 @@ def _unsupported(db, row: dict, cfg=None) -> str | None:
                 "may promote it")
     ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
                      (skill_id,)).fetchone()[0]
-    need = (config.load(db).config if cfg is None else cfg).trial_variants
-    if ran < need:
-        return f"no_sandbox_trials: skill {skill_id} passed {ran} of the {need} it needs; the owner may promote it"
-    return None
+    if ran < cfg.trial_variants:
+        return (f"no_sandbox_trials: skill {skill_id} passed {ran} of the {cfg.trial_variants} it needs; the owner may "
+                "promote it")
+    return compose.unsupported(db, row, cfg) if (row["body"] or {}).get("uses") else None
 
 
 def _by_owner(db, row: dict) -> bool:
