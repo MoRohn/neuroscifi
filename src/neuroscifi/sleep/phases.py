@@ -1236,15 +1236,27 @@ def _nervous_validated(db) -> bool:
 
 def _nervous(ctx) -> dict:
     """A nervous sub-step (nervous/consolidate.py sleep_step): its part of the pass and its record; ended within a
-    part as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen."""
+    part as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen. While the `rest` setting is
+    on, what the learning sub-steps induced, tried and promoted is the one learning process's to do (rest/work.py, `cycle`),
+    under this cycle; the pass record is written after it, so a sub-step cut short goes on from the process's records."""
     from ..nervous import consolidate
+    from ..rest import work
     from . import foreground
 
     def stop() -> bool:
         asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
         return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
 
-    return consolidate.sleep_step(ctx.db, ctx.cycle["id"], ctx.step.step, ctx.now, stop=stop)
+    name = ctx.step.step
+    learns = set(consolidate.STEP_PARTS.get(name, ())) & set(consolidate.LEARNING_PARTS)
+    if not learns or not work.on(ctx.db) or not consolidate.present(ctx.db):
+        return consolidate.sleep_step(ctx.db, ctx.cycle["id"], name, ctx.now, stop=stop)
+    from ..webcortex import services
+
+    done = work.cycle(ctx.db, ctx.cycle["id"], name, holder=services.holder_id(), clock=lambda: ctx.now, stop=stop,
+                      seconds=min(work.NIGHT, consolidate.STEP_SECONDS[name]))
+    consolidate.sleep_step(ctx.db, ctx.cycle["id"], name, ctx.now, stop=stop, without=consolidate.LEARNING_PARTS)
+    return {"n": done["trials"], "done": done["steps"], "promoted": done["promoted"]}
 
 
 def _nervous_probe(ctx) -> dict | None:

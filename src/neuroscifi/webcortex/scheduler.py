@@ -1017,9 +1017,9 @@ def _rest_pass(db, db_path, clock, stop, holder) -> bool | None:
     """Rest's tick (rest/run.py) on a turn of the worker's loop. True while Rest is on (the heartbeat thread then keeps
     its watch), False while it is off, None when it failed: one decision event (the error's type only), and the worker
     goes on."""
-    from ..rest import run
+    from ..rest import run, work as learning
     try:
-        return run.tick(db, db_path, holder=holder, clock=clock,
+        return run.tick(db, db_path, holder=holder, clock=clock, work=learning.period(holder, clock),
                         stop=None if stop is None else stop.is_set)["action"] != "off"
     except Exception as exc:  # noqa: BLE001 - recorded and logged, never silent
         log.warning("the rest pass failed (%s); research goes on", type(exc).__name__)
@@ -1140,15 +1140,19 @@ def work(db_path, *, once=False, stop=None, poll=5.0, sleep=None, clock=time.tim
                 if planned.get("action") == "queued":
                     continue
                 # NERVOUS SPEC 14.2: with sleep off, the nervous background pass (hourly at most; nothing without a
-                # live action grant), stopped between its parts by the owner's activity
+                # live action grant), stopped between its parts by the owner's activity. While Rest is on it keeps its
+                # housekeeping, and what it would induce, try and promote is queued for Rest (rest/work.py)
                 from ..nervous import consolidate
+                from ..rest import work as learning
                 from ..sleep import config as sleep_config, foreground
                 now = float(clock())
                 if not sleep_config.load(db).config.enabled and \
                         now - store.counter(db, consolidate.BACKGROUND_COUNTER) >= consolidate.BACKGROUND_EVERY:
                     try:
                         consolidate.background_pass(db, now, db_path=db_path,
-                                                    stop=lambda: foreground.active(db, float(clock())) is not None)
+                                                    stop=lambda: foreground.active(db, float(clock())) is not None,
+                                                    **learning.hourly(db, clock))
+                        learning.notice(db, holder, clock)
                     except Exception as exc:  # noqa: BLE001 - recorded once and logged, never silent
                         # the learning pass never stops research: one decision event (the error's type only, its
                         # message may name a path or a value), and its hourly counter set, so it is not retried

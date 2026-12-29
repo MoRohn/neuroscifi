@@ -39,6 +39,9 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          "artifacts/revise.py": {"authority", "record"},
          # Rest (reads only): the day's count of sandbox operations, and the scope of an action's question
          "rest/admit.py": {"record"}, "rest/signals.py": {"intake"},
+         # CONTINUAL G2: the one learning process reaches the procedural record through nervous/learn.py only; Rest's
+         # adapter says which parts the hourly pass keeps and charges its sandbox operations to the day's one total
+         "growth/steps.py": {"learn"}, "rest/work.py": {"consolidate", "record"},
          # v1 F3 (read only): the state card's permissions read the live grants over a task's places (authority.load,
          # the risk words) and What changed? counts the outward steps since a task finished
          "webcortex/resume.py": {"authority", "record", "vocab"}, "webcortex/whatchanged.py": {"record"}}

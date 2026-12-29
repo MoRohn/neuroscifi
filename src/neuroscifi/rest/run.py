@@ -15,8 +15,8 @@ the gap again, and every waiting time is reset with it, so a clock set back hold
 
 `work(db, period_id, stop) -> bool` does a slice of a period's work and says whether some is left. It asks `stop()`
 before each piece, and `stop(seconds)` before a step that takes so long: one that does not fit is not started.
-`stop.left()` is the time a step may take now (Room). Nothing provides work yet: a period then closes `no_work`, and the
-next waits longer (BACKOFF).
+`stop.left()` is the time a step may take now (Room). The callers give it rest/work.py's `period`, the learning process. A
+period with nothing left to do closes `no_work`, and the next waits longer (BACKOFF).
 
 Each tick also forecasts a gap that has just lasted long enough and answers the forecasts whose outcome is known
 (rest/timing.py).
@@ -137,8 +137,8 @@ def _restart(db, key, seen, m, word) -> None:
     observe.put_watch(db, boot=m.boot, mono=m.mono, boottime=m.boottime, gap_mono=m.mono, uncertain=word,
                       next_mono=m.mono, backoff=0)
     if word == "clock":
-        from ..growth import queue
-        queue.on_clock_break(db, m.now)
+        from ..growth import process
+        process.recover(db, process.Clock(m.now, m.mono, m.boot), clock_broke=True)
 
 
 def beat_file(db_path, holder: str | None = None, clock=time.time) -> None:
