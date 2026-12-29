@@ -47,9 +47,10 @@ def go_on(db, held: dict, now: float) -> None:
     done = queue.steps(db, opportunity_id=held["id"], state="done")
     if done:
         word = _SAID[done[-1]["effect"]["decision"]]
-        if word == "review" and any(_reason(db, ref) == "obsolete" for _role, kind, ref in store.refs(
-                db, "opportunity", held["id"], "component") if kind == "skill"):
-            word = "obsolete"
+        if word == "review":
+            reasons = {_reason(db, ref) for _role, kind, ref in store.refs(db, "opportunity", held["id"], "component")
+                       if kind == "skill"}
+            word = "obsolete" if "obsolete" in reasons else "duplicate" if "consolidated" in reasons else word
         process.close(db, held["id"], "inactive", word, now)
 
 

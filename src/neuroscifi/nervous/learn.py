@@ -655,11 +655,17 @@ def review(db, review_id: str, now: float, *, db_path, stop, guard, owner=lambda
     `trial_variants` variants it never met, the set again and the gate (`skills._unsupported`), and retires it
     otherwise. A skill already out of use for its live failures stays out (`revert`): what could have taken over did
     (skills.demote). A composite one of whose parts was retired is retired (`_gone`). One that passes may be joined with
-    another that does the same (`consolidate`) or moved to the newer versions of its parts (`upgrade`). Any other is kept."""
+    another that does the same (`consolidate`) or moved to the newer versions of its parts (`upgrade`). Any other is kept.
+    A version that the gate refused as a duplicate (`promote`) is joined with the one in use, or retired (`_doubled`)."""
     held = decided_review(db, review_id)
     if held["state"] == "done":
         return held["decision"]
     row, fault, figures, other = record.skill(db, held["skill_id"]), None, {}, None
+    if row["state"] == "eligible":
+        try:
+            return _doubled(db, held, row, now, {"db_path": db_path, "stop": stop, "guard": guard}, owner)
+        except _Later as later:
+            return str(later)
     if row["state"] in ("active", "quarantined"):
         try:
             fault, figures = _examined(db, held, row, now, db_path, stop, guard)
@@ -792,11 +798,15 @@ def _joined(db, held: dict, row: dict, twin: dict, figures: dict, now: float, ru
     lessons of both, tried like any other, which must do what each of the two must still do. Then, in one transaction, it
     takes over, the other is retired as `consolidated`, its steps leave the routes and the review is decided. The one of
     the class's own lineage stays, else the older; when that one cannot stand for both, or a composite is built on the
-    other, the other is asked. None when neither can."""
+    other, the other is asked. None when neither can. A `row` that only waits goes in use itself when it was joined from the
+    two already, and else is the one that is joined into the other."""
     def order(r):
         return r["lineage"] != skills._class_lineage(r), r["created_at"], r["id"]
     first, second = sorted((row, twin), key=order)
-    for keep, gone in ((first, second), (second, first)):
+    pairs = ((first, second), (second, first))
+    if row["state"] == "eligible":
+        pairs = ((row, twin),) if set(twin["body"]["sources"]) <= set(row["body"]["sources"]) else ((twin, row),)
+    for keep, gone in pairs:
         if _built_on(db, gone) or skills.absorbed(db, gone["lineage"]) \
                 or len(skills.absorbed(db, keep["lineage"])) >= CASES["rare"]:
             continue
@@ -817,9 +827,10 @@ def _joined(db, held: dict, row: dict, twin: dict, figures: dict, now: float, ru
                 run["guard"](db, 0)
                 if any(record.skill(db, r["id"])["state"] != r["state"] for r in (keep, gone, new)) or _built_on(db, gone):
                     return "stopped"
-                number = record.add_ledger(db, change=skills.change_words(gone), evidence=skills.evidence_of(gone) | {
-                    "review": figures, "joined_version": new["version"]}, decision="revert", decided_by="gate", now=now)
-                record.move_skill(db, gone["id"], "active", "retired", "consolidated", now, ledger_id=number)
+                number = None if gone["state"] != "active" else record.add_ledger(
+                    db, change=skills.change_words(gone), evidence=skills.evidence_of(gone) | {
+                        "review": figures, "joined_version": new["version"]}, decision="revert", decided_by="gate", now=now)
+                record.move_skill(db, gone["id"], gone["state"], "retired", "consolidated", now, ledger_id=number)
                 skills._unroute(db, gone["id"], now, gone["state_at"])
                 skills.promote(db, new["id"], now, by="validated")
                 for due in record.reviews(db, skill_id=gone["id"], state="due"):
@@ -831,6 +842,29 @@ def _joined(db, held: dict, row: dict, twin: dict, figures: dict, now: float, ru
         except Conflict:                                          # (the gate refuses it: both stay)
             _refused(db, new, now, run)
     return None
+
+
+def _doubled(db, held: dict, row: dict, now: float, run: dict, owner) -> str:
+    """Decide on an eligible version for which the gate said that a skill in use does the same: joined with it where `_twin`
+    and `_joined` allow, else retired as `consolidated`, so that it is asked once. When none in use does the same any
+    more, it waits as it did (`keep`)."""
+    def same():
+        return (skills._unsupported(db, row) or "").startswith("duplicate:")
+    twin = _twin(db, row, owner) if same() else None
+    word = _joined(db, held, row, twin, {}, now, run) if twin else None
+    if word:
+        return word
+    with record.transaction(db):
+        run["guard"](db, 0)
+        state, other = record.skill(db, row["id"])["state"], skills.same_in_use(db, row)
+        if state not in ("eligible", "retired") or decided_review(db, held["id"])["state"] == "done":
+            return "stopped"                                      # (the owner took it back meanwhile)
+        if state == "eligible" and same():
+            record.move_skill(db, row["id"], "eligible", "retired", "consolidated", now)
+            state = "retired"
+        decision = "retire" if state == "retired" else "keep"
+        record.decide_review(db, held["id"], decision, now, other=other["id"] if other else None)
+    return decision
 
 
 def _stays_quiet(db, new: dict, olds: list[dict], now: float, run: dict) -> bool:

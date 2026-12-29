@@ -167,6 +167,7 @@ def test_the_skill_transitions_are_the_specs_table():
         ("active", "quarantined", "restore"), ("quarantined", "active", "revalidated"),
         ("quarantined", "retired", "review"), ("quarantined", "retired", "owner"),
         ("active", "retired", "consolidated"), ("active", "retired", "obsolete"),
+        ("eligible", "retired", "consolidated"),                # refused as a duplicate, and not joined as another
         ("quarantined", "retired", "source_forgotten"),
         # the forget trigger: any non-terminal state, and `rolled_back` (section 4.4: "whatever its state")
         ("proposed", "retired", "source_forgotten"), ("eligible", "retired", "source_forgotten"),

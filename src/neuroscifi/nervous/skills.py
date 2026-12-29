@@ -409,15 +409,24 @@ def propose(db, body: dict, now: float, *, origin_device: str = "home", again: b
                                 reason="recovered" if known else "induced")
 
 
+def same_in_use(db, row: dict) -> dict | None:
+    """The skill of another lineage in use that does what this one does (`contract_of`)."""
+    contract = contract_of(row)
+    return next((r for r in record.skills(db, state="active", env_class=row["env_class"])
+                 if r["lineage"] != row["lineage"] and contract_of(r) == contract), None)
+
+
 def _recoverable(db, body: dict, lineage: str, digest: str) -> bool:
     """Whether a body its lineage held may be proposed again (CONTINUAL L19): every version with it was retired as
-    RECOVERABLE says, none of the class with it was ended by the owner or rolled back, and the procedure was not undone."""
+    RECOVERABLE says, none of the class with it was ended by the owner or rolled back, and the procedure was not undone. A
+    composite retired because another skill does the same waits until that one has left use."""
     from ..instance import learning_gate as gate
     same = [r for r in _of_class(db, body) if r["body_digest"] == digest]
     held = [r for r in same if r["lineage"] == lineage]
     return bool(held) and all(r["state"] == "retired" and r["reason"] in RECOVERABLE for r in held) \
         and not any(r["state"] == "rolled_back" or r["reason"] == "owner" and r["state"] == "retired" for r in same) \
-        and not gate.undone(db, gate.skill_change(db, held[0]))
+        and not gate.undone(db, gate.skill_change(db, held[0])) \
+        and not (body["uses"] and any(r["reason"] == "consolidated" for r in held) and same_in_use(db, held[0]))
 
 
 # ---- the sources of an induction -------------------------------------------------------------------------------------

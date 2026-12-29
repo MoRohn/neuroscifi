@@ -2322,7 +2322,7 @@ NERVOUS_SKILL_REASONS = _W3_SKILL_REASONS + ("dependency", "review", "restore", 
 NERVOUS_SKILL_TRANSITIONS = tuple(m for m in _W3_SKILL_TRANSITIONS if m[2] != "source_forgotten") + (
     ("active", "quarantined", "dependency"), ("active", "quarantined", "review"), ("active", "quarantined", "restore"),
     ("quarantined", "active", "revalidated"), ("quarantined", "retired", "review"), ("quarantined", "retired", "owner"),
-    ("active", "retired", "consolidated"), ("active", "retired", "obsolete"),
+    ("active", "retired", "consolidated"), ("active", "retired", "obsolete"), ("eligible", "retired", "consolidated"),
 ) + tuple((s, "retired", "source_forgotten") for s in NERVOUS_SKILL_STATES if s != "retired")
 NERVOUS_TRIAL_KINDS = ("replay", "sandbox", "regression")                                   # vocab.TRIAL_KINDS
 NERVOUS_REGULATED_FIELDS = ("exploration_share", "skill_k", "promotion_floor", "replay_weights",

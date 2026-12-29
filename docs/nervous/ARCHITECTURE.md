@@ -343,6 +343,7 @@ stateDiagram-v2
     active --> retired: decayed
     active --> retired: consolidated
     active --> retired: obsolete
+    eligible --> retired: consolidated
     active --> quarantined: review
     active --> quarantined: dependency
     active --> quarantined: restore

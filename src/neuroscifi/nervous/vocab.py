@@ -100,6 +100,7 @@ SKILL_TRANSITIONS = (
     ("quarantined", "retired", "owner"),
     ("active", "retired", "consolidated"),
     ("active", "retired", "obsolete"),
+    ("eligible", "retired", "consolidated"),            # one in use does the same (learn.review)
 ) + tuple((s, "retired", "source_forgotten") for s in SKILL_STATES if s != "retired")
 
 # 3.6 Grants, devices, references, ids
