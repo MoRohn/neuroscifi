@@ -413,7 +413,7 @@ def _profile_lines(taken: Taken, host: Mapping, now: float) -> tuple[list[Line],
     line("live_research", not missing, "enabled, with its record", f"missing: {', '.join(missing)}")
     line("night_look_outside", looks, f"night_operations is {looks}, so Sleep may send a search of its own",
          "night_operations is 0, so Sleep sends no search: a capability from live outside research during Sleep, due at the "
-         "end of cycle 3, cannot come about; only the owner raises it (D-C1)")
+         "end of cycle 3, cannot come about; it is raised only within the cap you set (D-C1)")
     model = held.get("inference", {})
     captured = {"windows": windows, "model": {"url": model.get("base_url", ""), "name": model.get("model", "")},
                 "modes": {"sleep": held.get("sleep", {}).get("intensity"), "rest": rest.get("mode"),

@@ -165,7 +165,9 @@ that can be run. Every file it writes says "rehearsal, not evidence".
 
 **Research in Sleep** (`capability_from_research` of the five nights, not of these copies) is read from the rows that the product
 leaves when a recorded trial took a source's hint, and needs the search, the reading of a live page and the putting in use all by Sleep
-in planned cycles. A capability that Rest learns by day from the same requests does not count as Sleep's. One test takes the
+in planned cycles. A capability that Rest learns by day from the same requests does not count as Sleep's. A page version found
+again keeps the time and the evidence word of its first reading, so a page Rest read earlier cannot count as Sleep's later
+look. This errs on the safe side. One test takes the
 rows from the product's own night over pages served on this machine; those are `simulated` and meet nothing live.
 
 What the studies package has to bring: the frozen commit in the registration; for 10.2 the activity (`faults.scripted_days` is a
