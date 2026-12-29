@@ -872,6 +872,12 @@ def _grown(db, body: dict, lineage: str) -> dict | None:
     if admitted <= set().union(*(_admits(t) for r in versions for t in told(db, r["body"]))):
         return None
     sources, taken_back, asked = list(body["sources"]), _taken_back(db, body), _asked(db, body["sources"][0])
+    if absorbed(db, lineage):                        # (joined from two: every lesson stays, or a wording would be lost)
+        now = next(r["body"] for r in versions if r["state"] == "active")
+        sources, held = ([e for e in dict.fromkeys((*body[key], *now[key])) if not taken_back(e)]
+                         for key in ("sources", "held"))
+        return None if len(sources) > MAX_SOURCES else dict(body, sources=sources, held=[
+            e for e in held if e not in sources])
     for row in versions:
         for t in told(db, row["body"]) if row["state"] in ("active", "eligible", "proposed") else ():
             if not _admits(t) <= admitted and not taken_back(t["id"]) and (
@@ -1271,12 +1277,39 @@ def _unsupported(db, row: dict, cfg=None) -> str | None:
     if record.words_lost(db, _class_lineage(row)):
         return (f"refused_source: skill {skill_id} may be one the owner took back before this copy was restored; the owner "
                 "may promote it")
+    if row["state"] == "eligible" and _joins(db, row):
+        return f"duplicate: skill {skill_id} was joined from one that is still in use beside it"
     ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
                      (skill_id,)).fetchone()[0]
     if ran < cfg.trial_variants:
         return (f"no_sandbox_trials: skill {skill_id} passed {ran} of the {cfg.trial_variants} it needs; the owner may "
                 "promote it")
     return compose.unsupported(db, row, cfg) if (row["body"] or {}).get("uses") else None
+
+
+def _joins(db, row: dict) -> bool:
+    """Whether a version rests on the lessons of another lineage's skill in use that does the same: one joined from two
+    (learn.review), which takes over from both at once or not at all."""
+    body = row["body"] or {}
+    mine = set(body.get("sources") or ())
+    return not body.get("uses") and any(
+        r["lineage"] != row["lineage"] and r["body"] and not r["body"]["uses"] and mine & set(r["body"]["sources"])
+        and contract_of(r) == contract_of(row) for r in _of_class(db, row) if r["state"] == "active")
+
+
+def absorbed(db, lineage: str) -> list[dict]:
+    """The skills that were joined into this lineage's (learn.review `consolidate`), oldest first, while their bodies are
+    held and none of their lineage was learned anew."""
+    if not record.present(db, "nervous_reviews"):
+        return []
+    out = {}
+    for held in record.reviews(db):
+        if held["decision"] == "consolidate":
+            rows = [record.skill(db, i) for i in (held["skill_id"], held["other"])]
+            if any(r and r["lineage"] == lineage for r in rows):
+                out |= {r["lineage"]: r for r in rows if r and r["reason"] == "consolidated" and r["body"]
+                        and r["lineage"] != lineage and not record.skills(db, lineage=r["lineage"], state="active")}
+    return list(out.values())
 
 
 def _by_owner(db, row: dict) -> bool:
@@ -1624,6 +1657,6 @@ def record_use(db, skill_id: str, passed: bool | None, now: float, cfg=None) -> 
 
 
 __all__ = ["GOAL_PLACES", "MAX_GOAL_FOUND", "MAX_STEPS", "NoSkill", "QUIET", "SCHEMA", "Seen", "WORDS",
-           "acknowledged", "anti_unify", "applicable", "bind_all", "bind_steps", "bindings", "candidates",
+           "absorbed", "acknowledged", "anti_unify", "applicable", "bind_all", "bind_steps", "bindings", "candidates",
            "check_body", "contract_of", "demote", "digest_of", "due", "goal_bindings", "induce", "lineage_of", "masked", "matching", "material", "params_of", "plan_said", "promote", "promote_validated",
            "propose", "quiet", "recheck", "record_use", "resolve", "retire", "rollback", "seen", "take_back", "told", "type_ok"]
