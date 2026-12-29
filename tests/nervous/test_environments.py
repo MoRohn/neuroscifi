@@ -63,3 +63,9 @@ def test_within_resolves_links_and_missing_targets(tmp_path):
 
 def test_workspace_path(tmp_path):
     assert en.workspace(tmp_path / "ada.sqlite") == tmp_path / "ada.nervous" / "workspace"
+
+
+@pytest.mark.parametrize("target", ["a\x00b", "\x00", "sub/\x00", "/etc/a\x00b", "a\ud800b", None, 7, b"sub"])
+def test_a_name_that_can_be_no_path_is_within_nothing(tmp_path, target):
+    assert en.within(str(tmp_path), target) is False
+    assert en.within(str(tmp_path) + "\x00", "sub") is False
