@@ -563,11 +563,15 @@ def applies(db, mechanism, target) -> bool:
     return target not in _meta(db, UNDONE, {}).get(mechanism, [])
 
 
+STILL = "Another procedure that does the same is still in use. Undo that one too if you want neither."
+
+
 def undo(db, ident, now, *, person=OWNER) -> dict:
     """Take back one learning by its id from listing(), for good (the same evidence never brings it back): a habit is
     retired; a regulation change puts the setting back; a procedure, whatever its state, stops being used (skills.take_back),
     and is put in use under no other lineage by itself; a place's routing and the forecasts' calibration stop applying; a way of learning gives
-    way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits."""
+    way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits.
+    `note` in the answer: STILL, when a procedure that does the same as the undone one is still in use."""
     from ..dialogue import store as dstore
     from ..growth import vocab as growth
     from ..nervous import vocab
@@ -608,7 +612,9 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
                 refuse(db, f"contract.{skills.contract_of(row)}")
         except Conflict:
             raise NotFound("that procedure was taken back already") from None
-        return {"undone": ident, "kind": "skill"}
+        same = any(skills.contract_of(r) == skills.contract_of(row) for r in nrecord.skills(
+            db, state="active", env_class=row["env_class"]))
+        return {"undone": ident, "kind": "skill"} | ({"note": STILL} if same else {})
     kind, _, target = ident.partition(":")
     if kind in ("routing", "ranking") and target and ident in {i["id"] for i in listing(db)["items"]}:
         with _txn(db):

@@ -33,6 +33,8 @@ def _run(args) -> int:
             listed = learning_gate.listing(db, now=now)
             if not args.json:
                 print(UNDONE.format(words=found.get(args.id, {}).get("words", args.id)))
+                if "note" in done:
+                    print(done["note"])
                 return 0
             listed = listed | {"undone": done}
         else:
