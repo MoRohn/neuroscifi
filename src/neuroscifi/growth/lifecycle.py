@@ -12,6 +12,8 @@ from .process import Result
 # a review's decision -> the reason word its opportunity ends with (view.WHY has the sentence)
 _SAID = {"keep": "revalidated", "retest": "revalidated", "quarantine": "review", "retire": "review",
          "revert": "live_failure", "consolidate": "consolidated", "upgrade": "superseded_by_version"}
+# the reason a skill was retired for, where it was not the look itself -> the word
+_ENDED = {"obsolete": "obsolete", "consolidated": "duplicate", "owner": "owner"}
 
 
 def note(db, now: float) -> None:
@@ -50,7 +52,7 @@ def go_on(db, held: dict, now: float) -> None:
         if word == "review":
             reasons = {_reason(db, ref) for _role, kind, ref in store.refs(db, "opportunity", held["id"], "component")
                        if kind == "skill"}
-            word = "obsolete" if "obsolete" in reasons else "duplicate" if "consolidated" in reasons else word
+            word = next((said for reason, said in _ENDED.items() if reason in reasons), word)
         process.close(db, held["id"], "inactive", word, now)
 
 

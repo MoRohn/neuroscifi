@@ -200,6 +200,16 @@ def test_a_skill_with_nothing_left_to_try_it_on_is_stopped(me, monkeypatch):
     assert worked(me, "inactive") == "quarantine" and stands(me, row)[0] == "quarantined"
 
 
+@pytest.mark.parametrize("left, said", [("retired", "retire"), ("superseded", "upgrade"), ("rolled_back", "revert")])
+def test_a_review_of_a_skill_that_left_use_says_what_became_of_it(me, left, said):
+    row = me.learn(RENAMES)
+    record.add_review(me.db, row["id"], "inactive", me.clock())
+    reason = {"retired": "obsolete", "superseded": "superseded_by_version", "rolled_back": "live_failure"}[left]
+    record.move_skill(me.db, row["id"], "active", left, reason, me.clock())
+    assert worked(me) == said and stands(me, row) == (left, reason)
+    assert reviews(me) == [("inactive", said)]
+
+
 # ---- a case of another skill ---------------------------------------------------------------------------------------------
 
 SAY = "Kindly rename {} to {}"
@@ -330,7 +340,7 @@ def test_the_owner_may_end_what_a_review_stopped(me, monkeypatch):
     before = moves(me)
     assert skills.retire(me.db, row["id"], me.clock()) == {"retired": row["id"]}
     assert stands(me, row) == ("retired", "owner") and moves(me) == before
-    assert worked(me) == "keep" and stands(me, row) == ("retired", "owner")            # the review has nothing to do
+    assert worked(me) == "retire" and stands(me, row) == ("retired", "owner")          # the review has nothing to do
 
 
 # ---- its steps leave the routes once -----------------------------------------------------------------------------------------

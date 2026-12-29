@@ -917,6 +917,10 @@ def _owners(db, row: dict) -> bool:
                       "decided_by='owner'", (record.LEDGER_CAPABILITY, skills.change_words(row))).fetchone() is not None
 
 
+# what a review says of a skill that had left use before it was looked at
+_LEFT = {"rolled_back": "revert", "retired": "retire", "superseded": "upgrade"}
+
+
 def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: float, guard, other=None) -> str:
     """Write a review's decision and all that follows from it, in one transaction. `stopped`: the skill moved meanwhile.
     `other`: the skill it was compared with and not joined to."""
@@ -929,7 +933,7 @@ def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: f
         guard(db, 0)
         if record.skill(db, skill_id)["state"] != row["state"]:
             return "stopped"
-        number, decision = None, "revert" if row["state"] == "rolled_back" else "keep"
+        number, decision = None, _LEFT.get(row["state"], "keep")
         if row["state"] == "active" and fault == "obsolete":
             decision, number = "retire", ledger("revert")
             record.move_skill(db, skill_id, "active", "retired", "obsolete", now, ledger_id=number)

@@ -179,6 +179,14 @@ def test_a_waiting_duplicate_ends_with_a_plain_word_of_what_became_of_it(world, 
     assert view.item(world.db, look)["why"] == "A procedure in use already does the same."
 
 
+def test_the_look_at_a_skill_the_owner_ended_meanwhile_says_so(world):
+    open_one(world)
+    skills.retire(world.db, world.skills()[0]["id"], world.clock())
+    ck.advance(world)
+    assert reviews(world) == [("inactive", "retire")]
+    assert [(o["decision_reason"], view.item(world.db, o)["why"]) for o in looks(world)] == [("owner", "You took it back.")]
+
+
 def test_a_project_and_the_rest_are_never_joined(world):
     reworded(world, "Garden")
     for _ in range(3):
