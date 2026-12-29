@@ -347,10 +347,17 @@ class _Pass:
     # (d) promote
     def _promote(self) -> dict:
         from ..instance import learning_gate as gate
+        from . import learn
+
+        def room(_db, operations):         # what a version that replaces one in use must show is tried here
+            if operations and not self.budget.operations(operations):
+                raise learn.Spent()
         done = []
         for row in sorted(record.skills(self.db, state="eligible"), key=lambda r: (r["created_at"], r["id"])):
             if gate.tier(self.db, gate.skill_change(self.db, row), now=self.now).tier != "automatic" \
                     or not skills.home_only(self.db, row) or (row.get("evidence") or {}).get("replay_only"):
+                continue
+            if learn.take_over(self.db, row, self.now, room, stop=self.budget.over):
                 continue
             try:
                 skills.promote(self.db, row["id"], self.now, by="validated")

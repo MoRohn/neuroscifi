@@ -1376,7 +1376,10 @@ def recheck(db, now: float, live_refusals: list, ended: set) -> int:
 def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
     of the lineage, if any, is superseded in the same transaction. The owner's promotion ends what was refused of
-    the version (`_allow`). The gate refuses (Conflict) one without the support it asks for (`_unsupported`). Returns {"active", "superseded"}."""
+    the version (`_allow`). The gate refuses (Conflict) one without the support it asks for (`_unsupported`), and one that
+    did not show it does what the version it replaces must still do (`must_pass`: learn.unproven). Returns {"active",
+    "superseded"}."""
+    from . import learn
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
     with record.transaction(db):
@@ -1384,6 +1387,8 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
         if row["state"] != "eligible":
             raise Conflict(f"skill {skill_id} is {row['state']}, not eligible")
         why = _unsupported(db, row, cfg) if by == "validated" else None
+        if by == "validated" and why is None and learn.unproven(db, row, now):
+            why = f"must_pass: skill {skill_id} did not show it does what the one in use must do; the owner may promote it"
         if why is not None:
             raise Conflict(why)
         old = db.execute("SELECT id, state_at FROM nervous_skills WHERE lineage=? AND state='active'",
@@ -1403,13 +1408,17 @@ def promote_validated(db, now: float, cfg=None) -> list[str]:
     """The gate (Sleep's `nervous.promote`): every eligible skill drawn wholly from `home` becomes active, only when
     the settings' promotion policy is `validated`, except one whose evidence is replay only (`evidence.replay_only`:
     its place has no sandbox) or that `promote` refuses for want of passed sandbox trials, which waits for the owner
-    (review 2 finding 9, CONTINUAL L5). Returns the ids promoted."""
+    (review 2 finding 9, CONTINUAL L5). One that would replace a version in use is first tried on what that one must still
+    do (learn.take_over). Returns the ids promoted."""
+    from . import learn
     cfg = config.load(db).config if cfg is None else cfg
     if cfg.promotion != "validated":
         return []
     done = []
     for row in sorted(record.skills(db, state="eligible"), key=lambda r: r["created_at"]):
         if home_only(db, row) and not (row.get("evidence") or {}).get("replay_only"):
+            if learn.take_over(db, row, now, lambda _db, _operations: None, cfg=cfg):
+                continue
             try:
                 promote(db, row["id"], now, by="validated", cfg=cfg)
             except Conflict:
@@ -1597,9 +1606,9 @@ def take_back(db, skill_id: str, now: float) -> dict:
 
 
 def _unroute(db, skill_id: str, now: float, since: float) -> None:
-    """A skill leaves use (retired, replaced, rolled back, or set aside by a review or a restore: CONTINUAL, spec 8.2): the
-    reflex steps it performed since it last entered use (`since`), and no others, are taken back, so each is taken back
-    once. They stop counting in the routing figures (spec v1 N-f, lane n2): while the skill was
+    """A skill leaves use (retired, replaced, rolled back, or set aside by a review or a restore:
+    CONTINUAL, spec 8.2): the reflex steps it performed since it last entered use (`since`), and no others, are taken
+    back, so each is taken back once. They stop counting in the routing figures (spec v1 N-f, lane n2): while the skill was
     active they moved the routes as any performed step does (routing learns from them); at retirement each is taken
     back (routing.unlearn), at the place class of the look before it (the episode's own when that look is gone)."""
     from . import routing

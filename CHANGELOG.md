@@ -105,6 +105,11 @@ mistake.
   both, and it then answers the wordings of both. Skills you put in use yourself are left as they are.
 - While Rest is on, a new version of a skill replaces the one in use only after it did that one's examples too. A skill
   built from others stays on the version it was tried with until it has passed its own trials with the new one.
+- The same check now holds with Rest off: a new version of a skill, however it was learned, is put in use without you only
+  after it did the examples of the one it replaces. One that fails them is retired. You can still put a version in use
+  yourself.
+- A combined skill that no request of yours taught as a whole is reviewed on the examples of its parts, done together. A
+  sound one stays in use and can move to a newer version of a part. One that has a part no longer in use is set aside.
 
 ## 1.1.5 (2026-12-24)
 

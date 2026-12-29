@@ -643,21 +643,23 @@ def takes(db, body: dict, row: dict, episode_id: str) -> bool:
 
 def case_id(review_id: str, case: dict) -> str:
     """The id of a review's case: tried and recorded once, however often the review is taken up."""
-    return "nt_" + hashlib.sha256(f"{review_id}:{case['kind']}:{case['digest']}:{case['episode']}".encode("utf-8")
+    way = f":{case['way']}" if "way" in case else ""
+    return "nt_" + hashlib.sha256(f"{review_id}:{case['kind']}:{case['digest']}:{case['episode']}{way}".encode("utf-8")
                                   ).hexdigest()[:32]
 
 
 def check(db, row: dict, case: dict, trial_id: str, db_path, now: float, guard=None) -> bool:
     """Try one case of a review and record it as a `regression` trial of the skill `row`: on a copy of the episode's own
-    place where one can be made (its steps are asked of `guard`), else by replay; a `quiet` case passes when the skill
-    would not take the request."""
+    place, or of the case's own `base`, where one can be made (its steps are asked of `guard`), else by replay; a `quiet`
+    case passes when the skill would not take the request."""
     body, episode_id, operations = case["body"], case["episode"], 0
     if case["expect"] == "quiet":
         passed, failed_step, figures = not takes(db, body, row, episode_id), None, {"quiet": 1}
     elif not _copyable(body, db_path):
         passed, failed_step, figures = replay(db, body, episode_id)
     else:
-        (base,), operations = _bases(db, {"held": [], "sources": [episode_id]}), len(body["steps"])
+        base = case.get("base") or _bases(db, {"held": [], "sources": [episode_id]})[0]
+        operations = len(body["steps"])
         root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
         try:
             _build(root, base["files"], contents(body, base["plan"], base["files"], f"{case['digest']}:{episode_id}"))
