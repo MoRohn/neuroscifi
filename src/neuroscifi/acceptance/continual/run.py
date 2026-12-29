@@ -179,8 +179,8 @@ class Facts:
     gaps: tuple = ()
     days: dict = field(default_factory=dict)            # local day -> sandbox operations charged
     methods: tuple = ()                                 # the versions in force; `parent` None: the slot's first
-    changed: tuple = ()                                 # every version that was proposed: {"stage", "slot", "rule", "state",
-                                                        # "carried", "fixes", "breaks"}, in order
+    changed: tuple = ()                                 # every version that was proposed: {"stage", "slot", "rule", "params",
+                                                        # "state", "code", "carried", "fixes", "breaks"}, in order
     forecasts: tuple = ()
     sources: tuple = ()                                 # outside sources: {"type", "status", "hints": how many}
     looks: int = 0                                      # research tasks submitted by the learning process
@@ -239,7 +239,8 @@ def _facts(db) -> Facts:
         {r["day"]: r["used"] for r in rows("nervous_trial_days", "SELECT day, used FROM nervous_trial_days")},
         tuple(rows("growth_methods", "SELECT stage, slot, rule, params, state, parent, json_extract(design, '$.rule') AS code "
                                      "FROM growth_methods WHERE state IN ('baseline','adopted') ORDER BY stage, slot")),
-        tuple(rows("growth_methods", "SELECT stage, slot, rule, state, json_extract(design, '$.carried') IS NOT NULL AS carried, "
+        tuple(rows("growth_methods", "SELECT stage, slot, rule, params, state, json_extract(design, '$.rule') AS code, "
+                                     "json_extract(design, '$.carried') IS NOT NULL AS carried, "
                                      "json_extract(evidence, '$.fixes') AS fixes, json_extract(evidence, '$.breaks') AS breaks "
                                      "FROM growth_methods WHERE parent IS NOT NULL ORDER BY rowid")),
         tuple(r | {"inputs": json.loads(r["inputs"])} for r in rows("growth_forecasts", (
@@ -254,12 +255,15 @@ def _facts(db) -> Facts:
                                      "FROM nervous_grants ORDER BY id")))
 
 
+ONCE_ADOPTED = ("adopted", "superseded", "reverted")
+
+
 def method_work(facts: Facts) -> dict:
     """What became of the ways of learning in one profile: how often a change was proposed, compared, adopted, reverted."""
     own = [v for v in facts.changed if not v["carried"]]
     return {"proposed": sum(n["kind"] == "method" for n in facts.needs.values()),
             "compared": sum(s["kind"] == "compare" and s["state"] == "done" for s in facts.steps),
-            "adopted": sum(v["state"] in ("adopted", "superseded", "reverted") for v in own),
+            "adopted": sum(v["state"] in ONCE_ADOPTED for v in own),
             "reverted": sum(v["state"] == "reverted" for v in own)}
 
 
@@ -507,10 +511,24 @@ CARRIED = {"growth_methods": 2, "improvement_ledger": 1}
 
 
 def exported(facts: Facts) -> list[dict]:
-    """All that an assessment is given of a learning profile (section 11): the name of each adopted rule and the digest of its
-    code. A slot at its first version is what a fresh profile has. The product keeps no other estimate of a version."""
-    _hold(all(m["params"] == "{}" for m in facts.methods), "a method version has numbers of its own, and nothing carries them")
-    return [{k: m[k] for k in EXPORTED} for m in facts.methods if m["state"] == "adopted" and m["parent"] is not None]
+    """The changed ways of learning in force: the name of each adopted rule and the digest of its code. A slot at its first
+    version is what a fresh profile has. The product keeps no other estimate of a version."""
+    return _named([m for m in facts.methods if m["state"] == "adopted" and m["parent"] is not None], facts.methods)
+
+
+def _named(versions: Sequence[Mapping], read: Sequence[Mapping]) -> list[dict]:
+    _hold(all(m["params"] == "{}" for m in read), "a method version has numbers of its own, and nothing carries them")
+    return [{k: m[k] for k in EXPORTED} for m in versions]
+
+
+def carried(facts: Facts, config: Mapping) -> list[dict]:
+    """All that an assessment is given of a learning profile (section 11): what is in force; for copy D, which "keeps that
+    revision", the first version it adopted. The product may have taken that back since: it goes on watching with the change
+    of methods switched off, and no setting of it stops that."""
+    if not config["first_revision_only"]:
+        return exported(facts)
+    first = [v for v in facts.changed if v["state"] in ONCE_ADOPTED and not v["carried"]][:1]
+    return _named(first, first)
 
 
 def carried_in(fresh: Mapping, begun: Mapping) -> dict[str, list[str]]:
@@ -528,7 +546,7 @@ def unexplained(extra: Mapping[str, Sequence[str]], given: Sequence[Mapping]) ->
 
 def assess(shot: Mapping, learner: Copy, ledger: Ledger, *, root: Path, cluster: str, log) -> None:
     """The needs of a snapshot, from a fresh library; the profile is thrown away afterwards."""
-    given, config = exported(learner.look()), arms.frozen(learner.config)
+    given, config = carried(learner.look(), learner.config), arms.frozen(learner.config)
     plain = Copy(root / "fresh", config, learner.door)
     plain.close()
     with Copy(root / "assessed", config, learner.door, methods=given) as copy:
@@ -642,5 +660,5 @@ def verdict(section: str, checks: Sequence[Check], more: Sequence[verdicts.Crite
 
 
 __all__ = ["Asked", "CARRIED", "Check", "Copy", "Died", "Facts", "Played", "REHEARSAL", "Refused", "STUDY", "Void",
-           "assess", "carried_in", "contents", "control", "diagnostic", "exported", "frozen_commit", "label", "look",
+           "assess", "carried", "carried_in", "contents", "control", "diagnostic", "exported", "frozen_commit", "label", "look",
            "method_work", "open_set", "play", "scratch", "script", "unexplained", "verdict"]

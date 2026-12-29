@@ -114,6 +114,18 @@ any module from elsewhere, and a test holds that there is none.
 C is the integrated system: `BASE`, with `rest.method_changes` on (the product ships it off). B has it off, and proposes,
 compares and adopts nothing. D is C until a method version was adopted; then the actor switches `method_changes` off in D's
 profile, as `nsf rest methods off` does, and D goes on learning skills. In a stream without an adoption C and D stay alike.
+
+**Where D differs from the registration.** Section 11 says that D "keeps that revision". With the switch off the product proposes
+and compares nothing more, but it still watches the adopted version, and takes it back when a skill made in its first 14 days with
+it fails later (`growth/loop.py`, `watched`). No public setting stops that. So:
+
+- *Snapshots of D are as registered.* `run.carried` gives an assessment of D the first version it adopted, whatever became of it
+  in D's profile. The primary comparison, late C against D, rests on these alone. C is given what is in force.
+- *The stream of D is not*, after such a revert: from there D learns with the way it had before. That touches D's counts of offered
+  needs, which the primary comparisons do not use, and is seen as `reverted` in D's row of `methods`.
+
+Under addendum 1 the comparison is reported `inconclusive` in any case.
+
 Copies with one configuration are run once and named together.
 
 **Time.** The clock is injected and turns once a minute. Between two events up to 30 minutes apart the machine is on;
@@ -135,7 +147,8 @@ Today it refuses both, because the frozen commit is owed.
 
 **Assessments** begin from a fresh profile that is given the adopted method versions and nothing else: stage, slot, rule and the digest of
 its code, put in force by the product's `growth.methods.install`. The product keeps no other estimate of a version. `method_changes`
-is off in every assessment. Before the first request the whole database is compared with that of a fresh profile. Two rows of
+is off in every assessment, and a carried version is dated 15 days back, so that the product's watch on it is over: otherwise a failure
+inside an assessment could take it back, and the registration holds the methods there. Before the first request the whole database is compared with that of a fresh profile. Two rows of
 `growth_methods` and one of the improvement ledger for each version are what it may have more; anything else voids the study.
 
 **Section 10.7** is `incomplete`. No faulty method was planted: the product admits rules in its source alone, and no entry

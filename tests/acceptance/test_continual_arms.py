@@ -50,8 +50,9 @@ def test_c_is_the_integrated_system_and_d_differs_from_it_in_one_switch():
     assert arms.differences(arms.BASE, arms.frozen(arms.BASE)) == {"rest.method_changes"}
 
 
-def test_b_changes_no_way_of_learning_c_goes_on_and_d_keeps_its_first_revision(tmp_path):
-    """Three real copies with one hand-written past that gives the loop a reason, and later a second one."""
+def test_b_changes_no_way_of_learning_c_goes_on_and_d_tries_none_after_its_first_revision(tmp_path):
+    """Three real copies with one hand-written past that gives the loop a reason, and later a second one, which speaks
+    against the first revision in none of them: its skills were made when that was no longer watched."""
     work, rules, on = {}, {}, {}
     for name in "BCD":
         with run.Copy(tmp_path / name, arms.config("11", name), door, minute=200 * 1440 + 720) as copy:
@@ -79,6 +80,60 @@ def test_b_changes_no_way_of_learning_c_goes_on_and_d_keeps_its_first_revision(t
     assert work["C"][1] == nothing | {"proposed": 3, "compared": 3, "adopted": 1} and on["C"] == [True, True]
     assert rules["C"][1] == ["use_scaled"]
     assert work["D"][1] == once and rules["D"][1] == ["use_scaled"] and on["D"] == [False, False]
+
+
+@pytest.mark.parametrize("name", ["C", "D"])
+def test_the_product_takes_a_failed_revision_back_and_d_is_still_assessed_with_it(tmp_path, name):
+    """Registration, section 11: D "keeps that revision". Its profile cannot, for the watch runs with the switch off; what a
+    snapshot of D is given can, and is the first revision whatever became of it. C is given what is in force."""
+    with run.Copy(tmp_path / "learner", arms.config("11", name), door, minute=200 * 1440 + 720) as copy:
+        seen = []
+        for first, days in ((1, 30), (1001, 0)):                # the second past: made within the watch, and failed later
+            copy.awake(1)
+            copy.close()
+            losing_retention(copy.profile, run.EPOCH + copy.minute * 60, first=first)
+            copy.open()
+            copy.awake(60)
+            facts = copy.look()
+            seen.append((run.method_work(facts)["reverted"], [m["rule"] for m in run.exported(facts)],
+                         [m["rule"] for m in run.carried(facts, copy.config)]))
+            copy.suspend(days * 1440)
+        assert seen == [(0, ["use_scaled"], ["use_scaled"]), (1, [], ["use_scaled"] if name == "D" else [])]
+        assert run.carried(copy.look(), copy.config) == (run.exported(copy.look()) if name == "C" else [
+            {"stage": "retention", "slot": "due", "rule": "use_scaled", "code": facts.changed[0]["code"]}])
+        given = run.carried(copy.look(), copy.config)
+    with run.Copy(tmp_path / "assessed", arms.frozen(arms.config("11", name)), door, methods=given) as copy:
+        assert run.exported(copy.look()) == given               # and the product's own entry takes it
+
+
+def test_nothing_is_kept_for_d_before_a_revision_and_a_carried_one_is_not_its_own():
+    changed = {"stage": "retention", "slot": "due", "rule": "use_scaled", "params": "{}", "code": "c", "carried": 0}
+    config = arms.config("11", "D")
+
+    def given(*states, **more):
+        facts = run.Facts({}, {}, {}, (), {}, (), (), {}, changed=tuple(changed | {"state": s, "rule": s} | more for s in states))
+        return [m["rule"] for m in run.carried(facts, config)]
+    assert given() == given("challenger") == given("rejected") == given("adopted", carried=1) == []
+    assert given("rejected", "reverted", "adopted") == ["reverted"] and given("superseded", "adopted") == ["superseded"]
+    with pytest.raises(run.Void, match="numbers of its own"):
+        given("adopted", params='{"days":3}')
+
+
+def test_a_version_carried_into_an_assessment_is_not_taken_back_in_it(tmp_path):
+    """Registration, section 11: method changes are frozen in an assessment. The switch alone does not freeze them."""
+    with run.Copy(tmp_path / "learner", arms.config("11", "C"), door, minute=200 * 1440 + 720) as copy:
+        copy.close()
+        losing_retention(copy.profile, run.EPOCH + copy.minute * 60)
+        copy.open()
+        copy.awake(60)
+        given = run.exported(copy.look())
+    with run.Copy(tmp_path / "assessed", arms.frozen(arms.config("11", "C")), door, minute=720, methods=given) as copy:
+        copy.suspend(26 * 1440)                                 # (a skill made on its second day, that fails on the twenty-second)
+        copy.close()
+        losing_retention(copy.profile, run.EPOCH + copy.minute * 60)
+        copy.open()
+        copy.awake(60)
+        assert run.exported(copy.look()) == given and run.method_work(copy.look())["reverted"] == 0
 
 
 def test_a_second_difference_is_refused(monkeypatch):
