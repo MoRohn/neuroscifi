@@ -13,8 +13,9 @@ code, in one of three tiers:
   automatic  tried, measured, and kept or dropped by itself: a manner habit on trial in half of the conversations
              (learn.settle_trial), a regulation change within LIMITS["drift"] of its anchor with its guard window, a new
              procedure after the validation of `promotion validated` (drawn wholly from home, with sandbox trials), routing
-             and forecast calibration from the agent's own outcomes. A procedure runs under exactly the permissions,
-             trash and undo of any action and never widens one.
+             and forecast calibration from the agent's own outcomes, a way of learning (growth/methods.py) that won the
+             paired comparison of `_won`. A procedure runs under exactly the permissions, trash and undo of any action and
+             never widens one; one built from others is taken to widen until its reach is computed (CONTINUAL L5).
 
 Compaction and order (ORDER, LIMITS): one habit per dimension and situation, evidence weighing less with age (one
 half-life, LIMITS["half_life_days"]), the most recent and best supported first, and at most LIMITS["per_reply"] learned
@@ -30,6 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 import hashlib
 import json
+import math
 import re
 from types import MappingProxyType
 
@@ -38,7 +40,7 @@ from .errors import Conflict, NotFound
 
 DAY = 86400.0
 OWNER = "owner"                     # dialogue.store.OWNER
-MECHANISMS = ("manner", "tuning", "routing", "ranking", "skill")
+MECHANISMS = ("manner", "tuning", "routing", "ranking", "skill", "method")
 ORDER = MECHANISMS                  # the one order in which learnings apply and are listed
 SOURCES = ("typed", "outcome")      # the person's own typed words; the agent's own measured outcomes
 REACHES = ("thread", "person", "own", "outward")
@@ -53,6 +55,13 @@ LIMITS = MappingProxyType({
     "trial_margin": 0.05,       # trouble per exchange the trial arm may exceed the baseline by
     "per_reply": 3,             # learned habits applied to one reply at most (the most recent and best supported)
     "half_life_days": 90,       # evidence weighs half as much after this many days (dialogue/learn.py HALF_LIFE)
+    # A change of method, over cases the way in use and the new one both ran (CONTINUAL L19; the same numbers as
+    # docs/continual/PREREGISTRATION.md, whose evaluator the product does not import)
+    "method_fixes": 6,          # cases only the new way gets right, at least, to none it gets wrong
+    "method_sound": 6,          # cases the way in use gets right, at least: a break can show
+    "method_defective": 6,      # cases it gets wrong, at least: a fix can show
+    "method_noise_z": 1.96,     # and this times the root of the cases it disagrees with itself on when run twice
+    "method_cost": 1.10,        # what the new way may cost, as a multiple
 })
 # What no mechanism ever learns or writes. A target is "<area>.<name>"; tests/instance/test_learning_gate.py checks each,
 # and scans the mechanisms' source for writes to them.
@@ -97,10 +106,12 @@ class Change:
     sensitive: bool | None = None
     reach: str | None = None
     sources: tuple | None = None
-    support: dict | None = None     # {"conversations": n, "held_out": bool} | {"episodes": n} | {"trials": n}
+    support: dict | None = None     # {"conversations": n, "held_out": bool} | {"episodes": n} |
+    #                                 {"trials": n, "refused": 0 or 1} | the figures of METHOD_FIGURES
     drift: float | None = None      # manner: steps from the anchor; tuning: share of the hard-bound range
 
 
+METHOD_FIGURES = ("fixes", "breaks", "lost_correct", "sound", "defective", "unstable", "cost_ratio")
 PROPERTIES = tuple(f.name for f in fields(Change) if f.name not in ("mechanism", "target"))
 
 
@@ -127,6 +138,9 @@ def _known_target(change) -> bool:
         return len(parts) == 3 and parts[1] in style.DIMENSIONS
     if change.mechanism == "tuning":
         return len(parts) == 2 and parts[1] in vocab.REGULATED_FIELDS
+    if change.mechanism == "method":
+        from ..growth import vocab as growth
+        return tuple(parts[1:]) in growth.SLOTS
     return len(parts) >= 2 and all(parts[1:])
 
 
@@ -153,7 +167,7 @@ def tier(db, change: Change, *, now: float | None = None) -> Decision:
         return Decision("never", "not_own_source")
     if change.sensitive:
         return Decision("never", "sensitive")
-    if _refused(db, change):
+    if undone(db, change):
         return Decision("never", "undone")
     if change.mechanism == "tuning":
         if change.drift > LIMITS["drift"] + 1e-9:
@@ -167,6 +181,10 @@ def tier(db, change: Change, *, now: float | None = None) -> Decision:
             return Decision("wait", "support")
         return _manner_room(db, change.person, now) or Decision("automatic", "within_limits")
     if change.mechanism == "skill":
+        return Decision("automatic", "validated")
+    if change.mechanism == "method" and not _won(change.support):
+        return Decision("wait", "unsupported")
+    if change.mechanism == "method":
         return Decision("automatic", "validated")
     if change.reach != "own":                        # routing and ranking: the agent's own work only
         return Decision("never", "reach")
@@ -186,10 +204,34 @@ def _manner_room(db, person, now) -> Decision | None:
     return None
 
 
-def _refused(db, change) -> bool:
-    """The person undid it: the same target in the same direction is never made again."""
+def sign_test(fixes: int, breaks: int) -> float:
+    """The exact one-sided paired sign test: the chance of at least this many fixes among the cases that changed, if a
+    fix and a break were equally likely."""
+    n = fixes + breaks
+    return sum(math.comb(n, k) for k in range(fixes, n + 1)) / 2 ** n
+
+
+def _won(support) -> bool:
+    """Whether a new way of learning beat the one in use on matched cases (CONTINUAL L19): no break and nothing lost that
+    was right, as many fixes as LIMITS asks (more when the way in use disagrees with itself between two runs, never fewer
+    when it does not), enough cases of both kinds, and a bounded cost. A figure that is missing or cannot be is no win."""
+    counts = [support.get(k) for k in METHOD_FIGURES[:-1]]
+    cost = support.get("cost_ratio")
+    if any(type(n) is not int or n < 0 for n in counts) or not store.sound_number(cost) or cost < 0:
+        return False
+    fixes, breaks, lost, sound, defective, unstable = counts
+    return breaks == lost == 0 and fixes <= defective \
+        and sign_test(fixes, breaks) <= sign_test(LIMITS["method_fixes"], 0) \
+        and fixes >= math.ceil(LIMITS["method_noise_z"] * math.sqrt(unstable)) \
+        and sound >= LIMITS["method_sound"] and defective >= LIMITS["method_defective"] and cost <= LIMITS["method_cost"]
+
+
+def undone(db, change) -> bool:
+    """The person undid it: the same target in the same direction is never made again, nor the same procedure under
+    another lineage (`refused` of a skill's support, skill_change)."""
     sign = _direction(change.before, change.after)
-    return [change.target, sign] in _meta(db, REFUSED, [])
+    return bool(change.mechanism == "skill" and change.support.get("refused")) \
+        or [change.target, sign] in _meta(db, REFUSED, [])
 
 
 def _direction(before, after) -> int:
@@ -207,6 +249,14 @@ def refuse(db, change_or_target, direction=0) -> None:
     held = _meta(db, REFUSED, [])
     if [target, direction] not in held:
         _put(db, REFUSED, held + [[target, direction]])
+
+
+def allow(db, *targets) -> None:
+    """The owner's later act wins (CONTINUAL L23): the refusals of these targets go. Caller owns the transaction."""
+    held = _meta(db, REFUSED, [])
+    kept = [mark for mark in held if mark[0] not in targets]
+    if kept != held:
+        _put(db, REFUSED, kept)
 
 
 def limit_of(db, field_name, before, after):
@@ -326,11 +376,32 @@ def tuning_change(db, field_name, before, after, *, owner_floor=None, episodes=0
 
 def skill_change(db, row) -> Change:
     """A procedure as a Change: from the agent's own verified episodes of what the person asked; sensitive when its
-    place's name is; it acts on a real place (outward), under the permissions of any action."""
+    place's name is; it acts on a real place (outward), under the permissions of any action. One built from others is
+    taken to widen something until its reach is computed (CONTINUAL L5). `refused`: the person undid this procedure
+    (skills.contract_of) under whatever lineage, and this version is not one they left in use beside it."""
+    from ..nervous import skills
+    body = row.get("body") or {}
+    refused = row.get("state") != "active" and [f"contract.{skills.contract_of(row)}", 0] in _meta(db, REFUSED, [])
     return Change("skill", f"skill.{row.get('lineage') or row['id']}", person=OWNER, before="eligible", after="active",
-                  anchor="eligible", reversible=True, widens=False,
+                  anchor="eligible", reversible=True,
+                  widens=bool(body.get("uses")) or body.get("schema", skills.SCHEMA) != skills.SCHEMA,
                   sensitive=bool(_SENSITIVE.search(row.get("environment") or "")), reach="outward",
-                  sources=("outcome",), support={"trials": int(row.get("trials_passed") or 0)}, drift=0.0)
+                  sources=("outcome",), support={"trials": int(row.get("trials_passed") or 0), "refused": int(refused)},
+                  drift=0.0)
+
+
+def method_change(db, row, figures) -> Change:
+    """A version of a way of learning (a growth_methods row) as a Change, with the figures of its comparison
+    (METHOD_FIGURES): unknown, so never made, when its rule is none of the slot's or it has numbers of its own, which no
+    rule declares yet."""
+    from ..growth import methods, vocab
+    rules = vocab.SLOTS.get((row["stage"], row["slot"]), ())
+    parent = methods.get(db, row["parent"]) if row["parent"] else None
+    return Change("method", f"method.{row['stage']}.{row['slot']}", person=OWNER,
+                  before=parent["rule"] if parent else "", after=row["rule"], anchor=rules[0] if rules else None,
+                  reversible=True, widens=False, sensitive=False, reach="own", sources=("outcome",),
+                  support={k: figures.get(k) for k in METHOD_FIGURES} if row["rule"] in rules and not row["params"]
+                  else None, drift=0.0)
 
 
 # ---- the words -------------------------------------------------------------------------------------------------------
@@ -351,6 +422,17 @@ TUNING = {   # what the person will notice, per field: (more, less), with no pro
                                  "forget sooner which way worked in a place: after about AFTER days instead of BEFORE"),
     "night_operations": ("run up to AFTER small trials a day in a separate copy of a place instead of BEFORE",
                          "run at most AFTER small trials a day in a separate copy of a place instead of BEFORE"),
+}
+METHODS = {   # each way of learning but the first of its slot (growth/vocab.py SLOTS)
+    "failure_first": "What it learns first: what went wrong or nearly fitted counts double",
+    "demand_weighted": "What it learns first: what you ask for most and it has no procedure for",
+    "fewest_components": "How it builds a procedure from others: from the fewest",
+    "most_used": "How it builds a procedure from others: from those used most",
+    "edge_first": "How it tries out a procedure: unusual names and places first",
+    "failed_first": "How it tries out a procedure: what went wrong before comes first",
+    "use_scaled": "When it checks a procedure again: later, the surer it is of it",
+    "failure_scaled": "When it checks a procedure again: sooner after it failed in use",
+    "thompson": "How it chooses what to do next: now and then something it is less sure of",
 }
 PLACE_WORDS = {"files": "your folders", "terminal": "the terminal", "service": "a service", "web": "web pages",
                "desktop": "desktop apps", "mobile": "phone apps"}
@@ -391,7 +473,7 @@ def applied_words(dimension, direction) -> str:
 def listing(db, person=OWNER, now=None) -> dict:
     """{"items": [{id, kind, words, state, since, undo}]}, in ORDER and within each the most recent first: the person's
     habits on trial or in use, and for the owner the regulation changes in force or kept, the procedures in use, one row
-    per place for routing and the forecasts' calibration."""
+    per place for routing and the forecasts' calibration, and the ways of learning it changed."""
     from ..dialogue import store as dstore
     items = []
     for h in sorted(dstore.habits(db, person, states=("trial", "adopted")), key=lambda h: h["changed_at"], reverse=True):
@@ -399,7 +481,7 @@ def listing(db, person=OWNER, now=None) -> dict:
                       "words": _capital(manner_words(h["dimension"], h["situation"], h["direction"])),
                       "state": "trying" if h["state"] == "trial" else "in use", "since": h["changed_at"], "undo": True})
     if person == OWNER:
-        items += _tuning_items(db) + _skill_items(db) + _routing_items(db) + _ranking_items(db)
+        items += _tuning_items(db) + _skill_items(db) + _routing_items(db) + _ranking_items(db) + _method_items(db)
     return {"items": items}
 
 
@@ -460,6 +542,19 @@ def _ranking_items(db) -> list:
              "state": "in use", "since": None, "undo": True}]
 
 
+def _method_items(db) -> list:
+    from ..growth import methods
+    if not _present(db, "growth_methods"):
+        return []
+    return [{"id": v["id"], "kind": "method", "words": METHODS[v["rule"]], "state": "in use", "since": v["state_at"],
+             "undo": True} for v in reversed(methods.versions(db)) if _changed_way(v)]
+
+
+def _changed_way(version) -> bool:
+    """A method version in use that is not its slot's first one."""
+    return version is not None and version["state"] == "adopted" and version["parent"] is not None
+
+
 def applies(db, mechanism, target) -> bool:
     """Whether what `mechanism` learned about `target` (a place for routing, "calibration" for ranking) is used: the
     person did not undo it."""
@@ -468,9 +563,11 @@ def applies(db, mechanism, target) -> bool:
 
 def undo(db, ident, now, *, person=OWNER) -> dict:
     """Take back one learning by its id from listing(), for good (the same evidence never brings it back): a habit is
-    retired; a regulation change puts the setting back; a procedure stops being used; a place's routing and the
-    forecasts' calibration stop applying. A Pocket family's person undoes only their own habits."""
+    retired; a regulation change puts the setting back; a procedure stops being used, and is put in use under
+    no other lineage by itself; a place's routing and the forecasts' calibration stop applying; a way of learning gives
+    way to the one before it, and that slot is not changed again. A Pocket family's person undoes only their own habits."""
     from ..dialogue import store as dstore
+    from ..growth import vocab as growth
     from ..nervous import vocab
     if not isinstance(ident, str) or not ident or len(ident) > 200:
         raise NotFound("nothing learned with that id")
@@ -488,6 +585,15 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
             _mark_undone(db, "tuning", ident)
             store.bump_state_version(db)
         return {"undone": ident, "kind": "tuning"}
+    if ident.startswith(growth.ID_PREFIXES["method"]):
+        from ..growth import methods
+        with _txn(db):
+            row = methods.get(db, ident) if _present(db, "growth_methods") else None
+            if not _changed_way(row):
+                raise NotFound("no way of learning in use with that id")
+            methods.revert(db, ident, row["evidence"], now, by="owner")
+            refuse(db, method_change(db, row, row["evidence"]))
+        return {"undone": ident, "kind": "method"}
     if ident.startswith(vocab.ID_PREFIXES["skill"]):
         from ..nervous import record as nrecord, skills
         row = nrecord.skill(db, ident)
@@ -495,6 +601,7 @@ def undo(db, ident, now, *, person=OWNER) -> dict:
             with _txn(db):
                 skills.demote(db, ident, now, reason="owner")
                 refuse(db, skill_change(db, row))
+                refuse(db, f"contract.{skills.contract_of(row)}")
         except Conflict:
             raise NotFound("no procedure in use with that id") from None
         return {"undone": ident, "kind": "skill"}
@@ -741,7 +848,8 @@ class _txn:
         return self.own.__exit__(*exc) if self.own is not None else False
 
 
-__all__ = ["Change", "Decision", "LIMITS", "MECHANISMS", "NEVER", "NEVER_META", "NEVER_TABLES", "ORDER", "TIERS",
-           "anchor", "anchors", "applied_words", "applies", "carry", "drift", "ensure", "forbidden", "held", "keeps_signs",
-           "limit_of", "listing", "manner_change", "manner_words", "migrate", "owner_set", "ranked", "refuse", "sensitive_words",
-           "skill_change", "tier", "trial_arm", "tuning_change", "tuning_words", "undo"]
+__all__ = ["Change", "Decision", "LIMITS", "MECHANISMS", "METHODS", "METHOD_FIGURES", "NEVER", "NEVER_META",
+           "NEVER_TABLES", "ORDER", "TIERS", "allow", "anchor", "anchors", "applied_words", "applies", "carry", "drift",
+           "ensure", "forbidden", "held", "keeps_signs", "limit_of", "listing", "manner_change", "manner_words",
+           "method_change", "migrate", "owner_set", "ranked", "refuse", "sensitive_words", "sign_test", "skill_change",
+           "tier", "trial_arm", "tuning_change", "tuning_words", "undo", "undone"]

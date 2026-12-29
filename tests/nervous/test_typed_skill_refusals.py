@@ -286,7 +286,7 @@ def test_uses_that_keep_ending_unverified_stop_the_skill(me, monkeypatch):
     assert me.uses(second) == (1, 0) and me.skill(second)["live_streak_failed"] == 0      # counted on their own
     use(4, ["a part"])
     assert (me.skill(second)["state"], me.skill(second)["reason"]) == ("rolled_back", "live_failure")
-    assert me.skill(first)["state"] == "active" and me.uses(second) == (1, 0)
+    assert me.skill(first)["state"] == "superseded" and me.uses(second) == (1, 0)     # the same body: it would fail again
 
 
 # ---- the forget of a source (finding 5) -----------------------------------------------------------------------------------

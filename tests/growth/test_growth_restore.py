@@ -67,7 +67,7 @@ def test_nothing_forgotten_undone_or_spent_comes_back(db, tmp_path):
     kit.lease(db, leased)
     base = methods.active(db, *SLOT, T0)[0]
     better = methods.challenge(db, *SLOT, "most_used", {}, basis=ONE, design={}, now=T0)
-    methods.adopt(db, better, {}, T0)
+    methods.adopt(db, better, kit.WON, T0)
     lost, kept = kit.source(db, 1, kit.task_id(1)), kit.source(db, 2, kit.task_id(2))
     budgets.charge_research(db, TODAY, ONE, 6)
     record.charge_trial_day(db, TODAY, 10, 400)

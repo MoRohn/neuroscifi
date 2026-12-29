@@ -283,6 +283,7 @@ def held(db):
         out["skills"] = {"nervous_skills": _rows_of(db, "nervous_skills"),
                          "nervous_trials": _rows_of(db, "nervous_trials"),
                          "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'skill'")}
+        out["refused"] = _refusals(db)
     if present(db, "nervous_policies"):
         out["policies"] = {"nervous_policies": _rows_of(db, "nervous_policies"),
                            "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'policy'")}
@@ -370,14 +371,14 @@ def _carry_side(live, copy, ledger=None) -> None:
         _put_trial_day(copy, spent["day"], max(used, spent["used"]), max(method_used, spent["method_used"]))
 
 
-def carry(live, copy, ledger=None) -> dict:
+def carry(live, copy, ledger=None, *, now: float = 0.0) -> dict:
     """AMENDMENTS B4: inside a restore's transaction on `copy` (checkpoints._replay; or one of its own), delete every
     row of each CARRIED table the copy has and insert the live file's rows verbatim (`live`, from held()), so a
     restore never brings back a revoked grant, a grant the live file does not hold, or a refunded budget. `live` None
     (no live file read, or one without nervous tables): the copy keeps no grant and no usage; nothing is granted until
     the owner grants again. Regulation's changes, the skills and their reviews: _carry_policies, _carry_skills,
-    _carry_side; `ledger` says which row of the copy's improvement ledger is which of the live file's. Then the copy's
-    orphan references go. Returns the counts."""
+    _carry_side; `ledger` says which row of the copy's improvement ledger is which of the live file's. Each skill
+    in use is then asked again (skills.recheck, CONTINUAL L5). Then the copy's orphan references go. Returns the counts."""
     if not present(copy, "nervous_grants"):
         return {}
     out = {}
@@ -399,9 +400,14 @@ def carry(live, copy, ledger=None) -> dict:
         if present(copy, "nervous_policies"):
             out.update(_carry_policies(live.get("policies") if live else None, copy))
         if present(copy, "nervous_skills"):
+            ended = {i for (i,) in copy.execute("SELECT id FROM nervous_skills WHERE state IN ('retired','rolled_back')")}
             out.update(_carry_skills(live.get("skills") if live else None, copy, ledger))
         if present(copy, "nervous_reviews"):
             _carry_side(live.get("side") if live else None, copy, ledger)
+            from . import skills
+            aside = skills.recheck(copy, now, _refusals(copy) if not live else live.get("refused", []), ended)
+            if aside:
+                out["nervous_skills_set_aside"] = aside
         orphans = purge_orphans(copy)
         if orphans:
             out["nervous_refs"] = orphans
@@ -650,8 +656,9 @@ def _decoded3(columns, row) -> dict:
     return out
 
 
-def add_skill(db, row: dict, sources, now: float) -> str:
-    """Write a new skill version (SKILL_NEW; `body` a dict), `proposed` with reason `induced`, and one reference
+def add_skill(db, row: dict, sources, now: float, *, reason: str = "induced") -> str:
+    """Write a new skill version (SKILL_NEW; `body` a dict), `proposed` with `reason` (`induced`, or `recovered` for a body
+    a review had retired), and one reference
     `skill -> episode` per source episode, in one transaction. Returns its id."""
     if set(row) != set(SKILL_NEW):
         raise ValidationError(f"a new skill names exactly {', '.join(SKILL_NEW)}")
@@ -664,7 +671,7 @@ def add_skill(db, row: dict, sources, now: float) -> str:
     values = {k: (_json(v) if k in _W3_JSON else v) for k, v in row.items()}
     with transaction(db):
         db.execute(_SQL_SKILL,
-                   (skill_id, *(values[k] for k in SKILL_NEW), "proposed", "induced", now, now, now))
+                   (skill_id, *(values[k] for k in SKILL_NEW), "proposed", reason, now, now, now))
         for episode_id in sources:
             add_ref(db, "skill", skill_id, "episode", episode_id)
     return skill_id

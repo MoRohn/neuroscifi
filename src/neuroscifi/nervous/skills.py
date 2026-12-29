@@ -51,7 +51,8 @@ secret's value: a value is a reference the authority checks against the plan (`v
   existence check is of the kind the final look shows. A lineage whose version in use was lost to a forget may
   have the same body induced again (`_free_again`), unless an earlier version returned (`after_forget`).
 - `propose(db, body, now)`: insert a body as a new version (what induction and lane N12's planted skills call);
-  `check_body` refuses a body outside the shape above.
+  `check_body` refuses a body outside the shape above. A body its lineage held is not proposed again, except one that
+  a review retired (RECOVERABLE, `_recoverable`), as a new version (`recovered`) with trials of its own.
 - `applicable(db, environment, percept, plan, ...)` (11.2.2-11.2.3): the active skill (the highest `lower`) whose
   environment and class are the percept's, whose verbs are the plan's, whose parameters all bind from the plan with
   their types, and whose `pre` passes on the percept, and whose `post` states exactly the relations the plan's goal
@@ -70,12 +71,14 @@ secret's value: a value is a reference the authority checks against the plan (`v
   `retired_carried(db, episode)`: an episode a skill the owner retired carried, which no longer serves as a worked
   example or a narrative.
 - `promote` (eligible -> active, one `nervous.procedural` ledger row `retain`; the active version of the lineage is
-  superseded in the same transaction; by the gate, only with `trial_variants` passed sandbox trials on record, else
-  Conflict `no_sandbox_trials`, CONTINUAL L5: the owner's own promotion is not held to it), `promote_validated` (the
-  gate, only when the settings say `validated`, only for skills drawn wholly from `home`), `demote` / `rollback`
-  (active -> rolled_back, ledger `revert`; a rollback and an automatic demotion restore the newest superseded version), `retire`, and `record_use`: a live use's outcome; two
-  failures in a row, two uses in a row whose task ended `unverified` (counted from 0 when a version is put back, L23), or after five uses a Wilson upper bound below the
-  settings' promotion floor, demote (11.4).
+  superseded in the same transaction; by the gate, only with the support `_unsupported` asks for, `trial_variants`
+  passed sandbox trials on record among it, CONTINUAL L5: the owner's own promotion is not held to it),
+  `promote_validated` (the gate, only when the settings say `validated`, only for skills drawn wholly from `home`),
+  `demote` / `rollback` (active -> rolled_back, ledger `revert`; a rollback restores the newest superseded version, an
+  automatic demotion the newest one that still qualifies, `_qualified`), `retire`, `recheck` (a restored copy asks
+  each skill in use again), and `record_use`: a live use's outcome; two failures in a row, two uses in a row whose
+  task ended `unverified` (counted from 0 when a version is put back, L23), or after five uses a Wilson upper bound
+  below the settings' promotion floor, demote (11.4).
 """
 
 from __future__ import annotations
@@ -109,6 +112,7 @@ CONTENT = ("text", "value")
 SOURCE_CHANNEL = "independent"
 DEMOTE_STREAK = 2
 DEMOTE_USES = 5
+RECOVERABLE = ("consolidated", "obsolete", "review")    # CONTINUAL L19: a body retired so may be proposed again
 WORDS = ("not_enough", "not_aligned", "unbound_parameter", "value_not_recorded", "no_name", "same_body",
          "no_plan", "induced", "not_inducible")
 # CONTINUAL L15: why a skill that fits a request by its goal (or its plan) stays quiet: the request's words are none of
@@ -156,6 +160,24 @@ def digest_of(body: dict) -> str:
     """The body's digest without its provenance (two inductions of the same procedure have one digest)."""
     return hashlib.sha256(canonical({k: v for k, v in body.items() if k not in ("sources", "held")})
                           .encode("utf-8")).hexdigest()
+
+
+def contract_of(row: dict) -> str:
+    """What a skill does, whatever its lineage, its steps and the names of its parameters: the digest of its place, its
+    `post` and its `pre` (as sets), a parameter known by the checks it stands in. A body with no `post` says nothing of what
+    it does, and is its own contract. An undo refuses it (learning_gate.undo)."""
+    body = row["body"] or {}
+    parts = [[canonical(p) for p in body.get(key) or ()] for key in ("post", "pre")]
+    if not parts[0]:
+        return row["body_digest"]
+
+    def stands_in(name):
+        return [sorted(pr.PLACEHOLDER.sub(lambda m: "{*}" if m.group(1) == name else "{}", text)
+                       for text in part if "{" + name + "}" in text) for part in parts]
+    names = {name for part in parts for text in part for name in pr.PLACEHOLDER.findall(text)}
+    order = {name: n for n, name in enumerate(sorted(names, key=lambda name: (stands_in(name), name)))}
+    shape = [sorted(pr.PLACEHOLDER.sub(lambda m: "{%d}" % order[m.group(1)], text) for text in part) for part in parts]
+    return hashlib.sha256(canonical([row["environment"], row["env_class"], *shape]).encode("utf-8")).hexdigest()
 
 
 # ---- what a stored summary is to the predicates ----------------------------------------------------------------------
@@ -360,19 +382,32 @@ def propose(db, body: dict, now: float, *, origin_device: str = "home", again: b
             lineage: str | None = None) -> str | None:
     """Insert `body` as the next version of its lineage (its class's when None), `proposed`, with references to its sources
     and held-back episodes; None when a version of the lineage already has this body (nothing is inserted; `again`: the
-    same body is inserted, for its sources, `_grown`). Its id otherwise."""
+    same body is inserted, for its sources, `_grown`) and may not return (`_recoverable`). Its id otherwise."""
     check_body(body)
     lineage = lineage or _class_lineage(body)
     digest = digest_of(body)
     with record.transaction(db):
         versions = db.execute("SELECT version, body_digest FROM nervous_skills WHERE lineage=?", (lineage,)).fetchall()
-        if not again and any(d == digest for _v, d in versions):
+        known = not again and any(d == digest for _v, d in versions)
+        if known and not _recoverable(db, body, lineage, digest):
             return None
         row = {"lineage": lineage, "version": max((v for v, _d in versions), default=0) + 1,
                "environment": body["environment"], "env_class": body["env_class"],
                "intent_class": body["intent_class"], "verbs": list(body["verbs"]), "body": body,
                "body_digest": digest, "support": len(body["sources"]), "origin_device": origin_device}
-        return record.add_skill(db, row, list(body["sources"]) + list(body["held"]), now)
+        return record.add_skill(db, row, list(body["sources"]) + list(body["held"]), now,
+                                reason="recovered" if known else "induced")
+
+
+def _recoverable(db, body: dict, lineage: str, digest: str) -> bool:
+    """Whether a body its lineage held may be proposed again (CONTINUAL L19): every version with it was retired as
+    RECOVERABLE says, none of the class with it was ended by the owner or rolled back, and the procedure was not undone."""
+    from ..instance import learning_gate as gate
+    same = [r for r in _of_class(db, body) if r["body_digest"] == digest]
+    held = [r for r in same if r["lineage"] == lineage]
+    return bool(held) and all(r["state"] == "retired" and r["reason"] in RECOVERABLE for r in held) \
+        and not any(r["state"] == "rolled_back" or r["reason"] == "owner" and r["state"] == "retired" for r in same) \
+        and not gate.undone(db, gate.skill_change(db, held[0]))
 
 
 # ---- the sources of an induction -------------------------------------------------------------------------------------
@@ -1201,43 +1236,109 @@ def home_only(db, row: dict) -> bool:
         f"SELECT 1 FROM nervous_episodes WHERE id IN ({marks}) AND device<>'home'", sources).fetchone()
 
 
+def _unsupported(db, row: dict, cfg=None) -> str | None:
+    """Why the gate does not put a version in use, None when it does (CONTINUAL L5): the learning gate does not allow it;
+    it is not drawn from `home`; it rests on a source the owner took back (`_taken_back`); it is of a class whose refused
+    words a restore could not keep (`record.words_lost`); or it passed fewer than `cfg.trial_variants` (the settings' when
+    None) sandbox trials."""
+    from ..instance import learning_gate as gate
+    skill_id, answer = row["id"], gate.tier(db, gate.skill_change(db, row))
+    if answer.tier != "automatic":
+        return f"{answer.reason}: the learning gate does not put skill {skill_id} in use; the owner may promote it"
+    if not home_only(db, row):
+        return f"skill {skill_id} is not drawn from this machine alone: only the owner promotes it"
+    if any(map(_taken_back(db, row), record.skill_sources(db, skill_id))):
+        return f"refused_source: skill {skill_id} rests on a task the owner took back; the owner may promote it"
+    if record.words_lost(db, _class_lineage(row)):
+        return (f"refused_source: skill {skill_id} may be one the owner took back before this copy was restored; the owner "
+                "may promote it")
+    ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
+                     (skill_id,)).fetchone()[0]
+    need = (config.load(db).config if cfg is None else cfg).trial_variants
+    if ran < need:
+        return f"no_sandbox_trials: skill {skill_id} passed {ran} of the {need} it needs; the owner may promote it"
+    return None
+
+
+def _by_owner(db, row: dict) -> bool:
+    """Whether the owner put a version that is or was in use there (its ledger row, or its reason)."""
+    return row["reason"] == "owner" or db.execute(
+        "SELECT 1 FROM improvement_ledger WHERE id=? AND decision='retain' AND decided_by='owner'",
+        (row["ledger_id"],)).fetchone() is not None
+
+
+def _unfit(db, row: dict) -> bool:
+    """What is asked even of a version the owner put in use (CONTINUAL L19): whether the owner took it or a lesson of it
+    back, a lesson is no longer held, or a skill it is built from is gone or has another body now (L20)."""
+    from ..instance import learning_gate as gate
+    body = {"sources": (), "held": (), **(row["body"] or {})}
+    return gate.undone(db, gate.skill_change(db, row)) \
+        or not record.refused_sources(db, _class_lineage(row)).isdisjoint(body["sources"]) \
+        or any(record.episode(db, e) is None for e in (*body["sources"], *body["held"])) \
+        or any(not any(r["body_digest"] == pin.get("digest") for r in record.skills(
+            db, lineage=pin.get("lineage") or "", state=("active", "superseded"))) for pin in body.get("uses") or ())
+
+
+def _qualified(db, row: dict) -> dict | None:
+    """The version that takes over from one that failed in use: the newest superseded one that is fit and, unless the
+    owner put it in use, still has the gate's support, and whose body is neither the failed one nor one stopped before
+    (CONTINUAL L5, L20)."""
+    versions = record.skills(db, lineage=row["lineage"])
+    out = {row["body_digest"], *(r["body_digest"] for r in versions if _stopped(db, r))}
+    return next((r for r in sorted(versions, key=lambda r: -r["version"])
+                 if r["state"] == "superseded" and r["body_digest"] not in out and not _unfit(db, r)
+                 and (_by_owner(db, r) or _unsupported(db, r) is None)), None)
+
+
+def _allow(db, row: dict) -> None:
+    """The owner puts a version in use: the refusals of it, of its sources and of every other task asked in their words
+    end (CONTINUAL L23: the later act wins; L24)."""
+    from ..instance import learning_gate as gate
+    words = {_asked(db, e) for e in (row["body"] or {}).get("sources", ())} - {None}
+    refused = record.refused_sources(db, _class_lineage(row))
+    record.allow_sources(db, _class_lineage(row), {*record.skill_sources(db, row["id"]),
+                                                   *(e for e in refused if _asked(db, e) in words)})
+    gate.allow(db, f"skill.{row['lineage']}", f"contract.{contract_of(row)}")
+
+
+def recheck(db, now: float, live_refusals: list, ended: set) -> int:
+    """In a restored copy (record.carry): each skill in use is asked again, and one that is unfit, or that the learning gate
+    does not allow and the owner did not put in use, is set aside (`quarantined`) with a review due. A refusal only the
+    archive holds does not count against a skill the owner put in use since (`live_refusals`: the live file's; `ended`: the
+    skills the archive holds as retired or rolled back, which no such refusal is older than). Returns how many."""
+    from ..instance import learning_gate as gate
+    count = 0
+    for row in record.skills(db, state="active", limit=1_000_000):
+        mine, own = _by_owner(db, row), _class_lineage(row)
+        targets = {f"skill.{row['lineage']}", *(f"skill.{own}.{e}" for e in (row["body"] or {}).get("sources", ()))}
+        if mine and row["id"] not in ended and targets.isdisjoint(m[0] for m in live_refusals):
+            _allow(db, row)
+        if _unfit(db, row) or not mine and gate.tier(db, gate.skill_change(db, row)).tier != "automatic":
+            record.move_skill(db, row["id"], "active", "quarantined", "restore", now)
+            record.add_review(db, row["id"], "restore", now)
+            count += 1
+    return count
+
+
 def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
-    of the lineage, if any, is superseded in the same transaction. The owner's promotion ends the refusal of the version's
-    sources (`_refuse_sources`; CONTINUAL L23: the later act wins) and of every other task asked in their words (L24).
-    The gate refuses (Conflict) a skill not drawn from `home`, one that rests on a source the owner took back
-    (`_taken_back`), any of a class whose refused words a restore could not keep (`record.words_lost`), and one with fewer
-    than `cfg.trial_variants` (the settings' when None) passed sandbox trials. Returns {"active", "superseded"}."""
+    of the lineage, if any, is superseded in the same transaction. The owner's promotion ends what was refused of
+    the version (`_allow`). The gate refuses (Conflict) one without the support it asks for (`_unsupported`). Returns {"active", "superseded"}."""
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
     with record.transaction(db):
         row = _row(db, skill_id)
         if row["state"] != "eligible":
             raise Conflict(f"skill {skill_id} is {row['state']}, not eligible")
-        if by == "validated" and not home_only(db, row):
-            raise Conflict(f"skill {skill_id} is not drawn from this machine alone: only the owner promotes it")
-        if by == "validated" and any(map(_taken_back(db, row), record.skill_sources(db, skill_id))):
-            raise Conflict(f"refused_source: skill {skill_id} rests on a task the owner took back; the owner may "
-                           "promote it")
-        if by == "validated" and record.words_lost(db, _class_lineage(row)):
-            raise Conflict(f"refused_source: skill {skill_id} may be one the owner took back before this copy was "
-                           "restored; the owner may promote it")
-        if by == "validated":
-            ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
-                             (skill_id,)).fetchone()[0]
-            need = (config.load(db).config if cfg is None else cfg).trial_variants
-            if ran < need:
-                raise Conflict(f"no_sandbox_trials: skill {skill_id} passed {ran} of the {need} it needs; the owner "
-                               "may promote it")
+        why = _unsupported(db, row, cfg) if by == "validated" else None
+        if why is not None:
+            raise Conflict(why)
         old = db.execute("SELECT id FROM nervous_skills WHERE lineage=? AND state='active'",
                          (row["lineage"],)).fetchone()
         if old is not None:
             record.move_skill(db, old[0], "active", "superseded", "superseded_by_version", now)
         if by == "owner":
-            words = {_asked(db, e) for e in (row["body"] or {}).get("sources", ())} - {None}
-            refused = record.refused_sources(db, _class_lineage(row))
-            record.allow_sources(db, _class_lineage(row), {*record.skill_sources(db, skill_id),
-                                                           *(e for e in refused if _asked(db, e) in words)})
+            _allow(db, row)
         ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row), decision="retain",
                                    decided_by="owner" if by == "owner" else "gate", now=now)
         record.move_skill(db, skill_id, "eligible", "active", by, now, ledger_id=ledger)
@@ -1264,22 +1365,28 @@ def promote_validated(db, now: float, cfg=None) -> list[str]:
 
 
 def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: bool = False) -> dict:
-    """active -> rolled_back (`reason` "owner" or "live_failure") with one ledger row `revert`; with `restore` the
-    newest superseded version of the lineage returns to active (`restored_by_rollback`). Returns {"rolled_back",
-    "restored"}."""
+    """active -> rolled_back (`reason` "owner" or "live_failure") with one ledger row `revert`; with `restore` an
+    earlier version of the lineage returns to active (`restored_by_rollback`): the newest superseded one for the owner,
+    and after live failures the newest that qualifies (`_qualified`), else none, and a review is due. Returns
+    {"rolled_back", "restored"}."""
     if reason not in ("owner", "live_failure"):
         raise ValidationError("a skill is demoted by the owner or by its live failures")
     with record.transaction(db):
         row = _row(db, skill_id)
         if row["state"] != "active":
             raise Conflict(f"skill {skill_id} is {row['state']}, not active")
-        found = db.execute("SELECT id, version FROM nervous_skills WHERE lineage=? AND state='superseded' "
-                           "ORDER BY version DESC LIMIT 1", (row["lineage"],)).fetchone() if restore else None
+        if not restore:
+            found = None
+        elif reason == "owner":
+            found = max(record.skills(db, lineage=row["lineage"], state="superseded"), key=lambda r: r["version"],
+                        default=None)
+        else:
+            found = _qualified(db, row)
         unverified = (row["evidence"] or {}).get("unverified_streak", 0)
         ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row) | {
             "live_passed": row["live_passed"], "live_failed": row["live_failed"]}
             | ({"unverified_streak": unverified} if unverified else {})
-            | ({"restored_version": found[1]} if found is not None else {}), decision="revert",
+            | ({"restored_version": found["version"]} if found is not None else {}), decision="revert",
             decided_by="owner" if reason == "owner" else "gate", now=now)
         if reason == "owner":
             _refuse_sources(db, row)
@@ -1288,8 +1395,10 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
             follow_marks(db, row, _verified(db, row))
         back = None
         if found is not None:
-            back = found[0]
+            back = found["id"]
             _put_back(db, back, now)
+        elif restore and reason == "live_failure" and record.present(db, "nervous_reviews"):
+            record.add_review(db, skill_id, "live_failure", now)
     return {"rolled_back": skill_id, "restored": back}
 
 
@@ -1465,5 +1574,5 @@ def record_use(db, skill_id: str, passed: bool | None, now: float, cfg=None) -> 
 
 __all__ = ["GOAL_PLACES", "MAX_GOAL_FOUND", "MAX_STEPS", "NoSkill", "QUIET", "SCHEMA", "Seen", "WORDS",
            "acknowledged", "anti_unify", "applicable", "bind_all", "bind_steps", "bindings", "candidates",
-           "check_body", "demote", "digest_of", "due", "goal_bindings", "induce", "lineage_of", "masked", "matching", "material", "params_of", "plan_said", "promote", "promote_validated",
-           "propose", "quiet", "record_use", "resolve", "retire", "rollback", "seen", "told", "type_ok"]
+           "check_body", "contract_of", "demote", "digest_of", "due", "goal_bindings", "induce", "lineage_of", "masked", "matching", "material", "params_of", "plan_said", "promote", "promote_validated",
+           "propose", "quiet", "recheck", "record_use", "resolve", "retire", "rollback", "seen", "told", "type_ok"]

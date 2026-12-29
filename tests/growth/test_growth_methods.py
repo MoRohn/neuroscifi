@@ -47,7 +47,7 @@ def test_an_adopted_version_takes_the_slot_and_a_revert_gives_it_back(db):
     base = methods.active(db, *SLOT, T0)[0]
     mid = challenge(db)
     assert methods.active(db, *SLOT, T0)[0] == base and methods.get(db, mid)["parent"] == base
-    row = methods.adopt(db, mid, {"wins": 9, "losses": 2}, T0 + 1)
+    row = methods.adopt(db, mid, kit.WON, T0 + 1)
     assert methods.active(db, *SLOT, T0)[:2] == (mid, "fewest_components")
     assert states(db) == {"goal_order": "superseded", "fewest_components": "adopted"}
     back = methods.revert(db, mid, {"verified_drop": 0.1}, T0 + 2)
@@ -61,9 +61,9 @@ def test_an_adopted_version_takes_the_slot_and_a_revert_gives_it_back(db):
 
 def test_a_version_retained_leaves_again_on_a_later_live_failure_and_nothing_brings_it_back(db):
     mid = challenge(db)
-    methods.adopt(db, mid, {}, T0 + 1)
+    methods.adopt(db, mid, kit.WON, T0 + 1)
     methods.revert(db, mid, {}, T0 + 90 * kit.DAY)
-    for refused in (lambda: methods.adopt(db, mid, {}, T0), lambda: methods.reject(db, mid, {}, T0),
+    for refused in (lambda: methods.adopt(db, mid, kit.WON, T0), lambda: methods.reject(db, mid, {}, T0),
                     lambda: methods.revert(db, mid, {}, T0)):
         with pytest.raises(Conflict):
             refused()

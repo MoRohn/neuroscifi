@@ -18,6 +18,7 @@ move nothing: the caller queues them (`queue_step`) and closes the opportunity.
 from __future__ import annotations
 
 from collections import namedtuple
+import json
 
 from ..instance import learning_gate
 from ..instance.errors import Conflict, LostLease, NotFound, ValidationError
@@ -64,7 +65,10 @@ def _skill(db, ref: str) -> dict | None:
     """The skill an id or a "skill:<id>" names, while it is held with its body."""
     cursor = db.execute("SELECT * FROM nervous_skills WHERE id=? AND body IS NOT NULL", (ref.removeprefix("skill:"),))
     row = cursor.fetchone()
-    return dict(zip([c[0] for c in cursor.description], row)) if row else None
+    if row is None:
+        return None
+    found = dict(zip([c[0] for c in cursor.description], row))
+    return dict(found, body=json.loads(found["body"]))
 
 
 def _held(db, kind: str, ref: str) -> bool:

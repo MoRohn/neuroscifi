@@ -1438,7 +1438,7 @@ def _replay(copy, forgets, now):
     archived_removed = {"artifact_bytes": _artifact_store().replay_archived(copy),
                         "captures": _capture_store().replay_archived(copy)}
     # And the nervous grants and usage (schema 29): the live file's rows verbatim (AMENDMENTS B4).
-    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy, ledger)
+    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy, ledger, now=now)
     # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
     nervous_carried.update(_nervous_record().empty_mesh(copy))
     # And foresight's corrections and version states (schema 38): the live file's (the replayed forgets' triggers

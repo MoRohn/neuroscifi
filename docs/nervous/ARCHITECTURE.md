@@ -414,7 +414,13 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   forgetting the first one does not bring the wording back; when all of them are forgotten, the removal is forgotten
   with them. A copy restored from an archive older than such a task does not hold it, so its words are not known there:
   in that copy no skill of the class is put in use but by the owner (`record.words_lost`). The owner's later promotion of
-  a version ends the refusal of its sources and of every other task asked in their words. Two uses in a row
+  a version ends the refusal of its sources and of every other task asked in their words. The undo refuses the
+  procedure too, by what it does (`skills.contract_of`), so the gate puts it in use under no other lineage; a skill for
+  other words that was in use beside it stays. After live failures an earlier version returns only if it is another body,
+  the owner took nothing of it back, its lessons are held and, unless the owner promoted it, it still has the gate's
+  support (`skills._qualified`); otherwise none does and a review is due. A restored copy asks each skill in use again
+  (`skills.recheck`): one refused, or with a lesson or a part missing, is set aside as `quarantined`. A retired body is
+  proposed again only when it was retired as `consolidated`, `obsolete` or by a `review`. Two uses in a row
   whose task ended `unverified` demote as two failures do; the row starts again when a version is put back, and a use
   whose place could not be compared (`place_unchecked`), or whose checks all held before the task (every claim
   `unchanged`), is not counted. The forget of a source of the version in use
