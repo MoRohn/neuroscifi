@@ -1425,7 +1425,8 @@ def _allow(db, row: dict) -> None:
     refused = record.refused_sources(db, _class_lineage(row))
     record.allow_sources(db, _class_lineage(row), {*record.skill_sources(db, row["id"]),
                                                    *(e for e in refused if _asked(db, e) in words)})
-    gate.allow(db, f"skill.{row['lineage']}", f"contract.{contract_of(row)}", f"part_undone.{row['id']}")
+    gate.allow(db, f"skill.{row['lineage']}", f"part_undone.{row['id']}",
+               f"contract.{contract_of(row)}", f"taken.{contract_of(row)}")
 
 
 def recheck(db, now: float, live_refusals: list, ended: set) -> int:
@@ -1706,14 +1707,17 @@ def take_back(db, skill_id: str, now: float) -> dict:
     retired, one that already left use stays where it is; each time its own sources are refused, and a review still due is
     closed. The version in use that it was joined into stays in use for the other words alone. Returns the skill as it was;
     Conflict for one that left use and that the owner already took back itself (not only a skill it is built from)."""
+    from ..instance import learning_gate as gate
     with record.transaction(db):
         row = _row(db, skill_id)
+        # (a version that was in use is not taken back yet when only one that waited, and does the same, was)
+        itself = row["reason"] == "owner" or not gate.waited_only(db, contract_of(row))
         if row["state"] == "active":
             demote(db, skill_id, now, reason="owner")
         elif row["state"] in ("proposed", "eligible", "quarantined"):
             retire(db, skill_id, now)
-        elif any([target, 0] in record._refusals(db) for target in (
-                f"skill.{row['lineage']}", f"contract.{contract_of(row)}")) and not (_into(db, row) and set(
+        elif ([f"skill.{row['lineage']}", 0] in record._refusals(db)
+              or itself and [f"contract.{contract_of(row)}", 0] in record._refusals(db)) and not (_into(db, row) and set(
                     record.skill_sources(db, skill_id)) - record.refused_sources(db, _class_lineage(row))):
             raise Conflict(f"skill {skill_id} was taken back already")
         else:

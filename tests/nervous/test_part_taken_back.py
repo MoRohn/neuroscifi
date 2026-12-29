@@ -2,14 +2,16 @@
 transaction, with its routes, and says so; it comes back with a part that was only set aside, and never with one the owner
 took back, not even when the owner allows that part again or restores an old archive."""
 from contextlib import closing
+import json
 
 import pytest
 
 import composekit as kit
 from composekit import trip
+from neuroscifi.growth import process, store as growth
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
-from neuroscifi.instance.errors import Conflict
-from neuroscifi.nervous import compose, learn, record, skills
+from neuroscifi.instance.errors import Conflict, NotFound
+from neuroscifi.nervous import compose, learn, record, skills, trials
 
 DAY = 86400.0
 ASIDE = ("quarantined", "dependency")
@@ -125,6 +127,103 @@ def test_the_undo_of_the_replaced_version_a_composite_is_built_on_takes_it_along
     assert me.row("rename")["state"] == "superseded" and stands(me, whole)[0] == "active"
     gate.undo(me.db, me.named["rename"], me.clock())
     assert stands(me, whole) == ASIDE
+
+
+def versions(me, waiting=True):
+    """The part "rename" with its first version replaced by a second and, with `waiting`, a third that waits; all do the
+    same: (the second's id, the third's)."""
+    part, made = me.row("rename"), []
+    for n in range(1, 3 if waiting else 2):
+        other = json.loads(json.dumps(part["body"]).replace('"p1"', f'"p{n + 6}"').replace("{p1}", f"{{p{n + 6}}}"))
+        made.append(skills.propose(me.db, other, me.clock(), lineage=part["lineage"]))        # (other names within)
+        assert trials.evaluate(me.db, made[-1], me.clock(), db_path=me.path)["state"] == "eligible"
+        if n == 1:
+            assert learn.promote(me.db, made[0], me.clock(), lambda _db, _operations: None)[0] == "promote"
+    rows = [me.row("rename"), *map(me.row, made)]
+    assert [r["state"] for r in rows] == ["superseded", "active", "eligible"][:len(rows)]
+    assert len({skills.contract_of(r) for r in rows}) == 1 and len({r["body_digest"] for r in rows}) == len(rows)
+    return made[0], made[-1]
+
+
+@pytest.fixture
+def replaced(me):
+    """A composite that pins the first version of a part, whose body no later version has: (its row, the second, the
+    third)."""
+    whole = me.in_use()
+    return whole, *versions(me)
+
+
+def test_the_undo_of_a_version_that_waits_leaves_the_composite_and_the_part_in_use(me, replaced, tmp_path):
+    whole, second, third = replaced
+    pin = next(p for p in whole["body"]["uses"] if p["skill"] == me.named["rename"])
+    gate.undo(me.db, third, me.clock())
+    assert (me.row(third)["state"], me.row(third)["reason"]) == ("retired", "owner")
+    assert me.row(second)["state"] == stands(me, whole)[0] == "active" and compose.lost(me.db, pin) == ""
+    assert not skills._part_taken(me.db, me.row(whole["id"])) and not skills._unfit(me.db, me.row(whole["id"]))
+    archived = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
+    checkpoints.restore(me.db, archived, tmp_path / "copy.sqlite", me.clock() + 100)
+    with closing(store.open_existing(tmp_path / "copy.sqlite")) as copy:
+        assert record.skill(copy, whole["id"])["state"] == "active"
+    assert review(me, whole) == "upgrade"                                          # it moves on to the version in use
+    (now,) = record.skills(me.db, lineage=whole["lineage"], state="active")
+    assert second in {p["skill"] for p in now["body"]["uses"]}
+
+
+@pytest.mark.parametrize("which", ["the one in use", "the pinned one"])
+@pytest.mark.parametrize("waiting", [False, True], ids=["alone", "after a waiting one"])
+def test_the_undo_of_the_part_itself_ends_the_composite_even_after_that_of_a_waiting_one(me, tmp_path, which, waiting):
+    whole = me.in_use()
+    second, third = versions(me, waiting)
+    archived = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
+    if waiting:
+        gate.undo(me.db, third, me.clock())
+        assert stands(me, whole)[0] == "active"
+    taken = second if which == "the one in use" else me.named["rename"]
+    gate.undo(me.db, taken, me.clock())
+    assert stands(me, whole) == ASIDE and skills._part_taken(me.db, me.row(whole["id"]))
+    assert me.row(second)["state"] == ("rolled_back" if which == "the one in use" else "active")
+    with pytest.raises(NotFound, match="already"):
+        gate.undo(me.db, taken, me.clock())
+    checkpoints.restore(me.db, archived, tmp_path / "copy.sqlite", me.clock() + 100)
+    with closing(store.open_existing(tmp_path / "copy.sqlite")) as copy:
+        assert record.skill(copy, whole["id"])["state"] == "quarantined"
+        assert skills._part_taken(copy, record.skill(copy, whole["id"]))
+
+
+def test_an_undo_of_the_part_is_not_made_less_by_an_archive_that_knows_only_of_the_waiting_one(me, replaced, tmp_path):
+    """The archive holds the undo of the version that waited; since then the owner allowed the procedure, and took back the
+    very version the composite is built on."""
+    whole, _second, third = replaced
+    gate.undo(me.db, third, me.clock())
+    archived = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
+    allowed_again(me, "rename")
+    gate.undo(me.db, me.named["rename"], me.clock())
+    assert stands(me, whole) == ASIDE
+    checkpoints.restore(me.db, archived, tmp_path / "copy.sqlite", me.clock() + 100)
+    with closing(store.open_existing(tmp_path / "copy.sqlite")) as copy:
+        assert not gate.spared(copy, record.skill(copy, me.named["rename"]))
+        assert record.skill(copy, whole["id"])["state"] == "quarantined"
+
+
+def test_what_growth_noted_of_the_composite_ends_with_the_part_and_not_with_a_waiting_version(me, replaced):
+    whole, _second, third = replaced
+    noted = process.notice(me.db, kind="composite", source="failure", environment="files", env_class=whole["env_class"],
+                           effect_class=whole["intent_class"], shape={"verbs": whole["verbs"]}, now=me.clock(),
+                           evidence=[("episode", whole["body"]["sources"][0])],
+                           components=[p["skill"] for p in whole["body"]["uses"]])
+    gate.undo(me.db, third, me.clock())
+    assert growth.get(me.db, noted.id)["state"] == "noted"
+    gate.undo(me.db, me.named["rename"], me.clock())
+    held = growth.get(me.db, noted.id)
+    assert (held["state"], held["decision_reason"]) == ("withdrawn", "undone")
+
+
+def test_a_waiting_version_undone_after_the_part_itself_changes_nothing_of_that(me, replaced):
+    whole, second, third = replaced
+    gate.undo(me.db, me.named["rename"], me.clock())
+    gate.undo(me.db, third, me.clock())
+    pin = next(p for p in whole["body"]["uses"] if p["skill"] == me.named["rename"])
+    assert stands(me, whole) == ASIDE and compose.lost(me.db, pin) == "undone" and me.row(second)["state"] == "active"
 
 
 @pytest.mark.parametrize("was", ["in use", "waiting", "set aside"])

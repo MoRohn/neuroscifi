@@ -332,7 +332,7 @@ def standing(db, body: dict, states=("active", "superseded")) -> str:
     `component_inactive` (it is in none of `states`: one that failed, was set aside or retired)."""
     from ..instance import learning_gate as gate
     rows = [pinned(db, pin) for pin in body.get("uses") or ()]
-    if any(r is not None and gate.undone(db, gate.skill_change(db, r)) for r in rows):
+    if any(r is not None and gate.undone(db, gate.skill_change(db, r)) and not gate.spared(db, r) for r in rows):
         return "undone"
     return "unresolved" if None in rows else "" if all(r["state"] in states for r in rows) else "component_inactive"
 
@@ -342,7 +342,7 @@ def lost(db, pin: dict) -> str:
     version of it is in use, or none in use or replaced has the pinned body)."""
     from ..instance import learning_gate as gate
     row = pinned(db, pin)
-    if row is not None and gate.undone(db, gate.skill_change(db, row)):
+    if row is not None and gate.undone(db, gate.skill_change(db, row)) and not gate.spared(db, row):
         return "undone"
     stays = row is not None and row["state"] in ("active", "superseded")
     return "" if stays and record.skills(db, lineage=pin["lineage"], state="active") else "left"
