@@ -28,7 +28,8 @@ The plan (phase, step word, kind):
                    (probed)             the routes' decay, and skills induced from verified episodes (NERVOUS SPEC
                                         14.1, AMENDMENTS F1); the probe is the sub-step's own pass record. While
                                         Rest is on, growth's steps instead, which may submit one look outside as a
-                                        task of this cycle (_Night), taken in by phase C's harvest
+                                        task of this cycle (_Night), taken in by phase C's harvest; the first
+                                        nervous.trial after it reads what came, then tries what it may give a hint to
                  foresight.consolidate  only while the individual's foresight mode is not off (absent reads off;
                    (probed)             PREDICTIVE): foresight's consolidation (foresight/learn.py sleep_step) turns
                                         the resolved decision records into a candidate version and moves it to shadow,
@@ -1257,10 +1258,14 @@ class _Night:
         return (
             consolidate.exploring(db)
             and explore.spent_today(db, self.ctx.now) < config.load(db).config.night_operations
-            and _done(db, self.ctx.cycle["id"], "discover", "harvest") is None
+            and self.waits()
             and _gate(self.ctx)["stop"] is None
             and _spent(self.ctx) is None
         )
+
+    def waits(self) -> bool:
+        """Whether this cycle has still to wait for its tasks (phase C's harvest), so that a sub-step comes after it."""
+        return _done(self.ctx.db, self.ctx.cycle["id"], "discover", "harvest") is None
 
     def budget(self, base) -> dict:
         return _task_budget(self.ctx.db, base, cycle.left_now(self.ctx.db, self.ctx.cycle))

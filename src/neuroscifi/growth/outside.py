@@ -28,7 +28,6 @@ from .process import Result, Stopped
 HOUR, DAY = 3600.0, 86400.0
 KEEP = 30 * DAY                                     # a look that could not be carried out by then expires
 APART = 2 * DAY                                     # between two looks for the same (budgets counts an opportunity so, too)
-WAIT = 900.0                                        # between two looks at an unfinished task
 # what an acquisition ended with that a look outside may help with: its skill was tried and did not hold, or none was made
 FAILED = ("trial_failed", "insufficient", "not_inducible")
 _CAPABILITY = "capability:"                         # webcortex.autonomy.CAPABILITY
@@ -259,19 +258,31 @@ def evidence(db, task_id: str, page: dict) -> str:
     return "cached" if page["retrieval_mode"] == "cache" else "live"
 
 
+def _task(db, opportunity_id: str) -> tuple:
+    """(the id, the status) of the research task of a look; a status of None: it was forgotten."""
+    task = next((ref for _, _, ref in store.refs(db, "opportunity", opportunity_id, "task")), None)
+    row = db.execute("SELECT status FROM web_tasks WHERE id=?", (task,)).fetchone() if task else None
+    return task, row[0] if row else None
+
+
+def arrived(db, opportunity_id: str) -> bool:
+    """Whether a look can be read: its task has ended, or is gone. Until then its `harvest` step is not taken."""
+    status = _task(db, opportunity_id)[1]
+    return status is None or status in _FINISHED
+
+
 def harvest(worker, step, renew) -> Result:
     from ..webcortex import safety, state
 
     db, now = worker.db, worker.now
     held = store.get(db, step["opportunity_id"])
-    task = next((ref for _, _, ref in store.refs(db, "opportunity", held["id"], "task")), None)
-    status = db.execute("SELECT status FROM web_tasks WHERE id=?", (task,)).fetchone() if task else None
-    if status and status[0] not in _FINISHED:
-        raise Stopped("unavailable", now + WAIT)
+    task, status = _task(db, held["id"])
+    if not arrived(db, held["id"]):
+        raise Stopped("unavailable")
     out = {"sources": 0, "hints": 0}
     with store.transaction(db):
         queue.assert_held(db, step["id"], worker.holder)
-        for page in state.sources(db, task) if status and status[0] in _READABLE else ():
+        for page in state.sources(db, task) if status in _READABLE else ():
             address = page["canonical_url"]
             known = identity(address)
             texts = [t for (t,) in db.execute("SELECT text FROM web_claims WHERE task_id=? AND source_id=? ORDER BY "

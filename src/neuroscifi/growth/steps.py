@@ -29,7 +29,8 @@ The kinds that have an executor (EXECUTORS), each done by one function of nervou
   the ways may change, and only while no other step can be taken.
 - `research`, `harvest`: the look outside for a class whose skill failed (growth/outside.py). A Rest period submits, and a
   Sleep cycle within its own limits (`may_look`); `research`, the setting rest.research_tasks, counts both. The task itself
-  is the research worker's.
+  is the research worker's, and `harvest` is there to take once it has ended; growth_steps.mode says for each of the two in
+  which mode it was done. In a cycle a trial comes after the look that may order it (`after_looks`).
 
 No step calls a model, opens a socket or touches a real place. Sandbox operations are charged to the day's one total
 (`cap`, the setting rest.trial_operations), a comparison's also to the share of it that such work has, in the transaction
@@ -257,7 +258,7 @@ class _Worker:
 
     def ranked(self, left: float) -> list[dict]:
         """The steps to take, first first, each with the figures it was placed by; `rule`: that of the choice of steps."""
-        times, outcomes, found, last = self.times(), self.outcomes(), [], []
+        times, outcomes, found, last, coming = self.times(), self.outcomes(), [], [], []
         rule = self.version("selection", "rank")[1]
         chosen = len(forecasts.forecasts(self.db, kind="step_choice"))
         for step in queue.ready(self.db, self.now):
@@ -268,6 +269,9 @@ class _Worker:
             if step["kind"] in LEFT_OUT and LEFT_OUT[step["kind"]] in self.off:
                 continue
             held = store.get(self.db, step["opportunity_id"])
+            if step["kind"] == "harvest" and not outside.arrived(self.db, held["id"]):
+                coming.append(held)
+                continue
             if lifecycle.waits(self.db, held, self.now):
                 continue
             errors, lost = queue.returns(step)
@@ -290,7 +294,22 @@ class _Worker:
                 step["kind"], why["demand"], why["value"], times, outcomes, int(seed[:12], 16)),
                 "id": step["id"], "kind": step["kind"], "since": held["created_at"], "score": why["score"],
                           "check_s": why["timing"]["check_s"], "why": why, "begun": step["intent"] is not None})
-        return planner.screen(planner.rank(found, left, rule), self.version("discovery", "rank")[1]) + last
+        ranked = planner.screen(planner.rank(found, left, rule), self.version("discovery", "rank")[1])
+        return self.after_looks(ranked, coming) + last
+
+    def after_looks(self, ranked: list[dict], coming: list[dict]) -> list[dict]:
+        """In a Sleep cycle, the steps without the trials that a look for the same may still say something to: one to
+        submit or to read among `ranked`, or one of `coming`, whose task runs, while the cycle still waits for its tasks.
+        They are there again in the sub-steps after that, whatever the look brought."""
+        if self.night is None:
+            return ranked
+        looks = [self.held(s) for s in ranked if s["kind"] in ("research", "harvest")]
+        effects = {outside.effect_of(self.db, o) for o in looks + (coming if self.night.waits() else [])} - {None}
+        return [s for s in ranked if s["kind"] != "trial" or outside.effect_of(self.db, self.held(s)) not in effects] \
+            if effects else ranked
+
+    def held(self, chosen: dict) -> dict:
+        return store.get(self.db, queue.get(self.db, chosen["id"])["opportunity_id"])
 
     # ---- doing it ----------------------------------------------------------------------------------------------------
 
