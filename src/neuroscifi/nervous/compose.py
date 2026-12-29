@@ -428,7 +428,8 @@ def unsupported(db, row: dict, cfg) -> str | None:
 def bases(db, body: dict) -> list[dict]:
     """The starting places of a composite's sandbox trials (spec 6.4), each {plan, params, files}: a base of every
     component put in one listing, of the first MAX_BASES ways to choose them those in which no names clash; and before them the
-    verified requests for the whole among its sources (learn.combine), as they stand."""
+    verified requests for the whole among its sources (learn.combine), as they stand. One put together also has `episode`:
+    the first component's lesson in it."""
     from . import trials
     rows = [pinned(db, pin) for pin in body["uses"]]
     held = [trials._bases(db, r["body"]) if r is not None else [] for r in rows]
@@ -473,7 +474,8 @@ def _united(body: dict, rows, chosen) -> dict | None:
     if _missing(effects, files) or any(set(e.makes) - e.needs - set(e.reads) & set(files) for e in effects):
         return None
     plan = {"intentions": intentions, "goal": skills.bind_all(body["post"], values), "once": " ".join(once)}
-    return None if skills.bindings(body, plan) is None else {"plan": plan, "params": skills.params_of(plan), "files": files}
+    return None if skills.bindings(body, plan) is None else {
+        "plan": plan, "params": skills.params_of(plan), "files": files, "episode": chosen[0]["id"]}
 
 
 def contents(body: dict, plan: dict, files: dict, seed: str) -> dict:

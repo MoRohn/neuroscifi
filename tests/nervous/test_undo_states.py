@@ -189,3 +189,46 @@ def test_a_live_demotion_takes_back_the_steps_of_the_skill(me):
         me.clock.advance(60)
         skills.record_use(me.db, row["id"], None, me.clock())
     assert me.skill(row)["state"] == "rolled_back" and moves(me) == learned
+
+
+def forget(me, episode_id):
+    governance.forget_research(me.db, record.episode(me.db, episode_id)["task_id"], me.clock())
+
+
+def test_forgetting_a_lesson_takes_back_the_steps_of_the_skill_it_ends_once(me):
+    first, taught = two_versions(me)
+    learned = moves(me)
+    assert fires(me, 1) and fires(me, 2) and moves(me) != learned
+    me.clock.advance(60)
+    governance.forget_research(me.db, taught, me.clock())            # the first version is back in use
+    assert me.skill(first)["state"] == "active" and moves(me) == learned
+    me.clock.advance(60)
+    assert fires(me, 3) and moves(me) != learned
+    me.clock.advance(60)
+    forget(me, first["body"]["sources"][0])
+    assert record.skills(me.db, state="active") == [] and moves(me) == learned
+
+
+def test_forgetting_a_task_no_skill_in_use_learned_from_leaves_the_routes(me):
+    me.learn(RENAMES)
+    other = me.ask(*renaming("late.txt", "later.txt", "Please rename the file {} to {}"))
+    assert fires(me, 1)
+    before = moves(me)
+    governance.forget_research(me.db, other.task, me.clock())
+    assert moves(me) == before and fires(me, 2)
+
+
+def test_a_restore_that_replays_the_forget_takes_the_steps_back_in_the_copy_too(me, tmp_path):
+    row = me.learn(RENAMES)
+    learned = moves(me)
+    assert fires(me, 1)
+    me.clock.advance(60)
+    archive = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
+    forget(me, row["body"]["sources"][0])
+    checkpoints.restore(me.db, archive, tmp_path / "copy.sqlite", me.clock() + 100)
+    copy = store.open_existing(tmp_path / "copy.sqlite")
+    try:
+        assert record.skills(copy, state="active") == []
+        assert {r[:2]: r[2] for r in copy.execute("SELECT env_class, verb, n FROM nervous_routes")} == learned
+    finally:
+        copy.close()
