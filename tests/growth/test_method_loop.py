@@ -235,3 +235,41 @@ def test_a_skill_that_failed_at_once_is_the_trials_to_answer_for_and_not_the_lat
                          expires_at=made + 60 * DAY, probability=0.9, inputs={"after_s": int(30 * DAY)}, version="fixed_30")
     assert [c.ref[1] for c in cases.found(p.db, *mk.VARIANTS, p.now) if c.lost] == [kit.skill_id(11)]
     assert [c.ref[1] for c in cases.found(p.db, *mk.DUE, p.now) if c.lost] == [kit.skill_id(12)]
+
+
+# ---- one loss, one stage ---------------------------------------------------------------------------------------------
+
+def laid_to(p):
+    """[(stage, what was lost)], over all stages."""
+    return [(stage, c.ref[1]) for stage, slot in vocab.SLOTS for c in cases.found(p.db, stage, slot, p.now) if c.lost]
+
+
+def test_a_failed_early_use_and_a_failed_retest_of_one_skill_are_one_loss(p):
+    made = p.now - 40 * DAY
+    sid = mk.skill(p, 11, made=made, at=made + 35 * DAY, state="rolled_back", reason="live_failure", good=3, bad=2)
+    fid = forecasts.commit(p.db, kind="hypothesis", subject=sid, check_word="delayed_success", now=made, due_at=made + 30 * DAY,
+                           expires_at=made + 60 * DAY, probability=0.9, inputs={"after_s": int(30 * DAY)}, version="fixed_30")
+    forecasts.resolve(p.db, fid, "failed", made + 31 * DAY)
+    assert laid_to(p) == [("validation", sid)]
+
+
+def test_a_composite_turned_down_that_worked_later_is_the_trials_loss_alone(p):
+    made = p.now - 20 * DAY
+    body = {"schema": "skill1", "steps": [], "sources": [], "held": []}
+    sid = mk.skill(p, 12, made=made, state="retired", reason="trial_failed", body=body)
+    oid = mk.opportunity(p, 12, made, kind="composite", end="rejected", skill_id=sid)
+    assert laid_to(p) == [("development", oid)]
+    kit.write(p.db, "INSERT INTO nervous_skills(id, lineage, version, state, reason, environment, env_class, intent_class, verbs, "
+                    "body, body_digest, support, origin_device, live_passed, created_at, state_at, updated_at) SELECT ?, "
+                    "'00000000000000ff', 1, 'superseded', 'superseded_by_version', environment, env_class, intent_class, verbs, "
+                    "body, body_digest, support, origin_device, 3, ?, ?, ? FROM nervous_skills WHERE id=?",
+              (kit.skill_id(13), made + DAY, made + DAY, made + DAY, sid))
+    assert laid_to(p) == [("validation", sid)]
+
+
+def test_a_composite_that_failed_is_no_loss_of_the_choice_as_well(p):
+    """It was taken before a need that ended well: a loss of the choice, were it not already one of what it was built from."""
+    at = p.now - 20 * DAY
+    oid = mk.decision(p, 14, at, chosen={"score": 9.0, "end": "rejected", "later": 0},
+                      passed={"score": 1.0, "end": "promote", "later": 0}, kind="composite")
+    assert laid_to(p) == [("development", oid)]

@@ -2,7 +2,8 @@
 made with, whether it was lost, and whether another rule would have done better. Reads only.
 
 A case is `lost` or it went well; what was not observed to its end is neither, and is no case. Each loss is laid to one
-stage, by a fixed rule, the first that fits:
+stage, by a fixed rule, the first that fits, in this order over all of them: what one stage answers for (a skill, or the need
+it was built for) is no case of a later one.
 
 - validation: a skill that passed its trials failed among its first EARLY uses; or a candidate was turned down and the same
   body, tried again later, was put in use and never failed.
@@ -37,8 +38,22 @@ Case = namedtuple("Case", "ref group version lost made at facts")
 
 
 def found(db, stage: str, slot: str, now: float) -> list[Case]:
-    """Every case of a slot, oldest first."""
-    return sorted(_FOUND[stage](db, now), key=lambda c: (c.at, c.ref))
+    """Every case of a slot, oldest first, without the losses that an earlier stage answers for."""
+    answered: set = set()
+    for earlier, cases in _FOUND.items():
+        if earlier == stage:
+            break
+        answered |= {ref for c in cases(db, now) if c.lost for ref in _of(db, c)}
+    return sorted((c for c in _FOUND[stage](db, now) if not (c.lost and answered & _of(db, c))),
+                  key=lambda c: (c.at, c.ref))
+
+
+def _of(db, case: Case) -> set:
+    """What a loss is a loss of: the skill, or the need with the skills built for it."""
+    if case.ref[0] == "skill":
+        return {case.ref}
+    return {case.ref} | {(kind, ref) for _, kind, ref in store.refs(db, "opportunity", case.ref[1], "subject")
+                         if kind == "skill"}
 
 
 def half(db, stage: str, slot: str, group: str) -> int:
@@ -181,6 +196,7 @@ def _asked(db, held: dict, after: float, until: float) -> int:
     return sum(after < r["at"] <= until for r in learn.requests(db, held["effect_class"], held["env_class"], after))
 
 
+# (in the order in which a loss is laid to them)
 _FOUND = {"validation": _validation, "retention": _retention, "development": _development, "selection": _selection,
           "discovery": _discovery}
 

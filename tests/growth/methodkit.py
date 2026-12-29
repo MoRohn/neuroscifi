@@ -151,11 +151,11 @@ def opportunity(p, n, at, *, kind="atomic", end="promote", reason="", skill_id=N
     return oid
 
 
-def decision(p, n, at, *, chosen, passed, slot=None, version=None):
+def decision(p, n, at, *, chosen, passed, slot=None, version=None, kind="atomic"):
     """One choice of a step: `chosen` and `passed`, each {score, end, later: requests in the two weeks after}."""
     took = {}
     for key, of, number, asked in (("chosen", chosen, n, 2), ("passed", passed, 5_000_000 + n, 3)):
-        oid = opportunity(p, number, at, end=of["end"], asked=asked, methods_={"_".join(slot): f"method:{version}"} if version else {})
+        oid = opportunity(p, number, at, kind=kind, end=of["end"], asked=asked, methods_={"_".join(slot): f"method:{version}"} if version else {})
         took[key] = (oid, queue.add(p.db, oid, "plan", 1, {}, at))
         for k in range(of["later"]):
             request(p, number, at + (k + 1) * DAY)
