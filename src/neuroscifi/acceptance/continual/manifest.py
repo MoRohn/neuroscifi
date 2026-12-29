@@ -24,13 +24,18 @@ class LaunchRefused(ValueError):
     """The world is not the one the case was frozen for. Nothing was asked yet, so no result follows."""
 
 
+def negative(request: cases.Request) -> list[str]:
+    """The shapes a wrong result of this request can take."""
+    return list(NEGATIVE if request.params["effects"] else NEGATIVE[6:])
+
+
 def freeze(needs: Sequence[cases.Need], *, seed: int | str) -> dict:
     if len({n.namespace for n in needs}) != 1:
         raise ValueError("a manifest holds the needs of one namespace")
     body = {"version": VERSION, "namespace": needs[0].namespace, "seed": str(seed), "conditions": CONDITIONS,
             "needs": [{"id": n.id, "family": n.family, "digest": cases.digest(n), "requests": {
                 r.id.removeprefix(f"{n.id}-"): {"text": r.text, "check": r.check, "params": r.params,
-                                                "negative": list(NEGATIVE if r.params["effects"] else NEGATIVE[6:])}
+                                                "negative": negative(r)}
                 for r in n.requests()}} for n in needs]}
     return body | {"sha256": canonical(body)}
 
@@ -60,4 +65,4 @@ def launch(request: cases.Request, state: Mapping, earlier: Mapping[str, str] | 
     return params
 
 
-__all__ = ["CEILINGS", "CONDITIONS", "LaunchRefused", "NEGATIVE", "freeze", "launch", "verify"]
+__all__ = ["CEILINGS", "CONDITIONS", "LaunchRefused", "NEGATIVE", "freeze", "launch", "negative", "verify"]
