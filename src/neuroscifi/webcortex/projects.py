@@ -28,6 +28,7 @@ may keep it in the individual's database; it falls under forget and checkpoints 
 leaves it through the table's trigger)."""
 from __future__ import annotations
 
+import json
 import re
 
 from ..instance.errors import ValidationError
@@ -106,6 +107,67 @@ def names(db) -> list[str]:
     """Every project name held now: of a tagged item or active on a surface. Read each time, never kept."""
     return [n for (n,) in db.execute("SELECT project FROM web_projects UNION SELECT project FROM web_surfaces "
                                      "WHERE project IS NOT NULL ORDER BY 1")]
+
+
+DELETION_KIND = "project"        # the deletion_log kind of a removed project (instance/forgetting.py), logged without its name
+_TAGGED = {"task": "web_tasks", "knowledge": "web_knowledge", "pending": "pending"}
+
+
+def read_removals(db) -> dict | None:
+    """What a restore needs to take the projects the owner removed out of an older copy (`replay`): the log names none,
+    so the removals (state version, requested_at, effects JSON) come with what the live file holds now: its project
+    names, the project (or None) of every record that can have one, and of every surface. None: none was removed."""
+    removals = [(json.loads(effects).get("state_version", float("inf")), at, effects) for at, effects in db.execute(
+        "SELECT requested_at, effects FROM deletion_log WHERE target_kind=? ORDER BY id", (DELETION_KIND,))]
+    if not removals:
+        return None
+    return {"removals": removals, "names": set(names(db)),
+            "tags": {(kind, ref): project for kind, table in _TAGGED.items() for ref, project in db.execute(
+                f"SELECT CAST(t.id AS TEXT), p.project FROM {table} t LEFT JOIN web_projects p ON p.kind=? AND "
+                "p.ref=CAST(t.id AS TEXT)", (kind,))},
+            "surfaces": dict(db.execute("SELECT surface, project FROM web_surfaces")),
+            "classes": {(t, s): p for t, s, p in db.execute("SELECT task_id, source_id, project FROM web_update_classes")}}
+
+
+def replay(copy, live, version) -> int:
+    """In a restore's or rewrite's copy (checkpoints._replay): when a project was removed after the copy was written (a
+    removal newer than the copy's state `version`), every tag, class and surface has the project the live file gives it,
+    and no name the live file no longer holds stays. The copy's log takes the removal over (state version + 1), so an
+    older archive restored from the copy loses the name too. Caller owns the transaction. Returns the rows changed."""
+    newer = [r for r in live["removals"] if version < r[0]] if live else []
+    if not newer:
+        return 0
+
+    def now(held, key, project):        # (a record only the copy holds keeps a name that is still in use)
+        current = held.get(key, project)
+        return current if current in live["names"] else None
+    changed = 0
+    for kind, ref, project in copy.execute("SELECT kind, ref, project FROM web_projects").fetchall():
+        current = now(live["tags"], (kind, ref), project)
+        if current is None:
+            changed += copy.execute("DELETE FROM web_projects WHERE kind=? AND ref=?", (kind, ref)).rowcount
+        elif current != project:
+            changed += copy.execute("UPDATE web_projects SET project=? WHERE kind=? AND ref=?",
+                                    (current, kind, ref)).rowcount
+    for task, source, project in copy.execute(
+            "SELECT task_id, source_id, project FROM web_update_classes WHERE project IS NOT NULL").fetchall():
+        current = now(live["classes"], (task, source), project)
+        if current != project:
+            changed += copy.execute("UPDATE web_update_classes SET project=? WHERE task_id=? AND source_id=?",
+                                    (current, task, source)).rowcount
+    for name_, project in copy.execute("SELECT surface, project FROM web_surfaces WHERE project IS NOT NULL").fetchall():
+        current = live["surfaces"].get(name_)
+        if current != project:
+            changed += copy.execute("UPDATE web_surfaces SET project=? WHERE surface=?", (current, name_)).rowcount
+    for _, at, effects in newer:
+        if copy.execute("SELECT 1 FROM deletion_log WHERE target_kind=? AND requested_at=?", (DELETION_KIND, at)).fetchone():
+            continue
+        carried = {k: v for k, v in json.loads(effects).items() if k != "checkpoints_stale"} \
+            | {"state_version": version + 1, "replayed": True}
+        copy.execute("INSERT INTO deletion_log(target_kind,target_id,requested_at,effects) VALUES(?,?,?,?)",
+                     (DELETION_KIND, DELETION_KIND, at, json.dumps(carried, sort_keys=True)))
+        copy.execute("UPDATE checkpoints SET status='stale' WHERE status='valid'")
+    return changed
 
 
 def held(db) -> dict:

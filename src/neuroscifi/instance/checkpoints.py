@@ -1070,6 +1070,11 @@ def _dialogue_store():
     return dialogue
 
 
+def _projects():
+    from ..webcortex import projects                    # lazy, as the other webcortex imports here
+    return projects
+
+
 def _growth_store():
     from ..growth import store as growth                # lazy, as the other records
     return growth
@@ -1155,6 +1160,9 @@ def _read_forgets(db, now, wanted=None):
         "own_text": [(json.loads(effects).get("state_version", float("inf")), requested_at, effects)
                      for requested_at, effects in db.execute(
                          "SELECT requested_at, effects FROM deletion_log WHERE target_kind='own_text' ORDER BY id")],
+        # The projects the owner removed: the log holds no name, so what the live file holds now says which one went
+        # (webcortex/projects.replay; None: none was removed).
+        "projects": _projects().read_removals(db),
         # Imagined records the live file removed (purged, forgotten with a source, expired, evicted; ADR-049).
         "imagined": db.execute("SELECT digest,reason,forgotten_at FROM imagined_forgotten").fetchall()
         if imagined.present(db) else [],
@@ -1376,6 +1384,7 @@ def _replay(copy, forgets, now):
         web_removed = governance.replay_web_forgets(copy, {(k, d) for k, d, _ in web}, now, web_marks,
                                                     keys_before=keys_before)
         voice = governance.replay_voice_forgets(copy, {(k, d) for k, d, _ in web}, now)
+    projects_removed = _projects().replay(copy, forgets.get("projects") if forgets else None, version)
     # what an archive holds of research or knowledge no longer held, written in the moment of a forget (review 6 M-3)
     repaired = governance.repair_transcripts(copy)     # (set-based: review 7 M2)
     copy.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -1440,6 +1449,8 @@ def _replay(copy, forgets, now):
     dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy, now)
     # Growth's and Rest's (schema 42), after the nervous skills, whose replacement took the rows that name them.
     growth_carried = _growth_store().carry(forgets.get("growth") if forgets else None, copy, now, ledger)
+    if growth_carried.get("growth_opportunities_dropped"):
+        governance.purge_sleep(copy, now)       # a night's report may name an opportunity that went, as live
     rest_carried = _rest_observe().carry(forgets.get("rest") if forgets else None, copy, now)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
@@ -1470,6 +1481,7 @@ def _replay(copy, forgets, now):
             **({"dialogue_carried": dialogue_carried} if dialogue_carried else {}),
             **({"growth_carried": growth_carried} if growth_carried else {}),
             **({"rest_carried": rest_carried} if rest_carried else {}),
+            **({"projects_removed": projects_removed} if projects_removed else {}),
             **({"archived_removed": archived_removed} if any(archived_removed.values()) else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 
