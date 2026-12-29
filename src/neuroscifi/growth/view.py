@@ -221,10 +221,11 @@ def since(db, start: float, end: float) -> list[dict]:
     out, left = [], 0
     for (opportunity_id,) in db.execute("SELECT id FROM growth_opportunities WHERE decided_at>? AND decided_at<=? "
                                         "ORDER BY decided_at, rowid", (start, end)).fetchall():
-        shown = item(db, store.get(db, opportunity_id))
+        held = store.get(db, opportunity_id)
+        shown = item(db, held)
         if shown["group"] == "learned":
             out.append({"word": "learned", "n": 1, "id": shown["id"], "words": shown["words"]})
-        elif shown["group"] == "left":
+        elif shown["group"] == "left" and held["kind"] != "review":      # (a second look is no possible procedure)
             left += 1
     if left:
         out.append({"word": "left", "n": left})

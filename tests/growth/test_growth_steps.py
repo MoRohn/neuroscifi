@@ -7,7 +7,7 @@ import chainkit as ck
 from chainkit import DAY
 from neuroscifi.growth import planner, queue
 from neuroscifi.instance import store
-from neuroscifi.nervous import config as nervous_config, learn, trials
+from neuroscifi.nervous import config as nervous_config, learn, record, trials
 from neuroscifi.rest import work
 
 
@@ -170,13 +170,16 @@ def test_a_month_later_the_skill_is_tried_on_variants_it_never_met(world):
     assert world.opportunity["state"] == "retained" and world.forecasts("hypothesis")[0]["outcome"] == "hit"
 
 
-def test_a_skill_that_no_longer_works_a_month_later_lapses(world, monkeypatch):
+def test_a_skill_that_no_longer_works_a_month_later_lapses_and_is_stopped_by_a_review(world, monkeypatch):
     ck.advance(world)
     world.clock.t += 30 * DAY + 60
     monkeypatch.setattr(trials, "_run", lambda *a: (False, 1, {"post": 0}))
     ck.advance(world)
     assert world.opportunity["state"] == "lapsed" and world.forecasts("hypothesis")[0]["outcome"] == "failed"
-    assert world.skills()[0]["state"] == "active"                          # its own demotion rules decide what follows
+    (skill,) = world.skills()
+    assert (skill["state"], skill["reason"]) == ("quarantined", "review")
+    assert [(r["trigger_word"], r["decision"]) for r in record.reviews(world.db)] == [
+        ("overdue", "quarantine"), ("overdue", "")]
 
 
 # ---- a clock set back ------------------------------------------------------------------------------------------------

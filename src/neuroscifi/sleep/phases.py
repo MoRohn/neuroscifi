@@ -76,7 +76,7 @@ The plan (phase, step word, kind):
                                         asked once about a skill made eligible; the probe is its pass record
                  nervous.promote (own)  only under the nervous promotion policy `validated`: eligible skills made
                                         active (ledger decided_by gate)
-  validate       nervous.regress        only while an action grant is live: demotion, `decayed` and `insufficient`
+  validate       nervous.regress        only while an action grant is live: demotion, reviews opened for idle skills, `insufficient`
                    (probed)             retirements, replays of the active skills; the probe is its pass record
                  nervous.regulate (own) only while an action grant is live: one regulation turn (NERVOUS SPEC 13)
                                         (the working phase `validate`, before closing)

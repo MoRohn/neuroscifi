@@ -1315,6 +1315,7 @@ def recheck(db, now: float, live_refusals: list, ended: set) -> int:
             _allow(db, row)
         if _unfit(db, row) or not mine and gate.tier(db, gate.skill_change(db, row)).tier != "automatic":
             record.move_skill(db, row["id"], "active", "quarantined", "restore", now)
+            _unroute(db, row["id"], now, row["state_at"])
             record.add_review(db, row["id"], "restore", now)
             count += 1
     return count
@@ -1498,10 +1499,10 @@ def rollback(db, skill_id: str, now: float) -> dict:
 
 
 def retire(db, skill_id: str, now: float) -> dict:
-    """The owner retires a proposed, eligible or active skill (an active one with a ledger row `revert`)."""
+    """The owner retires a proposed, eligible, active or quarantined skill (an active one with a ledger row `revert`)."""
     with record.transaction(db):
         row = _row(db, skill_id)
-        if row["state"] not in ("proposed", "eligible", "active"):
+        if row["state"] not in ("proposed", "eligible", "active", "quarantined"):
             raise Conflict(f"skill {skill_id} is {row['state']}: there is nothing to retire")
         ledger = None
         if row["state"] == "active":
@@ -1510,12 +1511,14 @@ def retire(db, skill_id: str, now: float) -> dict:
         _refuse_sources(db, row)
         record.move_skill(db, skill_id, row["state"], "retired", "owner", now, ledger_id=ledger)
         follow_marks(db, row, _verified(db, row))
-        _unroute(db, skill_id, now)
+        if row["state"] != "quarantined":                            # (taken back when it was set aside)
+            _unroute(db, skill_id, now, row["state_at"] if row["state"] == "active" else 0.0)
     return {"retired": skill_id}
 
 
-def _unroute(db, skill_id: str, now: float) -> None:
-    """A retired skill's reflex steps stop counting in the routing figures (spec v1 N-f, lane n2): while the skill was
+def _unroute(db, skill_id: str, now: float, since: float) -> None:
+    """A skill leaves use (retired, or set aside by a review or a restore: CONTINUAL, spec 8.2): the reflex steps it
+    performed since it last entered use (`since`), and no others, are taken back, so each is taken back once. They stop counting in the routing figures (spec v1 N-f, lane n2): while the skill was
     active they moved the routes as any performed step does (routing learns from them); at retirement each is taken
     back (routing.unlearn), at the place class of the look before it (the episode's own when that look is gone)."""
     from . import routing
@@ -1524,8 +1527,8 @@ def _unroute(db, skill_id: str, now: float) -> None:
         "SELECT s.intention, s.level, s.device, s.verdict, s.at, e.environment, coalesce(p.env_class, e.env_class) "
         "FROM nervous_steps s JOIN nervous_episodes e ON e.id = s.episode_id "
         "LEFT JOIN nervous_percepts p ON p.digest = s.before_digest "
-        "WHERE e.skill_id=? AND e.reflex=1 AND s.decision='allowed' AND s.result='performed' AND s.verdict IS NOT NULL",
-        (skill_id,)).fetchall()
+        "WHERE e.skill_id=? AND e.reflex=1 AND s.decision='allowed' AND s.result='performed' AND s.verdict IS NOT NULL "
+        "AND s.at>=?", (skill_id, since)).fetchall()
     for intention, level, device, verdict, at, environment, env_class in rows:
         verb = (json.loads(intention) if isinstance(intention, str) else intention)["verb"]
         routing.unlearn(db, {"env_class": env_class, "environment": environment, "verb": verb, "level": level,

@@ -13,7 +13,7 @@ Three estimates, each from its own records, none reading another's answer:
 `score(...)` = P * uses in 30 days * seconds saved - COMPUTE * seconds the remaining steps take: seconds of the person's
 time over 30 days. P is the product of how often each remaining kind of step succeeded (Beta, prior PRIOR). Waiting is 0.
 
-`rank`: only a step whose checkpoint fits the time left, only a score above 0 (or a step OWED: the check of what is in
+`rank`: only a step whose checkpoint fits the time left, only a score above 0 (or a step OWED: a check of what is in
 use already, which saves nothing by itself), the highest first, the older on a tie.
 Nothing here is learned; the version recorded with each choice is VERSION.
 """
@@ -21,13 +21,13 @@ from __future__ import annotations
 
 import math
 
-OWED = ("settle",)
+OWED = ("settle", "lifecycle")
 VERSION = "fixed_value"                             # vocab.SLOTS["selection", "rank"], the baseline
 DAY = 86400.0
 DEMAND_DAYS = 90
 # (seconds to a checkpoint, to the end) before a kind has MIN_RUNS runs of its own
 COLD = {"plan": (2.0, 2.0), "induce": (10.0, 10.0), "trial": (6.0, 90.0), "gate": (2.0, 2.0), "settle": (30.0, 30.0),
-        "research": (2.0, 2.0), "harvest": (2.0, 2.0)}
+        "research": (2.0, 2.0), "harvest": (2.0, 2.0), "lifecycle": (6.0, 60.0)}
 MIN_RUNS, RUNS = 5, 50
 CALL = 2.0                                          # seconds a model call takes at least
 FAILED = 300.0                                      # seconds a request that did not end verified stands for
@@ -35,7 +35,8 @@ COMPUTE = 0.02                                      # what a second of the machi
 PRIOR = (9.0, 1.0)                                  # a step kind nobody ran yet: nine in ten end as expected
 REMAINING = {"plan": ("plan", "induce", "trial", "gate"), "induce": ("induce", "trial", "gate"),
              "trial": ("trial", "gate"), "gate": ("gate",), "settle": ("settle",),
-             "research": ("research", "harvest"), "harvest": ("harvest",)}
+             "research": ("research", "harvest"), "harvest": ("harvest",),
+             "lifecycle": ("lifecycle",)}
 
 
 def demand(asked: list[float], now: float) -> dict:

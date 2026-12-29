@@ -315,7 +315,8 @@ def test_practice_changes_no_setting_grant_ceiling_or_skill(tmp_path):
 
 # ---- rediscovery -----------------------------------------------------------------------------------------------------
 
-def test_a_retired_skill_brings_its_class_back(tmp_path):
+@pytest.mark.parametrize("retired", ["by a review", "unused, by the rule before reviews"])
+def test_a_retired_skill_brings_its_class_back(tmp_path, monkeypatch, retired):
     db, path, ws, clock = renamed(tmp_path)
     ep = record.episodes(db, limit=1)[0]
     skill_id = skills.induce(db, ep["intent_class"], ep["env_class"], clock(), config.NervousConfig())["skill"]
@@ -323,8 +324,16 @@ def test_a_retired_skill_brings_its_class_back(tmp_path):
     skills.promote(db, skill_id, clock(), by="owner")
     assert not [g for g in explore.discover(db, clock())["gaps"] if g["intent_class"]]
     later = clock() + (consolidate.DECAY_HALF_LIVES * 60 + 1) * DAY
-    rec = consolidate.run_pass(db, later, consolidate.Budget(600), parts=("retire",), db_path=path)
-    assert rec["parts"]["retire"]["decayed"] == 1 and record.skill(db, skill_id)["reason"] == "decayed"
+    if retired == "by a review":
+        consolidate.run_pass(db, later, consolidate.Budget(600), parts=("retire",), db_path=path)
+        assert record.skill(db, skill_id)["state"] == "active"                 # unused is no reason of its own
+        assert not [g for g in explore.discover(db, later)["gaps"] if g["intent_class"]]
+        record.move_skill(db, skill_id, "active", "quarantined", "review", later)
+        record.move_skill(db, skill_id, "quarantined", "retired", "review", later)
+    else:
+        monkeypatch.setattr(consolidate, "INACTIVITY_RETIRES", True)
+        rec = consolidate.run_pass(db, later, consolidate.Budget(600), parts=("retire",), db_path=path)
+        assert rec["parts"]["retire"]["decayed"] == 1 and record.skill(db, skill_id)["reason"] == "decayed"
     back = [g for g in explore.discover(db, later)["gaps"] if g["intent_class"]]
     assert [(g["gap"], g["intent_class"], g["env_class"]) for g in back] == [
         ("retired_skill", ep["intent_class"], ep["env_class"])]
