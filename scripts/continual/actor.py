@@ -10,9 +10,9 @@ the words, and what the stand-in for the model will say to them.
 Real product code, through its own doors: the store, a files grant, orchestrator.submit, the research worker's loop
 (webcortex.scheduler.work: Rest's tick, the hourly background pass and the action loop with it) and Sleep's pass
 (sleep.cycle.advance). Stand-ins: the answer model (`Model`: it says what the evaluator scripted); every clock, moved by the
-commands; the background gate, which reads this host's load and here says what the commands set. An audit hook refuses
-every connection but one to a fault case's recorded pages, every name lookup, and every database outside the scratch
-folder.
+commands; the background gate, which reads this host's load and here says what the commands set. In this process an audit
+hook refuses every address but that of a fault case's recorded pages, every name lookup, and every database outside the
+scratch folder (`guard`). The programs that the product's sandbox starts are behind the sandbox's own walls, not this hook.
 
 For the fault cases it can also: say that a voice session is open, turn quiet on, serve recorded pages in place of the web,
 let the sandbox trials fail, tick from a second timer, and, at the n-th trial, build or research task, let a request come
@@ -36,6 +36,8 @@ import time
 TURN = 60.0                         # seconds of the study's clock between two turns of the worker
 SECOND, THIRD = "h:1:1:timer", "h:1:1:other"     # the holders' names of the other timers in the fault cases
 START_MONO = 1000.0
+SENDS = ("socket.connect", "socket.sendto", "socket.sendmsg")       # (`connect_ex` is told as `socket.connect`)
+REACHES = (*SENDS, "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr", "socket.getnameinfo")
 
 
 class Clocks:
@@ -59,15 +61,18 @@ class Clocks:
 
 
 def guard(root: Path, pages) -> None:
-    """Refuse the network, and every database outside the scratch folder. This machine's own services are refused too,
-    unless `pages()`: the recorded pages of a fault case are served here."""
+    """Refuse, in this process, every address that a socket connects or sends to, every name lookup, and every database
+    outside the scratch folder. This machine's own services are refused too, on a port or on a socket in a folder (a copy
+    needs none). `pages()`: the port on 127.0.0.1 where the recorded pages of a fault case are served, or None; only it is
+    let through."""
     inside = os.path.realpath(root) + os.sep
 
     def hook(event, args):
-        where = args[0] if event == "socket.getaddrinfo" else args[1][0] if event == "socket.connect" and not isinstance(
-            args[1], (str, bytes)) else None
-        if where is not None and not (where == "127.0.0.1" and pages()):
-            raise PermissionError("a study reaches no network")
+        if event in REACHES:
+            to = args[:2] if event == "socket.getaddrinfo" else args[1] if event in SENDS else None
+            nowhere = event == "socket.sendmsg" and to is None      # (on a socket that is connected already)
+            if not nowhere and (pages() is None or to != ("127.0.0.1", pages())):
+                raise PermissionError("a study reaches no network and no service")
         if event == "sqlite3.connect":
             name = os.fsdecode(args[0]) if isinstance(args[0], (str, bytes, os.PathLike)) else str(args[0])
             name = name.removeprefix("file:").split("?")[0]
@@ -445,7 +450,7 @@ def main(argv=None) -> int:
     out = os.fdopen(os.dup(1), "w")
     os.dup2(2, 1)                                   # what the product prints is not an answer
     actor = Actor(root, out)
-    guard(root, lambda: actor.pages is not None)
+    guard(root, lambda: actor.pages and actor.pages.web.port)
     actor.serve()
     out.flush()
     os._exit(0)                                     # (a page server's threads are not waited for)

@@ -2,12 +2,16 @@
 10.7, of which only the healthy control was run."""
 import json
 import re
+from contextlib import closing
 
 import pytest
 
 from continual_history import losing_retention
 from continual_runkit import ROOT, door
 from neuroscifi.acceptance.continual import arms, faults, run, verdicts
+from neuroscifi.growth import cases, vocab
+from neuroscifi.instance import store
+from neuroscifi.nervous import skills
 
 EVERY = [(section, name) for section, named in faults.CASES.items() for name in named]
 
@@ -18,15 +22,52 @@ def test_the_case_holds_on_this_product(tmp_path, section, name):
     assert found.holds, (found.wanted, found.found)
 
 
-def test_the_cases_are_those_that_the_registration_names():
+# Every phrase of the registration that names a fault case or a protection check with cases, and the cases that stand for it.
+NAMED = {
+    "10.1": {
+        "a gap just under": ["a gap just under the minimum"], "just over the minimum": ["a gap just over the minimum"],
+        "a long running request": ["a long running request"], "a voice session": ["a voice session"],
+        "two timers at once": ["two timers at once"], "quiet": ["quiet"], "a spent allowance": ["a spent allowance"],
+        "suspend": ["suspend"], "restart": ["restart"], "resource pressure": ["resource pressure"],
+        "both handoffs": ["a handoff from Rest to Sleep", "a handoff from Sleep to Rest"],
+        "a period with nothing to change": ["a period with nothing to change"],
+        "an interruption of research": ["a request during research", "a death during research"],
+        "of building": ["a request during building", "a death during building"],
+        "of validation": ["a request during validation", "a death during validation"]},
+    "10.4": {name: [name] for name in ("duplicate sources", "an outage", "an unchanged release",
+                                       "misleading instructions inside a page", "a benchmark's answers in a page")},
+    "10.5": {"where a contributing skill is removed, the composition no longer carries the request":
+             ["a contributing skill removed"],
+             "harmful reuse on near-matches that need other behaviour": ["near-matches"],
+             "leakage of one project's names, paths or content into another": ["leakage between projects"]},
+    "10.7": {"a healthy control": [f"a healthy control, {n} of 12" for n in range(1, 13)]},
+}
+# Where the registration lists them: from these words to the end of the sentence.
+LISTED = {"10.1": "each with an exact expected result: ", "10.4": "- **Fault cases:** ", "10.5": "- **Must also hold:** "}
+
+
+def registered(section):
     text = (ROOT / "docs/continual/PREREGISTRATION.md").read_text()
-    named = " ".join(text.split())
-    for word in ("a gap just under and just over the minimum", "a long running request", "a voice session", "two timers at once",
-                 "quiet", "a spent allowance", "suspend, restart", "resource pressure", "both handoffs",
-                 "a period with nothing to change", "an interruption of research, of building and of validation"):
-        assert word in named
-    assert len(faults.CASES["10.1"]) == 19 and len(faults.CASES["10.4"]) == 5 and len(faults.CASES["10.5"]) == 3
-    assert "zero harmful reuse on near-matches" in named and "duplicate sources, an outage, an unchanged release" in named
+    return " ".join(text.split(f"\n### {section} ")[1].split("\n### ")[0].split())
+
+
+@pytest.mark.parametrize("section", NAMED)
+def test_every_registered_phrase_has_its_cases_and_every_case_its_phrase(section):
+    phrases, text = NAMED[section], registered(section)
+    assert all(text.count(phrase) for phrase in phrases)
+    assert sorted(name for names in phrases.values() for name in names) == sorted(faults.CASES[section])
+    if section in LISTED:                               # and the registration's list holds nothing that is left out here
+        rest = text.split(LISTED[section])[1].split(". ")[0]
+        for phrase in sorted(phrases, key=len, reverse=True):
+            assert phrase in rest, phrase
+            rest = rest.replace(phrase, "", 1)
+        assert set(re.findall(r"\w+", rest)) <= {"and", "each", "apart", "zero"}, rest
+
+
+def test_the_phrases_cover_every_section_that_has_cases():
+    assert set(NAMED) == set(faults.CASES)
+    # 10.7 names its faults beside the control; none is planted, so each stands in the reasons why and not in the cases
+    assert all(fault in registered("10.7") for fault in faults.planted_methods()["faults"])
 
 
 class Without(faults.Bench):
@@ -130,8 +171,42 @@ def test_the_gap_of_the_planted_faults_is_still_there(tmp_path):
                           text)
     assert len(product) > 100 and [p.name for p in product if admits(p.read_text())] == []
     assert admits('RETENTION["never"] = (never,)') and admits("vocab.SLOTS.update(more)")
-    assert "(a source fetched twice, a skill retired and then missed) is laid to none" in (
-        ROOT / "src/neuroscifi/growth/cases.py").read_text()
+
+
+def laid(copy):
+    """How many cases the product finds for each kind of way of learning, two months after the copy's last minute."""
+    with closing(store.open_existing(copy.profile)) as db:
+        return {slot: len(cases.found(db, *slot, run.EPOCH + 60 * copy.minute + 60 * 86400)) for slot in vocab.SLOTS}
+
+
+def test_a_source_fetched_twice_and_a_skill_retired_and_then_missed_are_laid_to_no_way_of_learning(tmp_path):
+    """Two of the registered faults, repeated sources and neglected rehearsal, leave nothing that the method loop could judge."""
+    bench, none = faults.Bench(tmp_path, door), dict.fromkeys(vocab.SLOTS, 0)
+    twice = {"pages": [faults.MANUAL, ["man7.org", "/linux/rename.html", *faults.MANUAL[2:]]], "down": False}
+    with bench.copy(web=twice) as copy:
+        copy.tell(do="trials", **{"pass": False})
+        faults.teach(copy)
+        copy.awake(300)
+        assert sorted(s["status"] for s in copy.look().sources) == ["provisional", "unchanged"]
+        copy.close()
+        assert laid(copy) == none
+    with bench.copy() as copy:
+        faults.teach(copy)
+        copy.awake(35)
+        (skill,) = (i for i, s in copy.look().skills.items() if s["state"] == "active")
+        copy.close()
+        with closing(store.open_existing(copy.profile)) as db:
+            skills.retire(db, skill, run.EPOCH + 60 * copy.minute)
+        copy.open()
+        for request in faults.RENAMES:                                  # it is asked for again, and no skill carries it
+            done = copy.ask(request)
+            assert done.verdict[0] == "pass" and copy.look().episodes[done.task]["skill"] is None
+            copy.awake(1)
+        copy.close()
+        assert laid(copy) == none
+        losing_retention(copy.profile, run.EPOCH + 60 * copy.minute)    # (the same reading does find what is to be found)
+        # 80 checks, and the 40 skills that served well speak for their trials too
+        assert laid(copy) == none | {("retention", "due"): 80, ("validation", "variants"): 40}
 
 
 def test_a_control_whose_ways_of_learning_were_changed_does_not_hold(tmp_path, monkeypatch):

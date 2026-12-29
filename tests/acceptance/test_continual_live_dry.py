@@ -109,6 +109,21 @@ def test_a_capability_missing_at_the_end_of_cycle_3_is_a_failure(run, missing, f
     assert out["verdict"]["word"] == "incomplete"
 
 
+@pytest.mark.parametrize("how, met", [
+    ({}, True),
+    ({"searched": "rest", "sent": window(1)[1] + 5 * HOUR}, False),     # sent in Rest at midday, read and put in use in Sleep
+    ({"searched": "sleep", "sent": window(1)[1] + 5 * HOUR}, False),    # in Sleep's name, but in no cycle
+    ({"searched": None}, False)])                                       # by something else than the learning process
+def test_research_during_sleep_is_a_search_that_was_sent_in_sleep(run, how, met):
+    run.sealed().live_through(3, before=learns(run)["before"],
+                              within=lambda n, at: n == 2 and run.acquire(2, at, mode="sleep", **how))
+    capability = next(c for c in run.records[2]["learning"]["capabilities"] if c["effect"] == kit.EFFECTS["sleep"])
+    assert capability["from_research"] is met and capability["verified_uses"] == 1
+    assert capability["searched_in"] == ([how.get("searched", "sleep")] if how.get("searched", "sleep") else [])
+    got = checks(run)
+    assert (got["capability_from_research"], got["two_new_capabilities"]) == (("met",) * 2 if met else ("failed",) * 2)
+
+
 def test_a_capability_lost_after_cycle_3_fails_retention(run):
     run.sealed().live_through(4, **learns(run))
     assert checks(run)["retention"] == "missing"
@@ -280,10 +295,11 @@ def test_a_record_says_what_learning_advanced(run):
     run.live_through(2, **learns(run))
     learned = run.records[1]["learning"]
     assert [(s["mode"], s["kind"]) for s in learned["steps"]] == [
-        (mode, kind) for mode in ("rest", "sleep") for kind in ("plan", "induce", "trial", "gate")]
+        ("rest", "plan"), ("rest", "induce"), ("rest", "trial"), ("rest", "gate"), ("sleep", "research"),
+        ("sleep", "plan"), ("sleep", "induce"), ("sleep", "trial"), ("sleep", "gate")]
     assert [(c["in_one_rest"], c["from_research"], c["verified_uses"]) for c in learned["capabilities"]] == [
         (True, False, 1), (False, True, 1)]
-    assert len(learned["rest_periods"]) == 3 and learned["needs"] == {"active": 2}
+    assert len(learned["rest_periods"]) == 3 and learned["needs"] == {"active": 2, "noted": 1}
     got = checks(run)
     for name in ("two_rest_periods", "interrupted_and_resumed", "handoff_rest_to_sleep", "handoff_sleep_to_rest"):
         assert got[name] == "met", name

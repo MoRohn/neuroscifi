@@ -8,6 +8,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from contextlib import closing
 
 import pytest
@@ -117,15 +118,16 @@ def test_today_both_sealed_sets_are_refused_because_the_frozen_commit_is_owed(tm
 
 def test_a_set_opens_once_with_the_published_hash_and_the_frozen_commit(sealed):
     folder, sha, text = sealed
+    main = folder.parents[3]
     before = listing(folder)
 
     def opened(sha256=sha, registration=frozen(text), unchanged=lambda c: c == FROZEN):
-        return run.open_set(folder, sha256, registration=registration, unchanged=unchanged)
+        return run.open_set(folder, sha256, registration=registration, unchanged=unchanged, main=main)
     for wrong, why in (({"sha256": None}, "publishes"), ({"sha256": "0" * 64}, "publishes"),
                        ({"registration": text}, "still owed"), ({"unchanged": lambda c: False}, "no longer the frozen")):
         with pytest.raises(run.Refused, match=why):
             opened(**wrong)
-    book = folder.parents[2] / run.OPENINGS
+    book = main / ".omc" / run.OPENINGS
     assert not book.exists()
     assert len(opened()["streams"]) == 1
     with pytest.raises(run.Refused, match="opened before"):
@@ -141,8 +143,53 @@ def test_an_opening_that_fails_counts(sealed):
     text = frozen(REGISTRATION).replace(HASHES["study"], sha)
     for why in (ValueError, run.Refused):
         with pytest.raises(why):
-            run.open_set(folder, sha, registration=text, unchanged=lambda c: True)
+            run.open_set(folder, sha, registration=text, unchanged=lambda c: True, main=folder.parents[3])
     assert len((folder.parents[2] / run.OPENINGS).read_text().splitlines()) == 1
+
+
+def test_a_copy_of_a_sealed_set_elsewhere_is_refused_and_has_no_log_of_its_own(sealed, tmp_path):
+    folder, sha, text = sealed
+    main, away = folder.parents[3], tmp_path / "away" / ".omc" / "sealed" / "continual" / "study"
+    inside, link = folder.parent / "again" / "study", tmp_path / "study"
+    for copy in (away, inside):
+        shutil.copytree(folder, copy)
+    link.symlink_to(away)
+    shutil.rmtree(folder)
+    folder.symlink_to(away)                                         # (even in the right place, its real path is elsewhere)
+    for given in (away, inside, link, folder):
+        with pytest.raises(run.Refused, match="not the sealed folder"):
+            run.open_set(given, sha, registration=frozen(text), unchanged=lambda c: True, main=main)
+    assert [*tmp_path.rglob(run.OPENINGS)] == []
+
+
+def test_the_log_of_openings_is_the_main_checkouts_wherever_the_program_is_run_from(sealed, tmp_path):
+    folder, sha, text = sealed
+    here = run.checkout()
+    assert (here / ".git").is_dir()                                 # (also when these tests run in a linked worktree of it)
+    with pytest.raises(run.Refused, match="not the sealed folder"):       # without `main` it is that one, and not the argument's
+        run.open_set(folder, sha, registration=frozen(text), unchanged=lambda c: True)
+    linked, stray = tmp_path / "linked", tmp_path / "stray"
+    for place, text_ in ((linked, f"gitdir: {folder.parents[3]}/.git/worktrees/linked\n"), (stray, "gitdir: ../elsewhere\n")):
+        place.mkdir()
+        (place / ".git").write_text(text_)
+    assert run.checkout(linked) == folder.parents[3]
+    for place in (stray, tmp_path / "nothing"):
+        with pytest.raises(run.Refused, match="no checkout"):
+            run.checkout(place)
+
+
+def test_the_command_line_cannot_name_another_checkout(monkeypatch, tmp_path):
+    given = []
+
+    def opened(*args, **named):
+        given.append((args, set(named)))
+        raise run.Refused("seen")
+    monkeypatch.setattr(run, "open_set", opened)
+    asked = ["diagnostic", str(tmp_path / "out"), "--set", str(tmp_path), "--sha256", "0" * 64, "--design", "diagnostic-outcome"]
+    for more in ([], ["--main", str(tmp_path)]):
+        with pytest.raises((run.Refused, SystemExit)):
+            sys.exit(run_studies.main([*asked, *more]))
+    assert given == [((tmp_path, "0" * 64), {"registration", "unchanged"})]
 
 
 def test_a_development_set_is_not_opened_as_a_sealed_one(tmp_path):
@@ -274,22 +321,76 @@ def test_every_wording_of_a_question_is_a_question_and_an_unrelated_action_is_st
     assert len(asked) == 5 and "act" not in asked and acted == "act" and episodes == {played.tasks["u5"]}
 
 
-def test_a_question_reaches_no_service_of_this_machine_either(tmp_path):
-    """The product's own search service answers on 127.0.0.1, and it would ask the real web."""
-    program = ("import socket, sys; sys.path.insert(0, sys.argv[1]); import actor\n"
-               "from pathlib import Path\n"
-               "pages = []\n"
-               "actor.guard(Path(sys.argv[2]), lambda: bool(pages))\n"
-               "for _ in range(2):\n"
-               "    try:\n"
-               "        socket.create_connection(('127.0.0.1', int(sys.argv[3])), 5).close(); print('reached')\n"
-               "    except PermissionError:\n"
-               "        print('refused')\n"
-               "    pages.append(1)\n")                        # (recorded pages are served on this machine)
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        said = subprocess.run([sys.executable, "-c", program, str(ROOT / "scripts/continual"), str(tmp_path),
-                               str(server.getsockname()[1])], capture_output=True, text=True, timeout=60)
-    assert said.stdout.split() == ["refused", "reached"], said.stderr
+GUARDED = """
+import os, socket, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import actor
+root, pages, service = Path(sys.argv[2]), *map(int, sys.argv[3:5])
+served = []
+actor.guard(root, lambda: served[0] if served else None)
+os.chdir(root)
+UDP = socket.AF_INET, socket.SOCK_DGRAM
+UNIX = socket.AF_UNIX, socket.SOCK_STREAM
+
+def on(kind, act):
+    with socket.socket(*kind) as s:
+        act(s)
+
+def tried(act):
+    try:
+        act()
+        return "reached"
+    except PermissionError as why:
+        return "refused" if "a study reaches no" in str(why) else repr(why)
+    except OSError as why:
+        return repr(why)
+
+for turn in range(2):
+    for name, act in {
+            "pages": lambda: socket.create_connection(("127.0.0.1", pages), 5).close(),
+            "service": lambda: socket.create_connection(("127.0.0.1", service), 5).close(),
+            "connect": lambda: on((), lambda s: s.connect(("127.0.0.1", service))),
+            "connect_ex": lambda: on((), lambda s: s.connect_ex(("127.0.0.1", service))),
+            "ipv6": lambda: on((socket.AF_INET6,), lambda s: s.connect(("::1", pages))),
+            "outside": lambda: on((), lambda s: s.connect_ex(("192.0.2.1", pages))),
+            "sendto": lambda: on(UDP, lambda s: s.sendto(b"x", ("127.0.0.1", service))),
+            "sendmsg": lambda: on(UDP, lambda s: s.sendmsg([b"x"], [], 0, ("127.0.0.1", service))),
+            "unix": lambda: on(UNIX, lambda s: s.connect(sys.argv[5])),
+            "unix_bytes": lambda: on(UNIX, lambda s: s.connect_ex(os.fsencode(sys.argv[5]))),
+            "unix_abstract": lambda: on(UNIX, lambda s: s.connect("\\0nobody")),
+            "unix_sendto": lambda: on((socket.AF_UNIX, socket.SOCK_DGRAM), lambda s: s.sendto(b"x", sys.argv[5])),
+            "lookup": lambda: socket.getaddrinfo("localhost", pages),
+            "old_lookup": lambda: socket.gethostbyname("localhost"),
+            "reverse_lookup": lambda: socket.gethostbyaddr("127.0.0.1"),
+            "name_of": lambda: socket.getnameinfo(("127.0.0.1", pages), 0)}.items():
+        print(turn, name, tried(act))
+    served.append(pages)
+def pair():
+    a, b = socket.socketpair()
+    a.sendmsg([b"x"])
+    b.recv(1)
+print(1, "pair", tried(pair))
+"""
+
+
+def test_a_copy_reaches_the_server_of_its_recorded_pages_and_nothing_else_on_this_machine(tmp_path):
+    """The owner's own services answer on 127.0.0.1 and on sockets in folders; one of them would ask the real web."""
+    root = tmp_path / "copy"
+    root.mkdir()
+    with contextlib.ExitStack() as stack:
+        pages, service = (stack.enter_context(socket.create_server(("127.0.0.1", 0))) for _ in range(2))
+        local = stack.enter_context(socket.socket(socket.AF_UNIX))
+        with tempfile.TemporaryDirectory() as short:                # (a socket's path has little room)
+            local.bind(f"{short}/s")
+            local.listen()
+            said = subprocess.run([sys.executable, "-c", GUARDED, str(ROOT / "scripts/continual"), str(root),
+                                   *(str(s.getsockname()[1]) for s in (pages, service)), f"{short}/s"],
+                                  capture_output=True, text=True, timeout=60)
+    found = [line.split(" ", 2) for line in said.stdout.splitlines()]
+    assert len(found) == 33, said.stderr
+    assert {(turn, name) for turn, name, how in found if how == "reached"} == {("1", "pages"), ("1", "pair")}
+    assert {how for *_, how in found} == {"reached", "refused"}
 
 
 def test_a_diagnostic_gives_counts_and_no_margin_interval_or_verdict(played):

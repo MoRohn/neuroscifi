@@ -130,9 +130,24 @@ class Run:
                    growthkit.episode_id(n), growthkit.task_id(n), place, effect, "0" * 64, "1" * 64, at, at + 5,
                    int(skill is not None), skill)
 
-    def acquire(self, n, at, *, mode, effect=None, split=False, uses=1):
+    def look(self, n, at, *, mode, held, place, effect) -> str:
+        """A search sent by the learning process's own research step, in the mode given; its task."""
+        found = process.notice(self.db, kind="research", source="rejected_candidate", environment="files", env_class=place,
+                               effect_class=effect, shape={}, evidence=[("episode", growthkit.episode_id(n))], now=at)
+        step = process.queue_step(self.db, found.id, "research", at)
+        assert process.take(self.db, step, growthkit.OWNER, process.Clock(at, at, "injected"), mode=mode,
+                            owner_ref=f"period:{held}" if mode == "rest" else held)
+        queue.intend(self.db, step, growthkit.OWNER, {"submit": 1})
+        task = self.ask(f"look up {n}", at, origin="curiosity", n=n + 500)
+        with growth.transaction(self.db):
+            growth.add_ref(self.db, "opportunity", found.id, "task", "task", task)
+        process.complete(self.db, step, growthkit.OWNER, at, process.Result({"submitted": 1}))
+        return task
+
+    def acquire(self, n, at, *, mode, effect=None, split=False, uses=1, searched="sleep", sent=None):
         """A need found and worked to an active skill between `at` and `at` + 60 s, in Rest or in Sleep (there from a
-        live source); then used on an ordinary request. `split`: over two Rest periods."""
+        live source); then used on an ordinary request. `split`: over two Rest periods. `searched`: the mode in which the
+        search for that source was sent, `sent` when (else at `at`), None: by no step of the learning process."""
         effect = effect or EFFECTS[mode]
         if self.db.execute("SELECT 1 FROM nervous_grants").fetchone() is None:
             raise AssertionError("grant before sealing")
@@ -140,7 +155,12 @@ class Run:
         self.episode(n, at - HOUR, effect=effect, place=place)
         source = None
         if mode == "sleep":
-            task = self.ask(f"look up {n}", at, origin="curiosity", n=n + 500)
+            sent = at if sent is None else sent
+            period_ = self.period(sent - 5, closed=False) if searched == "rest" else growthkit.CYCLE
+            task = self.look(n, sent, mode=searched, held=period_, place=place, effect=effect) if searched else \
+                self.ask(f"look up {n}", at, origin="curiosity", n=n + 500)
+            if searched == "rest":
+                self.end(period_, sent + 5)
             source = discovery.add_source(self.db, type="repository", upstream=f"{n:032x}", version="1", task_id=task,
                                           url=f"https://example.org/{n}", content_digest=f"{n:064x}", evidence="live",
                                           now=at)

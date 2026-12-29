@@ -154,7 +154,7 @@ than five nights are `incomplete`. Each check below is `met`, `failed` or `missi
 | `sleep_calls_no_model` | Sleep's own row, and the record of model calls while the cycle was open |
 | `rest_never_poses_as_sleep` | no step carries Sleep's name outside a cycle |
 | `capability_in_rest` | from the need to its use inside one Rest period, then used on an ordinary request |
-| `capability_from_research` | from a live source found in a planned cycle to its use in one, then used on an ordinary request |
+| `capability_from_research` | from a search that a research step of the learning process sent in a planned cycle (mode `sleep`), over the live source it found in one, to its use in one, then used on an ordinary request. A search sent in Rest, or by anything else, does not count; `searched_in` names the modes |
 | `two_new_capabilities` | both, with different effects, neither known before |
 | `retention` | the lineages of cycle 3 are still active after cycles 4 and 5 |
 | `one_planned_restart` | another process serves the profile after the third night |
@@ -163,6 +163,9 @@ than five nights are `incomplete`. Each check below is `met`, `failed` or `missi
 | `forecast_before_request` | a need foreseen, and ready, before its request came |
 | `three_source_types` | live sources of three types (for external discovery only, not for the run) |
 | `the_controlled_studies` | always missing here: this run settles no gain in learning |
+
+The learning process sends its searches in Rest only at this commit (`growth/steps.py` passes over a research step in Sleep), so
+`capability_from_research` cannot be met yet: a run started now fails it after the third night.
 
 The three capability checks are due **at the end of cycle 3**: what is not there then is a failure, not missing evidence.
 
