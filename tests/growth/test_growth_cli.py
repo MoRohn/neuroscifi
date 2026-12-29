@@ -8,7 +8,7 @@ import pytest
 import chainkit as ck
 import growthkit as kit
 from neuroscifi import cli
-from neuroscifi.growth import cli as growth_cli, process, view
+from neuroscifi.growth import cli as growth_cli, methods, process, view
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import checkpoints, learning_gate, schema, store
 from neuroscifi.nervous import skills, vocab as nervous_vocab
@@ -65,6 +65,26 @@ def test_methods_says_that_no_way_of_learning_was_changed(world, nsf):
     before = stored(world.db)
     assert nsf("methods") == (0, view.NO_METHOD_CHANGE + "\n")
     assert stored(world.db) == before
+
+
+def test_methods_lists_every_version_with_its_state_and_how_to_take_back_the_one_in_use(world, nsf):
+    slot = ("development", "cover")
+    base = methods.active(world.db, *slot, kit.T0)[0]
+    used, down = (methods.challenge(world.db, *slot, rule, {}, basis="1" * 32, design={}, now=kit.T0)
+                  for rule in ("fewest_components", "most_used"))
+    methods.adopt(world.db, used, kit.WON, kit.T0)
+    methods.reject(world.db, down, {}, kit.T0)
+    before = stored(world.db)
+    code, said = nsf("methods")
+    assert code == 0 and f"nsf learned undo {used}" in said and f"{down}  " in said and "turned down" in said
+    found = {v["id"]: v for v in nsf("methods", "--json")[1]["versions"]}
+    assert {i: v["state"] for i, v in found.items() if i in (base, used, down)} == {
+        base: "superseded", used: "adopted", down: "rejected"}
+    assert found[used]["code"] == methods.get(world.db, used)["design"]["rule"] and found[used]["parent"] == base
+    assert stored(world.db) == before
+    learning_gate.undo(world.db, used, kit.T0 + 1)
+    said = nsf("methods")[1]
+    assert said.startswith(view.NO_METHOD_CHANGE) and "taken back" in said and "nsf learned undo" not in said
 
 
 def test_an_unknown_id_is_one_line_and_exit_1(world, nsf):
