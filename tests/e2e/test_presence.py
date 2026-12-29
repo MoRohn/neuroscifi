@@ -670,6 +670,12 @@ def test_reconnecting_shows_only_while_a_retry_is_in_flight(idle_spark, new_page
         else:
             route.continue_()
     page.route(re.compile(r".*/api/presence\?.*"), handle)
+    # the first reply must be in before the page is hidden: open_console can return ahead of it, and to a page never
+    # connected the first reply is a baseline (channel.mjs), so nothing would be "restored"
+    deadline = time.monotonic() + 5     # wait_for_function evaluates a string: the console's CSP refuses it
+    while stats(page)["connection"] != "ok" and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    assert stats(page)["connection"] == "ok"
     page.evaluate("""() => { window.__words = []; const w = document.querySelector('.nsf-presence .pc-word');
       new MutationObserver(() => window.__words.push([w.textContent, window.__nsfPresence.stats().connection])).observe(w,
         { childList: true, characterData: true, subtree: true }); }""")
