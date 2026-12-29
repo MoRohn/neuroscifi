@@ -1291,28 +1291,29 @@ def _unsupported(db, row: dict, cfg=None) -> str | None:
     """Why the gate does not put a version in use, None when it does (CONTINUAL L5): the learning gate does not allow it;
     it is not drawn from `home`; it rests on a source the owner took back (`_taken_back`); it is of a class whose refused
     words a restore could not keep (`record.words_lost`); it passed fewer than `cfg.trial_variants` (the settings' when
-    None) sandbox trials; or, of a composite, what `compose.unsupported` says."""
+    None) sandbox trials; or, of a composite, what `compose.unsupported` says. The owner may promote an atomic one all the
+    same, and a composite not (`promote`)."""
     from . import compose
     from ..instance import learning_gate as gate
     cfg = config.load(db).config if cfg is None else cfg
     skill_id, answer = row["id"], gate.tier(db, gate.skill_change(db, row))
+    whole = bool((row["body"] or {}).get("uses"))
+    may = "" if whole else "; the owner may promote it"
     if answer.tier != "automatic":
-        return f"{answer.reason}: the learning gate does not put skill {skill_id} in use; the owner may promote it"
+        return f"{answer.reason}: the learning gate does not put skill {skill_id} in use{may}"
     if not home_only(db, row):
-        return f"skill {skill_id} is not drawn from this machine alone: only the owner promotes it"
+        return f"skill {skill_id} is not drawn from this machine alone" + ("" if whole else ": only the owner promotes it")
     if any(map(_taken_back(db, row), record.skill_sources(db, skill_id))):
-        return f"refused_source: skill {skill_id} rests on a task the owner took back; the owner may promote it"
+        return f"refused_source: skill {skill_id} rests on a task the owner took back{may}"
     if record.words_lost(db, _class_lineage(row)):
-        return (f"refused_source: skill {skill_id} may be one the owner took back before this copy was restored; the owner "
-                "may promote it")
+        return f"refused_source: skill {skill_id} may be one the owner took back before this copy was restored{may}"
     if row["state"] == "eligible" and _joins(db, row):
         return f"duplicate: skill {skill_id} was joined from one that is still in use beside it"
     ran = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
                      (skill_id,)).fetchone()[0]
     if ran < cfg.trial_variants:
-        return (f"no_sandbox_trials: skill {skill_id} passed {ran} of the {cfg.trial_variants} it needs; the owner may "
-                "promote it")
-    return compose.unsupported(db, row, cfg) if (row["body"] or {}).get("uses") else None
+        return f"no_sandbox_trials: skill {skill_id} passed {ran} of the {cfg.trial_variants} it needs{may}"
+    return compose.unsupported(db, row, cfg) if whole else None
 
 
 def _joins(db, row: dict) -> bool:
@@ -1418,9 +1419,10 @@ def recheck(db, now: float, live_refusals: list, ended: set) -> int:
 def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> dict:
     """eligible -> active (`by`: "owner", or "validated" for the gate) with one ledger row `retain`; the active version
     of the lineage, if any, is superseded in the same transaction. The owner's promotion ends what was refused of
-    the version (`_allow`). The gate refuses (Conflict) one without the support it asks for (`_unsupported`), and one that
-    did not show it does what the version it replaces must still do (`must_pass`: learn.unproven). Returns {"active",
-    "superseded"}."""
+    the version (`_allow`); it is refused (Conflict) for a composite that still lacks the support, because every use of one
+    asks for it (compose.fitting) and it would never run. The gate refuses (Conflict) one without the support it asks for
+    (`_unsupported`), and one that did not show it does what the version it replaces must still do (`must_pass`:
+    learn.unproven). Returns {"active", "superseded"}."""
     from . import learn
     if by not in ("owner", "validated"):
         raise ValidationError("a skill is promoted by the owner or by the validated gate")
@@ -1440,6 +1442,9 @@ def promote(db, skill_id: str, now: float, *, by: str = "owner", cfg=None) -> di
             _unroute(db, old[0], now, old[1])
         if by == "owner":
             _allow(db, row)
+            why = _unsupported(db, row, cfg) if (row["body"] or {}).get("uses") else None
+            if why is not None:
+                raise Conflict(why)
         ledger = record.add_ledger(db, change=change_words(row), evidence=evidence_of(row), decision="retain",
                                    decided_by="owner" if by == "owner" else "gate", now=now)
         record.move_skill(db, skill_id, "eligible", "active", by, now, ledger_id=ledger)

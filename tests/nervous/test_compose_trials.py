@@ -287,7 +287,9 @@ def test_a_component_whose_body_is_no_longer_the_pinned_one_is_set_aside_by_a_re
     skill_id = me.proposed(body)
     record.move_skill(me.db, skill_id, "proposed", "eligible", "trials_passed", me.clock())
     assert refused(me, skill_id) == "widens" and compose.standing(me.db, body) == "unresolved"
-    skills.promote(me.db, skill_id, me.clock())                                       # even one the owner adopted
+    with pytest.raises(Conflict, match="^widens: "):
+        skills.promote(me.db, skill_id, me.clock())
+    record.move_skill(me.db, skill_id, "eligible", "active", "owner", me.clock())     # even one the owner adopted before
     archived = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
     checkpoints.restore(me.db, archived, tmp_path / "c.sqlite", me.clock() + 100)
     with closing(store.open_existing(tmp_path / "c.sqlite")) as there:
@@ -313,3 +315,44 @@ def test_a_replaced_composite_with_an_undone_part_is_taken_back_itself(me):
     assert gate.undo(me.db, whole["id"], me.clock())["undone"] == whole["id"]
     with pytest.raises(NotFound):
         gate.undo(me.db, whole["id"], me.clock())
+
+
+# ---- the owner's own promotion ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("why", ["component_unsupported", "duplicate", "incomplete_run"])
+def test_the_owner_cannot_put_in_use_a_composite_that_would_never_run(me, why):
+    """`compose.fitting` asks every composite what the gate asks, whoever promoted it: so it is refused, and says why."""
+    if why == "incomplete_run":
+        skill_id = me.proposed()
+        record.move_skill(me.db, skill_id, "proposed", "eligible", "trials_passed", me.clock())
+        for _ in range(CFG.trial_variants):
+            record.add_trial(me.db, skill_id, "sandbox", "sandbox", True, None, {"steps": 2, "reached": 2}, me.clock())
+    else:
+        skill_id = me.tried()[1]["id"]
+    if why == "component_unsupported":
+        me.sql("DELETE FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", me.named["folder"])
+    if why == "duplicate":
+        other = skills.propose(me.db, me.row(skill_id)["body"], me.clock(), lineage="e" * 16)
+        for old, new, reason in (("proposed", "eligible", "trials_passed"), ("eligible", "active", "validated")):
+            record.move_skill(me.db, other, old, new, reason, me.clock())
+    marks = record._refusals(me.db)
+    with pytest.raises(Conflict, match=f"^{why}: ") as no:
+        skills.promote(me.db, skill_id, me.clock(), cfg=CFG)
+    assert "owner may promote" not in str(no.value)
+    assert me.row(skill_id)["state"] == "eligible" and record._refusals(me.db) == marks
+
+
+def test_the_owner_may_still_put_in_use_a_composite_they_took_back_when_it_can_run(me):
+    _word, row = me.tried()
+    gate.refuse(me.db, gate.skill_change(me.db, row))
+    assert refused(me, row["id"]) == "undone"
+    skills.promote(me.db, row["id"], me.clock(), cfg=CFG)
+    assert me.row(row["id"])["state"] == "active" and skills._unsupported(me.db, me.row(row["id"]), CFG) is None
+
+
+def test_no_refusal_of_a_composite_says_that_the_owner_may_promote_it(me):
+    skill_id = me.proposed()
+    record.move_skill(me.db, skill_id, "proposed", "eligible", "trials_passed", me.clock())
+    with pytest.raises(Conflict, match="^no_sandbox_trials: ") as no:
+        skills.promote(me.db, skill_id, me.clock(), by="validated", cfg=CFG)
+    assert "owner may promote" not in str(no.value)

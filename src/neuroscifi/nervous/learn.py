@@ -732,7 +732,7 @@ def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tu
             _pass_on(db, held, of["id"], guard)
     if not figures.get("history"):
         return "review", figures | {"history": 0}       # none of its lessons can be tried: nothing shows that it works
-    if (stopped or held["trigger_word"] == "evidence_changed") and not _owners(db, row) \
+    if (stopped or held["trigger_word"] == "evidence_changed") and (row["body"]["uses"] or not _owners(db, row)) \
             and skills._unsupported(db, row) is not None:
         return "review", figures | {"unsupported": 1}
     return None, figures

@@ -169,7 +169,7 @@ def test_one_that_a_composite_is_built_on_is_the_one_that_stays(me):
         "intent_class": first["intent_class"], "verbs": first["verbs"], "body": body,
         "body_digest": skills.digest_of(body), "support": 2, "origin_device": "home"}, body["sources"], me.clock())
     record.move_skill(me.db, built, "proposed", "eligible", "trials_passed", me.clock())
-    skills.promote(me.db, built, me.clock())
+    record.move_skill(me.db, built, "eligible", "active", "owner", me.clock())       # (as an earlier build let them)
     assert worked(me) == "consolidate"
     assert me.skill(first)["reason"] == "consolidated" and me.skill(second)["state"] == "superseded"
     assert not learn._unresolved(me.db, record.skill(me.db, built))
