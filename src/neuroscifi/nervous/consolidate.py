@@ -28,8 +28,8 @@ cancel of the Sleep cycle):
             (instance/learning_gate.py) that passes the validated rule (drawn wholly from home, with sandbox trials) is put
             in use by itself, whatever the promotion setting; nobody is asked. Any other stays eligible, unused
   retire    active skills: the demotion rule again (`live_streak_failed` >= 2, or after 5 uses a Wilson upper bound
-            below the floor now in force), and `decayed` retirement of a skill unused for DECAY_HALF_LIVES x
-            retention_half_life_days; proposed skills: retired `trial_failed` with evidence `insufficient` once
+            below the floor now in force), and one review `inactive` (nervous/learn.review) opened for a skill unused
+            for DECAY_HALF_LIVES x retention_half_life_days, which moves nothing (INACTIVITY_RETIRES); proposed skills: retired `trial_failed` with evidence `insufficient` once
             INSUFFICIENT_NIGHTS distinct UTC days' pass records found it stalled (no trial left to run: its held-back
             episodes replayed and no sandbox possible for its place) - counted from the records, not the clock
   regress   every active skill replayed on its newest source (a failure is counted; the live-failure rules stay what
@@ -89,7 +89,9 @@ TRIAL_SECONDS = 60.0               # SPEC 14.1: a Sleep trial sub-step's time
 SLEEP_SECONDS = 120.0              # lane N11: a probed Sleep sub-step's time (well inside the lease's 600 s)
 OWN_SECONDS = 4.0                  # an own Sleep sub-step stays inside sleep's 5 s step deadline
 INSUFFICIENT_NIGHTS = 3            # SPEC 11.3: stalled on 3 distinct nights -> retired (trial_failed, insufficient)
-DECAY_HALF_LIVES = 3               # SPEC 14.1: unused for 3 x retention_half_life_days -> retired `decayed`
+DECAY_HALF_LIVES = 3               # SPEC 14.1: unused for 3 x retention_half_life_days: a review is due (below)
+INACTIVITY_RETIRES = False         # CONTINUAL L7 (owner decision D-C4): that time alone moves nothing. True is the rule
+#                                    before it: such a skill is retired `decayed` at once, with no review
 ROUTE_DECAY_AGE = DAY              # lane N11: a route row younger than this is left for the next pass
 FAILURE_DAYS = 14                  # the replay category `failure`: a failed or unverified episode in 14 days
 LIST_MOST = 50                     # ids kept per list of a pass record
@@ -376,7 +378,12 @@ class _Pass:
             last = self.db.execute("SELECT max(finished_at) FROM nervous_episodes WHERE skill_id=?",
                                    (row["id"],)).fetchone()[0]
             unused = self.now - max(last or 0.0, row["state_at"])
-            if unused >= DECAY_HALF_LIVES * self.cfg.retention_half_life_days * DAY:
+            idle = DECAY_HALF_LIVES * self.cfg.retention_half_life_days * DAY
+            if unused >= idle and not INACTIVITY_RETIRES:
+                if self._review_idle(row["id"], idle):
+                    counts["inactive"] = counts.get("inactive", 0) + 1
+                    self.note("inactive", row["id"])
+            elif unused >= idle:
                 with record.transaction(self.db):
                     ledger = record.add_ledger(self.db, change=skills.change_words(row),
                                                evidence=skills.evidence_of(row) | {"unused_days": int(unused // DAY)},
@@ -398,6 +405,16 @@ class _Pass:
             counts["insufficient"] += 1
             self.note("insufficient", skill_id)
         return counts
+
+    def _review_idle(self, skill_id: str, idle: float) -> bool:
+        """Open a review of an idle skill, once in each such stretch of time, and not while another is due."""
+        if not record.present(self.db, "nervous_reviews"):
+            return False
+        held = record.reviews(self.db, skill_id=skill_id)
+        if any(r["state"] == "due" or r["trigger_word"] == "inactive" and r["opened_at"] > self.now - idle for r in held):
+            return False
+        record.add_review(self.db, skill_id, "inactive", self.now)
+        return True
 
     # regress
     def _regress(self) -> dict:

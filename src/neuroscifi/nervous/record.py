@@ -247,7 +247,9 @@ def invalidate_for_forget(db, now: float, *, tasks=()) -> dict:
         orphans = purge_orphans(db)
         if present(db, "nervous_skills"):
             from . import skills
-            skills.after_forget(db, now)
+            back = skills.after_forget(db, now)
+            for skill_id in back if present(db, "nervous_reviews") else ():
+                add_review(db, skill_id, "evidence_changed", now)      # (it may have no trials of its own: learn.review)
     return {"refs": named + orphans}
 
 

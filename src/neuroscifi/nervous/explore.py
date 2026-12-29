@@ -81,7 +81,7 @@ SANDBOXED = ("files", "terminal")     # the places a copy can be made of (as tri
 PRACTISED = ("discover", "verify")    # the verbs whose how `read` is `observe` (VERB_RISK_CEILING)
 LEVEL = "cli"
 READS = ("list_dir", "read_file")     # the only operation kinds a practice performs
-REDISCOVER = ("decayed", "live_failure")
+REDISCOVER = ("decayed", "live_failure", "review")
 EXPLORE_DIR = "explore"
 
 

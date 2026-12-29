@@ -27,6 +27,7 @@ F3). Every trial is a `nervous_trials` row of figures, counted on its skill (ner
 - `regression`: every other active skill of the same environment class replayed on its newest source episode. A
   skill composes no other in this landing (`uses` is empty), so a candidate cannot change their result: the trial
   records that they still hold.
+- `check`: one case of a review of a skill in use (learn.regression_set), recorded as a `regression` trial.
 - `trivial(db, body)` (F3): the predicates that decide the skill (`post`, else the last step's expectations) pass on a
   source's first percept, before anything ran, or there are none. Such a skill is retired, never eligible.
 - `evaluate(db, skill_id, now, cfg=..., db_path=..., stop=...)`: trivial check, the replays of the held-back
@@ -591,6 +592,72 @@ def regression(db, row: dict, now: float, guard=None) -> int:
     return sum(not passed for _newest, passed, *_ in ran)
 
 
+# ---- a review's cases (CONTINUAL, spec 8.4; learn.regression_set) ------------------------------------------------------
+
+def _copyable(body: dict, db_path) -> bool:
+    return body["environment"] in SANDBOX_ENVIRONMENTS and db_path is not None
+
+
+def usable(db, body: dict, episode_id: str, *, copied: bool = False) -> bool:
+    """Whether a body can be tried on an episode: its record is whole and its plan binds the body. `copied`: only where a
+    copy of the place is made; elsewhere a replay asks for the body's own steps, which a task the model did has not."""
+    ep = record.episode(db, episode_id)
+    found = skills.material(db, ep) if ep is not None else None
+    if found is None or [it.get("verb") for it in found["plan"]["intentions"]] != body["verbs"] \
+            or skills.bindings(body, found["plan"]) is None:
+        return False
+    if body["environment"] in SANDBOX_ENVIRONMENTS:
+        return bool(_bases(db, {"held": [], "sources": [episode_id]}))
+    return not copied
+
+
+def takes(db, body: dict, row: dict, episode_id: str) -> bool:
+    """Whether a skill would now take the request of an episode, by its plan or by its goal, whatever its state."""
+    ep = record.episode(db, episode_id)
+    plan, percept = skills._plan_of(db, ep["task_id"]), skills.seen(db, ep["initial_digest"])
+    if plan is None or percept is None or ep["env_class"] != body["env_class"]:
+        return False
+    plan = dict(plan, objective=skills._said(db, ep))
+    ways = skills.goal_bindings(body, plan.get("goal") or [])
+    if [it.get("verb") for it in plan["intentions"]] == body["verbs"]:
+        ways.append(skills.bindings(body, plan))
+    sources = skills.told(db, body)
+    return any(skills._applies(row, body, ep["environment"], percept, plan, bound, None)
+               and skills._of_kind(body, sources, plan.get("goal") or (), bound)
+               and skills._worded(body, sources, plan["objective"], bound) and skills._shaped(body, sources, bound, percept)
+               for bound in ways if bound is not None)
+
+
+def case_id(review_id: str, case: dict) -> str:
+    """The id of a review's case: tried and recorded once, however often the review is taken up."""
+    return "nt_" + hashlib.sha256(f"{review_id}:{case['kind']}:{case['digest']}:{case['episode']}".encode("utf-8")
+                                  ).hexdigest()[:32]
+
+
+def check(db, row: dict, case: dict, trial_id: str, db_path, now: float, guard=None) -> bool:
+    """Try one case of a review and record it as a `regression` trial of the skill `row`: on a copy of the episode's own
+    place where one can be made (its steps are asked of `guard`), else by replay; a `quiet` case passes when the skill
+    would not take the request."""
+    body, episode_id, operations = case["body"], case["episode"], 0
+    if case["expect"] == "quiet":
+        passed, failed_step, figures = not takes(db, body, row, episode_id), None, {"quiet": 1}
+    elif not _copyable(body, db_path):
+        passed, failed_step, figures = replay(db, body, episode_id)
+    else:
+        (base,), operations = _bases(db, {"held": [], "sources": [episode_id]}), len(body["steps"])
+        root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
+        try:
+            _build(root, base["files"], contents(body, base["plan"], base["files"], f"{case['digest']}:{episode_id}"))
+            passed, failed_step, figures = _run(body, base["plan"], root, now)
+        except pr.PredicateError:
+            passed, failed_step, figures = False, None, {"bound": 0}
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+    record.add_trial(db, row["id"], "regression", episode_id, passed, failed_step, figures, now, trial_id=trial_id,
+                     guard=_guarded(guard, operations))
+    return passed
+
+
 def trivial(db, body: dict) -> bool:
     """F3: whether the predicates that decide the skill pass before anything runs (see the module docstring)."""
     deciding = list(body["post"]) or list(body["steps"][-1]["expect"])
@@ -703,6 +770,6 @@ def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[d
     return out
 
 
-__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "contents", "decided", "distract", "evaluate",
+__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "case_id", "check", "contents", "decided", "distract", "evaluate",
            "evaluate_due", "needed", "objective_of", "reachable",
-           "regression", "replay", "sandbox", "settle", "trivial", "variant", "wilson_lower", "wilson_upper"]
+           "regression", "replay", "sandbox", "settle", "takes", "trivial", "usable", "variant", "wilson_lower", "wilson_upper"]

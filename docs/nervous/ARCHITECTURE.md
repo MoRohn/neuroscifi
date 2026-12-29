@@ -341,6 +341,14 @@ stateDiagram-v2
     active --> rolled_back: owner
     active --> superseded: superseded_by_version
     active --> retired: decayed
+    active --> retired: consolidated
+    active --> retired: obsolete
+    active --> quarantined: review
+    active --> quarantined: dependency
+    active --> quarantined: restore
+    quarantined --> active: revalidated
+    quarantined --> retired: review
+    quarantined --> retired: owner
     active --> retired: owner
     superseded --> active: restored_by_rollback
     proposed --> retired: source_forgotten
@@ -348,10 +356,18 @@ stateDiagram-v2
     active --> retired: source_forgotten
     superseded --> retired: source_forgotten
     rolled_back --> retired: source_forgotten
+    quarantined --> retired: source_forgotten
     retired --> [*]
 ```
 
 These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_skills_moves` refuses every other.
+
+- **Review** (`learn.review`; CONTINUAL L7): 180 idle days, a failed retest, live failures or unverified uses, a changed
+  operation or part, a lesson taken back or forgotten, and a restore each open one review of the skill; none of them
+  retires it for want of use (`decayed` is written only with `consolidate.INACTIVITY_RETIRES`). The learning process
+  works it in Rest or Sleep, on at most 14 cases made at that moment from the skill's own record
+  (`learn.regression_set`). One failed case sets the skill aside (`quarantined`): the model does the task. A day later
+  it is tried once more: new trials, the cases and the gate bring it back, or it is retired.
 
 - **Induction** (`skills.induce`): from the newest `verified` episodes of one intent class that ruling R-15 admits
   (every passed goal claim read back or unchanged, one read back), made on your machine (`home`, AMENDMENTS F2), not

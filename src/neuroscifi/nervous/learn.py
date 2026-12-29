@@ -7,13 +7,15 @@ adds no rule: induction, trials, the floor and the gate are those of skills.py, 
 - `build`, `trial`, `promote`, `retest`: one step each. No model, no network, no real place. Every write asks
   `guard(db, operations)` in its own transaction: the caller's lease, and for a sandbox trial the day's total. A guard
   that raises leaves nothing written.
+- `due_reviews`, `regression_set`, `review`: a skill in use looked at again, on what it must still do; the one place that
+  stops one for what a review found, brings it back, or retires it.
 - `effect`: what requests did, as one word of EFFECTS: all that growth's look outside is ever told of them.
 - `built`, `tried`, `unmet`, `in_use`: what the record says was already done, for a step that was interrupted.
 """
 from __future__ import annotations
 
 from ..instance.errors import Conflict
-from . import config, consolidate, record, skills, trials, vocab
+from . import config, consolidate, predicates, record, skills, trials, vocab
 
 WAITING = ("proposed", "eligible")                  # a version that has not been decided on
 _REFUSALS = ("refused_source", "no_sandbox_trials")  # the words `skills.promote` starts a refusal with
@@ -228,6 +230,213 @@ def retest(db, skill_id: str, first: int, now: float, *, db_path, stop, guard) -
         if not answer:
             return "lost"
     return "held"
+
+
+# ---- reviews (CONTINUAL L7, spec 8) -----------------------------------------------------------------------------------
+
+DAY = 86400.0
+FRESH = 30 * DAY                                    # a last pass on a copy older than this makes a kept review a retest
+RETEST_WAIT = DAY                                   # what a review stopped is tried once more, not before then
+CASES = {"history": 4, "rare": 2, "corrected": 2, "near_match": 2, "downstream": 2, "control": 2}    # the most of each
+
+
+class _Later(Exception):
+    """A review gives way: `stopped`, or `budget`. What it tried is recorded, and it goes on from there."""
+
+
+def open_review(db, skill_id: str, trigger: str, now: float) -> None:
+    record.add_review(db, skill_id, trigger, now)
+
+
+def due_reviews(db, now: float) -> list[dict]:
+    """The reviews to work, oldest first, those of a skill in use that no longer stands on what it was made from opened
+    first (`_changed`). Idle time, live failures, a failed retest, a restore and a forget open theirs where they happen."""
+    if not record.present(db, "nervous_reviews"):
+        return []
+    for row in record.skills(db, state="active", limit=1_000_000):
+        changed = _changed(db, row)
+        if changed:
+            record.add_review(db, row["id"], changed, now)
+    out = []
+    for held in record.reviews(db, state="due"):
+        row = record.skill(db, held["skill_id"])
+        stopped = row["state"] == "quarantined" and row["reason"] != "restore"
+        out.append({"review": held["id"], "skill": row["id"], "episodes": record.skill_sources(db, row["id"]),
+                    "not_before": held["opened_at"] + RETEST_WAIT if stopped else None}
+                   | {k: row[k] for k in ("lineage", "environment", "env_class", "intent_class", "verbs")})
+    return out
+
+
+def _changed(db, row: dict) -> str | None:
+    return "dependency_changed" if _unresolved(db, row) else "evidence_changed" if skills._unfit(db, row) else None
+
+
+def _unresolved(db, row: dict) -> bool:
+    """Whether a skill names an operation or a check that is no longer offered, or a part that is gone or has another
+    body now."""
+    body = row["body"]
+    if any(s["op"] not in vocab.OPERATIONS.get(s["level"], ()) for s in body["steps"]):
+        return True
+    try:
+        for part in (body["pre"], body["post"], *(s["expect"] for s in body["steps"])):
+            for check in part:
+                predicates.parse(check, template=True)
+    except predicates.PredicateError:
+        return True
+    return any(not any(r["body_digest"] == pin.get("digest") for r in record.skills(
+        db, lineage=pin.get("lineage") or "", state=("active", "superseded"))) for pin in body["uses"])
+
+
+def regression_set(db, row: dict) -> list[dict]:
+    """What a skill must still do, made now from what is held (nothing keeps it): at most CASES of each kind, each an
+    episode, the body tried on it and what is expected (`pass`, or `quiet`: the skill must not take that request). Its
+    newest lessons; the lessons whose names are of the rarest kinds; tasks its lineage failed and the model then did;
+    requests this version stayed quiet on; one lesson of each skill built on it, and of others in use in the place."""
+    lessons = [e for e in (record.episode(db, i) for i in dict.fromkeys(row["body"]["sources"] + row["body"]["held"]))
+               if e is not None]
+    lessons = [e["id"] for e in sorted(lessons, key=lambda e: (-e["finished_at"], e["id"]))]
+    versions = [r["id"] for r in record.skills(db, lineage=row["lineage"])]
+    others = sorted((r for r in record.skills(db, state="active", limit=1_000_000)
+                     if r["lineage"] != row["lineage"] and r["body"] is not None), key=lambda r: r["id"])
+    built_on = [r for r in others if any(p.get("lineage") == row["lineage"] for p in r["body"]["uses"])]
+    beside = [r for r in others if r["env_class"] == row["env_class"] and r not in built_on]
+    history = [e for e in lessons if trials.usable(db, row["body"], e)][:CASES["history"]]
+    found = {"history": history,
+             "rare": [e for e in _rarest(db, row["body"], lessons)
+                      if e not in history and trials.usable(db, row["body"], e)],
+             "corrected": [e for e in _told_of(db, versions, "$.stopped") if trials.usable(db, row["body"], e, copied=True)],
+             "near_match": [e for e in _told_of(db, [row["id"]], "$.quiet") if e not in lessons]}
+    out = [{"kind": kind, "episode": e, "body": row["body"], "digest": row["body_digest"],
+            "expect": "quiet" if kind == "near_match" else "pass"}
+           for kind, episodes in found.items() for e in episodes[:CASES[kind]]]
+    for kind, rows in (("downstream", built_on), ("control", beside)):
+        tried_on = [(r, next((e for e in r["body"]["sources"] if trials.usable(db, r["body"], e)), None)) for r in rows]
+        out += [{"kind": kind, "episode": e, "body": r["body"], "digest": r["body_digest"], "expect": "pass"}
+                for r, e in [t for t in tried_on if t[1] is not None][:CASES[kind]]]
+    return out
+
+
+def _rarest(db, body: dict, lessons: list[str]) -> list[str]:
+    """The lessons, those whose names are of the kinds the fewest others have first."""
+    kinds = {s["id"]: frozenset(k for k in skills._admits(s) if k[0] != "words")
+             for s in skills.told(db, dict(body, sources=lessons, held=[]))}
+    return sorted(kinds, key=lambda e: (list(kinds.values()).count(kinds[e]), e))
+
+
+def _told_of(db, skill_ids: list[str], what: str) -> list[str]:
+    """The episodes, newest first, in which one of these skills stopped (`$.stopped`) and the task then ended verified, or
+    stayed quiet for the words or the kinds of the names (`$.quiet`): what the loop recorded of it."""
+    marks = ",".join("?" * len(skill_ids))
+    rule = "e.outcome='verified'" if what == "$.stopped" else "json_extract(v.detail,'$.rule') IN ('words','shape')"
+    return [i for (i,) in db.execute(
+        "SELECT DISTINCT e.id FROM web_events v JOIN nervous_episodes e ON e.task_id=v.task_id WHERE v.kind IN "
+        "('stage','decision') AND json_extract(v.detail,'$.phase')='reflex' AND json_extract(v.detail,?) IS NOT NULL "
+        f"AND json_extract(v.detail,'$.skill') IN ({marks}) AND {rule} AND e.device='home' "
+        "ORDER BY e.started_at DESC, e.id", (what, *skill_ids))]
+
+
+def review(db, review_id: str, now: float, *, db_path, stop, guard) -> str:
+    """Work one due review and return its decision (vocab.REVIEW_DECISIONS), or `stopped` or `budget` when it gave way.
+
+    A skill in use that no longer stands on what it was made from, whose last trial on a copy failed, or that fails one
+    case of `regression_set` leaves use in the same transaction (`quarantine`): its steps leave the routes, the model
+    does the task, nothing is deleted, and one more review is due. That one brings it back (`retest`) when it passes
+    `trial_variants` variants it never met, the set again and the gate (`skills._unsupported`), and retires it
+    otherwise. A skill already out of use for its live failures stays out (`revert`): what could have taken over did
+    (skills.demote). Any other is kept."""
+    held = decided_review(db, review_id)
+    if held["state"] == "done":
+        return held["decision"]
+    row, fault, figures = record.skill(db, held["skill_id"]), None, {}
+    if row["state"] in ("active", "quarantined"):
+        try:
+            fault, figures = _examined(db, held, row, now, db_path, stop, guard)
+        except _Later as later:
+            return str(later)
+    return _decided(db, held, row, fault, figures, now, guard)
+
+
+def decided_review(db, review_id: str) -> dict | None:
+    return next((r for r in record.reviews(db) if r["id"] == review_id), None)
+
+
+def _examined(db, held: dict, row: dict, now: float, db_path, stop, guard) -> tuple[str | None, dict]:
+    """(why the skill may not be in use, `dependency` or `review`, or None; the figures)."""
+    stopped = row["state"] == "quarantined"
+    if _unresolved(db, row):
+        return "dependency", {"unresolved": 1}
+    if skills._unfit(db, row):
+        return "review", {"unfit": 1}
+    if stopped:
+        if in_use(db, row["lineage"]) is not None:
+            return "review", {"replaced": 1}
+        met = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND at<=?",
+                         (row["id"], held["opened_at"])).fetchone()[0]
+        word = retest(db, row["id"], met, now, db_path=db_path, stop=stop, guard=guard)
+        if word in ("stopped", "budget"):
+            raise _Later(word)
+        if word != "held":
+            return "review", {"retest": 0}
+    elif db.execute("SELECT passed FROM nervous_trials WHERE skill_id=? AND kind='sandbox' ORDER BY at DESC, rowid DESC "
+                    "LIMIT 1", (row["id"],)).fetchone() == (0,):
+        return "review", {"retest": 0}
+    figures = {}
+    for case in regression_set(db, row):
+        trial_id = trials.case_id(held["id"], case)
+        done = db.execute("SELECT passed FROM nervous_trials WHERE id=?", (trial_id,)).fetchone()
+        if done is None and (stop() or why_not(db, now)):
+            raise _Later("stopped")
+        try:
+            passed = done[0] if done else trials.check(db, row, case, trial_id, db_path, now, guard)
+        except Spent:
+            raise _Later("budget") from None
+        figures[case["kind"]] = figures.get(case["kind"], 0) + 1
+        if not passed:
+            return "review", figures | {"failed": 1}
+    if not figures.get("history"):
+        return "review", figures | {"history": 0}       # none of its lessons can be tried: nothing shows that it works
+    if (stopped or held["trigger_word"] == "evidence_changed") and not _owners(db, row) \
+            and skills._unsupported(db, row) is not None:
+        return "review", figures | {"unsupported": 1}
+    return None, figures
+
+
+def _owners(db, row: dict) -> bool:
+    """Whether the owner put this version in use, whatever was decided of it since."""
+    return db.execute("SELECT 1 FROM improvement_ledger WHERE capability=? AND change=? AND decision='retain' AND "
+                      "decided_by='owner'", (record.LEDGER_CAPABILITY, skills.change_words(row))).fetchone() is not None
+
+
+def _decided(db, held: dict, row: dict, fault: str | None, figures: dict, now: float, guard) -> str:
+    """Write a review's decision and all that follows from it, in one transaction. `stopped`: the skill moved meanwhile."""
+    skill_id = row["id"]
+
+    def ledger(decision):
+        return record.add_ledger(db, change=skills.change_words(row), evidence=skills.evidence_of(row) | {
+            "review": figures}, decision=decision, decided_by="gate", now=now)
+    with record.transaction(db):
+        guard(db, 0)
+        if record.skill(db, skill_id)["state"] != row["state"]:
+            return "stopped"
+        number, decision = None, "revert" if row["state"] == "rolled_back" else "keep"
+        if row["state"] == "active" and fault:
+            decision, number = "quarantine", ledger("revert")
+            record.move_skill(db, skill_id, "active", "quarantined", fault, now, ledger_id=number)
+            skills._unroute(db, skill_id, now, row["state_at"])
+        elif row["state"] == "active":
+            passed = db.execute("SELECT max(at) FROM nervous_trials WHERE skill_id=? AND kind='sandbox' AND passed=1",
+                                (skill_id,)).fetchone()[0]
+            decision = "keep" if passed is not None and passed >= now - FRESH else "retest"
+        elif row["state"] == "quarantined" and fault:
+            decision, number = "retire", ledger("revert")
+            record.move_skill(db, skill_id, "quarantined", "retired", "review", now, ledger_id=number)
+        elif row["state"] == "quarantined":
+            decision, number = "retest", ledger("retain")
+            record.move_skill(db, skill_id, "quarantined", "active", "revalidated", now, ledger_id=number)
+        record.decide_review(db, held["id"], decision, now, figures=figures, ledger_id=number)
+        if decision == "quarantine":
+            record.add_review(db, skill_id, held["trigger_word"], now)
+    return decision
 
 
 # ---- the day's total -------------------------------------------------------------------------------------------------
