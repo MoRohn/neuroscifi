@@ -10,8 +10,9 @@ from neuroscifi.acceptance.continual import cases, live, streams, verdicts as v
 
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "continual"
 REGISTRATION = (DOCS / "PREREGISTRATION.md").read_text()
-ADDENDUM = REGISTRATION.partition("### Addendum 1 ")[2]
+ADDENDUM, _, SECOND = REGISTRATION.partition("### Addendum 1 ")[2].partition("\n### Addendum 2 ")
 FIRST = "82a6da7698473923fcd2ea32176bc9bcdd1715ada1a2ec92b93d83f11e137472"      # at commit a14ad93f and before
+WITH_ONE = "7692c4d3a4cc36d069fab3936514765ab35f03d2e4af0a56475b98608bf6c7db"   # with addendum 1, at commit 0164d676
 STANDIN = v.Evidence("stand-in", "scripted")
 SIMULATED = v.Evidence("simulated", "local-model")
 LIVE = v.Evidence("live", "local-model")
@@ -491,13 +492,20 @@ def test_the_registration_and_its_recorded_hash_agree():
     assert recorded == f"{digest}  PREREGISTRATION.md\n"
 
 
-def test_the_addendum_is_the_only_change_to_the_registration():
-    """Without its addenda the file is, byte for byte, the one first registered; the addendum names that one's hash."""
-    before, mark, _ = REGISTRATION.partition("### Addendum 1 ")
+def test_the_addenda_are_the_only_changes_to_the_registration():
+    """Without its addenda, and with the three rows of section 15 that addendum 2 filled owed again, the file is byte for
+    byte the one first registered; with addendum 1 alone it is the one the sets were sealed under. Each addendum names
+    the hash it replaced."""
+    owed, filled = re.subn(r"^(\| (?:sha256 of the `(?:study|confirm)` manifest|Seeds of the streams).* \| )addendum 2[^|]* \|$",
+                           r"\1owed by the sealer |", REGISTRATION, flags=re.M)
+    assert filled == 3 and len(re.findall(r"^\| .* \| owed (?:before|at) .* \|$", owed, re.M)) == 3
+    one, mark, _ = owed.partition("\n### Addendum 2 ")
+    assert mark and hashlib.sha256(one.encode()).hexdigest() == WITH_ONE and f"replaces `{WITH_ONE}`" in SECOND
+    before, mark, _ = one.partition("### Addendum 1 ")
     assert mark and hashlib.sha256((before + "No addendum yet.\n").encode()).hexdigest() == FIRST
     assert f"replaces `{FIRST}`" in " ".join(ADDENDUM.split())
     assert "accepted by the lead" in ADDENDUM and "not a human" in ADDENDUM and "owner may overrule" in ADDENDUM
-    assert live.registration(DOCS)["recorded"] == hashlib.sha256(REGISTRATION.encode()).hexdigest() != FIRST
+    assert live.registration(DOCS)["recorded"] == hashlib.sha256(REGISTRATION.encode()).hexdigest() not in (FIRST, WITH_ONE)
 
 
 def test_the_registration_states_the_primary_outcome_and_the_numbers_the_code_uses():

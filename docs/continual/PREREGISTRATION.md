@@ -400,9 +400,9 @@ Each line is filled by an addendum below, before the event it governs.
 
 | Commitment | State |
 |---|---|
-| sha256 of the `study` manifest: seeds, families, expected answers | owed by the sealer |
-| sha256 of the `confirm` manifest | owed by the sealer |
-| Seeds of the streams (the sealed manifests hold them; their hash is published) | owed by the sealer |
+| sha256 of the `study` manifest: seeds, families, expected answers | addendum 2: `174154ce40a3466c0a270af9bda59789ebf1bc21e414d182ba699f899c50550c` (diagnostic designs only) |
+| sha256 of the `confirm` manifest | addendum 2: `d396ddad4720b55ddaa0f8030af9f1d3a8c13b33045952b6a8ba624bfcce2fab` (diagnostic designs only) |
+| Seeds of the streams (the sealed manifests hold them; their hash is published) | addendum 2: the hashes of both `seeds.json` |
 | Commit of the frozen actor and evaluator | owed before any sealed set is opened |
 | Rerun noise of the unchanged incumbent | owed before any margin is used |
 | Hashes of the live run's sets | owed at arming |
@@ -436,3 +436,20 @@ not the owner and not a human. The owner may overrule it by a later addendum. Th
    units are days, profiles and planted faults; and rehearsals on smaller designs. A smaller design is marked as not
    the registered one in its manifest and is reported as a diagnostic, without a margin, an interval or a verdict.
 8. **When it ends.** A later addendum, made before the run it governs, may admit more operations or change the sets.
+
+### Addendum 2 (2026-12-29). The sealed sets
+
+This version of the file replaces `7692c4d3a4cc36d069fab3936514765ab35f03d2e4af0a56475b98608bf6c7db`. Three rows of the
+table above are filled; the other three stay owed. Both sets were sealed at commit `0164d676`, under the hash just named.
+The sealer is a separate context that builds nothing. It reported counts and hashes only.
+
+- sha256 of the `study` manifest: `174154ce40a3466c0a270af9bda59789ebf1bc21e414d182ba699f899c50550c`
+- sha256 of the `confirm` manifest: `d396ddad4720b55ddaa0f8030af9f1d3a8c13b33045952b6a8ba624bfcce2fab`
+- sha256 of the key file of `confirm`: `3f580fcbf219e1ba04020c873323881ea85ea2a96dccd1b339f6dbb2ffa42373`
+- sha256 of `seeds.json` in `study`: `136ed9934bf9698e69a7688c093f74b264fa306d9febdad6869b2b84a6e2cefb`
+- sha256 of `seeds.json` in `confirm`: `a2ffc806bedd6db7a000fb356e58feae91f0b396b56eb905efe0b13b4753a8ab`
+
+Each set holds 2 designs, 48 streams (24 for each design) and 50 files. **All designs are diagnostic**
+(`registered: false`), as addendum 1 requires. Section 4 reserves `confirm` for confirmatory figures; this sealed set can give
+none. A manifest hash covers the canonical content of the manifest, so `sha256sum manifest.json` gives another
+number. `SEAL.json` in the sealed folder holds both.
