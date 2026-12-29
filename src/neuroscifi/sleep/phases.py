@@ -1270,17 +1270,21 @@ class _Night:
     def budget(self, base) -> dict:
         return _task_budget(self.ctx.db, base, cycle.left_now(self.ctx.db, self.ctx.cycle))
 
-    def take(self, opportunity_id, key, task_id, now) -> bool:
+    def take(self, opportunity_id, key, task_id, now) -> str:
         """INSIDE the submission's transaction: the cycle's item for the look, linked to its task, and the night's limit
-        charged. False when one of them cannot be; the caller then takes everything back."""
+        charged. "", or why not: `budget` when one of them cannot be, `unavailable` when another holds the cycle now; the
+        caller then takes everything back."""
         from ..nervous import explore
 
         db, cycle_id = self.ctx.db, self.ctx.cycle["id"]
         item = agenda.place(db, cycle_id, "question", refs.ref("opportunity", opportunity_id), agenda.digest(db, key), now)
         if item is None or not agenda.link(db, item, task_id, now) or not explore.charge_look(db, now):
-            return False
-        _mark(db, cycle_id, self.ctx.holder, "research", 1 + len(_marks(db, cycle_id)), item)
-        return True
+            return "budget"
+        try:
+            _mark(db, cycle_id, self.ctx.holder, "research", 1 + len(_marks(db, cycle_id)), item)
+        except cycle.LostLease:
+            return "unavailable"
+        return ""
 
 
 def _nervous(ctx) -> dict:

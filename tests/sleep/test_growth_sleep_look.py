@@ -153,6 +153,17 @@ def test_a_look_whose_task_failed_holds_no_trial_back(busy, web):
     assert [r for r in growth.refs(busy.db, "opportunity", need["id"]) if r[1] == "source"] == []
 
 
+def test_a_cycle_lost_while_a_look_is_submitted_is_no_error_of_the_look(world, monkeypatch):
+    def lost(*args):
+        raise phases.cycle.LostLease("slc")
+    monkeypatch.setattr(phases, "_mark", lost)
+    for _ in range(4):
+        ck.night(world, passes=1)
+    (step,) = looks(world)
+    assert (step["state"], step["why"], queue.returns(step)) == ("queued", "unavailable", (0, 0))
+    assert lk.tasks(world) == [] and items(world) == [] and charged(world) == 0 and world.count("growth_days") == 0
+
+
 @pytest.mark.parametrize("n, expected", [(0, 0), (1, 1), (5, 1)])
 def test_the_nights_limit_decides_and_a_look_is_charged_to_it(world, n, expected):
     limit(world, n)

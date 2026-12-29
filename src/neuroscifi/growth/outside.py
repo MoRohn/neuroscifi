@@ -199,8 +199,9 @@ def submit(worker, step, renew) -> Result:
             task = orchestrator.insert(db, prepared | {"request": _tag(step)}, now)
             state.log_event(db, task, "decision", {"autonomy": autonomy.decision_inputs(pick, admitted)}, now)
             store.add_ref(db, "opportunity", held["id"], "task", "task", task)
-            if night is not None and not night.take(held["id"], _CAPABILITY + held["digest"], task, now):
-                raise Stopped("budget", now + HOUR)
+            refused = night.take(held["id"], _CAPABILITY + held["digest"], task, now) if night is not None else ""
+            if refused:
+                raise Stopped(refused, now + HOUR if refused == "budget" else None)
             instance_store.bump_state_version(db)
     except autonomy.BudgetRefused:
         raise Stopped("budget", tomorrow) from None
