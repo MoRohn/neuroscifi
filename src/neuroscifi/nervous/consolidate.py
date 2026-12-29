@@ -96,6 +96,7 @@ LIST_MOST = 50                     # ids kept per list of a pass record
 ACTING = ("queued", "acting")      # an action task in one of these holds every pass
 PARTS = vocab.CONSOLIDATE_PARTS
 PASS_PARTS = tuple(p for p in PARTS if p != "explore")   # SPEC 14.2's background work; explore is Sleep's
+LEARNING_PARTS = ("induce", "trials", "promote")         # CONTINUAL: growth's steps while Rest is on; the rest stays here
 STEP_PARTS = MappingProxyType({"nervous.induce": ("sweep", "induce", "routes"),
                                "nervous.trial.1": ("trials",), "nervous.trial.2": ("trials",),
                                "nervous.trial.3": ("trials",), "nervous.promote": ("promote",),
@@ -177,9 +178,11 @@ def acting(db) -> bool:
 
 class Budget:
     """A pass's bound: `seconds` of wall time, `operations` sandbox operations (None: no count), and `stop()` asked
-    between parts and before each sandbox trial. `why` is the SKIPS word that ended it, once ended."""
+    between parts and before each sandbox trial. `ledger(n)`: whether the day's shared total takes `n` more operations.
+    `why` is the SKIPS word that ended it, once ended."""
 
-    def __init__(self, seconds: float, operations: int | None = None, stop=None, clock=time.monotonic):
+    def __init__(self, seconds: float, operations: int | None = None, stop=None, clock=time.monotonic, ledger=None):
+        self.ledger = ledger
         self.clock, self.deadline, self.left, self.stop = clock, clock() + seconds, operations, stop
         self.started, self.why, self.spent_operations = clock(), None, False
         self.used = 0
@@ -197,7 +200,7 @@ class Budget:
         left."""
         if self.over():
             return False
-        if self.left is not None and self.left < n:
+        if (self.left is not None and self.left < n) or (self.ledger is not None and not self.ledger(n)):
             self.spent_operations = True
             return False
         if self.left is not None:
@@ -565,11 +568,12 @@ def run_pass(db, now: float, budget: Budget, *, parts=PASS_PARTS, where="backgro
     return rec
 
 
-def background_pass(db, now: float, *, stop=None, clock=time.monotonic, db_path=None, seconds=None) -> dict:
+def background_pass(db, now: float, *, stop=None, clock=time.monotonic, db_path=None, seconds=None, parts=PASS_PARTS,
+                    ledger=None) -> dict:
     """SPEC 14.2: the background activity while Sleep is off (the caller, the research worker's idle branch, asks
     Sleep's setting and passes the owner's activity as `stop`). Returns {"ran": bool, "skipped": word, "record"}; with
     no live grant (or damaged or halted settings), with quiet on, within BACKGROUND_EVERY of the last pass, or beside an
-    action task nothing is written at all."""
+    action task nothing is written at all. `parts`, `ledger`: the caller's (rest/work.py `hourly`) while Rest is on."""
     why = why_not(db, now)
     if why is not None:
         return {"ran": False, "skipped": why}
@@ -587,8 +591,8 @@ def background_pass(db, now: float, *, stop=None, clock=time.monotonic, db_path=
     def halt() -> bool:
         return bool((stop is not None and stop()) or not background.allowed(db, "nervous.consolidate")[0]
                     or acting(db) or not present(db, now))
-    budget = Budget(BACKGROUND_SECONDS if seconds is None else seconds, cfg.night_operations, halt, clock)
-    rec = run_pass(db, now, budget, cfg=cfg, db_path=db_path)
+    budget = Budget(BACKGROUND_SECONDS if seconds is None else seconds, cfg.night_operations, halt, clock, ledger)
+    rec = run_pass(db, now, budget, parts=parts, cfg=cfg, db_path=db_path)
     return {"ran": True, "skipped": budget.why, "record": rec}
 
 
@@ -649,10 +653,10 @@ def _next_trial_skill(db, now: float, cycle_id: str) -> str | None:
     return None
 
 
-def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=time.monotonic) -> dict:
+def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=time.monotonic, without=()) -> dict:
     """The body of a nervous Sleep sub-step (STEP_PARTS) in cycle `cycle_id`: its pass, its record (which its probe
     finds), and Sleep's result. {"skipped": "gate_closed"} (nothing written) once a grant, the settings or a halt
-    closed it during the night."""
+    closed it during the night. `without`: the parts left out, which growth does while Rest is on (sleep/phases.py)."""
     if step == "nervous.review":
         return review(db, now) if present(db, now) else {"skipped": "gate_closed"}
     if step not in STEP_PARTS:
@@ -667,7 +671,8 @@ def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=tim
         skill_id = _next_trial_skill(db, now, cycle_id)
         only = {skill_id} if skill_id else set()
     budget = Budget(STEP_SECONDS[step], None, stop, clock)
-    rec = run_pass(db, now, budget, parts=STEP_PARTS[step], where="sleep", cycle=cycle_id, step=step, only=only)
+    rec = run_pass(db, now, budget, parts=[p for p in STEP_PARTS[step] if p not in without], where="sleep",
+                   cycle=cycle_id, step=step, only=only)
     return _result(step, rec)
 
 

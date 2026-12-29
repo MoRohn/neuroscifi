@@ -1,0 +1,201 @@
+"""What growth asks of the procedural record: which classes of request could become a skill, and the four things done for
+one (CONTINUAL, spec 4.2). It is the only module of nervous that growth/ imports, it imports nothing of growth's, and it
+adds no rule: induction, trials, the floor and the gate are those of skills.py, trials.py and instance/learning_gate.py.
+
+- `needs`: the classes with at least skill_k usable lessons (`skills.candidates`), with the lessons not yet drawn on when
+  a skill of the class is in use.
+- `build`, `trial`, `promote`, `retest`: one step each. No model, no network, no real place. Every write asks
+  `guard(db, operations)` in its own transaction: the caller's lease, and for a sandbox trial the day's total. A guard
+  that raises leaves nothing written.
+- `built`, `tried`, `unmet`, `in_use`: what the record says was already done, for a step that was interrupted.
+"""
+from __future__ import annotations
+
+from ..instance.errors import Conflict
+from . import config, consolidate, record, skills, trials
+
+WAITING = ("proposed", "eligible")                  # a version that has not been decided on
+_REFUSALS = ("refused_source", "no_sandbox_trials")  # the words `skills.promote` starts a refusal with
+
+
+class Spent(Exception):
+    """The day's total of sandbox operations does not take the trial."""
+
+
+def why_not(db, now: float) -> str | None:
+    """Why nothing may be learned now, as a word: no live grant, settings that cannot be read, halted, or an action task
+    queued or acting."""
+    return consolidate.why_not(db, now) or ("act_task" if consolidate.acting(db) else None)
+
+
+def in_use(db, lineage: str) -> dict | None:
+    return next(iter(record.skills(db, state="active", lineage=lineage)), None)
+
+
+def serving(db, environment: str, intent_class: str, env_class: str) -> str | None:
+    """The id of the skill in use for a class."""
+    return (in_use(db, skills.lineage_of(environment, intent_class, env_class)) or {}).get("id")
+
+
+def reason(db, skill_id: str) -> str:
+    """The word a skill's state was given for."""
+    return record.skill(db, skill_id)["reason"]
+
+
+def needs(db, now: float) -> list[dict]:
+    """The classes a skill could be drawn from: {environment, env_class, intent_class, verbs, episodes, skill}. `skill`:
+    the id of the one in use, and then `episodes` are the lessons that came after it and are not among its sources."""
+    cfg = config.load(db).config
+    k, out = max(skills.MIN_SOURCES, int(cfg.skill_k)), []
+    for intent_class, env_class in skills.due(db, cfg):
+        lessons = [record.episode(db, found["id"]) for found in skills.candidates(db, intent_class, env_class, k)]
+        if len(lessons) < k:
+            continue
+        need = {"environment": lessons[0]["environment"], "env_class": env_class, "intent_class": intent_class,
+                "verbs": sorted(set(lessons[0]["verbs"])), "skill": None}
+        active = in_use(db, skills.lineage_of(need["environment"], intent_class, env_class))
+        if active is not None:
+            drawn = set(record.skill_sources(db, active["id"]))
+            lessons = [e for e in lessons if e["id"] not in drawn and e["finished_at"] > active["created_at"]]
+            need["skill"] = active["id"]
+        if lessons:
+            out.append(need | {"episodes": [e["id"] for e in lessons]})
+    return out
+
+
+def requests(db, intent_class: str, env_class: str, since: float) -> list[dict]:
+    """The class's finished requests since then: when, how long, how many model calls, by a skill or not, verified or not."""
+    return [dict(zip(("at", "seconds", "calls", "reflex", "verified"), r)) for r in db.execute(
+        "SELECT finished_at, max(finished_at-started_at, 0), model_calls, reflex, outcome='verified' FROM "
+        "nervous_episodes WHERE intent_class=? AND env_class=? AND device='home' AND finished_at>=? ORDER BY finished_at",
+        (intent_class, env_class, since))]
+
+
+def needed(db) -> dict:
+    """What the gate will ask of a skill: the fewest trials that can reach the floor, and the floor."""
+    cfg = config.load(db).config
+    return {"trials": trials.needed(cfg.promotion_floor, cfg.trial_variants), "floor": cfg.promotion_floor}
+
+
+# ---- induction -------------------------------------------------------------------------------------------------------
+
+def built(db, environment: str, intent_class: str, env_class: str) -> str | None:
+    """The newest version of the class that waits to be tried or decided."""
+    rows = [r for r in record.skills(db, lineage=skills.lineage_of(environment, intent_class, env_class))
+            if r["state"] in WAITING and r["body"] is not None]
+    return max(rows, key=lambda r: r["version"])["id"] if rows else None
+
+
+def build(db, environment: str, intent_class: str, env_class: str, now: float, guard) -> tuple[str | None, str]:
+    """(the skill induced, or the version already waiting when the lessons give nothing new, or None; skills.WORDS)."""
+    with record.transaction(db):
+        guard(db, 0)
+        out = skills.induce(db, intent_class, env_class, now)
+        return out["skill"] or built(db, environment, intent_class, env_class), out["word"]
+
+
+# ---- trials ----------------------------------------------------------------------------------------------------------
+
+def size(db, skill_id: str) -> int:
+    """The operations one sandbox trial of the skill takes."""
+    return len(record.skill(db, skill_id)["body"]["steps"])
+
+
+def tried(db, skill_id: str) -> dict:
+    """What is recorded of a skill's replays and sandbox trials, and its state."""
+    row = record.skill(db, skill_id)
+    return {"trials": row["trials_passed"] + row["trials_failed"], "passed": row["trials_passed"], "state": row["state"]}
+
+
+def trial(db, skill_id: str, now: float, *, db_path, stop, guard) -> str:
+    """Try a proposed skill until the interval rule decides or `stop()`, asked before each sandbox trial. Returns
+    `decided`, `stopped`, `budget`, or why no trial can decide it: `replay_only` (its place cannot be copied) or
+    `insufficient`."""
+    ended = []
+
+    def halt() -> bool:
+        if stop() or why_not(db, now):
+            ended.append("stopped")
+        return bool(ended)
+    if record.skill(db, skill_id)["state"] != "proposed":
+        return "decided"
+    try:
+        out = trials.evaluate(db, skill_id, now, db_path=db_path, stop=halt, guard=guard)
+    except Spent:
+        return "budget"
+    if out["state"] != "proposed":
+        return "decided"
+    return ended[0] if ended else "replay_only" if out["evidence"]["replay_only"] else "insufficient"
+
+
+# ---- the gate --------------------------------------------------------------------------------------------------------
+
+def promote(db, skill_id: str, now: float, guard) -> tuple[str, str]:
+    """Ask the learning gate and put the skill in use when it answers `automatic` and the validated rule holds:
+    (promote | inactive | rejected, a fixed word). The question and the move are one transaction."""
+    from ..instance import learning_gate as gate
+
+    with record.transaction(db):
+        guard(db, 0)
+        row = record.skill(db, skill_id)
+        if row["state"] == "active":
+            return "promote", "validated"
+        if row["state"] != "eligible":
+            return "rejected", row["reason"]
+        answer = gate.tier(db, gate.skill_change(db, row), now=now)
+        if answer.tier != "automatic":
+            return "inactive", answer.reason
+        if (row["evidence"] or {}).get("replay_only"):
+            return "inactive", "replay_only"
+        try:
+            skills.promote(db, skill_id, now, by="validated")
+        except Conflict as no:
+            word = str(no).split(":")[0]
+            return "inactive", word if word in _REFUSALS else "not_home_only"
+        return "promote", answer.reason
+
+
+# ---- the delayed retest ----------------------------------------------------------------------------------------------
+
+def unmet(db, skill_id: str) -> int:
+    """The first sandbox variant a skill has not met."""
+    return db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox'",
+                      (skill_id,)).fetchone()[0]
+
+
+def retest(db, skill_id: str, first: int, now: float, *, db_path, stop, guard) -> str:
+    """Try a skill in use on the `trial_variants` variants from `first` on, each once however often this is called:
+    `held`, `lost`, `stopped`, `budget`, or `unknown` when nothing can be tried (no lesson of it is held)."""
+    row = record.skill(db, skill_id)
+
+    def passed(trial_id):
+        found = db.execute("SELECT passed FROM nervous_trials WHERE id=?", (trial_id,)).fetchone()
+        return None if found is None else bool(found[0])
+    for v in range(first, first + config.load(db).config.trial_variants):
+        answer = passed(trials.sandbox_id(skill_id, v))
+        if answer is None:
+            if stop() or why_not(db, now):
+                return "stopped"
+            try:
+                done = trials.sandbox(db, row, v, db_path, now, guard=guard)
+            except Spent:
+                return "budget"
+            if done is None:
+                return "unknown"
+            answer = passed(done)
+        if not answer:
+            return "lost"
+    return "held"
+
+
+# ---- the day's total -------------------------------------------------------------------------------------------------
+
+def room(db, day: str, cap: int) -> int:
+    """The sandbox operations a local day still takes, over Rest, Sleep and the hourly pass."""
+    return max(cap - record.trial_day(db, day)[0], 0)
+
+
+def charge(db, day: str, operations: int, cap: int) -> None:
+    """Count operations on the day, in the caller's transaction; Spent when they would pass `cap`."""
+    if not record.charge_trial_day(db, day, operations, cap):
+        raise Spent()

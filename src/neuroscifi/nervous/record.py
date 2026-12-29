@@ -751,10 +751,11 @@ def count_skill(db, skill_id: str, now: float, *, add=None, streak: int | None =
 
 
 def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_step: int | None, detail: dict,
-              now: float, *, trial_id: str | None = None) -> str:
+              now: float, *, trial_id: str | None = None, guard=None) -> str:
     """Append one trial (figures only) and count it on its skill in the same transaction: a replay or sandbox trial
-    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. `trial_id`: the id its
-    sandbox folder was named by (a fresh one when None). Returns its id."""
+    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. `trial_id`: a fresh one when
+    None. `guard(db)` runs first in that transaction: a worker that lost its lease raises there and records nothing.
+    Returns its id."""
     if kind not in vocab.TRIAL_KINDS:
         raise ValidationError(f"a trial is one of {', '.join(vocab.TRIAL_KINDS)}")
     trial_id = new_id("trial") if trial_id is None else check_id(trial_id, "trial")
@@ -763,6 +764,8 @@ def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_s
     else:
         add = {"trials_passed" if passed else "trials_failed": 1}
     with transaction(db):
+        if guard is not None:
+            guard(db)
         db.execute("INSERT INTO nervous_trials(id, skill_id, kind, subject, passed, failed_step, detail, at) "
                    "VALUES(?,?,?,?,?,?,?,?)", (trial_id, skill_id, kind, subject, int(bool(passed)),
                                                None if passed else failed_step, _json(detail), now))

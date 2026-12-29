@@ -539,11 +539,14 @@ def _because(said: str, word: str) -> str:
 def _rest_pass(db, now) -> dict:
     """Rest's tick after Sleep's own pass (rest/run.py). Its failure is a word; the sleep pass is done by then."""
     from ..resources import policy
+    from ..rest import work
     from ..rest.run import tick
     from ..webcortex import services
 
     try:
-        return tick(db, policy.db_file(db), holder=services.holder_id(), clock=lambda: now, once=True)
+        holder = services.holder_id()
+        return tick(db, policy.db_file(db), holder=holder, clock=lambda: now, once=True,
+                    work=work.period(holder, lambda: now))
     except Exception as exc:  # noqa: BLE001 - reported in the pass's result
         if db.in_transaction:
             db.rollback()

@@ -1,0 +1,403 @@
+"""The work of the learning process, a step at a time. `advance` is the one entry: Rest calls it for a period, Sleep's
+learning sub-steps for a cycle, and the hourly pass with neither (rest/work.py brings the settings to all three). There is
+one queue, and a step is held under one lease, so what one of them took is busy for the others.
+
+One call: tidy up (`process.recover`, the forecasts whose window closed), notice needs in the lessons of ordinary use
+(`nervous.learn.needs`), queue the next step of each, then do steps, best first (planner.rank), while there is time. A
+caller without a period or a cycle can hold no step (growth_steps.owner_ref), so it notices and queues only.
+
+Before a step is taken, what it is expected to do is committed (`foresee_step`) with the figures of the choice: demand,
+value and timing apart, the alternatives, waiting among them. A step whose first checkpoint does not fit the time left is
+not started. `left()`, the caller's, is asked before each step and each sandbox trial; at 0 the work gives way: trials
+already recorded are kept and end their step, everything else returns to the queue.
+
+The kinds that have an executor (EXECUTORS), each done by one function of nervous/learn.py:
+
+- `plan`: reuse the skill in use, or induce one; the contract is what the gate will ask.
+- `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
+- `settle`: the delayed retest, queued RETEST_AFTER after the gate put a skill in use, with its forecast. `lost` ends the
+  opportunity as lapsed; the skill's own demotion rules are untouched.
+
+No step calls a model, opens a socket or touches a real place. Sandbox operations are charged to the day's one total
+(`cap`, the setting rest.trial_operations) in the transaction that records the trial.
+"""
+from __future__ import annotations
+
+from collections import namedtuple
+from datetime import datetime, timedelta
+import time
+
+from ..instance import store as instance_store
+from ..instance.errors import LostLease
+from . import forecasts, planner, process, queue, store, vocab
+from .process import Plan, Result, Stopped
+
+DAY = 86400.0
+SLICE = 20.0                                        # seconds after which one call starts no other step
+CHOICE_KEEP = DAY                                   # the window of a step's forecast
+PLAN_KEEP = 30 * DAY                                # a plan not carried out by then expires
+RETEST_AFTER = 30 * DAY                             # vocab.SLOTS["retention", "due"], the baseline "fixed_30"
+RETEST_KEEP = 30 * DAY                              # and how long its answer is waited for
+MOST_ERRORS = 3                                     # a step that raised on this take, or a later one, is given up
+SHOWN = 4                                           # other steps named with a choice
+
+Executor = namedtuple("Executor", "intent probe work")
+
+
+def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
+            sleep_step: str | None = None, seconds: float = SLICE, db_path=None) -> dict:
+    """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
+    take now, `cap` and `tz` the day's total of sandbox operations and whose day. Returns {"left": whether something could
+    go on at once, "steps", "trials", "operations", "promoted", "seconds"}."""
+    from ..nervous import learn
+
+    worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path)
+    if learn.why_not(db, clock().now) is None:
+        try:
+            worker.prepare()
+            if owner_ref is not None:
+                worker.out["left"] = worker.go()
+        except LostLease:                           # another holds the step now; what was recorded stands
+            worker.out["left"] = True
+    worker.out["seconds"] = round(time.monotonic() - worker.started, 3)
+    return worker.out
+
+
+class _Worker:
+    def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path):
+        self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
+        self.mode, self.owner_ref, self.sleep_step = mode, owner_ref, sleep_step
+        self.db_path = db_path or instance_store.database_path(db)
+        self.started = time.monotonic()
+        self.until = self.started + seconds
+        self.passed_over: set = set()
+        self.out = {"left": False, "steps": 0, "trials": 0, "operations": 0, "promoted": 0}
+
+    @property
+    def now(self) -> float:
+        return self.clock().now
+
+    def over(self) -> bool:
+        return time.monotonic() >= self.until or self.left() <= 0
+
+    def day(self) -> str:
+        return datetime.fromtimestamp(self.now, self.tz).date().isoformat()
+
+    def tomorrow(self) -> float:
+        midnight = datetime.fromtimestamp(self.now, self.tz).replace(hour=0, minute=0, second=0, microsecond=0)
+        return (midnight + timedelta(days=1)).timestamp()
+
+    # ---- what there is to do -----------------------------------------------------------------------------------------
+
+    def prepare(self) -> None:
+        from ..nervous import learn
+
+        process.recover(self.db, self.clock())
+        process.settle(self.db, self.now)
+        for need in learn.needs(self.db, self.now):
+            process.notice(self.db, kind="upgrade" if need["skill"] else "atomic", source="repeat_success",
+                           environment=need["environment"], env_class=need["env_class"],
+                           effect_class=need["intent_class"], components=(need["skill"],) if need["skill"] else (),
+                           shape={"verbs": need["verbs"]}, evidence=[("episode", e) for e in need["episodes"]],
+                           now=self.now)
+        self.queue()
+
+    def queue(self) -> None:
+        for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active")):
+            if held["state"] == "active":
+                process.answer_retention(self.db, held["id"], self.now)
+                self.owe_retest(held["id"])
+            elif held["kind"] in process.ACQUIRED:
+                process.queue_next(self.db, held["id"], self.now)
+
+    def owe_retest(self, opportunity_id: str) -> None:
+        """Commit that the skill still works RETEST_AFTER from now, and queue the check, once."""
+        with store.transaction(self.db):
+            held, now = store.get(self.db, opportunity_id), self.now
+            if held["state"] != "active" or _retention(self.db, opportunity_id) or process.standing(self.db, held, now):
+                return
+            skill = held["decided_by"].removeprefix("skill:")
+            forecasts.commit(self.db, kind="hypothesis", subject=skill, check_word="delayed_success", now=now,
+                             due_at=now + RETEST_AFTER, expires_at=now + RETEST_AFTER + RETEST_KEEP,
+                             probability=planner.success("settle", self.outcomes()), inputs={"after_s": int(RETEST_AFTER)},
+                             version="fixed_30", opportunity_id=opportunity_id)
+            process.queue_step(self.db, opportunity_id, "settle", now, not_before=now + RETEST_AFTER,
+                               subject=process._skill(self.db, skill)["lineage"])
+
+    def outcomes(self) -> dict:
+        """{step kind: (forecasts that came true, failed)}: a closed opportunity's failed steps are gone, these are not."""
+        out = {}
+        for f in forecasts.forecasts(self.db, kind="step_choice", state="resolved"):
+            good, bad = out.get(f["choice"], (0, 0))
+            out[f["choice"]] = (good + (f["outcome"] == "hit"), bad + (f["outcome"] == "failed"))
+        return out
+
+    def times(self) -> dict:
+        runs = {kind: [] for kind in planner.COLD}
+        for step in queue.steps(self.db, state="done"):
+            spent = step["cost"].get("seconds")
+            if step["kind"] in runs and spent is not None:
+                runs[step["kind"]].append((spent / max((step["effect"] or {}).get("trials", 1), 1), spent))
+        return {kind: planner.timing(kind, found) for kind, found in runs.items()}
+
+    def figures(self, held: dict, kind: str, times: dict, outcomes: dict) -> dict:
+        """What a choice rests on: three estimates, each from its own records, and the score that joins them."""
+        from ..nervous import learn
+
+        now = self.now
+        asked = learn.requests(self.db, held["effect_class"], held["env_class"], now - planner.DEMAND_DAYS * DAY)
+        wanted, value = planner.demand([r["at"] for r in asked], now), planner.worth(asked)
+        return {"demand": wanted, "value": value, "timing": times[kind],
+                "success": round(planner.success(kind, outcomes), 4),
+                "score": planner.score(kind, wanted, value, times, outcomes)}
+
+    def ranked(self, left: float) -> list[dict]:
+        times, outcomes, found = self.times(), self.outcomes(), []
+        for step in queue.ready(self.db, self.now):
+            if step["kind"] not in EXECUTORS or step["id"] in self.passed_over:
+                continue
+            held = store.get(self.db, step["opportunity_id"])
+            if step["why"] == "error" and step["tries"] >= MOST_ERRORS:
+                if held["state"] in vocab.UNDECIDED_STATES:
+                    process.close(self.db, held["id"], "rejected", "step_failed", self.now)
+                continue
+            why = self.figures(held, step["kind"], times, outcomes)
+            found.append({"id": step["id"], "kind": step["kind"], "since": held["created_at"], "score": why["score"],
+                          "check_s": why["timing"]["check_s"], "why": why, "begun": step["intent"] is not None})
+        return planner.rank(found, left)
+
+    # ---- doing it ----------------------------------------------------------------------------------------------------
+
+    def go(self) -> bool:
+        """Do steps while there is time; whether one could go on at once."""
+        while True:
+            left = self.left()
+            found = self.ranked(left if left > 0 else float("inf"))
+            if not found:
+                return False
+            if left <= 0 or time.monotonic() >= self.until:
+                return True
+            step = found[0]
+            if not step["begun"]:
+                process.foresee_step(self.db, step["id"], self.now, choice=step["kind"], version=planner.VERSION,
+                                     probability=step["why"]["success"], inputs=step["why"] | {"left_s": int(left)},
+                                     expires_at=self.now + CHOICE_KEEP, alternatives=_alternatives(found[1:]))
+            word = self.perform(step)
+            if word == "done":
+                self.out["steps"] += 1
+            else:                                   # (busy, refused, stopped or failed: not again in this call)
+                self.passed_over.add(step["id"])
+            self.queue()
+
+    def perform(self, chosen: dict) -> str:
+        do = EXECUTORS[chosen["kind"]]
+
+        def work(step, renew):
+            began, operations = time.monotonic(), self.out["operations"]
+            result = do.work(self, step, renew)
+            return result._replace(cost={"seconds": round(time.monotonic() - began, 3),
+                                         "operations": self.out["operations"] - operations})
+        return process.perform(
+            self.db, chosen["id"], self.holder, self.clock, mode=self.mode, owner_ref=self.owner_ref,
+            sleep_step=self.sleep_step, intent=lambda step: do.intent(self, step), probe=lambda step: do.probe(self, step),
+            work=work, refuse=lambda step: self.refuse(step, chosen["check_s"]))
+
+    def refuse(self, step: dict, check_s: float):
+        from ..nervous import learn
+
+        why = learn.why_not(self.db, self.now)
+        if why:
+            return why, None
+        if self.left() < check_s:
+            return "unavailable", None
+        skill = _tried_by(self, step)
+        if skill and learn.room(self.db, self.day(), self.cap) < learn.size(self.db, skill):
+            return "budget", self.tomorrow()
+        return ""
+
+    def guard(self, step: dict):
+        """Asked inside every transaction of a step's work: the lease is still held, and the day takes the operations."""
+        from ..nervous import learn
+
+        def guard(db, operations: int) -> None:
+            queue.assert_held(db, step["id"], self.holder)
+            if operations:
+                learn.charge(db, self.day(), operations, self.cap)
+                self.out["operations"] += operations
+        return guard
+
+    def stop(self, renew):
+        def stop() -> bool:
+            renew()
+            return self.over()
+        return stop
+
+    def give_way(self, word: str):
+        raise Stopped(*(("budget", self.tomorrow()) if word == "budget" else ("unavailable",)))
+
+
+def _alternatives(others: list[dict]) -> list:
+    return [{"step": f"step:{s['id']}", "kind": s["kind"], "score": s["score"]} for s in others[:SHOWN]] + [
+        {"way": "wait", "score": 0}]
+
+
+def _retention(db, opportunity_id: str) -> dict | None:
+    return next((f for f in forecasts.forecasts(db, kind="hypothesis") if f["opportunity_id"] == opportunity_id
+                 and f["check_word"] == "delayed_success"), None)
+
+
+def _made(worker, step) -> tuple[str, int]:
+    """(the id of the skill the opportunity built, the trials its steps reported)."""
+    made, trials, _ = process._built(worker.db, step["opportunity_id"])
+    return made.removeprefix("skill:"), trials
+
+
+def _tried_by(worker, step) -> str | None:
+    """The skill a step tries in the sandbox."""
+    if step["kind"] == "trial":
+        return _made(worker, step)[0]
+    return _retest_of(worker, step)["skill"].removeprefix("skill:") if step["kind"] == "settle" else None
+
+
+# ---- the kinds of step -----------------------------------------------------------------------------------------------
+
+def _nothing_yet(worker, step):
+    """The probe of a step whose work changes nothing outside its own completion."""
+    return None
+
+
+def _plan(worker, step, renew) -> Result:
+    from ..nervous import learn
+
+    db, now = worker.db, worker.now
+    held = store.get(db, step["opportunity_id"])
+    serving = learn.serving(db, held["environment"], held["effect_class"], held["env_class"])
+    times, outcomes = worker.times(), worker.outcomes()
+    why = worker.figures(held, "induce", times, outcomes)
+    ways = [{"way": "induce", "score": why["score"]}, {"way": "none", "score": 0}]
+    if held["kind"] == "atomic" and serving:
+        return Result(plan=Plan("reuse", [{"way": "reuse", "skill": f"skill:{serving}"}, *ways]))
+    return Result(plan=Plan(
+        "induce", ways, {"checker": "sandbox_post", "collateral": 0} | learn.needed(db), now + PLAN_KEEP,
+        {"probability": why["success"], "inputs": why, "version": planner.VERSION, "expires_at": now + CHOICE_KEEP},
+        parents=[f"skill:{r}" for role, kind, r in store.refs(db, "opportunity", held["id"], "component")],
+        predicted={"uses_30d": why["demand"]["uses_30d"], "saved_s": why["value"]["saved_s"]}))
+
+
+def _built(worker, step):
+    from ..nervous import learn
+
+    held = store.get(worker.db, step["opportunity_id"])
+    found = learn.built(worker.db, held["environment"], held["effect_class"], held["env_class"])
+    return {"skill": f"skill:{found}"} if found else None
+
+
+def _induce(worker, step, renew) -> Result:
+    from ..nervous import learn
+
+    held = store.get(worker.db, step["opportunity_id"])
+    skill, word = learn.build(worker.db, held["environment"], held["effect_class"], held["env_class"], worker.now,
+                              worker.guard(step))
+    return Result({"skill": f"skill:{skill}"}) if skill else Result(state="failed", why=word)
+
+
+def _reported(worker, step) -> dict:
+    from ..nervous import learn
+
+    skill, reported = _made(worker, step)
+    return learn.tried(worker.db, skill) | {"new": learn.tried(worker.db, skill)["trials"] - reported}
+
+
+def _tried(worker, step):
+    """An eligible skill was tried to the end; otherwise the work goes on from the trials recorded."""
+    stand = _reported(worker, step)
+    return {"trials": stand["new"], "undecided": 0} if stand["state"] == "eligible" and stand["new"] > 0 else None
+
+
+def _trial(worker, step, renew) -> Result:
+    from ..nervous import learn
+
+    skill, _ = _made(worker, step)
+    before = learn.tried(worker.db, skill)["trials"]
+    word = learn.trial(worker.db, skill, worker.now, db_path=worker.db_path, stop=worker.stop(renew),
+                       guard=worker.guard(step))
+    stand = _reported(worker, step)
+    worker.out["trials"] += stand["trials"] - before
+    if stand["state"] == "retired":
+        return Result({"trials": stand["new"]}, "failed", learn.reason(worker.db, skill))
+    if word in ("replay_only", "insufficient") or (word == "decided" and stand["new"] < 1):
+        return Result({"trials": stand["new"]}, "failed", "insufficient" if word == "decided" else word)
+    if stand["new"] < 1:
+        worker.give_way(word)
+    return Result({"trials": stand["new"], "undecided": int(word != "decided")})
+
+
+def _promoted(worker, step):
+    from ..nervous import learn
+
+    skill, _ = _made(worker, step)
+    if learn.tried(worker.db, skill)["state"] != "active":
+        return None
+    return {"decision": "promote", "reason": "validated", "skill": f"skill:{skill}"}
+
+
+def _gate(worker, step, renew) -> Result:
+    from ..nervous import learn
+
+    if worker.over():
+        worker.give_way("stopped")
+    skill, _ = _made(worker, step)
+    decision, reason = learn.promote(worker.db, skill, worker.now, worker.guard(step))
+    worker.out["promoted"] += decision == "promote"
+    return Result({"decision": decision, "reason": reason, "skill": f"skill:{skill}"})
+
+
+def _retest_of(worker, step) -> dict:
+    """The skill a retest tries and the first variant of it: once written, the same however often the step comes back,
+    while that version is in use."""
+    from ..nervous import learn
+
+    held = store.get(worker.db, step["opportunity_id"])
+    lineage = process._skill(worker.db, held["decided_by"])["lineage"]
+    skill = (learn.in_use(worker.db, lineage) or {"id": held["decided_by"].removeprefix("skill:")})["id"]
+    if step["intent"] and step["intent"]["skill"] == f"skill:{skill}":
+        return step["intent"]
+    return {"skill": f"skill:{skill}", "from": learn.unmet(worker.db, skill)}
+
+
+def _retested(worker, step):
+    made = _retention(worker.db, step["opportunity_id"])
+    return {"outcome": made["outcome"]} if made and made["state"] == "resolved" else None
+
+
+def _settle(worker, step, renew) -> Result:
+    from ..nervous import learn
+
+    known = _retested(worker, step)
+    if known:
+        return Result(known)
+    of = _retest_of(worker, step)
+    word = learn.retest(worker.db, of["skill"].removeprefix("skill:"), of["from"], worker.now, db_path=worker.db_path,
+                        stop=worker.stop(renew), guard=worker.guard(step))
+    if word in ("stopped", "budget"):
+        worker.give_way(word)
+    outcome = {"held": "hit", "lost": "failed"}.get(word, "unknown")
+    with store.transaction(worker.db):
+        queue.assert_held(worker.db, step["id"], worker.holder)
+        forecasts.resolve(worker.db, _retention(worker.db, step["opportunity_id"])["id"], outcome, worker.now,
+                          ref=of["skill"])
+    return Result({"outcome": outcome})
+
+
+def _of_skill(worker, step) -> dict:
+    skill, reported = _made(worker, step)
+    return {"skill": f"skill:{skill}", "reported": reported}
+
+
+EXECUTORS = {
+    "plan": Executor(lambda worker, step: {"compare": 1}, _nothing_yet, _plan),
+    "induce": Executor(lambda worker, step: {"build": 1}, _built, _induce),
+    "trial": Executor(_of_skill, _tried, _trial),
+    "gate": Executor(_of_skill, _promoted, _gate),
+    "settle": Executor(_retest_of, _retested, _settle),
+}

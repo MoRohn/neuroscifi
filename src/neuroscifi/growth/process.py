@@ -36,6 +36,8 @@ BUILDS = {"induce": "induce", "adapt": "induce", "compose": "compose"}          
 # A way that builds nothing closes the opportunity: (state, reason).
 _ENDS = {"reuse": ("rejected", "covered"), "none": ("rejected", "no_transfer"),
          "primitive": ("inactive", "missing_primitive")}
+# Why a proposal stays as it is, unused: what is there cannot support a promotion. It did not fail.
+UNSUPPORTED = ("replay_only", "insufficient")
 _LIVE = (*vocab.UNDECIDED_STATES, "active", "retained")
 
 
@@ -199,15 +201,16 @@ def _unfinished(db, opportunity_id: str) -> list[dict]:
     return [s for s in queue.steps(db, opportunity_id=opportunity_id) if s["state"] in ("queued", "leased")]
 
 
-def _built(db, opportunity_id: str) -> tuple[str | None, int]:
-    """(the skill the last build made, the trials recorded since)."""
-    made, trials = None, 0
+def _built(db, opportunity_id: str) -> tuple[str | None, int, bool]:
+    """(the skill the last build made, the trials recorded since, whether the last trial step left it undecided)."""
+    made, trials, undecided = None, 0, False
     for step in queue.steps(db, opportunity_id=opportunity_id, state="done"):
         if step["kind"] in ("induce", "compose"):
-            made, trials = step["effect"]["skill"], 0
+            made, trials, undecided = step["effect"]["skill"], 0, False
         elif step["kind"] == "trial":
             trials += step["effect"]["trials"]
-    return made, trials
+            undecided = bool(step["effect"].get("undecided"))
+    return made, trials, undecided
 
 
 def queue_step(db, opportunity_id: str, kind: str, now: float, *, inputs: dict | None = None, subject: str = "",
@@ -254,9 +257,9 @@ def queue_next(db, opportunity_id: str, now: float) -> str | None:
             return queue_step(db, opportunity_id, "plan", now)
         if held["state"] == "planned":
             return queue_step(db, opportunity_id, BUILDS[held["chosen"]], now)
-        made, trials = _built(db, opportunity_id)
-        return queue_step(db, opportunity_id, "trial" if trials < held["contract"]["trials"] else "gate", now,
-                          subject=_skill(db, made)["lineage"])
+        made, trials, undecided = _built(db, opportunity_id)
+        return queue_step(db, opportunity_id, "trial" if undecided or trials < held["contract"]["trials"] else "gate",
+                          now, subject=_skill(db, made)["lineage"])
 
 
 # ---- one step, once ------------------------------------------------------------------------------------------------------
@@ -315,7 +318,8 @@ def complete(db, step_id: str, holder: str, now: float, result: Result) -> str:
         store.update(db, held["id"], now, cost=spent, hold="")
         if held["kind"] in ACQUIRED and held["state"] in vocab.UNDECIDED_STATES:
             if result.state == "failed":
-                close(db, held["id"], "rejected", result.why or "step_failed", now)
+                close(db, held["id"], "inactive" if result.why in UNSUPPORTED else "rejected",
+                      result.why or "step_failed", now)
             elif step["kind"] in _AFTER:
                 _AFTER[step["kind"]](db, held, result, now)
         return store.get(db, held["id"])["state"]
@@ -364,7 +368,7 @@ def _after_trial(db, held: dict, result: Result, now: float) -> None:
 
 def _after_gate(db, held: dict, result: Result, now: float) -> None:
     effect = result.effect or {}
-    made, trials = _built(db, held["id"])
+    made, trials, _undecided = _built(db, held["id"])
     if trials < held["contract"]["trials"]:
         raise Conflict("the trials the contract asks for are not recorded")
     decision, reason = effect.get("decision"), effect.get("reason", "")

@@ -55,6 +55,7 @@ import os
 import posixpath
 import random
 import shutil
+import sqlite3
 import time
 
 from ..instance.errors import Conflict, NotFound
@@ -516,9 +517,19 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
         provider.close()
 
 
-def sandbox(db, row: dict, v: int, db_path, now: float, bases=None) -> str | None:
+def sandbox_id(skill_id: str, v: int) -> str:
+    """The id of a skill's sandbox variant: one variant is recorded, and counted, once, whoever runs it."""
+    return "nt_" + hashlib.sha256(f"{skill_id}:sandbox:{v}".encode("utf-8")).hexdigest()[:32]
+
+
+def _guarded(guard, operations: int):
+    return None if guard is None else lambda db: guard(db, operations)
+
+
+def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None) -> str | None:
     """Run sandbox variant `v` of a skill (see the module docstring) and record it; the trial id, or None when the
-    skill's place cannot be copied (not a files place, no individual file, no usable source)."""
+    skill's place cannot be copied (not a files place, no individual file, no usable source). `guard(db, operations)`
+    is asked in the transaction that records the trial; what it raises leaves nothing recorded."""
     body = row["body"]
     if body is None or body["environment"] not in SANDBOX_ENVIRONMENTS or db_path is None:
         return None
@@ -527,8 +538,9 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None) -> str | Non
         return None
     plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases))
     texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
-    trial_id = record.new_id("trial")
-    root = str(environments.nervous_dir(db_path) / TRIALS_DIR / trial_id)
+    trial_id = sandbox_id(row["id"], v)
+    # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
+    root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
     try:
         _build(root, files, texts)
         try:
@@ -537,27 +549,34 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None) -> str | Non
             passed, failed_step, figures = False, None, {"bound": 0}
     finally:
         shutil.rmtree(root, ignore_errors=True)
-    record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(figures, variant=v), now,
-                     trial_id=trial_id)
+    try:
+        record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(figures, variant=v), now,
+                         trial_id=trial_id, guard=_guarded(guard, len(body["steps"])))
+    except sqlite3.IntegrityError:
+        if db.execute("SELECT 1 FROM nervous_trials WHERE id=?", (trial_id,)).fetchone() is None:
+            raise                                           # (else another worker recorded this variant first)
     return trial_id
 
 
 # ---- regression, triviality, the decision ----------------------------------------------------------------------------
 
-def regression(db, row: dict, now: float) -> int:
-    """Replay every other active skill of the class on its newest source episode, recording each on `row`; how many
-    failed."""
-    failed = 0
+def regression(db, row: dict, now: float, guard=None) -> int:
+    """Replay every other active skill of the class on its newest source episode, recording them on `row` in one write
+    (all or, for a worker that dies or lost its lease, none); how many failed."""
+    ran = []
     for other in record.skills(db, state="active", env_class=row["env_class"]):
         if other["lineage"] == row["lineage"] or other["body"] is None:
             continue
         newest = next((e for e in other["body"]["sources"] if record.episode(db, e) is not None), None)
         if newest is None:
             continue
-        passed, step, figures = replay(db, other["body"], newest)
-        record.add_trial(db, row["id"], "regression", newest, passed, step, figures, now)
-        failed += int(not passed)
-    return failed
+        ran.append((newest, *replay(db, other["body"], newest)))
+    if ran:
+        with record.transaction(db):
+            for newest, passed, step, figures in ran:
+                record.add_trial(db, row["id"], "regression", newest, passed, step, figures, now,
+                                 guard=_guarded(guard, 0))
+    return sum(not passed for _newest, passed, *_ in ran)
 
 
 def trivial(db, body: dict) -> bool:
@@ -585,11 +604,14 @@ def _subjects(db, skill_id: str) -> set:
     return {r[0] for r in db.execute("SELECT subject FROM nervous_trials WHERE skill_id=?", (skill_id,))}
 
 
-def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False, trivial_found: bool = False) -> dict:
+def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False, trivial_found: bool = False,
+           guard=None) -> dict:
     """The interval rule of the module docstring: writes the figures and moves the skill when it is decided.
     Returns {"state", "word", "evidence"}."""
     cfg = config.load(db).config if cfg is None else cfg
     with record.transaction(db):
+        if guard is not None:
+            guard(db, 0)
         row = record.skill(db, skill_id)
         if row is None:
             raise NotFound(f"no skill {skill_id}")
@@ -616,10 +638,11 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
     return {"state": move[0], "word": move[2], "evidence": evidence}
 
 
-def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None) -> dict:
+def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None, guard=None) -> dict:
     """The trials of one proposed skill (see the module docstring), then `settle`. What lane N12 calls after
     `skills.propose` to measure how many planted skills reach `eligible`. `stop()`, asked before each sandbox trial,
-    ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded."""
+    ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded. `guard(db,
+    operations)`: asked in every transaction that writes, with the operations of the sandbox trial it records, else 0."""
     cfg = config.load(db).config if cfg is None else cfg
     row = record.skill(db, skill_id)
     if row is None:
@@ -628,12 +651,12 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
         raise Conflict(f"skill {skill_id} is {row['state']}: only a proposed skill is tried")
     body = row["body"]
     if trivial(db, body):
-        return settle(db, skill_id, now, cfg, trivial_found=True)
+        return settle(db, skill_id, now, cfg, trivial_found=True, guard=guard)
     done = _subjects(db, skill_id)
     for episode_id in body["held"]:
         if episode_id not in done:
             passed, step, figures = replay(db, body, episode_id)
-            record.add_trial(db, skill_id, "replay", episode_id, passed, step, figures, now)
+            record.add_trial(db, skill_id, "replay", episode_id, passed, step, figures, now, guard=_guarded(guard, 0))
     copyable = body["environment"] in SANDBOX_ENVIRONMENTS and db_path is not None
     bases = _bases(db, body) if copyable else []
     v = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", (skill_id,)).fetchone()[0]
@@ -642,12 +665,12 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         if decided(passes, n, cfg) or (stop is not None and stop()):
             break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
-        sandbox(db, row, v, db_path, now, bases)
+        sandbox(db, row, v, db_path, now, bases, guard)
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",
                                                      (skill_id,))}:
-        regression(db, record.skill(db, skill_id), now)
-    return settle(db, skill_id, now, cfg, replay_only=not bases)
+        regression(db, record.skill(db, skill_id), now, guard)
+    return settle(db, skill_id, now, cfg, replay_only=not bases, guard=guard)
 
 
 def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[dict]:
