@@ -409,8 +409,8 @@ def test_an_assessment_begins_with_nothing_where_no_method_changed(tmp_path):
     with learned(tmp_path) as copy:
         facts = copy.look()
         assert facts.active() and facts.methods and run.exported(facts) == []
-        fresh = run.contents(run.Copy(tmp_path / "f", arms.BASE, door).profile)
-        begun = run.contents(run.Copy(tmp_path / "g", arms.BASE, door).profile)
+        with run.Copy(tmp_path / "f", arms.BASE, door) as one, run.Copy(tmp_path / "g", arms.BASE, door) as two:
+            fresh, begun = run.contents(one.profile), run.contents(two.profile)
         assert run.carried_in(fresh, begun) == {}
         assert set(run.carried_in(fresh, run.contents(copy.profile))) > {"nervous_skills", "nervous_episodes", "growth_opportunities"}
         assert len(assessed(copy, tmp_path).assigned()) == 1 and not (tmp_path / "s").exists()
