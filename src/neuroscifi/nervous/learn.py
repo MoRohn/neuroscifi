@@ -18,12 +18,13 @@ from __future__ import annotations
 
 from ..instance import store
 from ..instance.errors import Conflict
-from . import compose, config, consolidate, predicates, record, skills, trials, vocab
+from . import compose, config, consolidate, methods, predicates, record, skills, trials, vocab
 
 WAITING = ("proposed", "eligible")                  # a version that has not been decided on
 _REFUSALS = ("refused_source", "no_sandbox_trials", "component_inactive", "component_unsupported", "incomplete_run",
              "duplicate")                           # the words `skills.promote` starts a refusal with
 _READS = ("read_file", "list_dir")
+RULES = {"cover": methods.COVER, "variants": methods.VARIANTS}      # by the slot of growth they are the versions of
 GAP_DAYS, GAPS = 90, 32                             # how old, and how many of the newest, requests `gaps` looks at
 EFFECTS = ("move_path", "make_dir", "remove_path", *vocab.DERIVED_CONTENT)
 

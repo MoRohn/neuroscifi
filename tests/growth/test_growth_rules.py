@@ -95,7 +95,7 @@ def test_the_modules_of_the_rules_import_nothing_that_holds_a_limit():
             | {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     assert imported(procedural) == {"__future__", "annotations", "typing", "NamedTuple"}
     assert imported(rules) == {"__future__", "annotations", "typing", "NamedTuple", "hashlib", "inspect", "json", "random",
-                               "nervous", "methods"}
+                               "nervous", "learn"}
 
 
 # ---- whatever a rule answers ----------------------------------------------------------------------------------------

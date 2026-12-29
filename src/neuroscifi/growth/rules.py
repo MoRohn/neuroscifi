@@ -88,10 +88,10 @@ SELECTION = {f.__name__: (f,) for f in (fixed_value, thompson)}
 
 def admitted() -> dict:
     """{(stage, slot): {rule: its functions}}, the names those of vocab.SLOTS."""
-    from ..nervous import methods
+    from ..nervous import learn
 
-    return {("discovery", "rank"): DISCOVERY, ("development", "cover"): methods.COVER,
-            ("validation", "variants"): methods.VARIANTS, ("retention", "due"): RETENTION,
+    return {("discovery", "rank"): DISCOVERY, ("development", "cover"): learn.RULES["cover"],
+            ("validation", "variants"): learn.RULES["variants"], ("retention", "due"): RETENTION,
             ("selection", "rank"): SELECTION}
 
 
