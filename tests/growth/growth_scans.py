@@ -36,11 +36,11 @@ def imported(source, rel):
     out = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            out += [(a.name, id(node) in inner) for a in node.names]
+            out += [("import" if a.name.split(".")[0] == "importlib" else a.name, id(node) in inner) for a in node.names]
         elif isinstance(node, ast.ImportFrom):
             base = package[:len(package) - node.level + 1] if node.level else []
             module = ".".join([*base, *([node.module] if node.module else [])])
-            out += [(f"{module}.{a.name}", id(node) in inner) for a in node.names]
+            out += [("import" if module == "importlib" else f"{module}.{a.name}", id(node) in inner) for a in node.names]
         elif isinstance(node, ast.Name) and node.id in ("__import__", "import_module", "importlib"):
             out.append(("import", id(node) in inner))
     return out
