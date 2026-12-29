@@ -6,7 +6,7 @@ import copy
 import pytest
 
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
-from neuroscifi.instance.errors import Conflict
+from neuroscifi.instance.errors import Conflict, NotFound
 from neuroscifi.nervous import compose, learn, record, skills, trials
 from neuroscifi.nervous.mesh import sync
 from neuroscifi.webcortex.signing import SparkKey
@@ -292,3 +292,24 @@ def test_a_component_whose_body_is_no_longer_the_pinned_one_is_set_aside_by_a_re
     checkpoints.restore(me.db, archived, tmp_path / "c.sqlite", me.clock() + 100)
     with closing(store.open_existing(tmp_path / "c.sqlite")) as there:
         assert record.skill(there, skill_id)["state"] == "quarantined"
+
+
+def test_a_waiting_composite_with_an_undone_part_is_taken_back_itself(me):
+    """So that allowing the part again does not bring the whole along."""
+    _word, row = me.tried()
+    part = me.row("folder")
+    gate.undo(me.db, part["id"], me.clock())
+    assert gate.undo(me.db, row["id"], me.clock())["undone"] == row["id"]
+    assert (me.row(row["id"])["state"], me.row(row["id"])["reason"]) == ("retired", "owner")
+    with store.write(me.db):
+        gate.allow(me.db, f"skill.{part['lineage']}", f"contract.{skills.contract_of(part)}")
+    assert gate.undone(me.db, gate.skill_change(me.db, me.row(row["id"])))
+
+
+def test_a_replaced_composite_with_an_undone_part_is_taken_back_itself(me):
+    whole = me.in_use()
+    record.move_skill(me.db, whole["id"], "active", "superseded", "superseded_by_version", me.clock())
+    gate.undo(me.db, me.named["folder"], me.clock())
+    assert gate.undo(me.db, whole["id"], me.clock())["undone"] == whole["id"]
+    with pytest.raises(NotFound):
+        gate.undo(me.db, whole["id"], me.clock())

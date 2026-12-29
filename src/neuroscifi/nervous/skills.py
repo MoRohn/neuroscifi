@@ -1659,17 +1659,18 @@ def retire(db, skill_id: str, now: float) -> dict:
 def take_back(db, skill_id: str, now: float) -> dict:
     """The owner's undo of a skill in any state (CONTINUAL L25): one in use is rolled back, one waiting or set aside is
     retired, one that already left use stays where it is; each time its own sources are refused, and a review still due is
-    closed. The version in use that it was joined into stays in use for the other words alone. Returns the skill as it was; Conflict for one the owner already took back."""
-    from ..instance import learning_gate as gate
+    closed. The version in use that it was joined into stays in use for the other words alone. Returns the skill as it was;
+    Conflict for one that left use and that the owner already took back itself (not only a skill it is built from)."""
     with record.transaction(db):
         row = _row(db, skill_id)
         if row["state"] == "active":
             demote(db, skill_id, now, reason="owner")
-        elif gate.undone(db, gate.skill_change(db, row)) and not (_into(db, row) and set(
-                record.skill_sources(db, skill_id)) - record.refused_sources(db, _class_lineage(row))):
-            raise Conflict(f"skill {skill_id} was taken back already")
         elif row["state"] in ("proposed", "eligible", "quarantined"):
             retire(db, skill_id, now)
+        elif any([target, 0] in record._refusals(db) for target in (
+                f"skill.{row['lineage']}", f"contract.{contract_of(row)}")) and not (_into(db, row) and set(
+                    record.skill_sources(db, skill_id)) - record.refused_sources(db, _class_lineage(row))):
+            raise Conflict(f"skill {skill_id} was taken back already")
         else:
             _refuse_sources(db, row)
             follow_marks(db, row, _verified(db, row))
