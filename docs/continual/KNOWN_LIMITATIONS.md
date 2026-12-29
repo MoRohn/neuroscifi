@@ -75,13 +75,15 @@ Items written `D-C1` to `D-C13` wait for the owner; they are in [STATUS.md](STAT
 
 - "Corrected" means only that the owner took a learned skill back (`src/neuroscifi/growth/signs.py:104`). Other
   corrections are not noticed as that.
-- "I want FILE to hold ..." and "I need FILE to hold ..." are refused as requests to change a file (D-C12).
+- "I want FILE to hold ..." and "I need FILE to hold ..." are refused as requests to change a file (D-C12). With
+  "order kept" at the end such a request passed before this branch, because "order" was read as buying; it is now
+  refused, also with Rest off (`src/neuroscifi/nervous/intent.py:121`).
 
 ## §5 Method changes
 
 - Two-stage comparisons and the `without` part are not built (review record).
-- A comparison not ended after 30 days is given up. A changed way is on watch for its first 14 days
-  (`src/neuroscifi/growth/loop.py:33`).
+- A comparison not ended after 30 days is given up (`src/neuroscifi/growth/loop.py:34`). A changed way is on watch
+  for its first 14 days (`src/neuroscifi/growth/loop.py:33`).
 - In the evaluator's copy D, the product can take back the first adopted change while the stream goes on. The
   assessments keep that change; the stream does not (`docs/continual/EVALUATOR.md:118`).
 
