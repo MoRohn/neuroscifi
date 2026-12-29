@@ -35,13 +35,13 @@ def db(individual):
     return db
 
 
-def item(db, statement, project=None, *, at=T0 - 400 * DAY):
-    """A stale live knowledge item, tagged with `project`."""
+def item(db, statement, project=None, *, at=T0 - 400 * DAY, provenance="verified_conclusion"):
+    """A stale live knowledge item, tagged with `project`; `provenance` "user_asserted": in the owner's own words."""
     with store.write(db):
         kid = db.execute(
             "INSERT INTO web_knowledge(key,version,statement,status,confidence,uncertainty,freshness_class,"
-            "first_verified_at,last_verified_at,created_at,updated_at) VALUES(?,1,?,'stale',0.6,0.4,'release',?,?,?,?)",
-            (claims.claim_key(statement), statement, at, at, at, at)).lastrowid
+            "first_verified_at,last_verified_at,created_at,updated_at,provenance) VALUES(?,1,?,'stale',0.6,0.4,'release',?,?,?,?,?)",
+            (claims.claim_key(statement), statement, at, at, at, at, provenance)).lastrowid
         projects.tag(db, "knowledge", kid, project)
     return kid
 
