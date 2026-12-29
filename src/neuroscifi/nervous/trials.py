@@ -186,10 +186,17 @@ def _renamed(path: str, renames: dict) -> str:
     return path
 
 
-def variant(body: dict, digest: str, base: dict, v: int, first: int) -> tuple[dict, dict]:
+# The forms a renamed name may take, each one a sound skill takes like any other (CONTINUAL, growth's hints): a trial
+# records the place of its own in this list.
+FLAVOURS = ("space_in_name", "unicode_name", "leading_dot", "long_name")
+_FORMS = {"": "{}-{}", "space_in_name": "{} {}", "unicode_name": "{}\u00e9-{}", "leading_dot": ".{}-{}",
+          "long_name": "{}" + "x" * 80 + "-{}"}
+
+
+def variant(body: dict, digest: str, base: dict, v: int, first: int, flavour: str = "") -> tuple[dict, dict]:
     """(plan, listing) of variant `v`: the base episode's own for v < `first`, else each path parameter renamed with a
     token of sha256(digest:v:name) (the whole of that value, wherever the plan's parameters hold it), and what the
-    skill should NOT depend on moved (`distract`, lane N18)."""
+    skill should NOT depend on moved (`distract`, lane N18). `flavour`: the form of the new names (FLAVOURS)."""
     plan, files = copy.deepcopy(base["plan"]), dict(base["files"])
     if v < first:
         return plan, files
@@ -200,7 +207,7 @@ def variant(body: dict, digest: str, base: dict, v: int, first: int) -> tuple[di
             continue
         token = hashlib.sha256(f"{digest}:{v}:{p['name']}".encode("utf-8")).hexdigest()[:4]
         head, tail = posixpath.split(old)
-        renames[old] = posixpath.join(head, f"{token}-{tail}") if tail else old
+        renames[old] = posixpath.join(head, _FORMS[flavour].format(token, tail)) if tail else old
     ordered = dict(sorted(renames.items(), key=lambda kv: -len(kv[0])))
     for it in plan["intentions"]:
         it["parameters"] = {k: (_swap(val, ordered) if isinstance(val, str) else val)
@@ -530,7 +537,7 @@ def _guarded(guard, operations: int):
     return None if guard is None else lambda db: guard(db, operations)
 
 
-def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None) -> str | None:
+def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, flavour: str = "") -> str | None:
     """Run sandbox variant `v` of a skill (see the module docstring) and record it; the trial id, or None when the
     skill's place cannot be copied (not a files place, no individual file, no usable source). `guard(db, operations)`
     is asked in the transaction that records the trial; what it raises leaves nothing recorded."""
@@ -540,7 +547,7 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None) 
     bases = _bases(db, body) if bases is None else bases
     if not bases:
         return None
-    plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases))
+    plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases), flavour)
     texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
     trial_id = sandbox_id(row["id"], v)
     # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
@@ -554,7 +561,8 @@ def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None) 
     finally:
         shutil.rmtree(root, ignore_errors=True)
     try:
-        record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(figures, variant=v), now,
+        record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(
+            figures, variant=v, **({"flavour": FLAVOURS.index(flavour)} if flavour else {})), now,
                          trial_id=trial_id, guard=_guarded(guard, len(body["steps"])))
     except sqlite3.IntegrityError:
         if db.execute("SELECT 1 FROM nervous_trials WHERE id=?", (trial_id,)).fetchone() is None:
@@ -642,11 +650,15 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
     return {"state": move[0], "word": move[2], "evidence": evidence}
 
 
-def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None, guard=None) -> dict:
+def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None, guard=None,
+             flavours=()) -> dict:
     """The trials of one proposed skill (see the module docstring), then `settle`. What lane N12 calls after
     `skills.propose` to measure how many planted skills reach `eligible`. `stop()`, asked before each sandbox trial,
     ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded. `guard(db,
-    operations)`: asked in every transaction that writes, with the operations of the sandbox trial it records, else 0."""
+    operations)`: asked in every transaction that writes, with the operations of the sandbox trial it records, else 0.
+    `flavours`: those of FLAVOURS the first renamed variants take, one each; they change neither how many trials there are
+    nor what decides."""
+    flavours = [f for f in FLAVOURS if f in flavours]
     cfg = config.load(db).config if cfg is None else cfg
     row = record.skill(db, skill_id)
     if row is None:
@@ -669,7 +681,9 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         if decided(passes, n, cfg) or (stop is not None and stop()):
             break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
-        sandbox(db, row, v, db_path, now, bases, guard)
+        renamed = v - len(bases)
+        sandbox(db, row, v, db_path, now, bases, guard,
+                **({"flavour": flavours[renamed]} if 0 <= renamed < len(flavours) else {}))
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",
                                                      (skill_id,))}:

@@ -1,5 +1,5 @@
 """What learning time is used for: growth/steps.py's one entry, given the settings (the day's total of sandbox operations
-is `trial_operations`) and the local day, for each of the three callers that have time.
+is `trial_operations`, the research tasks of 24 hours `research_tasks`) and the local day, for each of the three callers that have time.
 
 - `period(holder, clock)`: the work of a Rest period, for `run.tick`.
 - `cycle(db, cycle_id, step, ...)`: the same process in a learning sub-step of a Sleep cycle (sleep/phases.py), under that
@@ -28,8 +28,9 @@ def _advance(db, holder, clock, left, **kw) -> dict:
     def at():
         m = run.moment(clock)
         return process.Clock(m.now, m.mono, m.boot) if m else process.Clock(float(clock()), time.monotonic(), "unknown")
-    return steps.advance(db, holder=holder, clock=at, left=left, cap=config.load(db).config.trial_operations,
-                         tz=sleep_admit.boundary(db, float(clock()))[2], **kw)
+    cfg = config.load(db).config
+    return steps.advance(db, holder=holder, clock=at, left=left, cap=cfg.trial_operations,
+                         research=cfg.research_tasks, tz=sleep_admit.boundary(db, float(clock()))[2], **kw)
 
 
 def period(holder: str, clock=time.time):

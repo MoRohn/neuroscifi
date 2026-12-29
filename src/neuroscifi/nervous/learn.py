@@ -7,15 +7,18 @@ adds no rule: induction, trials, the floor and the gate are those of skills.py, 
 - `build`, `trial`, `promote`, `retest`: one step each. No model, no network, no real place. Every write asks
   `guard(db, operations)` in its own transaction: the caller's lease, and for a sandbox trial the day's total. A guard
   that raises leaves nothing written.
+- `effect`: what requests did, as one word of EFFECTS: all that growth's look outside is ever told of them.
 - `built`, `tried`, `unmet`, `in_use`: what the record says was already done, for a step that was interrupted.
 """
 from __future__ import annotations
 
 from ..instance.errors import Conflict
-from . import config, consolidate, record, skills, trials
+from . import config, consolidate, record, skills, trials, vocab
 
 WAITING = ("proposed", "eligible")                  # a version that has not been decided on
 _REFUSALS = ("refused_source", "no_sandbox_trials")  # the words `skills.promote` starts a refusal with
+_READS = ("read_file", "list_dir")
+EFFECTS = ("move_path", "make_dir", "remove_path", *vocab.DERIVED_CONTENT)
 
 
 class Spent(Exception):
@@ -71,6 +74,20 @@ def requests(db, intent_class: str, env_class: str, since: float) -> list[dict]:
         (intent_class, env_class, since))]
 
 
+def effect(db, episode_ids) -> str | None:
+    """The one word of EFFECTS for what every one of these requests did, from the closed words of their records; None when
+    they did several things, something else, or cannot be read."""
+    did = set()
+    for episode_id in episode_ids:
+        ep = record.episode(db, episode_id)
+        found = skills.material(db, ep) if ep is not None else None
+        if found is None:
+            return None
+        did |= {g["p"] for g in found["plan"].get("goal") or () if g.get("p") in vocab.DERIVED_CONTENT} or {
+            step["op"] for step in found["steps"] if step["op"] not in _READS}
+    return next((word for word in EFFECTS if did == {word}), None)
+
+
 def needed(db) -> dict:
     """What the gate will ask of a skill: the fewest trials that can reach the floor, and the floor."""
     cfg = config.load(db).config
@@ -107,10 +124,10 @@ def tried(db, skill_id: str) -> dict:
     return {"trials": row["trials_passed"] + row["trials_failed"], "passed": row["trials_passed"], "state": row["state"]}
 
 
-def trial(db, skill_id: str, now: float, *, db_path, stop, guard) -> str:
+def trial(db, skill_id: str, now: float, *, db_path, stop, guard, flavours=()) -> str:
     """Try a proposed skill until the interval rule decides or `stop()`, asked before each sandbox trial. Returns
     `decided`, `stopped`, `budget`, or why no trial can decide it: `replay_only` (its place cannot be copied) or
-    `insufficient`."""
+    `insufficient`. `flavours`: which of trials.FLAVOURS the first renamed variants take."""
     ended = []
 
     def halt() -> bool:
@@ -120,7 +137,7 @@ def trial(db, skill_id: str, now: float, *, db_path, stop, guard) -> str:
     if record.skill(db, skill_id)["state"] != "proposed":
         return "decided"
     try:
-        out = trials.evaluate(db, skill_id, now, db_path=db_path, stop=halt, guard=guard)
+        out = trials.evaluate(db, skill_id, now, db_path=db_path, stop=halt, guard=guard, flavours=flavours)
     except Spent:
         return "budget"
     if out["state"] != "proposed":

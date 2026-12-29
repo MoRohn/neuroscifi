@@ -26,14 +26,16 @@ VERSION = "fixed_value"                             # vocab.SLOTS["selection", "
 DAY = 86400.0
 DEMAND_DAYS = 90
 # (seconds to a checkpoint, to the end) before a kind has MIN_RUNS runs of its own
-COLD = {"plan": (2.0, 2.0), "induce": (10.0, 10.0), "trial": (6.0, 90.0), "gate": (2.0, 2.0), "settle": (30.0, 30.0)}
+COLD = {"plan": (2.0, 2.0), "induce": (10.0, 10.0), "trial": (6.0, 90.0), "gate": (2.0, 2.0), "settle": (30.0, 30.0),
+        "research": (2.0, 2.0), "harvest": (2.0, 2.0)}
 MIN_RUNS, RUNS = 5, 50
 CALL = 2.0                                          # seconds a model call takes at least
 FAILED = 300.0                                      # seconds a request that did not end verified stands for
 COMPUTE = 0.02                                      # what a second of the machine's time counts, in the person's
 PRIOR = (9.0, 1.0)                                  # a step kind nobody ran yet: nine in ten end as expected
 REMAINING = {"plan": ("plan", "induce", "trial", "gate"), "induce": ("induce", "trial", "gate"),
-             "trial": ("trial", "gate"), "gate": ("gate",), "settle": ("settle",)}
+             "trial": ("trial", "gate"), "gate": ("gate",), "settle": ("settle",),
+             "research": ("research", "harvest"), "harvest": ("harvest",)}
 
 
 def demand(asked: list[float], now: float) -> dict:
