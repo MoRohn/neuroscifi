@@ -207,20 +207,23 @@ class Actor:
         return None
 
     def carry(self, db, methods: list) -> str | None:
-        """Another profile's adopted method versions, by the product's own entry for a study; why it refused them."""
+        """Another profile's adopted method versions, by the product's own entry for a study; why it refused them. They are
+        dated so that the time in which the product watches a new version is over: it would take one back in an assessment
+        also with the change of methods switched off, and there every version is held (registration, section 11)."""
         if not methods:
             return None
-        from neuroscifi.growth import methods as ways
+        from neuroscifi.growth import loop, methods as ways
         from neuroscifi.instance.errors import ValidationError
         try:
-            ways.install(db, methods, self.clocks())
+            ways.install(db, methods, self.clocks() - loop.WATCH - loop.DAY)
         except ValidationError as refused:
             return str(refused)
         return None
 
     def keep_first(self) -> None:
         """Copy D: once a method version was adopted, their change is switched off, as the owner's command does it. One change
-        is open at a time, so between two turns no second one can have been adopted."""
+        is open at a time, so between two turns no second one can have been adopted. The product still takes the first back
+        when it fails (growth/loop.py `watched`); what an assessment of D is given does not follow that (run.carried)."""
         if self.first_only and self.db.execute(
                 "SELECT 1 FROM growth_methods WHERE parent IS NOT NULL AND ledger_id IS NOT NULL").fetchone():
             from neuroscifi.rest import cli
