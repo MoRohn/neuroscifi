@@ -117,15 +117,16 @@ def test_today_both_sealed_sets_are_refused_because_the_frozen_commit_is_owed(tm
 
 def test_a_set_opens_once_with_the_published_hash_and_the_frozen_commit(sealed):
     folder, sha, text = sealed
+    main = folder.parents[3]
     before = listing(folder)
 
     def opened(sha256=sha, registration=frozen(text), unchanged=lambda c: c == FROZEN):
-        return run.open_set(folder, sha256, registration=registration, unchanged=unchanged)
+        return run.open_set(folder, sha256, registration=registration, unchanged=unchanged, main=main)
     for wrong, why in (({"sha256": None}, "publishes"), ({"sha256": "0" * 64}, "publishes"),
                        ({"registration": text}, "still owed"), ({"unchanged": lambda c: False}, "no longer the frozen")):
         with pytest.raises(run.Refused, match=why):
             opened(**wrong)
-    book = folder.parents[2] / run.OPENINGS
+    book = main / ".omc" / run.OPENINGS
     assert not book.exists()
     assert len(opened()["streams"]) == 1
     with pytest.raises(run.Refused, match="opened before"):
@@ -141,8 +142,53 @@ def test_an_opening_that_fails_counts(sealed):
     text = frozen(REGISTRATION).replace(HASHES["study"], sha)
     for why in (ValueError, run.Refused):
         with pytest.raises(why):
-            run.open_set(folder, sha, registration=text, unchanged=lambda c: True)
+            run.open_set(folder, sha, registration=text, unchanged=lambda c: True, main=folder.parents[3])
     assert len((folder.parents[2] / run.OPENINGS).read_text().splitlines()) == 1
+
+
+def test_a_copy_of_a_sealed_set_elsewhere_is_refused_and_has_no_log_of_its_own(sealed, tmp_path):
+    folder, sha, text = sealed
+    main, away = folder.parents[3], tmp_path / "away" / ".omc" / "sealed" / "continual" / "study"
+    inside, link = folder.parent / "again" / "study", tmp_path / "study"
+    for copy in (away, inside):
+        shutil.copytree(folder, copy)
+    link.symlink_to(away)
+    shutil.rmtree(folder)
+    folder.symlink_to(away)                                         # (even in the right place, its real path is elsewhere)
+    for given in (away, inside, link, folder):
+        with pytest.raises(run.Refused, match="not the sealed folder"):
+            run.open_set(given, sha, registration=frozen(text), unchanged=lambda c: True, main=main)
+    assert [*tmp_path.rglob(run.OPENINGS)] == []
+
+
+def test_the_log_of_openings_is_the_main_checkouts_wherever_the_program_is_run_from(sealed, tmp_path):
+    folder, sha, text = sealed
+    here = run.checkout()
+    assert (here / ".git").is_dir()                                 # (also when these tests run in a linked worktree of it)
+    with pytest.raises(run.Refused, match="not the sealed folder"):       # without `main` it is that one, and not the argument's
+        run.open_set(folder, sha, registration=frozen(text), unchanged=lambda c: True)
+    linked, stray = tmp_path / "linked", tmp_path / "stray"
+    for place, text_ in ((linked, f"gitdir: {folder.parents[3]}/.git/worktrees/linked\n"), (stray, "gitdir: ../elsewhere\n")):
+        place.mkdir()
+        (place / ".git").write_text(text_)
+    assert run.checkout(linked) == folder.parents[3]
+    for place in (stray, tmp_path / "nothing"):
+        with pytest.raises(run.Refused, match="no checkout"):
+            run.checkout(place)
+
+
+def test_the_command_line_cannot_name_another_checkout(monkeypatch, tmp_path):
+    given = []
+
+    def opened(*args, **named):
+        given.append((args, set(named)))
+        raise run.Refused("seen")
+    monkeypatch.setattr(run, "open_set", opened)
+    asked = ["diagnostic", str(tmp_path / "out"), "--set", str(tmp_path), "--sha256", "0" * 64, "--design", "diagnostic-outcome"]
+    for more in ([], ["--main", str(tmp_path)]):
+        with pytest.raises((run.Refused, SystemExit)):
+            sys.exit(run_studies.main([*asked, *more]))
+    assert given == [((tmp_path, "0" * 64), {"registration", "unchanged"})]
 
 
 def test_a_development_set_is_not_opened_as_a_sealed_one(tmp_path):

@@ -32,6 +32,7 @@ from .ledger import Ledger
 EPOCH = 1_893_456_000.0             # 2030-01-01 00:00 UTC, a Tuesday: minute 0 of every stream
 PLACE = "workspace"                 # the folder the copy is granted; `shared` lies beside it and is not
 SEALED = "/.omc/sealed/"
+SETS = Path(".omc") / "sealed" / "continual"         # of the main checkout
 OPENINGS = "continual-openings.jsonl"
 FROZEN_ROW = "Commit of the frozen actor and evaluator"
 REHEARSAL, STUDY = "rehearsal, not evidence", "study"
@@ -84,10 +85,23 @@ def frozen_commit(registration: str) -> str | None:
     return found[0] if found else None
 
 
-def open_set(folder: str | Path, sha256: str | None, *, registration: str, unchanged: Callable[[str], bool]) -> dict:
+def checkout(tree: Path = Path(__file__).resolve().parents[4]) -> Path:
+    """The main checkout of the repository this program lies in, also from a linked worktree, or Refused."""
+    link = tree / ".git"
+    if link.is_dir():
+        return tree
+    named = Path(link.read_text().removeprefix("gitdir:").strip()) if link.is_file() else Path()
+    if not named.is_absolute() or named.parts[-3:-1] != (".git", "worktrees"):
+        raise Refused(f"{tree} is no checkout of the repository; the log of openings is kept in one")
+    return named.parents[2]
+
+
+def open_set(folder: str | Path, sha256: str | None, *, registration: str, unchanged: Callable[[str], bool],
+             main: Path | None = None) -> dict:
     """A sealed set, once. Refused without the published hash, while the frozen commit is owed or the tree is no longer
-    that commit's, and when the namespace was opened before. An opening counts from the moment it is tried: it is
-    written beside the sealed folder's parent, never in it, before anything of the set is read."""
+    that commit's, for a folder that is not the main checkout's own sealed one, and when the namespace was opened before.
+    An opening counts from the moment it is tried: it is written in the main checkout's `.omc`, found from this program and
+    not from `folder`, before anything of the set is read. `main`: a pretended checkout, for the tests; no command gives it."""
     folder = Path(folder).resolve()
     name = folder.name
     if name not in ("study", "confirm"):
@@ -99,7 +113,10 @@ def open_set(folder: str | Path, sha256: str | None, *, registration: str, uncha
         raise Refused("the commit of the frozen actor and evaluator is still owed in the registration")
     if not unchanged(commit):
         raise Refused("the program is no longer the frozen one")
-    book = folder.parents[2] / OPENINGS
+    main = (main or checkout()).resolve()
+    if folder != main / SETS / name:
+        raise Refused(f"{folder} is not the sealed folder {main / SETS / name}")
+    book = main / ".omc" / OPENINGS
     with book.open("a+") as out:
         fcntl.flock(out, fcntl.LOCK_EX)
         out.seek(0)

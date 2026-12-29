@@ -128,7 +128,9 @@ success rates here are higher than a real model's.
 
 **Refusals.** The runner refuses a folder in anybody's own profile or in the sealed folder, or one in use. It opens
 `study` or `confirm` only with the published hash, when the registration names the frozen commit and the tree is still that
-commit's, and once. The opening is written to `.omc/continual-openings.jsonl`, beside the sealed folder's parent, before anything is read. A failed try counts.
+commit's, and once. The folder must be the main checkout's own `.omc/sealed/continual/study` or `confirm` by its real path: a copy of a set elsewhere is
+refused. The opening is written to the main checkout's `.omc/continual-openings.jsonl`, which is found from the program's own place and
+not from the folder given, before anything is read. A failed try counts.
 Today it refuses both, because the frozen commit is owed.
 
 **Assessments** begin from a fresh profile that is given the adopted method versions and nothing else: stage, slot, rule and the digest of
