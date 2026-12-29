@@ -6,12 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from neuroscifi.acceptance.continual import verdicts as v
+from neuroscifi.acceptance.continual import cases, live, streams, verdicts as v
 
 DOCS = Path(__file__).resolve().parents[2] / "docs" / "continual"
+REGISTRATION = (DOCS / "PREREGISTRATION.md").read_text()
+ADDENDUM = REGISTRATION.partition("### Addendum 1 ")[2]
+FIRST = "82a6da7698473923fcd2ea32176bc9bcdd1715ada1a2ec92b93d83f11e137472"      # at commit a14ad93f and before
 STANDIN = v.Evidence("stand-in", "scripted")
 SIMULATED = v.Evidence("simulated", "local-model")
 LIVE = v.Evidence("live", "local-model")
+FULL = {"registered": True}         # as in the manifest of a set of the registered design
 
 
 def row(need, *, evidence=STANDIN, **changed):
@@ -115,7 +119,7 @@ def test_a_need_already_lost_is_not_owed_a_retest():
     rows = [row("a", within_budget=False, retest="pending"), row("b", relearned=True, retest="pending"), row("c")]
     out = v.primary_outcome(assigned, rows)
     assert (out.misses, out.owed) == ({"over_budget": 1, "relearned": 1}, 0)
-    assert v.compare(assigned, rows, rows).owed == 0
+    assert v.compare(assigned, rows, rows, design=FULL).owed == 0
 
 
 def test_a_need_counts_once_and_only_if_it_was_assigned():
@@ -256,7 +260,7 @@ def test_differences_are_means_per_cluster_over_the_assigned_needs():
     lost = dict(verified=False)
     base = [row("a"), row("b", **lost), row("c"), row("d", **lost), row("e", **lost), row("f", **lost)]
     new = [row("a"), row("b"), row("c", **lost), row("d", **lost), row("e", **lost)]
-    got = v.compare(assigned, base, new)
+    got = v.compare(assigned, base, new, design=FULL)
     assert got.differences == {"s1": 0.5, "s2": -0.25}
     assert (got.owed, got.cases) == (1, 6)
     assert got.evidence == frozenset({STANDIN})
@@ -322,8 +326,10 @@ def comparison(difference, streams=24, owed=0, evidence=STANDIN):
 def claim(against_b=0.3, against_d=0.2, *, streams=24, owed=0, evidence=STANDIN, **changed):
     kw = dict(look=2, disagreements=0, noise_cases=384, revisions={f"s{i:02d}": 2 for i in range(streams)},
               protections=[crit("protected", "met", evidence)], scope="stand-in", seed=3)
-    return v.recursive_claim(comparison(against_b, streams, owed, evidence),
-                             comparison(against_d, streams, owed, evidence), **(kw | changed))
+    with pytest.MonkeyPatch.context() as patched:           # the rule for when a later addendum has brought needs enough
+        patched.setattr(v, "TOO_FEW_NEEDS", ())
+        return v.recursive_claim(comparison(against_b, streams, owed, evidence),
+                                 comparison(against_d, streams, owed, evidence), **(kw | changed))
 
 
 def test_the_claim_needs_both_lower_bounds_above_their_margins():
@@ -398,12 +404,100 @@ def test_no_protection_check_is_not_a_pass():
     assert claim(protections=[]).word == "incomplete"
 
 
+# --- addendum 1: too few different needs ----------------------------------------------------------------------------
+
+LACKING = ("10.1", "10.3", "10.4", "10.5", "11")
+
+
+def in_force(against_b=0.9, against_d=0.9, *, evidence=STANDIN, **changed):
+    kw = dict(look=2, disagreements=0, noise_cases=384, revisions={f"s{i:02d}": 2 for i in range(24)},
+              protections=[crit("protected", "met", evidence)], scope="stand-in", seed=3)
+    return v.recursive_claim(comparison(against_b, evidence=evidence), comparison(against_d, evidence=evidence),
+                             **(kw | changed))
+
+
+@pytest.mark.parametrize("section", LACKING)
+@pytest.mark.parametrize("statuses", [("met",), ("met", "insufficient"), ("met", "missing"), ("missing",), ()])
+def test_a_confirmatory_comparison_without_needs_enough_is_inconclusive_whatever_it_shows(section, statuses):
+    got = v.confirmatory(section, [crit(f"c{i}", s) for i, s in enumerate(statuses)], scope="stand-in")
+    assert (got.word, got.reasons) == ("inconclusive", ("too few different needs",))
+
+
+@pytest.mark.parametrize("section", LACKING)
+def test_an_observed_failed_criterion_is_still_a_failure(section):
+    got = v.confirmatory(section, [crit("a", "met"), crit("b", "failed"), crit("c", "missing")], scope="stand-in")
+    assert (got.word, got.reasons) == ("failure", ("b",))
+    with pytest.raises(v.EvidenceRefused):
+        v.confirmatory(section, [crit("a", "met")], scope="live")
+
+
+def test_the_other_sections_are_decided_as_before_and_an_unknown_one_is_refused():
+    for section in ("10.2", "10.6", "10.7"):
+        assert v.confirmatory(section, [crit("a", "met")], scope="stand-in").word == "pass"
+        assert v.confirmatory(section, [crit("a", "missing")], scope="stand-in").word == "incomplete"
+    for section in ("10.8", "10", "Section 11", ""):
+        with pytest.raises(ValueError):
+            v.confirmatory(section, [crit("a", "met")], scope="stand-in")
+
+
+def test_the_claim_of_recursive_improvement_is_not_made_and_no_interval_is_looked_at(monkeypatch):
+    monkeypatch.setattr(v, "cluster_bootstrap", lambda *a, **k: pytest.fail("an interval was taken"))
+    for got in (in_force(), in_force(-0.9, -0.9), in_force(protections=[])):
+        assert (got.word, got.reasons) == ("inconclusive", ("too few different needs",))
+    broken = in_force(protections=[crit("protected", "failed")])
+    assert (broken.word, broken.reasons) == ("failure", ("protected",))
+    with pytest.raises(v.EvidenceRefused):
+        in_force(scope="live")
+
+
+def test_a_design_that_is_not_the_registered_one_gives_counts_and_nothing_to_compare():
+    assigned, rows = {"a": "s1", "b": "s1", "c": "s2"}, [row("a"), row("b", verified=False)]
+    for design in ({"registered": False}, {}, {"registered": 1}):
+        with pytest.raises(v.EvidenceRefused, match="^not_the_registered_design$"):
+            v.compare(assigned, rows, rows, design=design)
+    got = v.diagnostic(assigned, {"a": "f1", "b": "f2", "c": "f1"}, rows)
+    assert (got.kind, got.streams, got.families, got.evidence) == ("diagnostic", 2, 2, frozenset({STANDIN}))
+    assert (got.counts.assigned, got.counts.achieved, got.counts.owed) == (3, 1, 1)
+    assert not {"differences", "low", "high", "margin", "word", "verdict", "status"} & set(dir(got))
+    with pytest.raises(ValueError):
+        v.diagnostic(assigned, {"a": "f1"}, rows)
+
+
+def test_a_built_small_design_reaches_the_diagnostic_row_only():
+    built = streams.build("dev", {"small": (streams.Design(2), ("s",))})
+    stream, design = built["streams"][0], built["designs"]["small"]
+    assigned = {n["id"]: stream["id"] for n in stream["needs"]}
+    rows = [row(need) for need in assigned]
+    with pytest.raises(v.EvidenceRefused):
+        v.compare(assigned, rows, rows, design=design)
+    got = v.diagnostic(assigned, {n["id"]: n["family"] for n in stream["needs"]}, rows)
+    assert (got.families, got.counts.achieved) == (2, 2)
+
+
+def test_the_rule_is_that_of_the_addendum_and_still_true_of_the_needs_there_are():
+    text = " ".join(ADDENDUM.split())
+    named = re.search(r"The confirmatory comparisons of sections ([\d., and]+) are reported `inconclusive`, reason: "
+                      r"(.*?) \(", text)
+    assert tuple(re.findall(r"[\d.]*\d", named[1])) == v.TOO_FEW_NEEDS == LACKING and named[2] == v.LACK
+    assert len(cases.families("confirm")) == len(cases.families("study")) == 9 and "Each set has 9." in text
+    assert 9 < min(d.offered + d.assessed for d in streams.REGISTERED.values())
+
+
 # --- the registration -----------------------------------------------------------------------------------------------
 
 def test_the_registration_and_its_recorded_hash_agree():
     recorded = (DOCS / "PREREGISTRATION.sha256").read_text()
     digest = hashlib.sha256((DOCS / "PREREGISTRATION.md").read_bytes()).hexdigest()
     assert recorded == f"{digest}  PREREGISTRATION.md\n"
+
+
+def test_the_addendum_is_the_only_change_to_the_registration():
+    """Without its addenda the file is, byte for byte, the one first registered; the addendum names that one's hash."""
+    before, mark, _ = REGISTRATION.partition("### Addendum 1 ")
+    assert mark and hashlib.sha256((before + "No addendum yet.\n").encode()).hexdigest() == FIRST
+    assert f"replaces `{FIRST}`" in " ".join(ADDENDUM.split())
+    assert "accepted by the lead" in ADDENDUM and "not a human" in ADDENDUM and "owner may overrule" in ADDENDUM
+    assert live.registration(DOCS)["recorded"] == hashlib.sha256(REGISTRATION.encode()).hexdigest() != FIRST
 
 
 def test_the_registration_states_the_primary_outcome_and_the_numbers_the_code_uses():

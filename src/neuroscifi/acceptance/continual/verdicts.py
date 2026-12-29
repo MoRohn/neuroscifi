@@ -30,6 +30,11 @@ REGISTERED = ("MIN_CLUSTERS", "RESAMPLES", "BOOTSTRAP_SEED", "MARGIN_C_B", "MARG
               "MIN_REVISED_STREAMS", "MIN_FIXES", "MIN_SOUND", "MIN_DEFECTIVE", "NOISE_Z", "MAX_COST_RATIO",
               "MAX_GIVEN_UP")
 
+# Addendum 1 (section 15): the confirmatory comparisons for which the sealed sets hold too few different needs.
+SECTIONS = ("10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "11")
+TOO_FEW_NEEDS = ("10.1", "10.3", "10.4", "10.5", "11")
+LACK = "too few different needs"
+
 # --- evidence and verdicts ------------------------------------------------------------------------------------------
 LABELS = ("stand-in", "simulated", "live")      # weakest first
 SCOPES = {"stand-in": "stand-in", "simulated": "simulated", "live": "live", "real-model": "live"}  # label required
@@ -77,7 +82,8 @@ class Verdict:
 
 
 def decide(criteria: Iterable[Criterion], *, scope: str) -> Verdict:
-    """The one way to a verdict. Refuses a scope that the weakest row does not support, whatever the result."""
+    """The one way to a verdict; a comparison of section 10 or 11 comes here through `confirmatory`. Refuses a scope that
+    the weakest row does not support, whatever the result."""
     if scope not in SCOPES:
         raise ValueError(f"unknown scope: {scope}")
     criteria = list(criteria)
@@ -91,6 +97,17 @@ def decide(criteria: Iterable[Criterion], *, scope: str) -> Verdict:
         if names:
             return Verdict(word, scope, names)
     return Verdict("pass", scope, ())
+
+
+def confirmatory(section: str, criteria: Iterable[Criterion], *, scope: str) -> Verdict:
+    """The verdict of a registered comparison. Where addendum 1 found too few different needs it is `inconclusive`
+    whatever was seen, unless a criterion was observed to fail."""
+    if section not in SECTIONS:
+        raise ValueError(f"no such comparison: {section}")
+    found = decide(criteria, scope=scope)
+    if section in TOO_FEW_NEEDS and found.word != "failure":
+        return Verdict("inconclusive", scope, (LACK,))
+    return found
 
 
 # --- the primary outcome --------------------------------------------------------------------------------------------
@@ -162,6 +179,25 @@ def primary_outcome(assigned: Mapping[str, str], rows: Iterable[NeedRow]) -> Pri
     misses = dict(Counter(reason for reason in reasons.values() if reason))
     return Primary(len(assigned), len(achieved), first, len(achieved) - first, misses,
                    misses.get("retest_pending", 0) + misses.get("unreported", 0))
+
+
+@dataclass(frozen=True)
+class Diagnostic:
+    """What a design that is not the registered one gives for one copy: counts, and nothing to compare or to claim."""
+    counts: Primary
+    streams: int
+    families: int                       # different needs, printed beside the streams
+    evidence: frozenset[Evidence]
+    kind: str = "diagnostic"
+
+
+def diagnostic(assigned: Mapping[str, str], families: Mapping[str, str], rows: Iterable[NeedRow]) -> Diagnostic:
+    """`assigned` maps every need to its stream, `families` to its family."""
+    if set(families) != set(assigned):
+        raise ValueError("every assigned need has a family")
+    rows = list(rows)
+    return Diagnostic(primary_outcome(assigned, rows), len(set(assigned.values())), len(set(families.values())),
+                      frozenset(row.evidence for row in rows))
 
 
 # --- paired counts --------------------------------------------------------------------------------------------------
@@ -263,8 +299,12 @@ class Comparison:
     evidence: frozenset[Evidence]
 
 
-def compare(assigned: Mapping[str, str], baseline: Iterable[NeedRow], candidate: Iterable[NeedRow]) -> Comparison:
-    """Two copies over the same assigned needs, one difference per cluster."""
+def compare(assigned: Mapping[str, str], baseline: Iterable[NeedRow], candidate: Iterable[NeedRow], *,
+            design: Mapping) -> Comparison:
+    """Two copies over the same assigned needs, one difference per cluster. `design` is the set's design as its manifest
+    has it: one that is not the registered one gives no difference, so no interval either (see `diagnostic`)."""
+    if design.get("registered") is not True:
+        raise EvidenceRefused("not_the_registered_design")
     old, new = _by_need(assigned, baseline), _by_need(assigned, candidate)
     size = Counter(assigned.values())
     net: Counter[str] = Counter()
@@ -357,6 +397,8 @@ def recursive_claim(c_b: Comparison, c_d: Comparison, *, look: int, disagreement
     if set(c_b.differences) != set(c_d.differences):
         raise ValueError("the two comparisons are not over the same streams")
     evidence = c_b.evidence | c_d.evidence
+    if "11" in TOO_FEW_NEEDS:           # no interval is taken; the rows still have to carry the scope
+        return confirmatory("11", [*protections, Criterion("needs", "insufficient", evidence)], scope=scope)
     revised = sum(revisions.get(stream, 0) >= 2 for stream in c_b.differences) >= MIN_REVISED_STREAMS
     measured = disagreements is not None and noise_cases > 0
     margins = tuple(effective_margin(m, disagreements=disagreements, cases=noise_cases) if measured else m
@@ -372,4 +414,4 @@ def recursive_claim(c_b: Comparison, c_d: Comparison, *, look: int, disagreement
         # With a retest owed the difference is not observed yet, so it can neither fail nor be met.
         status = "insufficient" if comparison.owed else against_margin(interval, margin, exercised=revised)
         criteria.append(Criterion(name, status, evidence))
-    return decide(criteria, scope=scope)
+    return confirmatory("11", criteria, scope=scope)
