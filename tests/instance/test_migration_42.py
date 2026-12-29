@@ -1,5 +1,5 @@
-"""CONTINUAL S1, migration 42: nervous_skills is rebuilt with the state `quarantined`, its reasons and its moves, and
-the tables of growth, Rest, the daily total of sandbox operations and the skill reviews are added, empty. Every skill
+"""CONTINUAL S1, migration 42: nervous_skills is rebuilt with the state `quarantined`, its reasons and its moves,
+sleep_agenda is rebuilt so that an item may stand on an opportunity, and the tables of growth, Rest, the daily total of sandbox operations and the skill reviews are added, empty. Every skill
 row stays byte for byte, every trigger and index the table had is there afterwards, and a migration stopped part-way
 leaves version 41 untouched and runs again from there."""
 from contextlib import closing
@@ -129,6 +129,7 @@ def test_a_migration_stopped_part_way_leaves_version_41_and_runs_again(tmp_path,
     every = "SELECT type, name, sql FROM sqlite_master ORDER BY type, name"
     before, objects = db.execute(ROWS).fetchall(), db.execute(every).fetchall()
     cuts = ["DROP TABLE main.nervous_skills;\n", "DROP TABLE temp.nervous_skills_42;\n",
+            "DROP TABLE main.sleep_agenda;\n", "DROP TABLE temp.sleep_agenda_42;\n",
             *(f"    CREATE TABLE IF NOT EXISTS {t}(" for t in NEW)]
     for cut in cuts:
         assert schema._MIGRATION_42.count(cut) == 1, cut
@@ -157,6 +158,51 @@ def test_a_trigger_or_index_the_rebuild_would_lose_stops_the_migration(tmp_path,
         schema.migrate(db)
     assert db.execute("PRAGMA user_version").fetchone()[0] == 41
     assert db.execute(ROWS).fetchall() == before and names(db) == objects
+    db.close()
+
+
+AGENDA = "SELECT rowid, * FROM sleep_agenda ORDER BY rowid"
+ON_AGENDA = ON_SKILLS.replace("nervous_skills", "sleep_agenda")
+
+
+def agenda_at_41(db):
+    """Items with gaps between their rowids, one led to by an item written after it, in a cycle that is there."""
+    cycle = "slc_" + "1" * 32
+    for n, parent in ((9, None), (4, 9), (12, 4)):
+        db.execute("INSERT INTO sleep_agenda(rowid, id, kind, ref, subject_digest, status, attempts, created_cycle, last_cycle, "
+                   "parent, task_id, created_at, updated_at) VALUES(?,?,'question',?,?,'submitted',?,?,?,?,?,?,?)",
+                   (n, f"sla_{n:032x}", f"knowledge:{n}", f"{n:016x}", n, cycle, cycle,
+                    None if parent is None else f"sla_{parent:032x}", f"t-{n}", T0 + n / 8, T0 + n))
+
+
+def test_the_agenda_keeps_every_row_link_index_and_trigger_and_takes_an_opportunity(tmp_path):
+    db = at_41(tmp_path / "i.sqlite")
+    agenda_at_41(db)
+    before, held = db.execute(AGENDA).fetchall(), names(db, ON_AGENDA)
+    new = ("INSERT INTO sleep_agenda(id, kind, ref, subject_digest, status, created_cycle, last_cycle, created_at, updated_at) "
+           "VALUES(?,'question',?,?,'submitted',?,?,1,1)")
+    look = ("sla_" + "a" * 32, "opportunity:go_" + "b" * 32, "c" * 16, "slc_" + "1" * 32, "slc_" + "1" * 32)
+    refused(db, new, look)
+    for _ in range(2):                                              # (and run again, it changes nothing)
+        db.executescript(schema.MIGRATIONS[41])
+        assert db.execute(AGENDA).fetchall() == before and len(before) == 3
+        assert names(db, ON_AGENDA) == held and len(held) == 5
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    db.execute(new, look)
+    refused(db, "INSERT OR REPLACE INTO sleep_agenda SELECT * FROM sleep_agenda LIMIT 1")
+    db.execute("DELETE FROM sleep_agenda WHERE rowid=9")
+    assert db.execute("SELECT parent FROM sleep_agenda WHERE rowid=4").fetchone() == (None,)
+    db.close()
+
+
+def test_a_trigger_the_agenda_would_lose_stops_the_migration(tmp_path):
+    db = at_41(tmp_path / "i.sqlite")
+    agenda_at_41(db)
+    db.execute("CREATE TRIGGER sleep_agenda_later AFTER UPDATE ON sleep_agenda BEGIN SELECT 1; END")
+    before = db.execute(AGENDA).fetchall()
+    with pytest.raises(sqlite3.IntegrityError, match="sleep_agenda_keeps_every_trigger_and_index"):
+        schema.migrate(db)
+    assert db.execute("PRAGMA user_version").fetchone()[0] == 41 and db.execute(AGENDA).fetchall() == before
     db.close()
 
 

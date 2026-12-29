@@ -1098,10 +1098,11 @@ INDIVIDUAL = {
               _SLEEP + "test_a_value_the_scrub_cannot_read_or_rewrite_never_blocks_a_forget",
               _SLEEP2 + "test_a_step_result_never_stores_a_reference_forgotten_while_the_step_ran")),
     "sleep_agenda": Rule(
-        "orphan", "The research agenda: an item whose `ref` (the record it stands on) or research task is no longer "
-        "held is deleted, and an item it led to loses the link to it. No question text is stored (it is rebuilt from "
-        "`ref`). When an item goes while its research task is held and unfinished, that task's cancel is requested "
-        "first, so it stops at its next check. Its subject_digest is an instance-salted digest of the subject's key; a partner forget relabels the "
+        "orphan", "The research agenda: an item whose `ref` (the record it stands on; for a look outside that the cycle "
+        "submitted, its opportunity) or research task is no longer held is deleted, and an item it led to loses the "
+        "link to it. No question text is stored (it is rebuilt from `ref`). When an item goes while its research task "
+        "is held and unfinished, that task's cancel is requested first, so it stops at its next check. Its "
+        "subject_digest is an instance-salted digest of the subject's key; a partner forget relabels the "
         "key where it stands elsewhere but never reaches this table, so the digest of a subject whose text held the "
         "name stays and can confirm a guessed subject, name included, to whoever holds the file (gap "
         "relabels_confirmable_by_guess).",

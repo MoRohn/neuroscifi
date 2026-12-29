@@ -17,7 +17,7 @@ import chainkit as ck  # noqa: E402
 from neuroscifi.console import server  # noqa: E402
 from neuroscifi.growth import cli as growth_cli, view as growth_view  # noqa: E402
 from neuroscifi.instance import learning_gate, store  # noqa: E402
-from neuroscifi.rest import config, observe, view  # noqa: E402
+from neuroscifi.rest import cli as rest_cli, config, observe, view  # noqa: E402
 from test_console_api import TOKEN, Client  # noqa: E402
 from test_pocket_research import Spark  # noqa: E402
 
@@ -117,6 +117,18 @@ def test_the_switch_turns_rest_on_and_off_and_records_who(fresh):
     assert loaded.config.enabled is True and loaded.set_by == "owner:console"
     out = fresh.ok("POST", "/api/rest/config", {"enabled": False})
     assert out["said"][0] == "Rest is off." and settings(fresh.path).config.enabled is False
+
+
+def test_the_card_says_when_learning_is_set_to_sleep_only_and_the_switch_brings_the_breaks_back(fresh):
+    fresh.ok("POST", "/api/rest/config", {"enabled": True})
+    with closing(store.connect(fresh.path)) as db:
+        rest_cli.switch(db, True, time.time(), by="owner:cli", sleep_only=True)
+    card = fresh.ok("GET", "/api/rest")
+    assert (card["on"], card["sleep_only"]) == (True, True)
+    assert card["state"] == ["Rest is on.", "It learns only during Sleep, not while you are away."]
+    for on in (False, True):
+        card = fresh.ok("POST", "/api/rest/config", {"enabled": on})["rest"]
+    assert card["sleep_only"] is False and settings(fresh.path).config.idle
 
 
 @pytest.mark.parametrize("body", [{}, {"enabled": "yes"}, {"enabled": True, "mode": "fixed"}])

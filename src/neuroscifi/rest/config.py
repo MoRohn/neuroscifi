@@ -48,7 +48,7 @@ class RestConfig:
     min_gap_minutes: int = 15       # adaptive entry is never earlier
     observe: bool = True            # keep the coarse gap history
     scripted: bool = False          # every gap of this profile is labelled scripted
-    trial_operations: int = 400     # sandbox operations per local day, over Rest, Sleep and the hourly pass
+    trial_operations: int = 400     # sandbox operations per local day, over Rest, Sleep and the hourly pass while Rest is on
     research_tasks: int = 2         # research tasks growth may submit in 24 hours
     method_changes: bool = False    # the ways of learning may themselves change (growth/loop.py), with `enabled` only
 

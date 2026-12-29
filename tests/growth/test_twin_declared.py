@@ -1,4 +1,4 @@
-"""The declarations of differences 11 to 15 (typed.json, gate.json, refusals.json, kinds.json and routes.json in
+"""The declarations of differences 11 to 16 (typed.json, gate.json, refusals.json, kinds.json, routes.json and agenda.json in
 tests/data/continual/twin/differences) hold exactly the rows they name: a neighbouring change in the same tables is
 still an undeclared difference. The week itself is not run here: the tree that differs only as declared is built from
 the reference and the declarations."""
@@ -10,8 +10,8 @@ import pytest
 
 from test_twin_run import TWIN, differences, line, undeclared
 
-TYPED, GATE, REFUSALS, KINDS, ROUTES = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
-                                        for name in ("typed", "gate", "refusals", "kinds", "routes")]
+TYPED, GATE, REFUSALS, KINDS, ROUTES, AGENDA = [json.loads((TWIN / "differences" / f"{name}.json").read_text(encoding="utf-8"))
+                                        for name in ("typed", "gate", "refusals", "kinds", "routes", "agenda")]
 CONTRACT = 21                       # the number the recorder gives the digest of the undone skill's contract
 
 
@@ -188,7 +188,7 @@ def test_a_neighbouring_difference_is_refused(reference, as_declared, neighbour)
     assert undeclared(reference, tree, differences())
 
 
-@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, GATE, REFUSALS, KINDS, ROUTES) for s in d["changes"]],
+@pytest.mark.parametrize("declared, section", [(d, s) for d in (TYPED, GATE, REFUSALS, KINDS, ROUTES, AGENDA) for s in d["changes"]],
                          ids=lambda v: v if isinstance(v, str) else str(v["number"]))
 def test_each_declared_row_is_needed_once_and_as_it_stands(reference, as_declared, declared, section):
     """One added row left out, there twice or with one more field, or one removed row still there: each is refused. A
@@ -244,3 +244,16 @@ def test_the_routes_lose_the_two_steps_of_the_undone_skill_and_nothing_else(as_d
         left = sum(0.5 ** ((at(now["updated_at"]) - at(s["at"])) / (60 * 86400)) for s in steps)
         assert was["n"] - now["n"] == len(steps) and was["s"] - now["s"] == pytest.approx(left, abs=1e-9)
         assert was | {"n": 0, "s": 0} == now | {"n": 0, "s": 0}
+
+
+def test_the_agenda_made_again_changes_the_files_size_by_one_page_and_nothing_else():
+    """agenda.json: every row is the one it replaces but for `file_bytes`, one page more wherever a night wrote it down."""
+    size = re.compile(r'("file_bytes\\*":)(\d+)')
+    for section, change in AGENDA["changes"].items():
+        assert section.split(".")[1] in ("sleep_cycles", "sleep_snapshots", "sleep_steps")
+        assert len(change["removed"]) == len(change["added"])
+        for was, now in zip(change["removed"], change["added"]):
+            was, now = line(was), line(now)
+            assert size.sub(r"\1", was) == size.sub(r"\1", now)
+            grown = [int(b[1]) - int(a[1]) for a, b in zip(size.findall(was), size.findall(now))]
+            assert 4096 in grown and set(grown) <= {0, 4096}

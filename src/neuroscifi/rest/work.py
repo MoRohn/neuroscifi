@@ -47,14 +47,16 @@ def period(holder: str, clock=time.time):
     return work
 
 
-def cycle(db, cycle_id: str, step: str, *, holder: str, clock, stop, since: float, seconds: float = NIGHT) -> dict:
+def cycle(db, cycle_id: str, step: str, *, holder: str, clock, stop, since: float, seconds: float = NIGHT,
+          night=None) -> dict:
     """`since`: when the sub-step before this one ended. The opportunities are those of this call and of an earlier try
-    of the same sub-step, which died before Sleep wrote its row."""
+    of the same sub-step, which died before Sleep wrote its row. `night`: what the cycle allows of a look outside
+    (sleep/phases.py); without it none is submitted."""
     from ..growth import steps
 
     until = time.monotonic() + seconds
     out = _advance(db, holder, clock, lambda: 0.0 if stop() else max(until - time.monotonic(), 0.0), mode="sleep",
-                   owner_ref=f"cycle:{cycle_id}", sleep_step=step, seconds=seconds)
+                   owner_ref=f"cycle:{cycle_id}", sleep_step=step, seconds=seconds, night=night)
     return out | {"opportunities": sorted({*out["opportunities"], *steps.ended(db, "sleep", since)})}
 
 

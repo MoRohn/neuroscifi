@@ -180,6 +180,19 @@ them. Each comes as an observation with the hash of its evidence, bound to the s
 Records on a made-up clock, or without a real model, give no live verdict: the answer is `incomplete` with
 `evidence_label_too_weak`, and what the rules say of them is printed apart as a rehearsal.
 
+## What changed in the build for this run
+
+- **Sleep submits outside research itself.** With Rest and research on its own both on, a planned cycle may submit one of
+  growth's looks as its own task, so `capability_from_research` can come from a cycle. The test profile's
+  `night_operations` must be above 0 for that: at 0 Sleep submits none. Rest and Sleep share `research_tasks` (2 in 24
+  hours), and Sleep still makes no model call.
+- **Three types of source are looked in on purpose**: a tool's manual, a repository, a paper, one search at a time and at
+  least two days apart for the same need. Five nights can hold all three only when the first look falls on the first day.
+- **Needs also show in requests that did not go well** (failed, asked again, given up, slow, or a skill taken back), from
+  two on. Such a need waits for checked requests before any step is taken.
+- **Learning only during Sleep** can be chosen with `nsf rest on --sleep-only`. The run needs both modes, so its profile must
+  not have it set (`rest_settings` checks that Rest keeps its gaps).
+
 ## What the tools cannot see
 
 - A pass of the scheduler started by hand (`nsf sleep tick`, `nsf web tick`) leaves no row of its own. Nor do a person's

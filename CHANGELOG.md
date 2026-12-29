@@ -50,7 +50,8 @@ mistake.
   It uses one only when you ask in words it learned from; otherwise the model does the task. Tested with a scripted
   model only.
 - When a skill Neuro tried to learn fails its trials, it can look up how such a task is usually done and try those
-  awkward cases first. This is off unless you turned Rest on and allowed the research Neuro starts itself. The search
+  awkward cases first. It looks in a tool's manual first, then in a public repository, then in a paper, one search at a
+  time and days apart. This is off unless you turned Rest on and allowed the research Neuro starts itself. The search
   is made from a fixed list of words. It never contains your words or a project's name. Tested offline only.
 - Neuro can now also learn to write one file from another on its default action route: the sorted unique lines of a file,
   a column of a table, rows as JSON, the number of lines with a word, or a setting in an INI file. It learns this only
@@ -82,7 +83,7 @@ mistake.
 - New, and off by default: Rest. Turn it on with `nsf rest on`. While Rest is on, a request repeated three times in the
   same words can become a skill while you are away: it is tried in a sandbox, admitted by the same check as any learned
   skill, and tried again after 30 days. Rest starts after about 30 minutes without you while the research worker runs,
-  and stops when you ask for something. It calls no model, and it shares one limit with Sleep: 400 sandbox operations a
+  and stops when you ask for something. It calls no model, and while it is on it shares one limit with Sleep: 400 sandbox operations a
   day. Tested with a scripted model only.
 - `nsf rest status` says why Rest is not resting now, how much of the day's limit is used and how the waiting time was
   chosen. `nsf rest off` turns it off; Sleep and the hourly learning pass then work as before. On a Mac Rest does not
@@ -97,6 +98,18 @@ mistake.
   that did better on your past requests, at least six to none, on cases it did not use to find the fault. This work takes
   at most a fifth of the day's trials, after everything else. If something learned the new way fails later, the change is
   taken back and what was learned with it is checked again. It has been tested on made-up histories only.
+- With Rest and that research both on, Sleep can start such a search too, as one of its own research tasks for the night.
+  Rest and Sleep together start at most two in 24 hours. Sleep starts none while the night's limit for trying things out
+  is 0, which it is unless you changed it. Sleep itself still calls no model.
+- While Rest is on, Neuro also notes when requests failed, were asked again, were given up, took much longer than usual,
+  or used a skill you took back. It takes two such requests, and it keeps a count and links to them, not a copy of your words. It then waits for
+  requests that worked before it learns anything.
+- `nsf rest on --sleep-only` lets it learn only during Sleep, not while you are away. `nsf rest status` and the console
+  say so when it is set.
+- While Rest is on, Neuro writes down what a project will probably need next, from the requests you made in that project
+  alone, and later checks whether it was right. A forecast starts nothing by itself and permits nothing.
+- The console has a Rest card under Growth: the switch, why it is or is not resting, what it learned, undo and the timing
+  of your breaks.
 - `nsf rest timing show`, `off`, `on` and `forget` show what is kept about your breaks, stop it and delete it, for you,
   one family member or everyone.
 - The Sleep report adds *Learned while you were away* when there is something to say. Asked what it learned, the voice

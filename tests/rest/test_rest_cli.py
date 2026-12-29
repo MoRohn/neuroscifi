@@ -77,6 +77,29 @@ def test_on_gives_learning_its_gaps_back_and_replaces_damaged_settings(rest, nsf
     assert config.load(rest.db).config == config.RestConfig(enabled=True)
 
 
+def test_learning_only_during_sleep_is_chosen_said_and_undone(rest, nsf):
+    rest.on(gap_minutes=45)
+    code, said = nsf("on", "--sleep-only")
+    assert code == 0 and "It learns only during Sleep, not while you are away." in said and "minutes" not in said
+    assert config.load(rest.db).config == config.RestConfig(enabled=True, idle=False, gap_minutes=45)
+    out, said = status(nsf), nsf("status")[1]
+    assert (out["on"], out["sleep_only"], out["resting"], out["why"]) == (True, True, False, "idle_off")
+    assert "It learns only during Sleep, not while you are away." in said and "Timing: it waits" not in said
+    assert "already on" in nsf("on", "--sleep-only")[1]
+    nsf("off")
+    assert config.load(rest.db).config.idle is False and status(nsf)["sleep_only"] is False
+    assert "away for 45 minutes" in nsf("on")[1]
+    assert config.load(rest.db).config.idle and status(nsf)["sleep_only"] is False
+
+
+def test_choosing_sleep_only_ends_an_open_period(rest, nsf):
+    rest.on()
+    rest.tick()
+    rest.rested(work=more)
+    assert "next turn" in nsf("on", "--sleep-only")[1]
+    assert rest.tick()["action"] == "off" and rest.closed == ["rest_off"]
+
+
 def test_off_ends_the_open_period_at_the_workers_next_turn(rest, nsf):
     rest.on()
     rest.tick()
@@ -111,7 +134,7 @@ def test_status_gives_the_refusal_in_words_and_as_a_word(rest, nsf, gate):
     task = rest.task()
     assert status(nsf)["why"] == "owner_task"
     code, said = nsf("status")
-    assert code == 0 and "a task you asked for is running" in said and "(owner_task)" in said
+    assert code == 0 and "a task you asked for is running." in said and "owner_task" not in said
     rest.finish(task)
     rest.rested(29)
     gate.update(allowed=False, why="audio")
@@ -140,7 +163,8 @@ def test_status_names_the_open_period_the_days_allowance_and_the_timing(rest, ns
     assert out["trial_operations"] == {"day": _day(machine), "used": 12, "limit": 50}
     assert (out["timing"]["status"], out["timing"]["reason"]) == ("fallback", "thin_history")
     said = nsf("status")[1]
-    assert "It is resting now" in said and "12 of 50" in said and "fallback: thin_history" in said
+    assert "It is resting now" in said and "12 of 50" in said and "too few of your own gaps are known yet." in said
+    assert "thin_history" not in said
 
 
 def _day(machine):

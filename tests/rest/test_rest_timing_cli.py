@@ -39,7 +39,7 @@ def test_show_says_what_is_kept_and_why_the_plain_delay_is_used_and_writes_nothi
     before = list(lived.db.iterdump())
     code, said = nsf("timing", "show")
     assert code == 0 and "Timing is on" in said
-    assert "You: it waits 30 minutes, because too few of your own gaps are known yet (thin_history)." in said
+    assert "You: it waits 30 minutes, because too few of your own gaps are known yet." in said
     assert f"A family member ({OTHER_PERSON}): it waits 30 minutes" in said
     assert "Kept: 10 breaks you came back from" in said
     assert {p["person"] for p in nsf("timing", "show", "--json")[1]["people"]} == {"owner", OTHER_PERSON}

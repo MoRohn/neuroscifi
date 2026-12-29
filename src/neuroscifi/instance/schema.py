@@ -903,7 +903,7 @@ SLEEP_REF_TABLES = {"knowledge": "web_knowledge", "hypothesis": "web_hypotheses"
 SLEEP_INTEGER_KINDS = ("knowledge", "hypothesis", "prediction", "feedback")
 SLEEP_REF_ID = dict.fromkeys(SLEEP_INTEGER_KINDS, "[1-9][0-9]{0,18}") | {
     "claim": "[0-9a-f]{24}", "task": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
-    "opportunity": "go_[0-9a-f]{32}"}       # (schema 42; in step results only: sleep_agenda.ref takes no such kind)
+    "opportunity": "go_[0-9a-f]{32}"}       # (schema 42; in sleep_agenda.ref: a look outside that Sleep submitted)
 SLEEP_OPEN_STATES = ("running", "paused", "yielding", "closing")
 _SLEEP_STATES = SLEEP_OPEN_STATES + ("completed", "cancelled", "missed")
 # Bytes of one JSON value: a report or a day's snapshot holds counts and at most a few thousand references (a task's
@@ -933,7 +933,7 @@ def _object(column, cap, refs=False):
 
 def _sleep_ref(column):
     """SQL: `column` is one whole reference of SLEEP_REF_ID's shape (written out as GLOB: no space, no control
-    character, no leading zero)."""
+    character, no leading zero), of a kind that version 27 knew."""
     integer = " OR ".join(f"{column} GLOB '{kind}:[1-9]*'" for kind in SLEEP_INTEGER_KINDS)
     uuid = "-".join("[0-9a-f]" * n for n in (8, 4, 4, 4, 12))
     return (f"((({integer}) AND substr({column}, instr({column}, ':') + 1) NOT GLOB '*[^0-9]*' "
@@ -952,6 +952,29 @@ def _sleep_never_replaced(table, key, what):
       {_refuse(f'{what} is never written twice')};
     CREATE TRIGGER IF NOT EXISTS {table}_never_renamed BEFORE UPDATE ON {table} WHEN {changed}
       {_refuse(f'{what} is never written twice')};"""
+
+
+def _sleep_agenda(ref):
+    """The research agenda's table, indexes and triggers; `ref`: SQL, what its ref column may name."""
+    return """    CREATE TABLE IF NOT EXISTS sleep_agenda(
+      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "sla_") + """),
+      kind TEXT NOT NULL CHECK(kind IN ('question','recheck','hypothesis')),
+      ref TEXT NOT NULL CHECK(""" + _txt("ref") + " AND " + ref + """),
+      subject_digest TEXT NOT NULL CHECK(""" + _digest4("subject_digest") + """),
+      status TEXT NOT NULL CHECK(status IN ('intent','submitted','kept_provisional','disputed','unresolved',
+        'deferred','dropped')),
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK(typeof(attempts) = 'integer' AND attempts >= 0),
+      created_cycle TEXT NOT NULL CHECK(""" + _id4("created_cycle", "slc_") + """),
+      last_cycle TEXT NOT NULL CHECK(""" + _id4("last_cycle", "slc_") + """),
+      parent TEXT REFERENCES sleep_agenda(id) ON DELETE SET NULL
+        CHECK(parent IS NULL OR (""" + _id4("parent", "sla_") + """)),
+      task_id TEXT CHECK(task_id IS NULL OR (""" + _txt("task_id") + """ AND length(task_id) BETWEEN 1 AND 64)),
+      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
+      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at));
+    CREATE INDEX IF NOT EXISTS sleep_agenda_task ON sleep_agenda(task_id);
+    CREATE INDEX IF NOT EXISTS sleep_agenda_subject ON sleep_agenda(subject_digest);
+    CREATE INDEX IF NOT EXISTS sleep_agenda_status ON sleep_agenda(status);
+    """ + _sleep_never_replaced("sleep_agenda", ("id",), "a sleep agenda item")
 
 
 _SLEEP_OPEN = _words(SLEEP_OPEN_STATES)
@@ -3447,17 +3470,37 @@ _NSKILL_COLUMNS = ("id", "lineage", "version", "state", "reason", "environment",
                    "body", "body_digest", "support", "trials_passed", "trials_failed", "regressions_failed",
                    "live_passed", "live_failed", "live_streak_failed", "lower", "evidence", "ledger_id",
                    "origin_device", "created_at", "state_at", "updated_at")
-_ON_SKILLS = ("SELECT name FROM main.sqlite_master WHERE tbl_name = 'nervous_skills' AND type IN ('trigger','index') "
-              "AND sql IS NOT NULL")
-_SKILLS_BEFORE = ("DROP TABLE IF EXISTS temp.nervous_skills_had_42;\n"
-                  f"CREATE TEMP TABLE nervous_skills_had_42 AS {_ON_SKILLS};\n")
-# A trigger or an index the table had and the rebuild did not make again stops the migration, which is rolled back.
-_SKILLS_KEPT = ("DROP TABLE IF EXISTS temp.nervous_skills_lost_42;\n"
-                "CREATE TEMP TABLE nervous_skills_lost_42(n INTEGER "
-                "CONSTRAINT nervous_skills_keeps_every_trigger_and_index CHECK(n = 0));\n"
-                "INSERT INTO temp.nervous_skills_lost_42 SELECT count(*) FROM temp.nervous_skills_had_42 "
-                f"WHERE name NOT IN ({_ON_SKILLS});\n"
-                "DROP TABLE temp.nervous_skills_lost_42;\nDROP TABLE temp.nervous_skills_had_42;\n")
+
+
+def _names_kept(table) -> tuple[str, str]:
+    """(before, after) a rebuild of `table`: a trigger or an index the table had and the rebuild did not make again stops
+    the migration, which is rolled back."""
+    on = (f"SELECT name FROM main.sqlite_master WHERE tbl_name = '{table}' AND type IN ('trigger','index') "
+          "AND sql IS NOT NULL")
+    return (f"DROP TABLE IF EXISTS temp.{table}_had_42;\nCREATE TEMP TABLE {table}_had_42 AS {on};\n",
+            f"DROP TABLE IF EXISTS temp.{table}_lost_42;\n"
+            f"CREATE TEMP TABLE {table}_lost_42(n INTEGER "
+            f"CONSTRAINT {table}_keeps_every_trigger_and_index CHECK(n = 0));\n"
+            f"INSERT INTO temp.{table}_lost_42 SELECT count(*) FROM temp.{table}_had_42 WHERE name NOT IN ({on});\n"
+            f"DROP TABLE temp.{table}_lost_42;\nDROP TABLE temp.{table}_had_42;\n")
+
+
+_SKILLS_BEFORE, _SKILLS_KEPT = _names_kept("nervous_skills")
+
+
+def _rebuild_sleep_agenda() -> str:
+    """sleep_agenda again, for an item that stands on an opportunity (growth's look outside in Sleep). Every row is
+    copied as it is, with its rowid."""
+    columns = ("id, kind, ref, subject_digest, status, attempts, created_cycle, last_cycle, parent, task_id, created_at, "
+               "updated_at")
+    before, kept = _names_kept("sleep_agenda")
+    table = _sleep_agenda(f"({_sleep_ref('ref')} OR ({_g_ref('ref', ('opportunity',))}))")
+    create = table.index("CREATE TRIGGER")               # the rows go in before the triggers are made
+    return (before + "DROP TABLE IF EXISTS temp.sleep_agenda_42;\n"
+            f"CREATE TEMP TABLE sleep_agenda_42 AS SELECT rowid AS n, {columns} FROM main.sleep_agenda;\n"
+            "DROP TABLE main.sleep_agenda;\n" + table[:create]
+            + f"INSERT INTO main.sleep_agenda(rowid, {columns}) SELECT n, {columns} FROM temp.sleep_agenda_42 ORDER BY n;\n"
+            "DROP TABLE temp.sleep_agenda_42;\n" + table[create:] + "\n" + kept)
 
 _GO, _GS, _GF, _GM, _GX = GROWTH_ID_PREFIXES.values()
 _GREF_ID = " OR ".join((
@@ -3493,7 +3536,7 @@ def _g_goes_with(owner, table):
             f"DELETE FROM growth_refs WHERE owner_kind = '{owner}' AND owner_id = OLD.id; END;")
 
 
-_MIGRATION_42 = _rebuild_nervous_skills() + f"""
+_MIGRATION_42 = _rebuild_nervous_skills() + _rebuild_sleep_agenda() + f"""
     -- What could be learned or changed, and what became of it (growth/store.py). One open row per digest; a state
     -- moves along GROWTH_TRANSITIONS, a decision and a retention answer are written once, a decided row is never
     -- planned again.
@@ -4885,25 +4928,7 @@ MIGRATIONS = [
     """ + _sleep_never_replaced("sleep_steps", ("cycle_id", "phase", "step"), "a sleep step") + """
     -- The research agenda: what was asked, what came of it, what it led to. No question text: it is rebuilt from
     -- `ref`. `task_id` links the research task (web_tasks.id) a submission made: the stop check reads it by index.
-    CREATE TABLE IF NOT EXISTS sleep_agenda(
-      id TEXT PRIMARY KEY CHECK(""" + _id4("id", "sla_") + """),
-      kind TEXT NOT NULL CHECK(kind IN ('question','recheck','hypothesis')),
-      ref TEXT NOT NULL CHECK(""" + _txt("ref") + " AND " + _sleep_ref("ref") + """),
-      subject_digest TEXT NOT NULL CHECK(""" + _digest4("subject_digest") + """),
-      status TEXT NOT NULL CHECK(status IN ('intent','submitted','kept_provisional','disputed','unresolved',
-        'deferred','dropped')),
-      attempts INTEGER NOT NULL DEFAULT 0 CHECK(typeof(attempts) = 'integer' AND attempts >= 0),
-      created_cycle TEXT NOT NULL CHECK(""" + _id4("created_cycle", "slc_") + """),
-      last_cycle TEXT NOT NULL CHECK(""" + _id4("last_cycle", "slc_") + """),
-      parent TEXT REFERENCES sleep_agenda(id) ON DELETE SET NULL
-        CHECK(parent IS NULL OR (""" + _id4("parent", "sla_") + """)),
-      task_id TEXT CHECK(task_id IS NULL OR (""" + _txt("task_id") + """ AND length(task_id) BETWEEN 1 AND 64)),
-      created_at REAL NOT NULL CHECK(""" + _instant("created_at") + """),
-      updated_at REAL NOT NULL CHECK(""" + _instant("updated_at") + """ AND updated_at >= created_at));
-    CREATE INDEX IF NOT EXISTS sleep_agenda_task ON sleep_agenda(task_id);
-    CREATE INDEX IF NOT EXISTS sleep_agenda_subject ON sleep_agenda(subject_digest);
-    CREATE INDEX IF NOT EXISTS sleep_agenda_status ON sleep_agenda(status);
-    """ + _sleep_never_replaced("sleep_agenda", ("id",), "a sleep agenda item") + """
+""" + _sleep_agenda(_sleep_ref("ref")) + """
     -- One dated copy a day of numbers, counts and ids the existing builders returned (ADR-084: not a second builder).
     -- A day's row is inserted once; it stays open to UPDATE (the scrub rewrites `record`, and a later close the same
     -- day may refresh it), never to a change of its day.
