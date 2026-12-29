@@ -263,6 +263,7 @@ _BYTES = re.compile(r"(?:\\+x[0-9A-Fa-f]{2})+")
 _ROUNDS = 8                 # how often escapes are decoded: one inside another; deeper is refused (holds_token)
 _TAG = re.compile("[\U000E0000-\U000E007F]")                             # a second, invisible ASCII
 _WORD = re.compile(r"[^\W_]+")
+_PARTS = re.compile(r"[^\W_]+(?:\|[^\W_]+)*")
 _LETTERS = re.compile(r"[^\W\d_]+")
 _ENOUGH = 8                 # the shortest skeleton looked for in a text's: a name of two common words lies across the word
 #                             edges of 1 million words of prose 0.08 times at 8 characters, 0.8 at 7, 0.5 at 6. One of just 8
@@ -283,8 +284,8 @@ class _Token(NamedTuple):
     """A distinctive token in the normal form. `first`: letters every writing begins with; `exact`: as a text of the same
     writing holds it, separators included ("" for a name); `kept`: its words as they are kept, one space between and
     around them; `skeleton`: what finds its other writings (None: only `exact`), its letters in a row, each with whether it
-    may be left out, and `_ENDING`; and `reach` where: "same" words of the text, or in its skeleton "whole" words, those or
-    "inside" one, or "any" part."""
+    may be left out, and `_ENDING`; and `reach` where: "same" words of the text, or in its skeleton "whole" words, whole
+    "parts" of words (`_parted`), those or "inside" one word, or "any" part."""
     first: str
     exact: str
     kept: str
@@ -295,12 +296,13 @@ class _Token(NamedTuple):
 @dataclass(frozen=True)
 class _Asked:
     """One reading of a text that tokens are looked for in: folded; its words, and with one space between and around them;
-    its skeleton, the words as one; and where in that each begins, and the last ends."""
+    its skeleton, the words as one; and where in that each begins, and the last ends, and the same for their parts."""
     text: str
     words: list
     spaced: str
     flat: str
     edges: list
+    parts: list
 
     @cached_property
     def places(self) -> dict:
@@ -438,6 +440,19 @@ def _words(folded) -> list[str]:
     return _WORD.findall(re.sub(r"'s(?![^\W_])", " ", folded))
 
 
+def _parted(plain) -> str:
+    """A text not folded yet with a "|" where a letter meets a digit and at an inner capital: "Bell2" is "Bell|2", "BellCEO"
+    "Bell|CEO", "CEOBell" "CEO|Bell" and "BELLoffer" "BEL|L|offer" (either is how a capital may end)."""
+    plain, out = plain.replace("|", " "), []
+    for earlier, before, c, after in zip("  " + plain, " " + plain, plain, plain[1:] + " "):
+        if before.isalnum() and c.isalnum() and (
+                before.isdigit() != c.isdigit() or c.isupper() and (not before.isupper() or after.islower()) or
+                c.islower() and before.isupper() and earlier.isupper()):
+            out.append("|")
+        out.append(c)
+    return "".join(out)
+
+
 def _camel(word) -> bool:
     """Whether a word has an inner capital: "BudgetFalcon", "ACMEbudget"; not one of capitals only."""
     return any(not run.isupper() and run[1:] != run[1:].lower() for run in _LETTERS.findall(word))
@@ -467,7 +482,7 @@ def _token(folded, *, name_=False, camel=False, stem=False, project=False, own=T
         formed = len(words) == 1 and (camel or digits) or stem and len(words) > 1 and not numbers
         if not own or len(joined) < _ENOUGH or not formed and (not (camel or digits) or len(joined) - digits < 8 and digits < 3):
             return _Token(words[0], folded, "")
-    reach = "whole" if project else "same" if len(joined) < _ENOUGH else "whole" if numbers else \
+    reach = "whole" if project else "same" if len(joined) < _ENOUGH else "parts" if numbers else \
         "inside" if len(joined) == _ENOUGH else "any"
     skeleton = [(" ", False)] if reach == "same" else []
     for i, word in enumerate(words):
@@ -522,9 +537,12 @@ def _tokens(text, own=True) -> frozenset:
 
 def _asked(readings) -> list[_Asked]:
     out = []
-    for text in dict.fromkeys(map(_folded, readings)):
-        words = _words(text)
-        out.append(_Asked(text, words, f" {' '.join(words)} ", "".join(words), [0, *accumulate(map(len, words))]))
+    for reading in dict.fromkeys(readings):
+        parted = re.sub(r"'s(?!\|?[^\W_])", " ", _folded(_parted(reading)))              # (as `_words`, with the marks)
+        pieces = [word.split("|") for word in _PARTS.findall(parted)]
+        words = ["".join(parts) for parts in pieces]
+        out.append(_Asked(_folded(reading), words, f" {' '.join(words)} ", "".join(words), [0, *accumulate(map(len, words))],
+                          [0, *accumulate(len(part) for parts in pieces for part in parts)]))
     return out
 
 
@@ -548,12 +566,15 @@ def _writings(readings, token):
             for start in _bits(places[" "]):
                 yield from (text[start:end] for end in _bits(_after(places, token.skeleton, 1 << start)))
             continue
-        edges = asked.edges
-        for i, (start, next_) in enumerate(zip(edges, edges[1:])):
+        cuts = asked.edges if token.reach == "whole" else asked.parts
+        for i, (start, next_) in enumerate(zip(asked.edges, asked.edges[1:])):
             within = (1 << next_) - (1 << start)
-            for end in _bits(_after(places, token.skeleton, within if token.reach == "any" else 1 << start)):
-                last = bisect_left(edges, end)
-                if token.reach == "any" or end == edges[last] or token.reach == "inside" and text[end:edges[last]] in _ENDINGS:
+            begins = within if token.reach == "any" else sum(
+                1 << cut for cut in cuts[bisect_left(cuts, start):bisect_left(cuts, next_)])
+            for end in _bits(_after(places, token.skeleton, begins)):
+                last = bisect_left(asked.edges, end)
+                if token.reach == "any" or end == (cut := cuts[bisect_left(cuts, end)]) or token.reach == "inside" and (
+                        text[end:cut] in _ENDINGS or text[end:asked.edges[last]] in _ENDINGS):
                     yield f" {' '.join(asked.words[i:last])} "
             if token.reach == "inside" and _after(places, token.skeleton, within) & (2 << next_) - 1:
                 yield f" {asked.words[i]} "
