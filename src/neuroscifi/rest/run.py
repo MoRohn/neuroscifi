@@ -44,7 +44,7 @@ BUSY_CHECK = 30.0
 BACKOFF = (300.0, 3600.0)                           # after a period with nothing to do, doubling up to the second
 _GAP_ENDS = {"suspend": "censored_suspend", "downtime": "censored_down", "stale": "censored_stale",
              "clock": "censored_stale"}
-CLOSES = {"rest_off": "rest_off", "settings_unreadable": "rest_off", "idle_off": "rest_off",
+CLOSES = {"rest_off": "rest_off", "settings_unreadable": "rest_off", "idle_off": "sleep_only",
           "sleep_open": "sleep_boundary", "sleep_due": "sleep_boundary", "sleep_stopped": "sleep_boundary",
           "quiet": "quiet", "uncertain": "lost", **dict.fromkeys(signals.WORDS, "user_returned"),
           "gap_short": "user_returned", "audio": "audio", "pressure": "pressure", "writes_paused": "writes_paused",
@@ -301,11 +301,11 @@ def _tick(db, db_path, loaded, holder, clock, stop, work, once) -> dict:
 
     cfg = loaded.config
     if not (cfg.enabled and cfg.idle):
+        why = "settings_unreadable" if loaded.problem else "idle_off" if cfg.enabled else "rest_off"
         held = period.current(db)
         if held is not None:
-            _end(db, held, "rest_off", float(clock()))
-        return {"action": "off", "reason": "settings_unreadable" if loaded.problem else
-                "idle_off" if cfg.enabled else "rest_off"}
+            _end(db, held, CLOSES[why], float(clock()))
+        return {"action": "off", "reason": why}
     m = moment(clock)
     if m is None:
         return {"action": "refused", "reason": "uncertain"}

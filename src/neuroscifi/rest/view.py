@@ -51,6 +51,7 @@ TIMING = {                                          # timing.REASONS; "" is a pe
 CLOSED = {
     "no_work": "it found nothing more to do", "no_time": "one pass by hand leaves no period open",
     "lost": "the watch was broken", "rest_off": "Rest is off",
+    "sleep_only": "you chose learning during Sleep only",
 }
 # the card has no terminal: these three words' sentences above name a command or a thing the page does not say
 CARD_WHY = {

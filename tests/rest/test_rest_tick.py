@@ -21,13 +21,14 @@ def test_without_a_settings_row_one_row_is_read_and_nothing_written(rest, monkey
     assert rest.db.total_changes == before and set(rest.rows().values()) == {0}
 
 
-@pytest.mark.parametrize("fields, word", [({"enabled": False}, "rest_off"), ({"idle": False}, "idle_off")])
-def test_turning_it_off_ends_the_open_period_and_then_nothing_is_written(rest, fields, word):
+@pytest.mark.parametrize("fields, word, closed", [({"enabled": False}, "rest_off", "rest_off"),
+                                                  ({"idle": False}, "idle_off", "sleep_only")])
+def test_turning_it_off_ends_the_open_period_and_then_nothing_is_written(rest, fields, word, closed):
     rest.on()
     rest.tick()
     rest.rested(work=more)
     rest.on(**fields)
-    assert rest.tick(OTHER) == {"action": "off", "reason": word} and rest.closed == ["rest_off"]
+    assert rest.tick(OTHER) == {"action": "off", "reason": word} and rest.closed == [closed]
     before = rest.db.total_changes
     rest.rested(40, work=more)
     assert rest.db.total_changes == before
