@@ -211,23 +211,24 @@ def test_unpairing_leaves_no_timing_behind(spark):
 
 # ---- MCP ----------------------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name,args", [("web_search", {"query": "plover"}), ("web_task", {"task_id": "0" * 32})])
-def test_an_mcp_search_or_task_read_is_the_owners_tool(individual, name, args):
+def test_an_mcp_research_request_is_the_owners_tool(individual):
     turn(individual)
-    mcp.Server(individual, log=sys.stderr).call(name, args)
+    mcp.Server(individual, log=sys.stderr).call("web_research", {"objective": "Which plover nests here?"})
     assert marks(individual) == {("owner", "tool")}
 
 
 @pytest.mark.parametrize("name,args", [("self_status", {}), ("web_knowledge", {"topic": "plover"}),
-                                       ("web_search", {"nonsense": 1})])
-def test_monitor_traffic_and_refused_arguments_are_nobody(individual, name, args):
+                                       ("web_search", {"query": "plover"}), ("web_task", {"task_id": "0" * 32}),
+                                       ("web_evidence", {"task_id": "0" * 32}), ("web_research", {"nonsense": 1})])
+def test_reads_searches_and_refused_arguments_are_nobody(individual, name, args):
+    """An agent that polls a task or searches by itself says nothing about where its owner is."""
     turn(individual)
     mcp.Server(individual, log=sys.stderr).call(name, args)
     assert tables(individual) == EMPTY
 
 
 def test_an_mcp_call_writes_nothing_with_rest_off(individual):
-    mcp.Server(individual, log=sys.stderr).call("web_search", {"query": "plover"})
+    mcp.Server(individual, log=sys.stderr).call("web_research", {"objective": "Which plover nests here?"})
     assert tables(individual) == EMPTY
 
 

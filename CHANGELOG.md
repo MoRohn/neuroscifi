@@ -40,6 +40,12 @@ mistake.
   queued by itself for something in a project is cancelled before it starts.
 - The model's own research tool and programs connected over MCP can no longer search for what you keep in a project,
   or name one of your projects in a search. To look such a thing up, ask Neuro yourself.
+- That now also holds for a single file name, company name, address or number from a project, however many other words
+  are around it, and for searches Neuro starts itself. It compares words, so a paraphrase can still get through. A year
+  or a well-known name in a project also stops such a search, unless something you keep outside your projects has it too.
+- A research task that a phone, a program connected over MCP or the model asked for stays theirs when you continue it.
+- Learning no longer starts a trial that the day's limit cannot take, and a connected program that only reads or
+  searches no longer counts as you being there, so Rest can begin.
 - Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
   It uses one only when you ask in words it learned from; otherwise the model does the task. Tested with a scripted
   model only.
