@@ -5,7 +5,7 @@ showed it, and references to them.
 
 What shows a need (`SOURCES`, in this order when several show the same one), each a fixed rule:
 
-- `correction`: the owner took a skill back. Its requests are those it was drawn from (record.refused_sources) and those it
+- `correction`: the owner took a skill back. Its requests are those it was drawn from (nervous.learn.taken_back) and those it
   carried. An answer to a question the agent asks is not counted: the records tie none to a class of request.
 - `retry`: the same request (its digest) made again within AGAIN of the time before, which did not end verified.
 - `failure`: it ended `failed` or `exhausted`: not done, or stopped at a limit. One that was `refused` is a matter of
@@ -99,17 +99,10 @@ def _slow(took: float, usual: list, more: float) -> bool:
 
 def _corrected(db, since: float):
     """(environment, env_class, class, verbs, when, episode id) of every request of a skill the owner took back."""
-    from ..nervous import record
+    from ..nervous import learn
 
-    of = {}
-    for row in record.skills(db):
-        of.setdefault(row["lineage"], []).append(row)
-    for lineage, rows in of.items():
-        refused = record.refused_sources(db, lineage)
-        for row in rows:
-            drawn = refused & set(record.skill_sources(db, row["id"]))
-            if row["state"] == "active" or row["state_at"] < since or not drawn:
-                continue
+    for row, drawn in learn.taken_back(db):
+        if row["state_at"] >= since:
             carried = [e for (e,) in db.execute("SELECT id FROM nervous_episodes WHERE skill_id=? AND reflex=1 AND "
                                                 "origin='task' AND device='home'", (row["id"],))]
             for episode_id in (*sorted(drawn), *carried):
@@ -163,9 +156,9 @@ def _in_use_since(db, environment: str, env_class: str, effect: str) -> float:
 
 
 def _serving(db, environment: str, env_class: str, effect: str) -> dict | None:
-    from ..nervous import learn, skills
+    from ..nervous import learn
 
-    return learn.in_use(db, skills.lineage_of(environment, effect, env_class))
+    return learn.in_use_for(db, environment, effect, env_class)
 
 
 def _corrected_at(db, env_class: str, effect: str, project: str | None) -> float:

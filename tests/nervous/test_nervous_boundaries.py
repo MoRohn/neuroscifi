@@ -3,6 +3,7 @@ each scan proved on planted source: what `nervous` imports, who imports `nervous
 literal imports), who reaches the grant writer and the settings writers, that no other surface writes the settings
 row, and that MCS and the model's tools name nothing of it."""
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,10 @@ FORBIDDEN = ("mcs", "learning", "acceptance", "console", "pocket", "voice", "sle
 # R2: outside nervous/ (and cli.py's COMMAND_MODULES string), the modules that may import nervous, and what of it.
 SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex/kind_choice.py": {"intake"},
          "webcortex/scheduler.py": {"consolidate"}, "presence/aggregator.py": {"observe"},
-         "self_description.py": {"observe"}, "internal_state.py": {"observe"}, "sleep/phases.py": {"consolidate"},
+         "self_description.py": {"observe"}, "internal_state.py": {"observe"},
+         # CONTINUAL round 1 of the reviews: a night's look outside asks the night's own limit (config, explore.spent_today)
+         # and charges it through its owner (explore.charge_look)
+         "sleep/phases.py": {"consolidate", "config", "explore"},
          "instance/checkpoints.py": {"record", "config", "sidecar"}, "setup_cli.py": {"grants", "config"},
          # v1 R-c: a checkpoint packs the captures (sidecar) and a restore expires them by the copy's settings (config)
          "instance/governance.py": {"record", "sidecar"},                     # N6: the forget (AMENDMENTS E2)
@@ -42,6 +46,9 @@ SEAMS = {"webcortex/orchestrator.py": {"intake", "runner", "report"}, "webcortex
          # CONTINUAL G2: the one learning process reaches the procedural record through nervous/learn.py only; Rest's
          # adapter says which parts the hourly pass keeps and charges its sandbox operations to the day's one total
          "growth/steps.py": {"learn"}, "growth/rules.py": {"learn"}, "growth/outside.py": {"learn"}, "growth/lifecycle.py": {"learn"}, "growth/loop.py": {"learn"}, "growth/cases.py": {"learn"}, "rest/work.py": {"consolidate", "record"},
+         # CONTINUAL round 1 of the reviews: the needs noticed in failed, repeated, slow, abandoned and corrected requests
+         # (reads only: test_the_noticing_of_needs_writes_nothing_of_the_procedural_record)
+         "growth/signs.py": {"learn"},
          # v1 F3 (read only): the state card's permissions read the live grants over a task's places (authority.load,
          # the risk words) and What changed? counts the outward steps since a task finished
          "webcortex/resume.py": {"authority", "record", "vocab"}, "webcortex/whatchanged.py": {"record"}}
@@ -130,6 +137,16 @@ def test_only_named_seams_import_nervous():
 def test_the_seam_scan_catches_a_planted_violation(source, rel):
     reached, top = nervous_reached(source, rel)
     assert reached and (top or not reached <= SEAMS.get(rel, set()))
+
+
+def test_the_noticing_of_needs_writes_nothing_of_the_procedural_record():
+    source = (SRC / "growth" / "signs.py").read_text(encoding="utf-8")
+    assert not re.search(r"\b(?:INSERT|REPLACE|UPDATE|DELETE)\b[^\n\"]*\bnervous_", source, re.IGNORECASE)
+    assert re.findall(r"from \.\.nervous import ([^\n]+)", source) == ["learn"] * source.count("from ..nervous import")
+    learn = (SRC / "nervous" / "learn.py").read_text(encoding="utf-8")
+    for name in ("in_use_for", "taken_back"):
+        body = learn.split(f"def {name}(")[1].split("\ndef ")[0]
+        assert not re.search(r"\.execute\(|record\.(?!skills\(|refused_sources\(|skill_sources\()\w+\(", body), name
 
 
 def test_only_owner_surfaces_import_the_grant_writer():

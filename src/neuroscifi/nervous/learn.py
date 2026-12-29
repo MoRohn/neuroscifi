@@ -46,6 +46,24 @@ def in_use(db, lineage: str) -> dict | None:
     return next(iter(record.skills(db, state="active", lineage=lineage)), None)
 
 
+def in_use_for(db, environment: str, intent_class: str, env_class: str) -> dict | None:
+    """The skill in use for a class."""
+    return in_use(db, skills.lineage_of(environment, intent_class, env_class))
+
+
+def taken_back(db):
+    """(skill row, the lessons it was drawn from that the owner took back) of every skill out of use that has such."""
+    of = {}
+    for row in record.skills(db):
+        of.setdefault(row["lineage"], []).append(row)
+    for lineage, rows in of.items():
+        refused = record.refused_sources(db, lineage)
+        for row in rows:
+            drawn = refused & set(record.skill_sources(db, row["id"]))
+            if row["state"] != "active" and drawn:
+                yield row, drawn
+
+
 def serving(db, environment: str, intent_class: str, env_class: str) -> str | None:
     """The id of the skill in use for a class."""
     return (in_use(db, skills.lineage_of(environment, intent_class, env_class)) or {}).get("id")
