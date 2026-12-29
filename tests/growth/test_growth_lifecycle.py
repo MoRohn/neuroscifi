@@ -3,11 +3,12 @@ Rest off or nothing due nothing of it runs."""
 import pytest
 
 import chainkit as ck
+import nervous_typedkit as typed
 from chainkit import DAY
 from neuroscifi.growth import planner, queue, steps, view
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import store
-from neuroscifi.nervous import consolidate, record, trials
+from neuroscifi.nervous import consolidate, record, skills, trials
 from neuroscifi.webcortex import projects
 
 
@@ -140,3 +141,47 @@ def test_the_look_of_a_project_is_that_projects(world):
     open_one(world)
     ck.advance(world)
     assert [o["project_digest"] for o in looks(world)] == [growth.project_digest(world.db, "Garden")]
+
+
+def reworded(world, project=None):
+    """The same thing asked three times in other words, and learned as a skill of its own."""
+    for a, b in (("a1.txt", "b1.txt"), ("a2.txt", "b2.txt"), ("a3.txt", "b3.txt")):
+        done = world.ask(*typed.renaming(a, b, "Kindly rename {} to {}"))
+        assert (done.outcome, done.fired) == ("verified", False)
+        if project:
+            with store.write(world.db):
+                projects.tag(world.db, "task", done.task, projects.name(project))
+
+
+def test_two_that_do_the_same_become_one_in_rest(world):
+    reworded(world)
+    for _ in range(3):
+        ck.advance(world, cap=10_000)
+    assert [(s["state"], s["reason"]) for s in world.skills() if s["state"] != "active"] and len(
+        world.skills("active")) == 1, reviews(world)
+    assert ("near_duplicate", "consolidate") in reviews(world)
+    look = next(o for o in looks(world) if o["decision_reason"] == "consolidated")
+    assert view.item(world.db, look)["why"] == view.WHY["consolidated"]
+    assert world.ask(*typed.renaming("x1.txt", "x2.txt")).fired
+    assert world.ask(*typed.renaming("x3.txt", "x4.txt", "Kindly rename {} to {}")).fired
+
+
+def test_a_project_and_the_rest_are_never_joined(world):
+    reworded(world, "Garden")
+    for _ in range(3):
+        ck.advance(world, cap=10_000)
+    assert len(world.skills("active")) == 2 and reviews(world) == []
+
+
+def test_the_gate_step_refuses_a_version_that_does_less_than_the_one_in_use(world, monkeypatch):
+    row = world.skills()[0]
+    for n in range(3):                                              # new names, so there is something to learn
+        world.ask(*typed.renaming(f"c{n}.md", f"d{n}.md"))
+    first = {*row["body"]["sources"], *row["body"]["held"]}
+    monkeypatch.setattr(skills, "_grown", lambda db, body, lineage: dict(      # (one that forgot the first names)
+        body, pre=[], held=[], sources=[e for e in (*body["sources"], *body["held"]) if e not in first]))
+    for _ in range(2):
+        ck.advance(world, cap=10_000)
+    newer = [s for s in world.skills() if s["version"] > 1]
+    assert newer and {(s["state"], s["reason"]) for s in newer} == {("retired", "regression_failed")}
+    assert [s["id"] for s in world.skills("active")] == [row["id"]]
