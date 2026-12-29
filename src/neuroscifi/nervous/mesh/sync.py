@@ -95,7 +95,9 @@ def copies_for(db, device_row: dict, vector: dict, home_key, now: float) -> dict
     home = _home_skills(db)
     for lineage, skill in sorted(home.items()):
         mine = held.get(lineage)
-        if skill["state"] == "active" and skill["environment"] in advertised and skill["environment"] in granted:
+        # (a composite stays home: only the home can tell whether the skills it pins still stand)
+        if skill["state"] == "active" and skill["environment"] in advertised and skill["environment"] in granted \
+                and not skill["body"].get("uses"):
             if mine != [skill["version"], skill["state"]]:
                 skills.append(_sign(home_key, skill))
                 if mine is not None:

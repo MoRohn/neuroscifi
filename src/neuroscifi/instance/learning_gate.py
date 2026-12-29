@@ -376,15 +376,17 @@ def tuning_change(db, field_name, before, after, *, owner_floor=None, episodes=0
 
 def skill_change(db, row) -> Change:
     """A procedure as a Change: from the agent's own verified episodes of what the person asked; sensitive when its
-    place's name is; it acts on a real place (outward), under the permissions of any action. One built from others is
-    taken to widen something until its reach is computed (CONTINUAL L5). `refused`: the person undid this procedure
-    (skills.contract_of) under whatever lineage, and this version is not one they left in use beside it."""
+    place's name is; it acts on a real place (outward), under the permissions of any action. One built from others
+    widens when it could do what none of them could (skills.built_from). `refused`: the person undid this procedure
+    (skills.contract_of) under whatever lineage, and this version is not one they left in use beside it; or they undid
+    one it is built from."""
     from ..nervous import skills
-    body = row.get("body") or {}
-    refused = row.get("state") != "active" and [f"contract.{skills.contract_of(row)}", 0] in _meta(db, REFUSED, [])
+    widens, part_undone = skills.built_from(db, row.get("body") or {})
+    refused = row.get("state") != "active" and [f"contract.{skills.contract_of(row)}", 0] in _meta(db, REFUSED, []) \
+        or part_undone
     return Change("skill", f"skill.{row.get('lineage') or row['id']}", person=OWNER, before="eligible", after="active",
                   anchor="eligible", reversible=True,
-                  widens=bool(body.get("uses")) or body.get("schema", skills.SCHEMA) != skills.SCHEMA,
+                  widens=widens,
                   sensitive=bool(_SENSITIVE.search(row.get("environment") or "")), reach="outward",
                   sources=("outcome",), support={"trials": int(row.get("trials_passed") or 0), "refused": int(refused)},
                   drift=0.0)

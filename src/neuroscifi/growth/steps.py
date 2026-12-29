@@ -15,6 +15,7 @@ already recorded are kept and end their step, everything else returns to the que
 The kinds that have an executor (EXECUTORS), each done by one function of nervous/learn.py:
 
 - `plan`: reuse the skill in use, or induce one; the contract is what the gate will ask.
+- `compose`: build one from skills in use, for a request that several of them do together (`nervous.learn.gaps`).
 - `induce`, `trial`, `gate`: as named. A trial step ends when the skill is decided or its time is; the next one goes on.
 - `settle`: the delayed retest, queued RETEST_AFTER after the gate put a skill in use, with its forecast. `lost` ends the
   opportunity as lapsed and opens a review of the skill.
@@ -124,6 +125,11 @@ class _Worker:
                            effect_class=need["intent_class"], components=(need["skill"],) if need["skill"] else (),
                            shape={"verbs": need["verbs"]}, evidence=[("episode", e) for e in need["episodes"]],
                            now=self.now)
+        for gap in learn.gaps(self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
+            process.notice(self.db, kind="composite", source="composition_gap", project=gap["owner"],
+                           environment=gap["environment"], env_class=gap["env_class"], effect_class=gap["intent_class"],
+                           components=gap["skills"], shape={"verbs": gap["verbs"]},
+                           evidence=[("episode", e) for e in gap["episodes"]], now=self.now)
         self.queue()
 
     def queue(self) -> None:
@@ -328,6 +334,8 @@ def _plan(worker, step, renew) -> Result:
 
     db, now = worker.db, worker.now
     held = store.get(db, step["opportunity_id"])
+    if held["kind"] == "composite":
+        return _plan_whole(worker, held)
     serving = learn.serving(db, held["environment"], held["effect_class"], held["env_class"])
     times, outcomes = worker.times(), worker.outcomes()
     why = worker.figures(held, "induce", times, outcomes)
@@ -339,6 +347,46 @@ def _plan(worker, step, renew) -> Result:
         {"probability": why["success"], "inputs": why, "version": planner.VERSION, "expires_at": now + CHOICE_KEEP},
         parents=[f"skill:{r}" for role, kind, r in store.refs(db, "opportunity", held["id"], "component")],
         predicted={"uses_30d": why["demand"]["uses_30d"], "saved_s": why["value"]["saved_s"]}))
+
+
+def _plan_whole(worker, held: dict) -> Result:
+    from ..nervous import learn
+
+    db, now = worker.db, worker.now
+    why = worker.figures(held, "compose", worker.times(), worker.outcomes())
+    serving, word, parts = learn.combination(db, _lessons(db, held))
+    ways = [{"way": "compose", "score": why["score"]}, {"way": "none", "score": 0}]
+    if serving:
+        return Result(plan=Plan("reuse", [{"way": "reuse", "skill": f"skill:{serving}"}, *ways], {}, now, {}))
+    if word:
+        return Result(state="failed", why=word)
+    return Result(plan=Plan(
+        "compose", ways, {"checker": "sandbox_post", "collateral": 0} | learn.needed(db), now + PLAN_KEEP,
+        {"probability": why["success"], "inputs": why, "version": planner.VERSION, "expires_at": now + CHOICE_KEEP},
+        parents=[f"skill:{r}" for r in dict.fromkeys(parts)],
+        predicted={"uses_30d": why["demand"]["uses_30d"], "saved_s": why["value"]["saved_s"]}))
+
+
+def _lessons(db, held: dict) -> list[str]:
+    return [r for role, kind, r in store.refs(db, "opportunity", held["id"], "evidence") if kind == "episode"]
+
+
+def _combined(worker, step):
+    from ..nervous import learn
+
+    found = learn.combined(worker.db, _lessons(worker.db, store.get(worker.db, step["opportunity_id"])))
+    return {"skill": f"skill:{found}"} if found else None
+
+
+def _compose(worker, step, renew) -> Result:
+    from ..nervous import learn
+
+    held = store.get(worker.db, step["opportunity_id"])
+    skill, word = learn.combine(worker.db, _lessons(worker.db, held), worker.now, worker.guard(step),
+                                _of_the_same(worker.db, held))
+    if word == "evidence":
+        raise Stopped("evidence", worker.tomorrow())
+    return Result({"skill": f"skill:{skill}"}) if skill else Result(state="failed", why=word)
 
 
 def _built(worker, step):
@@ -459,6 +507,7 @@ def _of_skill(worker, step) -> dict:
 EXECUTORS = {
     "plan": Executor(lambda worker, step: {"compare": 1}, _nothing_yet, _plan),
     "induce": Executor(lambda worker, step: {"build": 1}, _built, _induce),
+    "compose": Executor(lambda worker, step: {"build": 1}, _combined, _compose),
     "trial": Executor(_of_skill, _tried, _trial),
     "gate": Executor(_of_skill, _promoted, _gate),
     "settle": Executor(_retest_of, _retested, _settle),
