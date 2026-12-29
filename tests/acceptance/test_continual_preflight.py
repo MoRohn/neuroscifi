@@ -1,6 +1,7 @@
 """The five-night tools before a run: the profile that is somebody's own is refused before it is opened, every missing
 prerequisite is named, and arming prints commands only under the owner's recorded decision. Scratch folders throughout."""
 import ast
+from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,9 @@ from continual_livekit import SEALED_AT, window
 import pytest
 
 from neuroscifi.acceptance.continual import live
+from neuroscifi.instance import store
+from neuroscifi.nervous import config as nervous_config
+from neuroscifi.rest import config as rest_config
 from neuroscifi.webcortex import autonomy, state
 
 REPO = Path(__file__).resolve().parents[2]
@@ -185,6 +189,9 @@ def ready(tmp_path, monkeypatch):
               kit.growthkit.skill_id(5), "5" * 16, "4" * 16, "3" * 16, "5" * 64)
     state.set_config(run.db, {"enabled": True, "autonomous": True}, SEALED_AT - 60)
     autonomy.record_switch(run.db, True, SEALED_AT - 60, by="owner:cli")
+    with store.write(run.db):
+        nervous_config.write_row(run.db, nervous_config.NervousConfig(night_operations=5, night_operations_cap=5),
+                                 SEALED_AT - 60, by="owner_cli")
     yield run
     run.db.close()
 
@@ -197,7 +204,7 @@ def lines_of(run, *, host=(), build=(), said=(), service=()):
 
 def test_with_everything_there_every_line_is_present(ready):
     lines = lines_of(ready)
-    assert {n: x.says for n, x in lines.items() if x.state != "present"} == {} and len(lines) == 29
+    assert {n: x.says for n, x in lines.items() if x.state != "present"} == {} and len(lines) == 30
 
 
 FACTS = [
@@ -233,7 +240,11 @@ def _sets(key, **fields):
 
 ROWS = [
     ("sleep_scheduled", _sets("sleep", enabled=False)), ("rest_settings", _sets("rest", scripted=False)),
-    ("rest_settings", _sets("rest", trial_operations=0)), ("nothing_paused", _sets("config", quiet=True)),
+    ("rest_settings", _sets("rest", trial_operations=0)), ("rest_settings", _sets("rest", v=1)),
+    ("rest_settings", _sets("rest", v=3)), ("rest_settings", _sets("rest", gap_minutes=5)),
+    ("night_look_outside", _sets("nervous", night_operations=0)),
+    ("night_look_outside", _sets("nervous", night_operations_cap=4)),      # over the owner's own limit: read as damaged
+    ("night_look_outside", lambda run: run.write("DELETE FROM meta WHERE key='nervous'")), ("nothing_paused", _sets("config", quiet=True)),
     ("nothing_paused", _sets("nervous", halted=True)),
     ("project_places", lambda run: run.write("UPDATE nervous_grants SET revoked_at=?, revoked_by='owner_cli' WHERE "
                                              "scope_value='/srv/c'", SEALED_AT)),
@@ -247,6 +258,70 @@ def test_a_missing_prerequisite_of_the_profile_is_named_by_its_own_line(ready, n
     change(ready)
     lines = lines_of(ready)
     assert {n: x.state for n, x in lines.items() if x.state != "present"} == {name: "absent"} and lines[name].says
+
+
+def test_a_night_without_an_exploration_limit_is_said_plainly_and_the_setting_stays(ready, tmp_path, tools, capsys):
+    assert "is 5," in lines_of(ready)["night_look_outside"].says
+    _sets("nervous", night_operations=0)(ready)
+    before = ready.path.read_bytes(), ready.db.execute("SELECT * FROM meta ORDER BY key").fetchall()
+    line = lines_of(ready)["night_look_outside"]
+    assert line.state == "absent"
+    for word in ("night_operations is 0", "during Sleep", "cycle 3", "D-C1"):
+        assert word in line.says
+    ready.beat(SEALED_AT)
+    assert tools["preflight"].main(["--db", str(ready.path), "--executable", str(tmp_path / "nsf"),
+                                    "--simulated-now", str(SEALED_AT)]) == 1
+    said = capsys.readouterr().out
+    assert "\nnot ready: " in said and "night_look_outside" in said.split("not ready: ")[1]
+    assert (ready.path.read_bytes(), ready.db.execute("SELECT * FROM meta ORDER BY key").fetchall()) == before
+
+
+# --- the two rows that the evaluator reads by its own statement of the product's rule ---------------------------------
+
+REST = {"v": 2, "enabled": True, "idle": True, "mode": "adaptive", "gap_minutes": 30, "min_gap_minutes": 15, "observe": True,
+        "scripted": True, "trial_operations": 400, "research_tasks": 2, "method_changes": True, "set_by": "owner:cli",
+        "set_at": 1.0}
+NERVOUS = json.loads(nervous_config.dump(nervous_config.NervousConfig(night_operations=5, night_operations_cap=9),
+                                         by="owner_cli", at=1.0))
+ODD = (None, True, False, 0, 1, -1, 2, 2.0, 3, 5, 9, 10, 14, 15, 30, 31, 200, 201, 720, 721, 2000, 2001, 1e400, 10**400, "",
+       "5", "fixed", "x" * 65, "a\n", [], {})
+
+
+def _texts(row):
+    """The row with each field left out, and with each odd value in its place; and texts that are no row."""
+    yield from (None, "", "nonsense", "[]", "null", "[" * 100_000, json.dumps(row), json.dumps(row | {"more": 1}),
+                json.dumps(row)[:-1] + ', "%s": 1}' % next(iter(row)), json.dumps(row).encode())
+    for name in row:
+        yield json.dumps({k: v for k, v in row.items() if k != name})
+        yield from (json.dumps(row | {name: odd}) for odd in ODD)
+
+
+@pytest.mark.parametrize("change, expected", [
+    ({}, {}), ({"v": 1}, {"method_changes": False}), ({"v": 3}, None), ({"v": True}, None), ({"gap_minutes": 14}, None),
+    ({"enabled": 1}, None), ({"set_by": ""}, None), ({"more": 1}, None)])
+def test_a_rest_row_reads_here_as_the_product_reads_it(change, expected):
+    """`expected`: what differs from the row itself; None: the row is not used, and Rest is off."""
+    text = json.dumps(REST | change)
+    want = asdict(rest_config.RestConfig()) if expected is None else {
+        k: v for k, v in (REST | expected).items() if k not in ("v", "set_by", "set_at")}
+    assert live.rest_row(text) == want == asdict(rest_config.parse(text).config)
+
+
+def test_the_two_readings_of_the_rest_row_never_part():
+    texts = [*_texts(REST), *_texts(REST | {"v": 1})]
+    assert [(str(t)[:300], live.rest_row(t)) for t in texts] == [
+        (str(t)[:300], asdict(rest_config.parse(t).config)) for t in texts]
+    assert len({json.dumps(live.rest_row(t)) for t in texts}) > 10      # (they are not all off)
+
+
+def test_the_two_readings_of_the_nights_limit_never_part():
+    assert set(NERVOUS) == set(live.NERVOUS_FIELDS) | {"set_by", "set_at"}
+    judged = {"version", "night_operations", "night_operations_cap"}    # the rule stated here; of the rest, only their names
+    texts = [t for t in _texts({k: v for k, v in NERVOUS.items() if k in judged})] + [
+        json.dumps(NERVOUS | {name: odd}) for name in judged for odd in ODD] + [
+        json.dumps({k: v for k, v in NERVOUS.items() if k != name}) for name in NERVOUS] + [json.dumps(NERVOUS | {"more": 1})]
+    assert [live.night_limit(t) for t in texts] == [nervous_config.parse(t).config.night_operations for t in texts]
+    assert {live.night_limit(t) for t in texts} >= {0, 1, 5, 9}
 
 
 def test_grants_that_end_during_the_run_and_no_profile_at_all_are_gaps(ready, tmp_path):

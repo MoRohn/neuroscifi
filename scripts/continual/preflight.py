@@ -129,7 +129,8 @@ def main(argv=None) -> int:
     for x in lines:
         print(f"{x.state:<10} {x.name:<20} {x.says}")
     absent = [x.name for x in lines if x.state == "absent"]
-    print(f"\n{len(absent)} absent. Nothing was installed, started or changed.")
+    names = ", ".join(absent)
+    print(f"\n{f'not ready: {len(absent)} absent ({names})' if absent else 'nothing is absent'}. Nothing was installed, started or changed.")
     if out:
         out.write_text(json.dumps({"label": "simulated" if clock.injected else "live", "lines": [asdict(x) for x in lines],
                                    "captured": captured}, indent=1, sort_keys=True) + "\n")
