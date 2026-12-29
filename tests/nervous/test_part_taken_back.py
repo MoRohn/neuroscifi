@@ -394,6 +394,81 @@ def test_a_version_that_waits_is_not_put_in_use_without_its_part(me, by):
     assert word == stands(me, whole)[0] == "eligible"
 
 
+# ---- a version in use that leaves use after the undo of one that waited (L30) ------------------------------------------------
+
+@pytest.fixture
+def newest(me, replaced):
+    """The same, with the composite moved on to the second version: (the composite built on it, the second, the third)."""
+    whole, second, third = replaced
+    assert review(me, whole) == "upgrade"
+    (now,) = record.skills(me.db, lineage=whole["lineage"], state="active")
+    assert second in {p["skill"] for p in now["body"]["uses"]}
+    me.named["second"] = second
+    return now, me.row(second), third
+
+
+def undone_and_set_aside(me, monkeypatch, second, third, order):
+    acts = [lambda: gate.undo(me.db, third, me.clock()), lambda: failing_part(me, monkeypatch, "second")]
+    for act in acts if order == "undone first" else acts[::-1]:
+        act()
+    assert stands(me, me.row(third)) == ("retired", "owner") and stands(me, second) == ("quarantined", "review")
+
+
+ORDERS = pytest.mark.parametrize("order", ["undone first", "set aside first"])
+
+
+@ORDERS
+def test_a_version_set_aside_does_not_come_back_after_the_undo_of_one_that_waited(me, newest, monkeypatch, order):
+    whole, second, third = newest
+    undone_and_set_aside(me, monkeypatch, second, third, order)
+    assert stands(me, whole) == ASIDE and skills._part_taken(me.db, me.row(whole["id"]))
+    me.clock.advance(2 * DAY)
+    assert whole["id"] not in due(me)
+    # it would pass its trials again: what ends it is the undo. The owner did not take this very version back, so "owner"
+    # ("You took it back.") would not be true of it.
+    assert review(me, second) == "retire" and stands(me, second) == ("retired", "review")
+    assert skills.propose(me.db, second["body"], me.clock(), lineage=second["lineage"]) is None
+    assert skills.promote_validated(me.db, me.clock(), cfg=kit.CFG) == []
+    assert stands(me, whole) == ASIDE and record.skills(me.db, lineage=second["lineage"], state="active") == []
+    assert stands(me, me.row("rename")) == ("superseded", "superseded_by_version")
+
+
+@ORDERS
+@pytest.mark.parametrize("ended", [False, True], ids=["still set aside", "ended"])
+def test_allowing_the_procedure_again_puts_only_the_allowed_version_in_use(me, newest, monkeypatch, order, ended):
+    """The owner allows it by putting another version that passed its trials in use (nsf nervous promote ID)."""
+    whole, second, third = newest
+    undone_and_set_aside(me, monkeypatch, second, third, order)
+    me.clock.advance(2 * DAY)
+    if ended:
+        assert review(me, second) == "retire"
+    with pytest.raises(Conflict, match="not eligible"):                            # (not the one set aside itself)
+        skills.promote(me.db, second["id"], me.clock())
+    body = json.loads(json.dumps(second["body"]).replace('"p7"', '"p9"').replace("{p7}", "{p9}"))
+    fourth = skills.propose(me.db, body, me.clock(), lineage=second["lineage"])
+    assert trials.evaluate(me.db, fourth, me.clock(), db_path=me.path)["state"] == "eligible"
+    assert skills.promote_validated(me.db, me.clock(), cfg=kit.CFG) == []
+    skills.promote(me.db, fourth, me.clock())
+    assert stands(me, me.row(fourth)) == ("active", "owner")
+    assert not gate.undone(me.db, gate.skill_change(me.db, me.row(second["id"])))
+    assert stands(me, second) == (("retired", "review") if ended else ("quarantined", "review"))
+    assert stands(me, whole) == ASIDE
+    me.clock.advance(2 * DAY)
+    if not ended:
+        assert review(me, second) == "retire"
+    assert review(me, whole) == "retire" and stands(me, whole) == ("retired", "review")
+    assert stands(me, second) == ("retired", "review") and stands(me, me.row(fourth))[0] == "active"
+
+
+@pytest.mark.parametrize("reason", ["owner", "live_failure"])
+def test_no_earlier_version_returns_after_the_undo_of_one_that_waited(me, newest, reason):
+    whole, second, third = newest
+    gate.undo(me.db, third, me.clock())
+    out = skills.demote(me.db, second["id"], me.clock(), reason=reason, restore=True)
+    assert out == {"rolled_back": second["id"], "restored": None} and stands(me, second) == ("rolled_back", reason)
+    assert stands(me, me.row("rename"))[0] == "superseded" and stands(me, whole) == ASIDE
+
+
 # ---- a restore -----------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("again", [False, True], ids=["undone", "allowed again"])
