@@ -175,8 +175,9 @@ CATEGORY_WORDS = {
     "retrieval_policy": "how records are looked up",
 }
 TRIGGER_WORDS = {"schedule": "started by the schedule", "manual": "started by you"}
-GROUP_WORDS = {  # the report's four headings (report.GROUPS, spec v1 L4)
-    "reviewed": "What was reviewed:", "changed": "What changed:", "approval": "What needs your approval:",
+GROUP_WORDS = {  # the report's headings (report.GROUPS, spec v1 L4)
+    "reviewed": "What was reviewed:", "changed": "What changed:", "away": "Learned while you were away:",
+    "approval": "What needs your approval:",
     "uncertain": "What is still uncertain:",
 }
 NO_WAKE_WORDS = {

@@ -26,6 +26,7 @@ COMMAND_MODULES = [
     "neuroscifi.mcs.cli",
     "neuroscifi.sleep.cli",
     "neuroscifi.rest.cli",
+    "neuroscifi.growth.cli",
     "neuroscifi.learning.cli",
     "neuroscifi.nervous.cli",
     "neuroscifi.machine.cli",

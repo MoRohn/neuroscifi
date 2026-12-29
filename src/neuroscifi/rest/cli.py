@@ -5,6 +5,9 @@
                           at the research worker's next turn after `off`
     nsf rest status       on or off, why it is not resting now, the open period, today's trial allowance, the timing
     nsf rest tick         one pass by hand (the research worker makes one on every turn of its loop)
+    nsf rest summary      what Rest did in the last 7 days; said only when you ask
+    nsf rest timing show | off | on | forget [--person ID|all]
+                          what is kept about your breaks (start and end, rounded), turning it off and deleting it
 
 Plain words; --json prints one object. Exit status: 0 done, 2 refused, with one line on stderr. A fixed word that says
 why follows its sentence in parentheses, for scripts. `status` writes nothing, and nothing here calls a model.
@@ -20,52 +23,9 @@ import time
 from ..instance import store
 from ..instance.errors import InstanceError
 from . import config, observe, period, run, timing, work
-from .admit import ENTRY, REFUSALS, admit
+from .view import CLOSED, TIMING, WHY, people, refusal, summary
 
 BY = "owner:cli"
-WHY = {                                             # admit.REFUSALS, and what only a display has to tell apart
-    "rest_off": "Rest is off",
-    "settings_unreadable": "its settings cannot be read, so it is off; `nsf rest on` writes new ones",
-    "idle_off": "learning is set to happen in Sleep only",
-    "period_open": "a period is open already",
-    "sleep_open": "a sleep cycle is open",
-    "sleep_due": "Sleep's window is open, and Sleep goes first",
-    "sleep_stopped": "tonight's sleep cycle was stopped or spent its budget, and Rest does not make up for it",
-    "quiet": "quiet is on",
-    "uncertain": "your machine has not been watched without a break: it was suspended or restarted, no research worker "
-                 "is running, or Rest was only just turned on",
-    "owner_task": "a task you asked for is running",
-    "owner_task_recent": "you asked for a task in the last 5 minutes",
-    "voice_session": "a voice session is open",
-    "model_call": "the local model answered you in the last 2 minutes",
-    "in_flight": "the local model is answering now",
-    "waiting_input": "a task is waiting for your answer",
-    "gap_short": "you have not been away long enough yet",
-    "audio": "audio is playing or recording",
-    "pressure": "your machine is busy or short of memory",
-    "writes_paused": "writes are paused (see: nsf regulation)",
-    "budget_spent": "today's allowance is used up",
-    "no_time": "too little time is left before Sleep's window",
-    "admit_error": "the check could not be made",
-    "unsupported": "this machine does not say when it was suspended, and Rest does not guess",
-    "nothing_to_do": "the last period found nothing useful to do",
-    "ready": "nothing stands in the way: it starts at the research worker's next turn",
-}
-TIMING = {                                          # timing.REASONS; "" is a person's own, proven timing
-    "": "from your own gaps, whose forecasts came true",
-    "fixed": "the delay you set",
-    "thin_history": "too few of your own gaps are known yet",
-    "no_better_than_base": "your own gaps say no more than a plain average does",
-    "unreliable": "forecasts from your own gaps did not come true often enough",
-    "early_returns": "you came back sooner than forecast too often",
-    "drift": "your habits changed lately",
-    "scripted": "this is a test profile",
-    "unwatched": "this gap was not watched from its start",
-}
-CLOSED = {
-    "no_work": "it found nothing more to do", "no_time": "one pass by hand leaves no period open",
-    "lost": "the watch was broken", "rest_off": "Rest is off",
-}
 _now = time.time
 
 
@@ -103,30 +63,12 @@ def _switch(on: bool):
 
 # ---- status ----------------------------------------------------------------------------------------------------------
 
-def _why(db, loaded, held, m) -> tuple[str | None, float]:
-    """(why it is not resting now, None when it is; the seconds until it looks again, 0 when that is not known)."""
-    if m is None:
-        cfg = loaded.config
-        return ("settings_unreadable" if loaded.problem else "rest_off" if not cfg.enabled else
-                "unsupported" if cfg.idle else "idle_off"), 0.0
-    path = store.database_path(db)
-    word = admit(db, path, m, need=held["id"] if held else ENTRY).refusal
-    seen = observe.watch(db)
-    unsure = word is None or REFUSALS.index(word) > REFUSALS.index("uncertain")
-    if unsure and seen is not None and run._broken(db, path, seen, m):
-        return "uncertain", 0.0
-    if word is not None or held:
-        return word, 0.0
-    wait = max(seen["next_mono"] - m.mono, 0.0)
-    return ("nothing_to_do" if wait and seen["backoff"] else "ready"), wait
-
-
 def _cmd_status(db, args, now):
     from ..sleep import admit as sleep_admit
 
     loaded, held, m = config.load(db), period.current(db), run.moment(_now)
     cfg, tz = loaded.config, sleep_admit.boundary(db, now)[2]
-    why, wait = _why(db, loaded, held, m)
+    why, wait = refusal(db, loaded, held, m)
     seen = observe.watch(db)
     gap = m.mono - seen["gap_mono"] if m and seen and seen["boot"] == m.boot else 0.0
     plan = timing.plan(db, cfg, m, gap, tz) if m else timing.delay(cfg, "unwatched")
@@ -152,6 +94,76 @@ def _cmd_status(db, args, now):
     lines.append(f"Trial allowance today: {used} of {cfg.trial_operations} sandbox operations used.")
     word = plan.entry + (f": {plan.reason}" if plan.reason and plan.reason != plan.entry else "")
     lines.append(f"Timing: it waits {round(plan.wait / 60)} minutes, {TIMING.get(plan.reason, 'a plain delay')} ({word}).")
+    return out, lines
+
+
+# ---- the timing and the summary --------------------------------------------------------------------------------------
+
+def _person(name: str) -> str:
+    return "You" if name == "owner" else f"A family member ({name})"
+
+
+def _cmd_timing_show(db, args, now):
+    out = people(db, now)
+    lines = ["Timing is on: only when a break from you began and ended is kept, to the nearest 5 minutes."
+             if out["on"] else "Timing is off: no new break is recorded, and Rest waits a fixed time."]
+    if not out["people"]:
+        lines.append("Nothing is kept about your breaks yet.")
+    for p in out["people"]:
+        kept = (f"{p['returns']} break{'s' if p['returns'] != 1 else ''} you came back from"
+                f" and {p['censored']} that could not be watched to the end")
+        if p["status"] == "personal":
+            lines.append(f"{_person(p['person'])}: it uses your own breaks ({kept}).")
+        else:
+            lines.append(f"{_person(p['person'])}: it waits {out['gap_minutes']} minutes, because "
+                         f"{TIMING.get(p['reason'], 'a plain delay is used')} ({p['reason']}). Kept: {kept}.")
+    if out["people"]:
+        lines.append("To delete it: nsf rest timing forget (add --person all for everyone).")
+    return out, lines
+
+
+def _timing_switch(on: bool):
+    def command(db, args, now):
+        loaded = config.load(db)
+        cfg = replace(loaded.config, observe=on)
+        word = "on" if on else "off"
+        if loaded.problem is None and cfg == loaded.config:
+            return {"on": on, "changed": False}, [f"Timing is already {word}."]
+        with store.write(db):
+            config.write_row(db, cfg, now, by=BY)
+        lines = [f"Timing is {word}."]
+        if loaded.problem:
+            lines.append("The old settings could not be read; the defaults are used.")
+        if not on:
+            lines.append("No new break is recorded. What is already kept stays until you delete it: "
+                         "nsf rest timing forget")
+        return {"on": on, "changed": True}, lines
+    return command
+
+
+def _cmd_timing_forget(db, args, now):
+    from ..growth import forecasts
+
+    names = {args.person}
+    if args.person == "all":
+        names = {p["person"] for p in people(db, now)["people"]} | {m["person"] for m in observe.marks(db)}
+        names |= {f["subject"] for f in forecasts.forecasts(db, kind=timing.KIND) if f["subject"] != timing.PERIOD}
+    removed = sum(observe.forget_person(db, name) for name in sorted(names))
+    whose = {"owner": "your", "all": "everyone's"}.get(args.person, "that person's")
+    if not removed:
+        return {"removed": 0}, [f"There was nothing of {whose} timing to delete."]
+    return {"removed": removed}, [f"Deleted {whose} timing: {removed} record{'s' if removed != 1 else ''}."]
+
+
+def _cmd_summary(db, args, now):
+    out = summary(db, now)
+    if not out["periods"] and not out["learned"] and not out["left"]:
+        return out, [f"Nothing to report: Rest has not run in the last {out['days']} days."]
+    lines = [f"In the last {out['days']} days Rest ran {out['periods']} time{'s' if out['periods'] != 1 else ''}, "
+             f"with {out['steps']} learning step{'s' if out['steps'] != 1 else ''}."]
+    from ..growth import view as growth
+
+    lines += growth.said(out["learned"] + ([{"word": "left", "n": out["left"]}] if out["left"] else []))
     return out, lines
 
 
@@ -205,8 +217,24 @@ def register(sub):
             ("off", "turn Rest off", _switch(False)),
             ("status", "on or off, why it is not resting now, the open period, today's trial allowance and the timing",
              _cmd_status),
-            ("tick", "one pass by hand (the research worker makes them by itself)", _cmd_tick)):
+            ("tick", "one pass by hand (the research worker makes them by itself)", _cmd_tick),
+            ("summary", "what Rest did in the last 7 days", _cmd_summary)):
         q = rsub.add_parser(name, help=help_text, description=help_text[:1].upper() + help_text[1:] + ".")
         store.add_db_argument(q)
         q.add_argument("--json", action="store_true", help="print one JSON object instead of plain words")
+        q.set_defaults(handler=_handler(command))
+    t = rsub.add_parser("timing", help="what is kept about your breaks, and how to turn it off or delete it",
+                        description="What is kept about your breaks, and how to turn it off or delete it.")
+    tsub = t.add_subparsers(dest="timing_command", required=True, metavar="COMMAND")
+    for name, help_text, command in (
+            ("show", "what is kept about your breaks and what it is used for", _cmd_timing_show),
+            ("off", "record no new break", _timing_switch(False)),
+            ("on", "record breaks again", _timing_switch(True)),
+            ("forget", "delete the kept breaks", _cmd_timing_forget)):
+        q = tsub.add_parser(name, help=help_text, description=help_text[:1].upper() + help_text[1:] + ".")
+        store.add_db_argument(q)
+        q.add_argument("--json", action="store_true", help="print one JSON object instead of plain words")
+        if name == "forget":
+            q.add_argument("--person", default="owner", metavar="ID",
+                           help="whose: the ID shown by nsf rest timing show, or all (default: yours)")
         q.set_defaults(handler=_handler(command))
