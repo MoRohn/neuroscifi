@@ -639,12 +639,19 @@ def _inside(at: float, spans: Iterable[Mapping]) -> bool:
     return any(s["opened_at"] <= at <= s["closed_at"] for s in spans)
 
 
-def _searches(copy: Path, steps: Sequence[Mapping], source: str) -> list[Mapping]:
-    """The finished research steps that sent the search a source came from: through its task, to the opportunity that holds it."""
-    held = {r["owner_id"] for r in rows(
-        copy, "SELECT o.owner_id FROM growth_refs s JOIN growth_refs o ON o.kind='task' AND o.ref=s.ref AND "
-              "o.owner_kind='opportunity' WHERE s.owner_kind='source' AND s.kind='task' AND s.owner_id=?", source)}
-    return [s for s in steps if s["kind"] == "research" and s["state"] == "done" and s["opportunity_id"] in held]
+def _looks(copy: Path, steps: Sequence[Mapping], source: str) -> list[list[Mapping]]:
+    """For each look outside that read a source: the finished steps that sent its search and that read what came."""
+    held = rows(copy, "SELECT ref FROM growth_refs WHERE owner_kind='source' AND owner_id=? AND role='result' AND "
+                      "kind='opportunity' ORDER BY ref", source)
+    return [[s for s in steps if s["opportunity_id"] == h["ref"] and s["state"] == "done"
+             and s["kind"] in ("research", "harvest")] for h in held]
+
+
+def _by_sleep(look: Sequence[Mapping], source: Mapping, before: float, scheduled: Sequence[Mapping]) -> bool:
+    """Whether Sleep sent the search and Sleep read the page, both in planned cycles, and in this order before `before`."""
+    own = {s["kind"]: s for s in look if s["mode"] == "sleep" and _inside(s["finished_at"], scheduled)}
+    return set(own) == {"research", "harvest"} and _inside(source["retrieved_at"], scheduled) and \
+        own["research"]["finished_at"] <= source["retrieved_at"] <= own["harvest"]["finished_at"] <= before
 
 
 def _learned(copy: Path, sealed: Mapping, since: float, now: float) -> dict:
@@ -669,10 +676,13 @@ def _learned(copy: Path, sealed: Mapping, since: float, now: float) -> dict:
         mine = [s for s in steps if need and s["opportunity_id"] == need[0]["id"] and s["state"] == "done"]
         gate = next((n for n, s in enumerate(mine) if s["kind"] == "gate"), -1)
         mine = mine[:gate + 1]                      # to its use; later reviews are no part of the acquisition
-        sources = rows(copy, "SELECT g.id, g.type, g.retrieved_at FROM growth_refs r JOIN growth_sources g ON g.id=r.ref WHERE "
-                             "r.owner_kind='opportunity' AND r.owner_id=? AND r.kind='source' AND g.evidence='live'",
-                       need[0]["id"] if need else "")
-        searched = {s["id"]: _searches(copy, steps, s["id"]) for s in sources}
+        # (the product writes this reference when a recorded trial took what the source hinted, and only then)
+        sources = rows(copy, "SELECT g.id, g.type, g.evidence, g.retrieved_at FROM growth_refs r JOIN growth_sources g ON "
+                             "g.id=r.ref WHERE r.owner_kind='opportunity' AND r.owner_id=? AND r.role='hint' AND "
+                             "r.kind='source' ORDER BY g.id", need[0]["id"] if need else "")
+        looks = {s["id"]: _looks(copy, steps, s["id"]) for s in sources}
+        gates = [s["finished_at"] for s in mine if s["kind"] == "gate" and s["mode"] == "sleep"
+                 and _inside(s["finished_at"], scheduled)]
         modes, one = {s["mode"] for s in mine}, versions[0]
         (uses,) = rows(copy, f"SELECT count(*) AS n FROM nervous_episodes WHERE origin='task' AND reflex=1 AND "
                              f"outcome='verified' AND skill_id IN ({marks}) AND finished_at<=?", *ids, now)
@@ -683,12 +693,13 @@ def _learned(copy: Path, sealed: Mapping, since: float, now: float) -> dict:
             # from the need to its use inside one Rest period
             "in_one_rest": bool(mine) and modes == {"rest"} and any(
                 p["opened_at"] <= need[0]["created_at"] and mine[-1]["finished_at"] <= p["closed_at"] for p in periods),
-            # from a search that Sleep itself sent in a scheduled cycle, over the live source it found in one, to the gate in one
-            "searched_in": sorted({k["mode"] for found in searched.values() for k in found}),
-            "from_research": any(_inside(s["retrieved_at"], scheduled) and any(
-                k["mode"] == "sleep" and _inside(k["finished_at"], scheduled) and k["finished_at"] <= s["retrieved_at"]
-                for k in searched[s["id"]]) for s in sources) and any(
-                s["kind"] == "gate" and s["mode"] == "sleep" and _inside(s["finished_at"], scheduled) for s in mine),
+            # what its trials took a hint from: `evidence` is the product's own word, `simulated` for a page of a stand-in web
+            "sources": [{"id": s["id"], "type": s["type"], "evidence": s["evidence"]} | {
+                word: sorted({k["mode"] for look in looks[s["id"]] for k in look if k["kind"] == kind})
+                for word, kind in (("sent", "research"), ("read", "harvest"))} for s in sources],
+            # the search sent, its live page read, and the skill put in use, each by Sleep in a planned cycle
+            "from_research": any(s["evidence"] == "live" and _by_sleep(look, s, at, scheduled)
+                                 for at in gates for s in sources for look in looks[s["id"]]),
             "verified_uses": uses["n"]})
     fresh = [s for s in steps if s["finished_at"] >= since]
     foreseen = rows(copy, "SELECT subject FROM growth_forecasts WHERE kind='need' AND outcome='hit' AND ready=1 AND "

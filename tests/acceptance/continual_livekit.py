@@ -130,24 +130,31 @@ class Run:
                    growthkit.episode_id(n), growthkit.task_id(n), place, effect, "0" * 64, "1" * 64, at, at + 5,
                    int(skill is not None), skill)
 
-    def look(self, n, at, *, mode, held, place, effect) -> str:
-        """A search sent by the learning process's own research step, in the mode given; its task."""
+    def step(self, opportunity, kind, at, *, mode, owner, result):
+        """One step of the learning process, from its queue to its end, in the mode given."""
+        step = process.queue_step(self.db, opportunity, kind, at)
+        assert process.take(self.db, step, growthkit.OWNER, process.Clock(at, at, "injected"), mode=mode, owner_ref=owner)
+        queue.intend(self.db, step, growthkit.OWNER, {"attempt": 1})
+        process.complete(self.db, step, growthkit.OWNER, at, process.Result(result))
+
+    def look(self, n, at, *, mode, held, place, effect) -> tuple:
+        """A search sent by the learning process's own research step, in the mode given: (its opportunity, its task)."""
         found = process.notice(self.db, kind="research", source="rejected_candidate", environment="files", env_class=place,
                                effect_class=effect, shape={}, evidence=[("episode", growthkit.episode_id(n))], now=at)
-        step = process.queue_step(self.db, found.id, "research", at)
-        assert process.take(self.db, step, growthkit.OWNER, process.Clock(at, at, "injected"), mode=mode,
-                            owner_ref=f"period:{held}" if mode == "rest" else held)
-        queue.intend(self.db, step, growthkit.OWNER, {"submit": 1})
+        self.step(found.id, "research", at, mode=mode, owner=f"period:{held}" if mode == "rest" else held,
+                  result={"submitted": 1})
         task = self.ask(f"look up {n}", at, origin="curiosity", n=n + 500)
         with growth.transaction(self.db):
             growth.add_ref(self.db, "opportunity", found.id, "task", "task", task)
-        process.complete(self.db, step, growthkit.OWNER, at, process.Result({"submitted": 1}))
-        return task
+        return found.id, task
 
-    def acquire(self, n, at, *, mode, effect=None, split=False, uses=1, searched="sleep", sent=None):
+    def acquire(self, n, at, *, mode, effect=None, split=False, uses=1, searched="sleep", sent=None,
+                read="sleep", decided=None, role="hint", evidence="live"):
         """A need found and worked to an active skill between `at` and `at` + 60 s, in Rest or in Sleep (there from a
         live source); then used on an ordinary request. `split`: over two Rest periods. `searched`: the mode in which the
-        search for that source was sent, `sent` when (else at `at`), None: by no step of the learning process."""
+        search for that source was sent, `sent` when (else at `at`), None: by no step of the learning process. `read`: the
+        mode in which its page was read; `decided`: that of the gate, if another. The source is planted as growth/outside.py
+        `harvest` and `tried` leave it; `role` and `evidence` are what they write there, or something else."""
         effect = effect or EFFECTS[mode]
         if self.db.execute("SELECT 1 FROM nervous_grants").fetchone() is None:
             raise AssertionError("grant before sealing")
@@ -157,20 +164,25 @@ class Run:
         if mode == "sleep":
             sent = at if sent is None else sent
             period_ = self.period(sent - 5, closed=False) if searched == "rest" else growthkit.CYCLE
-            task = self.look(n, sent, mode=searched, held=period_, place=place, effect=effect) if searched else \
-                self.ask(f"look up {n}", at, origin="curiosity", n=n + 500)
+            look, task = self.look(n, sent, mode=searched, held=period_, place=place, effect=effect) if searched else \
+                (None, self.ask(f"look up {n}", at, origin="curiosity", n=n + 500))
             if searched == "rest":
                 self.end(period_, sent + 5)
             source = discovery.add_source(self.db, type="repository", upstream=f"{n:032x}", version="1", task_id=task,
-                                          url=f"https://example.org/{n}", content_digest=f"{n:064x}", evidence="live",
-                                          now=at)
+                                          url=f"https://example.org/{n}", content_digest=f"{n:064x}", evidence=evidence,
+                                          now=at + 2)
+            if look:
+                with growth.transaction(self.db):
+                    growth.add_ref(self.db, "source", source, "result", "opportunity", look)
+                self.step(look, "harvest", at + 2, mode=read, result={"sources": 1, "hints": 1},
+                          owner=growthkit.PERIOD if read == "rest" else growthkit.CYCLE)
         held = self.period(at - 10, closed=False) if mode == "rest" else growthkit.CYCLE
-        found = process.notice(self.db, kind="atomic", source="external" if source else "repeat_success",
+        found = process.notice(self.db, kind="atomic", source="repeat_success",
                                environment="files", env_class=place, effect_class=effect, shape={"slots": 1},
                                evidence=[("episode", growthkit.episode_id(n))], now=at)
         if source:
             with growth.transaction(self.db):
-                growth.add_ref(self.db, "opportunity", found.id, "evidence", "source", source)
+                growth.add_ref(self.db, "opportunity", found.id, role, "source", source)
         plan = process.Plan("induce", [{"way": "induce", "value": 1}],
                             {"checker": "sandbox_post", "trials": 1, "floor": 0.7, "collateral": 0}, at + 30 * DAY,
                             {"probability": 0.5, "inputs": {"uses_30d": 1}, "version": "fixed_value",
@@ -194,8 +206,10 @@ class Run:
                            "WHERE id=?", now, skill)
                 self.write("UPDATE nervous_skills SET state='active', reason='validated' WHERE id=?", skill)
             clock = process.Clock(now, now, "injected")
-            owner = f"period:{held}" if mode == "rest" else held
-            assert process.take(self.db, step, growthkit.OWNER, clock, mode=mode, owner_ref=owner)
+            as_, owner = mode, f"period:{held}" if mode == "rest" else held
+            if kind == "gate" and decided:
+                as_, owner = decided, growthkit.PERIOD
+            assert process.take(self.db, step, growthkit.OWNER, clock, mode=as_, owner_ref=owner)
             queue.intend(self.db, step, growthkit.OWNER, {"attempt": 1})
             made = f"skill:{skill}"
             process.complete(self.db, step, growthkit.OWNER, now, {
