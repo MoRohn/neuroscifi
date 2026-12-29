@@ -597,7 +597,7 @@ def applies(db, mechanism, target) -> bool:
 
 
 STILL = ("Another procedure that does the same is still in use and keeps working. If it is ever set aside, it will not come "
-         "back by itself until you allow it again. Undo that one too if you want neither.")
+         "back by itself. Undo that one too if you want neither.")
 
 
 def undo(db, ident, now, *, person=OWNER) -> dict:

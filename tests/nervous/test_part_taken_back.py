@@ -466,7 +466,7 @@ def test_the_undo_of_a_version_that_waits_says_what_becomes_of_the_one_in_use(me
     assert cli.main(["learned", "undo", third, "--db", str(me.path)]) == 0
     assert capsys.readouterr().out.splitlines()[1:] == [
         "Another procedure that does the same is still in use and keeps working. If it is ever set aside, it will not come "
-        "back by itself until you allow it again. Undo that one too if you want neither."]
+        "back by itself. Undo that one too if you want neither."]
     assert me.row(second)["state"] == "active" and me.row(third)["state"] == "retired"
 
 

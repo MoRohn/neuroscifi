@@ -160,7 +160,7 @@ def test_undo_on_the_card_says_that_another_skill_that_does_the_same_stays_in_us
         record.move_skill(world.db, twin, "eligible", "active", "validated", world.clock())
     said = world.client.ok("POST", "/api/rest/undo", {"id": world.opportunity["id"]})["said"]
     assert said[0].startswith("Undone: A procedure:") and said[-1] == learning_gate.STILL
-    assert "keeps working. If it is ever set aside, it will not come back by itself until you allow it again." in said[-1]
+    assert "keeps working. If it is ever set aside, it will not come back by itself." in said[-1]
 
 
 def test_an_unknown_or_foreign_id_is_refused(world):
