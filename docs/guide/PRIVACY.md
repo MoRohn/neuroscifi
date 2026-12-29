@@ -21,7 +21,8 @@ deletes both.
 does so after a procedure it tried did not work, or when it could draw none from your requests. It sends only fixed,
 general words from a built-in list, never yours, a file's name or a project's: at most 2 look-ups in 24 hours, with up to
 3 searches each. [Sleep](SLEEP.md) can do the same kind of look-up when both are on, within that same limit and the
-night's own limit for trying things out. That night limit is 0 unless you changed it, and at 0 Sleep does none of these
+night's own limit for trying things out. That night limit is 0 unless you changed it; if you allow more, your Neuro agent may raise it up to your cap,
+and it then also allows up to that many of these searches during Sleep. At 0 Sleep does none of these
 look-ups.
 
 ## What leaves the host
