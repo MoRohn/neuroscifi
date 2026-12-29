@@ -8,6 +8,7 @@ import pytest
 import composekit as kit
 from composekit import trip
 from neuroscifi.instance import checkpoints, governance, learning_gate as gate, store
+from neuroscifi.instance.errors import Conflict
 from neuroscifi.nervous import compose, learn, record, skills
 
 DAY = 86400.0
@@ -197,6 +198,101 @@ def test_a_forgotten_lesson_of_a_part_takes_the_composite_out_of_use(me):
     governance.forget_research(me.db, record.episode(me.db, lesson)["task_id"], me.clock())
     assert stands(me, whole) == ("retired", "source_forgotten") and me.row(whole["id"])["body"] is None
     assert used(me) != whole["id"]
+
+
+# ---- a return to use, while a part leaves ----------------------------------------------------------------------------------
+
+def set_aside(me, word):
+    """A composite whose review stopped it, a day later: it is due to be tried again, and all its parts are in use."""
+    whole = me.in_use()
+    with store.write(me.db):
+        record.move_skill(me.db, whole["id"], "active", "quarantined", word, me.clock())
+        record.add_review(me.db, whole["id"], "inactive", me.clock())
+    me.clock.advance(2 * DAY)
+    return whole
+
+
+def leaves(me, how, name="rename"):
+    if how == "undone":
+        gate.undo(me.db, me.named[name], me.clock())
+    else:
+        failed = me.row(name)
+        with store.write(me.db):
+            record.move_skill(me.db, failed["id"], "active", "quarantined", "review", me.clock())
+            record.add_review(me.db, failed["id"], "inactive", me.clock())
+            skills.set_aside_built_on(me.db, me.clock())
+
+
+def when(monkeypatch, moment, act):
+    """`act` happens once: at the first trial of a review, at its last question to the gate, or as it is written down."""
+    where, name = {"at a trial": (learn.trials, "_run"), "at the gate": (skills, "_unsupported"),
+                   "at the decision": (learn, "_decided")}[moment]
+    real, done = getattr(where, name), []
+
+    def then(*a, **kw):
+        if not done:
+            done.append(1)
+            act()
+        return real(*a, **kw)
+    monkeypatch.setattr(where, name, then)
+    return done
+
+
+@pytest.mark.parametrize("moment", ["at a trial", "at the gate", "at the decision"])
+@pytest.mark.parametrize("how", ["undone", "set aside"])
+def test_a_composite_tried_again_does_not_return_when_a_part_leaves_meanwhile(me, monkeypatch, how, moment):
+    whole = set_aside(me, "dependency")
+    with monkeypatch.context() as m:
+        done = when(m, moment, lambda: leaves(me, how))
+        word = review(me, whole)
+    assert done and word != "retest" and stands(me, whole) == ASIDE
+    assert whole["id"] not in {i["id"] for i in gate.listing(me.db, now=me.clock())["items"]}
+    assert skills._part_taken(me.db, me.row(whole["id"])) == (how == "undone")
+    assert whole["id"] not in due(me)                                              # it waits for the part
+    if how == "set aside":
+        me.clock.advance(2 * DAY)
+        assert review(me, me.row("rename")) == "retest"
+        assert review(me, whole) == "retest" and stands(me, whole) == ("active", "revalidated")
+        assert used(me) == whole["id"]
+
+
+def test_what_a_composite_was_set_aside_for_gives_way_to_the_part_it_lacks_now(me, monkeypatch):
+    whole = set_aside(me, "review")
+    when(monkeypatch, "at the decision", lambda: leaves(me, "undone"))
+    assert review(me, whole) == "quarantine" and stands(me, whole) == ASIDE
+    assert record.reviews(me.db, skill_id=whole["id"], state="due")[0]["trigger_word"] == "dependency_changed"
+
+
+def two_versions(me):
+    """A composite whose second version, one check stricter, is in use: (the first, the second)."""
+    first = me.in_use()
+    made = record.add_skill(me.db, {
+        **{k: first[k] for k in ("lineage", "environment", "env_class", "intent_class", "verbs", "body", "support",
+                                 "origin_device")}, "version": 2, "body_digest": "e" * 64}, first["body"]["sources"], me.clock())
+    with store.write(me.db):
+        record.move_skill(me.db, made, "proposed", "eligible", "trials_passed", me.clock())
+        record.move_skill(me.db, first["id"], "active", "superseded", "superseded_by_version", me.clock())
+        record.move_skill(me.db, made, "eligible", "active", "owner", me.clock())
+    return first, me.row(made)
+
+
+@pytest.mark.parametrize("reason", ["owner", "live_failure"])
+def test_a_version_put_back_without_its_part_is_not_in_use_and_not_said_to_be(me, reason):
+    first, second = two_versions(me)
+    with store.write(me.db):                       # (the part leaves in the same instant: nothing followed it yet)
+        record.move_skill(me.db, me.named["rename"], "active", "quarantined", "review", me.clock())
+    out = skills.demote(me.db, second["id"], me.clock(), reason=reason, restore=True)
+    assert out == {"rolled_back": second["id"], "restored": None}
+    assert me.row(first["id"])["state"] != "active"
+
+
+@pytest.mark.parametrize("by", ["owner", "validated"])
+def test_a_version_that_waits_is_not_put_in_use_without_its_part(me, by):
+    word, whole = me.tried()
+    leaves(me, "set aside")
+    with pytest.raises(Conflict, match="component_inactive"):
+        skills.promote(me.db, whole["id"], me.clock(), by=by, cfg=kit.CFG)
+    assert word == stands(me, whole)[0] == "eligible"
 
 
 # ---- a restore -----------------------------------------------------------------------------------------------------------

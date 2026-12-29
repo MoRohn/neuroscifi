@@ -1548,6 +1548,8 @@ def demote(db, skill_id: str, now: float, *, reason: str = "owner", restore: boo
         elif restore and reason == "live_failure" and record.present(db, "nervous_reviews"):
             record.add_review(db, skill_id, "live_failure", now)
         set_aside_built_on(db, now, {row["lineage"]} if reason == "owner" else ())
+        if back is not None and _row(db, back)["state"] != "active":
+            back = None                                           # (a composite without its part: set aside at once)
     return {"rolled_back": skill_id, "restored": back}
 
 
