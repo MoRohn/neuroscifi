@@ -1,12 +1,14 @@
 """The copies of the registered comparisons differ in the registered switch and in nothing else: as they are written down,
 and as each profile and process then really is."""
 from contextlib import ExitStack
+import json
 from pathlib import Path
 
 import pytest
 
+from continual_history import losing_retention, stored
 from continual_runkit import ROOT, door, run_studies
-from neuroscifi.acceptance.continual import arms, run
+from neuroscifi.acceptance.continual import arms, faults, run
 
 REGISTRATION = (ROOT / "docs/continual/PREREGISTRATION.md").read_text()
 
@@ -18,9 +20,10 @@ SINGLE = {
     ("10.3", "reactive"): set(), ("10.3", "project_aware"): {"ablate"},
     ("10.4", "full"): set(), ("10.4", "no_outside_research"): {"ablate"},
     ("10.5", "no_learned_skills"): set(), ("10.5", "single_skill"): {"ablate"}, ("10.5", "full_composition"): {"ablate"},
-    ("11", "B"): set(), ("11", "A"): {"source", "rest.method_changes"}}
+    ("11", "B"): set(), ("11", "A"): {"source", "rest.method_changes"}, ("11", "C"): {"rest.method_changes"},
+    ("11", "D"): {"rest.method_changes", "first_revision_only"}}
 LACKING = {("10.2", "personal_entry_and_selection"), ("10.3", "frequency"), ("10.4", "no_learned_context"),
-           ("10.5", "direct_reuse"), ("11", "C"), ("11", "D")}
+           ("10.5", "direct_reuse")}
 
 
 def every():
@@ -36,10 +39,46 @@ def test_every_copy_that_can_be_run_differs_from_its_reference_in_the_registered
 
 def test_a_copy_that_cannot_be_run_says_why_and_gives_no_configuration():
     assert {(s, a.name) for s, a in every() if a.lacks} == LACKING
-    assert {a.lacks for s, a in every() if s == "11" and a.lacks} == {"the method loop is not built"}
     for section, name in LACKING:
         with pytest.raises(ValueError, match="cannot be run"):
             arms.config(section, name)
+
+
+def test_c_is_the_integrated_system_and_d_differs_from_it_in_one_switch():
+    assert arms.config("11", "C") == arms.BASE
+    assert arms.differences(arms.config("11", "C"), arms.config("11", "D")) == {"first_revision_only"}
+    assert arms.differences(arms.BASE, arms.frozen(arms.BASE)) == {"rest.method_changes"}
+
+
+def test_b_changes_no_way_of_learning_c_goes_on_and_d_keeps_its_first_revision(tmp_path):
+    """Three real copies with one hand-written past that gives the loop a reason, and later a second one."""
+    work, rules, on = {}, {}, {}
+    for name in "BCD":
+        with run.Copy(tmp_path / name, arms.config("11", name), door, minute=200 * 1440 + 720) as copy:
+            for first in (1, 1001):
+                copy.awake(1)
+                copy.close()
+                losing_retention(copy.profile, run.EPOCH + copy.minute * 60, first=first)
+                copy.open()
+                copy.awake(60)
+                facts = copy.look()
+                work.setdefault(name, []).append(run.method_work(facts))
+                rules.setdefault(name, []).append([m["rule"] for m in facts.methods if m["stage"] == "retention"])
+                on.setdefault(name, []).append(json.loads(stored(
+                    copy.profile, "SELECT value FROM meta WHERE key='rest'")[0][0])["method_changes"])
+                copy.suspend(45 * 1440)
+            before = facts.active()
+            faults.teach(copy)
+            copy.awake(35)
+            assert len(copy.look().active()) == len(before) + 1         # each of them goes on learning skills
+    nothing = dict.fromkeys(("proposed", "compared", "adopted", "reverted"), 0)
+    once = nothing | {"proposed": 1, "compared": 1, "adopted": 1}
+    assert work["B"] == [nothing, nothing] and rules["B"] == [["fixed_30"]] * 2 and on["B"] == [False, False]
+    assert work["C"][0] == work["D"][0] == once and rules["C"][0] == rules["D"][0] == ["use_scaled"]
+    # the second time the two other rules of the slot are compared on new cases, do worse, and are turned down
+    assert work["C"][1] == nothing | {"proposed": 3, "compared": 3, "adopted": 1} and on["C"] == [True, True]
+    assert rules["C"][1] == ["use_scaled"]
+    assert work["D"][1] == once and rules["D"][1] == ["use_scaled"] and on["D"] == [False, False]
 
 
 def test_a_second_difference_is_refused(monkeypatch):

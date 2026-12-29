@@ -58,7 +58,8 @@ class Run:
         steps(monkeypatch, *(noop(step=f"part{n}", kind="safe", run=self.part) for n in range(2)))
         sleep_on(self.db)
         with store.write(self.db):
-            rest_config.write_row(self.db, rest_config.RestConfig(enabled=True, scripted=True), ON_AT, by="owner:cli")
+            rest_config.write_row(self.db, rest_config.RestConfig(
+                enabled=True, scripted=True, method_changes=True), ON_AT, by="owner:cli")
         self.call(ON_AT, "act", task="t")
         self.holder, self.taken, self.records, self.seal = "h:11:1:100", 0, [], None
 

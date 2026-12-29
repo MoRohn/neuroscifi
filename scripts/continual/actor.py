@@ -158,6 +158,7 @@ class Actor:
         except ImportError:                         # copy A: the product had no learning process then
             self.grows = False
         why = self.unmet(c["config"], c["methods"])
+        self.first_only = c["config"]["first_revision_only"]
         if why:
             self.say(refused=why)
             return False
@@ -177,7 +178,12 @@ class Actor:
             grants.grant(db, {"environment": "files", "scope_value": str(self.root / "workspace"),
                               "risk_max": "irreversible"}, self.clocks(), by="owner_cli")
             self.settings(db, c)
+            why = self.carry(db, c["methods"])
             db.close()
+            if why:
+                self.path.unlink()
+                self.say(refused=why)
+                return False
         self.db = store.open_existing(self.path)
         if c["web"]:
             self.pages = Pages()
@@ -191,11 +197,30 @@ class Actor:
             return "this process has a scripted model and an injected clock"
         if config["ablate"] and not self.grows:
             return "this version of the product leaves nothing out"
-        if methods:
-            from neuroscifi.growth import vocab
-            if any(m["rule"] != vocab.SLOTS[m["stage"], m["slot"]][0] or m["params"] != "{}" for m in methods):
-                return "the product has no entry that puts another profile's method version in force"
-        return None                                 # (first versions are what a fresh profile has)
+        if (methods or config["first_revision_only"]) and not self.grows:
+            return "this version of the product has no ways of learning to change"
+        return None
+
+    def carry(self, db, methods: list) -> str | None:
+        """Another profile's adopted method versions, by the product's own entry for a study; why it refused them."""
+        if not methods:
+            return None
+        from neuroscifi.growth import methods as ways
+        from neuroscifi.instance.errors import ValidationError
+        try:
+            ways.install(db, methods, self.clocks())
+        except ValidationError as refused:
+            return str(refused)
+        return None
+
+    def keep_first(self) -> None:
+        """Copy D: once a method version was adopted, their change is switched off, as the owner's command does it. One change
+        is open at a time, so between two turns no second one can have been adopted."""
+        if self.first_only and self.db.execute(
+                "SELECT 1 FROM growth_methods WHERE parent IS NOT NULL AND ledger_id IS NOT NULL").fetchone():
+            from neuroscifi.rest import cli
+            cli.methods_switch(self.db, False, self.clocks())
+            self.first_only = False
 
     def settings(self, db, c: dict) -> None:
         from neuroscifi.instance import store
@@ -235,7 +260,7 @@ class Actor:
                         and getattr(m, "__file__", None) and source not in Path(m.__file__).resolve().parents)
         return {"source": str(source), "strays": strays, "model": "scripted", "clock": "injected",
                 "sleep": rows.pop("sleep"), "rest": rows.pop("rest", None),
-                "ablate": left_out, "other": rows,
+                "ablate": left_out, "first_revision_only": self.first_only, "other": rows,
                 "grants": [list(r) for r in self.db.execute(
                     "SELECT environment, scope_kind, risk_max FROM nervous_grants WHERE revoked_at IS NULL")]}
 
@@ -358,6 +383,7 @@ class Actor:
 
     def pause(self, _seconds) -> None:
         """What the worker's loop calls between two turns: time goes on, or the next command is read."""
+        self.keep_first()
         if self.task is not None:
             self.answered()
         if self.until is not None:

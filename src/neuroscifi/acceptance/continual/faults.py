@@ -5,7 +5,8 @@ with an exact result written down here. The requests are fixed wordings that let
 no needs, stand in no denominator, and say nothing about how well Neuro learns. A case that was not exercised does not
 hold: every case asks for the thing it planted in what it found.
 
-Section 10.7 plants faults into the learning methods. There is nothing to plant them in: `planted_methods` says so.
+Section 10.7 plants faulty rules into the ways of learning. The product has no entry for one: `planted_methods` says so. The
+healthy control of that section is run.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from . import arms, cases, verdicts
 from .checkers.tree import entry_digest, file_entry, make_parents
-from .run import EPOCH, HERE, PLACE, Check, Copy, Died, Facts, contents, script, verdict
+from .run import EPOCH, HERE, PLACE, Check, Copy, Died, Facts, contents, method_work, script, verdict
 
 RELEASE_MS = 2000.0                 # registration 10.1
 LATENCY_RATIO = 1.10
@@ -689,17 +690,46 @@ def maintenance_verdict(profiles: Sequence[Mapping]) -> dict:
 
 # --- 10.7: planted method faults ------------------------------------------------------------------------------------
 
-STAGES = ("repeated sources", "needless rebuilding", "a validator that accepts a wrong answer", "neglected rehearsal",
-          "a healthy control")
-METHOD_LOOP = {"plant": "put a named faulty version in force in a scratch profile",
-               "attribute": "the stage that the loop held responsible for an episode's outcome, read from the records",
-               "tested": "whether an alternative was tried on cases that did not locate the fault",
-               "changed": "every version adopted or reverted since, with its evidence"}
+NO_PLANT = ("the product admits the rules of its ways of learning in its source alone (growth/vocab.py SLOTS, growth/rules.py, "
+            "nervous/methods.py, instance/learning_gate.py METHODS); no entry registers a faulty one in a scratch profile, and "
+            "growth.methods.install takes an admitted name only")
+NO_STAGE = "the loop lays a source that was fetched twice to no stage (growth/cases.py), so this fault could not be attributed"
+FAULTY = {"repeated sources": f"{NO_PLANT}; {NO_STAGE}", "needless rebuilding": NO_PLANT,
+          "a validator that accepts a wrong answer": NO_PLANT, "neglected rehearsal": NO_PLANT}
 
 
 def planted_methods() -> dict:
-    """Section 10.7. The loop that would diagnose and change a method is not in the product, so nothing was planted."""
-    return {"section": "10.7", "status": "not run", "why": arms.NO_LOOP, "cases": list(STAGES), "needs": METHOD_LOOP}
+    """The planted faults of section 10.7: none was run, and why. What stands in CASES of that section is its control."""
+    return {"section": "10.7", "status": "not run", "faults": dict(FAULTY),
+            "owed": ["attributed to the right stage", "an alternative tested", "reverted after a delayed failure"]}
+
+
+def _healthy(n: int):
+    """One healthy individual: a lesson of its own, learned, then used on eight days until its skill was checked again after
+    a month. The ways of learning may change, and nothing gives a reason to."""
+    names = [f"{a}{n}" for a in ("ash", "elm", "fir", "oak", "yew", "bay", "box", "fig", "gum", "nut", "sal")]
+    lesson = [folder, lambda a: rename(f"{a}.txt", f"{a}-2.txt"), lambda a: both(f"{a}-in", f"{a}.csv", f"{a}-2.csv")][n % 3]
+
+    def case(bench):
+        with bench.copy(hour=9 + n % 8) as c:           # (every use at this hour, far from Sleep's window)
+            began = c.minute
+            teach(c, [lesson(a) for a in names[:3]])
+            c.awake(35)
+            right = 0
+            for k, a in enumerate(names[3:], 1):
+                c.suspend(began + 4 * k * DAY + HOUR - c.minute)
+                right += c.ask(lesson(a)).verdict[0] == "pass"
+                c.awake(35)
+            facts = c.look()
+            checked = sum(f["kind"] == "hypothesis" and f["outcome"] == "hit" for f in facts.forecasts)
+            return ({"rest_as_in_base": True, "uses_right": 8, "in_use": True, "checked_again": True, "versions": 0, "proposed": 0,
+                     "compared": 0, "adopted": 0, "reverted": 0},
+                    {"rest_as_in_base": arms.BASE["rest"].items() <= c.effective["rest"].items(), "uses_right": right,
+                     "in_use": bool(facts.active()), "checked_again": checked > 0, "versions": len(facts.changed)} | method_work(facts))
+    return case
+
+
+CASES["10.7"] = {f"a healthy control, {n + 1} of 12": _healthy(n) for n in range(12)}
 
 
 # --- together -------------------------------------------------------------------------------------------------------
@@ -718,7 +748,8 @@ def study(out: Path, door, *, use: str, only: Mapping[str, Sequence[str]] | None
                                        sort_keys=True) + "\n")
                 lines.flush()
                 shutil.rmtree(bench.root)
-            missing = [verdicts.Criterion(n, "missing", frozenset()) for n in named if n not in {c.name for c in checks}]
+            owed = [n for n in named if n not in {c.name for c in checks}] + ([*FAULTY] if section == "10.7" else [])
+            missing = [verdicts.Criterion(n, "missing", frozenset()) for n in owed]
             report["sections"][section] = verdict(section, checks, missing) | {
                 "held": sum(c.holds for c in checks), "cases": len(checks), "failed": [c.name for c in checks if not c.holds]}
     return report
