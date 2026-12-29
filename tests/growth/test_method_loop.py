@@ -26,6 +26,12 @@ def faulty(p, monkeypatch, slot, **kw):
     return version, mk.history(p, slot, version, planted_lost="plain", **kw)
 
 
+# What the planted history costs, by hand: of the 20 held-out skills of one step, the careless order lets all through at 16
+# trials each, twice; the one that takes its place does so with the ten sound ones and stops the ten others at their second
+# failed trial. A composite costs five uses either way, and the other slots run nothing.
+COST = {mk.VARIANTS: (10 * 16 + 10 * 2) / (20 * 16)}
+
+
 @pytest.mark.parametrize("slot", list(vocab.SLOTS), ids="_".join)
 def test_a_planted_fault_is_laid_to_its_own_stage_replaced_and_the_replacement_kept(p, monkeypatch, slot):
     version, rows = faulty(p, monkeypatch, slot)
@@ -38,7 +44,7 @@ def test_a_planted_fault_is_laid_to_its_own_stage_replaced_and_the_replacement_k
     adopted = methods.versions(p.db, *slot)[-1]
     assert (adopted["parent"], adopted["state"]) == (version, "adopted")
     assert adopted["evidence"] == {"fixes": 10, "breaks": 0, "lost_correct": 0, "sound": 10, "defective": 10, "unstable": 0,
-                                   "cost_ratio": adopted["evidence"]["cost_ratio"]}
+                                   "cost_ratio": COST.get(slot, 1.0)}
     p.days(40)
     assert p.rule(slot) == baseline and [o["state"] for o in p.changes] == ["retained"]
     assert p.states(slot) == [(baseline, "superseded"), (name, "superseded"), (baseline, "adopted")]
