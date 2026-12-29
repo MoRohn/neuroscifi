@@ -155,7 +155,7 @@ than five nights are `incomplete`. Each check below is `met`, `failed` or `missi
 | `sleep_calls_no_model` | Sleep's own row, and the record of model calls while the cycle was open |
 | `rest_never_poses_as_sleep` | no step carries Sleep's name outside a cycle |
 | `capability_in_rest` | from the need to its use inside one Rest period, then used on an ordinary request |
-| `capability_from_research` | from a search that a research step of the learning process sent in a planned cycle (mode `sleep`), over the live source it found in one, to its use in one, then used on an ordinary request. A search sent in Rest, or by anything else, does not count; `searched_in` names the modes |
+| `capability_from_research` | a source that a recorded trial of the capability took a hint from (the product's reference `hint`), whose search was sent, whose live page was read, and whose skill was put in use, each by Sleep (mode `sleep`) in a planned cycle; then used on an ordinary request. If Rest learns from the same requests by day first, the capability does not count as Sleep's. `sources` names for each source the modes and the product's word for its page; a `simulated` or `cached` one never counts |
 | `two_new_capabilities` | both, with different effects, neither known before |
 | `retention` | the lineages of cycle 3 are still active after cycles 4 and 5 |
 | `one_planned_restart` | another process serves the profile after the third night |

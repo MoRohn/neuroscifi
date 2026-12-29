@@ -163,6 +163,11 @@ actor. "An unchanged release" is one release met at two addresses in one look; a
 **The rehearsal** (`run_studies.py rehearse OUT`) plays two small development streams per diagnostic design in every copy
 that can be run. Every file it writes says "rehearsal, not evidence".
 
+**Research in Sleep** (`capability_from_research` of the five nights, not of these copies) is read from the rows that the product
+leaves when a recorded trial took a source's hint, and needs the search, the reading of a live page and the putting in use all by Sleep
+in planned cycles. A capability that Rest learns by day from the same requests does not count as Sleep's. One test takes the
+rows from the product's own night over pages served on this machine; those are `simulated` and meet nothing live.
+
 What the studies package has to bring: the frozen commit in the registration; for 10.2 the activity (`faults.scripted_days` is a
 development one), and the product uses personal timing only on gaps that are not marked scripted, so both copies of 10.2
 enter alike until there is genuine history; for 10.6 at least 12 `faults.Profile` with all eight registered ingredients,

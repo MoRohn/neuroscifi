@@ -7,10 +7,15 @@ import continual_livekit as kit
 from continual_livekit import DAY, HOUR, SEALED_AT, window
 import pytest
 
+import chainkit
+import lookkit
+from test_growth_sleep_look import asleep
+
 from neuroscifi.acceptance.continual import live
-from neuroscifi.growth import process, queue
+from neuroscifi.growth import outside, process, queue
 from neuroscifi.sleep import config as sleep_config
 from neuroscifi.sleep import window as sleep_window
+from neuroscifi.webcortex.fixtureweb import FixtureWeb
 
 
 @pytest.fixture(autouse=True)
@@ -113,15 +118,67 @@ def test_a_capability_missing_at_the_end_of_cycle_3_is_a_failure(run, missing, f
     ({}, True),
     ({"searched": "rest", "sent": window(1)[1] + 5 * HOUR}, False),     # sent in Rest at midday, read and put in use in Sleep
     ({"searched": "sleep", "sent": window(1)[1] + 5 * HOUR}, False),    # in Sleep's name, but in no cycle
-    ({"searched": None}, False)])                                       # by something else than the learning process
-def test_research_during_sleep_is_a_search_that_was_sent_in_sleep(run, how, met):
+    ({"searched": None}, False),                                        # by something else than the learning process
+    ({"read": "rest"}, False),                                          # sent in Sleep, its page read in Rest
+    ({"decided": "rest"}, False),                                       # put in use in Rest
+    ({"role": "evidence"}, False), ({"role": "result"}, False),         # not the reference that a recorded trial leaves
+    ({"evidence": "simulated"}, False), ({"evidence": "cached"}, False)])
+def test_research_during_sleep_is_sent_read_and_put_in_use_by_sleep_over_a_live_source(run, how, met):
     run.sealed().live_through(3, before=learns(run)["before"],
                               within=lambda n, at: n == 2 and run.acquire(2, at, mode="sleep", **how))
     capability = next(c for c in run.records[2]["learning"]["capabilities"] if c["effect"] == kit.EFFECTS["sleep"])
     assert capability["from_research"] is met and capability["verified_uses"] == 1
-    assert capability["searched_in"] == ([how.get("searched", "sleep")] if how.get("searched", "sleep") else [])
+    sent = how.get("searched", "sleep")
+    assert [(s["evidence"], s["sent"], s["read"]) for s in capability["sources"]] == (
+        [] if "role" in how else [(how.get("evidence", "live"), [sent] if sent else [], [how.get("read", "sleep")] if sent else [])])
     got = checks(run)
     assert (got["capability_from_research"], got["two_new_capabilities"]) == (("met",) * 2 if met else ("failed",) * 2)
+
+
+@pytest.mark.parametrize("word, met", [("simulated", False), ("live", True)])
+def test_the_products_own_chain_meets_the_check_in_all_but_a_live_source(tmp_path, monkeypatch, word, met):
+    """No row here is planted: a night of the product asks, waits, reads and learns (tests/sleep/test_growth_sleep_look.py),
+    over pages that this machine serves. The product says of them that they are simulated, and so they meet nothing live.
+    `live`: the same night with that one word put in its mouth, which shows that the check can be met by its rows."""
+    if word == "live":
+        monkeypatch.setattr(outside, "evidence", lambda *a: "live")
+    schedule = []
+
+    def until(world, at, real=chainkit.until):                          # (the profile is sealed before the window opens)
+        now = world.clock()
+        windows = live.planned_windows(json.loads(live.settings(world.path)["sleep"]), now, "UTC")
+        assert now < windows[0][0] < at < windows[0][1]
+        planned = kit.planned((kit.ASKED[0], windows[4][1]), restart=windows[2][1] + 5 * HOUR)
+        schedule.append(live.seal(taken(world), [], {"windows": windows, "host": {}, "model": {}, "modes": {}}, kit.SAID,
+                                  kit.BUILD, planned, live.injected_clock(now)))
+        real(world, at)
+
+    def taken(world):
+        Path(f"{world.path}.worker").write_text(json.dumps({"holder": "h:1:1:100", "at": world.clock() - 5}))
+        folder = tmp_path / f"take-{len([*tmp_path.glob('take-*')])}"
+        folder.mkdir()
+        return live.take(world.path, folder)
+    monkeypatch.setattr(chainkit, "until", until)
+    (tmp_path / "profile").mkdir()
+    world = asleep(tmp_path / "profile", monkeypatch, again=True)
+    web = FixtureWeb().start()
+    try:
+        chainkit.night(world, passes=1)
+        lookkit.research(world, web, {lookkit.MANUAL: lookkit.SAYS})
+        assert chainkit.night(world)["state"] == "completed"
+    finally:
+        web.stop()
+    (seal,) = schedule
+    assert world.rename(3).fired
+    world.machine.awake(seal["windows"][0][1] + 60 - world.clock())
+
+    record = live.night(taken(world), seal, 1, None, live.injected_clock(world.clock()), build=kit.BUILD)
+    (made,) = record["learning"]["capabilities"]
+    (source,) = made["sources"]
+    assert (source["type"], source["evidence"], source["sent"], source["read"]) == ("tool", word, ["sleep"], ["sleep"])
+    assert (made["from_research"], made["in_one_rest"], made["verified_uses"]) == (met, False, 1)
+    assert record["learning"]["source_types"] == (["tool"] if met else []) and record["label"] == "simulated"
+    world.db.close()
 
 
 def test_a_capability_lost_after_cycle_3_fails_retention(run):
@@ -296,6 +353,7 @@ def test_a_record_says_what_learning_advanced(run):
     learned = run.records[1]["learning"]
     assert [(s["mode"], s["kind"]) for s in learned["steps"]] == [
         ("rest", "plan"), ("rest", "induce"), ("rest", "trial"), ("rest", "gate"), ("sleep", "research"),
+        ("sleep", "harvest"),
         ("sleep", "plan"), ("sleep", "induce"), ("sleep", "trial"), ("sleep", "gate")]
     assert [(c["in_one_rest"], c["from_research"], c["verified_uses"]) for c in learned["capabilities"]] == [
         (True, False, 1), (False, True, 1)]
