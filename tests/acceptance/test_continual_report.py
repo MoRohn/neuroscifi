@@ -31,23 +31,57 @@ VERDICTS = ["Acquisition", "Anticipation", "Transfer", "Maintenance", "Recursive
 LINES = ["What ran", "Comparison", "Effect", "Uncertainty", "State", "Missing"]
 LINKS = {"missed_opportunity", "rejected_hypothesis", "verified_acquisition", "ordinary_use", "delayed_retention",
          "next_method_decision", "refused_promotion"}
-# Words that claim a success. A sentence may hold one only beside a word that denies it.
-CLAIM = re.compile(r"\b(proven|proves|works|effective|reliabl[ey]|confirmed|significant(ly)?|improve[sd]?|better|gains?|"
-                   r"benefits?|helps|on by default)\b", re.I)
-DENIED = re.compile(r"\b(no|not|none|nothing|never|nobody|cannot|off by default)\b", re.I)
+# Words that claim a success, and the past of a thing that has not happened: a real model, page, night or person, the
+# five-night run or a registered study that did something. A sentence may hold one only where a denial governs it.
+CLAIM = re.compile(r"\b(proven|proved|proves|works|effective|reliabl[ey]|confirmed|significant(ly)?|improve[sd]?|better|"
+                   r"gains?|benefits?|helps|on by default)\b", re.I)
+REAL = re.compile(r"\breal (web )?(models?|pages?|person|people|nights?|days)\b|\bfive[- ]nights?\b|"
+                  r"\bregistered (stud(y|ies)|comparisons?)\b", re.I)
+DONE = re.compile(r"\b(learned|passed|succeeded|completed|finished|worked|fetched|used|showed|shows|shown|answered|carried|"
+                  r"held)\b", re.I)
+# A denial just before the word: at most six words between, and nothing between that starts another statement
+DENIED = re.compile(r"\b(no(?! doubt)|not(?! only| just)|none|nothing|never|nobody|cannot|until)\b"
+                    r"(?:(?!\b(?:and|but|yet|only)\b)[^,:()]){0,60}$", re.I)
+# What each decision says was built: the first words after "Built"
+BUILT = {
+    1: "everything up to arming; nothing is armed", 2: "off,", 3: "an allowance of its own, 400 operations a day",
+    4: "as your directive ordered", 5: "learned skills are strict about it; ordinary tasks are judged as before",
+    6: "no.", 7: "no,", 8: "that is stated, and no smaller study is run", 9: "strict, but only a filter", 10: "nothing;",
+    11: "off,", 12: "no,", 13: "the version in use keeps working",
+}
+# What each change that acts with Rest off must still say
+ALWAYS_ON = {
+    1: ("order kept", "no longer mean buying", "now refused"), 2: ("project fence", "MCP", "cancelled"),
+    3: ("three checked requests", "same words"), 4: ("words it was learned from", "already had"),
+    5: ("ends `verified`", "passed trials on copies"), 6: ("marked for review", "no longer retired"),
+    7: ("a folder, not a file",), 8: ("for good", "built on it"), 9: ("forgotten task, project or phone",),
+    10: ("as undone", "removed project"), 11: ("as failed",), 12: ("Schema 42", "safety copy", "whether Rest is on"),
+}
+# What the pages must go on saying while no registered comparison and no five-night run has been made
+STILL_TRUE = {
+    "STATUS.md": ["The registered studies have not been run.", "None is a measured gain.", "a scripted demonstration of "
+                  "acquisition, with a made-up person, model and clock", "Not shown: that it learns from varied requests, that "
+                  "it helps with a real model", "no real page was fetched", "Nothing on a real night.", "not armed, and nothing "
+                  "of it is installed or scheduled"],
+    "KNOWN_LIMITATIONS.md": ["nothing is shown beyond a scripted demonstration of acquisition", "The five-night run was not "
+                             "run.", "No registered study has been run", "No real model was used", "The five-night run is not "
+                             "armed and was not run.", "No real web page was fetched"],
+}
+# The registration's word for each verdict
+COMPARED = {title: "incomplete" if n > 7 else "inconclusive" for n, title in enumerate(VERDICTS)}
 # What each decision recommends, as a digest of its words (recommendation()). A changed one is a decision, not a wording:
 # read the page, then change the digest here on purpose.
 RECOMMENDED = {
     1: "6418e52d9cd0",  # the owner starts it
-    2: "132250548c81",  # off until the five-night run has passed
+    2: "01349ba2b7ac",  # off until the five-night run has passed
     3: "763d7f15f4c9",  # accept the separate limit
     4: "3ec39b547288",  # nothing offered: told
     5: "6c470f157232",  # strict for every task, after a comparison
     6: "75b45d1ebaf3",  # first repair the check, then new wordings
-    7: "94f27ad31cfa",  # yes, after a separate review
+    7: "23a77aac5428",  # yes, after a separate review
     8: "25022f56ea87",  # about ten new operations, chosen by someone else
     9: "5585aef2dcdd",  # strict now, the last option later
-    10: "74b45b70b627",  # a programme of its own
+    10: "d049ae7a7803",  # a programme of its own
     11: "23c6e66208b6",  # off until a registered study shows a gain
     12: "6554e775d47c",  # decide with examples
     13: "0fba8300b0e9",  # keep what is built
@@ -68,14 +102,28 @@ def verdicts() -> dict:
 
 
 def claims(text: str) -> list[str]:
-    """The sentences of a text that claim a success and do not deny it."""
-    return [s for s in re.split(r"(?<=[.;])\s+", " ".join(text.split())) if CLAIM.search(s) and not DENIED.search(s)]
+    """The sentences of a page, or of a part of one, that claim a success no denial governs. Code blocks and questions say
+    nothing; "Not shown:" denies its whole sentence."""
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    parts = re.split(r"\n\s*\n|\n(?=\s*(?:- |\d+\. |\||#))|(?<=[.;?])\**\s+|\|", text)
+    found = []
+    for said in (re.sub(r"\*\*[^*]*:\*\*|\*", "", " ".join(p.split())).strip("- ") for p in parts):
+        if said.endswith("?") or said.startswith("Not shown:"):
+            continue
+        words = [*CLAIM.finditer(said), *(DONE.finditer(said) if REAL.search(said) else ())]
+        if any(not DENIED.search(said[:w.start()]) for w in words):
+            found.append(said)
+    return found
+
+
+def decision(number: int) -> str:
+    return " ".join(re.search(rf"^- \*\*D-C{number}\. (.*?)(?=^- \*\*D-C|\Z)", section("Decisions waiting for you"),
+                              re.S | re.M)[1].split())
 
 
 def recommendation(number: int) -> str:
     """The digest of what a decision recommends: its text from the first "recommended" on, all of it when it has none."""
-    text = " ".join(re.search(rf"^- \*\*D-C{number}\. (.*?)(?=^- \*\*D-C|\Z)", section("Decisions waiting for you"),
-                              re.S | re.M)[1].split())
+    text = decision(number)
     at = re.search(r"\brecommended\b", text, re.I)
     return hashlib.sha256(text[at.start() if at else 0:].encode()).hexdigest()[:12]
 
@@ -156,22 +204,48 @@ def test_no_verdict_claims_a_measured_effect():
         assert not re.search(r"`pass`|significant", " ".join(lines.values())), title
 
 
-def test_neither_the_summary_nor_a_verdict_claims_a_success_it_does_not_deny():
-    summary = STATUS.split("\n## ")[0]
-    assert "Rest and the new learning process are off until you turn them on" in " ".join(summary.split())
-    assert claims(summary) == []
+def test_the_summary_says_what_is_off():
+    assert "Rest and the new learning process are off until you turn them on" in " ".join(STATUS.split("\n## ")[0].split())
+
+
+@pytest.mark.parametrize("page", STILL_TRUE)
+def test_no_page_claims_a_success_and_each_says_what_was_not_done(page):
+    text = (ROOT / "docs/continual" / page).read_text()
+    assert claims(text) == []
+    flat = " ".join(text.replace("**", "").split())
+    assert [s for s in STILL_TRUE[page] if s not in flat] == []
+
+
+def test_each_verdict_keeps_the_registrations_word():
     for title, lines in verdicts().items():
-        assert [s for line in lines.values() for s in claims(line)] == [], title
+        assert f"`{COMPARED[title]}`" in " ".join(lines.values()), title
+    last = verdicts()["The Omarchy five-night run"]
+    assert last["State"].startswith("untested; not armed") and "`incomplete`" in last["Uncertainty"]
 
 
 @pytest.mark.parametrize("said, claimed", [
     ("Your Neuro agent is proven to work and on by default.", 1),
+    ("It is proven to work, not only in scripts.", 1),
+    ("It is not only scripted but proven.", 1),
+    ("Nothing failed and learning is proven.", 1),
+    ("There is no doubt that it helps.", 1),
+    ("A real model learned this over five real nights.", 1),
+    ("The five-night run passed and learning is proven.", 1),
+    ("The registered studies all passed.", 1),
     ("It gets better at learning.", 1),
     ("None measured. It helps with a real model.", 1),
     ("It learns faster, a significant gain.", 1),
+    ("- **Effect:** None measured.\n- **State:** A real person used it.", 1),
+    ("| a | It improves | b |", 1),
     ("Not shown: that it helps with a real model, or that it gets better at learning.", 0),
     ("It says nothing about benefit.", 0),
-    ("Three requests in the same words became a skill.", 0)])
+    ("No real web page was fetched.", 0),
+    ("Recommended: off until a registered study shows a gain.", 0),
+    ("Is Rest on by default?", 0),
+    ("Three requests in the same words became a skill.", 0),
+    # what the lead puts in place of the two placeholders
+    ("| Set A | 12 rows | 3 of 12 requests ended `verified` | no verdict |", 0),
+    ("`python -m pytest -q tests/growth`: 1,303 passed, 2 skipped, 0 failed in 837 s.", 0)])
 def test_a_claim_is_told_from_its_denial(said, claimed):
     assert len(claims(said)) == claimed
 
@@ -191,13 +265,22 @@ def test_what_changes_with_everything_off_is_said_wherever_the_page_speaks_of_it
     listed = section("What changed").split("\n### What changes also with Rest off\n")[1]
     back = section("Safe rollback")
     assert link in STATUS.split("\n## ")[0] and link in back
-    assert re.findall(r"^(\d+)\. \*\*", listed, re.M) == [str(n) for n in range(1, 13)]
-    asked = section("Decisions waiting for you").split("**D-C12. ")[1].split("**D-C13. ")[0]
+    items = {int(n): " ".join(said.split()) for n, said in re.findall(r"^(\d+)\. (.*?)(?=^\d+\. |\Z)", listed, re.S | re.M)}
+    assert list(items) == list(ALWAYS_ON)
+    for n, said in items.items():
+        assert said.startswith("**") and [phrase for phrase in ALWAYS_ON[n] if phrase.casefold() not in said.casefold()] == [], n
+    asked = decision(12)
     assert all("order kept" in text.casefold() for text in (listed, back, asked))
 
 
 def test_every_decision_waits_in_the_decisions_section():
     assert re.findall(r"^- \*\*(D-C\d+)\. ", section("Decisions waiting for you"), re.M) == [f"D-C{n}" for n in range(1, 14)]
+
+
+def test_each_decision_says_what_was_built():
+    for number, built in BUILT.items():
+        said = re.findall(r"\bBuilt:? (.*)", decision(number))
+        assert len(said) == 1 and said[0].startswith(built), number
 
 
 def test_no_recommendation_changes_unnoticed():
@@ -239,7 +322,8 @@ def test_the_chain_holds_each_link_or_its_gap_and_a_real_refusal():
     header, links = records[0], [r for r in records if r["record"] == "link"]
     gaps = {r["link"]: r["why"] for r in records if r["record"] == "gap"}
     assert header["record"] == "header" and "scripted demonstration" in header["about"] and set(header["links"]) == LINKS
-    assert LINKS <= {r["link"] for r in links} | set(gaps) and all(gaps.values())
+    assert {r["link"] for r in links} == LINKS and all(gaps.values())
+    assert set(gaps) == {"missed_opportunity", "delayed_retention", "next_method_decision"}
     assert all(r["row"] and r["table"] and r["made_by"] for r in links)
     refused = {r["kind"]: r for r in links if r["link"] == "refused_promotion"}
     assert (refused["skill"]["reason"], refused["skill"]["row"]["state"]) == ("trial_failed", "retired")
