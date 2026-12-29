@@ -51,6 +51,7 @@ CHOICE_KEEP = DAY                                   # the window of a step's for
 PLAN_KEEP = 30 * DAY                                # a plan not carried out by then expires
 RETEST_KEEP = 30 * DAY                              # how long the answer of a retest is waited for
 MOST_ERRORS = 3                                     # a step whose work raised so often is given up; giving way never counts
+MOST_LOST = 3                                       # and one whose worker was lost with it so often in a row
 LEFT_OUT = {"compose": "composites", "research": "discovery", "harvest": "discovery"}   # a step already queued, too
 SHOWN = 4                                           # other steps named with a choice
 
@@ -252,9 +253,11 @@ class _Worker:
             held = store.get(self.db, step["opportunity_id"])
             if lifecycle.waits(self.db, held, self.now):
                 continue
-            if queue.errors_of(step) >= MOST_ERRORS:
+            errors, lost = queue.returns(step)
+            if errors >= MOST_ERRORS or lost >= MOST_LOST:
                 if held["state"] in vocab.UNDECIDED_STATES:
-                    process.close(self.db, held["id"], "rejected", "step_failed", self.now)
+                    process.close(self.db, held["id"], "rejected", "step_failed" if errors >= MOST_ERRORS else "cut_off",
+                                  self.now)
                 else:                                   # (the retest of a skill in use is owed: it only waits)
                     queue.put_off(self.db, step["id"], self.now + lifecycle.AGAIN)
                 continue

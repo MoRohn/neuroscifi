@@ -151,7 +151,7 @@ def test_a_closed_possibility_says_why_it_was_left_alone(tmp_path):
 def test_every_fixed_reason_word_has_one_plain_sentence():
     gate = re.findall(r'Decision\("\w+", "(\w+)"\)', open(learning_gate.__file__).read())
     words = {*gate, *schema.GROWTH_HOLDS, *nervous_vocab.SKILL_REASONS, *skills.WORDS, *process.UNSUPPORTED,
-             *(why for _, why in process._ENDS.values()), "step_failed", "forgotten", "undone", "revoked", "expired",
+             *(why for _, why in process._ENDS.values()), "step_failed", "cut_off", "forgotten", "undone", "revoked", "expired",
              "not_home_only", "refused_source", "no_sandbox_trials"}
     assert len(gate) > 8 and words <= set(view.WHY)
     assert all(said.endswith(".") and "_" not in said and said.count(". ") == 0 for said in view.WHY.values())

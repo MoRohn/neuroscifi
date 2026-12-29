@@ -8,7 +8,7 @@ import chainkit as ck
 import processkit as pk
 from chainkit import DAY
 from nervous_loopkit import grant
-from neuroscifi.growth import lifecycle, process, queue, steps
+from neuroscifi.growth import lifecycle, process, queue, steps, view
 from neuroscifi.growth import store as growth
 from neuroscifi.instance import store
 from neuroscifi.nervous import learn, record
@@ -188,3 +188,65 @@ def test_a_skill_forgotten_after_its_grant_went_owes_no_review(world):
     grant_again(world)
     ck.advance(world)
     assert world.skills("active") == [] and decisions(world) == []
+
+
+# ---- a step that takes its worker with it ----------------------------------------------------------------------------
+
+def dies_once(world, monkeypatch, name):
+    """The worker dies in the step and its lease runs out."""
+    def dies(*args, **kwargs):
+        raise ck.Killed()
+    with monkeypatch.context() as m:
+        m.setattr(learn, name, dies)
+        with pytest.raises(ck.Killed):
+            ck.advance(world)
+    world.clock.t += 3600
+    world.machine.mono += 3600
+
+
+@pytest.fixture
+def untaught(tmp_path, monkeypatch):
+    world = ck.World(tmp_path, monkeypatch, enabled=True)
+    world.three()
+    return world
+
+
+def test_a_step_that_kills_every_worker_is_given_up_with_a_word_of_its_own(untaught, monkeypatch):
+    for _ in range(3):
+        dies_once(untaught, monkeypatch, "build")
+    ck.advance(untaught)                                                           # (nothing kills it now: it is not taken)
+    assert (untaught.opportunity["state"], untaught.opportunity["decision_reason"]) == ("rejected", "cut_off")
+    assert untaught.skills() == [] and view.why("cut_off") == view.WHY["cut_off"]
+
+
+def test_only_deaths_one_after_the_other_count(untaught, monkeypatch):
+    for ending in (dies_once, dies_once, fails_once, dies_once, dies_once):
+        ending(untaught, monkeypatch, "build")
+    assert last(untaught, "induce")["state"] == "leased"
+    ck.advance(untaught)
+    assert untaught.skills("active")
+
+
+def test_a_review_that_kills_every_worker_is_noticed_again_after_a_day(world, monkeypatch):
+    open_one(world)
+    for _ in range(3):
+        dies_once(world, monkeypatch, "review")
+    ck.advance(world)
+    assert looks(world) == [("rejected", "cut_off")]
+    ck.advance(world)
+    assert len(looks(world)) == 1
+    world.clock.t += lifecycle.AGAIN + 60
+    ck.advance(world)
+    assert looks(world)[1:] == [("inactive", "revalidated")] and decisions(world) == ["keep"]
+
+
+def test_a_retest_that_kills_every_worker_waits_a_day(world, monkeypatch):
+    world.clock.t += 30 * DAY + 60
+    for _ in range(3):
+        dies_once(world, monkeypatch, "retest")
+    ck.advance(world)
+    step = last(world, "settle")
+    assert (step["state"], step["not_before"]) == ("queued", world.clock() + lifecycle.AGAIN)
+    world.clock.t += lifecycle.AGAIN
+    ck.advance(world)
+    assert world.opportunity["state"] == "retained"

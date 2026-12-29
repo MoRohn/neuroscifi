@@ -4,8 +4,9 @@ due, what each must show and what follows, and does it. A due review is an oppor
 nothing due, nothing here writes or runs; an idle skill is then only marked (nervous/consolidate.py).
 
 A review that is due is never given up. While no grant covers its place it waits (held `grant`). One whose opportunity was
-closed without a decision, because its step kept failing, is noticed again AGAIN seconds later, as often as it takes. Only the
-review of a skill that was forgotten or that the owner took back stays closed: there is nothing left in use to look at.
+closed without a decision, because its step kept failing or being cut off, is noticed again AGAIN seconds later, as often as
+it takes. Only the review of a skill that was forgotten or that the owner took back stays closed: there is nothing left in use
+to look at.
 """
 from __future__ import annotations
 

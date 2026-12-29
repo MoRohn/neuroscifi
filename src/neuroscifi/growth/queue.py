@@ -140,13 +140,16 @@ def release(db, step_id: str, holder: str, *, not_before: float | None = None, w
 
 
 def _returned(db, step_id: str, why: str) -> dict:
-    """What an unfinished step holds as its cost: how often its work raised. What it ends with replaces it."""
-    errors = errors_of(get(db, step_id) or {"cost": {}}) + (why == "error")
-    return {"errors": errors} if errors else {}
+    """What an unfinished step holds as its cost: how often its work raised, and how often in a row its worker was lost with
+    it. What it ends with replaces it."""
+    errors, lost = returns(get(db, step_id) or {"cost": {}})
+    counts = {"errors": errors + (why == "error"), "lost": lost + 1 if why == "lost" else 0}
+    return {k: n for k, n in counts.items() if n}
 
 
-def errors_of(step: dict) -> int:
-    return step["cost"].get("errors", 0)
+def returns(step: dict) -> tuple[int, int]:
+    """(the times a queued step raised, the last times in a row that its worker was lost)."""
+    return step["cost"].get("errors", 0), step["cost"].get("lost", 0)
 
 
 def put_off(db, step_id: str, until: float) -> None:
@@ -162,13 +165,14 @@ def lease_over(holder: str, lease_mono: float, lease_boot: str, mono: float, boo
 
 
 def reclaim(db, mono: float, boot: str) -> int:
-    """Put every step whose lease is over back in the queue; returns how many."""
+    """Put every step whose lease is over back in the queue, counted as `lost`; returns how many."""
     with transaction(db):
         over = [(i, h) for i, h, m, b in db.execute(
             "SELECT id, holder, lease_mono, lease_boot FROM growth_steps WHERE state='leased'").fetchall()
             if lease_over(h, m, b, mono, boot)]
         for step_id, holder in over:
-            _fenced(db, f"state='queued', why='lost', {_FREE}", (), step_id, holder)
+            _fenced(db, f"state='queued', why='lost', cost=?, {_FREE}", (dumps(_returned(db, step_id, "lost")),),
+                    step_id, holder)
     return len(over)
 
 
