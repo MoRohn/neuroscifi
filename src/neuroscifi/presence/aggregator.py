@@ -21,6 +21,8 @@ Sources (all read-only):
   network_degraded, sources.voice "engines_unavailable" (R2-08)
 - the open sleep cycle (sleep/cycle.current; owner scope): while a slice holds its lease and sleep is on, its phase as
   an existing activity (SLEEP_ACTIVITY), background, below every other background candidate (no `since`)
+- the learning step of an open Rest period (growth_steps under its lease; owner scope): an existing activity
+  (REST_ACTIVITY), background
 
 Family scope (Pocket) sees only its own tasks and global system conditions; never another family's activity,
 the owner's questions, the voice session or this process's model calls.
@@ -293,6 +295,33 @@ def _sleep(db, now):
     phase = row["phase"]
     return _candidate(SLEEP_ACTIVITY[phase], subsystem="sleep", priority="background", detail=_SLEEP_DETAIL[phase],
                       secondary=["knowledge_consolidation"] if phase == "consolidate" else [])
+
+
+# Rest (continual-learning spec section 12): no new word either. While an open Rest period holds a learning step (its
+# lease not over), the step's kind -> an existing activity, in the background.
+REST_ACTIVITY = {"review": "verifying", "plan": "planning", "induce": "learning", "compose": "learning",
+                 "trial": "verifying", "gate": "verifying", "research": "planning", "harvest": "reading",
+                 "settle": "verifying", "locate": "searching", "challenge": "analyzing", "compare": "comparing",
+                 "lifecycle": "analyzing"}
+
+
+def _rest(db, now):
+    """The learning step Rest has in hand as a candidate, or None: Rest off, no open period, no step leased for it now
+    (between steps nothing runs: the idle rules apply), or the tables absent or unreadable (the source is skipped)."""
+    from ..growth import queue, view
+    from ..rest import config as rest_config, period
+    try:
+        held = period.current(db)
+        if held is None or not rest_config.load(db).config.enabled:
+            return None
+        step = next((s for s in queue.steps(db, state="leased")
+                     if s["owner_ref"] == f"period:{held['id']}" and s["lease_until"] > now), None)
+    except Exception:
+        return None
+    if step is None:
+        return None
+    return _candidate(REST_ACTIVITY[step["kind"]], subsystem="rest", priority="background",
+                      detail=f"Rest: {view.STEPS_NOW[step['kind']]}")
 
 
 _INFLIGHT_DETAIL = {"interpreting": "Interpreting your request", "executing": "Running an allow-listed tool ({purpose})"}
@@ -578,6 +607,9 @@ def derive(db, db_path, now, *, family=None, worker_alive=None, voice=True) -> d
         asleep = _sleep(db, now)
         if asleep is not None:
             cands.append(asleep)
+        resting_work = _rest(db, now)
+        if resting_work is not None:
+            cands.append(resting_work)
 
     last_question = None
     if owner:
