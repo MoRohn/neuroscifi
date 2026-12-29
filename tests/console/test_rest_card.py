@@ -17,6 +17,7 @@ import chainkit as ck  # noqa: E402
 from neuroscifi.console import server  # noqa: E402
 from neuroscifi.growth import cli as growth_cli, view as growth_view  # noqa: E402
 from neuroscifi.instance import learning_gate, store  # noqa: E402
+from neuroscifi.nervous import record, skills  # noqa: E402
 from neuroscifi.rest import cli as rest_cli, config, observe, view  # noqa: E402
 from test_console_api import TOKEN, Client  # noqa: E402
 from test_pocket_research import Spark  # noqa: E402
@@ -149,6 +150,16 @@ def test_undo_goes_through_the_learning_gate_like_nsf_growth_undo(world, monkeyp
     assert not any(i["undo"] for g in out["rest"]["groups"] for i in g["items"])
     assert world.client.post("/api/rest/undo", {"id": world.opportunity["id"]}) == (
         409, {"error": growth_cli.NOT_IN_USE})
+
+
+def test_undo_on_the_card_says_that_another_skill_that_does_the_same_stays_in_use(world):
+    (skill,) = world.skills()
+    with store.write(world.db):
+        twin = skills.propose(world.db, skill["body"], world.clock(), lineage="e" * 16)
+        record.move_skill(world.db, twin, "proposed", "eligible", "trials_passed", world.clock())
+        record.move_skill(world.db, twin, "eligible", "active", "validated", world.clock())
+    said = world.client.ok("POST", "/api/rest/undo", {"id": world.opportunity["id"]})["said"]
+    assert said[0].startswith("Undone: A procedure:") and said[-1] == learning_gate.STILL
 
 
 def test_an_unknown_or_foreign_id_is_refused(world):
