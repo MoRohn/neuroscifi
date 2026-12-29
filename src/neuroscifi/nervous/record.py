@@ -234,6 +234,14 @@ def _purge_refused_sources(db) -> None:
         db.execute("UPDATE meta SET value=? WHERE key=?", (_json([m for m in marks if m not in gone]), gate.REFUSED))
 
 
+def before_forget(db, task_id: str, now: float) -> None:
+    """What the nervous record does while a task about to be forgotten is still held, in the forget's transaction: the
+    steps of each skill in use that it taught leave the routes (skills.before_forget)."""
+    if present(db, "nervous_skills"):
+        from . import skills
+        skills.before_forget(db, task_id, now)
+
+
 def invalidate_for_forget(db, now: float, *, tasks=()) -> dict:
     """What a forget of research tasks (`tasks`: their uuid ids) does to the nervous record, inside the forget's
     transaction or one of its own: the references naming them go, then every orphan reference. Returns the counts.

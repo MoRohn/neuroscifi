@@ -110,6 +110,9 @@ mistake.
   yourself.
 - A combined skill that no request of yours taught as a whole is reviewed on the examples of its parts, done together. A
   sound one stays in use and can move to a newer version of a part. One that has a part no longer in use is set aside.
+- When you forget a task, what a skill learned from it did no longer counts in choosing how to act.
+- If you restore a checkpoint from before two skills became one, or from before a skill got a new version, neither
+  version is in use afterwards, and the model does those requests.
 
 ## 1.1.5 (2026-12-24)
 

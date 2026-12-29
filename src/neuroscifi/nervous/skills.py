@@ -1536,6 +1536,17 @@ def _free_again(db, body: dict, lineage: str) -> bool:
         r["body_digest"] == digest for r in record.skills(db, lineage=lineage, state=("proposed", "eligible")))
 
 
+def before_forget(db, task_id: str, now: float) -> None:
+    """Before a task is forgotten, in the forget's transaction: each skill in use that one of its episodes taught leaves use
+    with it (the schema's trigger retires it), so the steps it performed leave the routes first (`_unroute`), while it is
+    still known since when it was in use."""
+    for skill_id, since in db.execute(
+            "SELECT DISTINCT s.id, s.state_at FROM nervous_skills s JOIN nervous_refs r ON r.owner_kind='skill' AND "
+            "r.owner_id=s.id AND r.kind='episode' JOIN nervous_episodes e ON e.id=r.ref WHERE s.state='active' AND "
+            "e.task_id=?", (task_id,)).fetchall():
+        _unroute(db, skill_id, now, since)
+
+
 def after_forget(db, now: float) -> list[str]:
     """CONTINUAL L21: after a forget (record.invalidate_for_forget, in its transaction), each lineage whose version in use
     lost a source has its newest superseded version that still has its body put back, when the gate still allows the
@@ -1606,7 +1617,7 @@ def take_back(db, skill_id: str, now: float) -> dict:
 
 
 def _unroute(db, skill_id: str, now: float, since: float) -> None:
-    """A skill leaves use (retired, replaced, rolled back, or set aside by a review or a restore:
+    """A skill leaves use (retired, replaced, rolled back, ended by a forget, or set aside by a review or a restore:
     CONTINUAL, spec 8.2): the reflex steps it performed since it last entered use (`since`), and no others, are taken
     back, so each is taken back once. They stop counting in the routing figures (spec v1 N-f, lane n2): while the skill was
     active they moved the routes as any performed step does (routing learns from them); at retirement each is taken

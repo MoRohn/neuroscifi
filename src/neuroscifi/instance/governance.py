@@ -2565,6 +2565,7 @@ def _forget_research_core(db, task_id, now, marks=None, transcript=None):
     lines = _forget_task_transcript(db, task_id, transcript)
     _forget_emissions(db, task_id)
     created, mode = db.execute("SELECT created_at, mode FROM web_tasks WHERE id=?", (task_id,)).fetchone()
+    _before_nervous(db, task_id, now)
     db.execute("DELETE FROM web_tasks WHERE id=?", (task_id,))     # an action task's episodes go by trigger (30)
     _web_tombstones(db, "task", [task_id], now)
     _forget_nervous(db, task_id, mode, now)
@@ -2576,6 +2577,12 @@ def _forget_research_core(db, task_id, now, marks=None, transcript=None):
     effects[METRICS_FROM] = created
     urls, shas = _unreferenced(db, {u for r in sources for u in r[:3] if u}, {r[3] for r in sources if r[3]})
     return effects, {"urls": urls, "sha256": shas}
+
+
+def _before_nervous(db, task_id, now):
+    """What the nervous record must do while the task's episodes are still held (CONTINUAL: the routes)."""
+    from ..nervous import record
+    record.before_forget(db, task_id, now)
 
 
 def _forget_nervous(db, task_id, mode, now):
