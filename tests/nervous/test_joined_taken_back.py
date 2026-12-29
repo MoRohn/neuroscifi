@@ -7,7 +7,7 @@ from nervous_typedkit import Person, renaming
 from neuroscifi.instance import checkpoints, learning_gate as gate, store
 from neuroscifi.instance.errors import NotFound
 from neuroscifi.nervous import learn, record, skills
-from test_consolidate_skills import SAY, due, free, in_use, says_first, says_other, two, worked
+from test_consolidate_skills import SAY, due, free, in_use, says_first, says_other, two, waiting, worked
 
 
 @pytest.fixture
@@ -94,3 +94,61 @@ def test_an_undo_of_a_joined_version_keeps_refusing_what_it_brought(me, rolled_b
         assert not says_other(me, n)
     me.sleep("cycle-3")
     assert [r["id"] for r in in_use(me)] == ([first["id"]] if rolled_back_first else []) and not says_other(me, 4)
+
+
+# ---- an undo of the one that was joined in -------------------------------------------------------------------------------
+
+def test_undoing_the_one_joined_in_ends_its_wording_at_once_and_keeps_the_other(me):
+    first, second, kept = joined(me)
+    assert says_other(me, 1)
+    more = me.ask(*renaming("a9.ini", "b9.ini", SAY)).episode["id"]               # (one more lesson in the other wording)
+    gate.undo(me.db, second["id"], me.clock())
+    assert not says_other(me, 2) and says_first(me, 3)
+    assert stands(me, second) == ("retired", "consolidated") and stands(me, first)[0] == "superseded"
+    assert stands(me, kept) == ("active", "validated") and refused(me, first) >= lessons(second) | {more}
+    assert refused(me, first).isdisjoint(lessons(first))
+    assert looked_at(me) == []                                                     # nothing sets the joined one aside
+    before = {t["id"] for t in record.trials(me.db, kept["id"])}
+    record.add_review(me.db, kept["id"], "inactive", me.clock())
+    assert looked_at(me) == ["keep"]
+    asked = {t["subject"] for t in record.trials(me.db, kept["id"]) if t["id"] not in before}
+    assert asked and not asked & lessons(second)                                   # nor is it asked what was taken back
+    me.sleep("cycle-3")
+    assert [r["id"] for r in in_use(me)] == [kept["id"]] and says_first(me, 4) and not says_other(me, 5)
+    with pytest.raises(NotFound):
+        gate.undo(me.db, second["id"], me.clock())
+
+
+def test_the_other_wording_stays_undone_in_a_restored_copy_and_the_first_still_works(me, tmp_path):
+    first, second, kept = joined(me)
+    archive = checkpoints.create(me.db, me.path, tmp_path / "cps", me.clock())["id"]
+    gate.undo(me.db, second["id"], me.clock())
+    checkpoints.restore(me.db, archive, tmp_path / "copy.sqlite", me.clock() + 100)
+    me.db.close()
+    me.path, me.db = tmp_path / "copy.sqlite", store.open_existing(tmp_path / "copy.sqlite")
+    me.clock.advance(200)
+    assert [r["id"] for r in in_use(me)] == [kept["id"]] and says_first(me, 1) and not says_other(me, 2)
+
+
+def test_the_one_joined_in_can_be_undone_after_the_first_version_was(me):
+    """The first undo refused what both do; the wording of the other is still answered until it is undone too."""
+    first, second, kept = joined(me)
+    gate.undo(me.db, first["id"], me.clock())
+    assert says_other(me, 1)
+    gate.undo(me.db, second["id"], me.clock())
+    assert not says_other(me, 2) and stands(me, kept)[0] == "active"
+
+
+def test_undoing_the_joined_version_after_the_one_joined_in_ends_both(me):
+    first, second, kept = joined(me)
+    gate.undo(me.db, second["id"], me.clock())
+    gate.undo(me.db, kept["id"], me.clock())
+    assert in_use(me) == [] and not says_first(me, 1) and not says_other(me, 2)
+
+
+def test_undoing_a_waiting_version_joined_from_two_in_use_takes_no_lesson_from_them(me, monkeypatch):
+    first, second, made = waiting(me, monkeypatch)
+    gate.undo(me.db, made["id"], me.clock())
+    assert stands(me, made) == ("retired", "owner") and refused(me, first) == set()
+    assert says_first(me, 1) and says_other(me, 2)
+    assert "quarantine" not in looked_at(me) and {r["id"] for r in in_use(me)} == {first["id"], second["id"]}

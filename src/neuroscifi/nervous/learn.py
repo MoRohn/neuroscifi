@@ -610,7 +610,10 @@ def regression_set(db, row: dict) -> list[dict]:
 
 
 def _newest_first(db, body: dict) -> list[str]:
-    held = [e for e in (record.episode(db, i) for i in dict.fromkeys(body["sources"] + body["held"])) if e is not None]
+    """A body's lessons that are held and that the owner did not take back."""
+    refused = record.refused_sources(db, skills._class_lineage(body))
+    held = [e for e in (record.episode(db, i) for i in dict.fromkeys(body["sources"] + body["held"])
+                        if i not in refused) if e is not None]
     return [e["id"] for e in sorted(held, key=lambda e: (-e["finished_at"], e["id"]))]
 
 

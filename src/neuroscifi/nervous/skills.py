@@ -1002,9 +1002,10 @@ def told(db, body: dict) -> list[dict]:
     """What each of a body's sources still held says: its request (`words`, `_wording`), its plan's intentions, the body's
     parameters as it bound them (`own`), and the listings its last and first look recorded. Of a skill drawn from more than
     one wording (as builds before CONTINUAL L24 made them) only the sources whose wording at least skill_k of its lessons,
-    the held-back ones too, were asked in."""
-    out, sources = [], body["sources"]
-    asked = [] if WORDING_GROWTH else [_asked(db, e) for e in dict.fromkeys(sources + body["held"])]
+    the held-back ones too, were asked in. A lesson the owner took back says nothing."""
+    refused = record.refused_sources(db, _class_lineage(body))
+    out, sources = [], [e for e in body["sources"] if e not in refused]
+    asked = [] if WORDING_GROWTH else [_asked(db, e) for e in dict.fromkeys(sources + body["held"]) if e not in refused]
     if len(set(asked)) > 1:
         k = config.load(db).config.skill_k
         sources = [e for e in sources if asked.count(_asked(db, e)) >= k]
@@ -1339,6 +1340,17 @@ def absorbed(db, lineage: str) -> list[dict]:
     return list(out.values())
 
 
+def _withdrawn(db, row: dict) -> set[str]:
+    """The lessons a joined version no longer uses because the owner took back the skill they came with (`take_back`): that
+    skill's own, and those asked in its words. Empty when nothing else is left of the version."""
+    body, refused = row["body"] or {}, record.refused_sources(db, _class_lineage(row))
+    if refused.issuperset(body.get("sources", ())):
+        return set()
+    theirs = {e for r in absorbed(db, row["lineage"]) for e in record.skill_sources(db, r["id"])} & refused
+    words = {_asked(db, e) for e in theirs}
+    return {e for e in refused if e in theirs or _asked(db, e) in words}
+
+
 def _by_owner(db, row: dict) -> bool:
     """Whether the owner put a version that is or was in use there (its ledger row, or its reason)."""
     return row["reason"] == "owner" or db.execute(
@@ -1348,12 +1360,13 @@ def _by_owner(db, row: dict) -> bool:
 
 def _unfit(db, row: dict) -> bool:
     """What is asked even of a version the owner put in use (CONTINUAL L19): whether the owner took it or a lesson of it
-    back, a lesson is no longer held, a skill it is built from is gone or has another body now (L20), or it can never
-    run (`_unchecked`)."""
+    back (but for one it does without, `_withdrawn`), a lesson is no longer held, a skill it is built from is gone or has
+    another body now (L20), or it can never run (`_unchecked`)."""
     from ..instance import learning_gate as gate
     body = {"sources": (), "held": (), **(row["body"] or {})}
+    gone = record.refused_sources(db, _class_lineage(row)).intersection(body["sources"])
     return gate.undone(db, gate.skill_change(db, row)) \
-        or not record.refused_sources(db, _class_lineage(row)).isdisjoint(body["sources"]) \
+        or bool(gone) and not gone <= _withdrawn(db, row) \
         or any(record.episode(db, e) is None for e in (*body["sources"], *body["held"])) \
         or any(not any(r["body_digest"] == pin.get("digest") for r in record.skills(
             db, lineage=pin.get("lineage") or "", state=("active", "superseded"))) for pin in body.get("uses") or ()) \
@@ -1517,15 +1530,33 @@ def _refuse_sources(db, row: dict, spared=()) -> None:
     use or superseded, nor the one in use now, names them; or one only tried itself on them, and never admitted their words) are refused for its
     lineage, as any undo is (learning_gate.refuse): for good, carried by a restore, and gone with the episode
     (record.py). `spared`: those of the skills joined into it, which a rollback (`rollback`, not an undo) leaves free to be
-    learned from again."""
+    learned from again. Another skill of the class in use keeps its own lessons; one that this skill was joined into gives
+    up those it had from it, and what else it was taught in words only this one brought."""
     from ..instance import learning_gate as gate
     before = [r for r in record.skills(db, lineage=row["lineage"], state=("active", "superseded"))
               if r["version"] < row["version"] or r["state"] == "active" and r["id"] != row["id"]]
+    others = [r for r in _of_class(db, row) if r["state"] == "active" and r["lineage"] != row["lineage"] and r["body"]]
+    into = _into(db, row)
+    before += [r for r in others if r not in into]
     named = {e for r in before for e in record.skill_sources(db, r["id"])}
     words = {_asked(db, e) for r in before for e in r["body"]["sources"]}
     for episode_id in record.skill_sources(db, row["id"]):
         if episode_id not in spared and (episode_id not in named or _asked(db, episode_id) not in words):
             gate.refuse(db, f"skill.{_class_lineage(row)}.{episode_id}")
+    mine = set(record.skill_sources(db, row["id"]))
+    for joined in into:
+        kept = [r["id"] for r in (*record.skills(db, lineage=joined["lineage"]), *absorbed(db, joined["lineage"]))
+                if mine.isdisjoint(record.skill_sources(db, r["id"]))]
+        only = {_asked(db, e) for e in mine} - {_asked(db, e) for i in kept for e in record.skill_sources(db, i)}
+        for episode_id in record.skill_sources(db, joined["id"]):
+            if _asked(db, episode_id) in only:
+                gate.refuse(db, f"skill.{_class_lineage(row)}.{episode_id}")
+
+
+def _into(db, row: dict) -> list[dict]:
+    """The skills in use that a skill was joined into."""
+    return [r for r in _of_class(db, row) if r["state"] == "active" and r["lineage"] != row["lineage"]
+            and row["id"] in {a["id"] for a in absorbed(db, r["lineage"])}]
 
 
 def _lost_in_use(db, lineage: str) -> dict | None:
@@ -1628,13 +1659,14 @@ def retire(db, skill_id: str, now: float) -> dict:
 def take_back(db, skill_id: str, now: float) -> dict:
     """The owner's undo of a skill in any state (CONTINUAL L25): one in use is rolled back, one waiting or set aside is
     retired, one that already left use stays where it is; each time its own sources are refused, and a review still due is
-    closed. Returns the skill as it was; Conflict for one the owner already took back."""
+    closed. The version in use that it was joined into stays in use for the other words alone. Returns the skill as it was; Conflict for one the owner already took back."""
     from ..instance import learning_gate as gate
     with record.transaction(db):
         row = _row(db, skill_id)
         if row["state"] == "active":
             demote(db, skill_id, now, reason="owner")
-        elif gate.undone(db, gate.skill_change(db, row)):
+        elif gate.undone(db, gate.skill_change(db, row)) and not (_into(db, row) and set(
+                record.skill_sources(db, skill_id)) - record.refused_sources(db, _class_lineage(row))):
             raise Conflict(f"skill {skill_id} was taken back already")
         elif row["state"] in ("proposed", "eligible", "quarantined"):
             retire(db, skill_id, now)
