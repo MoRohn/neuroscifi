@@ -65,7 +65,8 @@ def effect_of(db, held: dict) -> str | None:
             return None
     except ValidationError:                             # (some of it a project's)
         return None
-    episodes = [ref for kind, ref in evidence if kind == "episode"]
+    episodes = [ref for kind, ref in evidence if kind == "episode" and db.execute(  # (what failed did nothing that says)
+        "SELECT 1 FROM nervous_episodes WHERE id=? AND outcome='verified'", (ref,)).fetchone()]
     effect = learn.effect(db, episodes)
     return effect if effect in vocab.LOOKS else None
 

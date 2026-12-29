@@ -3,9 +3,10 @@ learning sub-steps for a cycle, and the hourly pass with neither (rest/work.py b
 one queue, and a step is held under one lease, so what one of them took is busy for the others.
 
 One call: tidy up (`process.recover`, the forecasts whose window closed), answer and write what is foreseen in each
-project (growth/anticipate.py), then notice needs in the lessons of ordinary use (`nervous.learn.needs`; the lessons of one
-project, or of none, never counted or drawn on together with another's), queue the next step of each, then do steps, best
-first (planner.rank, planner.screen), while there is time. Which way each choice is made is the method version in force
+project (growth/anticipate.py), then notice needs in the requests that did not go well (growth/signs.py; one waits until
+there are lessons) and in the lessons of ordinary use (`nervous.learn.needs`; the lessons of one project, or of none, never
+counted or drawn on together with another's), queue the next step of each, then do steps, best first (planner.rank,
+planner.screen), while there is time. Which way each choice is made is the method version in force
 (`_Worker.version`, growth/methods.py), and a skill is linked to those it was made with. A
 caller without a period or a cycle can hold no step (growth_steps.owner_ref), so it notices and queues only.
 
@@ -42,7 +43,7 @@ import time
 
 from ..instance import ablation, store as instance_store
 from ..instance.errors import LostLease
-from . import anticipate, forecasts, lifecycle, loop, methods, outside, planner, process, queue, rules, store, vocab
+from . import anticipate, forecasts, lifecycle, loop, methods, outside, planner, process, queue, rules, signs, store, vocab
 from .process import Plan, Result, Stopped
 
 DAY = 86400.0
@@ -139,15 +140,20 @@ class _Worker:
         process.settle(self.db, self.now, observed=lambda f: anticipate.observed(self.db, f))
         if "anticipation" not in self.off:
             anticipate.foresee(self.db, self.now, self.tomorrow(), scripted=self.scripted)
+        signs.note(self.db, self.now)
         for need in learn.needs(self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
+            if signs.holds_back(self.db, need):
+                continue
             foreseen = "anticipation" not in self.off and anticipate.expected(
                 self.db, need["owner"], need["intent_class"], self.now)
-            process.notice(self.db, kind="upgrade" if need["skill"] else "atomic",
-                           source="forecast" if foreseen else "repeat_success", project=need["owner"],
-                           environment=need["environment"], env_class=need["env_class"],
-                           effect_class=need["intent_class"], components=(need["skill"],) if need["skill"] else (),
-                           shape={"verbs": need["verbs"]}, evidence=[("episode", e) for e in need["episodes"]],
-                           now=self.now)
+            noted = process.notice(
+                self.db, kind="upgrade" if need["skill"] else "atomic",
+                source="forecast" if foreseen else "repeat_success", project=need["owner"],
+                environment=need["environment"], env_class=need["env_class"], effect_class=need["intent_class"],
+                components=(need["skill"],) if need["skill"] else (), shape={"verbs": need["verbs"]},
+                evidence=[("episode", e) for e in need["episodes"]], now=self.now)
+            if noted.how == "merged" and signs.waits(store.get(self.db, noted.id)):
+                process.queue_next(self.db, noted.id, self.now)     # (what it waited for is there)
         for gap in () if "composites" in self.off else learn.gaps(
                 self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])]),
                 cover=self.version("development", "cover")[1]):
@@ -170,6 +176,8 @@ class _Worker:
                 process.answer_retention(self.db, held["id"], self.now)
                 self.owe_retest(held["id"])
             elif held["kind"] in process.ACQUIRED:
+                if signs.waits(held):
+                    continue
                 process.queue_next(self.db, held["id"], self.now)
             elif held["kind"] == "research" and "discovery" not in self.off:
                 outside.go_on(self.db, held, self.now, self.research)
