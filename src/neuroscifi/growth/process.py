@@ -79,10 +79,11 @@ def _held(db, kind: str, ref: str) -> bool:
 # ---- one need, one opportunity -----------------------------------------------------------------------------------------
 
 def notice(db, *, kind: str, source: str, environment: str, env_class: str, effect_class: str, shape: dict, evidence,
-           now: float, components=(), project: str | None = None, parent: str | None = None, depth: int = 0) -> Noticed:
+           now: float, components=(), project: str | None = None, parent: str | None = None, depth: int = 0,
+           counts: dict | None = None) -> Noticed:
     """What Rest, Sleep or ordinary use found. The same kind, place, effect and component lineages (`components`:
     skill ids, any version) are the same need: an open opportunity gains the evidence it lacks. `suppressed`: closed
-    before, and every reference was seen then. `held`: another change of method is open. `gone`: the evidence, or a
+    before, and every reference was seen then (with `counts`: and was counted alike). `held`: another change of method is open. `gone`: the evidence, or a
     component, is no longer held; what was forgotten starts nothing."""
     evidence = list(dict.fromkeys((k, str(r)) for k, r in evidence))
     for ref_kind, _ref in evidence:
@@ -95,7 +96,7 @@ def notice(db, *, kind: str, source: str, environment: str, env_class: str, effe
         lineages = sorted({p["lineage"] for p in parts})
         noted = store.note(db, kind=kind, source=source, environment=environment, env_class=env_class,
                            effect_class=effect_class, shape=shape, evidence=evidence, now=now, lineages=lineages,
-                           project=project, parent=parent, depth=depth)
+                           project=project, parent=parent, depth=depth, counts=counts)
         if not noted.new:
             held = store.get(db, noted.id)
             same = held["digest"] == store.digest_of(db, kind, environment, env_class, effect_class, lineages,

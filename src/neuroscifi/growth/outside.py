@@ -4,9 +4,10 @@ also takes it from its own tasks and from the night's exploration limit (sleep/p
 of Rest. Both are off until the owner's recorded enablement of autonomous research, and until then the look holds with one
 written abstention.
 
-What is sent: `query(...)`, words of the fixed lists of vocab.py chosen by one word of nervous.learn.EFFECTS. No function
-here takes a request, a path, a file's or a project's name, and what rests on a project is never looked for. The task goes
-through autonomous research's one admission, its ledgers and its privacy screen, then growth's own count of the day.
+What is sent: `query(...)`, words of the fixed lists of vocab.py chosen by one word of nervous.learn.EFFECTS and the type of
+source the look is for (a tool's manual, a repository, a paper: one a look, one after the other). No function here takes a
+request, a path, a file's or a project's name, and what rests on a project is never looked for. The task goes through
+autonomous research's one admission, its ledgers and its privacy screen, then growth's own count of the day.
 
 What comes back is read as data: the addresses of a closed list of hosts, a digest of the text, and which of a fixed list
 of phrases it holds. A page in which the injection scan finds an instruction gives no hint. A hint says which variants a
@@ -25,6 +26,7 @@ from .process import Result, Stopped
 
 HOUR, DAY = 3600.0, 86400.0
 KEEP = 30 * DAY                                     # a look that could not be carried out by then expires
+APART = 2 * DAY                                     # between two looks for the same (budgets counts an opportunity so, too)
 WAIT = 900.0                                        # between two looks at an unfinished task
 # what an acquisition ended with that a look outside may help with: its skill was tried and did not hold, or none was made
 FAILED = ("trial_failed", "insufficient", "not_inducible")
@@ -71,30 +73,41 @@ def effect_of(db, held: dict) -> str | None:
 # ---- when ------------------------------------------------------------------------------------------------------------
 
 def note(db, now: float) -> None:
-    """One look for an acquisition that failed on the person's own files, unless there is one for it, or one in the last
-    KEEP seconds for something that does the same."""
+    """One look for an acquisition that failed on the person's own files, for one type of source: the next that neither it
+    nor, in the last KEEP seconds, anything that does the same was looked for in (vocab.LOOKS has their order). No look
+    follows another for the same before APART, or while that is open, or once a skill does what failed."""
     held = store.opportunities(db)
     looks = [o for o in held if o["kind"] == "research"]
-    looked, asked = {o["parent"] for o in looks}, None
+    done, recent = {o["digest"] for o in held if o["state"] == "active"}, None
     for need in held:
-        if need["kind"] not in process.ACQUIRED or need["decision_reason"] not in FAILED or need["id"] in looked \
+        if need["kind"] not in process.ACQUIRED or need["decision_reason"] not in FAILED or need["digest"] in done \
                 or need["environment"] != "files" or need["depth"] >= vocab.MAX_DEPTH \
                 or process.standing(db, need, now):
             continue
         effect = effect_of(db, need)
-        if asked is None:
-            asked = {effect_of(db, o) for o in looks if o["created_at"] > now - KEEP}
-        if effect is None or effect in asked:
+        if recent is None:
+            recent = [(effect_of(db, o), o) for o in looks if o["created_at"] > now - KEEP]
+        same = [o for of, o in recent if of == effect]
+        if effect is None or any(o["state"] in vocab.UNDECIDED_STATES or o["created_at"] > now - APART for o in same):
             continue
-        asked.add(effect)
+        looked = {_turn(o) for o in same + [o for o in looks if o["parent"] == need["id"]]}
+        turn = next((n for n in range(len(vocab.LOOKS[effect])) if n not in looked), None)
+        if turn is None:
+            continue
         with store.transaction(db):
             noted = process.notice(db, kind="research", source="rejected_candidate", environment=need["environment"],
-                                   env_class=need["env_class"], effect_class=need["effect_class"], shape={},
+                                   env_class=need["env_class"], effect_class=need["effect_class"], shape={"look": turn},
                                    evidence=[("episode", r) for _, k, r in store.refs(
                                        db, "opportunity", need["id"], "evidence") if k == "episode"],
-                                   now=now, parent=need["id"], depth=need["depth"] + 1)
+                                   now=now, parent=need["id"], depth=need["depth"] + 1, counts={"look": turn})
             if noted.how == "new":
                 store.update(db, noted.id, now, expires_at=now + KEEP)
+                recent.append((effect, store.get(db, noted.id)))
+
+
+def _turn(look: dict) -> int:
+    """Which of the queries of vocab.LOOKS a look asks: its place there."""
+    return look["shape"].get("look", 0)
 
 
 def permitted(db, cap: int) -> bool:
@@ -158,7 +171,7 @@ def submit(worker, step, renew) -> Result:
     effect = effect_of(db, held)
     if effect is None:
         return Result(state="failed", why="not_asked")
-    words = query(*vocab.LOOKS[effect])
+    words = query(*vocab.LOOKS[effect][_turn(held)])
     admitted = autonomy.admission(db, now, path=worker.mode, offered=[{
         "kind": "capability", "key": _CAPABILITY + held["digest"], "statement": words, "mode": "quick_lookup",
         "info_gain": 1.0, "signals": {"gap": 1.0}}])

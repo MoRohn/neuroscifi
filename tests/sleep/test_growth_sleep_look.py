@@ -70,7 +70,7 @@ def test_a_night_looks_outside_reads_what_came_and_says_so_in_its_own_record(wor
     assert ck.night(world, passes=1)["state"] == "running"
     (task,), (item,), (step,) = lk.tasks(world), items(world), looks(world)
     assert (step["mode"], step["state"]) == ("sleep", "done")
-    assert task["objective"] in {outside.query(*look) for look in vocab.LOOKS.values()}
+    assert task["objective"] in {outside.query(*look) for looks_ in vocab.LOOKS.values() for look in looks_}
     assert (item["kind"], item["ref"], item["task"], item["status"]) == (
         "question", f"opportunity:{lk.look(world)['id']}", f"task:{task['id']}", "submitted")
     lk.research(world, web, {lk.MANUAL: lk.SAYS})

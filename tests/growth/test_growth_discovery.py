@@ -51,8 +51,13 @@ def test_every_token_of_every_query_that_can_be_built_is_in_the_fixed_lists(outs
     assert len(set(every)) == len(every) == 3 * 10 * 6 * 5
     assert {w for q in every for w in q.split()} <= allowed
     assert all(re.fullmatch("[a-z0-9 ]+", w) for w in every)
-    assert {outside.query(*look) for look in vocab.LOOKS.values()} <= set(every)
+    looks = [look for of in vocab.LOOKS.values() for look in of]
+    assert len({outside.query(*look) for look in looks}) == len(looks) == 3 * 8
+    assert {outside.query(*look) for look in looks} <= set(every)
     assert set(vocab.LOOKS) == set(learn.EFFECTS)
+    for of in vocab.LOOKS.values():                     # each type of source once, about the same thing
+        assert {look[0] for look in of} == set(vocab.TEMPLATES) == set(vocab.SOURCE_TYPES) and len(of) == 3
+        assert len({look[1:] for look in of}) == 1
 
 
 @pytest.mark.parametrize("bad", [("blog", 0, 0, 0), ("tool", 99, 0, 0), ("tool", -1, 0, 0), ("tool", True, 0, 0),
@@ -69,8 +74,8 @@ TEXTUAL = {"text", "objective", "request", "said", "path", "name", "file", "fold
 def flow_problems(source):
     """What breaks the rule that only `query`'s answer is sent: a parameter named for text outside `query` and the
     functions that read pages, and a value sent to `prepare` or offered as a statement that is not `words`, with `words`
-    set to anything but query(*vocab.LOOKS[effect]), the
-    word learn.effect gave for episode ids."""
+    set to anything but query(*vocab.LOOKS[effect][_turn(held)]): the word learn.effect gave for episode ids, and a place
+    that _turn, a number growth wrote, says."""
     tree, out = ast.parse(source), set()
     for f in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
         names = {a.arg for a in (*f.args.posonlyargs, *f.args.args, *f.args.kwonlyargs)}
@@ -79,7 +84,7 @@ def flow_problems(source):
         sets = [n for n in ast.walk(f) if isinstance(n, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id == "words" for t in n.targets)]
         out |= {"words = " + ast.unparse(n.value) for n in sets
-                if ast.unparse(n.value) != "query(*vocab.LOOKS[effect])"}
+                if ast.unparse(n.value) != "query(*vocab.LOOKS[effect][_turn(held)])"}
         out |= {"effect = " + ast.unparse(n.value) for n in ast.walk(f) if isinstance(n, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id == "effect" for t in n.targets) and not re.fullmatch(
                 r"learn\.effect\(db, episodes\)|effect_of\(db, (held|need)\)( if found else None)?", ast.unparse(n.value))}
@@ -99,7 +104,7 @@ def flow_problems(source):
 
 def test_only_the_built_words_are_sent_and_no_function_takes_the_owners_words(outside):
     source = inspect.getsource(outside)
-    assert "orchestrator.prepare(db, words" in source and "query(*vocab.LOOKS[effect])" in source
+    assert "orchestrator.prepare(db, words" in source and "query(*vocab.LOOKS[effect][_turn(held)])" in source
     assert flow_problems(source) == set()
     assert list(inspect.signature(outside.query).parameters) == ["type", "operation", "shape", "name"]
     assert list(inspect.signature(learn.effect).parameters) == ["db", "episode_ids"]
@@ -172,6 +177,71 @@ def test_a_look_is_one_task_through_the_ledgers_and_its_opportunity_ends_with_wh
     assert world.skills()[0]["state"] == "retired"                     # nothing found made a skill
 
 
+def test_each_type_of_source_is_looked_in_once_one_after_the_other(world, monkeypatch, web, outside):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    for n, after in enumerate((0.0, 2.1 * DAY, 2.1 * DAY)):
+        if n:
+            world.machine.awake(1.5 * DAY)                              # not yet: two days apart, whatever came
+            lk.advance(world)
+            assert len(lk.tasks(world)) == n
+            world.machine.awake(after - 1.5 * DAY)
+        assert lk.advance(world)["steps"] == 1
+        lk.research(world, web, {})
+        world.machine.awake(3600)
+        lk.advance(world)
+    want = [" ".join(outside.query(*look).split()) for look in vocab.LOOKS["move_path"]]
+    assert [t["objective"] for t in lk.tasks(world)] == want and len(set(want)) == 3
+    for _ in range(3):                                                  # then none, for this need or another of the same
+        world.machine.awake(2.1 * DAY)
+        lk.advance(world)
+    assert len(lk.tasks(world)) == 3
+    assert [o["shape"] for o in reversed(growth.opportunities(world.db)) if o["kind"] == "research"] == [
+        {"look": 0}, {"look": 1}, {"look": 2}]
+
+
+def looks(world):
+    return [o for o in growth.opportunities(world.db) if o["kind"] == "research"]
+
+
+def ended(world):
+    """The running look's task failed, and that was read."""
+    with store.write(world.db):
+        world.db.execute("UPDATE web_tasks SET status='failed', finished_at=? WHERE origin='curiosity'", (world.clock(),))
+    world.machine.awake(3600)
+    lk.advance(world)
+
+
+def test_a_look_waits_for_the_one_before_it(world, monkeypatch):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    lk.advance(world)
+    world.machine.awake(5 * DAY)                                        # its task has not ended
+    lk.advance(world)
+    assert len(lk.tasks(world)) == len(looks(world)) == 1
+    ended(world)
+    lk.advance(world)
+    assert len(looks(world)) == 2
+
+
+def test_no_look_follows_once_a_skill_does_what_failed(world, monkeypatch, outside):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    lk.advance(world)
+    ended(world)
+    need = next(o for o in growth.opportunities(world.db) if o["kind"] == "atomic")
+    again = growth.note(world.db, **{k: need[k] for k in ("kind", "source", "environment", "env_class", "effect_class", "shape")},
+                        evidence=[("episode", world.rename(3).episode["id"])], now=world.clock())
+    assert again.new and growth.get(world.db, again.id)["digest"] == need["digest"]
+    ck.growthkit.walk(world.db, again.id, *ck.growthkit.TO_GATED, "active", now=world.clock())
+    world.machine.awake(3 * DAY)
+    outside.note(world.db, world.clock())
+    assert len(looks(world)) == 1
+    growth.advance(world.db, again.id, "active", "lapsed", world.clock())
+    outside.note(world.db, world.clock())
+    assert len(looks(world)) == 2
+
+
 def test_no_word_of_the_owners_is_in_any_query_or_request(world, monkeypatch, web):
     with store.write(world.db):
         world.db.execute("INSERT INTO web_knowledge(key, version, statement, status, confidence, uncertainty, "
@@ -190,7 +260,7 @@ def test_no_word_of_the_owners_is_in_any_query_or_request(world, monkeypatch, we
 
 def _queries():
     from neuroscifi.growth import outside
-    return {outside.query(*look) for look in vocab.LOOKS.values()}
+    return {outside.query(*look) for of in vocab.LOOKS.values() for look in of}
 
 
 def tagged(world, name="Harbour House"):

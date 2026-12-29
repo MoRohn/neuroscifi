@@ -61,11 +61,12 @@ TEMPLATES = {"repository": "open source {name} {operation} {shape} edge cases",
              "tool": "{name} {operation} {shape} manual edge cases"}
 SHAPES = ("folder", "text", "lines", "csv", "json", "ini")
 PUBLIC_NAMES = ("python", "bash", "coreutils", "pandas", "jq")
-# what the requests did (nervous.learn.EFFECTS) -> the query asked for it: a template, and places in OPERATIONS, SHAPES
-# and PUBLIC_NAMES
-LOOKS = {"move_path": ("tool", 1, 0, 0), "make_dir": ("tool", 2, 0, 0),
-         "remove_path": ("tool", 3, 0, 0), "sorted_unique": ("tool", 5, 1, 2), "column_of": ("tool", 6, 3, 0),
-         "rows_as_json": ("tool", 7, 4, 0), "ini_value": ("tool", 8, 5, 0), "counted": ("tool", 9, 1, 2)}
+# what the requests did (nervous.learn.EFFECTS) -> the queries asked for it, one look at a time in this order, one a type of
+# source: a template, and places in OPERATIONS, SHAPES and PUBLIC_NAMES
+_ABOUT = {"move_path": (1, 0, 0), "make_dir": (2, 0, 0), "remove_path": (3, 0, 0), "sorted_unique": (5, 1, 2),
+          "column_of": (6, 3, 0), "rows_as_json": (7, 4, 0), "ini_value": (8, 5, 0), "counted": (9, 1, 2)}
+LOOKS = {effect: tuple((sought, *places) for sought in ("tool", "repository", "paper"))
+         for effect, places in _ABOUT.items()}
 # a phrase of a page (lower case, single spaces) -> the edge case it names
 PHRASES = {"spaces in file names": 0, "spaces in filenames": 0, "names with spaces": 0, "names containing spaces": 0,
            "non-ascii": 1, "unicode file names": 1, "unicode filenames": 1, "leading dot": 2, "hidden files": 2,
