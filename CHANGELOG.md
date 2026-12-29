@@ -119,6 +119,10 @@ mistake.
 - When you forget a task, what a skill learned from it did no longer counts in choosing how to act.
 - If you restore a checkpoint from before two skills became one, or from before a skill got a new version, neither
   version is in use afterwards, and the model does those requests.
+- Neuro no longer learns a skill that it could never use. This happened when a request had a part that no check named,
+  such as "Make a folder reports; then make a.txt read-only". `nsf growth show` now gives the reason. A skill of that
+  kind you already have is set aside when it is next reviewed (while Rest is on) or when you restore a checkpoint. The
+  model does those requests, as before.
 
 ## 1.1.5 (2026-12-24)
 

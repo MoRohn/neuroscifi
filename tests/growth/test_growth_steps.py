@@ -5,7 +5,7 @@ import pytest
 
 import chainkit as ck
 from chainkit import DAY
-from neuroscifi.growth import planner, queue
+from neuroscifi.growth import planner, queue, view
 from neuroscifi.instance import store
 from neuroscifi.nervous import config as nervous_config, learn, record, trials
 from neuroscifi.rest import work
@@ -104,6 +104,18 @@ def test_a_skill_that_fails_its_trials_is_retired_and_its_need_rejected(world, m
     (skill,) = world.skills()
     assert skill["state"] == "retired" and world.opportunity["state"] == "rejected"
     assert ck.advance(world)["steps"] == 0 and len(world.skills()) == 1           # the same lessons start nothing again
+
+
+def test_a_skill_that_could_never_be_found_by_its_goal_is_not_built_and_the_reason_is_kept(tmp_path, monkeypatch):
+    world = ck.World(tmp_path, monkeypatch, enabled=True)
+    for name, path in (("reports", "a.txt"), ("drafts", "b.txt"), ("archive", "c.txt")):
+        done = world.ask(f"Make a folder named {name}; then make {path} read-only", [path], [ck.typed.there(name)],
+                         [ck.typed.make(name), ("set_permissions", {"path": path, "change": "read_only"})])
+        assert done.outcome == "verified"
+    ck.advance(world)
+    assert world.skills() == []
+    assert (world.opportunity["state"], world.opportunity["decision_reason"]) == ("rejected", "goal_incomplete")
+    assert view.why("goal_incomplete") == view.WHY["goal_incomplete"]
 
 
 def test_a_step_that_keeps_raising_is_given_up(world, monkeypatch):
