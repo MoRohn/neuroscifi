@@ -68,7 +68,7 @@ def test_the_families_of_the_namespaces_are_disjoint_and_their_number_is_known()
     families = {ns: [f.id for f in cases.families(ns)] for ns in cases.NAMESPACES}
     assert not (set(families["dev"]) & set(families["study"]) or set(families["dev"]) & set(families["confirm"])
                 or set(families["study"]) & set(families["confirm"]))
-    # Fewer than the 16 needs of section 11 and the 12 families of section 10.5: docs/continual/ADDENDUM-1-PROPOSED.md.
+    # Fewer than the 16 needs of section 11 and the 12 families of section 10.5: docs/continual/ADDENDUM-1.md.
     assert {ns: (len(ids), len(set(ids))) for ns, ids in families.items()} == {
         "dev": (48, 48), "study": (9, 9), "confirm": (9, 9)}
 

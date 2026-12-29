@@ -394,7 +394,26 @@ def test_the_manifest_says_whether_the_size_is_the_registered_one(sealed, tmp_pa
     assert {n: d["registered"] for n, d in held["designs"].items()} == {"small": False, "plain": False}
     assert held["designs"]["small"] == {"offered": 6, "assessed": 3, "streams": 2, "registered": False,
                                         "snapshots": [["original", 0], ["early", 2], ["late", 6]]}
-    (tmp_path / "r").mkdir()
-    outcome = {"outcome": (streams.REGISTERED["outcome"], range(streams.STREAMS))}
-    streams.write(tmp_path / "r", streams.build("dev", outcome))
-    assert streams.load(tmp_path / "r/dev")["manifest"]["designs"]["outcome"]["registered"] is True
+
+
+def test_only_a_confirm_set_of_the_registered_size_is_marked_registered_and_no_false_mark_loads(tmp_path, monkeypatch):
+    """Diagnostics and rehearsals keep their mark whatever their size. Made-up families stand in for missing needs."""
+    pool = [cases.Family(f"made-up-{n}", f.variants) for n, f in enumerate(cases.families("study") * 2)]
+    monkeypatch.setattr(cases, "families", lambda namespace: pool)
+    key = tmp_path / "k"
+    key.write_bytes(b"a key made up for this test, nothing else")
+    outcome = streams.REGISTERED["outcome"]
+
+    def marked(namespace, name, count):
+        built = streams.build(namespace, {name: (outcome, range(count))}, key_file=key if namespace == "confirm" else None)
+        return built["designs"][name]["registered"]
+    assert [marked(*x) for x in (("confirm", "outcome", 24), ("confirm", "outcome", 23), ("confirm", "other", 24),
+                                 ("study", "outcome", 24), ("dev", "outcome", 24))] == [True] + [False] * 4
+    built = streams.build("dev", {"outcome": (outcome, range(2))})
+    built["designs"]["outcome"]["registered"] = True
+    _refused_when_written_and_when_loaded(built, "marked as the registered one", _made(tmp_path / "r"), monkeypatch)
+
+
+def _made(folder):
+    folder.mkdir()
+    return folder

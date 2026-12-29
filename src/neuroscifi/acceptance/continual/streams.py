@@ -65,6 +65,14 @@ REGISTERED = {"recursive": Design(60, 16, (("original", 0), ("early", 20), ("mid
 STREAMS = 24
 
 
+def _registered(namespace: str, name: str, design: Mapping) -> bool:
+    """Only `confirm` carries confirmatory figures; anything else is a diagnostic (sections 4 and 15, addendum 1)."""
+    known = REGISTERED.get(name)
+    return namespace == "confirm" and known is not None and design["streams"] == STREAMS and \
+        (design["offered"], design["assessed"]) == (known.offered, known.assessed) and \
+        design["snapshots"] == [list(s) for s in known.snapshots]
+
+
 # --- building -------------------------------------------------------------------------------------------------------
 
 def _request(r: cases.Request) -> dict:
@@ -161,10 +169,12 @@ def build(namespace: str, plan: Mapping[str, tuple[Design, Sequence[int | str]]]
     roots = {s: cases.root(namespace, s, key_file=key_file, key_sha256=key_sha256) + "|stream" for s in seeds}
     built = {"namespace": namespace, "designs": {
         name: {"offered": d.offered, "assessed": d.assessed, "snapshots": [list(s) for s in d.snapshots],
-               "streams": len(given), "registered": d == REGISTERED.get(name) and len(given) == STREAMS}
+               "streams": len(given)}
         for name, (d, given) in plan.items()},
         "streams": [_stream(namespace, name, d, str(s), roots[str(s)]) for name, (d, given) in plan.items()
                     for s in given]}
+    for name, design in built["designs"].items():
+        design["registered"] = _registered(namespace, name, design)
     return built | ({"key_sha256": hashlib.sha256(Path(key_file).read_bytes()).hexdigest()} if key_file else {})
 
 
@@ -206,6 +216,8 @@ def _check_part(part: Mapping, namespace: str) -> dict[str, int]:
 def _check(held: Mapping, streams: Sequence[Mapping]) -> None:
     namespace, seen = held["namespace"], []
     _hold(namespace in cases.NAMESPACES, "no such namespace")
+    _hold(all(d["registered"] is _registered(namespace, n, d) for n, d in held["designs"].items()),
+          "a design is wrongly marked as the registered one, or not marked")
     count = {name: sum(s["design"] == name for s in streams) for name in held["designs"]}
     _hold(count == {n: d["streams"] for n, d in held["designs"].items()} and sum(count.values()) == len(streams),
           "a stream is missing or belongs to no design")

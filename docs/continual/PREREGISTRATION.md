@@ -407,4 +407,32 @@ Each line is filled by an addendum below, before the event it governs.
 | Rerun noise of the unchanged incumbent | owed before any margin is used |
 | Hashes of the live run's sets | owed at arming |
 
-No addendum yet.
+### Addendum 1 (2026-12-28). What a need is counted as, and what the sealed sets can carry
+
+This version of the file replaces `82a6da7698473923fcd2ea32176bc9bcdd1715ada1a2ec92b93d83f11e137472`. The addendum was
+accepted by the lead, before any set was sealed and before any study was run. The lead is an AI in the builders' chain,
+not the owner and not a human. The owner may overrule it by a later addendum. The readings compared and the alternatives rejected are in
+`docs/continual/ADDENDUM-1.md`.
+
+1. **Clarified: a need is a family.** Under section 5, parameter variants of one operation are one need. A *family* is
+   a set of operations with the way they feed each other. Which permission is set, which file, which name, which wording,
+   and one operation asked for more than once are parameters. An *instance* is a family with its parameters and
+   files drawn. New instances serve as cues, competence check and retest of one need. They never raise the count of needs.
+2. **Clarified: "fresh" in section 11.** A need is fresh at a snapshot when its family is offered nowhere in that
+   stream and no other need has the same content. Snapshots of one stream may assess the same families in new instances,
+   because each starts from a fresh library and its state is discarded.
+3. **What there is.** The exclusions of section 4 leave four base operations. Combined in up to three steps they give 18
+   families: 9 in `study` and 9 in `confirm`, none in both and none in `dev`.
+4. **What cannot be met.** Section 11 asks for 60 offered and 16 fresh needs, so 76 different needs in a stream. Section 9
+   asks for 16 assessed needs in a stream. Section 10.5 plans 24 families and asks for 12 at least. Each set has 9.
+5. **The unit of section 10.5 is the stream**, 24 planned and 12 at least, as in the other outcome studies. The families
+   share operations, so they are not independent, and no interval is taken over them. Every report prints
+   the number of different families beside the number of streams.
+6. **Consequence.** The confirmatory comparisons of sections 10.1, 10.3, 10.4, 10.5 and 11 are reported `inconclusive`,
+   reason: too few different needs (section 14, "sample is too small"). They are not run at a smaller size to obtain an
+   interval. The claim of recursive improvement is not made. An observed failed criterion still takes precedence and is
+   a `failure`.
+7. **What stays possible.** The fault cases and protection checks of these sections; sections 10.2, 10.6 and 10.7, whose
+   units are days, profiles and planted faults; and rehearsals on smaller designs. A smaller design is marked as not
+   the registered one in its manifest and is reported as a diagnostic, without a margin, an interval or a verdict.
+8. **When it ends.** A later addendum, made before the run it governs, may admit more operations or change the sets.

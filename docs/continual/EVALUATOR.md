@@ -79,9 +79,17 @@ none assessed that the stream offers. The other times, such as four new needs a 
 stand at the top of `streams.py`.
 
 **The registered sizes cannot be built.** They take 76 or 16 different needs in a stream, and `study` and `confirm` have
-9 each. `build` refuses and never makes a design smaller. What follows from that is proposed in
-[ADDENDUM-1-PROPOSED.md](ADDENDUM-1-PROPOSED.md) and waits for a decision. A smaller design can be asked for by name and is
-marked `"registered": false`.
+9 each. `build` refuses and never makes a design smaller. Addendum 1 of the registration says what follows
+([ADDENDUM-1.md](ADDENDUM-1.md) has the reasons), and the code holds to it:
+
+- `verdicts.confirmatory(section, criteria)` gives the verdict of a comparison of section 10 or 11. For 10.1, 10.3, 10.4, 10.5 and 11 it
+  gives `inconclusive`, reason "too few different needs", whatever the criteria show. Only an observed failed
+  criterion changes that: it is a `failure`. `recursive_claim` does the same and takes no interval.
+- Only a `confirm` set of the registered design and size is marked `"registered": true`. The loader refuses a false mark.
+- `verdicts.compare` refuses every other design. `verdicts.diagnostic` gives counts for it, with the number of streams and
+  of different families, and no difference, margin, interval or verdict.
+
+The study runner must use `confirmatory` for these sections. `decide` alone does not know which section it decides.
 
 ## Limits
 
