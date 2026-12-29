@@ -3,16 +3,16 @@
 Of the five claims (acquisition, anticipation, transfer, maintenance, recursive improvement), nothing is shown beyond
 a scripted demonstration of acquisition. The five-night run was not run. The registered comparisons are `inconclusive`.
 
-Status: 2026-12-29, written against commit `543bdc35` of the branch `continual-learning`. This page says what is not
+Status: 2026-12-29, written against commit `19224ca4` of the branch `continual-learning`. This page says what is not
 shown, not built, not run, or weaker than it sounds. It claims no success. A reference `path:line` is to that commit.
-A path under `.omc/` is a working record of the programme: it is on the machine that built this and not in the
-repository. Items written `D-C1` to `D-C13` wait for the owner; they are in `.omc/autopilot/decisions-pending.md`.
+A statement marked "(review record)" is from the review record of this programme, not in the repository.
+Items written `D-C1` to `D-C13` wait for the owner; they are in [STATUS.md](STATUS.md#decisions-waiting-for-you).
 "Rest" is practice while you are away. "Sleep" is the night window.
 
 ## §1 What was shown, and how little
 
 - Acquisition is shown only for a simple file operation asked three times in the same words, with a scripted model
-  (`tests/nervous/test_typed_skills.py:40`; `.omc/handoffs/continual/LEAD-DECISIONS.md:393`). It is not shown for
+  (`tests/nervous/test_typed_skills.py:40`; [STATUS.md](STATUS.md#1-acquisition), verdict 1). It is not shown for
   requests in varied words (D-C6, D-C10).
 - No benefit with a real model is shown. No real model was used in this programme's tests
   (`docs/architecture/ARCHITECTURAL_DECISIONS.md:11404`; `docs/guide/REST.md:47`).
@@ -20,8 +20,7 @@ repository. Items written `D-C1` to `D-C13` wait for the owner; they are in `.om
   gives these comparisons; it is not a measured result.
 - A rehearsal on development data is not evidence. It had 12 copies and 3,704 rows. Every copy met 0 of 4 needs.
   There was no proposal, no adoption and no look outside; the night limit was 0 and research was off
-  (`.omc/handoffs/continual/STATE.md:1062`). An earlier rehearsal, on a smaller build, met 0 of 8 needs (D-C10).
-  Both are zero.
+  (review record). An earlier rehearsal, on a smaller build, met 0 of 8 needs (review record). Both are zero.
 - The comparisons of registration sections 10.1, 10.3, 10.4, 10.5 and 11 are reported `inconclusive`: there are too
   few different needs (`docs/continual/PREREGISTRATION.md` section 15, addendum 1, point 6; D-C8). Recursive
   improvement is not claimed.
@@ -80,8 +79,7 @@ repository. Items written `D-C1` to `D-C13` wait for the owner; they are in `.om
 
 ## §5 Method changes
 
-- Two-stage comparisons and the `without` part are not built
-  (`.omc/handoffs/continual/reports/m1b-method-loop.md:55`).
+- Two-stage comparisons and the `without` part are not built (review record).
 - A comparison not ended after 30 days is given up. A changed way is on watch for its first 14 days
   (`src/neuroscifi/growth/loop.py:33`).
 - In the evaluator's copy D, the product can take back the first adopted change while the stream goes on. The
@@ -91,11 +89,11 @@ repository. Items written `D-C1` to `D-C13` wait for the owner; they are in `.om
 
 - You undo a version that was only waiting, while a version with the same contract is in use. The one in use keeps
   working only while it stays in use. Once set aside it does not come back, a skill built from it ends too, and no
-  command brings it back (D-C13; ruling L30; `tests/nervous/test_part_taken_back.py:422`).
+  command brings it back (D-C13; `tests/nervous/test_part_taken_back.py:422`).
 - Whole sequences of undo, restore, import, composition and forget on real skills were not reviewed end to end
-  (`.omc/handoffs/continual/reports/phase4-security-3.md`, "Not reviewed").
+  (review record).
 - The database layout, schema 42, is not final until the merge. Scratch profiles made from earlier commits of this
-  branch lack later words and moves (`.omc/handoffs/continual/STATE.md:941`;
+  branch lack later words and moves (review record;
   `src/neuroscifi/instance/schema.py:3313`).
 
 ## §7 The project fence: a best-effort filter
@@ -104,8 +102,8 @@ The fence stops the model, an MCP program and background research from searching
 (D-C9). It does not stop what you type or say yourself. **It is a best-effort filter, not a guarantee.** Each of the
 three security reviews, and the narrow check after the third, found further spellings that pass.
 
-**Still passes** (`src/neuroscifi/webcortex/projects.py:555`;
-`tests/webcortex/test_project_fence_skeleton.py:306`):
+**Still passes** (`src/neuroscifi/webcortex/projects.py:665`;
+`tests/webcortex/test_project_fence_skeleton.py:317`):
 
 - a paraphrase, a misspelling, reordered words, inserted words, or a name split across two queries;
 - one-word names in lower case or with only a first capital, and all-capital ones such as `BUDGETFALCON`;
@@ -114,25 +112,25 @@ three security reviews, and the narrow check after the third, found further spel
 - look-alike alphabets: Armenian, Cherokee, Lisu, and words wholly in Cyrillic or Greek letters;
 - digits used as letters;
 - base64 or hexadecimal of fewer than 24 characters, `=20`, `\040`, rot13;
-- reversed text, also with invisible direction marks (the marks are dropped, `projects.py:289`, and nothing turns the
-  letters round);
+- reversed text, also with invisible direction marks (the marks are dropped,
+  `src/neuroscifi/webcortex/projects.py:354`, and nothing turns the letters round);
 - another script's spelling of a name (transliteration).
 
 **Over-blocks:**
 
 - A project that keeps `JavaScript` or `PowerPoint` cannot search "javascript tutorial" or "powerpoint templates" from
-  the model or background paths (`tests/webcortex/test_project_fence_skeleton.py:160`). `LinkedIn` and `windows11`
-  block in the same way (`.omc/handoffs/continual/reports/fix-k-fence3.md`). A standing item outside every project
+  the model or background paths (`tests/webcortex/test_project_fence_skeleton.py:166`). `LinkedIn` and `windows11`
+  block in the same way (review record). A standing item outside every project
   that names the word frees it.
 - A year or a well-known name in a project also stops such searches (`CHANGELOG.md:44`).
 - The one-word rule newly refused 58 of 16,712 test strings. This is the builder's count, not repeated by the writer
-  (`fix-k-fence3.md`).
+  (review record).
 
 **Cost.** The first check with 2,000 protected items took 0.20 s before the latest matching rules and 0.76 s with them;
-later checks use a cache. These are the builder's timings (`fix-k-fence3.md`).
+later checks use a cache. These are the builder's timings (review record).
 
 **Crossing between projects.** For web and screen skills, only the rule that no literal text is kept is tested
-(`.omc/handoffs/continual/reports/fix-j-fence2.md`, point 5). The crossing tests are for file skills
+(review record). The crossing tests are for file skills
 (`tests/nervous/test_skill_literal_crossing.py`).
 
 **Round 3 of the security review** found four more things, and a narrow check of their fixes found three more.
@@ -163,26 +161,28 @@ the fence was made after that. What to accept is the owner's decision D-C9.
 
 - The Rest card's two browser accessibility checks (`axe-core`) were not run on the card as it is now
   (`tests/e2e/test_rest_card_e2e.py:191`). The card's builder ran browser tests with `axe-core` on its first version
-  (`.omc/handoffs/continual/STATE.md:578`). The card changed after that.
+  (review record). The card changed after that.
 - The evaluator's network guard is a hook inside one Python process. It does not cover the sandbox's child processes
-  (`scripts/continual/actor.py:63`; `STATE.md:956`).
+  (`scripts/continual/actor.py:63`).
 - Two of the declared differences from the old behaviour, `typed.json` and `kinds.json`, are loosely described
-  (`.omc/handoffs/continual/STATE.md:1047`; `tests/data/continual/twin/differences/`).
+  (review record; `tests/data/continual/twin/differences/`).
 - Failures that are also on `main` at `05ee925e`, as recorded by the programme and not re-run by the writer:
-  - `tests/test_deployment_accounts.py`, caused by a file mode on this machine (`STATE.md:722`);
-  - `tests/uat/test_uat_wave0_equivalence.py`, the offline research benchmark against wave 0 (`STATE.md:260`);
+  - `tests/test_deployment_accounts.py`, caused by a file mode on this machine (review record);
+  - `tests/uat/test_uat_wave0_equivalence.py`, the offline research benchmark against wave 0 (review record);
   - `test_learning_driver_the_cheater_s_roots_never_hold_the_home`, when the repository has more than 50 checkouts
-    (`STATE.md:930`).
+    (review record).
 - A request with a name too long for the file system raised an error instead of ending. `main` has the same code
   (`05ee925e`, `src/neuroscifi/nervous/verify.py:1077`). It is fixed on this branch
   (`tests/growth/test_method_long_name.py`).
 - The README text and pictures for the Rest card are owed, after a reviewed state.
 - Rest does not run on a Mac yet (`docs/guide/REST.md:46`).
+- Whether an action of your Neuro agent could itself use the console form or the command to set up a watch in your name
+  was not checked.
 - Nothing was pushed. The remote had no `continual-learning` branch when this was written, so no CI run exists.
 
 ## §9 Not verified by the writer
 
 - That the timing failure in `tests/webcortex/test_read_ahead.py` also happens on `main` at `05ee925e`. The programme
-  records it as an older flake seen on this branch (`fix-k-fence3.md`; `STATE.md:1203`). No record of a run on `main`
+  records it as an older flake seen on this branch (review record). No record of a run on `main`
   was found.
 - That **every** test marks its web sources `simulated`. The writer checked the statements in §1, not every test.

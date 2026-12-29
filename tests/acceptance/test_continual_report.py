@@ -65,8 +65,11 @@ def test_every_decision_waits_in_the_decisions_section():
     assert re.findall(r"^- \*\*(D-C\d+)\. ", section("Decisions waiting for you"), re.M) == [f"D-C{n}" for n in range(1, 14)]
 
 
-def test_what_the_page_cites_is_there():
-    for path, line in re.findall(r"`((?:src|tests|docs|scripts)/[\w./-]+?)(?::(\d+))?`", STATUS):
+@pytest.mark.parametrize("page", ["STATUS.md", "KNOWN_LIMITATIONS.md"])
+def test_what_a_page_cites_is_in_the_repository(page):
+    text = (ROOT / "docs/continual" / page).read_text()
+    assert ".omc/" not in text
+    for path, line in re.findall(r"`((?:src|tests|docs|scripts)/[\w./-]+?)(?::(\d+))?`", text):
         there = ROOT / path
         assert there.exists(), path
         if line:
