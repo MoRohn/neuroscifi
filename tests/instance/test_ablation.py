@@ -1,15 +1,19 @@
 """What a study's arm may leave out (instance/ablation.py): words that only take something away, refused on the account's own
 profile however it is spelled, and given by no command, page, voice or network surface."""
 import ast
+import json
 import os
 from pathlib import Path
+import pwd
 import sqlite3
 
 import pytest
 
+from neuroscifi.growth import methods
 from neuroscifi.instance import ablation, scratch as own_profile, store
 from neuroscifi.instance.errors import ValidationError
 
+ACCOUNT_RECORD = own_profile._account_record           # (tests/conftest.py puts an empty place there in every test)
 SRC = Path(ablation.__file__).resolve().parents[1]
 # who may say the words: the helper, what reads them, and the evaluator
 MAY = {"instance/ablation.py", "nervous/runner.py", "nervous/loop.py", "nervous/reflex.py", "nervous/compose.py",
@@ -75,6 +79,71 @@ def test_the_accounts_home_counts_whatever_home_says(tmp_path, home, monkeypatch
     db = profile(tmp_path / "account" / ".local" / "share" / "neuroscifi" / "neuro.sqlite")
     assert "own profile" in refused(["discovery"], db)
     db.close()
+
+
+def recorded(folder, db):
+    """A setup record in `folder` that names `db`, as `nsf setup` writes it."""
+    path = folder / "neuroscifi" / "setup.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"version": 2, "db": str(db)}), encoding="utf-8")
+    path.chmod(0o600)
+    return path
+
+
+@pytest.mark.parametrize("named_by", ["NSF_DB", "the account's record", "the record XDG_CONFIG_HOME leads to"])
+def test_the_profile_the_account_uses_elsewhere_is_refused_by_every_name(tmp_path, home, monkeypatch, named_by):
+    live, other = tmp_path / "disk" / "me.sqlite", profile(tmp_path / "other.sqlite")
+    db = profile(live)
+    assert ablation.checked(["composites"], db) == {"composites"}               # nothing names it yet
+    if named_by == "NSF_DB":
+        monkeypatch.setenv("NSF_DB", str(live))
+    elif named_by == "the account's record":
+        record = recorded(tmp_path / "account" / ".config", live)
+        monkeypatch.setattr(own_profile, "_account_record", lambda: record)
+    else:
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+        recorded(tmp_path / "config", live)
+    assert "own profile" in refused(["composites"], db)
+    with pytest.raises(ValidationError, match="own profile"):
+        methods.install(db, [], 1.0)
+    link, second = tmp_path / "link.sqlite", tmp_path / "second.sqlite"
+    link.symlink_to(live)
+    through = sqlite3.connect(link)
+    assert "own profile" in refused(["composites"], through)
+    assert "own profile" in refused(["composites"], other, link)                # any name the caller has for it counts
+    os.link(live, second)
+    linked = sqlite3.connect(second)
+    assert "own profile" in refused(["composites"], linked)
+    assert ablation.checked(["composites"], other) == {"composites"}            # another file is still a scratch one
+    for held in (db, through, linked, other):
+        held.close()
+
+
+def test_a_live_profile_named_through_a_link_is_the_file_it_leads_to(tmp_path, home, monkeypatch):
+    db = profile(tmp_path / "disk" / "me.sqlite")
+    (tmp_path / "me").symlink_to(tmp_path / "disk")
+    monkeypatch.setenv("NSF_DB", str(tmp_path / "me" / "me.sqlite"))
+    assert "own profile" in refused(["composites"], db)
+    db.close()
+
+
+def test_a_record_that_names_none_or_is_not_the_accounts_refuses_nothing(tmp_path, home, monkeypatch):
+    db = profile(tmp_path / "s.sqlite")
+    record = recorded(tmp_path / "account" / ".config", tmp_path / "gone.sqlite")
+    monkeypatch.setattr(own_profile, "_account_record", lambda: record)
+    monkeypatch.setenv("NSF_DB", "")
+    assert ablation.checked(["composites"], db) == {"composites"}
+    for damaged in ("{", "[]", '{"version": 2}', '{"version": 2, "db": 7}'):
+        record.write_text(damaged, encoding="utf-8")
+        assert ablation.checked(["composites"], db) == {"composites"}
+    db.close()
+
+
+def test_the_accounts_record_is_looked_for_in_the_password_databases_home(tmp_path, monkeypatch):
+    """The path alone: nothing under it is opened."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    assert ACCOUNT_RECORD() == Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config" / "neuroscifi" / "setup.json"
 
 
 def test_a_profile_whose_file_is_not_known_is_refused():
