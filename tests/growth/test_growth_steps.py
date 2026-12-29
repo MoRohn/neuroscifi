@@ -5,10 +5,12 @@ import pytest
 
 import chainkit as ck
 from chainkit import DAY
-from neuroscifi.growth import planner, queue, view
+from neuroscifi.growth import planner, process, queue, steps, view
+from neuroscifi.growth import store as growth
 from neuroscifi.instance import store
 from neuroscifi.nervous import config as nervous_config, learn, record, trials
 from neuroscifi.rest import work
+from neuroscifi.webcortex import projects
 
 
 @pytest.fixture
@@ -116,6 +118,44 @@ def test_a_skill_that_could_never_be_found_by_its_goal_is_not_built_and_the_reas
     assert world.skills() == []
     assert (world.opportunity["state"], world.opportunity["decision_reason"]) == ("rejected", "goal_incomplete")
     assert view.why("goal_incomplete") == view.WHY["goal_incomplete"]
+
+
+def test_a_version_waiting_on_a_projects_lessons_is_never_given_to_a_need_of_none(world, monkeypatch):
+    """Not by the build, and not by the probe of a build that died before it made anything."""
+    ours = [e["id"] for e in record.episodes(world.db)]
+    made = []
+    for a, b in (("a1.txt", "b1.txt"), ("a2.txt", "b2.txt"), ("a3.txt", "b3.txt")):
+        done = world.ask(*ck.typed.renaming(a, b))
+        made.append(done.episode["id"])
+        with store.write(world.db):
+            projects.tag(world.db, "task", done.task, projects.name("Garden"))
+    one = record.episode(world.db, ours[0])
+    place = ("files", one["intent_class"], one["env_class"])
+    theirs, word = learn.build(world.db, *place, world.clock(), lambda *a: None, lambda e: e in made)
+    assert word == "induced" and learn.built(world.db, *place) == theirs
+    assert learn.build(world.db, *place, world.clock(), lambda *a: None, lambda e: e in ours) == (None, "same_body")
+    assert learn.build(world.db, *place, world.clock(), lambda *a: None, lambda e: e in made)[0] == theirs
+
+    real = steps.EXECUTORS["induce"].work
+
+    def dies(worker, step, renew):
+        if growth.get(worker.db, step["opportunity_id"])["project_digest"] is None:
+            raise ck.Killed()
+        return real(worker, step, renew)
+
+    def waits(worker, step, renew):
+        raise process.Stopped("unavailable")
+    monkeypatch.setitem(steps.EXECUTORS, "trial", steps.EXECUTORS["trial"]._replace(work=waits))   # (theirs stays waiting)
+    with monkeypatch.context() as m:
+        m.setitem(steps.EXECUTORS, "induce", steps.EXECUTORS["induce"]._replace(work=dies))
+        with pytest.raises(ck.Killed):
+            ck.advance(world)
+    assert record.skill(world.db, theirs)["state"] == "proposed"
+    world.clock.t += 3600.0                                                       # (the dead worker's lease runs out)
+    world.machine.mono += 3600.0
+    ck.advance(world)
+    (need,) = [o for o in growth.opportunities(world.db) if o["kind"] == "atomic" and o["project_digest"] is None]
+    assert [s["state"] for s in queue.steps(world.db, opportunity_id=need["id"]) if s["kind"] == "induce"] == ["failed"]
 
 
 def test_a_step_that_keeps_raising_is_given_up(world, monkeypatch):

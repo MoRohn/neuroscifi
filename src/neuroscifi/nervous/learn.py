@@ -113,10 +113,10 @@ def needed(db) -> dict:
 
 # ---- induction -------------------------------------------------------------------------------------------------------
 
-def built(db, environment: str, intent_class: str, env_class: str) -> str | None:
-    """The newest version of the class that waits to be tried or decided."""
+def built(db, environment: str, intent_class: str, env_class: str, usable=lambda episode_id: True) -> str | None:
+    """The newest version of the class that waits to be tried or decided, of those that rest on `usable` lessons only."""
     rows = [r for r in record.skills(db, lineage=skills.lineage_of(environment, intent_class, env_class))
-            if r["state"] in WAITING and r["body"] is not None]
+            if r["state"] in WAITING and r["body"] is not None and all(map(usable, record.skill_sources(db, r["id"])))]
     return max(rows, key=lambda r: r["version"])["id"] if rows else None
 
 
@@ -127,7 +127,7 @@ class _Mixed(Exception):
 def build(db, environment: str, intent_class: str, env_class: str, now: float, guard,
           usable=lambda episode_id: True) -> tuple[str | None, str]:
     """(the skill induced, or the version already waiting when the lessons give nothing new, or None; skills.WORDS).
-    `usable`: which lessons may teach it. Nothing is made that rests on another, an earlier version's included."""
+    `usable`: which lessons may teach it. Nothing is made or returned that rests on another, an earlier version's included."""
     k = max(skills.MIN_SOURCES, int(config.load(db).config.skill_k))
     try:
         with record.transaction(db):
@@ -141,7 +141,7 @@ def build(db, environment: str, intent_class: str, env_class: str, now: float, g
             made = [d["skill"] for d in done if d["skill"] is not None]
             if not all(usable(e) for skill_id in made for e in record.skill_sources(db, skill_id)):
                 raise _Mixed()
-            return (made[0] if made else built(db, environment, intent_class, env_class),
+            return (made[0] if made else built(db, environment, intent_class, env_class, usable),
                     "induced" if made else done[0]["word"] if done else "not_enough")
     except _Mixed:
         return None, "not_enough"
