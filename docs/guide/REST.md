@@ -37,10 +37,12 @@ running so that the research worker can give Rest its turns, and a break from yo
 - It gives your Neuro agent no new permission, and it practises on copies, never on your own files.
 - It asks you nothing and calls no model.
 - It looks things up on the web only if you have turned on Rest **and** research your Neuro agent starts by itself, and
-  only after a procedure it tried did not work. It then sends only fixed, general words, such as "python move files folder
-  manual edge cases": never your words, a file's name or a project's. The limit is 2 such searches in 24 hours, for Rest
-  and Sleep together, within the daily allowance of [research on its own](SERVICES.md#research-on-its-own-nodes-and-resources).
-  Each is ordinary research, done the usual way. Nothing found is installed or run.
+  only after a procedure it tried did not work, or when it could draw no procedure from your requests at all. It then
+  sends only fixed, general words, such as "python move files folder manual edge cases": never your words, a file's name
+  or a project's. The limit is 2 look-ups in 24 hours, for Rest and Sleep together, with up to 3 searches each, within the
+  daily allowance of [research on its own](SERVICES.md#research-on-its-own-nodes-and-resources).
+  Each look-up is ordinary research, done the usual way. Nothing found is installed or run. What is found can only decide
+  which made-up cases a later practice run tries first; `nsf growth show` then names the page.
 - It does not run on a Mac yet.
 - Rest has been tested with a scripted stand-in model only.
 

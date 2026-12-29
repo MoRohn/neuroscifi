@@ -298,6 +298,19 @@ def trial(db, skill_id: str, now: float, *, db_path, stop, guard, flavours=(), v
     return ended[0] if ended else "replay_only" if out["evidence"]["replay_only"] else "insufficient"
 
 
+def hinted(db, skill_id: str, hints, variants: str = "seeded") -> dict:
+    """{form of name: when it was first tried} of the `hints` that sandbox trials of the skill took; {} when they left the
+    order of the forms as the rule `variants` has it without them."""
+    if methods.forms(trials.FLAVOURS, hints, variants) == methods.forms(trials.FLAVOURS, (), variants):
+        return {}
+    out = {}
+    for t in record.trials(db, skill_id):
+        form = trials.FLAVOURS[t["detail"]["flavour"]] if "flavour" in t["detail"] else None
+        if form in hints:
+            out.setdefault(form, t["at"])
+    return out
+
+
 # ---- the gate --------------------------------------------------------------------------------------------------------
 
 def promote(db, skill_id: str, now: float, guard, *, stop=lambda: False) -> tuple[str, str]:

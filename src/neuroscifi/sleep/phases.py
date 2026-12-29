@@ -28,7 +28,8 @@ The plan (phase, step word, kind):
                    (probed)             the routes' decay, and skills induced from verified episodes (NERVOUS SPEC
                                         14.1, AMENDMENTS F1); the probe is the sub-step's own pass record. While
                                         Rest is on, growth's steps instead, which may submit one look outside as a
-                                        task of this cycle (_Night), taken in by phase C's harvest
+                                        task of this cycle (_Night), taken in by phase C's harvest; the first
+                                        nervous.trial after it reads what came, then tries what it may give a hint to
                  foresight.consolidate  only while the individual's foresight mode is not off (absent reads off;
                    (probed)             PREDICTIVE): foresight's consolidation (foresight/learn.py sleep_step) turns
                                         the resolved decision records into a candidate version and moves it to shadow,
@@ -1257,25 +1258,33 @@ class _Night:
         return (
             consolidate.exploring(db)
             and explore.spent_today(db, self.ctx.now) < config.load(db).config.night_operations
-            and _done(db, self.ctx.cycle["id"], "discover", "harvest") is None
+            and self.waits()
             and _gate(self.ctx)["stop"] is None
             and _spent(self.ctx) is None
         )
 
+    def waits(self) -> bool:
+        """Whether this cycle has still to wait for its tasks (phase C's harvest), so that a sub-step comes after it."""
+        return _done(self.ctx.db, self.ctx.cycle["id"], "discover", "harvest") is None
+
     def budget(self, base) -> dict:
         return _task_budget(self.ctx.db, base, cycle.left_now(self.ctx.db, self.ctx.cycle))
 
-    def take(self, opportunity_id, key, task_id, now) -> bool:
+    def take(self, opportunity_id, key, task_id, now) -> str:
         """INSIDE the submission's transaction: the cycle's item for the look, linked to its task, and the night's limit
-        charged. False when one of them cannot be; the caller then takes everything back."""
+        charged. "", or why not: `budget` when one of them cannot be, `unavailable` when another holds the cycle now; the
+        caller then takes everything back."""
         from ..nervous import explore
 
         db, cycle_id = self.ctx.db, self.ctx.cycle["id"]
         item = agenda.place(db, cycle_id, "question", refs.ref("opportunity", opportunity_id), agenda.digest(db, key), now)
         if item is None or not agenda.link(db, item, task_id, now) or not explore.charge_look(db, now):
-            return False
-        _mark(db, cycle_id, self.ctx.holder, "research", 1 + len(_marks(db, cycle_id)), item)
-        return True
+            return "budget"
+        try:
+            _mark(db, cycle_id, self.ctx.holder, "research", 1 + len(_marks(db, cycle_id)), item)
+        except cycle.LostLease:
+            return "unavailable"
+        return ""
 
 
 def _nervous(ctx) -> dict:

@@ -14,6 +14,7 @@ import chainkit as ck  # noqa: E402
 from chainkit import WINDOW  # noqa: E402
 import lookkit as lk  # noqa: E402
 from neuroscifi.growth import budgets, discovery, outside, queue, vocab  # noqa: E402
+from neuroscifi.growth import store as growth  # noqa: E402
 from neuroscifi.inference import gateway, ledger  # noqa: E402
 from neuroscifi.instance import governance, store  # noqa: E402
 from neuroscifi.nervous import config as nervous_config, explore  # noqa: E402
@@ -36,12 +37,14 @@ def web():
     with_web.stop()
 
 
-@pytest.fixture
-def world(tmp_path, monkeypatch):
-    """A skill failed its trials, research is on, Sleep's window is open and its worker runs; the night's limit is 5."""
+def asleep(tmp_path, monkeypatch, *, again=False):
+    """A skill failed its trials, research is on, Sleep's window is open and its worker runs; the night's limit is 5.
+    `again`: the person has since moved three files in another way, so there is a new procedure to try."""
     w = lk.world(tmp_path, monkeypatch)
     lk.failed(w, monkeypatch)
     lk.allow(w)
+    if again:
+        w.three()
     sk.sleep_on(w.db)
     limit(w, 5)
     ck.until(w, WINDOW + 30)
@@ -51,6 +54,16 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(autonomy, "admission", lambda *a, **k: real(*a, **k) if k.get("offered") else {
         "gate": None, "chosen": [], "refused": [], "rule": "unified", "path": k.get("path")})
     return w
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    return asleep(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def busy(tmp_path, monkeypatch):
+    return asleep(tmp_path, monkeypatch, again=True)
 
 
 def looks(world):
@@ -74,7 +87,6 @@ def test_a_night_looks_outside_reads_what_came_and_says_so_in_its_own_record(wor
     assert (item["kind"], item["ref"], item["task"], item["status"]) == (
         "question", f"opportunity:{lk.look(world)['id']}", f"task:{task['id']}", "submitted")
     lk.research(world, web, {lk.MANUAL: lk.SAYS})
-    world.machine.awake(3600)
     assert ck.night(world)["state"] == "completed"
     assert len(discovery.sources(world.db)) == 1                    # read in the same night, by a later sub-step
     assert lk.look(world)["decision_reason"] == "harvested" and items(world)[0]["status"] != "submitted"
@@ -82,6 +94,74 @@ def test_a_night_looks_outside_reads_what_came_and_says_so_in_its_own_record(wor
     cycles = world.db.execute("SELECT report, spent FROM sleep_cycles WHERE state<>'missed'").fetchall()
     assert len(cycles) == 1 and json.loads(cycles[0][1])["tasks"] == 1        # (one of the cycle's own tasks)
     assert world.count("rest_periods") == 0
+
+
+def acquisition(world):
+    """The newest acquisition: the one of the requests made since the first failed."""
+    return next(o for o in growth.opportunities(world.db) if o["kind"] == "atomic")
+
+
+def of(world, need, kind):
+    return [s for s in queue.steps(world.db, opportunity_id=need["id"]) if s["kind"] == kind]
+
+
+def test_one_night_submits_waits_reads_and_tries_with_the_hint_and_no_clock_is_moved_for_it(busy, web, monkeypatch):
+    called = []
+    for name in ("_open", "_call", "chat"):
+        monkeypatch.setattr(gateway.Gateway, name, lambda *a, **k: called.append(1))
+    first = ck.night(busy, passes=1)
+    assert (first["state"], first["reason"]) == ("running", "waiting")
+    need, (task,) = acquisition(busy), lk.tasks(busy)
+    assert [s["state"] for s in of(busy, need, "trial")] == ["queued"]         # built, and waiting for what was asked
+    (unread,) = of(busy, lk.look(busy), "harvest")
+    assert (unread["state"], unread["tries"], unread["not_before"]) == ("queued", 0, None)
+    assert ck.night(busy, passes=1)["reason"] == "waiting" and of(busy, need, "trial")[0]["tries"] == 0
+    assert called == []
+    lk.research(busy, web, {lk.MANUAL: lk.SAYS})                               # (the research worker's work)
+    called.clear()
+    assert ck.night(busy)["state"] == "completed" and called == []
+    (night,) = [dict(zip(("id", "opened", "closed", "end", "budget", "spent"), r)) for r in busy.db.execute(
+        "SELECT id, opened_at, closed_at, window_end, budget, spent FROM sleep_cycles WHERE state<>'missed'")]
+    (source,), (asked,), (read,) = discovery.sources(busy.db), looks(busy), of(busy, lk.look(busy), "harvest")
+    need = acquisition(busy)
+    (gate,) = of(busy, need, "gate")
+    steps = [asked, read, *of(busy, need, "trial"), gate]
+    assert {(s["mode"], s["state"], s["owner_ref"]) for s in steps} == {("sleep", "done", None)}
+    assert night["opened"] <= asked["finished_at"] <= source["retrieved_at"] <= of(busy, need, "trial")[0]["started_at"]
+    assert gate["finished_at"] <= night["closed"] < night["end"] and night["closed"] - night["opened"] < 15 * 60
+    assert need["state"] == "active" and ("hint", "source", source["id"]) in growth.refs(busy.db, "opportunity", need["id"])
+    budget, spent = json.loads(night["budget"]), json.loads(night["spent"])
+    assert budget["model_calls"] == 0 == spent.get("model_calls", 0) and spent["tasks"] == 1 <= budget["tasks"]
+    assert spent["requests"] <= budget["requests"] and spent["bytes"] <= budget["bytes"]
+    assert charged(busy) == 1 and explore.spent_today(busy.db, busy.clock()) <= 5
+    assert task["id"] == lk.tasks(busy)[0]["id"] and len(lk.tasks(busy)) == 1
+    assert busy.charged() <= 400
+
+
+def test_a_night_that_may_not_look_tries_at_once(busy):
+    limit(busy, 0)
+    ck.night(busy, passes=1)
+    assert lk.tasks(busy) == [] and acquisition(busy)["state"] == "active"
+
+
+def test_a_look_whose_task_failed_holds_no_trial_back(busy, web):
+    ck.night(busy, passes=1)
+    lk.research(busy, web, {}, down=True)
+    assert ck.night(busy)["state"] == "completed"
+    need = acquisition(busy)
+    assert need["state"] == "active" and discovery.sources(busy.db) == []
+    assert [r for r in growth.refs(busy.db, "opportunity", need["id"]) if r[1] == "source"] == []
+
+
+def test_a_cycle_lost_while_a_look_is_submitted_is_no_error_of_the_look(world, monkeypatch):
+    def lost(*args):
+        raise phases.cycle.LostLease("slc")
+    monkeypatch.setattr(phases, "_mark", lost)
+    for _ in range(4):
+        ck.night(world, passes=1)
+    (step,) = looks(world)
+    assert (step["state"], step["why"], queue.returns(step)) == ("queued", "unavailable", (0, 0))
+    assert lk.tasks(world) == [] and items(world) == [] and charged(world) == 0 and world.count("growth_days") == 0
 
 
 @pytest.mark.parametrize("n, expected", [(0, 0), (1, 1), (5, 1)])

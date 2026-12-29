@@ -98,8 +98,8 @@ mistake.
   that did better on your past requests, at least six to none, on cases it did not use to find the fault. This work takes
   at most a fifth of the day's trials, after everything else. If something learned the new way fails later, the change is
   taken back and what was learned with it is checked again. It has been tested on made-up histories only.
-- With Rest and that research both on, Sleep can start such a search too, as one of its own research tasks for the night.
-  Rest and Sleep together start at most two in 24 hours. Sleep starts none while the night's limit for trying things out
+- With Rest and that research both on, Sleep can start such a look-up too, as one of its own research tasks for the night.
+  Rest and Sleep together start at most two in 24 hours, with up to three searches each. Sleep starts none while the night's limit for trying things out
   is 0, which it is unless you changed it. Sleep itself still calls no model.
 - While Rest is on, Neuro also notes when requests failed, were asked again, were given up, took much longer than usual,
   or used a skill you took back. It takes two such requests, and it keeps a count and links to them, not a copy of your words. It then waits for

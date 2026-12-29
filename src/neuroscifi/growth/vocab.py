@@ -21,6 +21,8 @@ STEP_FINISHED = schema.GROWTH_STEP_FINISHED
 STEP_TRANSITIONS = schema.GROWTH_STEP_TRANSITIONS
 MODES = schema.GROWTH_MODES
 REF_OWNERS = schema.GROWTH_REF_OWNERS
+# `hint`: on an acquisition, a source found outside that decided which variants its trials took first. It is no evidence
+# and no lesson: nothing counts it, and it goes with the source (view.SOURCE_ROLE has its sentence).
 REF_ROLES = schema.GROWTH_REF_ROLES
 REF_KINDS = schema.GROWTH_REF_KINDS
 FORECAST_KINDS = schema.GROWTH_FORECAST_KINDS

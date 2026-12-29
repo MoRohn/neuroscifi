@@ -181,9 +181,22 @@ Records on a made-up clock, or without a real model, give no live verdict: the a
 ## What changed in the build for this run
 
 - **Sleep submits outside research itself.** With Rest and research on its own both on, a planned cycle may submit one of
-  growth's looks as its own task, so `capability_from_research` can come from a cycle. The test profile's
-  `night_operations` must be above 0 for that: at 0 Sleep submits none. Rest and Sleep share `research_tasks` (2 in 24
-  hours), and Sleep still makes no model call.
+  growth's looks as its own task, wait for it, read it, and try a new procedure with what it hinted, all in that cycle.
+  Sleep still makes no model call. Raising the night limit alone is not enough for `capability_from_research`. All of
+  this is needed:
+  - web access and research on its own are on, by the owner's recorded choice, and Rest is on;
+  - `night_operations` is above 0: at 0 Sleep submits no look. A look takes one from that limit, and raising it also turns
+    on Sleep's own exploration practice, which takes from it too;
+  - some of the shared allowance is left: Rest and Sleep share `research_tasks` (2 look-ups in 24 hours, up to 3 searches
+    each), and Rest may use both by day. A look sent by Rest does not count for this check;
+  - a procedure failed its trials, or none could be drawn, by the time the cycle first learns, and nothing was looked up
+    for the same operation in the two days before;
+  - there are new checked requests for that operation, made since then: the same examples are never tried twice. If they
+    come only after the look, the hint is used in a later cycle, and the look must still have been sent and read in a
+    planned one. If Rest has time between those requests and the night, it learns from them itself, by day, and then the
+    capability does not count for this check;
+  - a page found names one of the four forms of file name that a trial can take (a space, an accent, a leading dot, a long
+    name). Any other hint changes no trial, and its page is not named with the procedure.
 - **Three types of source are looked in on purpose**: a tool's manual, a repository, a paper, one search at a time and at
   least two days apart for the same need. Five nights can hold all three only when the first look falls on the first day.
 - **Needs also show in requests that did not go well** (failed, asked again, given up, slow, or a skill taken back), from

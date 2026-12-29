@@ -242,6 +242,31 @@ def test_no_look_follows_once_a_skill_does_what_failed(world, monkeypatch, outsi
     assert len(looks(world)) == 2
 
 
+def test_an_earlier_look_is_found_however_much_was_noticed_since(world, monkeypatch, outside, web):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    lk.looked(world, web, {lk.MANUAL: lk.SAYS})
+    world.machine.awake(3 * DAY)
+    lk.looked(world, web, {}) if lk.advance(world)["steps"] == 0 else ended(world)
+    assert len(lk.tasks(world)) == 2
+    episode, now = ("episode", world.rename(3).episode["id"]), world.clock()
+    like = {"kind": "atomic", "source": "repeat_success", "environment": "files", "effect_class": "c" * 16, "shape": {}}
+    with store.write(world.db):
+        for n in range(205):                                            # more than one page of other needs, newer than the looks
+            made = growth.note(world.db, **like, env_class=f"{n:016x}", evidence=[episode], now=now)
+            steps.process.close(world.db, made.id, "rejected", "trial_failed" if n == 204 else "covered", now)
+    before = {o["id"] for o in growth.opportunities(world.db, limit=None) if o["kind"] == "research"}
+    outside.note(world.db, now)                                         # another kind of place failed at the same operation
+    found = [o for o in growth.opportunities(world.db, limit=None) if o["kind"] == "research" and o["id"] not in before]
+    assert found == []                                                  # (less than two days after the last look for it)
+    lk.advance(world)
+    assert len(lk.tasks(world)) == 2
+    world.machine.awake(2.1 * DAY)
+    outside.note(world.db, world.clock())
+    (new,) = [o for o in growth.opportunities(world.db, limit=None) if o["kind"] == "research" and o["id"] not in before]
+    assert new["shape"] == {"look": 2}                                  # the one type not looked in yet, none again
+
+
 def test_no_word_of_the_owners_is_in_any_query_or_request(world, monkeypatch, web):
     with store.write(world.db):
         world.db.execute("INSERT INTO web_knowledge(key, version, statement, status, confidence, uncertainty, "

@@ -64,7 +64,10 @@ def _cmd_show(db, args, now):
     if held["retention"]:
         lines.append(held["retention"])
     for source in held["sources"]:
-        lines.append(f"Outside source: {source['url']} (licence {source['license']}).")
+        when = [f"{done} {view.WHEN[source[mode]]}" for done, mode in (("looked for", "asked_in"), ("read", "read_in"))
+                if source[mode] in view.WHEN]
+        lines.append(f"Outside source: {source['url']} (licence {source['license']})"
+                     + (f", {' and '.join(when)}" if when else "") + f". {view.SOURCE_ROLE.get(source['role'], '')}".rstrip())
     if held["undo"]:
         lines.append(f"To take it back: nsf growth undo {held['id']}")
     return held, lines

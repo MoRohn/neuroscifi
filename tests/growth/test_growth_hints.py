@@ -4,8 +4,9 @@ import pytest
 
 import chainkit as ck
 import lookkit as lk
-from neuroscifi.growth import discovery
+from neuroscifi.growth import cli, discovery, steps, view
 from neuroscifi.growth import store as growth
+from neuroscifi.instance import checkpoints, governance, store
 from neuroscifi.nervous import learn, skills, trials, vocab
 from neuroscifi.webcortex.fixtureweb import FixtureWeb
 from test_typed_derived import CHAINS
@@ -123,3 +124,81 @@ def test_a_hint_cannot_save_a_skill_that_fails(world, monkeypatch, web):
     monkeypatch.setattr(trials, "_run", lambda *a: (False, 1, {"post": 0}))
     again(world)
     assert world.skills("active") == [] and {s["state"] for s in world.skills()} == {"retired"}
+
+
+def learned(world):
+    """The newest acquisition."""
+    return next(o for o in growth.opportunities(world.db) if o["kind"] == "atomic")
+
+
+def hinting(db, need):
+    return [r for r in growth.refs(db, "opportunity", need["id"]) if r[1] == "source"]
+
+
+def test_the_source_of_a_hint_is_kept_with_the_acquisition_it_was_tried_for_and_shown(world, monkeypatch, web, capsys):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    first = learned(world)
+    lk.looked(world, web, {lk.MANUAL: lk.SAYS})
+    again(world)
+    need, (source,) = learned(world), discovery.sources(world.db)
+    assert need["state"] == "active" and hinting(world.db, need) == [("hint", "source", source["id"])]
+    assert hinting(world.db, first) == []                                       # (nothing hinted at was tried for it)
+    assert {k for r, k, _ in growth.refs(world.db, "opportunity", need["id"]) if r == "evidence"} == {"episode"}
+    shown = view.show(world.db, need["id"])
+    assert shown["rests_on"] == {"episode": 3}
+    (said,) = shown["sources"]
+    assert (said["url"], said["asked_in"], said["read_in"]) == (source["url"], "rest", "rest")
+    class Args:
+        id, json = need["id"], False
+    lines = cli._cmd_show(world.db, Args, world.clock())[1]
+    assert [line for line in lines if source["url"] in line] == [
+        f"Outside source: {source['url']} (licence unknown), looked for while you were away and read while you were away. "
+        "It only decided which made-up cases were tried first. What was learned rests on your own requests, not on it."]
+
+
+@pytest.mark.parametrize("says", ["A csv file with crlf line ends and a byte order mark moves files in a folder too."])
+def test_a_source_whose_hint_changed_no_trial_is_not_kept_with_it(world, monkeypatch, web, says):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    lk.looked(world, web, {lk.MANUAL: ["The python manual for move files lists the edge cases of a folder.", says]})
+    again(world)
+    (source,) = discovery.sources(world.db)
+    assert source["hints"] and source["status"] == "provisional"
+    assert learned(world)["state"] == "active" and hinting(world.db, learned(world)) == []
+
+
+def test_a_worker_that_died_after_the_trials_still_leaves_the_source_with_them(world, monkeypatch, web):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    lk.looked(world, web, {lk.MANUAL: lk.SAYS})
+    real = steps.outside.tried
+
+    def dies(*args, **kw):
+        raise ck.Killed()
+    monkeypatch.setattr(steps.outside, "tried", dies)
+    with pytest.raises(ck.Killed):
+        again(world)
+    monkeypatch.setattr(steps.outside, "tried", real)
+    world.machine.awake(600)
+    lk.advance(world)
+    assert learned(world)["state"] == "active" and len(hinting(world.db, learned(world))) == 1
+
+
+def test_a_forgotten_source_leaves_the_acquisition_and_no_restore_brings_it_back(world, monkeypatch, web, tmp_path):
+    lk.failed(world, monkeypatch)
+    lk.allow(world)
+    lk.looked(world, web, {lk.MANUAL: lk.SAYS})
+    again(world)
+    kept = checkpoints.create(world.db, world.path, tmp_path / "cp", world.clock())
+    checkpoints.restore(world.db, kept["id"], tmp_path / "kept.sqlite", world.clock() + 1)
+    governance.forget_research(world.db, lk.tasks(world)[0]["id"], world.clock() + 2)
+    need = learned(world)
+    assert hinting(world.db, need) == [] and need["state"] == "active"          # (its own evidence is all there)
+    checkpoints.restore(world.db, kept["id"], tmp_path / "after.sqlite", world.clock() + 3)
+    for name, n in (("kept", 1), ("after", 0)):
+        copy = store.open_existing(tmp_path / f"{name}.sqlite")
+        try:
+            assert len(hinting(copy, need)) == len(discovery.sources(copy)) == n
+        finally:
+            copy.close()

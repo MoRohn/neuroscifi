@@ -11,7 +11,8 @@ autonomous research's one admission, its ledgers and its privacy screen, then gr
 
 What comes back is read as data: the addresses of a closed list of hosts, a digest of the text, and which of a fixed list
 of phrases it holds. A page in which the injection scan finds an instruction gives no hint. A hint says which variants a
-later sandbox trial of a skill that does the same tries first (`flavours`); it is evidence of nothing.
+later sandbox trial of a skill that does the same tries first (`flavours`); it is evidence of nothing. A source whose hint
+a trial took is named by that acquisition under the role `hint` (`tried`), never as evidence.
 """
 from __future__ import annotations
 
@@ -27,7 +28,6 @@ from .process import Result, Stopped
 HOUR, DAY = 3600.0, 86400.0
 KEEP = 30 * DAY                                     # a look that could not be carried out by then expires
 APART = 2 * DAY                                     # between two looks for the same (budgets counts an opportunity so, too)
-WAIT = 900.0                                        # between two looks at an unfinished task
 # what an acquisition ended with that a look outside may help with: its skill was tried and did not hold, or none was made
 FAILED = ("trial_failed", "insufficient", "not_inducible")
 _CAPABILITY = "capability:"                         # webcortex.autonomy.CAPABILITY
@@ -77,10 +77,10 @@ def note(db, now: float) -> None:
     """One look for an acquisition that failed on the person's own files, for one type of source: the next that neither it
     nor, in the last KEEP seconds, anything that does the same was looked for in (vocab.LOOKS has their order). No look
     follows another for the same before APART, or while that is open, or once a skill does what failed."""
-    held = store.opportunities(db)
-    looks = [o for o in held if o["kind"] == "research"]
-    done, recent = {o["digest"] for o in held if o["state"] == "active"}, None
-    for need in held:
+    # (every look and all that is in use, for what is missed there is looked for again; of the needs only the newest)
+    looks = store.opportunities(db, kind="research", limit=None)
+    done, recent = {o["digest"] for o in store.opportunities(db, states=("active",), limit=None)}, None
+    for need in store.opportunities(db):
         if need["kind"] not in process.ACQUIRED or need["decision_reason"] not in FAILED or need["digest"] in done \
                 or need["environment"] != "files" or need["depth"] >= vocab.MAX_DEPTH \
                 or process.standing(db, need, now):
@@ -199,8 +199,9 @@ def submit(worker, step, renew) -> Result:
             task = orchestrator.insert(db, prepared | {"request": _tag(step)}, now)
             state.log_event(db, task, "decision", {"autonomy": autonomy.decision_inputs(pick, admitted)}, now)
             store.add_ref(db, "opportunity", held["id"], "task", "task", task)
-            if night is not None and not night.take(held["id"], _CAPABILITY + held["digest"], task, now):
-                raise Stopped("budget", now + HOUR)
+            refused = night.take(held["id"], _CAPABILITY + held["digest"], task, now) if night is not None else ""
+            if refused:
+                raise Stopped(refused, now + HOUR if refused == "budget" else None)
             instance_store.bump_state_version(db)
     except autonomy.BudgetRefused:
         raise Stopped("budget", tomorrow) from None
@@ -258,19 +259,31 @@ def evidence(db, task_id: str, page: dict) -> str:
     return "cached" if page["retrieval_mode"] == "cache" else "live"
 
 
+def _task(db, opportunity_id: str) -> tuple:
+    """(the id, the status) of the research task of a look; a status of None: it was forgotten."""
+    task = next((ref for _, _, ref in store.refs(db, "opportunity", opportunity_id, "task")), None)
+    row = db.execute("SELECT status FROM web_tasks WHERE id=?", (task,)).fetchone() if task else None
+    return task, row[0] if row else None
+
+
+def arrived(db, opportunity_id: str) -> bool:
+    """Whether a look can be read: its task has ended, or is gone. Until then its `harvest` step is not taken."""
+    status = _task(db, opportunity_id)[1]
+    return status is None or status in _FINISHED
+
+
 def harvest(worker, step, renew) -> Result:
     from ..webcortex import safety, state
 
     db, now = worker.db, worker.now
     held = store.get(db, step["opportunity_id"])
-    task = next((ref for _, _, ref in store.refs(db, "opportunity", held["id"], "task")), None)
-    status = db.execute("SELECT status FROM web_tasks WHERE id=?", (task,)).fetchone() if task else None
-    if status and status[0] not in _FINISHED:
-        raise Stopped("unavailable", now + WAIT)
+    task, status = _task(db, held["id"])
+    if not arrived(db, held["id"]):
+        raise Stopped("unavailable")
     out = {"sources": 0, "hints": 0}
     with store.transaction(db):
         queue.assert_held(db, step["id"], worker.holder)
-        for page in state.sources(db, task) if status and status[0] in _READABLE else ():
+        for page in state.sources(db, task) if status in _READABLE else ():
             address = page["canonical_url"]
             known = identity(address)
             texts = [t for (t,) in db.execute("SELECT text FROM web_claims WHERE task_id=? AND source_id=? ORDER BY "
@@ -299,18 +312,30 @@ def _hinting(db, held: dict) -> list[dict]:
     effect = effect_of(db, held) if found else None
     if effect is None:
         return []
-    of = {o["id"] for o in store.opportunities(db) if o["kind"] == "research" and effect_of(db, o) == effect}
+    of = {o["id"] for o in store.opportunities(db, kind="research", limit=None) if effect_of(db, o) == effect}
     return [s for s in found if any(ref in of for _, _, ref in store.refs(db, "source", s["id"], "result"))]
+
+
+def _cases(sources) -> tuple:
+    places = {n for s in sources for word, n in s["hints"] if word == "edge_case"}
+    return tuple(vocab.EDGE_CASES[n] for n in sorted(places))
 
 
 def flavours(db, held: dict) -> tuple:
     """The edge cases a sandbox trial for the opportunity tries first, in the order of the list."""
-    places = {n for s in _hinting(db, held) for word, n in s["hints"] if word == "edge_case"}
-    return tuple(vocab.EDGE_CASES[n] for n in sorted(places))
+    return _cases(_hinting(db, held))
 
 
-def tried(db, held: dict) -> None:
-    """A trial has met the hinted variants: their sources are `used`."""
-    for source in _hinting(db, held):
-        if source["status"] == "provisional":
-            discovery.set_status(db, source["id"], "provisional", "used")
+def tried(db, held: dict, skill_id: str, variants: str) -> None:
+    """Keep with the opportunity, under the role `hint`, each source that said which variants the recorded trials of its
+    skill took first: it is `used`. One whose hints no trial took, or that was read later, is not. Safe to repeat."""
+    from ..nervous import learn
+
+    found = _hinting(db, held)
+    met = learn.hinted(db, skill_id, _cases(found), variants) if found else {}
+    for source in found:
+        if any(source["retrieved_at"] <= met[case] for case in _cases([source]) if case in met):
+            with store.transaction(db):
+                store.add_ref(db, "opportunity", held["id"], "hint", "source", source["id"])
+                if source["status"] == "provisional":
+                    discovery.set_status(db, source["id"], "provisional", "used")
