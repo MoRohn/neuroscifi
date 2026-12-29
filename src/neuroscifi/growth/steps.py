@@ -32,7 +32,7 @@ from collections import namedtuple
 from datetime import datetime, timedelta
 import time
 
-from ..instance import store as instance_store
+from ..instance import ablation, store as instance_store
 from ..instance.errors import LostLease
 from . import anticipate, forecasts, lifecycle, outside, planner, process, queue, store, vocab
 from .process import Plan, Result, Stopped
@@ -44,6 +44,7 @@ PLAN_KEEP = 30 * DAY                                # a plan not carried out by 
 RETEST_AFTER = 30 * DAY                             # vocab.SLOTS["retention", "due"], the baseline "fixed_30"
 RETEST_KEEP = 30 * DAY                              # and how long its answer is waited for
 MOST_ERRORS = 3                                     # a step that raised on this take, or a later one, is given up
+LEFT_OUT = {"compose": "composites", "research": "discovery", "harvest": "discovery"}   # a step already queued, too
 SHOWN = 4                                           # other steps named with a choice
 
 Executor = namedtuple("Executor", "intent probe work")
@@ -51,16 +52,17 @@ Executor = namedtuple("Executor", "intent probe work")
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
             sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0,
-            scripted: bool = False) -> dict:
+            scripted: bool = False, ablate=()) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
-    may submit in 24 hours, `scripted` whether the requests are a script's. Returns {"left": whether something could
+    may submit in 24 hours, `scripted` whether the requests are a script's, `ablate` what a study's arm leaves out
+    (instance/ablation.py; no product path gives it). Returns {"left": whether something could
     go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids worked on, "handoffs":
     how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
     worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                     scripted)
+                     scripted, ablation.checked(ablate, db, db_path))
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -80,10 +82,10 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 class _Worker:
     def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
-                 scripted):
+                 scripted, off=frozenset()):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
         self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
-        self.scripted = scripted
+        self.scripted, self.off = scripted, off
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
@@ -114,18 +116,22 @@ class _Worker:
         from ..nervous import learn
 
         process.recover(self.db, self.clock())
-        anticipate.answer(self.db, self.now)
+        if "anticipation" not in self.off:
+            anticipate.answer(self.db, self.now)
         process.settle(self.db, self.now, observed=lambda f: anticipate.observed(self.db, f))
-        anticipate.foresee(self.db, self.now, self.tomorrow(), scripted=self.scripted)
+        if "anticipation" not in self.off:
+            anticipate.foresee(self.db, self.now, self.tomorrow(), scripted=self.scripted)
         for need in learn.needs(self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
-            foreseen = anticipate.expected(self.db, need["owner"], need["intent_class"], self.now)
+            foreseen = "anticipation" not in self.off and anticipate.expected(
+                self.db, need["owner"], need["intent_class"], self.now)
             process.notice(self.db, kind="upgrade" if need["skill"] else "atomic",
                            source="forecast" if foreseen else "repeat_success", project=need["owner"],
                            environment=need["environment"], env_class=need["env_class"],
                            effect_class=need["intent_class"], components=(need["skill"],) if need["skill"] else (),
                            shape={"verbs": need["verbs"]}, evidence=[("episode", e) for e in need["episodes"]],
                            now=self.now)
-        for gap in learn.gaps(self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
+        for gap in () if "composites" in self.off else learn.gaps(
+                self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
             process.notice(self.db, kind="composite", source="composition_gap", project=gap["owner"],
                            environment=gap["environment"], env_class=gap["env_class"], effect_class=gap["intent_class"],
                            components=gap["skills"], shape={"verbs": gap["verbs"]},
@@ -133,14 +139,15 @@ class _Worker:
         self.queue()
 
     def queue(self) -> None:
-        outside.note(self.db, self.now)
+        if "discovery" not in self.off:
+            outside.note(self.db, self.now)
         for held in store.opportunities(self.db, states=(*vocab.UNDECIDED_STATES, "active")):
             if held["state"] == "active":
                 process.answer_retention(self.db, held["id"], self.now)
                 self.owe_retest(held["id"])
             elif held["kind"] in process.ACQUIRED:
                 process.queue_next(self.db, held["id"], self.now)
-            elif held["kind"] == "research":
+            elif held["kind"] == "research" and "discovery" not in self.off:
                 outside.go_on(self.db, held, self.now, self.research)
             elif held["kind"] == "review":
                 lifecycle.go_on(self.db, held, self.now)
@@ -195,6 +202,8 @@ class _Worker:
             if step["kind"] not in EXECUTORS or step["id"] in self.passed_over:
                 continue
             if step["kind"] == "research" and self.mode != "rest":      # (Sleep's record of its own tasks has no place for it)
+                continue
+            if step["kind"] in LEFT_OUT and LEFT_OUT[step["kind"]] in self.off:
                 continue
             held = store.get(self.db, step["opportunity_id"])
             if step["why"] == "error" and step["tries"] >= MOST_ERRORS:
