@@ -47,6 +47,14 @@ def half(db, stage: str, slot: str, group: str) -> int:
     return hashlib.sha256(drawn.encode()).digest()[0] % 2
 
 
+def group_of(db, ref: tuple) -> str | None:
+    """The group of the case a reference names, also when it is no case any more; None when that is not held."""
+    kind, named = ref
+    table, column = {"skill": ("nervous_skills", "lineage"), "opportunity": ("growth_opportunities", "effect_class")}[kind]
+    row = db.execute(f"SELECT {column} FROM {table} WHERE id=?", (named,)).fetchone()
+    return row[0] if row else None
+
+
 def _made_with(db, skill_id: str, stage: str, slot: str) -> str | None:
     return next((m for _, *of, m in methods.links(db, skill_id=skill_id) if of == [stage, slot]), None)
 
@@ -208,4 +216,4 @@ def digest(refs) -> str:
     return store.evidence_digest([tuple(r) for r in refs])
 
 
-__all__ = ["Case", "digest", "found", "half", "right"]
+__all__ = ["Case", "digest", "found", "group_of", "half", "right"]

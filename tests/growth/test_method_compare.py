@@ -125,6 +125,50 @@ def test_no_two_comparisons_of_a_slot_share_a_case(p):
     assert len(used) == 2 and not used[0] & used[1] and [len(u) for u in used] == [20, 20]
 
 
+def version_of(p, lineage, number, lost):
+    """One more version of a lineage, lost or not, as mk.of makes the first of one."""
+    p.n += 1
+    mk.skill(p, p.n, made=p.now - 3 * DAY, at=p.now - 2 * DAY, slot=mk.VARIANTS, version=p.version, lineage=lineage,
+             number=number, **({"state": "rolled_back", "reason": "live_failure", "good": 1, "bad": 2, "planted": "edge"}
+                               if lost else {"good": 3}))
+
+
+def lineages(p, method_id):
+    return [p.db.execute("SELECT lineage FROM nervous_skills WHERE id=?", (r,)).fetchone()[0]
+            for _, _, r in growth.refs(p.db, "method", method_id, "subject")]
+
+
+def test_versions_of_one_lineage_are_one_case_of_a_comparison(p):
+    """Six failures of one lineage are not six independent signs."""
+    mk.history(p, mk.VARIANTS, p.version, losses=0, sound=14)
+    one = f"{p.number(mk.VARIANTS, True):016x}"
+    for number in range(1, 7):
+        version_of(p, one, number, True)
+    p.days(2)
+    assert loop.located(p.db, p.now) and p.changes == []            # 15 lineages, one of them lost: neither is enough
+    mk.history(p, mk.VARIANTS, p.version, probes=0, losses=6, sound=0)
+    p.advance()
+    (made,) = [v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]
+    assert made["state"] == "adopted" and len(set(lineages(p, made["id"]))) == len(lineages(p, made["id"])) == 20
+
+
+def test_a_lineage_that_one_comparison_used_decides_no_later_one(p):
+    rows = mk.history(p, mk.VARIANTS, p.version)
+    for _, ref in rows["losses"]:
+        mk.PLANTED[ref] = "hidden"
+    p.advance()
+    (made,) = [v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]
+    assert made["state"] == "rejected"
+    mk.history(p, mk.VARIANTS, p.version, losses=0, sound=0, at=p.now - 2 * DAY)          # five new losses to find it by
+    for n, group in enumerate(lineages(p, made["id"])):                                   # new versions of the same twenty
+        version_of(p, group, 2, n < 10)
+    p.days(2)
+    assert len([v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]) == 1
+    mk.history(p, mk.VARIANTS, p.version, probes=0, at=p.now - 2 * DAY)                   # twenty other lineages
+    p.advance()
+    assert len([v for v in methods.versions(p.db, *mk.VARIANTS) if v["parent"]]) > 1
+
+
 def test_selection_by_chance_is_compared_like_any_other_and_never_switched_silently(p):
     """fixed_value against thompson: the choices that were made, chosen again."""
     version = methods.active(p.db, *mk.NEXT, kit.T0)[0]

@@ -102,15 +102,15 @@ class Profile:
 # ---- the rows --------------------------------------------------------------------------------------------------------
 
 def skill(p, n, *, made, state="superseded", reason="superseded_by_version", good=0, bad=0, at=None, version=None, slot=None,
-          body=None, planted=None):
-    """A version of a lineage of its own (`n`), with what its uses came to; linked to `version` of `slot`."""
+          body=None, planted=None, lineage=None, number=1):
+    """A version of a lineage of its own (`n`), or version `number` of `lineage`, with what its uses came to; linked to `version` of `slot`."""
     at = made if at is None else at
     body = body or {"schema": "skill1", "environment": "files", "env_class": kit.CLASS, "verbs": ["organize"], "params": [],
                     "steps": [{"i": 0, "verb": "organize", "level": "cli", "op": "move_path", "expect": []}], "pre": [], "post": [], "uses": [], "sources": [], "held": []}
     kit.write(p.db, "INSERT INTO nervous_skills(id, lineage, version, state, reason, environment, env_class, intent_class, "
               "verbs, body, body_digest, support, origin_device, live_passed, live_failed, created_at, state_at, updated_at) "
-              "VALUES(?, ?, 1, ?, ?, 'files', ?, ?, '[\"organize\"]', ?, ?, 2, 'home', ?, ?, ?, ?, ?)",
-              (kit.skill_id(n), f"{n:016x}", state, reason, kit.CLASS, f"{n:016x}", json.dumps(body), f"{n:064x}", good,
+              "VALUES(?, ?, ?, ?, ?, 'files', ?, ?, '[\"organize\"]', ?, ?, 2, 'home', ?, ?, ?, ?, ?)",
+              (kit.skill_id(n), lineage or f"{n:016x}", number, state, reason, kit.CLASS, f"{n:016x}", json.dumps(body), f"{n:064x}", good,
                bad, made, at, at))
     if version:
         with growth.transaction(p.db):
