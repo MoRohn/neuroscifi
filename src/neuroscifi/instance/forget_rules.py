@@ -1447,7 +1447,8 @@ INDIVIDUAL = {
         "orphan", "What was expected and what came of it: a probability, figures, fixed words and digests. The "
         "open ones of an opportunity a forget withdraws are resolved `unknown`. A removed project's open forecasts and "
         "those of its opportunities are deleted, and its digest is cleared from the rest; a restore keeps the live "
-        "file's rows of those both hold, and none whose opportunity the copy lacks. Those about when a person comes "
+        "file's rows of those both hold, and none whose opportunity the copy lacks, and resolves an open one of what "
+        "will be asked `unknown`. Those about when a person comes "
         "back are deleted with the person, and with the gaps they were made from (rest.observe:prune).",
         by=(*_GROWTH_BY, "growth.forecasts:close_unknown", "growth.store:forget_project",
             "growth.forecasts:forget_project", "growth.forecasts:forget_subject",

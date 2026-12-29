@@ -224,6 +224,19 @@ def hints(texts) -> list:
     return [["edge_case", n] for n in sorted({n for phrase, n in vocab.PHRASES.items() if phrase in said})]
 
 
+def evidence(db, task_id: str, page: dict) -> str:
+    """Where a page of the task came from: `live`, or `cached` for one read again from the cache, only when every read of
+    it was recorded as made over the real network (webcortex.services.Services.network). A page of the stand-in web or
+    searcher, one read under a clock of a test's, and one whose origin was not recorded, is `simulated`."""
+    from ..webcortex import state
+
+    reads = [e["detail"].get("network") for e in state.events(db, task_id)
+             if e["kind"] == "fetch" and e["detail"].get("source_id") == page["id"]]
+    if not reads or not all(reads):
+        return "simulated"
+    return "cached" if page["retrieval_mode"] == "cache" else "live"
+
+
 def harvest(worker, step, renew) -> Result:
     from ..webcortex import safety, state
 
@@ -249,7 +262,7 @@ def harvest(worker, step, renew) -> Result:
             source = discovery.add_source(
                 db, type=known[0], upstream=known[1], version=known[2] or digest[:16], url=address, task_id=task,
                 content_digest=digest, now=now, license=licence if licence in vocab.LICENSES else "unknown",
-                evidence="cached" if page["retrieval_mode"] == "cache" else "live",
+                evidence=evidence(db, task, page),
                 hints=[] if planted else hints(texts), status="withdrawn" if planted else "provisional")
             store.add_ref(db, "source", source, "result", "opportunity", held["id"])
             out["sources"] += 1

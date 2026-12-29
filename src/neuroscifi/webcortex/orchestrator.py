@@ -81,6 +81,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
+import logging
 import math
 import os
 import re
@@ -94,6 +95,8 @@ from ..instance.errors import Conflict, LeaseHeld, NotFound, ValidationError
 from . import state, temporal
 from .types import (FETCH_ERROR_CODES, MODES, TERMINAL_STATES, Budget, BudgetExceeded, Claim, ClaimCluster, Document,
                     FetchError, FetchResult, Query, QueryPlan, SearchResult, Stopped, Usage)
+
+log = logging.getLogger(__name__)
 
 LEASE_SECONDS = 600.0
 AUTHORIZED_DISCLOSURE = "owner-approved-disclosure"
@@ -1770,7 +1773,8 @@ class _Run:
                                                         "flags": {k: v for k, v in doc.flags.items()
                                                                   if k in ("js_suspected", "hidden_removed",
                                                                            "truncated")},
-                                                        "injection": len(doc.flags.get("injection") or [])},
+                                                        "injection": len(doc.flags.get("injection") or [])}
+                            | ({"network": True} if getattr(self.services, "network", False) else {}),
                             now, stage="reading")
         entry = {"source_id": sid, "url": doc.url, "final_url": doc.final_url, "canonical_url": doc.canonical_url,
                  "sha256": doc.content_sha256, "kind": doc.kind, "content_type": doc.content_type,
@@ -3799,12 +3803,24 @@ def _act(db, task_id) -> bool:
     return row is not None and row[0] == ACT
 
 
+def _asked(db, services, out):
+    """An action task's result, after what Rest had foreseen of its project is answered (rest/work.py asked; nothing while
+    Rest is off). The task is done: a failure here is logged, and the next Rest or Sleep pass answers it."""
+    from ..rest import work
+
+    try:
+        work.asked(db, services.clock)
+    except Exception as exc:  # noqa: BLE001 - logged; the person's result stands
+        log.warning("what was foreseen was not answered (%s)", type(exc).__name__)
+    return out
+
+
 def run(db, task_id, services) -> dict:
     """Execute a queued task to a terminal state (see the module docstring). An action task goes to
     nervous.runner.run before any research code (NERVOUS SPEC 10.3)."""
     if _act(db, task_id):
         from ..nervous import runner
-        return runner.run(db, str(task_id), services, resume=False)
+        return _asked(db, services, runner.run(db, str(task_id), services, resume=False))
     return _execute(db, str(task_id), services, resume=False)
 
 
@@ -3821,7 +3837,7 @@ def resume(db, task_id, services) -> dict:
         raise Conflict(f"{what} {task_id} is completed; submit a new task (or refresh its knowledge) instead")
     if task["mode"] == ACT:
         from ..nervous import runner
-        return runner.run(db, str(task_id), services, resume=True)
+        return _asked(db, services, runner.run(db, str(task_id), services, resume=True))
     if task["status"] == "queued" and not set(task["checkpoint"] or {}) - {"context", "authorization"}:
         return run(db, task_id, services)
     return _execute(db, str(task_id), services, resume=True)

@@ -135,10 +135,11 @@ def forget_subject(db, kind: str, subject: str, before: float | None = None) -> 
 
 def carry(live: list, copy, keep, now: float) -> set:
     """In a restored copy: the forecasts both files hold, as the live file has them, of the kept opportunities or of
-    none; an open one whose window has closed is resolved `unknown`. Returns their ids."""
+    none; an open one whose window has closed is resolved `unknown`, and so is every open `need`: the copy does not know
+    what was asked since it was made. Returns their ids."""
     mine = {i for (i,) in copy.execute("SELECT id FROM growth_forecasts")}
     rows = [r for r in live if r["id"] in mine and (r["opportunity_id"] is None or r["opportunity_id"] in keep)]
     copy.execute("DELETE FROM growth_forecasts")
     put(copy, "growth_forecasts", rows)
-    _unknown(copy, "expires_at<=?", (now,), now)
+    _unknown(copy, "(expires_at<=? OR kind='need')", (now,), now)
     return {r["id"] for r in rows}

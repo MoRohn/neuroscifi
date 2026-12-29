@@ -4,6 +4,7 @@ is `trial_operations`, the research tasks of 24 hours `research_tasks`) and the 
 - `period(holder, clock)`: the work of a Rest period, for `run.tick`.
 - `cycle(db, cycle_id, step, ...)`: the same process in a learning sub-step of a Sleep cycle (sleep/phases.py), under that
   cycle's own admission. Off unless the owner turned the setting on (`on`); then those sub-steps do this instead.
+- `asked(db, clock)`: a request has just ended: what was foreseen in its project is answered. Nothing else, and no step.
 - `hourly(db, ...)`: what the hourly pass leaves out, or charges, and `notice`, all it may do for growth: it is no period
   and no cycle, so it holds no step.
 """
@@ -30,7 +31,7 @@ def _advance(db, holder, clock, left, **kw) -> dict:
         return process.Clock(m.now, m.mono, m.boot) if m else process.Clock(float(clock()), time.monotonic(), "unknown")
     cfg = config.load(db).config
     return steps.advance(db, holder=holder, clock=at, left=left, cap=cfg.trial_operations,
-                         research=cfg.research_tasks, tz=sleep_admit.boundary(db, float(clock()))[2], **kw)
+                         research=cfg.research_tasks, scripted=cfg.scripted, tz=sleep_admit.boundary(db, float(clock()))[2], **kw)
 
 
 def period(holder: str, clock=time.time):
@@ -53,6 +54,13 @@ def cycle(db, cycle_id: str, step: str, *, holder: str, clock, stop, since: floa
     out = _advance(db, holder, clock, lambda: 0.0 if stop() else max(until - time.monotonic(), 0.0), mode="sleep",
                    owner_ref=f"cycle:{cycle_id}", sleep_step=step, seconds=seconds)
     return out | {"opportunities": sorted({*out["opportunities"], *steps.ended(db, "sleep", since)})}
+
+
+def asked(db, clock) -> None:
+    from ..growth import anticipate
+
+    if on(db):
+        anticipate.answer(db, float(clock()))
 
 
 def _resting(db) -> bool:

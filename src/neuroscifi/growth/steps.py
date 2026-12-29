@@ -2,8 +2,9 @@
 learning sub-steps for a cycle, and the hourly pass with neither (rest/work.py brings the settings to all three). There is
 one queue, and a step is held under one lease, so what one of them took is busy for the others.
 
-One call: tidy up (`process.recover`, the forecasts whose window closed), notice needs in the lessons of ordinary use
-(`nervous.learn.needs`), queue the next step of each, then do steps, best first (planner.rank), while there is time. A
+One call: tidy up (`process.recover`, the forecasts whose window closed), answer and write what is foreseen in each
+project (growth/anticipate.py), then notice needs in the lessons of ordinary use (`nervous.learn.needs`; the lessons of one
+project, or of none, never counted or drawn on together with another's), queue the next step of each, then do steps, best first (planner.rank), while there is time. A
 caller without a period or a cycle can hold no step (growth_steps.owner_ref), so it notices and queues only.
 
 Before a step is taken, what it is expected to do is committed (`foresee_step`) with the figures of the choice: demand,
@@ -31,7 +32,7 @@ import time
 
 from ..instance import store as instance_store
 from ..instance.errors import LostLease
-from . import forecasts, outside, planner, process, queue, store, vocab
+from . import anticipate, forecasts, outside, planner, process, queue, store, vocab
 from .process import Plan, Result, Stopped
 
 DAY = 86400.0
@@ -47,15 +48,17 @@ Executor = namedtuple("Executor", "intent probe work")
 
 
 def advance(db, *, holder: str, clock, left, cap: int, tz, mode: str, owner_ref: str | None = None,
-            sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0) -> dict:
+            sleep_step: str | None = None, seconds: float = SLICE, db_path=None, research: int = 0,
+            scripted: bool = False) -> dict:
     """Take the learning process as far as the time goes. `clock()` gives a process.Clock, `left()` the seconds a step may
     take now, `cap` and `tz` the day's total of sandbox operations and whose day, `research` how many research tasks growth
-    may submit in 24 hours. Returns {"left": whether something could
+    may submit in 24 hours, `scripted` whether the requests are a script's. Returns {"left": whether something could
     go on at once, "steps", "trials", "operations", "promoted", "seconds", "opportunities": the ids worked on, "handoffs":
     how many times it went on with what the other mode had begun}."""
     from ..nervous import learn
 
-    worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research)
+    worker = _Worker(db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
+                     scripted)
     if learn.why_not(db, clock().now) is None:
         try:
             worker.prepare()
@@ -74,9 +77,11 @@ def ended(db, mode: str, since: float) -> set[str]:
 
 
 class _Worker:
-    def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research):
+    def __init__(self, db, holder, clock, left, cap, tz, mode, owner_ref, sleep_step, seconds, db_path, research,
+                 scripted):
         self.db, self.holder, self.clock, self.left, self.cap, self.tz = db, holder, clock, left, cap, tz
         self.mode, self.owner_ref, self.sleep_step, self.research = mode, owner_ref, sleep_step, research
+        self.scripted = scripted
         self.db_path = db_path or instance_store.database_path(db)
         self.started = time.monotonic()
         self.until = self.started + seconds
@@ -107,9 +112,13 @@ class _Worker:
         from ..nervous import learn
 
         process.recover(self.db, self.clock())
-        process.settle(self.db, self.now)
-        for need in learn.needs(self.db, self.now):
-            process.notice(self.db, kind="upgrade" if need["skill"] else "atomic", source="repeat_success",
+        anticipate.answer(self.db, self.now)
+        process.settle(self.db, self.now, observed=lambda f: anticipate.observed(self.db, f))
+        anticipate.foresee(self.db, self.now, self.tomorrow(), scripted=self.scripted)
+        for need in learn.needs(self.db, self.now, lambda e: store.project_of(self.db, [("episode", e["id"])])):
+            foreseen = anticipate.expected(self.db, need["owner"], need["intent_class"], self.now)
+            process.notice(self.db, kind="upgrade" if need["skill"] else "atomic",
+                           source="forecast" if foreseen else "repeat_success", project=need["owner"],
                            environment=need["environment"], env_class=need["env_class"],
                            effect_class=need["intent_class"], components=(need["skill"],) if need["skill"] else (),
                            shape={"verbs": need["verbs"]}, evidence=[("episode", e) for e in need["episodes"]],
@@ -162,7 +171,9 @@ class _Worker:
         from ..nervous import learn
 
         now = self.now
-        asked = learn.requests(self.db, held["effect_class"], held["env_class"], now - planner.DEMAND_DAYS * DAY)
+        ours = _of_the_same(self.db, held)
+        asked = [r for r in learn.requests(self.db, held["effect_class"], held["env_class"],
+                                           now - planner.DEMAND_DAYS * DAY) if ours(r["id"])]
         wanted, value = planner.demand([r["at"] for r in asked], now), planner.worth(asked)
         return {"demand": wanted, "value": value, "timing": times[kind],
                 "success": round(planner.success(kind, outcomes), 4),
@@ -275,6 +286,14 @@ def _alternatives(others: list[dict]) -> list:
         {"way": "wait", "score": 0}]
 
 
+def _of_the_same(db, held: dict):
+    """Whether an episode is of the project the opportunity is of, or of none as it is."""
+    def same(episode_id: str) -> bool:
+        project = store.project_of(db, [("episode", episode_id)])
+        return (None if project is None else store.project_digest(db, project)) == held["project_digest"]
+    return same
+
+
 def _retention(db, opportunity_id: str) -> dict | None:
     return next((f for f in forecasts.forecasts(db, kind="hypothesis") if f["opportunity_id"] == opportunity_id
                  and f["check_word"] == "delayed_success"), None)
@@ -310,7 +329,7 @@ def _plan(worker, step, renew) -> Result:
     why = worker.figures(held, "induce", times, outcomes)
     ways = [{"way": "induce", "score": why["score"]}, {"way": "none", "score": 0}]
     if held["kind"] == "atomic" and serving:
-        return Result(plan=Plan("reuse", [{"way": "reuse", "skill": f"skill:{serving}"}, *ways]))
+        return Result(plan=Plan("reuse", [{"way": "reuse", "skill": f"skill:{serving}"}, *ways], {}, now, {}))
     return Result(plan=Plan(
         "induce", ways, {"checker": "sandbox_post", "collateral": 0} | learn.needed(db), now + PLAN_KEEP,
         {"probability": why["success"], "inputs": why, "version": planner.VERSION, "expires_at": now + CHOICE_KEEP},
@@ -331,7 +350,7 @@ def _induce(worker, step, renew) -> Result:
 
     held = store.get(worker.db, step["opportunity_id"])
     skill, word = learn.build(worker.db, held["environment"], held["effect_class"], held["env_class"], worker.now,
-                              worker.guard(step))
+                              worker.guard(step), _of_the_same(worker.db, held))
     return Result({"skill": f"skill:{skill}"}) if skill else Result(state="failed", why=word)
 
 
