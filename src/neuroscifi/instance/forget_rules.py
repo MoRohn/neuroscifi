@@ -1431,10 +1431,15 @@ INDIVIDUAL = {
               _GROWTH_PROJECT, _GROWTH_BACK)),
     "growth_refs": Rule(
         "cascade", "What a row of growth rests on or made, as a kind and an id. A row goes with what it names (an "
-        "episode, a skill, a research task, a knowledge item, the last claim of an id: the triggers "
-        "growth_refs_follow_*) and with its owner, live and in a replayed copy.",
+        "episode, a skill, a research task, a source, a knowledge item, the last claim of an id: the triggers "
+        "growth_refs_follow_*) and with its owner, live and in a replayed copy. A source that ordered the trials of an "
+        "acquisition (role `hint`) is no evidence of it: the acquisition stays when the source goes, and a restore "
+        "carries the reference only when the copy holds the source.",
         by=_WEB_CORE, replay=_GROWTH_REPLAY,
-        test=(_GROWTH_FORGET + "test_every_reference_goes_with_what_it_names", _GROWTH_BACK)),
+        test=(_GROWTH_FORGET + "test_every_reference_goes_with_what_it_names",
+              _GROWTH_FORGET + "test_a_source_that_goes_leaves_no_reference_that_names_it",
+              "tests/growth/test_growth_hints.py::"
+              "test_a_forgotten_source_leaves_the_acquisition_and_no_restore_brings_it_back", _GROWTH_BACK)),
     "growth_steps": Rule(
         "orphan", "The leased work queue: fixed words, figures, typed references, a worker's name and times. The steps "
         "still queued or leased go with their opportunity's withdrawal, and all of them with a removed project's "

@@ -104,6 +104,15 @@ def test_a_source_goes_with_the_task_that_retrieved_it(db):
     assert {ref for *_, ref in kit.refs(db)} == {kit.task_id(2)}
 
 
+def test_a_source_that_goes_leaves_no_reference_that_names_it(db):
+    oid = kit.opportunity(db, [("episode", kit.episode_id(2))])
+    growth.add_ref(db, "opportunity", oid, "hint", "source", kit.source(db, 1, kit.task_id(1)))
+    kept = kit.source(db, 2, kit.task_id(2))
+    growth.add_ref(db, "opportunity", oid, "hint", "source", kept)
+    forget_task(db, 1)
+    assert growth.refs(db, "opportunity", oid, "hint") == [("hint", "source", kept)]
+
+
 def test_a_removed_project_takes_its_opportunities_steps_and_open_forecasts_and_leaves_no_digest(db):
     kit.tag(db, "Harbour House", 1)
     kit.tag(db, "Allotment", 2)

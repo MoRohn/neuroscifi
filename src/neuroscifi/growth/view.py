@@ -132,6 +132,10 @@ STEPS_NOW = {                                       # STEPS, for the step in han
 }
 RETENTION = {"held": "Checked again later: it still works.", "lost": "Checked again later: it no longer works.",
              "unknown": "The later check could not be made."}
+# What a source kept with an acquisition was to it (vocab.REF_ROLES, `hint`), and when each half of a look was done.
+SOURCE_ROLE = {"hint": "It only decided which made-up cases were tried first. What was learned rests on your own requests, "
+                       "not on it."}
+WHEN = {"rest": "while you were away", "sleep": "during Sleep"}
 STAGES = {
     "discovery": "What it works on first", "development": "What a new procedure is built from",
     "validation": "Which made-up cases it is tried on", "retention": "When a learned procedure is checked again",
@@ -216,17 +220,26 @@ def show(db, opportunity_id: str) -> dict | None:
         return None
     refs = store.refs(db, "opportunity", opportunity_id)
     evidence = [kind for role, kind, _ in refs if role == "evidence"]
-    sources = [dict(zip(("type", "url", "license", "state", "evidence"), row)) for row in db.execute(
-        "SELECT DISTINCT s.type, s.url, s.license, s.status, s.evidence FROM growth_sources s JOIN growth_refs r ON "
-        "r.kind='source' AND r.ref=s.id WHERE r.owner_kind='opportunity' AND r.owner_id=?", (opportunity_id,))]
+    sources = [dict(zip(("type", "url", "license", "state", "evidence", "role"), row)) | _looked(db, source_id)
+               for source_id, *row in db.execute(
+        "SELECT s.id, s.type, s.url, s.license, s.status, s.evidence, r.role FROM growth_sources s JOIN growth_refs r ON "
+        "r.kind='source' AND r.ref=s.id WHERE r.owner_kind='opportunity' AND r.owner_id=? ORDER BY r.rowid",
+        (opportunity_id,)).fetchall()]
     return item(db, held) | {
         "noticed_at": held["created_at"], "noticed_because": NEEDS[held["source"]],
         "rests_on": {kind: evidence.count(kind) for kind in sorted(set(evidence))},
-        "steps": [{"kind": s["kind"], "state": s["state"]} for s in queue.steps(db, opportunity_id=opportunity_id)],
+        "steps": [{"kind": s["kind"], "state": s["state"], "mode": s["mode"]} for s in queue.steps(db, opportunity_id=opportunity_id)],
         "forecasts": [{"check": f["check_word"], "outcome": f["outcome"] or "open", "probability": f["probability"]}
                       for f in forecasts.forecasts(db) if f["opportunity_id"] == opportunity_id],
         "sources": sources, "retention": RETENTION.get(held["retention"], ""),
     }
+
+
+def _looked(db, source_id: str) -> dict:
+    """In which mode the look that found a source was asked for, and in which it was read; "" when that is not held."""
+    modes = {s["kind"]: s["mode"] for role, kind, ref in store.refs(db, "source", source_id, "result")
+             for s in queue.steps(db, opportunity_id=ref, state="done")}
+    return {"asked_in": modes.get("research", ""), "read_in": modes.get("harvest", "")}
 
 
 def ways(db) -> list[dict]:

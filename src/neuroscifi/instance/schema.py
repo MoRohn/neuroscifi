@@ -3343,7 +3343,7 @@ GROWTH_STEP_TRANSITIONS = (("queued", "leased"), ("leased", "queued"), ("queued"
 GROWTH_MODES = ("rest", "sleep", "use")
 GROWTH_REF_OWNERS = ("opportunity", "forecast", "step", "source", "method")
 GROWTH_REF_ROLES = ("evidence", "against", "subject", "component", "result", "task", "knowledge", "claim", "cycle",
-                    "period")
+                    "period", "hint")
 GROWTH_REF_KINDS = ("episode", "skill", "trial", "task", "knowledge", "claim", "review", "opportunity", "method",
                     "source")
 GROWTH_FORECAST_KINDS = ("need", "step_choice", "availability", "hypothesis", "method_effect", "abstain")
@@ -3777,6 +3777,9 @@ _MIGRATION_42 = _rebuild_nervous_skills() + _rebuild_sleep_agenda() + f"""
     {_lfixed("growth_sources", _GX_FIXED, "a source")};
     {_g_json_triggers("growth_sources", {"hints": "array"}, "a source")}
     {_g_goes_with("source", "growth_sources")}
+    -- (an acquisition whose trials it ordered, role `hint`, stays: it rests on the owner's requests)
+    CREATE TRIGGER IF NOT EXISTS growth_refs_follow_growth_sources AFTER DELETE ON growth_sources BEGIN
+      DELETE FROM growth_refs WHERE kind = 'source' AND ref = OLD.id; END;
     {_sleep_never_replaced("growth_sources", ("id",), "a source")}
     -- The research tasks growth submitted per local day (growth/budgets.py): a count that only goes up, whatever is
     -- forgotten, and the opportunities it submitted, so that none is submitted again.

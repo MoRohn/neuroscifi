@@ -11,7 +11,8 @@ autonomous research's one admission, its ledgers and its privacy screen, then gr
 
 What comes back is read as data: the addresses of a closed list of hosts, a digest of the text, and which of a fixed list
 of phrases it holds. A page in which the injection scan finds an instruction gives no hint. A hint says which variants a
-later sandbox trial of a skill that does the same tries first (`flavours`); it is evidence of nothing.
+later sandbox trial of a skill that does the same tries first (`flavours`); it is evidence of nothing. A source whose hint
+a trial took is named by that acquisition under the role `hint` (`tried`), never as evidence.
 """
 from __future__ import annotations
 
@@ -303,14 +304,26 @@ def _hinting(db, held: dict) -> list[dict]:
     return [s for s in found if any(ref in of for _, _, ref in store.refs(db, "source", s["id"], "result"))]
 
 
-def flavours(db, held: dict) -> tuple:
-    """The edge cases a sandbox trial for the opportunity tries first, in the order of the list."""
-    places = {n for s in _hinting(db, held) for word, n in s["hints"] if word == "edge_case"}
+def _cases(sources) -> tuple:
+    places = {n for s in sources for word, n in s["hints"] if word == "edge_case"}
     return tuple(vocab.EDGE_CASES[n] for n in sorted(places))
 
 
-def tried(db, held: dict) -> None:
-    """A trial has met the hinted variants: their sources are `used`."""
-    for source in _hinting(db, held):
-        if source["status"] == "provisional":
-            discovery.set_status(db, source["id"], "provisional", "used")
+def flavours(db, held: dict) -> tuple:
+    """The edge cases a sandbox trial for the opportunity tries first, in the order of the list."""
+    return _cases(_hinting(db, held))
+
+
+def tried(db, held: dict, skill_id: str, variants: str) -> None:
+    """Keep with the opportunity, under the role `hint`, each source that said which variants the recorded trials of its
+    skill took first: it is `used`. One whose hints no trial took, or that was read later, is not. Safe to repeat."""
+    from ..nervous import learn
+
+    found = _hinting(db, held)
+    met = learn.hinted(db, skill_id, _cases(found), variants) if found else {}
+    for source in found:
+        if any(source["retrieved_at"] <= met[case] for case in _cases([source]) if case in met):
+            with store.transaction(db):
+                store.add_ref(db, "opportunity", held["id"], "hint", "source", source["id"])
+                if source["status"] == "provisional":
+                    discovery.set_status(db, source["id"], "provisional", "used")

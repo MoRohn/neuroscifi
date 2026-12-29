@@ -563,7 +563,15 @@ def _reported(worker, step) -> dict:
 def _tried(worker, step):
     """An eligible skill was tried to the end; otherwise the work goes on from the trials recorded."""
     stand = _reported(worker, step)
-    return {"trials": stand["new"], "undecided": 0} if stand["state"] == "eligible" and stand["new"] > 0 else None
+    if stand["state"] != "eligible" or stand["new"] < 1:
+        return None
+    _hinted(worker, step)
+    return {"trials": stand["new"], "undecided": 0}
+
+
+def _hinted(worker, step) -> None:
+    skill, _ = _made(worker, step)
+    outside.tried(worker.db, store.get(worker.db, step["opportunity_id"]), skill, _variants(worker, skill))
 
 
 def _variants(worker, skill: str) -> str:
@@ -583,8 +591,7 @@ def _trial(worker, step, renew) -> Result:
                        guard=worker.guard(step), flavours=outside.flavours(worker.db, held),
                        variants=_variants(worker, skill))
     stand = _reported(worker, step)
-    if stand["trials"] > before:
-        outside.tried(worker.db, held)
+    _hinted(worker, step)
     worker.out["trials"] += stand["trials"] - before
     if stand["state"] == "retired":
         return Result({"trials": stand["new"]}, "failed", learn.reason(worker.db, skill))
