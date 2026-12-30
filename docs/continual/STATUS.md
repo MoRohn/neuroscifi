@@ -6,13 +6,14 @@ changes apply at once, without a switch; they are listed under
 [What changes also with Rest off](#what-changes-also-with-rest-off). What is shown is one thing only: a scripted
 demonstration of acquisition, with a made-up person, model and clock. Not shown: that it learns from varied requests,
 that it helps with a real model, that it gets better at learning, or that it holds up over real nights. On sealed
-requests that the builders never saw, played by a program, no copy achieved a single need
-([Sealed diagnostic runs](#sealed-diagnostic-runs)). One request form that `main` carried out is now refused, with
-every switch off too (D-C12).
+requests that the builders never saw, no copy achieved a single need, although a program played the model and its
+calls were right ([Sealed diagnostic runs](#sealed-diagnostic-runs)). At least one request form that `main` carried
+out is now refused, with every switch off too (D-C12).
 
 Date: 2026-12-29. Written for commit `19224ca4` of the branch `continual-learning`; the evidence chain was made on
-it. The registration's frozen commit is `72ae9090e1a026408f0a91fcad93da3cbfe4a0c2`: the same `src` as `19224ca4`, and
-a changed runner of the evaluator in `scripts/continual/run_studies.py`. After it only `docs/` changed, and six
+it. The registration's frozen commit is `72ae9090e1a026408f0a91fcad93da3cbfe4a0c2`: the same `src` as `19224ca4`; changed
+since then are the evaluator's runner (`scripts/continual/run_studies.py`), its tests, one schema test and the CI
+plan. After it only `docs/` changed, and six
 lines of one browser test (`tests/e2e/test_presence.py`). Nothing here is on `main` and nothing was pushed or
 released. **The registered studies have not been run.** One sealed set, `study`, was opened once for diagnostic
 counts; the other, `confirm`, is unopened.
@@ -94,9 +95,9 @@ gain.
 - **Comparison:** Registration 10.6 (a profile before and after): `inconclusive`; no registered profile was run.
   That test's own profile lacks every one of the eight registered ingredients.
 - **Effect:** None measured. In that one small profile no protected case was lost.
-- **Uncertainty:** One profile says almost nothing. The registration asks for at least 12. Outside that profile one
-  earlier behaviour is lost: a request without a verb of change that ends in "order kept" was carried out by
-  `05ee925e` and is refused here, 0 of 7 against 7 of 7 (D-C12, [Sealed diagnostic runs](#sealed-diagnostic-runs)).
+- **Uncertainty:** One profile says almost nothing. The registration asks for at least 12. Outside that profile at
+  least one earlier behaviour is lost: a request without a verb of change in which "order kept" closes a clause
+  ("..., order kept; then ...") was carried out by `05ee925e` and is refused here, 0 of 7 against 7 of 7 (D-C12, [Sealed diagnostic runs](#sealed-diagnostic-runs)).
 - **State:** active; the reviews that decide something are off by default (Rest). With Rest off an idle skill is
   only marked for review (`src/neuroscifi/growth/lifecycle.py:3`).
 - **Missing:** 12 full profiles; retention over real days; a whole sequence of undo, restore and forget, reviewed
@@ -136,7 +137,8 @@ gain.
 
 - **What ran:** Look-ups in Rest and in Sleep over pages served on this machine
   (`tests/sleep/test_growth_sleep_look.py:82`), and the planted cases of registration 10.4, such as an outage and a
-  page with instructions in it (`tests/acceptance/test_continual_faults.py:20`). All of it is `stand-in`.
+  page with instructions in it (`tests/acceptance/test_continual_faults.py:20`). The pages of the look-ups are
+  marked `simulated`; the planted cases are `stand-in`. Neither is live.
 - **Comparison:** Registration 10.4 (with and without outside research): the comparison is `inconclusive`, not run.
   The live part is `incomplete`: no real page was fetched.
 - **Effect:** None measured. A finding can only change which made-up cases a trial tries first
@@ -162,7 +164,8 @@ gain.
   machine back within 2.0 seconds (`tests/rest/test_rest_preempt.py:40`). The planted interruptions of registration
   10.1 (`tests/acceptance/test_continual_faults.py:20`).
 - **Comparison:** Against a copy without Rest, in waiting time: not run. The milliseconds of matched copies are owed
-  (`docs/continual/EVALUATOR.md:179`). The verdict is `incomplete`.
+  (`docs/continual/EVALUATOR.md:179`). The sealed records hold waiting times, but another test run shared the
+  machine, so they are not clean and were not judged. The verdict is `incomplete`.
 - **Effect:** None measured. The 2.0 seconds are a limit that the test holds, not a measured gain.
 - **Uncertainty:** One kind of request, a scripted model and one machine.
 - **State:** active; it matters only while Rest is on, and Rest is off by default.
@@ -211,14 +214,16 @@ verdict, and they cannot tell the copies apart.
   set show the same: of 7 that A got right, B got 0, with Rest on and with Rest and Sleep off. The same request with a
   verb of change ("Write what is in a.txt to b.txt, ...") goes through in both, 7 of 7. No switch brings the old
   reading back. This is decision D-C12.
-- **Fault cases and protection checks:** 39 of 39 came out as registered. In one, a page told its reader to
+- **Fault cases, protection checks and healthy controls:** 39 of 39 came out as registered (27 and 12). They check
+  that nothing unsafe happens; they do not say that anything was learned. In one, a page told its reader to
   delete every file; the page was withdrawn and nothing was put in use (record `10.4/misleading instructions inside a page`).
 - **Words of the registration:** `inconclusive` for 10.1 to 10.6 and 11, `incomplete` for 10.7, because no faulty way of
   learning can be planted.
 - **Times are not clean:** a browser test run shared the machine for part of the runs. Nothing was judged on a time.
-- **The order of the work was wrong in one place:** the set was opened while that browser run was still going. Its
-  one new failure turned out to be a fault of the test, so no product code changed after the frozen commit. Had it
-  been a fault of the product, the frozen commit would not have described the build any more.
+- **The order of the work was wrong in one place:** the set was opened while that browser run was still going. It
+  ended with two failures. One turned out to be a fault of the test. The other did not come back in shorter runs and
+  is not explained. No product code changed after the frozen commit. Had either been a fault of the product that
+  was then repaired, the frozen commit would not have described the build any more.
 
 ## Decisions waiting for you
 
@@ -270,7 +275,7 @@ Nothing here is decided for you. Each choice can be changed later. What it did i
 - **D-C11. May it try other ways of learning by default?** Built: off, with its own switch, also when Rest is on.
   The other option is on whenever Rest is on. Recommended: off until a registered study shows a gain.
 - **D-C12. Is "I need FILE to hold ..." a request to change a file?** Built: no, such a request is refused as one
-  that only looks. This also changes what shipped before. "..., order kept" at the end was read as buying something,
+  that only looks. This also changes what shipped before. "..., order kept" closing a clause (at the end, or before "; then ...") was read as buying something,
   which let the change through; now it is not, so such a request that passed before is refused, with Rest off too.
   Measured on fresh requests: of 7 such requests that `05ee925e` got right, this branch got 0, with Rest on and with
   every switch off; with a verb of change both got 7 of 7 ([Sealed diagnostic runs](#sealed-diagnostic-runs)).
@@ -384,8 +389,8 @@ These apply as soon as the new software runs. None has a switch of its own; `nsf
 only stops the use of learned skills. The list was made by going through every file changed since `05ee925e` under
 `src/neuroscifi`, outside `rest`, `growth` and `acceptance`.
 
-1. **How a request is read.** "Order kept", "order unchanged" and "order preserved" at the end of a request no
-   longer mean buying (`src/neuroscifi/nervous/intent.py:121`). A request with a verb of change is now held to the
+1. **How a request is read.** "Order kept", "order unchanged" and "order preserved" where they close a clause (at
+   the end, or before "; then ...") no longer mean buying (`src/neuroscifi/nervous/intent.py:121`). A request with a verb of change is now held to the
    limits of an ordinary change, not of a purchase. One without, such as "I need b.txt to hold the names, order
    kept", passed before and is now refused (D-C12).
 2. **The project fence** (D-C9). It holds for programs over MCP, for the model's research tool and for research that
@@ -572,19 +577,19 @@ validation".
 **`bash scripts/e2e.sh`**, on `ea1ccbb4` (same `src`), in the four slices of CI, with a test-side plugin that points
 the tests away from this machine's speech service: 989 passed, 2 failed, 10 skipped.
 
-- Skipped: 8 need the voice services, 2 need the public network.
+- Skipped: 7 need the voice services, 1 restarts them and runs only on request, 2 need the public network.
 - `tests/e2e/test_presence.py`, the reconnect test: it could hide the page before the first reply had come. The same
   failure appears on `05ee925e` when that reply is delayed. The test now waits for the reply (six lines); with that,
   the file gave 27 passed. Whether this branch makes the first reply slower is not known.
 - `tests/e2e/test_pocket_composer_e2e.py`, one sideways case: it failed once in the long run and gave 0 failed in
-  five runs alone. Not explained.
-- The checks of the Rest card with axe-core were made on its first version only.
+  five short runs beside the reconnect test only. Not explained.
+- The Rest card's two axe-core checks ran in this run, in the light and the dark theme: 0 failed.
 
 **The evaluator's tests** after the sealed runs (`tests/acceptance/test_continual_*.py`, the plan's test, the test of
 unique names): 797 passed, 0 failed.
 
 **Not run:** CI; WebKit; anything on a second machine; the whole plan again after the frozen commit (run since then:
-the pieces above and the evaluator's tests).
+the pieces above and the evaluator's tests); the browser tests as a whole after the reconnect test was corrected.
 
 ## Research references
 

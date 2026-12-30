@@ -78,7 +78,7 @@ Items written `D-C1` to `D-C13` wait for the owner; they are in [STATUS.md](STAT
 - "Corrected" means only that the owner took a learned skill back (`src/neuroscifi/growth/signs.py:104`). Other
   corrections are not noticed as that.
 - "I want FILE to hold ..." and "I need FILE to hold ..." are refused as requests to change a file (D-C12). With
-  "order kept" at the end such a request passed before this branch, because "order" was read as buying; it is now
+  "order kept" closing a clause (at the end, or before "; then ...") such a request passed before this branch, because "order" was read as buying; it is now
   refused, also with Rest off (`src/neuroscifi/nervous/intent.py:121`).
 
 ## §5 Method changes
@@ -163,9 +163,8 @@ the fence was made after that. What to accept is the owner's decision D-C9.
 
 ## §8 Not run or not verified
 
-- The Rest card's two browser accessibility checks (`axe-core`) were not run on the card as it is now
-  (`tests/e2e/test_rest_card_e2e.py:191`). The card's builder ran browser tests with `axe-core` on its first version
-  (review record). The card changed after that.
+- The Rest card's two browser accessibility checks (`axe-core`, `tests/e2e/test_rest_card_e2e.py:191`) were not run
+  when this page was first written. They ran on `ea1ccbb4`, the same `src` as the frozen commit, with 0 failed (§10).
 - The evaluator's network guard is a hook inside one Python process. It does not cover the sandbox's child processes
   (`scripts/continual/actor.py:63`).
 - Two of the declared differences from the old behaviour, `typed.json` and `kinds.json`, are loosely described
@@ -199,7 +198,8 @@ the fence was made after that. What to accept is the owner's decision D-C9.
   counts without a verdict. The likely cause, that most requests cannot be confirmed by the product itself, is
   not shown for the sealed streams.
 - **A request form that `05ee925e` carried out is refused on this branch**, with every switch off too: a request
-  without a verb of change that ends in "order kept" (D-C12). Of 7 fresh requests of this form that `05ee925e` got
+  without a verb of change in which "order kept" closes a clause, as in "..., order kept; then take the write
+  protection off ..." (D-C12). Only nine families of requests were compared, so there may be more. Of 7 fresh requests of this form that `05ee925e` got
   right, this branch got 0. For the 60 sealed requests that ended differently, this reason is inferred, not read.
   How often people word requests this way is not known.
 - **The frozen commit of the studies does not cover a five-night run.** Six lines of one browser test changed after
@@ -207,8 +207,9 @@ the fence was made after that. What to accept is the owner's decision D-C9.
   run are owed at arming anyway. The rerun noise is owed too, so no margin may be used.
 - **The sealed set `study` is spent.** It cannot be opened again. A repair under `src/`, for D-C12 or anything else,
   needs a new frozen commit and new sealed material before any further study.
-- **The set was opened before the browser tests had ended.** Their one new failure was a fault of the test, so no
-  product code changed after the frozen commit. That was luck of the order, not care.
+- **The set was opened before the browser tests had ended.** They ended with two failures: one was a fault
+  of the test, the other is not explained. No product code changed after the frozen commit. That was luck of the
+  order, not care.
 - **Times in the sealed records are not clean.** A browser test run and up to six copies shared the machine.
 - **The test plan was not run in CI.** One job ran out of 10 GB here after this branch added two folders to it. The
   plan now has a job of its own for them; whether the plan fits a CI runner is not known. The whole plan was not run
@@ -220,4 +221,4 @@ the fence was made after that. What to accept is the owner's decision D-C9.
   it now waits. Other tests that open the console the same way were not looked at. Whether this branch makes the
   first reply slower is not known. One sideways case of `tests/e2e/test_pocket_composer_e2e.py` failed once in a long
   run and not alone; it is not explained. The browser tests ran with a test-side plugin that points them away from
-  this machine's speech service, and 10 were skipped (8 need the voice services, 2 the public network).
+  this machine's speech service, and 10 were skipped (7 need the voice services, 1 restarts them and runs only on request, 2 the public network).
