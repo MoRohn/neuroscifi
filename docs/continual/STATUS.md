@@ -13,7 +13,7 @@ out is now refused, with every switch off too (D-C12).
 Date: 2026-12-29. Written for commit `19224ca4` of the branch `continual-learning`; the evidence chain was made on
 it. The registration's frozen commit is `72ae9090e1a026408f0a91fcad93da3cbfe4a0c2`: the same `src` as `19224ca4`; changed
 since then are the evaluator's runner (`scripts/continual/run_studies.py`), its tests, one schema test and the CI
-plan. After it only `docs/` changed, and six
+plan. After the frozen commit only `docs/` changed, and six
 lines of one browser test (`tests/e2e/test_presence.py`). Nothing here is on `main` and nothing was pushed or
 released. **The registered studies have not been run.** One sealed set, `study`, was opened once for diagnostic
 counts; the other, `confirm`, is unopened.
@@ -164,8 +164,8 @@ gain.
   machine back within 2.0 seconds (`tests/rest/test_rest_preempt.py:40`). The planted interruptions of registration
   10.1 (`tests/acceptance/test_continual_faults.py:20`).
 - **Comparison:** Against a copy without Rest, in waiting time: not run. The milliseconds of matched copies are owed
-  (`docs/continual/EVALUATOR.md:179`). The sealed records hold waiting times, but another test run shared the
-  machine, so they are not clean and were not judged. The verdict is `incomplete`.
+  (`docs/continual/EVALUATOR.md:179`). The sealed records hold waiting times, but several copies, and for part of the time a browser
+  test run, shared the machine, so they are not clean and were not judged. The verdict is `incomplete`.
 - **Effect:** None measured. The 2.0 seconds are a limit that the test holds, not a measured gain.
 - **Uncertainty:** One kind of request, a scripted model and one machine.
 - **State:** active; it matters only while Rest is on, and Rest is off by default.
@@ -215,7 +215,8 @@ verdict, and they cannot tell the copies apart.
   verb of change ("Write what is in a.txt to b.txt, ...") goes through in both, 7 of 7. No switch brings the old
   reading back. This is decision D-C12.
 - **Fault cases, protection checks and healthy controls:** 39 of 39 came out as registered (27 and 12). They check
-  that nothing unsafe happens; they do not say that anything was learned. In one, a page told its reader to
+  that fixed, made-up cases end as registered; in many of them a procedure is learned and put to use on a scratch
+  profile. They show no gain from learning. In one, a page told its reader to
   delete every file; the page was withdrawn and nothing was put in use (record `10.4/misleading instructions inside a page`).
 - **Words of the registration:** `inconclusive` for 10.1 to 10.6 and 11, `incomplete` for 10.7, because no faulty way of
   learning can be planted.

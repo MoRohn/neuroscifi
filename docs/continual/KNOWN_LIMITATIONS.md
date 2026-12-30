@@ -164,7 +164,8 @@ the fence was made after that. What to accept is the owner's decision D-C9.
 ## §8 Not run or not verified
 
 - The Rest card's two browser accessibility checks (`axe-core`, `tests/e2e/test_rest_card_e2e.py:191`) were not run
-  when this page was first written. They ran on `ea1ccbb4`, the same `src` as the frozen commit, with 0 failed (§10).
+  when this page was first written. They ran on `ea1ccbb4`, the same `src` as the frozen commit, with 0 failed
+  ([STATUS.md](STATUS.md#results-of-the-final-run)).
 - The evaluator's network guard is a hook inside one Python process. It does not cover the sandbox's child processes
   (`scripts/continual/actor.py:63`).
 - Two of the declared differences from the old behaviour, `typed.json` and `kinds.json`, are loosely described
@@ -199,9 +200,9 @@ the fence was made after that. What to accept is the owner's decision D-C9.
   not shown for the sealed streams.
 - **A request form that `05ee925e` carried out is refused on this branch**, with every switch off too: a request
   without a verb of change in which "order kept" closes a clause, as in "..., order kept; then take the write
-  protection off ..." (D-C12). Only nine families of requests were compared, so there may be more. Of 7 fresh requests of this form that `05ee925e` got
-  right, this branch got 0. For the 60 sealed requests that ended differently, this reason is inferred, not read.
-  How often people word requests this way is not known.
+  protection off ..." (D-C12). Of 7 fresh requests of this form that `05ee925e` got right, this branch got 0. Only
+  nine families of requests were compared, so other forms may be lost too. For the 60 sealed requests that ended
+  differently, this reason is inferred, not read. How often people word requests this way is not known.
 - **The frozen commit of the studies does not cover a five-night run.** Six lines of one browser test changed after
   it, and the run's check allows changes under `docs/` alone. Arming needs a new frozen build; the hashes of the live
   run are owed at arming anyway. The rerun noise is owed too, so no margin may be used.
