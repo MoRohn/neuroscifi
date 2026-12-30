@@ -14,6 +14,9 @@ class Facts(Protocol):
     def describe(self, *, run=None, which=None):
         """MachineFacts of this computer (machine/facts.py)."""
 
+    def boot(self):
+        """The name of the boot the machine is in (another after each start), or Unreadable."""
+
 
 class Listeners(Protocol):                 # MS-10
     attribution: str                       # "negative" (every listener visible) | "positive" (only trusted ones)

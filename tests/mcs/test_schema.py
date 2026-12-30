@@ -28,6 +28,7 @@ NERVOUS_TABLES = schema.NERVOUS_TABLES                      # 29 and 30 (tests/n
 V1_TABLES = schema.WEB_TASK_PREMISES_TABLES + schema.PROJECT_TABLES + schema.APPROVAL_TABLES
 V1_TABLES += schema.FORESIGHT_TABLES                                    # and 38 (tests/foresight/test_foresight_store)
 V1_TABLES += schema.DIALOGUE_TABLES                                     # and 39 (tests/dialogue/test_storage.py)
+V1_TABLES += schema.GROWTH_TABLES + schema.REST_TABLES + schema.NERVOUS_GROWTH_TABLES    # and 42 (tests/instance/test_migration_42)
 COLUMNS = ("id", "family", "target_kind", "target_ref", "scope_digest", "epoch_digest", "issued_at",
            "issued_state_version", "due_at", "distribution", "mechanism", "mechanism_version", "settlement_rule",
            "outcome_source", "outcome", "settled_at", "status")

@@ -213,19 +213,23 @@ def test_the_routes_decay_by_the_half_life_and_a_fresh_row_is_left(tmp_path):
     assert rec["parts"]["routes"] == {"decayed": 0}
 
 
-def test_an_active_skill_unused_for_three_half_lives_is_retired_decayed(tmp_path):
+def test_an_active_skill_unused_for_three_half_lives_is_reviewed_and_nothing_moves(tmp_path):
+    """CONTINUAL L7: 180 idle days open a review; the skill stays in use (before, it was retired `decayed` with a ledger
+    row `revert`: consolidate.INACTIVITY_RETIRES)."""
     db, path, ws, clock = three_renames(tmp_path)
     owner_settings(db, clock(), promotion="validated")
     full(db, clock())
     (skill,) = record.skills(db, state="active")
     cfg = config.load(db).config
     rec = full(db, clock() + (consolidate.DECAY_HALF_LIVES * cfg.retention_half_life_days - 1) * DAY)
-    assert record.skill(db, skill["id"])["state"] == "active" and rec["parts"]["retire"]["decayed"] == 0
+    assert record.skill(db, skill["id"]) == skill and rec["parts"]["retire"]["decayed"] == 0
+    assert record.reviews(db) == []
+    ledger = db.execute("SELECT count(*) FROM improvement_ledger").fetchone()
     rec = full(db, clock() + consolidate.DECAY_HALF_LIVES * cfg.retention_half_life_days * DAY + 60)
-    row = record.skill(db, skill["id"])
-    assert (row["state"], row["reason"]) == ("retired", "decayed") and rec["decayed"] == [skill["id"]]
-    assert db.execute("SELECT decision, decided_by FROM improvement_ledger ORDER BY rowid DESC LIMIT 1").fetchone() == \
-        ("revert", "gate")
+    assert [(r["skill_id"], r["trigger_word"], r["state"]) for r in record.reviews(db)] == [
+        (skill["id"], "inactive", "due")]
+    assert record.skill(db, skill["id"]) == skill and "decayed" not in rec and rec["inactive"] == [skill["id"]]
+    assert db.execute("SELECT count(*) FROM improvement_ledger").fetchone() == ledger
 
 
 def test_an_active_skill_with_a_failed_live_streak_is_demoted_by_the_pass(tmp_path):

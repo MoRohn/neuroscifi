@@ -1,8 +1,11 @@
 {
  "class": "pending",
  "package": "MS-25",
- "about": "bounds and sandboxes of child processes: RLIMIT_AS, child environments, the NERVOUS sandbox, forbidden roots",
+ "about": "bounds and sandboxes of child processes: RLIMIT_AS, child environments, the NERVOUS sandbox, forbidden roots; whether the sandbox is installed: the continual-learning evaluator (acceptance.continual) keeps its own, because it may import only the standard library and itself",
  "sites": {
+  "neuroscifi.acceptance.continual.live:host_facts": {
+   "which:bwrap": 1
+  },
   "neuroscifi.acceptance.learning.arms:Relay.expected": {
    "name:C.UTF-8": 2
   },

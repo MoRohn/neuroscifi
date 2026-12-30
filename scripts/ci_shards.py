@@ -31,6 +31,9 @@ TESTS = [
     ("top level, voice", ["tests/test_*.py", "tests/voice"], 1, "files", 337),
     ("nervous, machine, foresight, dialogue", ["tests/nervous", "tests/machine", "tests/foresight", "tests/dialogue"], 1,
      "files", 110),
+    # Apart from the row above: with these two folders in it, one process passed 10 GB. 409 s is an upper bound,
+    # measured with tests/dialogue in the same process (2026-12-29).
+    ("growth, rest", ["tests/growth", "tests/rest"], 1, "files", 409),
 ]
 E2E = [
     ("browser", ["tests/e2e"], 4, "files", 2400),

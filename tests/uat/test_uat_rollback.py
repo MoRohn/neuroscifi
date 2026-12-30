@@ -1222,6 +1222,35 @@ def test_sleep_setting(individual, tmp_path, monkeypatch):
         assert sleep_config.load(restored).config.enabled is False
 
 
+def test_rest_setting(individual, tmp_path):
+    """Rest (migration 42): the `rest` meta row is not a field of the config classes either. The reference: no row, off.
+    On (the owner's save): the row reads as on and an exact last event may be held. Off again: off, and neither the last
+    event nor the watch is left. A restored checkpoint made while it was on is off, as the live file is (carried)."""
+    from neuroscifi.rest import config as rest_config, observe
+    db, path = individual
+    made = []
+
+    def setting(enabled):
+        def save():
+            with store.write(db):
+                rest_config.write_row(db, rest_config.RestConfig(enabled=enabled), T0, by="owner:uat")
+            if enabled:
+                observe.mark(db, "owner", "typed", T0, 1.0, "boot-1")
+                made.append(checkpoints.create(db, path, tmp_path / "checkpoints", time.time()))
+        return save
+
+    def probe():
+        held = rest_config.load(db)
+        return held.config.enabled, held.problem, len(observe.marks(db)), observe.watch(db)
+
+    reference, on, again = cycle(setting(True), setting(False), probe)
+    assert reference == (False, None, 0, None) and on == (True, None, 1, None)
+    assert_rolls_back(reference, on, again)
+    checkpoints.restore(db, made[0]["id"], tmp_path / "restored.sqlite", time.time())
+    with closing(store.connect(tmp_path / "restored.sqlite")) as restored:
+        assert rest_config.load(restored).config.enabled is False and observe.marks(restored) == []
+
+
 def test_question_rendering(individual):
     from neuroscifi.webcortex import orchestrator
     db, _ = individual
@@ -1271,5 +1300,6 @@ SWITCHES = {
     "independence_relation": test_independence_relation,
     "kind_choice": test_kind_choice,
     "sleep": test_sleep_setting,
+    "rest": test_rest_setting,
     "sleep_reserve": test_sleep_reserve,
 }

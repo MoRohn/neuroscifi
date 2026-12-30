@@ -62,7 +62,7 @@ READ_TEXT_MAX = 2 ** 20                     # a file larger than this is digeste
 _TRUE = ("true", "1", "on", "yes")
 _FALSE = ("false", "0", "off", "no")
 _FACT_OF = {"url_matches": "url", "exit_status": "exit_status", "field_equals": "result", "file_exists": "files",
-            "file_absent": "files", "file_digest": "files", "file_contains": "files"}
+            "folder_exists": "files", "file_absent": "files", "file_digest": "files", "file_contains": "files"}
 
 
 @dataclass(frozen=True)
@@ -199,6 +199,8 @@ def _file_verdict(pred: dict, after: pc.Percept, files: dict | None) -> str:
             return "unknown"
         if name == "file_exists":
             return "pass" if read is not None else "fail"
+        if name == "folder_exists":
+            return "pass" if read is not None and read.get("dir") else "fail"
         if name == "file_absent":
             return "pass" if read is None else "fail"
         if read is None:
@@ -215,6 +217,8 @@ def _file_verdict(pred: dict, after: pc.Percept, files: dict | None) -> str:
         return "unknown"
     if name == "file_exists":
         return "pass" if path in listing else "fail"
+    if name == "folder_exists":
+        return "pass" if listing.get(path) == "dir" else "fail"
     if name == "file_absent":
         return "pass" if path not in listing else "fail"
     if path not in listing:
@@ -663,6 +667,11 @@ def _ini(text: str):
     return {(s, k): v for s in parser.sections() for k, v in parser.items(s, raw=True)}
 
 
+def asks_once(objective: str) -> str:
+    """The words of a request that ask for each line once ("" when it has none)."""
+    return " ".join(_ONCE.findall(objective or ""))
+
+
 def _files_relation(name: str, pred: dict, now: Reads, base: Reads | None, first: dict | None, objective: str):
     """(verdict, why, unchanged) of a files relation (see `relate`)."""
     paths = [pred[k] for k in ("from", "to", "path", "source", "folder") if k in pred]
@@ -1075,11 +1084,16 @@ _NOFOLLOW_FILE = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.
 
 
 def _kind(fd: int, name: str) -> str:
-    """What `name` in the folder `fd` is, links not followed: link, dir, file, other or absent."""
+    """What `name` in the folder `fd` is, links not followed: link, dir, file, other or absent (as is a name longer than
+    the file system can hold: nothing has it)."""
     try:
         mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
     except (FileNotFoundError, NotADirectoryError):
         return "absent"
+    except OSError as error:
+        if error.errno == errno.ENAMETOOLONG:
+            return "absent"
+        raise
     return ("link" if stat.S_ISLNK(mode) else "dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode)
             else "other")
 
@@ -1167,6 +1181,7 @@ open press click tap form forms page pages button buttons screen app site websit
 """.split())
 COVER_WORDS = {
     "file_exists": "exist there make create new save",
+    "folder_exists": "exist there make create new",
     "file_absent": "delete remove erase trash gone away rid wipe clean drop permanently permanent good",
     "file_digest": "exact exactly same content contents copy",
     "file_contains": "contain hold with content contents text include copy",
@@ -1293,6 +1308,6 @@ def uncovered(objective: str, passed, *, place_compared: bool = False) -> list[s
 
 
 __all__ = ["ALL", "ANSWER_KINDS", "COVER_WORDS", "KEPT_WORDS", "NO_CONDITION", "READ_KINDS", "Reader", "Reads",
-           "TOLERANCE", "Verdict", "answer_records", "channel_for", "claim", "composed", "evaluate", "evidence",
-           "found_records", "glob_match", "other_files", "other_records", "read_files", "reads", "record_key", "relate",
+           "TOLERANCE", "Verdict", "answer_records", "asks_once", "channel_for", "claim", "composed", "evaluate",
+           "evidence", "found_records", "glob_match", "other_files", "other_records", "read_files", "reads", "record_key", "relate",
            "relation_paths", "said_path", "select", "subject", "uncovered", "unsaid", "verify", "weakest", "without_answer"]

@@ -8,7 +8,9 @@ summaries and routes (`put_percept`, `open_episode`/`update_episode`/`finish_epi
 resolved once, in one write (AMENDMENTS D3). Wave W3 adds the writers of schema 31: `add_skill` (a new version,
 `proposed`, with its source references), `move_skill` (compare-and-set along vocab.SKILL_TRANSITIONS), `count_skill`,
 `add_trial` (a trial and its count on the skill in one write), `add_ledger` (the `nervous.procedural` ledger row of a
-promotion or a demotion), and regulation's `add_policy` / `settle_policy`. Later waves add the device and request
+promotion or a demotion), and regulation's `add_policy` / `settle_policy`. Schema 42 adds `charge_trial_day` (the daily
+total of sandbox operations, which only goes up) and `add_review` / `decide_review` (why a skill is looked at again, and
+what was decided). Later waves add the device and request
 writers, and extend `prune`, `held`, `carry` and `invalidate_for_forget` to their tables.
 
 - `new_id(kind)`: an id of vocab.ID_PREFIXES, its prefix and 32 lowercase hex from `secrets.token_hex(16)`.
@@ -27,7 +29,8 @@ writers, and extend `prune`, `held`, `carry` and `invalidate_for_forget` to thei
   is never undone and a spent daily budget is never refunded), and purges the copy's orphan references. From
   schema 31 the skills are carried too: the copy keeps only the skills the live file still holds, each with its
   live row, trials and references, so a restore never resurrects a forgotten, retired or rolled-back skill, never
-  re-promotes one and never undoes a demotion.
+  re-promotes one and never undoes a demotion. After the skills come their reviews, the live file's of the skills the
+  copy keeps, and the trial days, each day at the higher count of the two files.
 - `secrets_path(db)` and `secret_names(db)`: where `nsf nervous secret set` keeps the owner's secrets
   (`<stem>.nervous/secrets.json`, mode 0600), and the names it holds. A value is never returned here.
 
@@ -178,7 +181,65 @@ def purge_orphans(db) -> int:
                                    f"(SELECT id FROM {table})", (owner,)).rowcount
             else:
                 gone += db.execute("DELETE FROM nervous_refs WHERE owner_kind=?", (owner,)).rowcount
+        _purge_refused_sources(db)
     return gone
+
+
+def _refusals(db) -> list:
+    """The learning gate's saved refusals (instance/learning_gate.py `refuse`), [] when they cannot be read."""
+    from ..instance import learning_gate as gate
+    try:
+        marks = json.loads(gate.held(db).get(gate.REFUSED) or "[]")
+    except (ValueError, RecursionError):
+        return []
+    return marks if isinstance(marks, list) else []
+
+
+def _refused_source(mark) -> tuple[str, str] | None:
+    """(lineage, episode id) of a refusal of one source of a skill (`skill.<lineage>.<episode id>`, written by skills.py
+    when the owner takes a version back), None for any other refusal."""
+    parts = mark[0].split(".") if isinstance(mark, list) and mark and isinstance(mark[0], str) else []
+    return (parts[1], parts[2]) if len(parts) == 3 and parts[0] == "skill" else None
+
+
+def refused_sources(db, lineage: str) -> set[str]:
+    """The episodes the owner took back from a skill lineage (CONTINUAL L21): no version is drawn from them again."""
+    return {s[1] for s in map(_refused_source, _refusals(db)) if s is not None and s[0] == lineage}
+
+
+def words_lost(db, lineage: str) -> bool:
+    """Whether this is a restored copy that lacks a lesson the owner took back from this class: nobody can tell any more
+    in which words it was asked (learning_gate.carry)."""
+    from ..instance import learning_gate as gate
+    return [f"{gate.WORDS_LOST}.{lineage}", 0] in _refusals(db)
+
+
+def allow_sources(db, lineage: str, episodes) -> None:
+    """The owner's later act wins (CONTINUAL L23): the refusals of these episodes for this lineage go."""
+    from ..instance import learning_gate as gate
+    marks = _refusals(db)
+    kept = [m for m in marks if (s := _refused_source(m)) is None or s[0] != lineage or s[1] not in episodes]
+    if kept != marks:
+        db.execute("UPDATE meta SET value=? WHERE key=?", (_json(kept), gate.REFUSED))
+
+
+def _purge_refused_sources(db) -> None:
+    """A refusal of a source goes with its episode (forgotten, or not in this copy); every other refusal stays."""
+    from ..instance import learning_gate as gate
+    marks = _refusals(db)
+    gone = [m for m in marks if (s := _refused_source(m)) is not None and not (
+        present(db, "nervous_episodes")
+        and db.execute("SELECT 1 FROM nervous_episodes WHERE id=?", (s[1],)).fetchone())]
+    if gone:
+        db.execute("UPDATE meta SET value=? WHERE key=?", (_json([m for m in marks if m not in gone]), gate.REFUSED))
+
+
+def before_forget(db, task_id: str, now: float) -> None:
+    """What the nervous record does while a task about to be forgotten is still held, in the forget's transaction: the
+    steps of each skill in use that it taught leave the routes (skills.before_forget)."""
+    if present(db, "nervous_skills"):
+        from . import skills
+        skills.before_forget(db, task_id, now)
 
 
 def invalidate_for_forget(db, now: float, *, tasks=()) -> dict:
@@ -192,6 +253,11 @@ def invalidate_for_forget(db, now: float, *, tasks=()) -> dict:
     with transaction(db):
         named = sum(db.execute("DELETE FROM nervous_refs WHERE kind='task' AND ref=?", (t,)).rowcount for t in ids)
         orphans = purge_orphans(db)
+        if present(db, "nervous_skills"):
+            from . import skills
+            back = skills.after_forget(db, now)
+            for skill_id in back if present(db, "nervous_reviews") else ():
+                add_review(db, skill_id, "evidence_changed", now)      # (it may have no trials of its own: learn.review)
     return {"refs": named + orphans}
 
 
@@ -227,6 +293,12 @@ def held(db):
         out["skills"] = {"nervous_skills": _rows_of(db, "nervous_skills"),
                          "nervous_trials": _rows_of(db, "nervous_trials"),
                          "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'skill'")}
+        out["refused"] = _refusals(db)
+    if present(db, "nervous_policies"):
+        out["policies"] = {"nervous_policies": _rows_of(db, "nervous_policies"),
+                           "nervous_refs": _rows_of(db, "nervous_refs", "owner_kind = 'policy'")}
+    if present(db, "nervous_reviews"):
+        out["side"] = {t: _rows_of(db, t) for t in ("nervous_reviews", "nervous_trial_days")}
     return out
 
 
@@ -247,7 +319,29 @@ def _insert_rows(copy, table, held_rows, keep=None, at=0):
     return len(rows)
 
 
-def _carry_skills(live, copy) -> dict:
+def _renumbered(held_rows, ledger):
+    """The live rows (from _rows_of) with each `ledger_id` as the copy numbers it (`ledger`, checkpoints._carry_ledger;
+    None: as they are); a ledger row the copy does not hold is named by none."""
+    if ledger is None:
+        return held_rows
+    at = held_rows["columns"].index("ledger_id")
+    return held_rows | {"rows": [(*r[:at], ledger.get(r[at]), *r[at + 1:]) for r in held_rows["rows"]]}
+
+
+def _carry_policies(live, copy) -> dict:
+    """Regulation's changes of a restored copy: the live file's rows verbatim, as the settings row whose values they
+    moved is, so a change undone since the archive is not in force again. `live` None (no live file was read, or it has
+    no such table): the copy's stand."""
+    if live is None:
+        return {}
+    copy.execute("DELETE FROM nervous_policies")
+    copy.execute("DELETE FROM nervous_refs WHERE owner_kind='policy'")
+    carried = _insert_rows(copy, "nervous_policies", live["nervous_policies"])
+    _insert_rows(copy, "nervous_refs", live["nervous_refs"])
+    return {"nervous_policies_carried": carried} if carried else {}
+
+
+def _carry_skills(live, copy, ledger=None) -> dict:
     """The skills of a restored copy (SPEC 4.8, AMENDMENTS B4): of the skills the archive holds, the copy keeps only
     those the live file still holds, and each as the live file holds it, with the live file's trials and source
     references, so a restore never brings back a retired, rolled-back, superseded or demoted skill, never undoes a
@@ -260,7 +354,7 @@ def _carry_skills(live, copy) -> dict:
     mine = {r[0] for r in copy.execute("SELECT id FROM nervous_skills")}
     keep = mine & held_ids
     copy.execute("DELETE FROM nervous_skills")          # their trials and references go by trigger
-    carried = _insert_rows(copy, "nervous_skills", live["nervous_skills"], keep,
+    carried = _insert_rows(copy, "nervous_skills", _renumbered(live["nervous_skills"], ledger), keep,
                            live["nervous_skills"]["columns"].index("id"))
     _insert_rows(copy, "nervous_trials", live["nervous_trials"], keep, live["nervous_trials"]["columns"].index(
         "skill_id"))
@@ -271,12 +365,30 @@ def _carry_skills(live, copy) -> dict:
     return out
 
 
-def carry(live, copy) -> dict:
+def _carry_side(live, copy, ledger=None) -> None:
+    """Schema 42's side tables, after the skills (whose delete took the copy's reviews with them): the live file's
+    reviews of the skills the copy holds, and per day the higher count of trial operations of the two files. `live`
+    None (the live file has no such tables): the copy's days stand."""
+    if live is None:
+        return
+    skills = {i for (i,) in copy.execute("SELECT id FROM nervous_skills")}
+    reviews = _renumbered(live["nervous_reviews"], ledger)
+    copy.execute("DELETE FROM nervous_reviews")
+    _insert_rows(copy, "nervous_reviews", reviews, skills, reviews["columns"].index("skill_id"))
+    for row in live["nervous_trial_days"]["rows"]:
+        spent = dict(zip(live["nervous_trial_days"]["columns"], row))
+        used, method_used = trial_day(copy, spent["day"])
+        _put_trial_day(copy, spent["day"], max(used, spent["used"]), max(method_used, spent["method_used"]))
+
+
+def carry(live, copy, ledger=None, *, now: float = 0.0) -> dict:
     """AMENDMENTS B4: inside a restore's transaction on `copy` (checkpoints._replay; or one of its own), delete every
     row of each CARRIED table the copy has and insert the live file's rows verbatim (`live`, from held()), so a
     restore never brings back a revoked grant, a grant the live file does not hold, or a refunded budget. `live` None
     (no live file read, or one without nervous tables): the copy keeps no grant and no usage; nothing is granted until
-    the owner grants again. Then the copy's orphan references go. Returns the counts."""
+    the owner grants again. Regulation's changes, the skills and their reviews: _carry_policies, _carry_skills,
+    _carry_side; `ledger` says which row of the copy's improvement ledger is which of the live file's. Each skill
+    in use is then asked again (skills.recheck, CONTINUAL L5). Then the copy's orphan references go. Returns the counts."""
     if not present(copy, "nervous_grants"):
         return {}
     out = {}
@@ -295,8 +407,17 @@ def carry(live, copy) -> dict:
                              rows)
             if rows:
                 out[f"{table}_carried"] = len(rows)
+        if present(copy, "nervous_policies"):
+            out.update(_carry_policies(live.get("policies") if live else None, copy))
         if present(copy, "nervous_skills"):
-            out.update(_carry_skills(live.get("skills") if live else None, copy))
+            ended = {i for (i,) in copy.execute("SELECT id FROM nervous_skills WHERE state IN ('retired','rolled_back')")}
+            out.update(_carry_skills(live.get("skills") if live else None, copy, ledger))
+        if present(copy, "nervous_reviews"):
+            _carry_side(live.get("side") if live else None, copy, ledger)
+            from . import skills
+            aside = skills.recheck(copy, now, _refusals(copy) if not live else live.get("refused", []), ended)
+            if aside:
+                out["nervous_skills_set_aside"] = aside
         orphans = purge_orphans(copy)
         if orphans:
             out["nervous_refs"] = orphans
@@ -545,8 +666,9 @@ def _decoded3(columns, row) -> dict:
     return out
 
 
-def add_skill(db, row: dict, sources, now: float) -> str:
-    """Write a new skill version (SKILL_NEW; `body` a dict), `proposed` with reason `induced`, and one reference
+def add_skill(db, row: dict, sources, now: float, *, reason: str = "induced") -> str:
+    """Write a new skill version (SKILL_NEW; `body` a dict), `proposed` with `reason` (`induced`, or `recovered` for a body
+    a review had retired), and one reference
     `skill -> episode` per source episode, in one transaction. Returns its id."""
     if set(row) != set(SKILL_NEW):
         raise ValidationError(f"a new skill names exactly {', '.join(SKILL_NEW)}")
@@ -559,7 +681,7 @@ def add_skill(db, row: dict, sources, now: float) -> str:
     values = {k: (_json(v) if k in _W3_JSON else v) for k, v in row.items()}
     with transaction(db):
         db.execute(_SQL_SKILL,
-                   (skill_id, *(values[k] for k in SKILL_NEW), "proposed", "induced", now, now, now))
+                   (skill_id, *(values[k] for k in SKILL_NEW), "proposed", reason, now, now, now))
         for episode_id in sources:
             add_ref(db, "skill", skill_id, "episode", episode_id)
     return skill_id
@@ -653,10 +775,11 @@ def count_skill(db, skill_id: str, now: float, *, add=None, streak: int | None =
 
 
 def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_step: int | None, detail: dict,
-              now: float, *, trial_id: str | None = None) -> str:
+              now: float, *, trial_id: str | None = None, guard=None) -> str:
     """Append one trial (figures only) and count it on its skill in the same transaction: a replay or sandbox trial
-    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. `trial_id`: the id its
-    sandbox folder was named by (a fresh one when None). Returns its id."""
+    raises `trials_passed` or `trials_failed`, a failed regression `regressions_failed`. `trial_id`: a fresh one when
+    None. `guard(db)` runs first in that transaction: a worker that lost its lease raises there and records nothing.
+    Returns its id."""
     if kind not in vocab.TRIAL_KINDS:
         raise ValidationError(f"a trial is one of {', '.join(vocab.TRIAL_KINDS)}")
     trial_id = new_id("trial") if trial_id is None else check_id(trial_id, "trial")
@@ -665,6 +788,8 @@ def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_s
     else:
         add = {"trials_passed" if passed else "trials_failed": 1}
     with transaction(db):
+        if guard is not None:
+            guard(db)
         db.execute("INSERT INTO nervous_trials(id, skill_id, kind, subject, passed, failed_step, detail, at) "
                    "VALUES(?,?,?,?,?,?,?,?)", (trial_id, skill_id, kind, subject, int(bool(passed)),
                                                None if passed else failed_step, _json(detail), now))
@@ -675,6 +800,74 @@ def add_trial(db, skill_id: str, kind: str, subject: str, passed: bool, failed_s
 def trials(db, skill_id: str) -> list[dict]:
     return [_decoded3(TRIAL_COLUMNS, r) for r in db.execute(
         f"SELECT {', '.join(TRIAL_COLUMNS)} FROM nervous_trials WHERE skill_id=? ORDER BY at, rowid", (skill_id,))]
+
+
+REVIEW_COLUMNS = ("id", "skill_id", "trigger_word", "state", "decision", "figures", "other", "ledger_id", "opened_at",
+                  "decided_at")
+
+
+def charge_trial_day(db, day: str, n: int, cap: int, *, method: bool = False, guard=None) -> bool:
+    """Count `n` sandbox operations on a local day, in the caller's transaction or one of its own: False, and nothing is
+    counted, when the day would pass `cap`. `method`: they also count as work on the ways of learning. `guard(db)` runs
+    first in the same transaction (a worker that lost its lease raises there and charges nothing)."""
+    _count(n, "operations")
+    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise ValidationError("day must be YYYY-MM-DD")
+    with transaction(db):
+        if guard is not None:
+            guard(db)
+        used, method_used = trial_day(db, day)
+        if used + n > cap:
+            return False
+        _put_trial_day(db, day, used + n, method_used + (n if method else 0))
+    return True
+
+
+def _put_trial_day(db, day: str, used: int, method_used: int) -> None:
+    """(no upsert: the trigger that refuses a second row of a day fires before its conflict is looked at)"""
+    if db.execute("UPDATE nervous_trial_days SET used=?, method_used=? WHERE day=?",
+                  (used, method_used, day)).rowcount == 0:
+        db.execute("INSERT INTO nervous_trial_days(day, used, method_used) VALUES(?,?,?)", (day, used, method_used))
+
+
+def trial_day(db, day: str) -> tuple[int, int]:
+    """(sandbox operations, those of them for the ways of learning) charged on a local day."""
+    return db.execute("SELECT used, method_used FROM nervous_trial_days WHERE day=?", (day,)).fetchone() or (0, 0)
+
+
+def add_review(db, skill_id: str, trigger: str, now: float) -> str:
+    """Open a review of a skill, or return the one already due: a skill has one at a time, whatever opens the next."""
+    check_id(skill_id, "skill")
+    if trigger not in vocab.REVIEW_TRIGGERS:
+        raise ValidationError(f"a review is opened by one of {', '.join(vocab.REVIEW_TRIGGERS)}")
+    with transaction(db):
+        held_now = db.execute("SELECT id FROM nervous_reviews WHERE skill_id=? AND state='due'", (skill_id,)).fetchone()
+        if held_now is not None:
+            return held_now[0]
+        if db.execute("SELECT 1 FROM nervous_skills WHERE id=?", (skill_id,)).fetchone() is None:
+            raise NotFound(f"no skill {skill_id}")
+        review_id = new_id("review")
+        db.execute("INSERT INTO nervous_reviews(id, skill_id, trigger_word, state, opened_at) VALUES(?,?,?,'due',?)",
+                   (review_id, skill_id, trigger, now))
+    return review_id
+
+
+def decide_review(db, review_id: str, decision: str, now: float, *, figures: dict | None = None,
+                  other: str | None = None, ledger_id: int | None = None) -> None:
+    """Close a due review with its decision, the figures it rests on, the skill compared with (`other`) and the ledger
+    row written for it. NotFound, or Conflict when it was decided already."""
+    if decision not in vocab.REVIEW_DECISIONS:
+        raise ValidationError(f"a review decides one of {', '.join(vocab.REVIEW_DECISIONS)}")
+    move(db, "nervous_reviews", review_id, "state", "due", "done", (("due", "done"),), what="review",
+         extra=(", decision=?, figures=?, other=?, ledger_id=?, decided_at=max(?, opened_at)",
+                (decision, _json(figures or {}), other, ledger_id, now)))
+
+
+def reviews(db, *, skill_id: str | None = None, state: str | None = None) -> list[dict]:
+    """Reviews, oldest first."""
+    return [_decoded3(REVIEW_COLUMNS, r) | {"figures": json.loads(r[REVIEW_COLUMNS.index("figures")])}
+            for r in db.execute(f"SELECT {', '.join(REVIEW_COLUMNS)} FROM nervous_reviews WHERE (? IS NULL OR skill_id=?) "
+                                "AND (? IS NULL OR state=?) ORDER BY opened_at, rowid", (skill_id, skill_id, state, state))]
 
 
 def add_policy(db, *, field: str, before, after, signal: dict, guard: str, measured_before: float, window_days: int,

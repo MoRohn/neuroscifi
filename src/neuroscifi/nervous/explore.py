@@ -81,7 +81,7 @@ SANDBOXED = ("files", "terminal")     # the places a copy can be made of (as tri
 PRACTISED = ("discover", "verify")    # the verbs whose how `read` is `observe` (VERB_RISK_CEILING)
 LEVEL = "cli"
 READS = ("list_dir", "read_file")     # the only operation kinds a practice performs
-REDISCOVER = ("decayed", "live_failure")
+REDISCOVER = ("decayed", "live_failure", "review")
 EXPLORE_DIR = "explore"
 
 
@@ -411,12 +411,26 @@ def _one(copies: _Copies, env, seen, root: str, place, gap: dict, h: str, now: f
 
 
 def spent_today(db, now: float) -> int:
-    """The operations exploration ran on the UTC day of `now` (the pass records)."""
+    """What the UTC day of `now` has used of night_operations: the operations exploration ran (the pass records), and one
+    for each look outside that Sleep submitted (`charge_look`)."""
     start = now - (now % DAY)
-    row = db.execute("SELECT coalesce(sum(json_extract(detail,'$.nervous.parts.explore.practised')),0) FROM "
+    row = db.execute("SELECT coalesce(sum(coalesce(json_extract(detail,'$.nervous.parts.explore.practised'),0) + "
+                     "coalesce(json_extract(detail,'$.growth.night_look'),0)),0) FROM "
                      "web_events WHERE kind='decision' AND task_id IS NULL AND created_at>=? AND created_at<?",
                      (start, start + DAY)).fetchone()
     return int(row[0] or 0)
+
+
+def charge_look(db, now: float) -> bool:
+    """Count one look outside of Sleep's against the night's limit, in the transaction that submits it. False, and nothing
+    is counted, when the limit is 0 or used up. The record names no task, so that forgetting one gives nothing back."""
+    from ..webcortex import state
+    from . import config
+
+    if spent_today(db, now) >= config.load(db).config.night_operations:
+        return False
+    state.log_event(db, None, "decision", {"growth": {"night_look": 1}}, now)
+    return True
 
 
 def last_practice(db) -> dict | None:
@@ -428,5 +442,5 @@ def last_practice(db) -> dict | None:
     return None if row is None else {"at": row[0], "practised": int(row[1]), "observed": int(row[2] or 0)}
 
 
-__all__ = ["DISCOVER_MOST", "GAPS", "OBSERVATION_MIN", "PRACTISED", "SANDBOXED", "SKIPS", "discover", "last_practice",
+__all__ = ["DISCOVER_MOST", "GAPS", "OBSERVATION_MIN", "PRACTISED", "SANDBOXED", "SKIPS", "charge_look", "discover", "last_practice",
            "observe_route", "practise", "spent_today"]

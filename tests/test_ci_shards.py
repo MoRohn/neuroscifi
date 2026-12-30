@@ -53,6 +53,14 @@ def test_every_test_file_of_the_gate_is_in_exactly_one_row():
     assert (twice, missing, extra) == ({}, [], []), "add the folder to TESTS in scripts/ci_shards.py"
 
 
+def test_no_test_beside_the_folders_takes_a_name_from_conftest():
+    """`conftest` is whichever folder's was loaded last, so in one run with tests/rest the name came from there. What a
+    test beside the folders needs of tests/conftest.py it gets from a fixture."""
+    found = [f"{path.name}:{n}" for path in sorted((ROOT / "tests").glob("test_*.py"))
+             for n, line in enumerate(path.read_text().splitlines(), 1) if re.match(r"\s*(from|import) conftest\b", line)]
+    assert found == []
+
+
 def test_the_browser_row_is_the_whole_browser_folder():
     files = set().union(*(files_of(args) for _name, args, *_ in ci_shards.E2E))
     assert files == {f for f in (ROOT / "tests" / "e2e").glob("test_*.py")}

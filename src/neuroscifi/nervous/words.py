@@ -69,6 +69,7 @@ REASON_WORDS["target_absent"] = "what the request names is not in the place"
 # SUBJECT is the predicate's path, control name or role; VALUE its expected text.
 CHECK_WORDS = {
     "file_exists": "the file SUBJECT exists",
+    "folder_exists": "the folder SUBJECT exists",
     "file_absent": "the file SUBJECT is gone",
     "file_digest": "the file SUBJECT has the expected content",
     "file_contains": "the file SUBJECT holds “VALUE”",

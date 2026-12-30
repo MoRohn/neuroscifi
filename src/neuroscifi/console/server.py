@@ -29,6 +29,7 @@ from ..instance import (approvals, beliefs, checkpoints, datasets, evidence, exe
 from ..instance.errors import Conflict, InstanceError, NotFound, ValidationError
 from .. import presence
 from ..webcortex import state as wstate
+from ..rest import observe
 from ..webcortex.types import MODES, TASK_STATES, TERMINAL_STATES
 
 BIND = "127.0.0.1"
@@ -60,6 +61,7 @@ ASSETS["/artifacts.mjs"] = ("artifacts.mjs", "text/javascript; charset=utf-8")
 ASSETS["/ask-console.mjs"] = ("ask-console.mjs", "text/javascript; charset=utf-8")
 ASSETS["/history.mjs"] = ("history.mjs", "text/javascript; charset=utf-8")   # Research history's item (LIVING S3b, ADR-120)
 ASSETS["/sleep.mjs"] = ("sleep.mjs", "text/javascript; charset=utf-8")   # the Growth view's Sleep card (GET /api/sleep)
+ASSETS["/rest.mjs"] = ("rest.mjs", "text/javascript; charset=utf-8")   # the Growth view's Rest card (GET /api/rest)
 # The Workspace presenter (PRESENCE package 5B; docs/ui/PRESENCE_ARCHITECTURE.md section 8): its registry and styles.
 ASSETS["/workspace.mjs"] = ("workspace.mjs", "text/javascript; charset=utf-8")
 ASSETS["/workspace.css"] = ("workspace.css", "text/css; charset=utf-8")
@@ -1036,6 +1038,58 @@ def _sleep_config(c, p, q, b):
     return {"result": {"cancel": out["cancel"]}, "sleep": _sleep_record(c)}
 
 
+# ---- Rest (continual-learning spec section 12): the Growth view's Rest card, and the owner's switch, undo and timing ------
+# The owner's session only (token, Host, Origin, as every route here; Pocket has none of them). The card's data is
+# rest/view.py card; each change goes through the function `nsf rest` or `nsf growth` itself calls.
+REST_BY = "owner:console"
+
+
+def _rest_card(c):
+    from ..rest import run, view
+    return view.card(c.db, c.now, run.moment(lambda: c.now))
+
+
+def _rest(c, p, q, b):
+    _query(q, ())
+    return _rest_card(c)
+
+
+def _rest_config(c, p, q, b):
+    from ..rest import cli
+    on = _fields(b, ("enabled",))["enabled"]
+    if not isinstance(on, bool):
+        raise ValidationError("enabled must be true or false")
+    _, said = cli.switch(c.db, on, c.now, by=REST_BY)
+    return {"said": said, "rest": _rest_card(c)}
+
+
+def _rest_timing(c, p, q, b):
+    from ..rest import cli
+    _fields(b, ("action",), ("person",))
+    action, person = b["action"], b.get("person")
+    if action in ("on", "off") and person is None:
+        _, said = cli.timing_switch(c.db, action == "on", c.now, by=REST_BY)
+    elif action == "forget" and person in ("owner", "all"):
+        _, said = cli.forget(c.db, person, c.now)
+    else:
+        raise ValidationError("action is on or off, or forget with a person of owner or all")
+    return {"said": said, "rest": _rest_card(c)}
+
+
+def _rest_undo(c, p, q, b):
+    from ..growth import cli
+    ident = _fields(b, ("id",))["id"]
+    if not isinstance(ident, str):
+        raise ValidationError("id must be a string")
+    try:
+        _, said = cli.undo(c.db, ident, c.now)
+    except NotFound:                  # (the terminal's words name a command)
+        raise NotFound("there is nothing with that id any more") from None
+    except cli.Refused as error:
+        raise Conflict(str(error)) from None
+    return {"said": said, "rest": _rest_card(c)}
+
+
 def _phones_invite(c, p, q, b):
     """Add a device (ADR-043): a new one-use invitation from the running Pocket bridge, with its two QR codes.
     {"renew": true}: the view's automatic renewal, which does not reopen the setup page's certificate window."""
@@ -1198,6 +1252,10 @@ ROUTES = [(method, re.compile(f"^/api/{pattern}$"), handler) for method, pattern
     ("POST", "sleep/now", _sleep_now),
     *(("POST", f"sleep/{word}", _sleep_request(word)) for word in ("wake", "pause", "resume", "cancel")),
     ("POST", "sleep/config", _sleep_config),
+    ("GET", "rest", _rest),
+    ("POST", "rest/config", _rest_config),
+    ("POST", "rest/timing", _rest_timing),
+    ("POST", "rest/undo", _rest_undo),
     ("GET", "web/status", _web_status),
     ("POST", "web/config", _web_config_set),
     ("GET", "web/autonomy", _web_autonomy),
@@ -1403,6 +1461,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 db.execute(f"PRAGMA busy_timeout={self.server.post_busy_ms}")
                 governance.sweep(db, now, wait=governance.SHORT_WAIT)   # a request waits briefly on the files beside
+                observe.console_post(db, urlsplit(self.path).path, body)          # O1: the person at the desk
             result = handler(_Context(db, self.server.db_path, now, self.server), params, query, body)
             if isinstance(result, artifact_view.Raw):
                 self.reply_raw(200, result.body, result.mime)

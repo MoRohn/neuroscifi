@@ -118,7 +118,10 @@ def no_owner_setup_record(request, monkeypatch, tmp_path_factory):
     if "live" in request.keywords and not os.environ.get("NSF_SEARCH_KEY_DIR"):
         from neuroscifi.webcortex.providers import keys
         monkeypatch.setenv("NSF_SEARCH_KEY_DIR", str(keys.key_dir()))
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.getbasetemp() / "no-setup-record"))
+    none = tmp_path_factory.getbasetemp() / "no-setup-record"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(none))
+    from neuroscifi.instance import scratch         # it asks for the account's own record whatever the environment says
+    monkeypatch.setattr(scratch, "_account_record", lambda: none / "neuroscifi" / "setup.json")
 
 
 @pytest.fixture(autouse=True)

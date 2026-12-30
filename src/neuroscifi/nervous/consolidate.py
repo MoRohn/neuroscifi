@@ -28,8 +28,8 @@ cancel of the Sleep cycle):
             (instance/learning_gate.py) that passes the validated rule (drawn wholly from home, with sandbox trials) is put
             in use by itself, whatever the promotion setting; nobody is asked. Any other stays eligible, unused
   retire    active skills: the demotion rule again (`live_streak_failed` >= 2, or after 5 uses a Wilson upper bound
-            below the floor now in force), and `decayed` retirement of a skill unused for DECAY_HALF_LIVES x
-            retention_half_life_days; proposed skills: retired `trial_failed` with evidence `insufficient` once
+            below the floor now in force), and one review `inactive` (nervous/learn.review) opened for a skill unused
+            for DECAY_HALF_LIVES x retention_half_life_days, which moves nothing (INACTIVITY_RETIRES); proposed skills: retired `trial_failed` with evidence `insufficient` once
             INSUFFICIENT_NIGHTS distinct UTC days' pass records found it stalled (no trial left to run: its held-back
             episodes replayed and no sandbox possible for its place) - counted from the records, not the clock
   regress   every active skill replayed on its newest source (a failure is counted; the live-failure rules stay what
@@ -89,13 +89,16 @@ TRIAL_SECONDS = 60.0               # SPEC 14.1: a Sleep trial sub-step's time
 SLEEP_SECONDS = 120.0              # lane N11: a probed Sleep sub-step's time (well inside the lease's 600 s)
 OWN_SECONDS = 4.0                  # an own Sleep sub-step stays inside sleep's 5 s step deadline
 INSUFFICIENT_NIGHTS = 3            # SPEC 11.3: stalled on 3 distinct nights -> retired (trial_failed, insufficient)
-DECAY_HALF_LIVES = 3               # SPEC 14.1: unused for 3 x retention_half_life_days -> retired `decayed`
+DECAY_HALF_LIVES = 3               # SPEC 14.1: unused for 3 x retention_half_life_days: a review is due (below)
+INACTIVITY_RETIRES = False         # CONTINUAL L7 (owner decision D-C4): that time alone moves nothing. True is the rule
+#                                    before it: such a skill is retired `decayed` at once, with no review
 ROUTE_DECAY_AGE = DAY              # lane N11: a route row younger than this is left for the next pass
 FAILURE_DAYS = 14                  # the replay category `failure`: a failed or unverified episode in 14 days
 LIST_MOST = 50                     # ids kept per list of a pass record
 ACTING = ("queued", "acting")      # an action task in one of these holds every pass
 PARTS = vocab.CONSOLIDATE_PARTS
 PASS_PARTS = tuple(p for p in PARTS if p != "explore")   # SPEC 14.2's background work; explore is Sleep's
+LEARNING_PARTS = ("induce", "trials", "promote")         # CONTINUAL: growth's steps while Rest is on; the rest stays here
 STEP_PARTS = MappingProxyType({"nervous.induce": ("sweep", "induce", "routes"),
                                "nervous.trial.1": ("trials",), "nervous.trial.2": ("trials",),
                                "nervous.trial.3": ("trials",), "nervous.promote": ("promote",),
@@ -177,9 +180,11 @@ def acting(db) -> bool:
 
 class Budget:
     """A pass's bound: `seconds` of wall time, `operations` sandbox operations (None: no count), and `stop()` asked
-    between parts and before each sandbox trial. `why` is the SKIPS word that ended it, once ended."""
+    between parts and before each sandbox trial. `ledger(n)`: whether the day's shared total takes `n` more operations.
+    `why` is the SKIPS word that ended it, once ended."""
 
-    def __init__(self, seconds: float, operations: int | None = None, stop=None, clock=time.monotonic):
+    def __init__(self, seconds: float, operations: int | None = None, stop=None, clock=time.monotonic, ledger=None):
+        self.ledger = ledger
         self.clock, self.deadline, self.left, self.stop = clock, clock() + seconds, operations, stop
         self.started, self.why, self.spent_operations = clock(), None, False
         self.used = 0
@@ -197,7 +202,7 @@ class Budget:
         left."""
         if self.over():
             return False
-        if self.left is not None and self.left < n:
+        if (self.left is not None and self.left < n) or (self.ledger is not None and not self.ledger(n)):
             self.spent_operations = True
             return False
         if self.left is not None:
@@ -306,9 +311,9 @@ class _Pass:
             out = skills.induce(self.db, intent_class, env_class, self.now, self.cfg)
             counts["classes"] += 1
             self.note("classes", [intent_class, env_class, out["word"]])
-            if out["skill"] is not None:
+            for skill_id in [out["skill"], *out.get("more", ())] if out["skill"] is not None else ():
                 counts["induced"] += 1
-                self.note("induced", [out["skill"], category])
+                self.note("induced", [skill_id, category])
         return counts
 
     # (c) trials, and the owner told of what became eligible
@@ -342,10 +347,17 @@ class _Pass:
     # (d) promote
     def _promote(self) -> dict:
         from ..instance import learning_gate as gate
+        from . import learn
+
+        def room(_db, operations):         # what a version that replaces one in use must show is tried here
+            if operations and not self.budget.operations(operations):
+                raise learn.Spent()
         done = []
         for row in sorted(record.skills(self.db, state="eligible"), key=lambda r: (r["created_at"], r["id"])):
             if gate.tier(self.db, gate.skill_change(self.db, row), now=self.now).tier != "automatic" \
                     or not skills.home_only(self.db, row) or (row.get("evidence") or {}).get("replay_only"):
+                continue
+            if learn.take_over(self.db, row, self.now, room, stop=self.budget.over):
                 continue
             try:
                 skills.promote(self.db, row["id"], self.now, by="validated")
@@ -373,12 +385,18 @@ class _Pass:
             last = self.db.execute("SELECT max(finished_at) FROM nervous_episodes WHERE skill_id=?",
                                    (row["id"],)).fetchone()[0]
             unused = self.now - max(last or 0.0, row["state_at"])
-            if unused >= DECAY_HALF_LIVES * self.cfg.retention_half_life_days * DAY:
+            idle = DECAY_HALF_LIVES * self.cfg.retention_half_life_days * DAY
+            if unused >= idle and not INACTIVITY_RETIRES:
+                if self._review_idle(row["id"], idle):
+                    counts["inactive"] = counts.get("inactive", 0) + 1
+                    self.note("inactive", row["id"])
+            elif unused >= idle:
                 with record.transaction(self.db):
                     ledger = record.add_ledger(self.db, change=skills.change_words(row),
                                                evidence=skills.evidence_of(row) | {"unused_days": int(unused // DAY)},
                                                decision="revert", decided_by="gate", now=self.now)
                     record.move_skill(self.db, row["id"], "active", "retired", "decayed", self.now, ledger_id=ledger)
+                    skills.set_aside_built_on(self.db, self.now)
                 counts["decayed"] += 1
                 self.note("decayed", row["id"])
         nights = stalled_nights(self.db, self.now, set(self.lists.get("stalled", ())))
@@ -395,6 +413,16 @@ class _Pass:
             counts["insufficient"] += 1
             self.note("insufficient", skill_id)
         return counts
+
+    def _review_idle(self, skill_id: str, idle: float) -> bool:
+        """Open a review of an idle skill, once in each such stretch of time, and not while another is due."""
+        if not record.present(self.db, "nervous_reviews"):
+            return False
+        held = record.reviews(self.db, skill_id=skill_id)
+        if any(r["state"] == "due" or r["trigger_word"] == "inactive" and r["opened_at"] > self.now - idle for r in held):
+            return False
+        record.add_review(self.db, skill_id, "inactive", self.now)
+        return True
 
     # regress
     def _regress(self) -> dict:
@@ -565,11 +593,12 @@ def run_pass(db, now: float, budget: Budget, *, parts=PASS_PARTS, where="backgro
     return rec
 
 
-def background_pass(db, now: float, *, stop=None, clock=time.monotonic, db_path=None, seconds=None) -> dict:
+def background_pass(db, now: float, *, stop=None, clock=time.monotonic, db_path=None, seconds=None, parts=PASS_PARTS,
+                    ledger=None) -> dict:
     """SPEC 14.2: the background activity while Sleep is off (the caller, the research worker's idle branch, asks
     Sleep's setting and passes the owner's activity as `stop`). Returns {"ran": bool, "skipped": word, "record"}; with
     no live grant (or damaged or halted settings), with quiet on, within BACKGROUND_EVERY of the last pass, or beside an
-    action task nothing is written at all."""
+    action task nothing is written at all. `parts`, `ledger`: the caller's (rest/work.py `hourly`) while Rest is on."""
     why = why_not(db, now)
     if why is not None:
         return {"ran": False, "skipped": why}
@@ -587,8 +616,8 @@ def background_pass(db, now: float, *, stop=None, clock=time.monotonic, db_path=
     def halt() -> bool:
         return bool((stop is not None and stop()) or not background.allowed(db, "nervous.consolidate")[0]
                     or acting(db) or not present(db, now))
-    budget = Budget(BACKGROUND_SECONDS if seconds is None else seconds, cfg.night_operations, halt, clock)
-    rec = run_pass(db, now, budget, cfg=cfg, db_path=db_path)
+    budget = Budget(BACKGROUND_SECONDS if seconds is None else seconds, cfg.night_operations, halt, clock, ledger)
+    rec = run_pass(db, now, budget, parts=parts, cfg=cfg, db_path=db_path)
     return {"ran": True, "skipped": budget.why, "record": rec}
 
 
@@ -649,10 +678,10 @@ def _next_trial_skill(db, now: float, cycle_id: str) -> str | None:
     return None
 
 
-def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=time.monotonic) -> dict:
+def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=time.monotonic, without=()) -> dict:
     """The body of a nervous Sleep sub-step (STEP_PARTS) in cycle `cycle_id`: its pass, its record (which its probe
     finds), and Sleep's result. {"skipped": "gate_closed"} (nothing written) once a grant, the settings or a halt
-    closed it during the night."""
+    closed it during the night. `without`: the parts left out, which growth does while Rest is on (sleep/phases.py)."""
     if step == "nervous.review":
         return review(db, now) if present(db, now) else {"skipped": "gate_closed"}
     if step not in STEP_PARTS:
@@ -667,7 +696,8 @@ def sleep_step(db, cycle_id: str, step: str, now: float, *, stop=None, clock=tim
         skill_id = _next_trial_skill(db, now, cycle_id)
         only = {skill_id} if skill_id else set()
     budget = Budget(STEP_SECONDS[step], None, stop, clock)
-    rec = run_pass(db, now, budget, parts=STEP_PARTS[step], where="sleep", cycle=cycle_id, step=step, only=only)
+    rec = run_pass(db, now, budget, parts=[p for p in STEP_PARTS[step] if p not in without], where="sleep",
+                   cycle=cycle_id, step=step, only=only)
     return _result(step, rec)
 
 

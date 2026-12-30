@@ -137,14 +137,15 @@ def test_a_38_file_upgrades_with_every_row_and_one_safety_copy(tmp_path, monkeyp
     monkeypatch.setattr(checkpoints, "create", watched)
     db = instance_store.open_existing(path)
     try:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == schema.FACTS_VERSION + 1 == 41
+        assert db.execute("PRAGMA user_version").fetchone()[0] == schema.SCHEMA_VERSION == 42
         assert taken == [38] and config.get(db)["talk"] is True       # no row: the defaults
     finally:
         db.close()
     with closing(sqlite3.connect(path)) as raw:
         after = {t: raw.execute(f"SELECT * FROM {t} ORDER BY rowid").fetchall()
                  for (t,) in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert set(after) - set(before) == set(schema.DIALOGUE_TABLES)
+    assert set(after) - set(before) == set(schema.DIALOGUE_TABLES + schema.GROWTH_TABLES + schema.REST_TABLES
+                                           + schema.NERVOUS_GROWTH_TABLES)                 # (42's, empty)
     assert all(after[t] == [] for t in schema.DIALOGUE_TABLES)
     same = set(before) - {"checkpoints", "counters", "sqlite_sequence", "meta", "deletion_log"}
     assert {t: after[t] for t in same} == {t: before[t] for t in same} and before["pending"]

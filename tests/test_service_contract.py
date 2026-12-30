@@ -569,12 +569,12 @@ def recorder(no_real_service_ports):
 
 def test_the_default_endpoints_are_the_deployments_ports_and_the_guard_stops_the_probe(
         monkeypatch, no_real_service_ports, recorder):
-    from conftest import REAL_PORTS
+    real = no_real_service_ports.ports              # (not `from conftest`: that is whichever folder's was loaded last)
     for name in ("NSF_VLLM_PORT", "NSF_VOICE_ASR_PORT", "NSF_VOICE_TTS_PORT"):
         monkeypatch.delenv(name, raising=False)
     found = contract.endpoints()
     assert set(found) == set(contract.ENDPOINTS)
-    assert all(host == "127.0.0.1" and port in REAL_PORTS for host, port in found.values())
+    assert all(host == "127.0.0.1" and port in real for host, port in found.values())
     for name in contract.SERVICES:
         with pytest.raises(pytest.fail.Exception, match="the port of"):
             contract.probe([name], listeners=lambda port: [], limits=FAST)

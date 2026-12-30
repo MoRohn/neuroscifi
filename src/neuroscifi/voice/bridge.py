@@ -675,6 +675,10 @@ class Bridge:
         record = self_description.build(db, store.database_path(db), self.clock(), scope=scope,
                                         family=None if principal.owner else principal.family)
         lines = self_description.short(record)
+        if principal.owner:
+            from ..rest import config as rest_config
+            if rest_config.load(db).config.enabled:
+                lines = [*lines, "Rest is on: I learn from your repeated requests while you are away."]
         return Reply("self_status", speech=spoken(lines, limit=3, words=MAX_SPOKEN_WORDS), text="\n".join(lines),
                      label="Status from its own records (no model involved)")
 
@@ -750,11 +754,12 @@ class Bridge:
         tasks = db.execute("SELECT count(*) FROM web_tasks WHERE finished_at>=? AND status IN ('completed','partial')",
                            (since,)).fetchone()[0]
         when = arg or "yesterday"
+        procedures = self._learned_procedures(db, since)
         if not new and not updated:
             return _say("learned_since", f"Since {when} I have not added or changed any knowledge. "
-                                         f"{tasks} research task{'s' if tasks != 1 else ''} finished.")
+                                         f"{tasks} research task{'s' if tasks != 1 else ''} finished.{procedures}")
         head = (f"Since {when} I added {len(new)} item{'s' if len(new) != 1 else ''} of knowledge and updated "
-                f"{len(updated)}, from {tasks} finished research task{'s' if tasks != 1 else ''}.")
+                f"{len(updated)}, from {tasks} finished research task{'s' if tasks != 1 else ''}.{procedures}")
         listed = (new + updated)[:15]
         lines = [f"- [{r['status']}] {r['statement'][:300]}" for r in listed]
         speech = [head]
@@ -765,6 +770,16 @@ class Bridge:
         # of the item takes its line and the example (governance._forget_learned)
         return Reply("learned_since", speech=spoken(speech, 2, 80), text=head + "\n" + "\n".join(lines),
                      record={"knowledge": [r["id"] for r in listed]}, about=[("knowledge", r["id"]) for r in listed])
+
+    def _learned_procedures(self, db, since: float) -> str:
+        """What Rest and Sleep put to use since then, in the head line (a forget pairs every line below it with a
+        knowledge item: governance._forget_learned); "" when nothing."""
+        from ..growth import view
+        found = [f["words"] for f in view.since(db, since, self.clock()) if f["word"] == "learned"]
+        if not found:
+            return ""
+        said = f" I also learned {len(found)} procedure{'s' if len(found) != 1 else ''} from your repeated requests."
+        return said + "".join(f" {words}." for words in found[:3])
 
     def _simpler(self, db, principal, ctx, _):
         task = self._last_task(db, ctx, principal)

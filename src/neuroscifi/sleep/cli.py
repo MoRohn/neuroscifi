@@ -175,8 +175,9 @@ CATEGORY_WORDS = {
     "retrieval_policy": "how records are looked up",
 }
 TRIGGER_WORDS = {"schedule": "started by the schedule", "manual": "started by you"}
-GROUP_WORDS = {  # the report's four headings (report.GROUPS, spec v1 L4)
-    "reviewed": "What was reviewed:", "changed": "What changed:", "approval": "What needs your approval:",
+GROUP_WORDS = {  # the report's headings (report.GROUPS, spec v1 L4)
+    "reviewed": "What was reviewed:", "changed": "What changed:", "away": "Learned while you were away:",
+    "approval": "What needs your approval:",
     "uncertain": "What is still uncertain:",
 }
 NO_WAKE_WORDS = {
@@ -536,9 +537,32 @@ def _because(said: str, word: str) -> str:
     return f"{said}: {WHY_WORDS.get(word, SETTING_WORDS.get(word, 'it was refused'))} ({word})."
 
 
+def _rest_pass(db, clock) -> dict:
+    """Rest's tick after Sleep's own pass (rest/run.py), on a clock that runs on: that pass may have taken minutes, and the
+    person may have come back in them. Its failure is a word; the sleep pass is done by then."""
+    from ..resources import policy
+    from ..rest import work
+    from ..rest.run import tick
+    from ..webcortex import services
+
+    try:
+        holder = services.holder_id()
+        return tick(db, policy.db_file(db), holder=holder, clock=clock, once=True,
+                    work=work.period(holder, clock))
+    except Exception as exc:  # noqa: BLE001 - reported in the pass's result
+        if db.in_transaction:
+            db.rollback()
+        return {"action": "failed", "reason": type(exc).__name__}
+
+
 def _cmd_tick(db, args, now):
     result = cycle.advance(db, now)
-    return result, [_tick_words(result)]
+    lines = [_tick_words(result)]
+    rested = _rest_pass(db, _now)
+    if rested["action"] != "off":
+        result = result | {"rest": rested}
+        lines.append(f"Rest: {rested['action']}" + (f" ({rested['reason']})" if rested.get("reason") else "") + ".")
+    return result, lines
 
 
 def _settings_lines(loaded) -> list[str]:

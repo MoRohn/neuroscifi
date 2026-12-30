@@ -46,8 +46,9 @@ def _budget(cfg, fields):
     return Budget.from_json(fields).clamp(cfg.ceiling())
 
 
-def web_search(db, services, text, *, kind="web", limit=8) -> dict:
-    """Discovery only: one intent-free query through the registry, privacy-screened, within a small budget."""
+def web_search(db, services, text, *, kind="web", limit=8, origin="cli") -> dict:
+    """Discovery only: one intent-free query through the registry, privacy-screened as a request of `origin`
+    (orchestrator.screening), within a small budget."""
     from . import orchestrator, state
     from .types import QUERY_KINDS, Query, QueryPlan, Usage
     cfg = state.require_enabled(db)
@@ -58,7 +59,8 @@ def web_search(db, services, text, *, kind="web", limit=8) -> dict:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
         raise ValidationError("limit must be an integer from 1 to 20")
     text = " ".join(text.split())
-    findings = orchestrator.screen(db, text, cfg)
+    findings = orchestrator.screen(db, text, orchestrator.screening(db, cfg, origin),
+                                   fence=orchestrator.fenced(origin))
     if findings:
         raise ValidationError(f"query contains private data ({', '.join(sorted({f['kind'] for f in findings}))}); "
                               "it was not sent anywhere")

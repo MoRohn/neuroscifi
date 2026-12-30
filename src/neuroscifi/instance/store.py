@@ -261,14 +261,14 @@ def default_db_path():
     return setup_record_db() or Path(DEFAULT_DB)
 
 
-def setup_record_db() -> Path | None:
-    """The individual's database the setup record names (setup_record.read_setup_record: a file of this account
+def setup_record_db(path=None) -> Path | None:
+    """The individual's database the setup record (the one at `path`) names (setup_record.read_setup_record: a file of this account
     that others cannot write), else None: no record, or one that is not used or names none. Read through
     setup_record, not setup_cli, which would bring setup's imports into every command (and into the closure the MCS
     freeze pins)."""
     from ..setup_record import RecordRefused, read_setup_record, setup_record_path
     try:
-        record = read_setup_record(setup_record_path())
+        record = read_setup_record(path or setup_record_path())
     except (RecordRefused, OSError, ValueError):
         return None
     db = record.get("db") if isinstance(record, dict) and record.get("version") in (1, 2) else None
@@ -888,9 +888,9 @@ _BIRTH_TABLES = {"meta", "counters", "scoring_rules", "sqlite_sequence"}
 # hypothesis tables (V1 K1, K6), then 36 for the project columns and the surfaces table (V1 K3, K4), then 37 for the
 # owner's standing choices about approvals, then 38 for foresight's decision records, associations, versions and
 # corrections (PREDICTIVE), then 39 for conversation (RELATIONAL), then 40 for what a person told about themselves (Day 1
-# package 2) and 41 for the grants made on the console's Allowed places page (Day 1 package 5). A file going from 33 to
-# 41 gets one copy, an older file one in all.
-SAFETY_COPY_LAST = 41
+# package 2) and 41 for the grants made on the console's Allowed places page (Day 1 package 5), then 42 for the rebuilt
+# skills, growth and Rest (CONTINUAL). A file going from 33 to 42 gets one copy, an older file one in all.
+SAFETY_COPY_LAST = 42
 SAFETY_COPY_LASTS = ("It is short-lived: the nightly checkpoint job deletes it after the first expiry or forget, and "
                      "in any case once seven newer checkpoints exist. The lasting way back to the earlier software is "
                      "your own copy of the file from before the upgrade (docs/operations/MIGRATIONS.md, section 2).")
@@ -950,10 +950,10 @@ def _folder_problem(folder):
 
 
 def _checkpoint_before_mcs(db, path):
-    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 41 (MCS's to 26, Sleep's 27, the
+    """Before a migration from schema.MCS_FIRST_VERSION 22 to SAFETY_COPY_LAST 42 (MCS's to 26, Sleep's 27, the
     learning record's 28, then the nervous grants' 29, episodes' 30, skills' 31, devices' 32 and their names' 33, then
     V1's task premises 34, rebuilt knowledge ids 35, projects 36 and the standing choices about approvals 37, then
-    foresight's 38, conversation's 39, a person's own facts' 40 and the console's grants' 41)
+    foresight's 38, conversation's 39, a person's own facts' 40, the console's grants' 41 and growth's and Rest's 42)
     runs on an existing individual, take one safety copy (ARCHITECTURE 14): bring a file older than 22 to 21, or take
     a file at 22 to 26 as it is, take a checkpoint of it (checkpoints.create, into
     checkpoints.default_dir, registered like any other), then migrate, all under one lock across processes

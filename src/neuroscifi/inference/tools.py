@@ -262,11 +262,14 @@ def _research_task(args, ctx):
 
 def _web_research(args, ctx):
     """Queue a research task through orchestrator.submit: the web switch, privacy screen, budgets and
-    deduplication all apply; it is only queued (the worker runs it), never run inside the model call."""
+    deduplication all apply; it is only queued (the worker runs it), never run inside the model call. The model can read
+    what the owner's projects keep, so an objective that repeats it is refused."""
     from ..webcortex import orchestrator, state
     state.require_enabled(ctx.db)
+    orchestrator.refuse_project_words(ctx.db, args["objective"])
     # a model tool never starts an action (SPEC 10.5 of the action programme), whatever its origin
-    task = orchestrator.submit(ctx.db, args["objective"], ctx.now, origin=ctx.origin, nervous_offer=False)
+    task = orchestrator.submit(ctx.db, args["objective"], ctx.now, origin=ctx.origin, model=True,
+                               nervous_offer=False)
     return {"id": task["id"], "status": task["status"], "deduplicated": bool(task.get("deduplicated"))}
 
 

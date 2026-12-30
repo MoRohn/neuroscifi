@@ -28,6 +28,123 @@ mistake.
   you are asked which one.
 - The issuing body's name must match as a whole name on the cover.
 - A withdrawn address (HTTP 404 or 410) and a refused one (401 or 403) are now reported differently.
+- Something you undid in *What it has learned* stays undone when you restore a checkpoint made before the undo.
+  Before, the restored copy had forgotten the undo and could use the learning again. The copy's record of changes
+  now shows every undo too, not only the last one, and no undone setting change as still in use.
+- A project you removed, or a place you told foresight to forget, no longer comes back when you restore an older
+  checkpoint. Before, the project's name could return if you had forgotten something else after that checkpoint was made.
+- Research that Neuro starts on its own now leaves your projects alone. What you keep in a project is looked up
+  only when you ask, and a search Neuro starts itself never contains a project's name. Before, the words of a
+  project's item could be sent as a search.
+- What you ask again, refresh or watch from a project now stays in that project, and a search Neuro had already
+  queued by itself for something in a project is cancelled before it starts.
+- The model's own research tool and programs connected over MCP can no longer search for what you keep in a project,
+  or name one of your projects in a search. To look such a thing up, ask Neuro yourself.
+- That now also holds for a single file name, company name, address or number from a project, however many other words
+  are around it, and for searches Neuro starts itself. It compares words, so a paraphrase can still get through. A year
+  or a well-known name in a project also stops such a search, unless something you keep outside your projects has it too.
+- A research task that a phone, a program connected over MCP or the model asked for stays theirs when you continue it.
+- Learning no longer starts a trial that the day's limit cannot take, and a connected program that only reads or
+  searches no longer counts as you being there, so Rest can begin.
+- Neuro can now learn a skill from requests on its default action route, in a folder you granted, and use it there.
+  It uses one only when you ask in words it learned from; otherwise the model does the task. Tested with a scripted
+  model only.
+- When a skill Neuro tried to learn fails its trials, it can look up how such a task is usually done and try those
+  awkward cases first. It looks in a tool's manual first, then in a public repository, then in a paper, one search at a
+  time and days apart. This is off unless you turned Rest on and allowed the research Neuro starts itself. The search
+  is made from a fixed list of words. It never contains your words or a project's name. Tested offline only.
+- Neuro can now also learn to write one file from another on its default action route: the sorted unique lines of a file,
+  a column of a table, rows as JSON, the number of lines with a word, or a setting in an INI file. It learns this only
+  when code gets exactly the same file from the same source, and only from short requests that ask for nothing else,
+  such as "Write the sorted unique lines of a.txt into b.txt". It then works on files with other contents. Tested with a
+  scripted model only.
+- A skill that makes folders no longer answers a request for a file (it made a folder named `letters.txt` and
+  called it verified). A skill's use counts as a success only when the task ends verified.
+- Learned skills now answer less often, also the ones you already had before this version. Neuro uses a skill only
+  when you ask in words it was learned from, for names of the same kind (a skill learned on `.txt` files is not used
+  for `.md`), and with each name said once. In every other case the model does the task, which takes longer.
+- A new wording no longer joins a skill you already have, even when it worked. Each wording is learned on its own, from
+  at least three tasks asked in it that ended verified, and then becomes a skill of its own. The reason is a known
+  defect: a task can end verified with a part of the request undone, and one such task could teach a skill to leave
+  that part out every time. Three such tasks in the same words still can. A skill that had already picked up other
+  wordings answers only those with at least three tasks behind them.
+- Skills that make folders are learned and used only when the task's goal says a folder, and your request calls it
+  one. Folder skills you already had stay unused; Neuro can learn them again from new requests.
+- When you take a skill's version back, the wording it had learned stays away: later learning no longer brings it
+  back, also after you forget the task that taught it. It can return once you have forgotten every task asked in those
+  words, or if you put a version that has it in use yourself; that also lifts the block from every other task asked in its
+  words. This covers versions you take back from now on.
+- A skill whose tasks end not fully checked twice in a row is stopped, as one that fails twice. It is not stopped
+  when the folder was too large to compare, or when what you asked for was already there.
+- If you forget a task a skill was learned from, the version before it is used again, or the skill can be learned
+  again. Before, it could be lost for good.
+- A skill is put in use without you only after enough passed trial runs in a sandbox copy. One supported by replays
+  alone waits for you.
+- New, and off by default: Rest. Turn it on with `nsf rest on`. While Rest is on, a request repeated three times in the
+  same words can become a skill while you are away: it is tried in a sandbox, admitted by the same check as any learned
+  skill, and tried again after 30 days. Rest starts after about 30 minutes without you while the research worker runs,
+  and stops when you ask for something. It calls no model, and while it is on it shares one limit with Sleep: 400 sandbox operations a
+  day. Tested with a scripted model only.
+- `nsf rest status` says why Rest is not resting now, how much of the day's limit is used and how the waiting time was
+  chosen. `nsf rest off` turns it off; Sleep and the hourly learning pass then work as before. On a Mac Rest does not
+  start yet.
+- Rest notices you on the console, Pocket, voice, MCP and the terminal; automatic requests do not count.
+- `nsf growth list`, `show`, `methods` and `undo` show what Neuro noticed it could learn, what it learned and what it
+  left alone and why, and take back for good what was put to use. `nsf rest summary` says what Rest did, when you ask.
+- New, and off by default: `nsf rest methods on` lets your Neuro agent try other built-in ways of learning while Rest is
+  on. Turning Rest on does not turn this on. `nsf rest methods status` says what it can and cannot change. No study has
+  shown that it learns better this way. The switch is in the terminal only.
+- With it on, your Neuro agent looks at which learned skills and choices went wrong. It keeps another built-in way only if
+  that did better on your past requests, at least six to none, on cases it did not use to find the fault. This work takes
+  at most a fifth of the day's trials, after everything else. If something learned the new way fails later, the change is
+  taken back and what was learned with it is checked again. It has been tested on made-up histories only.
+- With Rest and that research both on, Sleep can start such a look-up too, as one of its own research tasks for the night.
+  Rest and Sleep together start at most two in 24 hours, with up to three searches each. Sleep starts none while the night's limit for trying things out
+  is 0, which it is unless you changed it. Sleep itself still calls no model.
+- While Rest is on, Neuro also notes when requests failed, were asked again, were given up, took much longer than usual,
+  or used a skill you took back. It takes two such requests, and it keeps a count and links to them, not a copy of your words. It then waits for
+  requests that worked before it learns anything.
+- `nsf rest on --sleep-only` lets it learn only during Sleep, not while you are away. `nsf rest status` and the console
+  say so when it is set.
+- While Rest is on, Neuro writes down what a project will probably need next, from the requests you made in that project
+  alone, and later checks whether it was right. A forecast starts nothing by itself and permits nothing.
+- The console has a Rest card under Growth: the switch, why it is or is not resting, what it learned, undo and the timing
+  of your breaks.
+- `nsf rest timing show`, `off`, `on` and `forget` show what is kept about your breaks, stop it and delete it, for you,
+  one family member or everyone.
+- The Sleep report adds *Learned while you were away* when there is something to say. Asked what it learned, the voice
+  names the new procedures, and its status says when Rest is on. A guide page, [Rest](docs/guide/REST.md), explains all
+  of it.
+- Neuro can combine skills it already uses. A combined skill does what two to four single skills do together, such as
+  making a folder and then renaming a file. While Neuro rests it builds one from a request you made and it checked, tries
+  the whole in a sandbox and puts it in use only when that works.
+- A combined skill is used only when your request asks for exactly what its parts do, in the words each part was learned
+  from. Each part is checked before the next one starts. If one fails, the model finishes the task and keeps what was
+  already checked. If your words leave two readings open, no combined skill is used.
+- A combined skill is refused when it could do something none of its parts could do alone. It also stops being used when
+  you undo one of its parts. All of this was tested with a scripted model only, not with a real one.
+- Undo now works on a learned skill whatever became of it, also one that is waiting, set aside for a second look or
+  replaced. It stays undone, also in a restored copy.
+- When you forget a task, an earlier version of the skill comes back only if it passed enough trial runs itself.
+- What a skill did no longer counts in choosing how to act once that skill is replaced or stopped.
+- While Rest is on, two learned skills that do the same become one. It first passes trials of its own and the examples of
+  both, and it then answers the wordings of both. Skills you put in use yourself are left as they are.
+- While Rest is on, a new version of a skill replaces the one in use only after it did that one's examples too. A skill
+  built from others stays on the version it was tried with until it has passed its own trials with the new one.
+- The same check now holds with Rest off: a new version of a skill, however it was learned, is put in use without you only
+  after it did the examples of the one it replaces. One that fails them is retired. You can still put a version in use
+  yourself.
+- A combined skill that no request of yours taught as a whole is reviewed on the examples of its parts, done together. A
+  sound one stays in use and can move to a newer version of a part. One that has a part no longer in use is set aside.
+- When you forget a task, what a skill learned from it did no longer counts in choosing how to act.
+- If you restore a checkpoint from before two skills became one, or from before a skill got a new version, neither
+  version is in use afterwards, and the model does those requests.
+- Neuro no longer learns a skill that it could never use. This happened when a request had a part that no check named,
+  such as "Make a folder reports; then make a.txt read-only". `nsf growth show` now gives the reason. A skill of that
+  kind you already have is set aside when it is next reviewed (while Rest is on) or when you restore a checkpoint. The
+  model does those requests, as before.
+- "Order kept" at the end of a request ("write the unique lines into b.txt, order kept") is no longer read as buying
+  something. Requests to order or buy something are read as before.
 
 ## 1.1.5 (2026-12-24)
 

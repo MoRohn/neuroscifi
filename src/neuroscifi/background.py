@@ -98,6 +98,16 @@ ACTIVITIES = {
                                      "prunes old records (NERVOUS SPEC 14.2: the worker's idle pass while sleep is "
                                      "off, at most hourly, only with a live action grant; no model call, no network)",
         "sites": ("neuroscifi.webcortex.scheduler:work", "neuroscifi.nervous.consolidate:background_pass")},
+    "rest.period": {
+        "kind": "cognition", "what": "a Rest period (rest/run.py): time for learning in a sustained gap of the owner's "
+                                     "use, outside Sleep, ended as soon as the owner is back; off unless the owner "
+                                     "turns Rest on. A repeated request becomes a skill, tried in a "
+                                     "sandbox (growth/steps.py: no model call). With autonomous research "
+                                     "enabled, one that failed may be looked up outside: a research task of fixed "
+                                     "words, through autonomy.admission (growth/outside.py)",
+        "sites": ("neuroscifi.growth.outside:submit", "neuroscifi.rest.admit:_admit", "neuroscifi.rest.run:tick",
+                  "neuroscifi.webcortex.scheduler:_rest_pass", "neuroscifi.sleep.cli:_rest_pass",
+                  "neuroscifi.rest.cli:_cmd_tick")},
     "sleep.close": {
         "kind": "maintenance", "what": "closing a sleep cycle: the cancel of its unfinished research tasks is "
                                        "requested, its agenda items are deferred, what it spent is counted; no "
@@ -198,6 +208,7 @@ FORWARDERS = {
     "neuroscifi.webcortex.orchestrator:requeue": "the owner surface's origin, or the task's own (an owner action)",
     "neuroscifi.webcortex.knowledge:refresh": "its caller's origin (check_due's refresh:<id>, the owner's surface)",
     "neuroscifi.webcortex.mcp:Server._web_research": "orchestrator.MCP_ORIGIN ('mcp'), a constant",
+    "neuroscifi.webcortex.mcp:Server._web_search": "orchestrator.MCP_ORIGIN ('mcp'), a constant, only to screen the query; no task",
     "neuroscifi.inference.tools:_web_research": "the conversation's origin (the owner surface the model answers on)",
     "neuroscifi.pocket.research_routes:handle": "a requeue from the owner's paired device, with the task's own origin",
     "neuroscifi.voice.bridge:Bridge._submit_locked": "the speaking principal's origin (the owner's voice)",

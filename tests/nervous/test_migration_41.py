@@ -49,7 +49,7 @@ def test_every_grant_and_its_history_stay_and_the_console_may_write_and_revoke(t
     before, objects = db.execute(ROWS).fetchall(), db.execute(OBJECTS).fetchall()
     with pytest.raises(sqlite3.IntegrityError):         # version 40 does not know the console's word
         db.execute("UPDATE nervous_grants SET revoked_at=?, revoked_by='owner_console' WHERE id=?", (T0 + 20, ids[0]))
-    assert schema.migrate(db) == schema.SCHEMA_VERSION == 41
+    assert schema.migrate(db, until=41) == 41
     assert db.execute(ROWS).fetchall() == before
     assert db.execute(OBJECTS).fetchall() == objects       # the same index and triggers, made again
     db.execute("BEGIN IMMEDIATE")
@@ -85,7 +85,7 @@ def test_a_migration_stopped_part_way_leaves_version_40_and_runs_again(tmp_path,
         assert db.execute("PRAGMA user_version").fetchone()[0] == 40 and not db.in_transaction
         assert db.execute(ROWS).fetchall() == before and db.execute(OBJECTS).fetchall() == objects
     monkeypatch.undo()
-    assert schema.migrate(db) == 41 and db.execute(ROWS).fetchall() == before
+    assert schema.migrate(db, until=41) == 41 and db.execute(ROWS).fetchall() == before
     db.close()
 
 

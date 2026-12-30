@@ -21,9 +21,10 @@ every mode a string holding a task's or a claim's id anywhere, other than as one
   held(db, value) -> value, is_held(db, text) -> bool
                           `value` without the references to records no longer held (inside the storing transaction)
 
-The id shapes of the six kinds are the schema's (schema.SLEEP_REF_ID, no second copy here): knowledge, hypothesis,
+The id shapes of the seven kinds are the schema's (schema.SLEEP_REF_ID, no second copy here): knowledge, hypothesis,
 prediction, feedback (schema.SLEEP_INTEGER_KINDS): a positive integer in decimal with no leading zero, at most 19
-digits; claim: 24 lowercase hex (claims._claim_id); task: a uuid4 in lowercase (orchestrator.submit).
+digits; claim: 24 lowercase hex (claims._claim_id); task: a uuid4 in lowercase (orchestrator.submit); opportunity:
+"go_" and 32 hex (growth.store.new_id).
 """
 
 from __future__ import annotations
@@ -31,7 +32,13 @@ from __future__ import annotations
 import math
 import re
 
-from ..instance.schema import SLEEP_INTEGER_KINDS, SLEEP_REF_ID, SLEEP_REF_TABLES
+from ..instance.schema import (
+    GROWTH_STATES,
+    GROWTH_STEP_KINDS,
+    SLEEP_INTEGER_KINDS,
+    SLEEP_REF_ID,
+    SLEEP_REF_TABLES,
+)
 
 KINDS = tuple(SLEEP_REF_TABLES)
 AGENDA_ID = re.compile(r"sla_[0-9a-f]{32}")
@@ -449,6 +456,14 @@ KEYS_OWN = (
     "observing",
     "settled",
     "family",
+    # growth's steps in Sleep (schema 42)
+    "opportunities",
+    "handoffs",
+    "rest_periods",
+    "acquired",
+    "reviewed",
+    "quarantined",
+    "methods",
 )
 KEYS = frozenset(
     KEYS_OWN
@@ -494,6 +509,8 @@ VALUES = frozenset(
     + LINES
     + LINE_VALUES
     + KNOWLEDGE_STATES
+    + GROWTH_STEP_KINDS
+    + GROWTH_STATES
     + ("schedule", "manual", "light", "standard", "deep", "none", "other")
 )
 # The keys a report line's `counts` may hold (report.line folds any other into `other`), each with plain words in

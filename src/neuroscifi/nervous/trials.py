@@ -27,6 +27,7 @@ F3). Every trial is a `nervous_trials` row of figures, counted on its skill (ner
 - `regression`: every other active skill of the same environment class replayed on its newest source episode. A
   skill composes no other in this landing (`uses` is empty), so a candidate cannot change their result: the trial
   records that they still hold.
+- `check`: one case of a review of a skill in use (learn.regression_set), recorded as a `regression` trial.
 - `trivial(db, body)` (F3): the predicates that decide the skill (`post`, else the last step's expectations) pass on a
   source's first percept, before anything ran, or there are none. Such a skill is retired, never eligible.
 - `evaluate(db, skill_id, now, cfg=..., db_path=..., stop=...)`: trivial check, the replays of the held-back
@@ -49,16 +50,18 @@ from __future__ import annotations
 
 import copy
 from dataclasses import replace
+import errno
 import hashlib
 import math
 import os
 import posixpath
 import random
 import shutil
+import sqlite3
 import time
 
 from ..instance.errors import Conflict, NotFound
-from . import config, derived, environments, hygiene, record, skills, verify, vocab
+from . import compose, config, derived, environments, hygiene, methods, record, skills, verify, vocab
 from . import predicates as pr
 from .intent import Intention
 from .levels import cli as cli_level
@@ -120,6 +123,8 @@ def needed(floor: float, variants: int) -> int:
 
 def replay(db, body: dict, episode_id: str) -> tuple[bool, int | None, dict]:
     """(passed, failed step, figures) of one replay trial (see the module docstring)."""
+    if body.get("uses"):
+        return compose.replay(db, body, episode_id)
     ep = record.episode(db, episode_id)
     found = skills.material(db, ep) if ep is not None else None
     bound = skills.bindings(body, found["plan"]) if found is not None else None
@@ -165,6 +170,8 @@ def replay(db, body: dict, episode_id: str) -> tuple[bool, int | None, dict]:
 # ---- sandbox ---------------------------------------------------------------------------------------------------------
 
 def _bases(db, body: dict) -> list[dict]:
+    if body.get("uses"):
+        return compose.bases(db, body)
     out = []
     for episode_id in list(body["held"]) + list(body["sources"]):
         ep = record.episode(db, episode_id)
@@ -172,6 +179,8 @@ def _bases(db, body: dict) -> list[dict]:
         summary = record.percept_summary(db, found["initial"]) if found is not None else None
         files = ((summary or {}).get("facts") or {}).get("files")
         if found is not None and isinstance(files, dict) and not summary.get("cut"):
+            if found["typed_derived"]:          # CONTINUAL L17 (`objective_of`)
+                found["plan"]["once"] = verify.asks_once(skills._said(db, ep))
             out.append(dict(found, files=files))
     return out
 
@@ -183,10 +192,17 @@ def _renamed(path: str, renames: dict) -> str:
     return path
 
 
-def variant(body: dict, digest: str, base: dict, v: int, first: int) -> tuple[dict, dict]:
+# The forms a renamed name may take, each one a sound skill takes like any other (CONTINUAL, growth's hints): a trial
+# records the place of its own in this list.
+FLAVOURS = ("space_in_name", "unicode_name", "leading_dot", "long_name")
+_FORMS = {"": "{}-{}", "space_in_name": "{} {}", "unicode_name": "{}\u00e9-{}", "leading_dot": ".{}-{}",
+          "long_name": "{}" + "x" * 80 + "-{}"}
+
+
+def variant(body: dict, digest: str, base: dict, v: int, first: int, flavour: str = "") -> tuple[dict, dict]:
     """(plan, listing) of variant `v`: the base episode's own for v < `first`, else each path parameter renamed with a
     token of sha256(digest:v:name) (the whole of that value, wherever the plan's parameters hold it), and what the
-    skill should NOT depend on moved (`distract`, lane N18)."""
+    skill should NOT depend on moved (`distract`, lane N18). `flavour`: the form of the new names (FLAVOURS)."""
     plan, files = copy.deepcopy(base["plan"]), dict(base["files"])
     if v < first:
         return plan, files
@@ -197,7 +213,9 @@ def variant(body: dict, digest: str, base: dict, v: int, first: int) -> tuple[di
             continue
         token = hashlib.sha256(f"{digest}:{v}:{p['name']}".encode("utf-8")).hexdigest()[:4]
         head, tail = posixpath.split(old)
-        renames[old] = posixpath.join(head, f"{token}-{tail}") if tail else old
+        if p.get("under"):                      # (of a composite: inside a folder it makes, which is renamed too)
+            head = renames[skills.bindings(body, base["plan"])[p["under"]]]
+        renames[old] = posixpath.join(head, _FORMS[flavour].format(token, tail)) if tail else old
     ordered = dict(sorted(renames.items(), key=lambda kv: -len(kv[0])))
     for it in plan["intentions"]:
         it["parameters"] = {k: (_swap(val, ordered) if isinstance(val, str) else val)
@@ -302,9 +320,11 @@ def _word_params(body: dict) -> list:
 
 def objective_of(plan: dict) -> str:
     """The words a trial's derived values and relations may use: the variant plan's own parameters (each was copied
-    from the request it was made for, intent.check_plan, and changed with the variant)."""
-    return " ".join(v for it in plan.get("intentions") or () for v in (it.get("parameters") or {}).values()
-                    if isinstance(v, str))
+    from the request it was made for, intent.check_plan, and changed with the variant), and, for a typed lesson whose
+    write was kept as derived (CONTINUAL L17), the words of its request that ask for each line once (`once`): verify.relate
+    asks the request for them, and no parameter holds them."""
+    return " ".join([v for it in plan.get("intentions") or () for v in (it.get("parameters") or {}).values()
+                     if isinstance(v, str)] + ([plan["once"]] if plan.get("once") else []))
 
 
 _TOKENS = ("alpha", "beta", "gamma", "delta", "omega", "kappa", "sigma", "theta", "lambda", "zeta")
@@ -343,7 +363,7 @@ def contents(body: dict, plan: dict, files: dict, seed: str) -> dict:
             continue
         rng = random.Random(int(hashlib.sha256(f"{seed}:{rel}:content".encode("utf-8")).hexdigest()[:16], 16))
         out[rel] = _generated(transform, words, rng)
-    return out
+    return out | compose.contents(body, plan, files, seed) if body.get("uses") else out
 
 
 def _generated(transform: str, words, rng) -> str:
@@ -470,7 +490,11 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
         base = verify.Reads(verify.read_files(root, before)) if before else None
         if post and all(v == "pass" for v in _post(post, p, root, base, first, objective)):
             return False, None, {"trivial": 1}
+        parts = compose.parts(body, post)       # of a composite: each component is held to its own checks, too
         for k, step in enumerate(steps, 1):
+            if any(k == start and all(v == "pass" for v in _post(own, p, root, base, first, objective))
+                   for start, _end, own in parts):
+                return False, k, {"steps": len(steps), "reached": k - 1, "trivial": 1}
             intention = plan["intentions"][step["i"]]
             it = Intention(step["i"], step["verb"], intention.get("object") or "", dict(intention.get("parameters")
                                                                                        or {}))
@@ -503,6 +527,9 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
             if verdict.verdict != "pass":
                 return False, k, {"steps": len(steps), "reached": k - 1, "expect": 0}
             p = after
+            for n, (_start, end, own) in enumerate(parts):
+                if k == end and any(v != "pass" for v in _post(own, p, root, base, first, objective)):
+                    return False, k, {"steps": len(steps), "reached": k, "components": n, "post": 0}
         if any(v != "pass" for v in _post(post, p, root, base, first, objective)):
             return False, len(steps), {"steps": len(steps), "reached": len(steps), "post": 0}
         last = dict(p.facts.get("files") or {})
@@ -510,54 +537,172 @@ def _run(body: dict, plan: dict, root: str, now: float) -> tuple[bool, int | Non
         changed = {rel for rel in set(first) | set(last) if first.get(rel) != last.get(rel)}
         collateral = len(changed - allowed)
         figures = {"steps": len(steps), "reached": len(steps), "collateral": collateral,
-                   "ms": int((time.monotonic() - started) * 1000)}
+                   "ms": int((time.monotonic() - started) * 1000), **({"components": len(parts)} if parts else {})}
         return collateral == 0, (None if collateral == 0 else len(steps)), figures
     finally:
         provider.close()
 
 
-def sandbox(db, row: dict, v: int, db_path, now: float, bases=None) -> str | None:
+def sandbox_id(skill_id: str, v: int) -> str:
+    """The id of a skill's sandbox variant: one variant is recorded, and counted, once, whoever runs it."""
+    return "nt_" + hashlib.sha256(f"{skill_id}:sandbox:{v}".encode("utf-8")).hexdigest()[:32]
+
+
+def _guarded(guard, operations: int):
+    return None if guard is None else lambda db: guard(db, operations)
+
+
+def _on_a_copy(row: dict, v: int, db_path, now: float, bases: list[dict], flavour: str) -> tuple:
+    """(passed, failed step, figures) of variant `v` on a fresh folder, which is deleted after."""
+    body = row["body"]
+    plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases), flavour)
+    texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
+    # (a folder of its own: another worker may be trying the same variant, or a killed one have left its folder)
+    root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
+    return _run_in(root, body, plan, files, texts, now)
+
+
+def _run_in(root: str, body: dict, plan: dict, files: dict, texts: dict, now: float) -> tuple:
+    """`_run` in a folder made for it and deleted after. A place that cannot be laid out, because a name is longer than the
+    file system holds, is a trial that failed."""
+    try:
+        try:
+            _build(root, files, texts)
+        except OSError as error:
+            if error.errno != errno.ENAMETOOLONG:
+                raise
+            return False, None, {"pre": 0}
+        return _run(body, plan, root, now)
+    except pr.PredicateError:
+        return False, None, {"bound": 0}
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def rehearse(db, row: dict, v: int, db_path, now: float, rule: str = "seeded") -> bool:
+    """Whether variant `v` passes, tried as `evaluate` would with `rule`, and recorded nowhere. False where nothing can be
+    tried."""
+    if row["body"] is None or not _copyable(row["body"], db_path):
+        return False
+    bases = _placed(db, row, _bases(db, row["body"]), rule)
+    if not bases:
+        return False
+    return _on_a_copy(row, v, db_path, now, bases, _flavour(methods.forms(FLAVOURS, (), rule), v - len(bases)))[0]
+
+
+def _flavour(flavours, renamed: int) -> str:
+    """The form of name of the n-th renamed variant."""
+    return flavours[renamed] if 0 <= renamed < len(flavours) else ""
+
+
+def sandbox(db, row: dict, v: int, db_path, now: float, bases=None, guard=None, flavour: str = "") -> str | None:
     """Run sandbox variant `v` of a skill (see the module docstring) and record it; the trial id, or None when the
-    skill's place cannot be copied (not a files place, no individual file, no usable source)."""
+    skill's place cannot be copied (not a files place, no individual file, no usable source). `guard(db, operations)`
+    is asked in the transaction that records the trial; what it raises leaves nothing recorded."""
     body = row["body"]
     if body is None or body["environment"] not in SANDBOX_ENVIRONMENTS or db_path is None:
         return None
     bases = _bases(db, body) if bases is None else bases
     if not bases:
         return None
-    plan, files = variant(body, row["body_digest"], bases[v % len(bases)], v, len(bases))
-    texts = contents(body, plan, files, f"{row['body_digest']}:{v}")
-    trial_id = record.new_id("trial")
-    root = str(environments.nervous_dir(db_path) / TRIALS_DIR / trial_id)
+    base, trial_id = bases[v % len(bases)], sandbox_id(row["id"], v)
+    passed, failed_step, figures = _on_a_copy(row, v, db_path, now, bases, flavour)
     try:
-        _build(root, files, texts)
-        try:
-            passed, failed_step, figures = _run(body, plan, root, now)
-        except pr.PredicateError:
-            passed, failed_step, figures = False, None, {"bound": 0}
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
-    record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(figures, variant=v), now,
-                     trial_id=trial_id)
+        record.add_trial(db, row["id"], "sandbox", "sandbox", passed, failed_step, dict(
+            figures, variant=v, **({"flavour": FLAVOURS.index(flavour)} if flavour else {}),
+            **({"base": base["place"]} if "place" in base else {})), now,
+                         trial_id=trial_id, guard=_guarded(guard, len(body["steps"])))
+    except sqlite3.IntegrityError:
+        if db.execute("SELECT 1 FROM nervous_trials WHERE id=?", (trial_id,)).fetchone() is None:
+            raise                                           # (else another worker recorded this variant first)
     return trial_id
 
 
 # ---- regression, triviality, the decision ----------------------------------------------------------------------------
 
-def regression(db, row: dict, now: float) -> int:
-    """Replay every other active skill of the class on its newest source episode, recording each on `row`; how many
-    failed."""
-    failed = 0
+def regression(db, row: dict, now: float, guard=None) -> int:
+    """Replay every other active skill of the class on its newest source episode, recording them on `row` in one write
+    (all or, for a worker that dies or lost its lease, none); how many failed."""
+    ran = []
     for other in record.skills(db, state="active", env_class=row["env_class"]):
         if other["lineage"] == row["lineage"] or other["body"] is None:
             continue
         newest = next((e for e in other["body"]["sources"] if record.episode(db, e) is not None), None)
         if newest is None:
             continue
-        passed, step, figures = replay(db, other["body"], newest)
-        record.add_trial(db, row["id"], "regression", newest, passed, step, figures, now)
-        failed += int(not passed)
-    return failed
+        ran.append((newest, *replay(db, other["body"], newest)))
+    if ran:
+        with record.transaction(db):
+            for newest, passed, step, figures in ran:
+                record.add_trial(db, row["id"], "regression", newest, passed, step, figures, now,
+                                 guard=_guarded(guard, 0))
+    return sum(not passed for _newest, passed, *_ in ran)
+
+
+# ---- a review's cases (CONTINUAL, spec 8.4; learn.regression_set) ------------------------------------------------------
+
+def _copyable(body: dict, db_path) -> bool:
+    return body["environment"] in SANDBOX_ENVIRONMENTS and db_path is not None
+
+
+def usable(db, body: dict, episode_id: str, *, copied: bool = False) -> bool:
+    """Whether a body can be tried on an episode: its record is whole and its plan binds the body. `copied`: only where a
+    copy of the place is made; elsewhere a replay asks for the body's own steps, which a task the model did has not."""
+    ep = record.episode(db, episode_id)
+    found = skills.material(db, ep) if ep is not None else None
+    if found is None or [it.get("verb") for it in found["plan"]["intentions"]] != body["verbs"] \
+            or skills.bindings(body, found["plan"]) is None:
+        return False
+    if body["environment"] in SANDBOX_ENVIRONMENTS:
+        return bool(_bases(db, {"held": [], "sources": [episode_id]}))
+    return not copied
+
+
+def takes(db, body: dict, row: dict, episode_id: str) -> bool:
+    """Whether a skill would now take the request of an episode, by its plan or by its goal, whatever its state."""
+    ep = record.episode(db, episode_id)
+    plan, percept = skills._plan_of(db, ep["task_id"]), skills.seen(db, ep["initial_digest"])
+    if plan is None or percept is None or ep["env_class"] != body["env_class"]:
+        return False
+    plan = dict(plan, objective=skills._said(db, ep))
+    ways = skills.goal_bindings(body, plan.get("goal") or [])
+    if [it.get("verb") for it in plan["intentions"]] == body["verbs"]:
+        ways.append(skills.bindings(body, plan))
+    sources = skills.told(db, body)
+    return any(skills._applies(row, body, ep["environment"], percept, plan, bound, None)
+               and skills._of_kind(body, sources, plan.get("goal") or (), bound)
+               and skills._worded(body, sources, plan["objective"], bound) and skills._shaped(body, sources, bound, percept)
+               for bound in ways if bound is not None)
+
+
+def case_id(review_id: str, case: dict) -> str:
+    """The id of a review's case: tried and recorded once, however often the review is taken up."""
+    way = f":{case['way']}" if "way" in case else ""
+    return "nt_" + hashlib.sha256(f"{review_id}:{case['kind']}:{case['digest']}:{case['episode']}{way}".encode("utf-8")
+                                  ).hexdigest()[:32]
+
+
+def check(db, row: dict, case: dict, trial_id: str, db_path, now: float, guard=None) -> bool:
+    """Try one case of a review and record it as a `regression` trial of the skill `row`: on a copy of the episode's own
+    place, or of the case's own `base`, where one can be made (its steps are asked of `guard`), else by replay; a `quiet`
+    case passes when the skill would not take the request."""
+    body, episode_id, operations = case["body"], case["episode"], 0
+    if case["expect"] == "quiet":
+        passed, failed_step, figures = not takes(db, body, row, episode_id), None, {"quiet": 1}
+    elif not _copyable(body, db_path):
+        passed, failed_step, figures = replay(db, body, episode_id)
+    else:
+        base = case.get("base") or _bases(db, {"held": [], "sources": [episode_id]})[0]
+        operations = len(body["steps"])
+        root = str(environments.nervous_dir(db_path) / TRIALS_DIR / record.new_id("trial"))
+        try:
+            texts = contents(body, base["plan"], base["files"], f"{case['digest']}:{episode_id}")
+            passed, failed_step, figures = _run_in(root, body, base["plan"], base["files"], texts, now)
+        except pr.PredicateError:
+            passed, failed_step, figures = False, None, {"bound": 0}
+    record.add_trial(db, row["id"], "regression", episode_id, passed, failed_step, figures, now, trial_id=trial_id,
+                     guard=_guarded(guard, operations))
+    return passed
 
 
 def trivial(db, body: dict) -> bool:
@@ -585,11 +730,14 @@ def _subjects(db, skill_id: str) -> set:
     return {r[0] for r in db.execute("SELECT subject FROM nervous_trials WHERE skill_id=?", (skill_id,))}
 
 
-def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False, trivial_found: bool = False) -> dict:
+def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False, trivial_found: bool = False,
+           guard=None) -> dict:
     """The interval rule of the module docstring: writes the figures and moves the skill when it is decided.
     Returns {"state", "word", "evidence"}."""
     cfg = config.load(db).config if cfg is None else cfg
     with record.transaction(db):
+        if guard is not None:
+            guard(db, 0)
         row = record.skill(db, skill_id)
         if row is None:
             raise NotFound(f"no skill {skill_id}")
@@ -616,10 +764,30 @@ def settle(db, skill_id: str, now: float, cfg=None, *, replay_only: bool = False
     return {"state": move[0], "word": move[2], "evidence": evidence}
 
 
-def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None) -> dict:
+def _placed(db, row: dict, bases: list[dict], rule: str) -> list[dict]:
+    """The starting places in the order the trials take them; `place`: which one it was, where a rule moved them."""
+    corrected = [_put_right(db, row, base["id"]) if "id" in base else False for base in bases]
+    order = methods.bases(range(len(bases)), corrected, rule)
+    return bases if order == list(range(len(bases))) else [dict(bases[n], place=n) for n in order]
+
+
+def _put_right(db, row: dict, episode_id: str) -> bool:
+    """Whether the request of the class just before this lesson had failed."""
+    before = db.execute("SELECT outcome FROM nervous_episodes WHERE intent_class=? AND env_class=? AND device='home' AND "
+                        "finished_at<(SELECT started_at FROM nervous_episodes WHERE id=?) ORDER BY finished_at DESC, "
+                        "rowid DESC LIMIT 1", (row["intent_class"], row["env_class"], episode_id)).fetchone()
+    return before is not None and before[0] in ("failed", "unverified", "exhausted")
+
+
+def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None, guard=None,
+             flavours=(), rule: str = "seeded") -> dict:
     """The trials of one proposed skill (see the module docstring), then `settle`. What lane N12 calls after
     `skills.propose` to measure how many planted skills reach `eligible`. `stop()`, asked before each sandbox trial,
-    ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded."""
+    ends the sandbox trials when true (a budget spent); the skill is then settled on what was recorded. `guard(db,
+    operations)`: asked in every transaction that writes, with the operations of the sandbox trial it records, else 0.
+    `flavours`: those of FLAVOURS the first renamed variants take, one each; `rule` (methods.VARIANTS):
+    which of them, and which lesson's place, come first. Neither changes how many trials there are nor what decides."""
+    flavours = methods.forms(FLAVOURS, flavours, rule)
     cfg = config.load(db).config if cfg is None else cfg
     row = record.skill(db, skill_id)
     if row is None:
@@ -628,26 +796,27 @@ def evaluate(db, skill_id: str, now: float, *, cfg=None, db_path=None, stop=None
         raise Conflict(f"skill {skill_id} is {row['state']}: only a proposed skill is tried")
     body = row["body"]
     if trivial(db, body):
-        return settle(db, skill_id, now, cfg, trivial_found=True)
+        return settle(db, skill_id, now, cfg, trivial_found=True, guard=guard)
     done = _subjects(db, skill_id)
     for episode_id in body["held"]:
         if episode_id not in done:
             passed, step, figures = replay(db, body, episode_id)
-            record.add_trial(db, skill_id, "replay", episode_id, passed, step, figures, now)
+            record.add_trial(db, skill_id, "replay", episode_id, passed, step, figures, now, guard=_guarded(guard, 0))
     copyable = body["environment"] in SANDBOX_ENVIRONMENTS and db_path is not None
-    bases = _bases(db, body) if copyable else []
+    bases = _placed(db, row, _bases(db, body), rule) if copyable else []
     v = db.execute("SELECT count(*) FROM nervous_trials WHERE skill_id=? AND kind='sandbox'", (skill_id,)).fetchone()[0]
     while bases:
         row = record.skill(db, skill_id)
         passes, n = row["trials_passed"], row["trials_passed"] + row["trials_failed"]
         if decided(passes, n, cfg) or (stop is not None and stop()):
             break                       # decided (eligible, out of reach, or MAX_TRIALS given), or the budget ended
-        sandbox(db, row, v, db_path, now, bases)
+        flavour = _flavour(flavours, v - len(bases))
+        sandbox(db, row, v, db_path, now, bases, guard, **({"flavour": flavour} if flavour else {}))
         v += 1
     if "regression" not in {r[0] for r in db.execute("SELECT kind FROM nervous_trials WHERE skill_id=?",
                                                      (skill_id,))}:
-        regression(db, record.skill(db, skill_id), now)
-    return settle(db, skill_id, now, cfg, replay_only=not bases)
+        regression(db, record.skill(db, skill_id), now, guard)
+    return settle(db, skill_id, now, cfg, replay_only=not bases, guard=guard)
 
 
 def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[dict]:
@@ -662,6 +831,6 @@ def evaluate_due(db, now: float, *, cfg=None, db_path=None, stop=None) -> list[d
     return out
 
 
-__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "contents", "decided", "distract", "evaluate",
+__all__ = ["MAX_FAILURES", "MAX_TRIALS", "SANDBOX_ENVIRONMENTS", "Z", "case_id", "check", "contents", "decided", "distract", "evaluate",
            "evaluate_due", "needed", "objective_of", "reachable",
-           "regression", "replay", "sandbox", "settle", "trivial", "variant", "wilson_lower", "wilson_upper"]
+           "regression", "rehearse", "replay", "sandbox", "settle", "takes", "trivial", "usable", "variant", "wilson_lower", "wilson_upper"]

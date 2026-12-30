@@ -82,12 +82,15 @@ def class_of(builder: percept.Builder) -> str:
 
 def within(root: str, target: str) -> bool:
     """The realpath rule: `target` resolves to `root` or under it. A target that does not exist is matched by its
-    resolved parent."""
-    base = os.path.realpath(root)
-    path = os.path.join(base, target) if not os.path.isabs(target) else target
-    real = os.path.realpath(path)
-    if not os.path.lexists(path):
-        real = os.path.join(os.path.realpath(os.path.dirname(os.path.normpath(path))), os.path.basename(path))
+    resolved parent. One that can be no path (a NUL byte, a lone surrogate, no text) is within nothing."""
+    try:
+        base = os.path.realpath(root)
+        path = os.path.join(base, target) if not os.path.isabs(target) else target
+        real = os.path.realpath(path)
+        if not os.path.lexists(path):
+            real = os.path.join(os.path.realpath(os.path.dirname(os.path.normpath(path))), os.path.basename(path))
+    except (TypeError, ValueError):
+        return False
     return real == base or real.startswith(base.rstrip(os.sep) + os.sep)
 
 

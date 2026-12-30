@@ -33,6 +33,7 @@ WEB_TICK = 15 * 60.0      # neuroscifi-webcortex-tick.timer: OnCalendar=*:0/15
 IDLE_TICK = 60.0          # neuroscifi-idle.timer: OnUnitActiveSec=1min
 SLEEP_TICK = 15 * 60.0    # `nsf sleep tick`: always scheduled (sleep spec 16.5); it reads the setting each time
 FIRST_TICK = 120.0        # neuroscifi-idle.timer: OnBootSec=2min; the first research pass waits as long (worker up)
+REST_BEAT = 60.0          # without the research worker, which else keeps Rest's watch (rest/run.py)
 TICK_GRACE = 5.0
 WATCH_POLL = 5.0          # seconds between two looks at a stack service that is starting
 WATCH_LIMIT = 1800.0      # the longest a stack service is watched (the local model's own wait is 20 minutes)
@@ -366,7 +367,9 @@ class _Ticks:
     with research on its own on, prediction refreshes and curiosity research, queued for the research worker it runs),
     and `nsf resources tick` at the cadence of neuroscifi-idle.timer while an idle timeout is set, and always `nsf sleep
     tick` every 15 minutes (it does nothing while sleep is off). Each pass checks the owner's quiet itself
-    (background.py). One that fails is one line; the next comes at its time."""
+    (background.py). One that fails is one line; the next comes at its time. The sleep pass ends with Rest's; between
+    two of them, and only without a research worker, `poll` keeps Rest's watch, so that 15 minutes without a pass do not
+    read as a machine nobody watched (with Rest off it reads one row)."""
 
     def __init__(self, record, say, *, clock=time.monotonic, spawn=None, idle_on=_idle_on):
         db = record.get("db")
@@ -382,6 +385,8 @@ class _Ticks:
             self.jobs.append({"what": "sleep pass", "argv": ["sleep", "tick", "--db", db], "every": SLEEP_TICK,
                               "when": None})
         first = clock() + FIRST_TICK
+        self.watched = db if isinstance(db, str) and db and "research" not in names else None
+        self.watch_next = first
         for job in self.jobs:
             job.update(next=first, proc=None)
 
@@ -411,6 +416,10 @@ class _Ticks:
 
     def poll(self):
         now = self.clock()
+        if self.watched is not None and now >= self.watch_next:
+            from .rest import run
+            self.watch_next = now + REST_BEAT
+            run.beat_file(self.watched)
         for job in self.jobs:
             proc = job["proc"]
             if proc is not None:

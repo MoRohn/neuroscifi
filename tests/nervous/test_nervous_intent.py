@@ -88,6 +88,51 @@ def test_ceiling_reads_verbs_in_verb_position_only(objective, expected):
     assert intent.ceiling(objective) == expected
 
 
+@pytest.mark.parametrize("objective", [
+    "Write the unique lines of a.txt into b.txt, order kept",
+    "I want b.txt to list what is in a.txt, first mentions only, order kept",
+    "Copy the names to b.txt, order kept.",
+    "Copy the names to b.txt; order kept, then rename a.txt to c.txt",
+    "Copy the names to b.txt, order kept and nothing else changed",
+    "Copy the names to b.txt, order preserved",
+    "Copy the names to b.txt, order unchanged",
+    "Sort the lines in a.txt and keep the lines in order",
+    "Make b.txt and c.txt, in that order",
+    "Change the order of the lines in a.txt",
+    "Set the sort order in a.ini to name",
+])
+def test_the_order_of_things_is_not_read_as_buying(objective):
+    assert intent.ceiling(objective) != "outward"
+
+
+@pytest.mark.parametrize("objective", [
+    "Order the printer ink on example.org",
+    "order two notebooks",
+    "Please order more paper",
+    "Can you order from example.org?",
+    "Open example.org and order the blue one",
+    "I need you to order a new kettle",
+    "Go ahead and order it",
+    "Look up the ink, then order it",
+    "Buy a notebook",
+    "Purchase the ticket",
+    "Pay the invoice",
+    # beside a phrase of sequence
+    "Copy the names to b.txt, order kept, and order the ink",
+    "Keep the list in order, order the ink",
+    # two readings: the higher ceiling stays
+    "Order kept bees from example.org",
+    "Order preserved lemons",
+    "Copy the names to b.txt, order preserved lemons",
+    "Order the same again",
+    "Order by Friday",
+    "Order the lines by name",
+    "Order of fries, please",
+])
+def test_buying_still_raises_the_ceiling(objective):
+    assert intent.ceiling(objective) == "outward"
+
+
 def test_ceiling_reads_nothing_but_the_objective():
     assert list(inspect.signature(intent.ceiling).parameters) == ["objective"]
     assert intent.ceiling("Löschen Sie die Datei dauerhaft") == "observe"            # another language

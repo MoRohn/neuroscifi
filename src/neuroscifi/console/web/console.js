@@ -517,7 +517,7 @@ async function loadOverview() {
 // ---- Growth: development counters, what it imagined, curiosity (PRESENCE_ARCHITECTURE §3.2) ------------------------
 
 async function loadGrowth() {
-  loadImagined(); loadSleep();
+  loadImagined(); loadSleep(); loadRest();
   const r = await load('growth', ['development', 'curiosityList'].map($),
     () => Promise.all([api('GET', '/api/inventory'), api('GET', '/api/web/status')]));
   if (!r) return;
@@ -3890,6 +3890,13 @@ function loadSleep() {
     .catch((error) => { fill($('sleepCard'), h('p', { class: 'msg error', text: `The Sleep card could not load: ${errorText(error)}` })); });
 }
 
+// The Growth view's Rest card (console/web/rest.mjs; GET /api/rest), under the Sleep card and loaded the same way.
+function loadRest() {
+  const ctx = { api, load, act, redraw, empty, badge, agentText, h };
+  import('/rest.mjs').then((m) => m.show(ctx))
+    .catch((error) => { fill($('restCard'), h('p', { class: 'msg error', text: `The Rest card could not load: ${errorText(error)}` })); });
+}
+
 // LIVING S2b-2 (ADR-116): the answer's frame (presence/answer-frame.mjs) above today's report sections: the form the
 // answer model chose, with this page's own model-answer list as its body, one trust line and the cautions in words;
 // null (anything the frame cannot draw) leaves today's report exactly. Defined here at the end so that no line above
@@ -4057,9 +4064,9 @@ async function loadLearned() {
     h('span', { class: 'sub', text: LEARNED_STATE[i.state] ?? i.state }), ' ',
     h('button', { type: 'button', 'aria-label': `Undo: ${i.words}`, text: 'Undo',
                   onclick: (e) => act(e.currentTarget, $('learnedMsg'), async () => {
-                    await api('POST', '/api/learned/undo', { id: i.id });
+                    const done = await api('POST', '/api/learned/undo', { id: i.id });
                     await loadLearned();
-                    return `Undone: ${i.words}`;
+                    return done.note ? `Undone: ${i.words}. ${done.note}` : `Undone: ${i.words}`;
                   }) })))));
 }
 

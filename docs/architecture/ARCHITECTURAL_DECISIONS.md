@@ -11321,3 +11321,128 @@ is quieted only when the server is asked about its words.
 ## Rollback
 
 `engine.setMotion('full')` in presence.mjs, or remove the *Motion* select; Full motion is today's figure.
+
+# ADR-155 Schema 42: growth, Rest and the skill reviews in one migration, forgotten and restored like the rest
+
+Date: 2026-12-28.
+
+## Context
+
+Learning outside use needs records it can be held to: what could be learned and why, what was expected before it was
+known, who is working on what, what was spent, which version of a way of learning made a skill, and when the machine was
+left alone. A second process works on them beside Sleep. A skill also needs a state for "not to be used until it is
+validated again", which version 31's checks and triggers do not know.
+
+## Decision
+
+1. **One migration, 42.** `nervous_skills` is rebuilt first, from the texts of the versions that made it (31, and 32's
+   trigger for a skill from a device), with the state `quarantined`, seven reasons and nine moves; every row keeps its
+   rowid and its bytes, and the migration stops and is rolled back if a trigger or an index the table had is missing
+   afterwards. Then 14 empty tables: eight of growth (`growth_*`), four of Rest (`rest_*`), `nervous_trial_days` and
+   `nervous_reviews`. No row is seeded, and no column holds free text: figures, fixed words, digests and typed references
+   only, checked by the file itself.
+2. **One writer per table** (`growth/`, `rest/`, `nervous/record.py`), rest -> growth -> nervous, held by AST scans.
+3. **A step is held under a lease** by one holder and one per skill lineage. Every later write names the holder. A lease
+   ends on the monotonic clock of its boot or with its process, never on the wall clock. What will be done is written
+   before it is done, so whoever takes a step again knows it must look first whether it happened.
+4. **What was decided or expected is not rewritten.** A forecast's decision and its outcome, a decision on an
+   opportunity, its retention answer and a review's decision are each written once.
+5. **What was spent is counted in tables of its own** that only go up. Nothing that must not go down is counted from
+   references, because a forget removes those.
+6. **Forgetting.** References go by trigger with what they name; an opportunity whose evidence is gone, or whose skill is
+   gone or lost its body, is withdrawn (governance.purge_growth). A removed project's digest is cleared, a removed
+   person's times go (dialogue/config.forget_person). A row stays only as digests and fixed words.
+7. **A restore** takes the live file's word for what both files hold, its closed opportunities stripped to digests, its
+   method versions, its Rest history and the higher of two counts, and leaves no lease and no period open. A scan fails
+   for a table or a settings row without restore code.
+
+Rest is off without its settings row, and a damaged row reads as off. This migration starts no work.
+
+## Consequences
+
+Older software refuses a file at 42; the safety copy taken at 41 is the way back. Nothing reads or writes the new tables
+yet but forgets and restores. A restored copy starts its first gap at the restore. A task that is forgotten refunds
+nothing.
+
+## Alternatives rejected
+
+- `ALTER TABLE` for the new state: SQLite cannot change a CHECK, and the moves are a trigger.
+- A counter kept in `growth_refs`: a forget would refund it.
+- A lease on the wall clock: a clock set back would freeze the queue.
+- A `limits` column on `nervous_skills` and tables for cases and for admitted digests: nothing here needs them.
+
+## Rollback
+
+Restore the safety copy taken at 41 with the software that wrote it. The `rest` row off leaves the tables unused.
+
+# ADR-156: Rest, and one learning process shared with Sleep
+
+Status: accepted (2026-12-28). Built; Rest is off until the owner turns it on.
+
+## Context
+
+The learning a Neuro agent does from its own checked work ran in Sleep's night window and an hourly pass. The owner
+asked for it to be able to run in a break as well, without new authority, without a second learner, and without
+changing anything when the new switch is off.
+
+## Decision
+
+1. Rest is a settings row of its own, off by default. With it off no period, observation or growth step happens.
+2. While Rest is on, one learning process (`growth/`) serves Rest, Sleep and ordinary use. With Rest off, Sleep's older
+   learner runs unchanged (`nervous/consolidate.py`), so until the owner turns Rest on there are two implementations and
+   the wish for a single one is not met. The process keeps one opportunity per need, leased steps, one daily total of
+   sandbox operations, one forecast per choice. Procedures stay in the skill system and pass the same learning gate; the
+   process calls no model.
+3. Rest keeps coarse, per-person timing of breaks and counts on a fixed 30 minutes until a person's own history proves
+   a better forecast. It can be shown, turned off and deleted (`nsf rest timing`).
+4. The owner sees it in plain words (`nsf growth`, `nsf rest summary`, the Sleep report) and takes back what was put to
+   use only through the learning gate's existing undo.
+
+## Consequences
+
+The hourly pass keeps its housekeeping while Rest is on and leaves induction, trials and promotion to the process.
+Everything is tested with a scripted model and a moved clock; no benefit with a real model is shown.
+
+## Alternatives rejected
+
+- Running Sleep cycles in idle time: a cycle has a window, a budget and a report of its own.
+- A second learner for Rest: two inducers would count the same evidence twice.
+
+## Rollback
+
+`nsf rest off`. Skills already put to use stay and can be undone one by one.
+
+# ADR-157: Skills on the typed route, and what three reviews took away
+
+Status: accepted (2026-12-28). Built; tested with a scripted model only.
+
+## Context
+
+On the default action route nothing learned was ever used, and nothing could be learned from ordinary requests. A first
+design chose a skill by the task's goal alone; it ran a make-a-folder skill on a request for a file and ended
+`verified`.
+
+## Decision
+
+1. A verified typed task keeps what its calls did; three verified requests in the same words can become a skill.
+2. The goal only proposes. A skill runs only for a wording it was learned from, for names of the same kind, each said
+   once, and only when one skill and one binding are left.
+3. The kind of thing made is part of the goal (`folder_exists`), not read from the words; words may only make a skill
+   stay quiet.
+4. Growth by wording is off: a new wording never joins an existing skill. Three reviews found the same root, a task that
+   ends `verified` with part of the request undone; no rule that reads words closed it. Turning it on again, and on
+   what evidence, is owner decision D-C6.
+
+## Consequences
+
+Skills answer less often and learn later from paraphrases. The false `verified` of ordinary tasks itself is a known
+defect, not fixed here (owner decision D-C5).
+
+## Alternatives rejected
+
+- Selection by the goal alone, and by similarity of words.
+- A fourth round of word rules.
+
+## Rollback
+
+`nsf learned undo` for a single skill; reflexes follow the nervous settings.

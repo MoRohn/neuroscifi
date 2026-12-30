@@ -2136,6 +2136,9 @@ def _premise_cascade(db, effects, now):
     found["reflection_lines_removed"] = reflection.purge(db)
     if any(found.values()):
         effects["premises"] = found
+    grown = purge_growth(db, now)
+    if grown:
+        effects["growth"] = grown
     sleep = purge_sleep(db, now)
     if sleep:
         effects["sleep"] = sleep
@@ -2146,12 +2149,13 @@ def _premise_cascade(db, effects, now):
 # and its digits (groups 1, 2; with a leading zero or more digits than a rowid has, too), a claim (3, 4), a task (5, 6)
 # or an agenda id (7). And the bare ids of a task and a claim (S1R_CODE_1 N3: "tasks:<uuid>", "x-<uuid>",
 # "claims:<24 hex>"): a uuid (8) or a run of exactly 24 hex (9) anywhere, not inside a longer hex run (a 32-hex cycle
-# or agenda id, a digest), read as the id of a task and of a claim.
+# or agenda id, a digest), read as the id of a task and of a claim. Last an opportunity (10, 11; schema 42).
 _HEX = "0-9a-fA-F"
 _SLEEP_REF_IN = re.compile(rf"(?i)({'|'.join(SLEEP_INTEGER_KINDS)}):([0-9]+)|(claim):({SLEEP_REF_ID['claim']})"
                            rf"|(task):({SLEEP_REF_ID['task']})|(sla_[0-9a-f]{{32}})"
                            rf"|(?<![{_HEX}])([{_HEX}]{{8}}-[{_HEX}]{{4}}-[{_HEX}]{{4}}-[{_HEX}]{{4}}-[{_HEX}]{{12}})"
-                           rf"(?![{_HEX}])|(?<![{_HEX}])([{_HEX}]{{24}})(?![{_HEX}])")
+                           rf"(?![{_HEX}])|(?<![{_HEX}])([{_HEX}]{{24}})(?![{_HEX}])"
+                           rf"|(opportunity):({SLEEP_REF_ID['opportunity']})")
 # SQL: the JSON text `{c}` may hold something _SLEEP_REF_IN finds in a string it decodes to (L3: only such rows are
 # parsed). A superset, never fewer, cheapest first: a kind's marker in any ASCII case (LIKE; its "_" and "%" only
 # widen it), a uuid's last four groups (GLOB anchored on its "-"), a backslash escape, a character outside ASCII (a
@@ -2159,7 +2163,7 @@ _SLEEP_REF_IN = re.compile(rf"(?i)({'|'.join(SLEEP_INTEGER_KINDS)}):([0-9]+)|(cl
 # run of 24 hex (a claim's id; an agenda id's 32 hex hold one too).
 _SLEEP_HEX = "[0-9a-fA-F]"
 _SLEEP_MAY_REFER = " OR ".join(
-    [f"{{c}} LIKE '%{kind}:%'" for kind in (*SLEEP_INTEGER_KINDS, "claim", "task")]
+    [f"{{c}} LIKE '%{kind}:%'" for kind in (*SLEEP_INTEGER_KINDS, "claim", "task", "opportunity")]
     + ["{c} GLOB '*-" + "-".join(_SLEEP_HEX * n for n in (4, 4, 4, 12)) + "*'", "instr({c}, '\\') > 0",
        "length(CAST({c} AS BLOB)) > length({c})", "{c} GLOB '*" + _SLEEP_HEX * 24 + "*'"])
 
@@ -2211,6 +2215,17 @@ def sleep_held(db, value):
     if isinstance(value, str):
         return value if kept([value]) else None
     return kept(value)
+
+
+def purge_growth(db, now=None) -> dict:
+    """After records were forgotten, as purge_sleep and before it: what growth could learn from what is gone is
+    withdrawn, with its unfinished steps (growth.store.purge; the references went by schema 42's triggers). Caller owns
+    the txn. Returns what changed, {} when nothing did."""
+    from ..growth import store as growth     # lazy, as the webcortex imports here
+    if now is None:
+        import time
+        now = time.time()
+    return growth.purge(db, now)
 
 
 def purge_sleep(db, now=None) -> dict:
@@ -2550,6 +2565,7 @@ def _forget_research_core(db, task_id, now, marks=None, transcript=None):
     lines = _forget_task_transcript(db, task_id, transcript)
     _forget_emissions(db, task_id)
     created, mode = db.execute("SELECT created_at, mode FROM web_tasks WHERE id=?", (task_id,)).fetchone()
+    _before_nervous(db, task_id, now)
     db.execute("DELETE FROM web_tasks WHERE id=?", (task_id,))     # an action task's episodes go by trigger (30)
     _web_tombstones(db, "task", [task_id], now)
     _forget_nervous(db, task_id, mode, now)
@@ -2561,6 +2577,12 @@ def _forget_research_core(db, task_id, now, marks=None, transcript=None):
     effects[METRICS_FROM] = created
     urls, shas = _unreferenced(db, {u for r in sources for u in r[:3] if u}, {r[3] for r in sources if r[3]})
     return effects, {"urls": urls, "sha256": shas}
+
+
+def _before_nervous(db, task_id, now):
+    """What the nervous record must do while the task's episodes are still held (CONTINUAL: the routes)."""
+    from ..nervous import record
+    record.before_forget(db, task_id, now)
 
 
 def _forget_nervous(db, task_id, mode, now):

@@ -1,0 +1,11 @@
+{
+ "registration": "docs/continual/PREREGISTRATION.md, section 4",
+ "rule": "An operation listed here, and every family that contains it, is used in development only. A case that guides a repair adds its family here and needs a new freeze.",
+ "exclusions": [
+  {"id": "folder_making", "registered_as": "making a folder", "operations": ["folder_made"], "since": "2026-12-28"},
+  {"id": "rename_move_remove", "registered_as": "renaming, moving and removing files", "operations": ["moved", "removed"], "since": "2026-12-28"},
+  {"id": "table_transforms", "registered_as": "table transforms, with the column-order example of the directive", "operations": ["column", "rows_as_json"], "since": "2026-12-28"},
+  {"id": "sorted_lines", "registered_as": "sorting the lines of one file into another", "operations": ["sorted_unique"], "since": "2026-12-28"},
+  {"id": "seen_cases", "registered_as": "every case in the repository's tests, in the baseline trace and in the examples of the specification", "operations": [], "since": "2026-12-28"}
+ ]
+}

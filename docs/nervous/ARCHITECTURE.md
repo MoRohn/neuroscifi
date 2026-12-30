@@ -341,6 +341,15 @@ stateDiagram-v2
     active --> rolled_back: owner
     active --> superseded: superseded_by_version
     active --> retired: decayed
+    active --> retired: consolidated
+    active --> retired: obsolete
+    eligible --> retired: consolidated
+    active --> quarantined: review
+    active --> quarantined: dependency
+    active --> quarantined: restore
+    quarantined --> active: revalidated
+    quarantined --> retired: review
+    quarantined --> retired: owner
     active --> retired: owner
     superseded --> active: restored_by_rollback
     proposed --> retired: source_forgotten
@@ -348,10 +357,20 @@ stateDiagram-v2
     active --> retired: source_forgotten
     superseded --> retired: source_forgotten
     rolled_back --> retired: source_forgotten
+    quarantined --> retired: source_forgotten
     retired --> [*]
 ```
 
 These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_skills_moves` refuses every other.
+
+- **Review** (`learn.review`; CONTINUAL L7): 180 idle days, a failed retest, live failures or unverified uses, a changed
+  operation or part, a lesson taken back or forgotten, and a restore each open one review of the skill; none of them
+  retires it for want of use (`decayed` is written only with `consolidate.INACTIVITY_RETIRES`). The learning process
+  works it in Rest or Sleep, on at most 14 cases made at that moment from the skill's own record
+  (`learn.regression_set`). One failed case of its own sets the skill aside (`quarantined`): the model does the task.
+  A failed case of another skill opens a review of that one instead, unless it is a composite that fails only on what the
+  reviewed version brought. A day later
+  it is tried once more: new trials, the cases and the gate bring it back, or it is retired.
 
 - **Induction** (`skills.induce`): from the newest `verified` episodes of one intent class that ruling R-15 admits
   (every passed goal claim read back or unchanged, one read back), made on your machine (`home`, AMENDMENTS F2), not
@@ -362,8 +381,11 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   anchored only by its position is not induced (`no_name`). A step's value is a parameter's, secret's or key's name,
   or (lane N22) a derived value the same in every episode, its words slots of the plan's parameters; a value the
   model composed is never induced (`value_not_recorded`). A goal's relations become the skill's `post`. Episodes of
-  one class of verbs and roles that mix two transforms do not align (`not_aligned`): induction cannot separate them
-  (lane N22's record).
+  one class of verbs and roles that mix two transforms in the same words do not align (`not_aligned`): induction cannot
+  separate them (lane N22's record). Each wording of a class is induced on its own (CONTINUAL L24, below). A typed task (the default in a files place) has no plan; one that ends `verified` keeps what its
+  verified calls did, at most `typed.MAX_CALLS`, as a plan's intentions (`Loop.calls_done`), so it is a source like any
+  other. A class whose body is refused is `not_inducible` and does not stop the others. A skill learned from typed
+  tasks whose goal leaves one of its parameters out is `goal_incomplete`: no request could find it (CONTINUAL L27).
 - **Trials** (`trials.evaluate`, ADR-129): a skill whose checks already pass before it runs is retired as trivial
   (`trials.trivial`); then replays of the held-back episodes (`trials.replay`, no effect), then, for files skills
   only, sandbox variants in a copied folder (`trials.sandbox`), then regressions against the other active skills.
@@ -375,8 +397,8 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   `post` are evaluated by `verify.relate` on the variant's own read-back.
 - **Promotion** (ADR-130): under the shipped policy `owner`, an eligible skill is put to you once as a question and
   becomes active only by `nsf nervous promote`; under `validated` the night's `skills.promote_validated` promotes
-  skills drawn wholly from your machine, except a skill whose evidence is replay only, which stays for you to adopt
-  (lane S2b).
+  skills drawn wholly from your machine, and only with at least `trial_variants` passed sandbox trials on record
+  (`no_sandbox_trials` otherwise, CONTINUAL L5); one supported by replays alone stays for you to adopt (lane S2b).
 - **Reflex** (`reflex.attempt`): between the plan and the tool loop, an active skill that applies runs its steps
   through the same `Loop.attempt`, `execute` and `conclude`, with no model call. Every step is still decided by
   `authority.decide` against the task's grant and plan. A skill applies only when its `post` states each relation of
@@ -384,7 +406,73 @@ These are exactly the moves of `vocab.SKILL_TRANSITIONS`; the trigger `nervous_s
   (`Loop.check_goal(extra=post)`, R-18), and the task is `verified` only by the goal's claims, as any task: there is
   no shortcut for a skill. The first mismatch, refusal or failed check hands the task
   back to the deliberate loop and counts a live failure; two in a row (`skills.record_use`) demote the skill and
-  restore the previous version.
+  restore the previous version. A live pass counts only when the task ends `verified`; a stop counts neither way.
+- **Which skill** (`skills.applicable`, CONTINUAL L15): on both interfaces the request, its values masked, must read as
+  the request of one of the skill's sources did, and a path or a file name must be of a kind they had there (its
+  ending; folder or file), so a skill that makes folders does not answer a request for a file; the skill tools follow
+  the same rules. A typed task, in files places only, finds a skill by its goal (at most `skills.MAX_GOAL_FOUND`
+  checks); more than one skill or reading left means none, and it is offered no skill tools. What was held back is one event with a word of `skills.QUIET`. The task then runs
+  the ordinary way. If it was asked in the skill's own words for a new kind of name and ends `verified`, that kind joins
+  the skill at the class's next induction, as a new version with its own trials (`skills._grown`); a new wording does not. A request or a source that says one of its values twice admits
+  nothing, and a skill that makes a folder needs a request that names it as a folder and nothing else
+  (`intent.kinds_said`, CONTINUAL L23).
+- **A wording is learned on its own** (CONTINUAL L24): a verified task in new words teaches nothing to a skill already
+  held (`skills.WORDING_GROWTH`, a constant that is False; no setting changes it). Requests are grouped by their words
+  with the values masked, and each group needs its own `skill_k` verified lessons, held case, trials and gate. The
+  first skill of a class has the class's lineage and a further wording gets one of its own (`skills._lineage_for`), so
+  two skills for one procedure stand side by side and the words decide between them. A skill drawn from several
+  wordings before this answers only those that at least `skill_k` of its lessons were asked in (`skills.told`).
+  - Known defect, the reason for the rule: an ordinary task can end `verified` with a part of the request undone. The
+    coverage check (`verify.uncovered`) takes words such as "file", "entry" and "delete" for no condition, so "Create a
+    file in the folder x" can end `verified` with an empty folder. One such task no longer teaches a skill;
+    `skill_k` of them in the same words still would. Whether a wording may join a skill again, and on what evidence, is
+    owner decision D-C6.
+- **What stops a skill's growth or use** (CONTINUAL L21): the owner's rollback, undo or retirement refuses, in the
+  learning gate's own record, the tasks only that version was drawn from; they and their wording teach the lineage
+  nothing more, a restore carries the refusal, and it goes with the task when that is forgotten. The refusal follows
+  the wording: other verified tasks of the class asked in those words are refused too (`skills.follow_marks`), so
+  forgetting the first one does not bring the wording back; when all of them are forgotten, the removal is forgotten
+  with them. A copy restored from an archive older than such a task does not hold it, so its words are not known there:
+  in that copy no skill of the class is put in use but by the owner (`record.words_lost`). The owner's later promotion of
+  a version ends the refusal of its sources and of every other task asked in their words. The undo refuses the
+  procedure too, by what it does (`skills.contract_of`), so the gate puts it in use under no other lineage; a skill for
+  other words that was in use beside it stays. After live failures an earlier version returns only if it is another body,
+  the owner took nothing of it back, its lessons are held and, unless the owner promoted it, it still has the gate's
+  support (`skills._qualified`); otherwise none does and a review is due. A restored copy asks each skill in use again
+  (`skills.recheck`): one refused, or with a lesson or a part missing, is set aside as `quarantined`. A retired body is
+  proposed again only when it was retired as `consolidated`, `obsolete` or by a `review`. Two uses in a row
+  whose task ended `unverified` demote as two failures do; the row starts again when a version is put back, and a use
+  whose place could not be compared (`place_unchecked`), or whose checks all held before the task (every claim
+  `unchanged`), is not counted. The forget of a source of the version in use
+  puts the newest superseded version that still qualifies back (`skills.after_forget`), or leaves the lineage free to
+  be induced again.
+- **Typed writes that are a transform** (CONTINUAL L17, `Loop.derived_write`): text a model wrote teaches nothing. When a
+  typed task ends `verified` on the independent channel, a file it wrote is kept as derived content only if all of this
+  holds: the task's goal states a relation of `vocab.DERIVED_CONTENT` between that file and a source; an earlier call
+  read the source; the bytes written are exactly what `derived.produce` makes of the source as read back (as it was
+  before the acts, for a setting changed in place); and the request is one of the sentences of `derived.ASKED`. The mark
+  is kept with the task's calls in its checkpoint. The step's row is not changed: it says the model wrote text.
+  Induction, replay, sandbox trials on other contents, the gate and the lookup are those of any skill. The skill's `post`
+  must state the same relation of the same source, so it is used only for a goal that states it.
+  - Why the sentences: an ordinary task can end `verified` with a part of the request undone, so three requests such as
+    "Write the sorted unique lines of a into b and create a file" would teach a skill that never makes the other file.
+    The words only keep a lesson out; they never decide which relation holds or what a verdict is.
+  - Limits: English, and a few sentences for each relation. "Sort the lines of a into b" is not one of them, because it
+    does not say that repeated lines go. Not learned either: the lines once in their order (`unique_in_order`, which
+    has no transform); a file whose last line break is missing; a source the model only counted with the `count` tool
+    and did not read; a source that is too large, not UTF-8 text, or flagged by the injection scan.
+- **File or folder** (CONTINUAL L23): words can only keep a skill quiet; the kind is in the goal. The goal check
+  `folder_exists` is true of a folder only and is offered to the model on both interfaces beside `file_exists`. A skill
+  that makes a folder is learned only from tasks whose goal names that folder by `folder_exists`, and used only when the
+  new goal does (`skills._kinds_agree`, `skills._of_kind`); one that writes a file, only for a goal that says a file. In a
+  skill's `post`, `file_exists` means a file: a folder read back there is a failure of the skill. Skills learned earlier
+  from `file_exists` of a folder stay quiet.
+  - Known defect: for an ordinary task `file_exists` still accepts a folder, so a folder the model makes for "Create a
+    file named x" can end `verified`. It teaches no skill. Whether to change it is owner decision D-C5.
+  - Limits of the words (`intent.kinds_said`): English only, and only a kind word that stands with the name. Not read:
+    "create x as a file", "make x, it should be a file", "a new file, x", "a file in reports named x", a sentence that
+    begins with "File named x", and "dir". The verb in "file invoices in archive", and a file in a list after
+    "the folders", are misread. None of them decides a verdict: at worst a skill stays quiet, or its wording is accepted and the goal still decides the kind.
 
 ## 9. Consolidation and regulation
 

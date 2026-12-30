@@ -142,8 +142,8 @@ def test_after_a_damaged_live_file_every_archive_unpacks_without_what_was_forgot
 
 
 def test_a_forget_a_rewrite_cannot_redo_replaces_the_archives_with_a_new_one(individual, tmp_path):
-    """A project's name is not replayed into a copy: the archives that hold it are deleted and one new checkpoint is
-    made in their place (WEB-21: a restore no longer makes it the active project)."""
+    """The archives that hold a removed project's name are deleted and one new checkpoint is made in their place
+    (WEB-21: a restore no longer makes it the active project)."""
     db, path = individual
     from neuroscifi.webcortex import projects
     with store.write(db):

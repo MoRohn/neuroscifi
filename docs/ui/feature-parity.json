@@ -288,8 +288,8 @@
   },
   "page_words": {
     "src/neuroscifi/console/web/index.html": {
-      "words_sha256": "5d844164f54c518d2796dace3178b8d915dc051545e009ef5f1d0dc60c5e387b",
-      "words": 2781
+      "words_sha256": "c4fec786ab11e6f10ac3050be4addd5cc2f7c9e7195e040800155456ab816e27",
+      "words": 2783
     },
     "src/neuroscifi/pocket/web/index.html": {
       "words_sha256": "eb9c8fb611c6eeb0c3d293b11d02ee053b513832b36dd0e55449f9de1a35dce4",
@@ -3666,6 +3666,85 @@
           "in": "src/neuroscifi/console/web/index.html",
           "match": "id=\"sleepStatus\"",
           "says": "the outcome of an action under “Sleep”: Working…, the result, or the refusal in plain words with its fixed word"
+        }
+      ]
+    },
+    {
+      "id": "console.growth.rest",
+      "app": "console",
+      "kind": "destination",
+      "current": {
+        "view": "growth",
+        "section": "restCard",
+        "file": "src/neuroscifi/console/web/index.html",
+        "line": 553
+      },
+      "label": "Rest",
+      "capability": "See whether Rest is on, why it is or is not resting now and how long it waits, when it last ran and what it did; see what your Neuro agent is learning and has learned, each with its reason, and take back a learned procedure; turn Rest on or off; see what is kept about your breaks, turn that timing off or on and delete it.",
+      "note": "Under the Sleep card of Growth, drawn by rest.mjs from GET /api/rest only, in the sentences nsf rest and nsf growth say. Rest is off until you turn it on. No command asks for a confirmation. Owner session only: Pocket has no such route.",
+      "controls": [
+        "h-rest",
+        "restCard",
+        "restStatus"
+      ],
+      "scripted": [
+        {
+          "role": "checkbox",
+          "name": "Rest",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Undo: {words}",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        },
+        {
+          "role": "disclosure",
+          "name": "{heading} ({n})",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Turn timing off",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Turn timing on",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Delete my timing",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        },
+        {
+          "role": "button",
+          "name": "Delete everyone’s timing",
+          "in": "src/neuroscifi/console/web/rest.mjs"
+        }
+      ],
+      "api": [
+        "GET /api/rest",
+        "POST /api/rest/config",
+        "POST /api/rest/undo",
+        "POST /api/rest/timing"
+      ],
+      "auth": "owner-loopback",
+      "privacy": [],
+      "cli_only": false,
+      "target": {
+        "group": "Mind",
+        "mode": "control",
+        "route": "#growth"
+      },
+      "check": "tests/e2e/test_rest_card_e2e.py::test_a_learned_procedure_is_shown_with_its_reason_and_taken_back",
+      "announces": [
+        {
+          "region": "restStatus",
+          "in": "src/neuroscifi/console/web/index.html",
+          "match": "id=\"restStatus\"",
+          "says": "the outcome of an action under “Rest”: Working…, the result, or the refusal in plain words"
         }
       ]
     },
@@ -13623,7 +13702,7 @@
         "view": "research",
         "section": "askCount",
         "file": "src/neuroscifi/console/server.py",
-        "line": 38,
+        "line": 39,
         "match": "MAX_TEXT_BODY = 8192"
       },
       "label": "Question size in bytes (console)",
@@ -14408,7 +14487,7 @@
         "view": "spark",
         "section": "handoff",
         "file": "src/neuroscifi/pocket/server.py",
-        "line": 1311,
+        "line": 1331,
         "match": "now+300"
       },
       "label": "How long a link code works",

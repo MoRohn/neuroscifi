@@ -50,7 +50,7 @@ import json
 import re
 
 from . import predicates
-from .vocab import (CHANGE_CUES, CLAUSE_BREAKS, CLAUSE_WORDS, COMMUNICATE_CUES, ENVIRONMENT_KINDS, LEAD_ADVERBS,
+from .vocab import (CHANGE_CUES, CLAUSE_BREAKS, CLAUSE_WORDS, COMMUNICATE_CUES, ENVIRONMENT_KINDS, KIND_WORDS, LEAD_ADVERBS,
                     LEAD_INS, NAVIGATE_CUES, PERMANENCE_CUES, QUOTE_LEAD_INS, REMOVE_CUES, VERB_HOWS, VERBS)
 
 MAX_INTENTIONS = 12
@@ -116,8 +116,15 @@ _POSITION = (r"(?:^|[" + re.escape("".join(CLAUSE_BREAKS)) + r"]|(?<![\w'])(?:"
              + r")\s+)?")
 
 
+# CONTINUAL L27: the phrases in which "order" at the start of a clause is a sequence ("..., order kept"), not a purchase: a
+# closed list, each a whole clause. What may go on as a thing to buy ("order preserved lemons") is still a purchase
+_SEQUENCE = (r"(?!\s+(?:(?:kept|unchanged)(?=\s*(?:$|[" + re.escape("".join(CLAUSE_BREAKS)) + r"])|\s+(?:and|then)(?!\w))"
+             r"|preserved(?=\s*(?:$|[.;:!?\n]))))")
+
+
 def _verb_pattern(cue: str) -> re.Pattern:
-    return re.compile(_POSITION + r"\s+".join(re.escape(w) for w in cue.split()) + r"(?!\w)")
+    return re.compile(_POSITION + r"\s+".join(re.escape(w) for w in cue.split()) + r"(?!\w)"
+                      + (_SEQUENCE if cue == "order" else ""))
 
 
 _VERBS = {cue: _verb_pattern(cue) for cue in set(NAVIGATE_CUES + CHANGE_CUES + COMMUNICATE_CUES + REMOVE_CUES
@@ -459,6 +466,33 @@ def excepted(objective: str) -> set[str]:
     spans = [m.group(1) for m in _EXCEPT_ALL.finditer(objective or "")]
     spans += [m.group(1) for m in _EXCEPT_NEAR.finditer(objective or "")]
     return path_tokens(" ".join(spans))
+
+
+# CONTINUAL L21: how a request says what kind of thing a name is: the word (vocab.KIND_WORDS) just before the name ("a
+# file named x", "a folder and call it x", "the folders a, b and x") or just after it ("the x folder")
+_KIND_OF = {w: kind for kind, said in KIND_WORDS.items() for w in said}
+_KIND = "(?i:(" + "|".join(sorted(_KIND_OF, key=len, reverse=True)) + "))"
+_KIND_NAMED = (r"(?::|\s+(?i:named|called|titled|with\s+the\s+name|by\s+the\s+name\s+of)|"
+               r",?(?:\s+(?i:and))?\s+(?i:name|call)\s+(?i:it|them))?\s+")
+_KIND_LIST = r"(?:[^\s,]+(?:,\s*(?:and\s+)?|\s+and\s+))*"
+_KIND_QUOTE = "[\"'\u201c\u201d\u2018\u2019`]?"
+
+
+def kinds_said(path: str, objective: str) -> set[str]:
+    """The kinds (keys of vocab.KIND_WORDS) the request names `path` (whole, or its last part) as; empty when no kind
+    word stands with the name: a word that tells of another name ("move x to the folder y") says nothing of `path`.
+    Used only to keep a skill quiet, never for a verdict (CONTINUAL L23): "x as a file" is not read, and the verb in
+    "file x in y" is misread."""
+    rel, text, out = path.strip().rstrip("/"), objective or "", set()
+    for name in {rel, rel.rsplit("/", 1)[-1]} - {""}:
+        name = _KIND_QUOTE + re.escape(name)
+        for m in re.finditer(rf"(?<=\s){_KIND}{_KIND_NAMED}(?P<list>{_KIND_LIST}){name}(?!\w|[./-]\w)", text):
+            if not m["list"] or m[1].casefold() in ("files", "folders", "directories"):
+                out.add(_KIND_OF[m[1].casefold()])
+        for m in re.finditer(rf"(?<![\w./-]){name}{_KIND_QUOTE}/?\s+{_KIND}(?!\w)", text):
+            if m[1].casefold() in ("file", "folder", "directory"):          # "the docs files" are the files in docs
+                out.add(_KIND_OF[m[1].casefold()])
+    return out
 
 
 def path_named(path: str, objective: str) -> bool:

@@ -26,7 +26,10 @@ The plan (phase, step word, kind):
                                         exceeding it ends phase C for this cycle (`growth_bound`)
                  nervous.induce         only while an action grant is live: the nervous record's sweep and caps,
                    (probed)             the routes' decay, and skills induced from verified episodes (NERVOUS SPEC
-                                        14.1, AMENDMENTS F1); the probe is the sub-step's own pass record
+                                        14.1, AMENDMENTS F1); the probe is the sub-step's own pass record. While
+                                        Rest is on, growth's steps instead, which may submit one look outside as a
+                                        task of this cycle (_Night), taken in by phase C's harvest; the first
+                                        nervous.trial after it reads what came, then tries what it may give a hint to
                  foresight.consolidate  only while the individual's foresight mode is not off (absent reads off;
                    (probed)             PREDICTIVE): foresight's consolidation (foresight/learn.py sleep_step) turns
                                         the resolved decision records into a candidate version and moves it to shadow,
@@ -76,7 +79,7 @@ The plan (phase, step word, kind):
                                         asked once about a skill made eligible; the probe is its pass record
                  nervous.promote (own)  only under the nervous promotion policy `validated`: eligible skills made
                                         active (ledger decided_by gate)
-  validate       nervous.regress        only while an action grant is live: demotion, `decayed` and `insufficient`
+  validate       nervous.regress        only while an action grant is live: demotion, reviews opened for idle skills, `insufficient`
                    (probed)             retirements, replays of the active skills; the probe is its pass record
                  nervous.regulate (own) only while an action grant is live: one regulation turn (NERVOUS SPEC 13)
                                         (the working phase `validate`, before closing)
@@ -485,8 +488,11 @@ def _gate(ctx) -> dict:
 def _stopped(ctx) -> str | None:
     """Why this submission step does nothing: the gate's word, a spent cycle budget, or a forgotten submission."""
     gate = _done(ctx.db, ctx.cycle["id"], "discover", "gate") or {"stop": "gate_closed"}
-    if gate.get("stop"):
-        return gate["stop"]
+    return gate.get("stop") or _spent(ctx)
+
+
+def _spent(ctx) -> str | None:
+    """`cycle_budget_spent` or `forgotten`, or None while this cycle may submit one more task."""
     left = cycle.left_now(ctx.db, ctx.cycle)
     if left["tasks"] <= 0 or left["requests"] <= 0 or left["bytes"] <= 0:
         return "cycle_budget_spent"
@@ -678,7 +684,7 @@ def _refused(db, now, cfg, objective) -> str:
     running tasks, else `refused_at_submit`."""
     from ..webcortex import orchestrator, scheduler
 
-    if orchestrator.screen(db, objective, cfg):
+    if orchestrator.screen(db, objective, orchestrator.screening(db, cfg, "curiosity"), fence=True):
         return "private"
     if min(scheduler.autonomous_remaining(db, now, cfg).values()) < 1:
         return "allowance_spent"
@@ -1234,17 +1240,92 @@ def _nervous_validated(db) -> bool:
     return consolidate.validated(db)
 
 
+class _Night:
+    """What growth is given so that its look outside may be submitted in this cycle (growth/outside.py; it may not import
+    Sleep). Sleep only coordinates: the look is a research task as any other of the cycle, run by the research worker, out
+    of the cycle's own tasks, requests, bytes and money, and one of the night's exploration limit (nervous
+    night_operations, whose 0 means none). What growth asks for itself (the owner's switch, the day's count that Rest and
+    Sleep share, the allowance, the screen) it asks here as in Rest."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+
+    def open(self) -> bool:
+        """Whether a look may be submitted now: before the cycle has taken in its tasks, so that this one is waited for."""
+        from ..nervous import config, consolidate, explore
+
+        db = self.ctx.db
+        return (
+            consolidate.exploring(db)
+            and explore.spent_today(db, self.ctx.now) < config.load(db).config.night_operations
+            and self.waits()
+            and _gate(self.ctx)["stop"] is None
+            and _spent(self.ctx) is None
+        )
+
+    def waits(self) -> bool:
+        """Whether this cycle has still to wait for its tasks (phase C's harvest), so that a sub-step comes after it."""
+        return _done(self.ctx.db, self.ctx.cycle["id"], "discover", "harvest") is None
+
+    def budget(self, base) -> dict:
+        return _task_budget(self.ctx.db, base, cycle.left_now(self.ctx.db, self.ctx.cycle))
+
+    def take(self, opportunity_id, key, task_id, now) -> str:
+        """INSIDE the submission's transaction: the cycle's item for the look, linked to its task, and the night's limit
+        charged. "", or why not: `budget` when one of them cannot be, `unavailable` when another holds the cycle now; the
+        caller then takes everything back."""
+        from ..nervous import explore
+
+        db, cycle_id = self.ctx.db, self.ctx.cycle["id"]
+        item = agenda.place(db, cycle_id, "question", refs.ref("opportunity", opportunity_id), agenda.digest(db, key), now)
+        if item is None or not agenda.link(db, item, task_id, now) or not explore.charge_look(db, now):
+            return "budget"
+        try:
+            _mark(db, cycle_id, self.ctx.holder, "research", 1 + len(_marks(db, cycle_id)), item)
+        except cycle.LostLease:
+            return "unavailable"
+        return ""
+
+
 def _nervous(ctx) -> dict:
     """A nervous sub-step (nervous/consolidate.py sleep_step): its part of the pass and its record; ended within a
-    part as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen."""
+    part as soon as the owner's activity (foreground.active) or a cancel of the cycle is seen. While the `rest` setting is
+    on, what the learning sub-steps induced, tried and promoted is the one learning process's to do (rest/work.py, `cycle`),
+    under this cycle; the pass record is written after it, so a sub-step cut short goes on from the process's records. Its
+    result names the opportunities advanced, and counts the times it went on with what Rest had begun. That process may
+    submit its look outside as a task of this cycle (`_Night`). An `own` sub-step
+    runs inside Sleep's transaction, where no step of that process may be done: it leaves them to the next that can."""
     from ..nervous import consolidate
+    from ..rest import work
     from . import foreground
 
-    def stop() -> bool:
+    def stop(now=ctx.now) -> bool:
         asked = ctx.db.execute("SELECT request FROM sleep_cycles WHERE id=?", (ctx.cycle["id"],)).fetchone()
-        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, ctx.now) is not None
+        return (asked is not None and asked[0] == "cancel") or foreground.active(ctx.db, now) is not None
 
-    return consolidate.sleep_step(ctx.db, ctx.cycle["id"], ctx.step.step, ctx.now, stop=stop)
+    name = ctx.step.step
+    learns = set(consolidate.STEP_PARTS.get(name, ())) & set(consolidate.LEARNING_PARTS)
+    if not learns or not work.on(ctx.db) or not consolidate.present(ctx.db):
+        return consolidate.sleep_step(ctx.db, ctx.cycle["id"], name, ctx.now, stop=stop)
+    from ..webcortex import services
+
+    began, done = time.monotonic(), {"trials": 0, "steps": 0, "promoted": 0, "opportunities": [], "handoffs": 0}
+
+    def clock() -> float:                           # (a model call begun since the sub-step did is seen)
+        return ctx.now + time.monotonic() - began
+
+    if ctx.step.kind != "own":
+        (since,) = ctx.db.execute("SELECT max(finished_at) FROM sleep_steps WHERE cycle_id=?", (ctx.cycle["id"],)).fetchone()
+        done = work.cycle(ctx.db, ctx.cycle["id"], name, holder=services.holder_id(), clock=clock,
+                          stop=lambda: stop(clock()), since=ctx.cycle["opened_at"] if since is None else since,
+                          seconds=min(work.NIGHT, consolidate.STEP_SECONDS[name]), night=_Night(ctx))
+    consolidate.sleep_step(ctx.db, ctx.cycle["id"], name, ctx.now, stop=stop, without=consolidate.LEARNING_PARTS)
+    out = {"n": done["trials"], "done": done["steps"], "promoted": done["promoted"]}
+    if done["opportunities"]:
+        out["opportunities"] = [refs.ref("opportunity", o) for o in done["opportunities"][:MAX_REFS]]
+    if done["handoffs"]:
+        out["handoffs"] = done["handoffs"]
+    return out
 
 
 def _nervous_probe(ctx) -> dict | None:

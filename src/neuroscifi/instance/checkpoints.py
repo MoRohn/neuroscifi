@@ -20,7 +20,7 @@ nonces of signed node requests still inside their replay window, and drops epoch
 retained voice audio the instance no longer holds, so nothing forgotten (or revoked) comes back. The copy gets the
 settings the owner has now, not the archive's (CARRIED_SETTINGS, CARRIED_ROWS, with who changed each last): the table
 of which `meta` rows are carried and which stay the archive's is below CARRIED_SETTINGS and in
-forget_rules.SETTINGS.
+forget_rules.SETTINGS. What the owner undid of what the agent learned stays undone in the copy (learning_gate.carry).
 `prune` keeps the newest valid archives and deletes the rest.
 `rewrite` (run after a voice-session or web forget: `rewrite_stale`) rewrites a stale archive in place without the
 forgotten rows, with the same replay as `restore`, verified and published crash-safe (a journal and an atomic rename;
@@ -47,12 +47,12 @@ import sqlite3
 
 from .. import archive
 from ..mcs import lineage
-from . import governance, imagined, store
+from . import governance, imagined, learning_gate, store
 from .errors import Conflict, Gone, NotFound, ValidationError, WritesPaused
 from .schema import migrate
 
 POLICIES = {"fast": archive.FAST, "cold": archive.COLD, "experimental": archive.TRIAL}
-ID_COUNTERS = ("web_knowledge", "web_hypotheses")     # a restore keeps the larger counter (_read_forgets, _replay)
+ID_COUNTERS = ("web_knowledge", "web_hypotheses", "rest_gaps")     # a restore keeps the larger counter (_read_forgets, _replay)
 COLUMNS = ("id", "path", "policy", "sha256", "bytes", "state_version", "max_evidence_seq",
            "created_at", "verified_at", "status")
 
@@ -398,16 +398,20 @@ CARRIED_SETTINGS = ("consolidation", "max_consolidated_rows", "ask_budget_per_ep
 #                        even when damaged, as nervous is: a damaged live row (read as talking and learning off) never
 #                        becomes the defaults (on) in the copy, and a family removed since the archive has no switches
 #                        there (dialogue/config.forget_person)
+#   rest                 the Rest settings (rest/config.py): the switch, the waiting time and the daily limits, carried
+#                        as sleep is
 # Who changed each web setting last (the deletion log's web_setting rows) is carried as for CARRIED_SETTINGS: the
 # copy's log ends with the live file's last row of each (who, and whether it was a stated choice), so `nsf setup`
 # keeps off what the owner turned off. Not carried, because they are the archive's state rather than a choice:
 # `config`'s settings fixed at `nsf init` (see above), `birth` (identity, keys' fingerprints), `graph_rule_migration`
 # (the record of the archive's own graph migration), `forget_cleanup` (what the files beside the live file still
-# hold), `voice_handoff` (a microphone request of a minute), `webcortex.renders` (the day's render count, a budget
-# like the autonomy ledger), and the counters, schema version and every table outside `meta`.
+# hold), `voice_handoff` (a microphone request of a minute), `learning_gate.v2` (that the gate's one-time step ran on
+# the archive's own habits; the gate's other rows are joined, not copied: learning_gate.carry),
+# `webcortex.renders` (the day's render count, a budget like the autonomy ledger), and the counters, schema version
+# and every table outside `meta`.
 CARRIED_ROWS = ("webcortex", "webcortex.autonomy", "webcortex.feeds", "voice", "inference", "inference:embed",
                 "inference:rerank", "inference:vision", "semantic", "semantic_setup", "sleep", "learning", "nervous",
-                "foresight.mode", "dialogue")
+                "foresight.mode", "dialogue", "rest")
 CARRIED_ROW_PREFIXES = ("voice_pref:",)
 WEB_SETTING_KIND = "web_setting"      # webcortex.state.SETTING_KIND (not imported: the instance does not need it)
 
@@ -453,7 +457,8 @@ _ROW_WORDS = {"webcortex": "web settings (web access, private terms, denied doma
               "nervous": "action settings (the stop switch, caps and limits)",
               "foresight.mode": "foresight mode",
               "dialogue": "conversation settings (talking, learning, how long what was said is kept, and each "
-                          "family's own switches)"}
+                          "family's own switches)",
+              "rest": "Rest settings (the switch, the waiting time and the daily limits)"}
 
 
 # Review 5 H3: a damaged live row is carried FIELD BY FIELD, and the copy is never looser than what the owner has now.
@@ -561,7 +566,8 @@ def row_rule(key):
     record, not a choice: a damaged one is left out, so setup leaves the memory settings as they are) and the sleep
     settings (an object is carried as it stands and read by sleep/config.py as the live file reads it, a damaged
     field as off; a row that is not an object is left out, which reads as sleep off), and the learning settings
-    (the same, by learning/config.py: a damaged row reads as learning off)."""
+    (the same, by learning/config.py: a damaged row reads as learning off), and the Rest settings (the same, by
+    rest/config.py)."""
     if key == "webcortex":
         return _web_rule()
     if key == "webcortex.autonomy":
@@ -982,13 +988,56 @@ _LEDGER_ROW = ("capability", "level", "change", "evidence", "generalisation", "r
 
 def _live_reverts(db):
     """The improvement ledger's owner reverts in force in the live file: for each capability whose latest row is the
-    owner's 'revert', that row (_LEDGER_ROW). A restore carries them like quiet (review1 CL3): an archive taken before
+    owner's 'revert', that row (its id, then _LEDGER_ROW). A restore carries them like quiet (review1 CL3): an archive taken before
     the revert must not switch strategy selection back on."""
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='improvement_ledger'").fetchone() is None:
         return []
-    return db.execute(f"SELECT {','.join('l.' + c for c in _LEDGER_ROW)} FROM improvement_ledger l WHERE l.id IN "
+    return db.execute(f"SELECT {','.join('l.' + c for c in ('id', *_LEDGER_ROW))} FROM improvement_ledger l WHERE l.id IN "
                       "(SELECT max(id) FROM improvement_ledger GROUP BY capability) AND l.decision='revert' AND "
                       "l.decided_by='owner' ORDER BY l.id").fetchall()
+
+
+def _live_named(db):
+    """The improvement ledger's rows that a row a restore carries names (`ledger_id`): (the skill it is about, None for
+    a method version, which is always carried; the ledger row's id; _LEDGER_ROW)."""
+    out = []
+    for table, skill in (("nervous_skills", "t.id"), ("nervous_reviews", "t.skill_id"), ("growth_methods", "NULL")):
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+            out += db.execute(f"SELECT {skill},{','.join('l.' + c for c in ('id', *_LEDGER_ROW))} FROM {table} t "
+                              "JOIN improvement_ledger l ON l.id=t.ledger_id").fetchall()
+    return out
+
+
+def _carry_ledger(copy, reverts, named, carried):
+    """Append to the copy's improvement ledger the owner's reverts in force (`reverts`, noted in `carried`) and every
+    row that a skill, review or method version the copy will hold names (`named`), in the live file's order. Returns
+    {a row's id in the live file: its id in the copy}: the same one, unless the copy uses that number for another row."""
+    skills = {i for (i,) in copy.execute("SELECT id FROM nervous_skills")}
+    rows = {number: row for skill, number, *row in named if skill is None or skill in skills}
+    again = set()
+    for number, *row in reverts:
+        # The owner's revert of a strategy or rule (improvement ledger, append-only) is carried like a setting: the
+        # copy gets the same row appended unless its own latest row for that capability is already that revert.
+        capability, created_at = row[0], row[-1]
+        latest = copy.execute("SELECT decision, decided_by, created_at FROM improvement_ledger WHERE capability=? "
+                              "ORDER BY id DESC LIMIT 1", (capability,)).fetchone()
+        if latest is not None and latest[:2] == ("revert", "owner") and latest[2] >= created_at:
+            continue
+        rows[number] = row
+        again.add(number)
+        carried[f"improvement_ledger:{capability}"] = {"from": latest[0] if latest else None, "to": "revert"}
+    out = {}
+    for number, row in sorted(rows.items()):
+        same = None if number in again else copy.execute(
+            f"SELECT id FROM improvement_ledger WHERE {' AND '.join(c + '=?' for c in _LEDGER_ROW)} "
+            "ORDER BY id=? DESC LIMIT 1", (*row, number)).fetchone()
+        if same is None:
+            last = copy.execute("SELECT coalesce(max(id), 0) FROM improvement_ledger").fetchone()[0]
+            same = (max(number, last + 1),)
+            copy.execute(f"INSERT INTO improvement_ledger(id,{','.join(_LEDGER_ROW)}) "
+                         f"VALUES(?{',?' * len(row)})", (*same, *row))
+        out[number] = same[0]
+    return out
 
 
 def _artifact_store():
@@ -1021,6 +1070,21 @@ def _dialogue_store():
     return dialogue
 
 
+def _projects():
+    from ..webcortex import projects                    # lazy, as the other webcortex imports here
+    return projects
+
+
+def _growth_store():
+    from ..growth import store as growth                # lazy, as the other records
+    return growth
+
+
+def _rest_observe():
+    from ..rest import observe                          # lazy, as the other records
+    return observe
+
+
 def _read_forgets(db, now, wanted=None):
     from ..webcortex.signing import FRESH_SECONDS
     settings, warnings = _live_settings(db)
@@ -1031,7 +1095,10 @@ def _read_forgets(db, now, wanted=None):
         "setting_rows": _live_setting_rows(db),
         # The other settings rows (CARRIED_ROWS) and who changed each web setting last: the owner's current choices.
         "rows": _carried_rows(db), "web_rows": _live_web_rows(db),
-        "reverts": _live_reverts(db),
+        # What the owner undid of what the agent learned, and their own values of what it tunes: joined with the
+        # copy's, so a restore never brings an undone learning back (learning_gate.carry).
+        "learning_gate": learning_gate.held(db),
+        "reverts": _live_reverts(db), "ledger": _live_named(db),
         # Cameras and partners forgotten by name (governance.SCOPE_KINDS): their changepoints carry no tombstone, so
         # the deletion log is the record, as for epochs below.
         "scopes": [(kind, label, json.loads(effects).get("state_version", float("inf")), requested_at, effects)
@@ -1052,8 +1119,8 @@ def _read_forgets(db, now, wanted=None):
             db.execute("SELECT max(seq) FROM tombstones").fetchone())),
         # The id counters of knowledge items and hypotheses (V1 K6: an id is never given again after a forget): an
         # archive older than an id the live file issued and forgot must not issue it again either.
-        "sequences": dict(db.execute("SELECT name, seq FROM sqlite_sequence WHERE name IN (?, ?)",
-                                     ID_COUNTERS).fetchall()),
+        "sequences": dict(db.execute(f"SELECT name, seq FROM sqlite_sequence WHERE name IN "
+                                     f"({','.join('?' * len(ID_COUNTERS))})", ID_COUNTERS).fetchall()),
         "datasets": [r[0] for r in db.execute("SELECT id FROM datasets WHERE deleted_at IS NOT NULL")],
         # The MCS predictions the live file holds: the copy keeps no other (lineage.replay; None: the live file has no
         # MCS tables to ask, and the copy is then tested only against itself, as with no live file).
@@ -1065,7 +1132,8 @@ def _read_forgets(db, now, wanted=None):
         # other, and what the live file invalidated or rolled back stays so (learning/record.replay; None: no tables).
         "learning": _learning_record().held(db),
         # The nervous grants, their usage (and devices) the live file holds: the copy holds exactly these, so a restore
-        # never brings back a revoked grant or refunds a spent budget (nervous/record.carry; None: no nervous tables).
+        # never brings back a revoked grant or refunds a spent budget; and regulation's changes, so one undone since is
+        # not in force again (nervous/record.carry; None: no nervous tables).
         "nervous": _nervous_record().held(db),
         # The owner's foresight corrections and the versions' states the live file holds: the copy gets them verbatim,
         # so a deleted correction or a rollback is never undone (foresight/store.carry; None: no foresight tables).
@@ -1073,6 +1141,10 @@ def _read_forgets(db, now, wanted=None):
         # The conversation the live file forgot (ids), the learned items withdrawn and the habits retired: the copy
         # never brings back a forgotten exchange, a withdrawn item or a retired habit (dialogue/store.carry).
         "dialogue": _dialogue_store().held(db),
+        # Growth's opportunities, steps, forecasts, method versions, sources and days, and Rest's gaps and periods: the
+        # copy gets the live file's of what both hold, so nothing withdrawn, reverted or spent comes back, no lease and
+        # no period stays open (growth/store.carry, rest/observe.carry; None: before schema 42).
+        "growth": _growth_store().held(db), "rest": _rest_observe().held(db),
         "roots": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_roots").fetchall(),
         # One kind of a name the other channel still holds (governance.scrub_roots scoped; schema 15).
         "forgotten_scopes": db.execute("SELECT digest,kind,forgotten_at FROM forgotten_scopes").fetchall(),
@@ -1088,6 +1160,9 @@ def _read_forgets(db, now, wanted=None):
         "own_text": [(json.loads(effects).get("state_version", float("inf")), requested_at, effects)
                      for requested_at, effects in db.execute(
                          "SELECT requested_at, effects FROM deletion_log WHERE target_kind='own_text' ORDER BY id")],
+        # The projects the owner removed: the log holds no name, so what the live file holds now says which one went
+        # (webcortex/projects.replay; None: none was removed).
+        "projects": _projects().read_removals(db),
         # Imagined records the live file removed (purged, forgotten with a source, expired, evicted; ADR-049).
         "imagined": db.execute("SELECT digest,reason,forgotten_at FROM imagined_forgotten").fetchall()
         if imagined.present(db) else [],
@@ -1213,20 +1288,11 @@ def _replay(copy, forgets, now):
     # After tick_admission (which logs its own change): every other settings row as the live file has it.
     rows_carried = _carry_rows(copy, forgets["rows"], forgets.get("web_rows") or {}, settings_warnings, now) \
         if forgets and forgets.get("rows") is not None else {}
+    gate_carried = learning_gate.carry(forgets.get("learning_gate") if forgets else None, copy, settings_warnings)
     # The clean-up the live file's own forgets left beside it (governance.schedule_cleanup) is not the copy's: an
     # archive written while one was pending would otherwise keep its salted digests of a forgotten task's URLs.
     copy.execute("DELETE FROM meta WHERE key=?", (governance.CLEANUP_KEY,))
-    for row in (forgets.get("reverts") or []) if forgets else []:
-        # The owner's revert of a strategy or rule (improvement ledger, append-only) is carried like a setting: the
-        # copy gets the same row appended unless its own latest row for that capability is already that revert.
-        capability, created_at = row[0], row[-1]
-        latest = copy.execute("SELECT decision, decided_by, created_at FROM improvement_ledger WHERE capability=? "
-                              "ORDER BY id DESC LIMIT 1", (capability,)).fetchone()
-        if latest is not None and latest[:2] == ("revert", "owner") and latest[2] >= created_at:
-            continue
-        copy.execute(f"INSERT INTO improvement_ledger({','.join(_LEDGER_ROW)}) VALUES({','.join('?' * len(row))})",
-                     row)
-        carried[f"improvement_ledger:{capability}"] = {"from": latest[0] if latest else None, "to": "revert"}
+    ledger = _carry_ledger(copy, forgets["reverts"], forgets["ledger"], carried) if forgets else None
     candidates = _root_candidates(copy) if roots or kind_scopes else {}
     applied = 0
     for tomb in tombstones:
@@ -1318,6 +1384,7 @@ def _replay(copy, forgets, now):
         web_removed = governance.replay_web_forgets(copy, {(k, d) for k, d, _ in web}, now, web_marks,
                                                     keys_before=keys_before)
         voice = governance.replay_voice_forgets(copy, {(k, d) for k, d, _ in web}, now)
+    projects_removed = _projects().replay(copy, forgets.get("projects") if forgets else None, version)
     # what an archive holds of research or knowledge no longer held, written in the moment of a forget (review 6 M-3)
     repaired = governance.repair_transcripts(copy)     # (set-based: review 7 M2)
     copy.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -1371,7 +1438,7 @@ def _replay(copy, forgets, now):
     archived_removed = {"artifact_bytes": _artifact_store().replay_archived(copy),
                         "captures": _capture_store().replay_archived(copy)}
     # And the nervous grants and usage (schema 29): the live file's rows verbatim (AMENDMENTS B4).
-    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy)
+    nervous_carried = _nervous_record().carry(forgets.get("nervous") if forgets else None, copy, ledger, now=now)
     # (N13, SPEC 4.8: and no delegated request or nonce of the past; the devices came with the carry)
     nervous_carried.update(_nervous_record().empty_mesh(copy))
     # And foresight's corrections and version states (schema 38): the live file's (the replayed forgets' triggers
@@ -1380,6 +1447,11 @@ def _replay(copy, forgets, now):
     # And conversation's forgets, withdrawals and retirements (schema 39; a replayed voice forget's trigger and the
     # partner scrub above took what they reach).
     dialogue_carried = _dialogue_store().carry(forgets.get("dialogue") if forgets else None, copy, now)
+    # Growth's and Rest's (schema 42), after the nervous skills, whose replacement took the rows that name them.
+    growth_carried = _growth_store().carry(forgets.get("growth") if forgets else None, copy, now, ledger)
+    if growth_carried.get("growth_opportunities_dropped"):
+        governance.purge_sleep(copy, now)       # a night's report may name an opportunity that went, as live
+    rest_carried = _rest_observe().carry(forgets.get("rest") if forgets else None, copy, now)
     if lineage.held(copy):
         governance.mcs_checked(copy)        # every removal the copy logged is reflected in its MCS rows now
     copy.execute("COMMIT")
@@ -1389,6 +1461,7 @@ def _replay(copy, forgets, now):
             "evidence_consolidated": consolidated, "consolidated_removed": unconsolidated,
             "settings_carried": carried, "settings_warnings": settings_warnings,
             **({"settings_rows_carried": rows_carried} if rows_carried else {}),
+            **({"learning_gate_carried": gate_carried} if gate_carried else {}),
             "scope_changes_removed": scope_changes,
             "epoch_rows_removed": epoch_rows,
             "datasets_blanked": blobs, "graph_effects_removed": effects,
@@ -1406,6 +1479,9 @@ def _replay(copy, forgets, now):
             **({"nervous_carried": nervous_carried} if nervous_carried else {}),
             **({"foresight_carried": foresight_carried} if foresight_carried else {}),
             **({"dialogue_carried": dialogue_carried} if dialogue_carried else {}),
+            **({"growth_carried": growth_carried} if growth_carried else {}),
+            **({"rest_carried": rest_carried} if rest_carried else {}),
+            **({"projects_removed": projects_removed} if projects_removed else {}),
             **({"archived_removed": archived_removed} if any(archived_removed.values()) else {})} | (
                 {"own_text_removed": own_text_removed} if own_text else {})
 

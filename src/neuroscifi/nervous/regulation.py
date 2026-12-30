@@ -177,7 +177,8 @@ def _became_eligible(db, since, until):
         return None, 0
     marks = ",".join("?" * len(categories))
     rows = db.execute(f"SELECT id FROM nervous_skills WHERE id IN ({marks}) AND (state IN ('eligible','active',"
-                      "'superseded','rolled_back') OR (state='retired' AND reason='decayed'))",
+                      "'superseded','rolled_back','quarantined') OR (state='retired' AND reason IN "
+                      "('decayed','review')))",
                       list(categories)).fetchall()
     counts = dict.fromkeys(REPLAY_KEYS, 0)
     for (skill_id,) in rows:
@@ -202,12 +203,14 @@ def _categories(db, since, until) -> dict:
 
 
 def _reinduced_share(db, since, until):
-    """Share of the lineages retired `decayed` in the window shifted back by RETIRED_FOLLOW_DAYS (so each had its 30
-    days) that gained a newer version within 30 days of the retirement."""
+    """Share of the lineages retired for want of use (`decayed`, or by the review idle time opened) in the window shifted
+    back by RETIRED_FOLLOW_DAYS (so each had its 30 days) that gained a newer version within 30 days of the retirement."""
     shift = RETIRED_FOLLOW_DAYS * DAY
     again, n = _one(db, "SELECT coalesce(sum(EXISTS (SELECT 1 FROM nervous_skills o WHERE o.lineage = s.lineage AND "
                         "o.version > s.version AND o.created_at >= s.state_at AND o.created_at < s.state_at + ?)),0), "
-                        "count(*) FROM nervous_skills s WHERE s.state='retired' AND s.reason='decayed' AND "
+                        "count(*) FROM nervous_skills s WHERE s.state='retired' AND (s.reason='decayed'" + (
+                            " OR s.id IN (SELECT skill_id FROM nervous_reviews WHERE trigger_word='inactive' AND "
+                            "decision='retire')" if record.present(db, "nervous_reviews") else "") + ") AND "
                         "s.state_at>=? AND s.state_at<?", (shift, since - shift, until - shift))
     return (again / n if n else None), n
 

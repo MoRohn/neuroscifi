@@ -95,6 +95,7 @@ class Services:
     holder: str = field(default_factory=holder_id)
     db_path: str | None = None
     stage_trace: dict | None = None  # opt-in, ephemeral wall durations for a replay with a frozen task clock
+    network: bool = False            # pages come over the real network, by the real clock: only build() can say so
 
     def persist(self, db, now=None):
         """Save the registry's provider health (procedural memory) and record public-cache quarantines."""
@@ -145,6 +146,7 @@ def build(db, db_path, *, fixture=None, providers=None, clock=time.time, sleep=t
     from . import net
     from .cache import PublicCache
     from .search import ProviderRegistry
+    real = fixture is None and providers is None and clock is time.time and sleep is time.sleep
     cfg = state.get_config(db)
     cache = PublicCache(cache_path(db_path))
     policy = net.NetPolicy(deny_domains=tuple(cfg.deny_domains), min_domain_interval=cfg.min_domain_interval,
@@ -164,6 +166,6 @@ def build(db, db_path, *, fixture=None, providers=None, clock=time.time, sleep=t
         from .browser import BrowserRenderer
         renderer = BrowserRenderer(fetcher)
     services = Services(fetcher=fetcher, cache=cache, registry=registry, renderer=renderer, clock=clock, config=cfg,
-                        db_path=str(db_path))
+                        db_path=str(db_path), network=real)
     services.record_cache_warnings(db)
     return services

@@ -88,10 +88,11 @@ import stat
 import time
 
 from ..inference import tools as itools
+from ..instance import ablation
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, forethought, hygiene, intent, levels,
-               places, record, reflex, routing, sidecar, trials, typed, verify, vocab, words)
+               places, record, reflex, routing, sidecar, skills, trials, typed, verify, vocab, words)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -272,6 +273,7 @@ class Setup:
     secrets: dict = field(default_factory=dict, repr=False)
     trial_in_use: bool = False          # eligible skills offered as tools (lane N9); no product path sets it
     skipped: dict = field(default_factory=dict)        # level -> why no provider of it is available (B2)
+    ablate: tuple = ()                  # CONTINUAL: what a study's arm leaves out (instance/ablation.py); never the product's
 
 
 @dataclass
@@ -529,6 +531,7 @@ class Loop:
     subsystem = "nervous"
 
     def __init__(self, setup: Setup):
+        self.off = ablation.checked(setup.ablate, setup.db, setup.db_path)
         self.s, self.db, self.env = setup, setup.db, setup.env
         self.task_id = setup.task["id"]
         self.objective = setup.task["objective"]
@@ -582,6 +585,7 @@ class Loop:
         self.reflex: str | None = None     # the skill whose steps run now (no recovery ladder while it does)
         self.skill_id: str | None = None    # the skill this task's episode names
         self.tried: set = set()             # the skills run in this task (never offered again)
+        self.carried: list = []             # the skills whose steps all passed: credited if the task ends verified
         # ruling R-12: the first look of a run that performed nothing yet (a goal that held there proves nothing),
         # per level whether its last answer came from a changing or a reading operation, what the model composed
         # and an act wrote, and the final check's claims
@@ -593,6 +597,7 @@ class Loop:
         # ruling R-18: the loop's own reading before the acts (for the relations that compare with it), what the goal
         # check could not check and why, and the state (steps, performed) the last goal check read
         self.baseline: verify.Reads | None = None
+        self.read_back: dict | None = None      # what the last goal check read (check_goal)
         self.not_checked: list[dict] = []
         self.passed_goal: list[dict] = []               # Day 1: the goal predicates the last check passed
         self.passed_steps: list[dict] = []              # Day 1: the paths (and program) of each step verified
@@ -782,6 +787,14 @@ class Loop:
         if self.usage["tokens"] >= self.budget["max_tokens"]:
             return "budget_tokens"
         return self.word
+
+    def stopped_midway(self, performed: bool) -> None:
+        """Raise Stop when a skill's step did not pass because the task was stopped, not because of the skill: the
+        owner's stop, a lost lease or place, or a budget that kept the step from running."""
+        word = self.stop_word(performing=True)
+        if word in ("lost_lease", "halted", "cancelled", "grant_revoked", "quiet") or \
+                word in BUDGET_WORDS and not performed:
+            raise Stop(word)
 
     def _quiet(self) -> bool:
         from .. import background            # the owner's quiet holds background work (ADR-050); act origins are not
@@ -1168,6 +1181,60 @@ class Loop:
         self.intentions = {it.i: it for it in intent.intentions(self.plan)}
         self.status = {i: {"status": "open"} for i in self.intentions}
 
+    def calls_done(self) -> dict | None:
+        """CONTINUAL L15: the plan a typed task's verified calls amount to, one intention per call in order, read back
+        from its step rows (so a resumed task's earlier calls count too); None when they do not make a whole one, or
+        are more than typed.MAX_CALLS (said in one event)."""
+        rows = [s for s in record.steps(self.db, self.episode_id) if s["verdict"] == "pass"]
+        if len(rows) > typed.MAX_CALLS:
+            self.event("decision", {"phase": "verify", "not_kept": "too_many_calls"})
+            return None
+        if not rows or [s["intention"]["i"] for s in rows] != list(range(len(rows))) or any(
+                not isinstance(s["args"].get(k), str) for s in rows for k in s["intention"]["params"]):
+            return None
+        done = [{"verb": s["intention"]["verb"], "object": s["intention"]["object"], "expect": [],
+                 "parameters": {k: s["args"][k] for k in s["intention"]["params"]}} for s in rows]
+        for n, row in enumerate(rows):
+            found = self.derived_write(row, rows[:n]) if row["op"] == "write_file" else None
+            if found is not None:           # the words are parameters, as in a plan's intention for such a write
+                words, held = found
+                done[n] = dict(done[n], parameters=done[n]["parameters"] | words, derived=held)
+        return {"goal": self.plan["goal"], "intentions": done}
+
+    def derived_write(self, row: dict, before: list) -> tuple[dict, dict] | None:
+        """CONTINUAL L17: ({argument: word}, {"ref", "source"}) of a verified typed write that is a closed transform
+        (vocab.DERIVED_CONTENT), its source named by its handle in the look the write was made on; None for any other
+        write, which stays text the model wrote. All of: the goal states the relation between this very file and a source;
+        an earlier verified call (`before`) read that source; the request asks for this and nothing else
+        (derived.asks_only); and the bytes written, by the digest the step was checked with, are exactly what
+        `derived.produce` makes of the source as the goal's check read it back (as it was before the acts when it is the
+        file written). `produce`'s own limits hold as in `derive_content`."""
+        path = row["args"].get("path")
+        digests = [q.get("sha256") for q in row["predicates"] if q["p"] == "file_digest" and q["path"] == path]
+        look = skills.seen(self.db, row["before_digest"])
+        for goal in self.plan["goal"]:
+            if goal["p"] not in vocab.DERIVED_CONTENT or goal["path"] != path:
+                continue
+            source = goal.get("source", path)
+            words = {k: goal[k] for k in vocab.DERIVED_CONTENT_ARGS.get(goal["p"], ())}
+            ref = ":".join((goal["p"], *words.values()))
+            read = any(s["op"] == "read_file" and s["args"].get("path") == source and "count" not in s["args"]
+                       for s in before)
+            entity = next((e for e in look.entities if e.role == "file" and e.name == source), None) \
+                if look is not None else None
+            files = self.read_back if source != path else self.baseline.files if self.baseline is not None else None
+            held = (files or {}).get(source)
+            text = held.get("text") if isinstance(held, dict) else None
+            if not read or entity is None or text is None or hygiene.flagged(text) \
+                    or derived.parse_content(ref) is None \
+                    or not derived.asks_only(goal["p"], skills.masked(self.objective,
+                                                                      words | {"path": path, "source": source})):
+                continue
+            made = derived.produce(goal["p"], tuple(words.values()), text)
+            if made is not None and digests == [hashlib.sha256(made.encode("utf-8")).hexdigest()]:
+                return words, {"ref": ref, "source": entity.h}
+        return None
+
     def verbs(self) -> list:
         return [it.verb for it in self.intentions.values()][:20] or ["discover"]
 
@@ -1519,7 +1586,7 @@ class Loop:
             return {"refused": why}
         it, how, value = made
         self.intentions[it.i] = it
-        self.status.setdefault(it.i, {"status": "open"})
+        self.status[it.i] = {"status": "open"}
         answer = self.attempt(it, how, None, value, (), ladder=set(), exclude=set())
         if answer.pop("ungrounded", False):
             self.refused_before("how_not_in_verb", "no_control")
@@ -2197,7 +2264,8 @@ class Loop:
                                     verdict=verdict.verdict, channel=verdict.channel, failed=list(verdict.failed),
                                     unexpected=verdict.unexpected, prediction_error=verdict.error, recovery=rung,
                                     latency_ms=effect.ms, tokens=0)
-                if effect.result == "performed":
+                if effect.result == "performed" and (           # (what a skill taken back meanwhile did counts for nothing)
+                        self.reflex is None or record.skill(self.db, self.reflex)["state"] in ("active", "eligible")):
                     routing.update(self.db, {"env_class": pending.before.env_class, "environment": self.env.kind,
                                              "verb": pending.intention.verb, "level": op.level,
                                              "device": self.env.device, "verdict": verdict.verdict,
@@ -2329,14 +2397,15 @@ class Loop:
         return "give_up"
 
     # -- the goal --
-    def check_goal(self, extra=()) -> verify.Verdict:
+    def check_goal(self, extra=(), *, midway: bool = False) -> verify.Verdict:
         """The final check (R-12, R-18): a fresh look and a read-back of the goal's files and records, each decided by
         authority at `observe`; the plain predicates on what they show, the relations by `verify.relate`; one claim
         per passed predicate with its evidence, one `verify` decision event. Asked again with nothing performed since
         (the model's `finish`, then its plain answer), the last check's verdict stands: nothing is read or written
         twice. `extra` (lane N22): a reflex's skill `post`, checked on the SAME decided read-back as the goal (never
         an in-process read of its own); its word is `self.post` and it makes no claim: the outcome rests on the goal's
-        claims alone (R-12, no shortcut for skills)."""
+        claims alone (R-12, no shortcut for skills). `midway`: a composite's component ended, not the task: no
+        decision to finish is foreseen."""
         goal = list(self.plan["goal"]) if self.plan is not None else []
         extra = list(extra)
         key = _canonical(extra)
@@ -2348,11 +2417,12 @@ class Loop:
             self.goal, self.goal_channel = verify.Verdict("unknown", (), 0, 0.0, "none"), "none"
             return self.goal
         both = goal + extra
-        if goal:
+        if goal and not midway:
             self.foresight("before_finish")
         with self.track("verifying", "check the goal"):
             p = self.look_again()
             files, why = self.read_paths(sorted(self.goal_paths(both)))
+            self.read_back = files
             plain = {i: verify.evaluate(g, None, p, files=files) for i, g in enumerate(both)
                      if g["p"] not in pr.RELATIONS}
             # R-12: what each passed plain predicate rests on (made before any reading call changes the latest look)
@@ -2376,6 +2446,10 @@ class Loop:
                     claims[i] = verify.claim(g, "unchanged" if unchanged else "read_back")
                 elif verdicts[i] == "unknown":
                     self.not_checked.append({"p": g["p"], "subject": verify.subject(g)[:80], "why": why_not})
+            for i in range(len(goal), len(both)):   # CONTINUAL L23: in a skill's post `file_exists` means a file
+                if both[i]["p"] == "file_exists" and verify.evaluate(dict(both[i], p="folder_exists"), None, p,
+                                                                     files=files) == "pass":
+                    verdicts[i] = "fail"
         if claims and not self.operations():
             # security re-review P4-2: nothing was changed or tried, so what holds already was so (a terminal's first
             # look lists no files, so the evidence word alone could not tell)
@@ -3022,6 +3096,9 @@ class Loop:
             word = reflex.attempt(self)
             if word is not None:
                 return self.ended(word)
+            if self.typed and self.skill_id is not None:     # the skill stopped: the model is told what it did
+                self.earlier = record.steps(self.db, self.episode_id)
+                self.history = [_step_history(s) for s in self.earlier]
         if self.typed:
             # Day 1 package 5: every answer keeps its data for typed.KEEP rounds (no answer holds a percept), then brief
             out = itools.run_with_tools(self, typed.step_messages(self), typed.registry(self), self,
@@ -3154,7 +3231,28 @@ class Loop:
         result.usage = self._usage()
         if self.episode_id is not None:
             final = self.percept
+            done = self.calls_done() if self.typed and outcome == "verified" and channel == "independent" \
+                and self.skill_id is None and self.env.kind in skills.GOAL_PLACES and self.env.device == "home" else None
+            reflex.account(self, outcome)
             with record.transaction(self.db):
+                if done is not None:                # CONTINUAL L15: what a skill may be learned from
+                    self.set_plan(done)
+                    kept = {i for i, it in enumerate(done["intentions"]) if "derived" in it}
+                    self.history = [dict(h, role="file") if h["i"] in kept and h["verdict"] == "pass" else h
+                                    for h in self.history]      # its target is its source, as on the plan interface
+                    try:
+                        self.write(checkpoint=self.checkpoint("verify"))
+                    except state.LostLease:         # another worker's task now: its checkpoint is not ours to write
+                        pass
+                if outcome == "verified":           # CONTINUAL L15: a use counts only when the task ends verified
+                    for skill_id in self.carried:
+                        skills.record_use(self.db, skill_id, True, self.now(), self.s.cfg)
+                # CONTINUAL L21: counted on its own, unless the place could not be compared (L23) or everything asked for
+                # was so before the task (L24): no fault of the skill
+                elif outcome == "unverified" and self.place_unchecked in (None, "no_listing") and not (
+                        self.claims and all(c["evidence"] == "unchanged" for c in self.claims)):
+                    for skill_id in self.carried:
+                        skills.record_use(self.db, skill_id, None, self.now(), self.s.cfg)
                 if self.pending is not None and self.pending.effect is None:     # decided, never performed
                     record.resolve_step(self.db, self.episode_id, self.pending.n, result="not_performed",
                                         verdict="unknown", channel="none")
@@ -3166,6 +3264,8 @@ class Loop:
                                   seconds=self.seconds(),
                                   reason=None if reason in vocab.OTHER_REASONS else reason, verbs=self.verbs(),
                                   intent_class=self.intent_class())
+                if outcome == "verified" and channel == "independent" and self.skill_id is None:
+                    skills.follow_marks(self.db, record.episode(self.db, self.episode_id), [self.episode_id])
         return result
 
 
@@ -3200,11 +3300,13 @@ def close(providers: dict, env, task_id: str) -> None:
 
 
 def _step_history(step: dict) -> dict:
-    """A recorded step as the loop's history keeps it (`conclude`, `refused`): its intention, how, target, verdict."""
+    """A recorded step as the loop's history keeps it (`conclude`, `refused`): its intention, how, target and its
+    role, verdict."""
     how = next((h for h, kinds in authority.HOW_KINDS.items() if step["op"] in kinds), step["op"])
     refused = step["decision"] == "refused"
     failed = [step["predicates"][i]["p"] for i in step["failed"] or () if i < len(step["predicates"] or ())]
     return {"i": (step["intention"] or {}).get("i"), "how": how, "target": step["target"],
+            "role": (step["args"] or {}).get("role"),       # part of the intent class, resumed or not
             "verdict": "refused" if refused else step["verdict"], "failed": [] if refused else failed}
 
 

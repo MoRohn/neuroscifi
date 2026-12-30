@@ -52,6 +52,10 @@ def gpus(run) -> tuple:
 
 
 class Facts:
+    def boot(self, *, read=None) -> str | Unreadable:
+        said = ((read or _read)("/proc/sys/kernel/random/boot_id") or "").strip()
+        return said or Unreadable("the kernel names no boot")
+
     def describe(self, *, run=None, which=None, read=None, uname=None):
         run = run or common.run
         read = read or _read

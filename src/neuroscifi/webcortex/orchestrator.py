@@ -81,6 +81,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
+import logging
 import math
 import os
 import re
@@ -94,6 +95,8 @@ from ..instance.errors import Conflict, LeaseHeld, NotFound, ValidationError
 from . import state, temporal
 from .types import (FETCH_ERROR_CODES, MODES, TERMINAL_STATES, Budget, BudgetExceeded, Claim, ClaimCluster, Document,
                     FetchError, FetchResult, Query, QueryPlan, SearchResult, Stopped, Usage)
+
+log = logging.getLogger(__name__)
 
 LEASE_SECONDS = 600.0
 AUTHORIZED_DISCLOSURE = "owner-approved-disclosure"
@@ -281,9 +284,36 @@ def private_terms(db, cfg) -> list[str]:
     return list(dict.fromkeys([*cfg.private_terms, *governance.held_roots(db)]))
 
 
-def screen(db, text, cfg) -> list[dict]:
-    from . import safety
-    return safety.privacy_screen(text, private_terms=private_terms(db, cfg))
+def screening(db, cfg, origin, *, model=False):
+    """The configuration a request of `origin` is screened with: for research nobody asked for (is_autonomous), an
+    outside client's (MCP) and a model tool's (`model`) the names of the owner's projects are private terms too, read
+    now; for anything else `cfg` as it is (the owner may say their own project's name)."""
+    if not (is_autonomous(origin) or origin == MCP_ORIGIN or model):
+        return cfg
+    from . import projects
+    return replace(cfg, private_terms=[*cfg.private_terms, *projects.names(db)])
+
+
+def fenced(origin, *, model=False, project=None) -> bool:
+    """Whether `screen` also looks for the distinctive tokens of what the projects keep: for the requests `screening`
+    adds the projects' names to, but not for a background task that runs in a project (only the owner starts one: _claim)."""
+    return model or origin == MCP_ORIGIN or (is_autonomous(origin) and project is None)
+
+
+def screen(db, text, cfg, *, fence=False) -> list[dict]:
+    from . import projects, safety
+    found = safety.privacy_screen(text, private_terms=private_terms(db, cfg))
+    if fence and (projects.holds_token(db, text) or projects.holds_name(db, text)):
+        found.append({"kind": "project_item", "offset": 0, "length": len(text), "excerpt": "\u2026"})
+    return found
+
+
+def refuse_project_words(db, text) -> None:
+    """ValidationError (projects.ITEM) when a model's or an outside client's request repeats what a project keeps
+    (projects.repeats). Every tool that lets one of them start a search or a task calls it first."""
+    from . import projects
+    if projects.repeats(db, text):
+        raise ValidationError(projects.ITEM)
 
 
 def _without_transient(checkpoint: dict) -> dict:
@@ -392,7 +422,7 @@ def _context(context):
 
 def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
            parent=None, proposed=False, context=None, request=None, nervous_offer=True, surface=None,
-           project=None, resume=False, follows=False, look_up=False, routed=None) -> dict:
+           project=None, resume=False, follows=False, look_up=False, routed=None, model=False) -> dict:
     """Queue a research task. `routed`: the conversation's decision that sent it here, {"to", "by", "why"}, kept in
     the 'submitted' event (Day 1 package 6: one decision, with its reason). The objective passes the privacy screen (private terms, evidence roots, e-mail
     addresses, phone numbers, ...) unless authorization == 'owner-approved-disclosure'. `proposed=True` creates a
@@ -406,6 +436,7 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
     `replayed: true` (by_request()); nothing new is queued. An action task (mode `act`, prepare) is never joined to
     another: asking twice to do something is two actions (NERVOUS SPEC 10.4). `nervous_offer=False` (a model tool)
     keeps prepare from offering an action, and so does `look_up` (a person's surface: a look-up is never an action, SEC-01).
+    It says nothing about who asks: a model's tool also passes `model=True` (prepare).
     V1 K3, K4 (spec 5.3, 5.4): an owner's ask box passes its `surface` (projects.surface_of). The objective's "for
     project X:" / "no project" prefix is then parsed and stripped here, before anything else reads the objective; the
     named project (or `project`, from `--project`) becomes the surface's active one, and the task records the active
@@ -455,7 +486,8 @@ def submit(db, objective, now, *, mode=None, budget=None, origin="cli", family=N
         project = projects.name(project)
     prepared = prepare(db, objective, now, mode=mode, budget=budget, origin=origin, family=family,
                        authorization=authorization, parent=parent, proposed=proposed, context=context,
-                       nervous_offer=nervous_offer and not look_up, project=project, own_device=follows)
+                       nervous_offer=nervous_offer and not look_up, project=project, own_device=follows,
+                       model=model)
     prepared["request"] = request
     if isinstance(routed, dict):
         prepared["routed"] = {k: str(routed[k])[:200] for k in ("to", "by", "why") if routed.get(k)}
@@ -594,7 +626,8 @@ def duplicate(db, prepared):
 
 
 def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=None, authorization=None,
-            parent=None, proposed=False, context=None, nervous_offer=True, project=None, own_device=False) -> dict:
+            parent=None, proposed=False, context=None, nervous_offer=True, project=None, own_device=False,
+            model=False) -> dict:
     """Validate a submission (submit's checks, no write). Returns what insert() records. A given mode is used as it
     is. Without one: with the `kind_choice` setting off, the wording rules' kind (intent.assess) and nothing else,
     as before AUTO-KIND; with it on, the kind is chosen after the privacy screen and after every refusal that needs
@@ -608,7 +641,9 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
     for it (intake.ceiling, computed here once) are kept in its checkpoint and its 'submitted' event.
     With web access off (owner decision D-N7): only a submission that becomes an action goes on (_acts_without_web:
     places offered, and an explicit `act` or the rules' action cue). An ineligible local file request gets
-    folder guidance first. Other requests get the web conflict. Neither calls a model to choose a kind."""
+    folder guidance first. Other requests get the web conflict. Neither calls a model to choose a kind.
+    `model`: a model's tool asks; the names of the owner's projects are screened from the objective and, kept in the
+    checkpoint, from every query planned for it (screening)."""
     started = time.monotonic()
     if nervous_offer and mode is None and family is None and origin in ("console", "cli", "voice", "owner") \
             and isinstance(objective, str) and len(" ".join(objective.split())) <= MAX_OBJECTIVE and not _in_danger(objective):
@@ -640,18 +675,27 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         raise ValidationError(f"{danger_help.text_for(objective, kind=cues.danger(objective).kind)} {DANGER_NOT_SENT}")
     if authorization not in (None, AUTHORIZED_DISCLOSURE):
         raise ValidationError(f"authorization must be omitted or '{AUTHORIZED_DISCLOSURE}'")
-    findings, excused = screen(db, objective, cfg), []
+    from . import projects
+    if project is None:         # a refresh or a monitor of a project's item is the project's
+        project = projects.of_origin(db, origin, objective)
+        if project is not None and not _may_authorize(db, origin):     # the item's own words would be the query
+            raise ValidationError(projects.ITEM)
+    screened = screening(db, cfg, origin, model=model)
+    fence = fenced(origin, model=model, project=project)
+    findings, excused = screen(db, objective, screened), []
     if findings and nervous_offer:         # Day 1 package 5 (UAT-08): a path inside an allowed folder is the owner's place
         from ..nervous import intake       # ... for an action on it only: checked again once the kind is chosen
         excused = [f for f in findings if f["kind"] == "file_path" and intake.inside_place(
             db, origin, family, objective[f["offset"]:f["offset"] + f["length"]].rstrip(".,;:!?"), now)]
         findings = [f for f in findings if f not in excused]
     if context and context.get("presentation"):      # it reaches the model endpoint, so it is screened the same way
-        findings = findings + screen(db, context["presentation"], cfg)
+        findings = findings + screen(db, context["presentation"], screened, fence=fence)
     if findings and authorization != AUTHORIZED_DISCLOSURE:
         kinds = sorted({f["kind"] for f in findings})
         raise ValidationError(f"objective contains private data ({', '.join(kinds)}); it was not sent anywhere. "
                               f"Remove it, or {PRIVACY_OVERRIDE} to disclose it")
+    if fence and (projects.holds_token(db, objective) or projects.holds_name(db, objective)):
+        raise ValidationError(projects.ITEM)
     if not isinstance(origin, str) or not 0 < len(origin) <= 64:
         raise ValidationError("origin must be a string of 1 to 64 characters")
     if authorization is not None and not _may_authorize(db, origin):
@@ -727,6 +771,8 @@ def prepare(db, objective, now, *, mode=None, budget=None, origin="cli", family=
         initial["device_release"] = {"observe": bool(nervous_offer and family is None and not proposed)}
     if context:
         initial["context"] = context
+    if model:
+        initial["model"] = True
     if authorization == AUTHORIZED_DISCLOSURE:
         initial["authorization"] = AUTHORIZED_DISCLOSURE   # applies to this task's own queries (_Run.screened)
     if action is not None:
@@ -1563,16 +1609,17 @@ class _Run:
         authorised value of its kind: "415 555 0100") is replaced in the query by the authorised original instead
         of dropping the query; any other private value still drops it. The disclosure is recorded as a decision
         event (counts and kinds only)."""
-        cfg = state.get_config(self.db)
+        cfg = screening(self.db, state.get_config(self.db), self.origin, model=bool(self.checkpoint.get("model")))
+        fence = fenced(self.origin, model=bool(self.checkpoint.get("model")), project=self.project)
         allowed, originals = set(), {}
         if self.authorized:
-            for f in screen(self.db, self.objective, cfg):
+            for f in screen(self.db, self.objective, cfg, fence=fence):
                 key = _finding_key(self.objective, f)
                 allowed.add(key)
                 originals.setdefault(f["kind"], {})[key] = self.objective[f["offset"]:f["offset"] + f["length"]]
         kept, dropped, disclosed, restored = [], [], [], 0
         for q in plan.queries:
-            found = screen(self.db, q.text, cfg)
+            found = screen(self.db, q.text, cfg, fence=fence)
             if found and allowed and not all(_finding_key(q.text, f) in allowed for f in found):
                 text = q.text
                 for f in sorted(found, key=lambda f: -f["offset"]):       # right to left: offsets stay valid
@@ -1585,7 +1632,7 @@ class _Run:
                     if len(same) == 1:          # the authorised value, shortened by the planner (+1 dropped)
                         text = text[:f["offset"]] + same[0] + text[f["offset"] + f["length"]:]
                 if text != q.text:
-                    refound = screen(self.db, text, cfg)
+                    refound = screen(self.db, text, cfg, fence=fence)
                     if all(_finding_key(text, f) in allowed for f in refound):
                         q, found, restored = replace(q, text=text), refound, restored + 1
             if found and allowed and all(_finding_key(q.text, f) in allowed for f in found):
@@ -1739,7 +1786,8 @@ class _Run:
                                                         "flags": {k: v for k, v in doc.flags.items()
                                                                   if k in ("js_suspected", "hidden_removed",
                                                                            "truncated")},
-                                                        "injection": len(doc.flags.get("injection") or [])},
+                                                        "injection": len(doc.flags.get("injection") or [])}
+                            | ({"network": True} if getattr(self.services, "network", False) else {}),
                             now, stage="reading")
         entry = {"source_id": sid, "url": doc.url, "final_url": doc.final_url, "canonical_url": doc.canonical_url,
                  "sha256": doc.content_sha256, "kind": doc.kind, "content_type": doc.content_type,
@@ -3065,22 +3113,30 @@ def _claim(db, task_id, services, *, resume):
         holder = task["lease_holder"]
         if holder and holder != services.holder and _holder_running(task, now):
             raise LeaseHeld(f"Research task {task_id} is being run by another worker")
-        if not resume and task["status"] == "queued" and is_autonomous(task["origin"]) and \
+        from .. import background
+        from . import projects
+        project, refused = projects.of_task(db, task), None
+        if project is not None and not _may_authorize(db, task["origin"]) and \
+                background.held_task(db, task_id, task["origin"]):
+            refused = projects.ITEM         # queued before the fence, or before its subject was given to the project
+        elif not resume and task["status"] == "queued" and is_autonomous(task["origin"]) and \
                 not (task["checkpoint"] or {}).get("stages_done"):
             refused = _autonomous_at_claim(db, task, now)
-            if refused == "wait":
-                if task["lease_holder"] == services.holder:
-                    state.update_task(db, task_id, now, lease_holder=None, lease_expires_at=None)
-                return None
-            if refused:
-                state.update_task(db, task_id, now, status="cancelled", finished_at=now, lease_holder=None,
-                                  lease_expires_at=None, error=refused)
-                state.log_event(db, task_id, "cancelled", {"reason": refused}, now)
-                store.bump_state_version(db)
-                return None
+        if refused == "wait":
+            if task["lease_holder"] == services.holder:
+                state.update_task(db, task_id, now, lease_holder=None, lease_expires_at=None)
+            return None
+        if refused:
+            state.update_task(db, task_id, now, status="cancelled", finished_at=now, lease_holder=None,
+                              lease_expires_at=None, error=refused)
+            state.log_event(db, task_id, "cancelled", {"reason": refused}, now)
+            store.bump_state_version(db)
+            return None
         admitted = _admit(db, task, now, services)
         if admitted is not None:
             return None
+        if task["project"] is None:
+            projects.tag(db, "task", task_id, project)      # what it finds stays in the project
         task = state.task(db, task_id)
         changes = {"lease_holder": services.holder, "lease_expires_at": now + LEASE_SECONDS,
                    "executed_on": executed_on(), "started_at": task["started_at"] or now}
@@ -3760,12 +3816,24 @@ def _act(db, task_id) -> bool:
     return row is not None and row[0] == ACT
 
 
+def _asked(db, services, out):
+    """An action task's result, after what Rest had foreseen of its project is answered (rest/work.py asked; nothing while
+    Rest is off). The task is done: a failure here is logged, and the next Rest or Sleep pass answers it."""
+    from ..rest import work
+
+    try:
+        work.asked(db, services.clock)
+    except Exception as exc:  # noqa: BLE001 - logged; the person's result stands
+        log.warning("what was foreseen was not answered (%s)", type(exc).__name__)
+    return out
+
+
 def run(db, task_id, services) -> dict:
     """Execute a queued task to a terminal state (see the module docstring). An action task goes to
     nervous.runner.run before any research code (NERVOUS SPEC 10.3)."""
     if _act(db, task_id):
         from ..nervous import runner
-        return runner.run(db, str(task_id), services, resume=False)
+        return _asked(db, services, runner.run(db, str(task_id), services, resume=False))
     return _execute(db, str(task_id), services, resume=False)
 
 
@@ -3782,7 +3850,7 @@ def resume(db, task_id, services) -> dict:
         raise Conflict(f"{what} {task_id} is completed; submit a new task (or refresh its knowledge) instead")
     if task["mode"] == ACT:
         from ..nervous import runner
-        return runner.run(db, str(task_id), services, resume=True)
+        return _asked(db, services, runner.run(db, str(task_id), services, resume=True))
     if task["status"] == "queued" and not set(task["checkpoint"] or {}) - {"context", "authorization"}:
         return run(db, task_id, services)
     return _execute(db, str(task_id), services, resume=True)
@@ -3799,9 +3867,9 @@ def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False)
     failed               -> the same task (same id) is queued again; the worker resumes it from its checkpoint
                             (completed stages are skipped, documents already read come from the public cache).
     running, worker dead -> the same (a crashed worker on this host is detected at once: services.holder_alive).
-    partial / cancelled  -> a new child task (parent_id = task_id) with the same objective, mode, context and
-                            owner authorisation; `origin` defaults to the parent's. Documents read before are
-                            served conditionally from the public cache. Idempotent: while a child of this task is
+    partial / cancelled  -> a new child task (parent_id = task_id) with the same objective, mode, context,
+                            project (projects.of_task) and owner authorisation; `origin` defaults to the parent's.
+                            Documents read before are served conditionally from the public cache. Idempotent: while a child of this task is
                             queued or running it is returned (requeued 'existing') instead of creating another; the
                             check and the insert are one transaction.
     an action that failed -> Conflict (never started again on its own), except one cut off midway (v1 K10): its one
@@ -3861,17 +3929,22 @@ def requeue(db, task_id, now, *, origin=None, family=None, decides_action=False)
     extra = {"context": checkpoint["context"]} if checkpoint.get("context") else {}
     if checkpoint.get("authorization") == AUTHORIZED_DISCLOSURE:
         extra["authorization"] = AUTHORIZED_DISCLOSURE
+    model, asked = bool(checkpoint.get("model")), task["origin"]
+    if not (model or asked == MCP_ORIGIN or asked in PAIRED_ORIGINS and origin not in PAIRED_ORIGINS):
+        asked = origin or asked             # (what a model, a client or a phone asked stays theirs, whoever continues it)
     # The parent's kind is given explicitly: the requeued task records no `choice` of its own (the parent's
     # 'submitted' event keeps how its kind was chosen), so the duplicate check compares its kind (L9).
+    from . import projects
     prepared = prepare(db, task["objective"], now, mode=task["mode"], budget=task["budget"],
-                       origin=origin or task["origin"], family=task["family"], parent=task_id, **extra)
+                       origin=asked, family=task["family"], parent=task_id, project=projects.of_task(db, task),
+                       model=model, **extra)
     with store.write(db):
         existing = _open_child(db, task_id)
         if existing is None:
             if is_autonomous(prepared["origin"]):   # Wave 4 lane D: as submit; the owner's origins are never counted
                 _within_task_count(db, now, path="owner")   # R1-C: the owner's re-queue: the cap only
             child = insert(db, prepared, now)
-            background.asked_by_owner(db, child, origin or task["origin"], now)
+            background.asked_by_owner(db, child, asked, now)
             store.bump_state_version(db)
     if existing is not None:
         return get(db, existing, family=family) | {"resumed_from": task_id, "requeued": "existing"}
@@ -3888,7 +3961,11 @@ def continue_interrupted(db, current: dict, confirm: bool, now) -> dict | None:
     from ..nervous import runner
     if runner.interrupted_question(db, current) is None:
         return None
-    return runner.continue_interrupted(db, current, confirm, now, insert=insert)
+    out = runner.continue_interrupted(db, current, confirm, now, insert=insert)
+    if out.get("created"):
+        from . import projects
+        projects.tag(db, "task", out["continuation"], projects.of(db, "task", out["id"]))
+    return out
 
 
 def interrupted_answer(db, current: dict):

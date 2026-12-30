@@ -1,0 +1,12 @@
+{"number": 8, "description": "a restore carries the learning gate's marks",
+ "changes": {
+  "restored.meta": {
+   "removed": [],
+   "added": [
+    {"key": "learning_gate.undone", "value": "{\"routing\": [\"files\"]}"},
+    {"key": "learning_gate.refused", "value": "[[\"skill.<hex:19>\", 0]]"}]},
+  "steps": {
+   "removed": [
+    {"at": "T+302520", "step": "restore of the checkpoint", "value": {"consolidated_removed": 0, "datasets_blanked": 0, "derived_rows_scrubbed": 0, "epoch_rows_removed": 0, "evidence_consolidated": 0, "evidence_removed": 0, "graph_effects_removed": 0, "graphs_invalidated": [], "imagined_removed": 0, "nervous_carried": {"nervous_grants_carried": 1, "nervous_skills_carried": 1, "nervous_usage_carried": 3}, "node_revocations_applied": 0, "scope_changes_removed": 0, "settings_carried": {"improvement_ledger:nervous.procedural": {"from": "retain", "to": "revert"}}, "settings_warnings": [], "streams_removed": 0, "tombstones_applied": 0, "voice_audio_removed": 0, "voice_sessions_removed": 0, "web_forgotten_applied": 0, "web_removed": {"knowledge": 0, "sources": 0, "tasks": 0}}}],
+   "added": [
+    {"at": "T+302520", "step": "restore of the checkpoint", "value": {"consolidated_removed": 0, "datasets_blanked": 0, "derived_rows_scrubbed": 0, "epoch_rows_removed": 0, "evidence_consolidated": 0, "evidence_removed": 0, "graph_effects_removed": 0, "graphs_invalidated": [], "imagined_removed": 0, "learning_gate_carried": {"refused": 1, "undone": 1}, "nervous_carried": {"nervous_grants_carried": 1, "nervous_skills_carried": 1, "nervous_usage_carried": 3}, "node_revocations_applied": 0, "scope_changes_removed": 0, "settings_carried": {"improvement_ledger:nervous.procedural": {"from": "retain", "to": "revert"}}, "settings_warnings": [], "streams_removed": 0, "tombstones_applied": 0, "voice_audio_removed": 0, "voice_sessions_removed": 0, "web_forgotten_applied": 0, "web_removed": {"knowledge": 0, "sources": 0, "tasks": 0}}}]}}}
