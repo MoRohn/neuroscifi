@@ -95,13 +95,21 @@ def sealed(tmp_path):
     folder = tmp_path / "main" / ".omc" / "sealed" / "continual" / "study"
     folder.parent.mkdir(parents=True)
     shutil.copytree(source, folder)
-    text = REGISTRATION.replace(HASHES["study"], sha)
-    return folder, sha, text
+    return folder, sha, owed(REGISTRATION).replace(HASHES["study"], sha)
+
+
+def _row(text, state):
+    """The registration with this state in the row of the frozen commit, whatever stands there now."""
+    row = next(line for line in text.splitlines() if line.startswith(f"| {run.FROZEN_ROW}"))
+    return text.replace(row, f"| {run.FROZEN_ROW} | {state} |")
 
 
 def frozen(text):
-    row = next(line for line in text.splitlines() if line.startswith(f"| {run.FROZEN_ROW}"))
-    return text.replace(row, f"| {run.FROZEN_ROW} | addendum 3: `{FROZEN}` |")
+    return _row(text, f"addendum 3: `{FROZEN}`")
+
+
+def owed(text):
+    return _row(text, "owed before any sealed set is opened")
 
 
 def listing(folder):
@@ -109,11 +117,16 @@ def listing(folder):
 
 
 @pytest.mark.parametrize("name", ["study", "confirm"])
-def test_today_both_sealed_sets_are_refused_because_the_frozen_commit_is_owed(tmp_path, name):
+def test_both_sealed_sets_are_refused_while_the_frozen_commit_is_owed(tmp_path, name):
     folder = tmp_path / name                                        # (nothing is there: it is refused before a look)
     with pytest.raises(run.Refused, match="still owed"):
-        run.open_set(folder, HASHES[name], registration=REGISTRATION, unchanged=lambda c: True)
-    assert run.frozen_commit(REGISTRATION) is None
+        run.open_set(folder, HASHES[name], registration=owed(REGISTRATION), unchanged=lambda c: True)
+    assert run.frozen_commit(owed(REGISTRATION)) is None and run.frozen_commit(frozen(REGISTRATION)) == FROZEN
+
+
+def test_the_registration_names_one_frozen_commit_to_the_studies_and_to_the_live_run():
+    """Owed for both, or the same commit for both: the table's row and the addendum's line."""
+    assert run.frozen_commit(REGISTRATION) == live.registration(ROOT / "docs/continual")["frozen"]
 
 
 def test_a_set_opens_once_with_the_published_hash_and_the_frozen_commit(sealed):
@@ -185,11 +198,45 @@ def test_the_command_line_cannot_name_another_checkout(monkeypatch, tmp_path):
         given.append((args, set(named)))
         raise run.Refused("seen")
     monkeypatch.setattr(run, "open_set", opened)
-    asked = ["diagnostic", str(tmp_path / "out"), "--set", str(tmp_path), "--sha256", "0" * 64, "--design", "diagnostic-outcome"]
-    for more in ([], ["--main", str(tmp_path)]):
+    asked = ["diagnostic", str(tmp_path / "out"), "--set", str(tmp_path), "--sha256", "0" * 64]
+    for more in ([], ["--main", str(tmp_path)], ["--design", "diagnostic-outcome"]):
         with pytest.raises((run.Refused, SystemExit)):
             sys.exit(run_studies.main([*asked, *more]))
     assert given == [((tmp_path, "0" * 64), {"registration", "unchanged"})]
+
+
+def test_one_opening_plays_every_design_and_keeps_what_the_other_copies_gave_when_one_fails(tmp_path, monkeypatch, capsys):
+    opened, small = [], streams.Design(1)
+    loaded = {"manifest": {}, "streams": streams.build("dev", {"diagnostic-outcome": (small, [5]),
+                                                               "diagnostic-recursive": (small, [6])})["streams"]}
+    monkeypatch.setattr(run, "open_set", lambda *a, **k: opened.append(a) or loaded)
+    monkeypatch.setattr(run_studies, "original_tree", lambda folder: contextlib.nullcontext(folder))
+
+    def one(loaded, design, config, *, name, use, **_):
+        if config["source"] == "original":
+            raise run.Void("planted")
+        return {"use": use, "design": design, "copy": name}
+    monkeypatch.setattr(run, "diagnostic", one)
+    asked = ["diagnostic", str(tmp_path / "out"), "--set", str(tmp_path), "--sha256", "0" * 64]
+    assert run_studies.main(asked) == 1 and len(opened) == 1        # (a study with a failed copy does not end well)
+    said = json.loads((tmp_path / "out/report.json").read_text())
+    assert said["control"] == {"achieved": 0, "deferral": "failed", "right_actions_given_up": 2} and said["use"] == run.STUDY
+    assert {n.split()[0] for d in said["diagnostics"].values() for c in d for n in c["copies"]} == {
+        *run_studies.OUTCOME, *run_studies.RECURSIVE}
+    failed = [c for d in said["diagnostics"].values() for c in d if "failed" in c]
+    assert [(c["design"], c["copies"], c["failed"], c["why"]) for c in failed] == [
+        ("diagnostic-recursive", ["11 A"], "Void", "planted")]
+    monkeypatch.setattr(run, "diagnostic", lambda *a, use, **_: {"use": use})
+    assert run_studies.main([asked[0], str(tmp_path / "again"), *asked[2:]]) == 0
+    capsys.readouterr()
+
+
+def test_the_mechanics_are_labelled_and_leave_no_profile(tmp_path):
+    """Sections 10.2 and 10.6 as far as they go, here over two days."""
+    said = run_studies.mechanics(tmp_path, days=[[600, 640], [600, 645]])
+    assert (said["use"], said["label"], said["model"]) == (run.STUDY, "stand-in", "scripted")
+    assert (said["10.2"]["verdict"]["word"], said["10.6"]["verdict"]["word"]) == ("inconclusive", "inconclusive")
+    assert run_studies.DAYS[0] == faults.LEAST["days"] and not [p for p in tmp_path.rglob("*") if p.is_file()]
 
 
 def test_a_development_set_is_not_opened_as_a_sealed_one(tmp_path):

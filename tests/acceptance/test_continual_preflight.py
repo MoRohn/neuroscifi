@@ -4,6 +4,7 @@ import ast
 from dataclasses import asdict
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -360,8 +361,8 @@ def test_the_machines_facts_are_read_from_files(tmp_path):
 
 def test_the_registration_gives_its_commitments_only_in_its_addenda(tmp_path):
     ours = live.registration(REPO / "docs/continual")
-    assert ours["sha256"] == ours["recorded"] and ours["sealed_set"] is None and ours["frozen"] is None
-    text = (REPO / "docs/continual/PREREGISTRATION.md").read_text()
+    assert ours["sha256"] == ours["recorded"] and ours["sealed_set"] is None
+    text = re.sub(r"^Frozen commit: .*\n", "", (REPO / "docs/continual/PREREGISTRATION.md").read_text(), flags=re.M)
     said = f"\nFrozen commit: {'c' * 40}\nLive run set sha256: {'2' * 64}\n"
     (tmp_path / "PREREGISTRATION.sha256").write_text("0" * 64 + "  PREREGISTRATION.md\n")
     for body, expected in ((text + said, ("c" * 40, "2" * 64)), (said + text, (None, None)), (text + said * 2, (None, None))):
