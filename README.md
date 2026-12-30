@@ -52,6 +52,7 @@ The console, command line, voice interface and paired phones reach the same Neur
 - **With local services.** The standard setup adds conversation, voice, local search infrastructure and memory by meaning. [See how conversation works](docs/guide/CONVERSATION.md).
 - **By permission.** Allow a folder, site or service and set the permitted risk. You can withdraw that access. A single approval applies to the decision shown. Choose **Add a device** to [pair a phone, tablet or another computer](docs/guide/INSTALL.md#step-4-add-a-device) on your private network. Scan a QR or enter the one-time code, then decide whether to stay paired. Optional push sends an empty notification.
 - **By night.** [Sleep](docs/guide/SLEEP.md) is **on by default** for new installs. It reviews the day, tidies records and follows up within a fixed budget. The morning report shows what changed and what needs your approval. Research findings stay provisional until you accept them.
+- **While you are away.** [Rest](docs/guide/REST.md) is **off until you turn it on** with `nsf rest on`. A request that worked three times in the same words, in a folder you allowed, can become a procedure of its own. Your Neuro agent tries it on a copy first and uses it only for those words. Rest stops the moment you ask for something. See what it learned and undo it with `nsf growth list` and `nsf growth undo ID`, or on the Rest card under **Mind → Growth**.
 - **Experimental.** Foresight is off by default. See [capabilities and their status](docs/CAPABILITIES.md) for the limits of each feature.
 
 ### Sleep
