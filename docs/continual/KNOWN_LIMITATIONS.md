@@ -5,6 +5,7 @@ a scripted demonstration of acquisition. The five-night run was not run. The reg
 
 Status: 2026-12-29, written against commit `19224ca4` of the branch `continual-learning`. This page says what is not
 shown, not built, not run, or weaker than it sounds. It claims no success. A reference `path:line` is to that commit.
+What the sealed diagnostic runs and the last test runs added is in [§10](#10-after-the-frozen-commit).
 A statement marked "(review record)" is from the review record of this programme, not in the repository.
 Items written `D-C1` to `D-C13` wait for the owner; they are in [STATUS.md](STATUS.md#decisions-waiting-for-you).
 "Rest" is practice while you are away. "Sleep" is the night window.
@@ -189,3 +190,34 @@ the fence was made after that. What to accept is the owner's decision D-C9.
   records it as an older flake seen on this branch (review record). No record of a run on `main`
   was found.
 - That **every** test marks its web sources `simulated`. The writer checked the statements in §1, not every test.
+
+## §10 After the frozen commit
+
+- **The sealed diagnostic runs found nothing learned.** On the sealed set `study`, opened once, every copy achieved 0
+  of its needs (0 of 216 and 0 of 144), and no learned skill carried a request
+  ([STATUS.md](STATUS.md#sealed-diagnostic-runs)). A program played the person, the model and the clock. The rows are
+  counts without a verdict. The likely cause, that most requests cannot be confirmed by the product itself, is
+  not shown for the sealed streams.
+- **A request form that `05ee925e` carried out is refused on this branch**, with every switch off too: a request
+  without a verb of change that ends in "order kept" (D-C12). Of 7 fresh requests of this form that `05ee925e` got
+  right, this branch got 0. For the 60 sealed requests that ended differently, this reason is inferred, not read.
+  How often people word requests this way is not known.
+- **The frozen commit of the studies does not cover a five-night run.** Six lines of one browser test changed after
+  it, and the run's check allows changes under `docs/` alone. Arming needs a new frozen build; the hashes of the live
+  run are owed at arming anyway. The rerun noise is owed too, so no margin may be used.
+- **The sealed set `study` is spent.** It cannot be opened again. A repair under `src/`, for D-C12 or anything else,
+  needs a new frozen commit and new sealed material before any further study.
+- **The set was opened before the browser tests had ended.** Their one new failure was a fault of the test, so no
+  product code changed after the frozen commit. That was luck of the order, not care.
+- **Times in the sealed records are not clean.** A browser test run and up to six copies shared the machine.
+- **The test plan was not run in CI.** One job ran out of 10 GB here after this branch added two folders to it. The
+  plan now has a job of its own for them; whether the plan fits a CI runner is not known. The whole plan was not run
+  again after the frozen commit.
+- **Three tests fail here and on `05ee925e` alike** and were left: the write-ahead-log test in
+  `tests/webcortex/test_forget_reach.py` (it depends on the order of tests), the offline research benchmark in
+  `tests/uat/test_uat_wave0_equivalence.py`, and `tests/test_deployment_accounts.py` (a file mode on this machine).
+- **Browser tests:** the reconnect test in `tests/e2e/test_presence.py` could hide the page before its first reply;
+  it now waits. Other tests that open the console the same way were not looked at. Whether this branch makes the
+  first reply slower is not known. One sideways case of `tests/e2e/test_pocket_composer_e2e.py` failed once in a long
+  run and not alone; it is not explained. The browser tests ran with a test-side plugin that points them away from
+  this machine's speech service, and 10 were skipped (8 need the voice services, 2 the public network).

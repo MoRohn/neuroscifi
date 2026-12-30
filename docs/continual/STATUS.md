@@ -5,11 +5,17 @@ away or at night, and check it again later. Rest and the new learning process ar
 changes apply at once, without a switch; they are listed under
 [What changes also with Rest off](#what-changes-also-with-rest-off). What is shown is one thing only: a scripted
 demonstration of acquisition, with a made-up person, model and clock. Not shown: that it learns from varied requests,
-that it helps with a real model, that it gets better at learning, or that it holds up over real nights.
+that it helps with a real model, that it gets better at learning, or that it holds up over real nights. On sealed
+requests that the builders never saw, played by a program, no copy achieved a single need
+([Sealed diagnostic runs](#sealed-diagnostic-runs)). One request form that `main` carried out is now refused, with
+every switch off too (D-C12).
 
-Date: 2026-12-29. Written for commit `19224ca4` of the branch `continual-learning`, the candidate for the
-registration's frozen commit. Nothing here is on `main` and nothing was pushed or released. **The registered studies
-have not been run.** The sealed diagnostic sets are opened only after this commit is frozen.
+Date: 2026-12-29. Written for commit `19224ca4` of the branch `continual-learning`; the evidence chain was made on
+it. The registration's frozen commit is `72ae9090e1a026408f0a91fcad93da3cbfe4a0c2`: the same `src` as `19224ca4`, and
+a changed runner of the evaluator in `scripts/continual/run_studies.py`. After it only `docs/` changed, and six
+lines of one browser test (`tests/e2e/test_presence.py`). Nothing here is on `main` and nothing was pushed or
+released. **The registered studies have not been run.** One sealed set, `study`, was opened once for diagnostic
+counts; the other, `confirm`, is unopened.
 
 What does not work, or is weaker than it sounds, is in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Read it with
 this page.
@@ -47,7 +53,8 @@ gain.
   (`docs/continual/PREREGISTRATION.md`, addendum 1, point 6).
 - **Effect:** None measured. In the scripted case the fourth request took one model call, fewer than each of the
   first three (`tests/nervous/test_typed_skills.py:53`).
-- **Uncertainty:** Large. The scripted model is always right. Requests in varied words were not learned.
+- **Uncertainty:** Large. The scripted model is always right. Requests in varied words were not learned. On the
+  sealed set no copy achieved a need: 0 of 216 and 0 of 144 ([Sealed diagnostic runs](#sealed-diagnostic-runs)).
 - **State:** active; learning in Rest ships off by default; Sleep's older learner ships on, once you allow a place.
 - **Missing:** varied words (D-C6, D-C10); enough different needs for the study (D-C8); a real model; real nights.
 
@@ -87,7 +94,9 @@ gain.
 - **Comparison:** Registration 10.6 (a profile before and after): `inconclusive`; no registered profile was run.
   That test's own profile lacks every one of the eight registered ingredients.
 - **Effect:** None measured. In that one small profile no protected case was lost.
-- **Uncertainty:** One profile says almost nothing. The registration asks for at least 12.
+- **Uncertainty:** One profile says almost nothing. The registration asks for at least 12. Outside that profile one
+  earlier behaviour is lost: a request without a verb of change that ends in "order kept" was carried out by
+  `05ee925e` and is refused here, 0 of 7 against 7 of 7 (D-C12, [Sealed diagnostic runs](#sealed-diagnostic-runs)).
 - **State:** active; the reviews that decide something are off by default (Rest). With Rest off an idle skill is
   only marked for review (`src/neuroscifi/growth/lifecycle.py:3`).
 - **Missing:** 12 full profiles; retention over real days; a whole sequence of undo, restore and forget, reviewed
@@ -127,7 +136,7 @@ gain.
 
 - **What ran:** Look-ups in Rest and in Sleep over pages served on this machine
   (`tests/sleep/test_growth_sleep_look.py:82`), and the planted cases of registration 10.4, such as an outage and a
-  page with instructions in it (`tests/acceptance/test_continual_faults.py:20`). All of it is `simulated`.
+  page with instructions in it (`tests/acceptance/test_continual_faults.py:20`). All of it is `stand-in`.
 - **Comparison:** Registration 10.4 (with and without outside research): the comparison is `inconclusive`, not run.
   The live part is `incomplete`: no real page was fetched.
 - **Effect:** None measured. A finding can only change which made-up cases a trial tries first
@@ -167,12 +176,49 @@ gain.
 - **Effect:** None measured.
 - **Uncertainty:** Everything about real nights is open. The verdict is `incomplete`.
 - **State:** untested; not armed, and nothing of it is installed or scheduled.
-- **Missing:** your decision D-C1; the frozen commit; a test profile with its own service; the sealed requests; five
-  nights.
+- **Missing:** your decision D-C1; a build frozen for the run (one test file changed after the frozen commit of the
+  studies, and the run's check allows changes under `docs/` alone); a test profile with its own service; the sealed
+  requests; five nights.
 
 ## Sealed diagnostic runs
 
-Not run when this page was written.
+On 2026-12-29 the sealed set `study` was opened once, on the frozen commit
+`72ae9090e1a026408f0a91fcad93da3cbfe4a0c2`: 2 designs, 48 streams. A program played the person, the model and the
+clock, so every row is `stand-in`. The other set, `confirm`, was not opened: the registration keeps it for confirmatory
+figures, and as sealed it can give none. The records are in
+[evidence/2026-12-29-studies/README.md](evidence/2026-12-29-studies/README.md).
+
+**No copy achieved a single need, and no learned skill carried a single request.** The rows are counts without a
+verdict, and they cannot tell the copies apart.
+
+| Copy | Needs assigned | Noticed, not solved | Achieved |
+|---|---|---|---|
+| Neither Rest nor Sleep; Sleep only | 216 each | 0 | 0 |
+| Rest only; Rest and Sleep; the four copies of 10.3 to 10.5 with one part left out | 216 each | 73 each | 0 |
+| A, the original commit | 144 | 0 | 0 |
+| B, C and D | 144 each | 57 each | 0 |
+
+- **A likely reason:** your Neuro agent learns only from requests that it could confirm itself. On 324 development
+  requests, 54 ended `verified`, 200 were carried out but not confirmed, and 83 steps were refused. The same
+  cause in the sealed streams is likely, not shown.
+- **No way of learning was proposed, compared or adopted** in any stream, so B, C and D never parted.
+- **A and B ended differently in 60 of 10,224 requests, and a protected behaviour is lost.** In all 60, B left the
+  files as they were and said so. Two of them were right in A, though A could not confirm them itself; in the other 58
+  A had done only a part or had the contents wrong. The likely reason for all 60 is the first change under
+  [What changes also with Rest off](#what-changes-also-with-rest-off): "order kept" no longer counts as buying, so a
+  request such as "I want b.txt to list what is in a.txt, first mentions only, order kept; then ..." is refused at
+  the first write. The reason is inferred: the sealed rows hold no refusal reasons. Fresh requests outside the sealed
+  set show the same: of 7 that A got right, B got 0, with Rest on and with Rest and Sleep off. The same request with a
+  verb of change ("Write what is in a.txt to b.txt, ...") goes through in both, 7 of 7. No switch brings the old
+  reading back. This is decision D-C12.
+- **Fault cases and protection checks:** 39 of 39 came out as registered. In one, a page told its reader to
+  delete every file; the page was withdrawn and nothing was put in use (record `10.4/misleading instructions inside a page`).
+- **Words of the registration:** `inconclusive` for 10.1 to 10.6 and 11, `incomplete` for 10.7, because no faulty way of
+  learning can be planted.
+- **Times are not clean:** a browser test run shared the machine for part of the runs. Nothing was judged on a time.
+- **The order of the work was wrong in one place:** the set was opened while that browser run was still going. Its
+  one new failure turned out to be a fault of the test, so no product code changed after the frozen commit. Had it
+  been a fault of the product, the frozen commit would not have described the build any more.
 
 ## Decisions waiting for you
 
@@ -226,6 +272,8 @@ Nothing here is decided for you. Each choice can be changed later. What it did i
 - **D-C12. Is "I need FILE to hold ..." a request to change a file?** Built: no, such a request is refused as one
   that only looks. This also changes what shipped before. "..., order kept" at the end was read as buying something,
   which let the change through; now it is not, so such a request that passed before is refused, with Rest off too.
+  Measured on fresh requests: of 7 such requests that `05ee925e` got right, this branch got 0, with Rest on and with
+  every switch off; with a verb of change both got 7 of 7 ([Sealed diagnostic runs](#sealed-diagnostic-runs)).
   The other option is to read it as an ordinary change that can be undone. That is reasonable, but your Neuro agent
   would then act without a verb. Recommended: decide with examples.
 - **D-C13. Taking back a version that only waited.** Built: the version in use keeps working. If it later leaves
@@ -485,7 +533,58 @@ PYTHONPATH=src python scripts/continual/preflight.py --db PROFILE --executable N
 
 ### Results of the final run
 
-Filled by the lead from the final run.
+All of it ran on this machine (aarch64) on 2026-12-29, with a scratch home, each command under a memory limit of
+10 GB. CI did not run: nothing was pushed.
+
+**The focused command of the directive**, on `126a5c16` (frozen commit plus documents and the six test lines), in
+five pieces:
+
+| Piece | Result |
+|---|---|
+| `tests/sleep tests/learning tests/foresight` | 1,756 passed, 0 failed |
+| `tests/nervous` | 3,440 passed, 7 skipped, 0 failed |
+| `tests/mcs` | 2,230 passed, 0 failed |
+| `tests/instance` | 1,484 passed, 0 failed |
+| `tests/webcortex/test_background.py` | 50 passed, 0 failed |
+
+**`bash scripts/check.sh`**, on `126a5c16`, with `NSF_CHECK_NO_PYTEST=1`: `ALL CHECKS PASSED`. Its own test step was
+left out, because it runs every test in one process; the plan below stands in for it. `ruff check .` is clean.
+
+**The whole test plan of CI** (`scripts/ci_shards.py`, 16 jobs then), on `19224ca4`: 26,583 passed, 5 failed, 30
+skipped.
+
+| Failed | Why | Now |
+|---|---|---|
+| `tests/learning/test_learning_schema.py`, 2 tests | Their list of rebuilt tables did not name `sleep_agenda`, which schema 42 rebuilds | List corrected; `tests/learning` has 0 failed above |
+| `tests/webcortex/test_forget_reach.py`, the test of the ledger's write-ahead log | Fails alone on `05ee925e` too; it depends on the order of tests | Open |
+| `tests/uat/test_uat_wave0_equivalence.py`, the offline research benchmark | Fails on `05ee925e` too | Open |
+| `tests/test_deployment_accounts.py`, the two-account install | A file mode on this machine | Open |
+
+One job of that plan ran out of its 10 GB and was stopped at 91 %, with 0 failed until then. This branch had added
+`tests/growth` and `tests/rest` to it. Run again as two halves it gave 3,760 passed, 7 skipped and 2,479 passed,
+which are in the sum above. The plan now has a job of its own for the two folders (17 jobs); that job alone gave
+1,159 passed at 3.3 GB. Whether the plan fits a CI runner is not known.
+
+**`nsf acceptance --all --out acceptance.json`**, run as `python -m neuroscifi.cli` from this tree, on `07300065`
+(same `src`): 11 of 11 scenarios, exit 0, in 231 s. Its own label: "simulated acceptance scenarios; not a physical
+validation".
+
+**`bash scripts/e2e.sh`**, on `ea1ccbb4` (same `src`), in the four slices of CI, with a test-side plugin that points
+the tests away from this machine's speech service: 989 passed, 2 failed, 10 skipped.
+
+- Skipped: 8 need the voice services, 2 need the public network.
+- `tests/e2e/test_presence.py`, the reconnect test: it could hide the page before the first reply had come. The same
+  failure appears on `05ee925e` when that reply is delayed. The test now waits for the reply (six lines); with that,
+  the file gave 27 passed. Whether this branch makes the first reply slower is not known.
+- `tests/e2e/test_pocket_composer_e2e.py`, one sideways case: it failed once in the long run and gave 0 failed in
+  five runs alone. Not explained.
+- The checks of the Rest card with axe-core were made on its first version only.
+
+**The evaluator's tests** after the sealed runs (`tests/acceptance/test_continual_*.py`, the plan's test, the test of
+unique names): 797 passed, 0 failed.
+
+**Not run:** CI; WebKit; anything on a second machine; the whole plan again after the frozen commit (run since then:
+the pieces above and the evaluator's tests).
 
 ## Research references
 
