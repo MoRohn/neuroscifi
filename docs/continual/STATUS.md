@@ -630,7 +630,19 @@ Neither is a registered threshold. Every job of the plan fitted its CI machine i
 Against the merge commit it differs in those two test files and in documents. A passed CI run is an operational
 result. It measures no learning, and it used no WebKit, no second machine and no model.
 
-The decisions D-C1 to D-C13 are still open. The five-night run is still not armed, and it needs a new frozen build.
+**WebKit, 2026-12-30.** The browser tests ran on Playwright's WebKit 27.2 in its container, on `410b8905`, on this
+machine: 910 passed, 64 failed, 10 skipped, 1 error. A separate triage sorted the 64, with 19 of them run again on
+`05ee925e` and on `410b8905` (the same 18 failed on both):
+
+- 60 failures and the error are limits of the tests or of this WebKit build. 44 of them are one cause: WebKit refuses
+  its own styling of the Sleep card's selection list and names the document, which the tests' filter does not expect.
+  The five tests of the Rest card are among them; every check of the card itself passed before that last line.
+- 4 failures are two small faults of the product, both older than this release: a text field is covered by 3 to 5
+  pixels of the ask box after Tab at 200 % text, and Pocket's "Paired." message stays while a mouse rests on it.
+- Nothing ran on Safari itself. 40 of the older failures were assigned by their identical message, not run again.
+
+The decisions D-C1 to D-C13 were answered on 2026-12-30 ([Decisions waiting for you](#decisions-waiting-for-you)). The
+five-night run is still not armed, and it needs a new frozen build.
 
 ## Research references
 
