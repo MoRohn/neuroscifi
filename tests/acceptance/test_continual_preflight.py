@@ -6,6 +6,8 @@ import json
 import os
 import re
 from pathlib import Path
+import shlex
+import subprocess
 import sys
 
 import continual_livekit as kit
@@ -21,6 +23,7 @@ from neuroscifi.webcortex import autonomy, state
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "scripts" / "continual"
 NAMES = ("preflight", "seal", "arm", "cycle_evidence", "verdict")
+FOLDERS = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
 
 
 @pytest.fixture(autouse=True)
@@ -394,12 +397,36 @@ def test_what_is_installed_and_running_is_read_not_run(home, tmp_path, tools):
 
     unit, gap = tmp_path / "w.service", tools["preflight"].unit_gap
     assert "no unit" in gap(None, nsf, db) and "no unit" in gap(unit, nsf, db)
-    text = f"[Service]\nExecStart={nsf} web work --db {db}\nRestart=on-failure\n"
+    text = f"[Service]\nExecStart={nsf} web work --db {db}\nRestart=on-failure\nUnsetEnvironment={' '.join(FOLDERS)}\n"
     for extra, holds in (("", False), (f"Environment=HOME={home}\n", False), (f"Environment=HOME={tmp_path}/apart\n", True)):
         unit.write_text(text + extra)
         assert (gap(unit, nsf, db) == "") is holds
     unit.write_text("[Service]\n")
     assert "Restart=on-failure" in gap(unit, nsf, db)
+
+
+def test_a_unit_that_keeps_the_accounts_own_folders_is_a_gap(home, tmp_path, tools):
+    """The service manager hands its own XDG folders to every unit: HOME alone gives the worker no home of its own."""
+    nsf, db, unit = tmp_path / "venv/bin/nsf", tmp_path / "p.sqlite", tmp_path / "w.service"
+    text = f"[Service]\nEnvironment=HOME={tmp_path}/apart\nExecStart={nsf} web work --db {db}\nRestart=on-failure\n"
+
+    def gap(*lines):
+        unit.write_text(text + "".join(f"{line}\n" for line in lines))
+        return tools["preflight"].unit_gap(unit, nsf, db)
+    every, apart = " ".join(FOLDERS), [f"Environment={name}={tmp_path}/apart/{name}" for name in FOLDERS]
+    assert all(name in gap() for name in FOLDERS) and "UnsetEnvironment=" in gap()
+    for lines in ([f"UnsetEnvironment={every}"], [f"UnsetEnvironment={every} NSF_DB"], apart,
+                  [f"UnsetEnvironment={name}" for name in FOLDERS], [*apart[:2], f"UnsetEnvironment={' '.join(FOLDERS[2:])}"]):
+        assert gap(*lines) == "", lines
+    for n, name in enumerate(FOLDERS):
+        others = [x for x in FOLDERS if x != name]
+        rest = f"UnsetEnvironment={' '.join(others)}"
+        for lines in ([rest], apart[:n] + apart[n + 1:], [rest, f"#UnsetEnvironment={name}"],
+                      *([rest, f"Environment={name}={value}"] for value in (home, home / ".config", "%h/.config", ".config")),
+                      [rest, apart[n], f"Environment={name}={home}/.config"]):
+            said = gap(*lines)
+            assert name in said and not any(x in said for x in others), lines
+    assert all(name in gap(f"UnsetEnvironment={every}", "UnsetEnvironment=") for name in FOLDERS)    # (an empty one resets)
 
 
 def test_only_a_model_on_this_machine_is_asked(tools, monkeypatch):
@@ -529,6 +556,29 @@ def test_arm_with_the_decision_prints_commands_and_executes_nothing(home, tmp_pa
     assert len(printed) == 7 and all(s.startswith("systemd-run --user --unit=nsf-five-nights-") for s in printed)
     assert sum("restart five.service" in s for s in printed) == 1 and "stays_awake" in said[0]
     assert "--previous" not in printed[2] and all("--previous" in s for s in printed[3:])
+
+
+def test_every_request_that_arm_prints_runs_in_the_test_home_alone(home, tmp_path, arm, capsys):
+    """Each printed request is started here with a stand-in for nsf, under a service manager that holds the owner's folders."""
+    run, seal = arm
+    body = {k: v for k, v in seal.items() if k != "sha256"}
+    asks = [seal["schedule"][0] | {"id": f"ask-{n}"} for n in (1, 2, 3)]
+    seal = live._signed(body | {"schedule": [*asks, seal["schedule"][1]]})
+    _decide(home, seal)
+    (tmp_path / "nsf").write_text('#!/bin/sh\nenv\nprintf "said %s\\n" "$@"\n')
+    (tmp_path / "nsf").chmod(0o700)
+    (tmp_path / "req").mkdir()
+    assert run(seal) == 0
+    requests = [shlex.split(s) for s in capsys.readouterr().out.splitlines() if "--unit=nsf-five-nights-ask-" in s]
+    assert len(requests) == len(asks)
+    owners = {name: f"{home}/own" for name in FOLDERS} | {"NSF_DB": f"{home}/own.sqlite", "HOME": str(home)}
+    for entry, words in zip(asks, requests):
+        (tmp_path / "req" / f"{entry['id']}.txt").write_text(f"Tidy the notes of {entry['id']}")
+        done = subprocess.run(words[words.index("/usr/bin/env"):], env={"PATH": os.environ["PATH"]} | owners, check=True,
+                              capture_output=True, text=True).stdout.splitlines()
+        assert f"HOME={tmp_path / 'apart'}" in done and not [s for s in done if s.split("=")[0] in {*FOLDERS, "NSF_DB"}]
+        assert [s for s in done if s.startswith("said ")] == [
+            f"said {w}" for w in ("web", "ask", "--queue", "--db", seal["profile"], f"Tidy the notes of {entry['id']}")]
 
 
 def test_arm_refuses_a_rehearsal_a_late_run_and_the_persons_own_home(home, arm, capsys):

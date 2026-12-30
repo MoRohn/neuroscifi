@@ -26,6 +26,7 @@ from neuroscifi.acceptance.continual import live
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = ("preflight.py", "seal.py", "arm.py", "cycle_evidence.py", "verdict.py")
+FOLDERS = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")   # the product reads them before HOME
 
 
 def _git(repo: Path, *words) -> str | None:
@@ -75,6 +76,9 @@ def model_service(model: dict) -> tuple[str, str]:
 
 
 def unit_gap(unit: Path | None, executable: Path, db: Path) -> str:
+    """'' when the unit's file says what the run needs, else the gap. The user service manager hands its own FOLDERS to every
+    unit, so each of them must be named in an UnsetEnvironment= line, or be set once, in an Environment= line of its own,
+    to a full path that is not in one of the account's own homes. Only this file is read, no drop-in of it."""
     try:
         text = unit.read_text() if unit else None
     except OSError:
@@ -87,6 +91,19 @@ def unit_gap(unit: Path | None, executable: Path, db: Path) -> str:
     home = re.findall(r'^Environment="?HOME=([^"\n]+)"?$', text, re.M)
     if len(home) != 1 or os.path.realpath(home[0]) in map(os.path.realpath, live.homes()):
         return "the unit sets no home folder of its own (Environment=HOME=...)"
+    cleared: set[str] = set()
+    for names in re.findall(r"^UnsetEnvironment=(.*)$", text, re.M):
+        cleared = cleared | set(names.split()) if names.strip() else set()         # (an empty line takes back those before)
+    kept = []
+    for name in FOLDERS:
+        values = re.findall(rf'^Environment="?{name}=(/[^"\s%]*)"?$', text, re.M)
+        apart = len(values) == text.count(f"{name}=") == 1 and not any(
+            Path(os.path.realpath(values[0])).is_relative_to(os.path.realpath(own)) for own in live.homes())
+        if name not in cleared and not apart:
+            kept.append(name)
+    if kept:
+        return f"the unit keeps the account's own {', '.join(kept)}: name them in UnsetEnvironment=, or set each to a " \
+               "full path outside your own home"
     return ""
 
 

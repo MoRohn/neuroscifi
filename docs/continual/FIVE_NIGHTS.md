@@ -28,14 +28,13 @@ spelling, link or `..`. The folder of sealed cases is refused too, and so is any
 
 1. **Make a test home and a test profile**, for example under `/srv/five-nights`, with three separate project folders of
    harmless files. Install the frozen build into an environment of its own there (not an editable install).
-2. **Set the test profile up**, always with `HOME` set to the test home and `--db` naming the test profile: a grant for
-   each project folder, a model on this machine, Sleep on every night, web access and research on its own, and Rest
-   (also [what you must set and schedule](#what-you-must-set-and-schedule)). The
-   Rest settings must be marked as a test's (`scripted`), so that nothing learned about timing counts as a person's. No
-   `nsf` command sets that mark yet; the settings' own writer does:
+2. **Set the test profile up.** Start every command as below, here and in step 4: a desktop names your own folders in the
+   `XDG_` variables, and `HOME` alone does not replace them. `--db` names the test profile. It needs a grant for each project
+   folder, a model on this machine, Sleep every night, web access, research on its own and Rest ([more](#what-you-must-set-and-schedule)).
+   Mark Rest as a test's (`scripted`), so that no timing learned counts as a person's. No `nsf` command does it yet; this does:
 
    ```sh
-   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/python - /srv/five-nights/profile/test.sqlite <<'PY'
+   env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME -u NSF_DB HOME=/srv/five-nights/home /srv/five-nights/venv/bin/python - /srv/five-nights/profile/test.sqlite <<'PY'
    import sys, time
    from neuroscifi.instance import store
    from neuroscifi.rest import config
@@ -45,11 +44,12 @@ spelling, link or `..`. The folder of sealed cases is refused too, and so is any
    PY
    ```
 3. **Write two user units**, a worker and a 15-minute timer pass, modelled on `deploy/systemd/neuroscifi-webcortex.service`
-   and `neuroscifi-webcortex-tick.service` with its timer. The worker's unit has to say at least this:
+   and `neuroscifi-webcortex-tick.service` with its timer. The worker's says at least this; the pass needs the first two settings too:
 
    ```ini
    [Service]
    Environment=HOME=/srv/five-nights/home
+   UnsetEnvironment=XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME NSF_DB
    ExecStart=/srv/five-nights/venv/bin/nsf web work --db /srv/five-nights/profile/test.sqlite
    Restart=on-failure
    ```
@@ -87,15 +87,15 @@ regulates itself.
 3. **Web access on, and research your Neuro agent starts by itself on:**
 
    ```sh
-   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf web config --enable --db /srv/five-nights/profile/test.sqlite
-   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf web autonomy enable --db /srv/five-nights/profile/test.sqlite
+   env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME -u NSF_DB HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf web config --enable --db /srv/five-nights/profile/test.sqlite
+   env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME -u NSF_DB HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf web autonomy enable --db /srv/five-nights/profile/test.sqlite
    ```
 4. **The night limit for trying things out above 0, and the cap for it.** The cap must be at least the limit, so set the
    cap first. Both are 0 until you change them, and can be up to 200. Put your numbers for `CAP` and `LIMIT`:
 
    ```sh
-   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf nervous config set night_operations_cap CAP --db /srv/five-nights/profile/test.sqlite
-   HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf nervous config set night_operations LIMIT --db /srv/five-nights/profile/test.sqlite
+   env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME -u NSF_DB HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf nervous config set night_operations_cap CAP --db /srv/five-nights/profile/test.sqlite
+   env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME -u NSF_DB HOME=/srv/five-nights/home /srv/five-nights/venv/bin/nsf nervous config set night_operations LIMIT --db /srv/five-nights/profile/test.sqlite
    ```
 
    Raising the night limit also lets Sleep practise by trying things out, and that practice takes from the same limit.
@@ -134,6 +134,9 @@ The file is a rule, not a lock: any program of your account could write it.
 
 ## What preflight checks
 
+Run the five tools from your own terminal as it is, without `env -u`: they read the same variables to know your own folders
+and refuse them. `preflight.py` reads the worker's unit only; look at the unit of the timer pass yourself.
+
 | Line | Present when |
 |---|---|
 | `omarchy_host` | the system names itself Omarchy |
@@ -150,7 +153,7 @@ The file is a rule, not a lock: any program of your account could write it.
 | `frozen_build` | an addendum names the frozen commit, and only `docs/` changed since |
 | `sealed_set` | an addendum holds the hash of the run's schedule |
 | `installed_package` | the package beside the executable is byte for byte the tree's |
-| `service_unit` | the unit names the executable, the profile, `Restart=on-failure` and a home of its own |
+| `service_unit` | the unit names the executable, the profile, `Restart=on-failure` and a home of its own, and does not keep your own folders: `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and `XDG_CACHE_HOME` are each named in `UnsetEnvironment=`, or set in an `Environment=` line of their own to a full path outside your own home. Only the file given is read, no drop-in |
 | `service_running` | the worker that last served the profile is a live process of that executable |
 | `model_service` | the profile's model endpoint is on this machine, answers and serves the model |
 | `profile_apart` | the profile is not your own (otherwise nothing is read at all) |

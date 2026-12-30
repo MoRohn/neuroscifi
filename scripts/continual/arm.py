@@ -18,6 +18,7 @@ import sys
 import time
 
 from neuroscifi.acceptance.continual import live
+from preflight import FOLDERS
 
 REPO = Path(__file__).resolve().parents[2]
 LEAD = 3600.0                   # seconds that must be left before the first planned time
@@ -30,13 +31,16 @@ def commands(sealed: dict, executable, home: Path, worker: str, requests: Path, 
         return shlex.join(["systemd-run", "--user", f"--unit=nsf-five-nights-{name}", f"--on-calendar={when}",
                            "--timer-property=AccuracySec=1s", "--expand-environment=no", *map(str, words)])
     db, out = sealed["profile"], []
+    # (the service manager hands the owner's folders to every unit; without them the product keeps to the test home)
+    clear = [word for name in (*FOLDERS, "NSF_DB") for word in ("-u", name)]
     for e in sealed["schedule"]:
         if e["kind"] == "restart":
             out.append(timer("restart", e["at"], "systemctl", "--user", "restart", worker))
         else:
             ask = f"exec {shlex.join([str(executable), 'web', 'ask', '--queue', '--db', db])} " \
                   f"\"$(cat {shlex.quote(str(requests / (e['id'] + '.txt')))})\""
-            out.append(timer(f"ask-{e['id']}", e["at"], "/usr/bin/env", f"HOME={home}", "/bin/sh", "-c", ask))
+            out.append(timer(f"ask-{e['id']}", e["at"], "/usr/bin/env", *clear, f"HOME={home}", "/bin/sh", "-c",
+                             ask))
     for n, (_, end) in enumerate(sealed["windows"], 1):
         before = ["--previous", evidence / f"cycle-{n - 1}.json"] if n > 1 else []
         read = shlex.join(map(str, [sys.executable, REPO / "scripts/continual/cycle_evidence.py", "--seal", seal_file,
