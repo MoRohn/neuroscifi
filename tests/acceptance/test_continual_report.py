@@ -370,6 +370,8 @@ def test_no_file_of_the_chain_names_this_machine_or_a_home():
     for path in (CHAIN / "records.jsonl", CHAIN / "cycles.md"):
         text = path.read_text()
         assert not re.search(r"/home/|/Users/|/root/|/tmp/|/var/|~/", text), path.name
+        # the records name the product's module nervous.runner, and the account of a CI machine is called `runner`
+        text = text.replace("nervous.runner.", "")
         for name in (platform.node(), getpass.getuser()):
             assert len(name) < 4 or name not in text, path.name
 
