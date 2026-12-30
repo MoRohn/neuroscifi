@@ -570,7 +570,7 @@ skipped.
 One job of that plan ran out of its 10 GB and was stopped at 91 %, with 0 failed until then. This branch had added
 `tests/growth` and `tests/rest` to it. Run again as two halves it gave 3,760 passed, 7 skipped and 2,479 passed,
 which are in the sum above. The plan now has a job of its own for the two folders (17 jobs); that job alone gave
-1,159 passed at 3.3 GB. Whether the plan fits a CI runner is not known.
+1,159 passed at 3.3 GB. Whether the plan fits a CI runner was not known then ([After the merge](#after-the-merge)).
 
 **`nsf acceptance --all --out acceptance.json`**, run as `python -m neuroscifi.cli` from this tree, on `07300065`
 (same `src`): 11 of 11 scenarios, exit 0, in 231 s. Its own label: "simulated acceptance scenarios; not a physical
@@ -601,8 +601,22 @@ merged commit. The merge changed no file: its tree is that of `737593a9`.
 
 Run on the merged commit before the push, on this machine: the short checks only (`scripts/check.sh` without its test
 step, the linter, the collection of every test, and the tests that read the commit, the version, the site and the
-release record). What CI says about a commit of `main` is on the repository's Actions page; this page records no CI
-result.
+release record).
+
+CI then ran three times on `main`, each time the whole plan and the browser tests in Chromium (24 jobs):
+
+| Commit | Result | What failed |
+|---|---|---|
+| `c104e394` | 23 of 24 jobs | The chain's name check (`tests/acceptance/test_continual_report.py`). It took the product's module `nervous.runner` for the account of the CI machine, which is called `runner` |
+| `b08b58bf` | 23 of 24 jobs | The rehearsal test (`tests/acceptance/test_continual_rehearsal.py`). It asked for an end within 10 minutes; that machine took 11.68. It takes 7 here, and the same test had passed in the run before |
+| `24ba2b7c` | 24 of 24 jobs | Nothing |
+
+Both corrections are in tests only: the name check leaves that module name out, and the time limit is 30 minutes.
+Neither is a registered threshold. Every job of the plan fitted its CI machine in these runs.
+
+`24ba2b7c` was qualified as 1.1.6 on 2026-12-30 (`release/QUALIFIED.json`), on the owner's instruction to release.
+Against the merge commit it differs in those two test files and in documents. A passed CI run is an operational
+result. It measures no learning, and it used no WebKit, no second machine and no model.
 
 The decisions D-C1 to D-C13 are still open. The five-night run is still not armed, and it needs a new frozen build.
 

@@ -213,9 +213,10 @@ the fence was made after that. What to accept is the owner's decision D-C9.
   of the test, the other is not explained. No product code changed after the frozen commit. That was luck of the
   order, not care.
 - **Times in the sealed records are not clean.** A browser test run and up to six copies shared the machine.
-- **The test plan was not run in CI.** One job ran out of 10 GB here after this branch added two folders to it. The
-  plan now has a job of its own for them; whether the plan fits a CI runner is not known. The whole plan was not run
-  again after the frozen commit.
+- **The test plan was not run in CI before the merge.** One job ran out of 10 GB here after this branch added two
+  folders to it, and the plan now has a job of its own for them. On this machine the whole plan was not run again
+  after the frozen commit. CI ran it after the merge: two tests failed there that had passed here, each for a reason
+  of the CI machine, and both were corrected in the tests ([STATUS.md](STATUS.md#after-the-merge)).
 - **Three tests fail here and on `05ee925e` alike** and were left: the write-ahead-log test in
   `tests/webcortex/test_forget_reach.py` (it depends on the order of tests), the offline research benchmark in
   `tests/uat/test_uat_wave0_equivalence.py`, and `tests/test_deployment_accounts.py` (a file mode on this machine).
