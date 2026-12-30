@@ -10,7 +10,8 @@ RUN = {f"{s} {a.name}" for s in ("10.1", "10.3", "10.4", "10.5", "11") for a in 
 def test_the_rehearsal_runs_through_is_labelled_and_is_not_evidence(tmp_path):
     out = tmp_path / "rehearsal"
     said = run_studies.rehearse(out)
-    assert said["minutes"] < 10 and said["control"]["deferral"] == "failed"
+    # the time only shows that the rehearsal is still a small one: a slow CI machine took 11.68 minutes (2026-12-30)
+    assert said["minutes"] < 30 and said["control"]["deferral"] == "failed"
     copies = [name for found in said["diagnostics"].values() for d in found for name in d["copies"]]
     assert len(copies) == len(set(copies)) and set(copies) == RUN
     assert {n["not_run"] for n in said["not_run"]} == {arms.NO_SWITCH}
