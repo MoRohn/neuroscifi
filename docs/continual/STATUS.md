@@ -229,8 +229,20 @@ verdict, and they cannot tell the copies apart.
 
 ## Decisions waiting for you
 
-Nothing here is decided for you. Each choice can be changed later. What it did in the meantime is not always undone
-(D-C13, and the changes with Rest off).
+You answered these on 2026-12-30, after 1.1.6 was released. The text of each decision below is as it stood when you
+were asked. Each choice can be changed later. What it did in the meantime is not always undone (D-C13, and the
+changes with Rest off).
+
+| Decision | Your answer of 2026-12-30 |
+|---|---|
+| D-C1 | The lead prepares the five-night run. You set the night cap and the night limit on the test profile and write the D-C1 file yourself; then the lead types the start commands. Nothing is armed yet |
+| D-C12 | Examples first: [D-C12_EXAMPLES.md](D-C12_EXAMPLES.md). No product code changes until you have read them |
+| D-C2, D-C3, D-C4, D-C9, D-C11, D-C13 | Keep as built: this is what 1.1.6 ships |
+| D-C5, D-C6, D-C7, D-C8, D-C10 | Later work, not started |
+
+Your first answer to D-C1 was that the lead arms the run with the night limit at 0. That cannot be done: the seal is
+refused while the night limit is 0 (`src/neuroscifi/acceptance/continual/live.py:543`), only you raise that limit,
+and only you write the D-C1 file. The tools were left as they are.
 
 - **D-C1. Arming the five-night run on your machine.** Built: everything up to arming; nothing is armed. It means
   five days of machine time and real web searches from a test profile, through your own search service. A failed run
