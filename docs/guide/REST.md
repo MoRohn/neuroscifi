@@ -56,6 +56,16 @@ nsf growth undo ID       # take a learned procedure back, for good
 nsf rest summary         # what Rest did in the last 7 days
 ```
 
+In the console, the Rest card under **Mind → Growth** has the switch, says why Rest is or is not resting now, and lists
+what was learned, each with its reason and an **Undo** button. The timing of your breaks is there too.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/rest-card-dark.webp">
+  <img src="assets/rest-card-light.webp" width="100%" alt="The Rest card on the console's Growth page, under the page header with the small Neuro figure and the words Present and ready. Rest is on. It is not resting now, because the last period found nothing useful to do, and it looks again in about 2 minutes. It ran 1 time in the last 7 days, with 4 learning steps. Under Learned is one entry, A procedure to organize in your folders, noticed because you asked for this more than once and it worked, with an Undo button. Under Timing are what is kept about your breaks and the buttons Turn timing off and Delete my timing.">
+</picture>
+
+*An example profile: one procedure, learned from three requests to rename a file.*
+
 An undo lasts: the same examples do not bring the procedure back, also after you restore an older checkpoint.
 Everything your Neuro agent has learned, from any source, is in `nsf learned` and in *What it has learned* in the
 console.
