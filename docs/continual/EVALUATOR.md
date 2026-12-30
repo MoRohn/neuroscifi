@@ -1,7 +1,7 @@
 # The independent evaluator of the continual-learning studies
 
 It decides whether a request was carried out by reading what is there afterwards. The rules it serves are in
-[PREREGISTRATION.md](PREREGISTRATION.md); the code is `src/neuroscifi/acceptance/continual/`. No study has been run with it.
+[PREREGISTRATION.md](PREREGISTRATION.md); the code is `src/neuroscifi/acceptance/continual/`. No registered comparison has been run with it.
 
 ## What it checks
 
