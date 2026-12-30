@@ -182,7 +182,8 @@ the fence was made after that. What to accept is the owner's decision D-C9.
 - Rest does not run on a Mac yet (`docs/guide/REST.md:46`).
 - Whether an action of your Neuro agent could itself use the console form or the command to set up a watch in your name
   was not checked.
-- Nothing was pushed. The remote had no `continual-learning` branch when this was written, so no CI run exists.
+- When this was written nothing was pushed and the remote had no `continual-learning` branch, so no CI run existed.
+  The merge into `main` came later ([STATUS.md](STATUS.md#after-the-merge)).
 
 ## §9 Not verified by the writer
 

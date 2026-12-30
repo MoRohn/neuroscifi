@@ -4,7 +4,7 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
-## 1.1.6 (unreleased)
+## 1.1.6 (2026-12-29)
 
 - Find wording in public PDFs, filter public CSV files and carry the verified source into a follow-up request.
 - An owner with an approved destination can request a verified save. The optional Okular adapter needs a
@@ -145,6 +145,15 @@ mistake.
   model does those requests, as before.
 - "Order kept" at the end of a request ("write the unique lines into b.txt, order kept") is no longer read as buying
   something. Requests to order or buy something are read as before.
+- Known: a request that has no word for a change, and in which "order kept" closes a part, was carried out before and
+  is now refused at its first write. An example: "I want b.txt to list what is in a.txt, first mentions only, order
+  kept; then ...". Say what to do ("write", "copy", "make") and it is carried out as before. Other request forms were
+  not compared.
+- Known: no study has shown that Neuro learns more with Rest on than with it off. With a scripted model, on requests
+  its builders had not seen, no learned skill answered a request. The record is [docs/continual/STATUS.md](docs/continual/STATUS.md).
+- Your profile changes when this version first opens it, and one safety copy is made first. An older version then
+  refuses the profile and leaves it as it is. To be able to go back, copy the profile yourself before you update:
+  [docs/operations/MIGRATIONS.md](docs/operations/MIGRATIONS.md), section 2.
 
 ## 1.1.5 (2026-12-24)
 

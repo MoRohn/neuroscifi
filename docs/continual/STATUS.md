@@ -14,8 +14,8 @@ Date: 2026-12-29. Written for commit `19224ca4` of the branch `continual-learnin
 it. The registration's frozen commit is `72ae9090e1a026408f0a91fcad93da3cbfe4a0c2`: the same `src` as `19224ca4`; changed
 since then are the evaluator's runner (`scripts/continual/run_studies.py`), its tests, one schema test and the CI
 plan. After the frozen commit only `docs/` changed, and six
-lines of one browser test (`tests/e2e/test_presence.py`). Nothing here is on `main` and nothing was pushed or
-released. **The registered studies have not been run.** One sealed set, `study`, was opened once for diagnostic
+lines of one browser test (`tests/e2e/test_presence.py`). When this page was written nothing here was on `main` and nothing
+was pushed or released; [After the merge](#after-the-merge) says what came later. **The registered studies have not been run.** One sealed set, `study`, was opened once for diagnostic
 counts; the other, `confirm`, is unopened.
 
 What does not work, or is weaker than it sounds, is in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Read it with
@@ -27,6 +27,7 @@ this page.
 - [What changed](#what-changed)
 - [Safe rollback](#safe-rollback)
 - [Reproduce](#reproduce)
+- [After the merge](#after-the-merge)
 - [Research references](#research-references)
 
 ## Ten verdicts
@@ -540,7 +541,7 @@ PYTHONPATH=src python scripts/continual/preflight.py --db PROFILE --executable N
 ### Results of the final run
 
 All of it ran on this machine (aarch64) on 2026-12-29, with a scratch home, each command under a memory limit of
-10 GB. CI did not run: nothing was pushed.
+10 GB. CI did not run then: nothing was pushed.
 
 **The focused command of the directive**, on `126a5c16` (frozen commit plus documents and the six test lines), in
 five pieces:
@@ -589,8 +590,21 @@ the tests away from this machine's speech service: 989 passed, 2 failed, 10 skip
 **The evaluator's tests** after the sealed runs (`tests/acceptance/test_continual_*.py`, the plan's test, the test of
 unique names): 797 passed, 0 failed.
 
-**Not run:** CI; WebKit; anything on a second machine; the whole plan again after the frozen commit (run since then:
+**Not run then:** CI ([After the merge](#after-the-merge)); WebKit; anything on a second machine; the whole plan again after the frozen commit (run since then:
 the pieces above and the evaluator's tests); the browser tests as a whole after the reconnect test was corrected.
+
+## After the merge
+
+On 2026-12-29 the owner had the branch merged into `main` (merge commit `ff5cfe8d`) to be released as 1.1.6. The
+numbers on this page were measured before that, on the commits named beside them, and none was measured again on the
+merged commit. The merge changed no file: its tree is that of `737593a9`.
+
+Run on the merged commit before the push, on this machine: the short checks only (`scripts/check.sh` without its test
+step, the linter, the collection of every test, and the tests that read the commit, the version, the site and the
+release record). What CI says about a commit of `main` is on the repository's Actions page; this page records no CI
+result.
+
+The decisions D-C1 to D-C13 are still open. The five-night run is still not armed, and it needs a new frozen build.
 
 ## Research references
 
