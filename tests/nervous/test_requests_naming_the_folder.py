@@ -1151,6 +1151,17 @@ def test_a_link_to_the_folder_itself_may_go(garden, said, kept):
     assert not os.path.lexists(ws / "loop") and (ws / "plan.txt").exists() and ws.is_dir(), task["result"]
 
 
+@pytest.mark.parametrize("where", ["TARGET OBJECT DETAILS", "VERB", "REASON\u202egnp"])
+def test_a_folders_name_is_quoted_as_it_is_written_in_the_question(garden, where):
+    """S-L4 a: its words were replaced by other parts of the reply, and a sign that turns the text went through."""
+    db = garden[0]
+    ask(garden, f"Delete plan.txt in the {where} folder.", *CHANGES[0][1:])
+    (question,) = rows(db, "pending")
+    shown = where.replace("\u202e", "")
+    assert f"There is no folder called {shown} in garden" in question["question"], question["question"]
+    assert f"Delete plan.txt in the {shown} folder." in question["question"] and "\u202e" not in question["question"]
+
+
 @pytest.mark.parametrize("path", [".", "./", "loop/", "loop//", "loop/.", "shed/..", "../garden", "loop/../../garden", "shed/back", "../outside", "loop"])
 @pytest.mark.parametrize("kind", ["remove_path", "move_path", "write_file", "make_dir"])
 def test_the_granted_folder_itself_is_never_changed_by_its_own_grant(garden, tmp_path, kind, path):

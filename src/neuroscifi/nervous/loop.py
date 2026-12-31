@@ -3513,6 +3513,10 @@ class Loop:
         return result
 
 
+# control characters but the line's end, and those that turn the direction of the text after them
+_UNSEEN = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
 def question(db, task_id: str, objective: str, template: str, now: float, *, secrets=(), verb: str = "act",
              target: str = "-", reason: str | None = None, details: str | None = None) -> int | None:
     """Open (or add to) the task's informational question `web:action:<task id>` (SPEC 6.5) through
@@ -3522,11 +3526,14 @@ def question(db, task_id: str, objective: str, template: str, now: float, *, sec
     DETAILS_MAX characters."""
     from .. import agent_words
     from . import intake, report
-    text = agent_words.words(template).replace("VERB", verb).replace("REASON", report.reason_words(reason))
-    text = text.replace("TARGET", hygiene.clean(target or "-", secrets=tuple(secrets))[0][:80])
-    text = text.replace("OBJECT", " ".join(objective.split())[:120])
+    fill = {"VERB": verb, "REASON": report.reason_words(reason),
+            "TARGET": hygiene.clean(target or "-", secrets=tuple(secrets))[0][:80], "OBJECT": " ".join(objective.split())[:120]}
     if details is not None:
-        text = text.replace("DETAILS", hygiene.clean(details, secrets=tuple(secrets))[0][:DETAILS_MAX])
+        fill["DETAILS"] = hygiene.clean(details, secrets=tuple(secrets))[0][:DETAILS_MAX]
+    # each word of the template once, so a value that holds one ("a folder called TARGET") stays as it is
+    order = list(fill)
+    text = agent_words.words(re.sub("|".join(order), lambda m: f"\x02{order.index(m.group(0))}\x02", template))
+    text = re.sub("\x02(\\d)\x02", lambda m: _UNSEEN.sub("", fill[order[int(m.group(1))]]), text)
     with record.transaction(db):
         return intake.open_action_question(db, task_id, text, now)
 
