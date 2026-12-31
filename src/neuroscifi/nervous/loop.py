@@ -92,7 +92,7 @@ from ..instance import ablation
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, forethought, hygiene, intent, levels,
-               places, record, reflex, routing, sidecar, skills, trials, typed, verify, vocab, words)
+               placed, places, record, reflex, routing, sidecar, skills, trials, typed, verify, vocab, words)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -394,6 +394,12 @@ def place_name(grant) -> str:
 PLACES_ASKED = 5                    # Day 1 package 5: at most this many places named in the one question
 WHICH_PLACE = ("{Agent} was asked: OBJECT. More than one place where {agent} may act fits the request (TARGET), so "
                "nothing was done. Which place did you mean? Please ask again and name only that one.")
+WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds another folder of the same name, and the "
+                "request does not say which of the two is meant, so nothing was done. Please ask again with the whole "
+                "path, starting with /.")
+PLACE_NOTE = "This place is the folder NAME. Paths start inside it: its file a.txt is a.txt, never NAME/a.txt."
+PLACE_NOTE_INNER = ("This place is the folder NAME, and another NAME is or will be inside it. Paths start inside the "
+                    "place: a.txt is directly in it, NAME/a.txt is in the inner NAME.")
 
 
 def route(db, task: dict, now: float):
@@ -402,7 +408,8 @@ def route(db, task: dict, now: float):
     Otherwise the grants meant are each live grant of an enrolled device whose label (mesh.labels.enrolled_labels;
     a pending or revoked device routes nothing) AND place the objective both name as whole words, and each live
     home grant whose place it names: exactly one is the task's; more than one is `place_unclear`, the one question
-    (which place did you mean) with the places meant, never a guess. None meant: `device_not_granted` when the
+    (which place did you mean) with the places meant, never a guess (a folder whose name is an ordinary word too is
+    named only where the request uses it as a folder's name, placed.names_place). None meant: `device_not_granted` when the
     objective names an enrolled device's label (a device is never chosen by its only grant), else the only live home
     grant, else `no_grant`."""
     from .mesh import labels
@@ -425,7 +432,8 @@ def route(db, task: dict, now: float):
     devices = {device: label for label, device in labels.enrolled_labels(db).items()
                if intent._whole_word(label, objective)}
     meant = sorted((g for g in every if (g.device == "home" or g.device in devices)
-                    and intent._whole_word(place_name(g), objective)),
+                    and (placed.names_place if g.scope_kind == "path_prefix" else intent._whole_word)(
+                        place_name(g), objective)),
                    key=lambda g: (g.device != "home", devices.get(g.device, ""), place_name(g), g.id))
     if len(meant) == 1:
         return meant[0], None, ()
@@ -639,6 +647,7 @@ class Loop:
         self.kind_checks: list = []         # ... what that comparison found, as the checks it amounts to (uncovered)
         self.unread_checks: list = []       # Day 1 package 5: proposed checks of a record no name read or said names
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+        self.placed: placed.Placed | None = None    # what the request says of the place itself (read_place)
         self.kept_listing: dict | None = None  # Day 1 package 7: the first look's listing a resumed run's checkpoint kept
         held = self.s.task.get("checkpoint") or {}
         self.reconcile_ref: dict | None = held.get("reconcile") if isinstance(held.get("reconcile"), dict) else None
@@ -1080,6 +1089,57 @@ class Loop:
                 policy_json=self.s.policy.to_json(), now=self.now())
             self.write(checkpoint=self.checkpoint("perceive"))
 
+    def read_place(self) -> str | None:
+        """What the folder's own name means in the request (`placed.read`), decided once from the request and the first
+        look's listing, before anything is planned; from here on `objective` is the request with each path it writes
+        inside the place made relative to it. `place_unclear` when the request does not say which of two folders of the
+        same name is meant (a task that already acted goes on, and such a result is not checked)."""
+        name = self.place_label()
+        if self.env.kind not in environments.ROOTED or not self.env.root or not name:
+            return None
+        root, home = self.env.root.rstrip("/"), os.path.expanduser("~").rstrip("/")
+        roots = {root, os.path.realpath(root)} if self.env.device == "home" else {root}
+        roots |= {"~" + r[len(home):] for r in roots if home and r.startswith(home + "/")}
+        self.placed = placed.read(self.objective, name, roots, self.listing(), there=self.n == 0
+                                  and self.env.device == "home" and os.path.lexists(os.path.join(root, name)))
+        self.objective = self.placed.words
+        if self.placed.how != "place":
+            self.event("decision", {"phase": "understand", "place": self.placed.how})
+        return "place_unclear" if self.placed.how == "unclear" and self.n == 0 else None
+
+    def place_note(self) -> str | None:
+        """The sentences that tell a model which folder it works in and that paths are relative to it; None when the
+        request does not say the folder's name (a model that writes it all the same is read by `placed.Placed.at`)."""
+        if self.placed is None or not intent._whole_word(self.placed.name, self.objective):
+            return None
+        note = PLACE_NOTE_INNER if self.placed.how != "place" else PLACE_NOTE
+        return note.replace("NAME", self.placed.name)
+
+    def inside(self, path: str) -> str | None:
+        """An absolute path inside the place, made relative to it ("." the place itself); None for any other path."""
+        roots = {r.rstrip("/") for r in (self.env.root or "", os.path.realpath(self.env.root or "/")) if r.strip("/")}
+        root = next((r for r in roots if path == r or path.startswith(r + "/")), None)
+        return None if root is None or ".." in path.split("/") else posixpath.normpath(path[len(root):].strip("/") or ".")
+
+    def placed_plan(self, plan):
+        """A plan with the paths of its parameters, objects and checks read as the place's (`placed.Placed.at`)."""
+        if self.placed is None or not isinstance(plan, dict) or not isinstance(plan.get("intentions"), list):
+            return plan
+
+        def path(value):
+            return self.placed.goal({"path": value}, self.inside)["path"] if isinstance(value, str) else value
+
+        def intention(it):
+            if not isinstance(it, dict) or not isinstance(it.get("parameters"), dict):
+                return it
+            obj = it.get("object")
+            return it | {"object": path(obj) if isinstance(obj, str) and "/" in obj and " " not in obj else obj,
+                         "parameters": {k: path(v) if k in intent.PATH_PARAMETERS else v
+                                        for k, v in it["parameters"].items()},
+                         "expect": [self.placed.goal(g, self.inside) for g in it.get("expect") or ()]}
+        return plan | {"intentions": [intention(it) for it in plan["intentions"]],
+                       "goal": [self.placed.goal(g, self.inside) for g in plan.get("goal") or ()]}
+
     # -- understand --
     def plan_prompt(self, status=None, refused: str | None = None) -> list:
         """The plan call's messages (A5): the contract (PLAN_SYSTEM and the sample plan of this environment kind),
@@ -1099,6 +1159,8 @@ class Loop:
         if self.env.kind in PLAN_SAMPLES:
             request, plan = PLAN_SAMPLES[self.env.kind]
             system += f"\n\nA correct plan for the {self.env.kind} request {json.dumps(request)}: {_canonical(plan)}"
+        if (note := self.place_note()) is not None:
+            system += "\n\n" + note
         messages = [{"role": "system", "content": system}, {"role": "user", "content": _canonical(content)}]
         if refused is not None:
             messages.append({"role": "user", "content": refused})
@@ -1125,6 +1187,7 @@ class Loop:
                         continue
                     raise Stop("model_unavailable") from None
             self._count(results)
+            plan = self.placed_plan(plan)
             found = intent.faults(plan, self.objective)
             if found:
                 self.event("decision", {"phase": "understand", "rejected": found[0][0]})
@@ -1163,8 +1226,9 @@ class Loop:
                         continue
                     raise Stop("model_unavailable") from None
             self._count(results)
+            answer = typed.placed_goal(self, answer)
             found = typed.goal_faults(answer.get("goal") if isinstance(answer, dict) else None, self.objective,
-                                      self.env.kind, self.listing())
+                                      self.env.kind, self.listing(), self.placed)
             if found:
                 self.event("decision", {"phase": "understand", "rejected": "e"})
                 refused = typed.refusal_note(found)
@@ -1317,6 +1381,9 @@ class Loop:
             listing = self.listing() if self.first is not None and not self.first.flags.get("truncated") else None
             members = set()
             base = posixpath.normpath(named["folder"]) if named is not None and named["folder"] else ""
+            if base and self.placed is not None:            # "the png files in garden", in the place garden itself
+                base = self.placed.at(base) or base
+                base = "" if base == "." else base
             if named is not None and named["unclear"] is None and listing and (not base or listing.get(base) == "dir"):
                 left = intent.excepted(self.objective)
                 for rel, kind in listing.items():
@@ -2112,7 +2179,7 @@ class Loop:
             return
         self.asked = True
         with record.transaction(self.db):
-            self.question = question(self.db, self.task_id, self.objective, template, self.now(),
+            self.question = question(self.db, self.task_id, self.s.task["objective"], template, self.now(),
                                      secrets=tuple(self.s.secrets.values()), **values)
             if self.episode_id is not None and self.question is not None:
                 record.add_ref(self.db, "episode", self.episode_id, "pending", str(self.question))
@@ -3027,6 +3094,9 @@ class Loop:
                 op = perceive_operation(self.env, self.level) if self.level else None
                 self.ask(QUESTION, verb="look", target=_target_text(op) if op else "-", reason=refused)
             return self.ended(refused, refused_at_start=True)
+        if (unclear := self.read_place()) is not None:      # two folders of one name: the one question, never a guess
+            self.ask(WHICH_FOLDER, target=self.placed.name)
+            return self.ended(unclear, refused_at_start=True)
         if intent.asks_permanence(self.objective) and not authority.permanence_allowed(self.db, self.env, self.now()):
             # N18: a removal for good is never done in a weaker way (to the trash): refused before any act
             self.event("decision", {"phase": "decide", "refused": "risk_above_grant", "why": PERMANENCE_REFUSED})
@@ -3149,7 +3219,10 @@ class Loop:
         # what covers: the goal predicates passed, the paths (and program) of each step verified by its read-back,
         # and the name of the place itself (its folder, its device)
         from .mesh import labels
-        place = {"p": "place", "device": self.env.device, "root": posixpath.basename(str(self.env.root or "")),
+        # (the name of the place covers nothing when the request also means a thing of that name inside it)
+        inner = self.placed is not None and self.placed.how == "inner"
+        place = {"p": "place", "device": self.env.device,
+                 "root": "" if inner else posixpath.basename(str(self.env.root or "")),
                  "labels": [lb for lb, dev in labels.enrolled_labels(self.db).items() if dev == self.env.device]}
         parts = verify.uncovered(self.objective, self.passed_goal + self.passed_steps + [place]
                                  + (self.kind_checks if self.kind_whole else []),
@@ -3162,6 +3235,8 @@ class Loop:
         if word in ("goal_verified", "goal_unknown"):
             parts += [f"taken from {src}" for src in sorted({src for _v, src in self.taken} - compared)]
             parts += self.kind_unchecked()
+            if self.placed is not None:                     # never "checked" in a place that is not certainly the one
+                parts += self.placed.doubts(self.passed_goal, self.listing())
         parts += [f"the record {title}" for title in self.unread_checks]
         self.not_checked = [c for c in self.not_checked if c.get("p") != REQUEST_PART] + \
             [{"p": REQUEST_PART, "subject": part, "why": "no_check"} for part in parts]
