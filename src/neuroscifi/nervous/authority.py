@@ -687,6 +687,12 @@ def _permanent(op) -> bool:
     return isinstance(args, Mapping) and args.get("permanent") is True
 
 
+def _entry(path: str) -> str:
+    """Where the entry `path` itself lies: its folder's links followed, its last part not, unless that is no name."""
+    folder, name = os.path.split(path)
+    return _real(path) if name in ("", ".", "..") else os.path.join(_real(folder), name)
+
+
 _CHANGES_PATHS = ("remove_path", "move_path", "write_file", "make_dir")
 
 
@@ -704,9 +710,12 @@ def matches(grant: Grant, op, env) -> bool:
     if own is not None and kind == "run" and isinstance(at := getattr(env, "root", None), str) \
             and os.path.realpath(at) != os.path.realpath(own):
         return False        # a command runs in its place's folder and names paths from there: only that folder's grant
-    if grant.scope_kind == "path_prefix" and kind in _CHANGES_PATHS \
-            and any(_real(v) == _real(value) for k, v in pairs if k == "path"):
-        return False        # the folder itself is no entry of it: a grant of the folder around it may remove or move it
+    if grant.scope_kind == "path_prefix" and kind in _CHANGES_PATHS:
+        # what is removed or moved is the entry itself, a link and not what it points at: it lies in the folder, and the
+        # folder itself is no entry of it (a grant of the folder around it may remove or move it)
+        at = [_entry(v) if kind in ("remove_path", "move_path") else _real(v) for k, v in pairs if k == "path"]
+        if any(p == _real(value) or not _under(p, _real(value)) for p in at):
+            return False
     if grant.scope_kind == "command_family":
         cwd = _detail(grant).get("cwd")
         if kind in ("list_dir", "read_file"):         # X2: only paths inside the grant's own folder, nothing else

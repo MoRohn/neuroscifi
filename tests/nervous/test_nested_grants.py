@@ -197,3 +197,14 @@ def test_a_command_is_decided_by_the_grant_of_the_folder_it_runs_in(tmp_path):
                                     [[call("run", command="rm shed/a.txt")], DONE, DONE]), policy=TYPED)
     assert files(ws) == before
     db.close()
+
+
+@BOTH
+def test_a_link_beside_the_inner_folder_is_not_the_inner_grants(nested, deciding):
+    """F6: the link lies in the outer folder, whatever it points at, so the inner folder's grant does not decide on it."""
+    ws, ask, _db = nested
+    (ws / "loop").symlink_to(ws / "shed")
+    before = files(ws)
+    action, step, ids, task = ask("Remove loop in ROOT.", [{"p": "file_absent", "path": "loop"}],
+                                  [("remove_file", {"path": "loop"})], deciding)
+    assert files(ws) == before and not (ws / "loop").is_symlink() and step["grant_id"] == ids["outer"], task["result"]

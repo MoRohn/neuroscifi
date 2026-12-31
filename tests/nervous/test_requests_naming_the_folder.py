@@ -8,8 +8,8 @@ import time
 import pytest
 
 from nervous_loopkit import Scripted, T0, act, act_task, call, events, grant, handle, individual, rows, run
-from neuroscifi.nervous import intent, loop, placed, record
-from neuroscifi.nervous.levels import sandbox
+from neuroscifi.nervous import authority, intent, loop, placed, record
+from neuroscifi.nervous.levels import Operation, Target, sandbox
 from neuroscifi.nervous.policy import ORIGINAL, Policy
 from neuroscifi.webcortex import state
 
@@ -1138,6 +1138,42 @@ def test_at_inside_of_and_for_are_places_too(garden, where):
     assert action["outcome"] != "verified", task["result"]
     if where.endswith(("..", "~", "folder")):
         assert (ws / "plan.txt").exists() and action["outcome"] == "refused", task["result"]
+
+
+@pytest.mark.parametrize("said, kept", [("Remove loop.", False), ("Rename loop to ring.", False)])
+def test_a_link_to_the_folder_itself_may_go(garden, said, kept):
+    """F6: what is removed or moved is the link."""
+    ws = garden[2]
+    (ws / "loop").symlink_to(ws)
+    goal, calls = ([{"p": "file_absent", "path": "loop"}], [("remove_file", {"path": "loop"})]) if said.startswith("Remove") else \
+        ([moved("loop", "ring")], [move("loop", "ring")])
+    action, _gateway, task = ask(garden, said, goal, calls)
+    assert not os.path.lexists(ws / "loop") and (ws / "plan.txt").exists() and ws.is_dir(), task["result"]
+
+
+@pytest.mark.parametrize("path", [".", "./", "loop/", "loop//", "loop/.", "shed/..", "../garden", "loop/../../garden", "shed/back", "../outside", "loop"])
+@pytest.mark.parametrize("kind", ["remove_path", "move_path", "write_file", "make_dir"])
+def test_the_granted_folder_itself_is_never_changed_by_its_own_grant(garden, tmp_path, kind, path):
+    """F6: through every spelling and link, `authority.matches` admits only the entry that is a link in the folder."""
+    db, _path, ws = garden
+    (ws / "loop").symlink_to(ws)
+    (ws / "shed" / "back").symlink_to(ws)
+    (ws.parent / "outside").symlink_to(ws)
+    (held,) = authority.load(db)
+    target = f"{ws}/{path}"
+    op = Operation(kind, "cli", "edit", "enter_text", 0, (Target("path", target),), {"path": path})
+    link = kind in ("remove_path", "move_path") and path in ("loop", "shed/back")
+    assert authority.matches(held, op, None) is link
+
+
+def test_a_link_out_of_the_folder_is_still_no_entry_of_it(garden, tmp_path):
+    db, _path, ws = garden
+    (tmp_path / "far").mkdir()
+    (ws / "out").symlink_to(tmp_path / "far")
+    (held,) = authority.load(db)
+    for path in ("out", "out/x"):
+        op = Operation("remove_path", "cli", "edit", "enter_text", 0, (Target("path", str(ws / path)),), {"path": path})
+        assert not authority.matches(held, op, None)
 
 
 @pytest.mark.parametrize("said", [
