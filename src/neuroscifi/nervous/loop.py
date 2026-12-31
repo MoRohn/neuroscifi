@@ -489,6 +489,11 @@ def _said(loop) -> str:
     return held.said if held is not None else loop.objective
 
 
+def _folder(env) -> str:
+    """The place's folder with its links resolved, which only this machine's own can be here."""
+    return (os.path.realpath if env.device == "home" else os.path.normpath)(env.root or "/")
+
+
 def _own_name(loop, rel: str) -> bool:
     held = getattr(loop, "placed", None)
     return held is not None and held.own_name(rel)
@@ -681,6 +686,7 @@ class Loop:
         self.kind_checks: list = []         # ... what that comparison found, as the checks it amounts to (uncovered)
         self.unread_checks: list = []       # Day 1 package 5: proposed checks of a record no name read or said names
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+        self.trashed: list[str] = []                # what went to the trash of another granted folder (as_here)
         self.placed: placed.Placed | None = None    # what the request says of the place itself (read_place)
         self.kept_listing: dict | None = None  # Day 1 package 7: the first look's listing a resumed run's checkpoint kept
         held = self.s.task.get("checkpoint") or {}
@@ -2038,7 +2044,7 @@ class Loop:
             return self.refused(n, it, op, decision.reason, reserved=reserved, unstated=decision.unstated)
         self.refusals = 0
         self.last_grant = decision.grant_id
-        self.env = self.env_for(decision.grant_id) or self.env       # O1: the place of the grant decide chose
+        self.stay(self.env_for(decision.grant_id))                   # O1: the place of the grant decide chose
         with self.track("predicting", f"expected result of step {n}"):
             self.event("stage", {"phase": "predict", "step": n, "predicates": len(preds)})
         self.pending = _Pending(n, op, self.s.providers[op.level], it, {"how": how, "target": target, "value": value,
@@ -2283,10 +2289,11 @@ class Loop:
             if self.refusals >= REFUSALS_IN_A_ROW:
                 self.word = "refused_repeatedly"
             return
-        self.env = env
+        act, at = self.acted_in(op, env)
+        self.stay(env)
         try:
-            pending.effect = pending.provider.perform(op, env,
-                                                      stop=lambda: self.stop_word(performing=True) is not None)
+            pending.effect = self.as_here(pending.provider.perform(
+                act, at, stop=lambda: self.stop_word(performing=True) is not None), at)
         except Exception:                          # a provider's own failure is the operation's error
             pending.effect = Effect("error", "crashed", 0)
         effect = pending.effect
@@ -2308,6 +2315,43 @@ class Loop:
                              "ms": effect.ms})
         if effect.result == "error":
             self.event("error", {"phase": "act", "step": pending.n, "error": effect.error})
+
+    def stay(self, env) -> None:
+        """The task's place takes the settings of the grant that decided (O1), and never its folder: with a folder and
+        one inside it both granted, every path of the plan, the look and the read-back is one of the folder looked at."""
+        if env is not None and (env.kind not in environments.ROOTED or _folder(env) == _folder(self.env)):
+            self.env = env
+
+    def acted_in(self, op: Operation, env):
+        """(the operation, the environment) to perform with, so that the path acted on is the path decided on: when the
+        grant that decided is of another folder than the one the operation's paths are written from (a folder inside it,
+        or around it), a change is made in that grant's own folder, by its settings and with its trash, its paths
+        written from there; a look stays as written, from the folder looked at."""
+        if env.kind not in environments.ROOTED or _folder(env) == _folder(self.env):
+            return op, env
+        env = replace(env, id=self.env.id)
+        if verify.reads(op, env):
+            return op, replace(env, root=self.env.root)
+        here, there = _folder(self.env), _folder(env)
+        return replace(op, args=op.args | {k: os.path.relpath(os.path.normpath(os.path.join(here, op.args[k])), there)
+                                           for k in ("path", "to") if isinstance(op.args.get(k), str)}), env
+
+    def as_here(self, effect: Effect, env) -> Effect:
+        """The effect of a change made in another granted folder, its paths written from the folder looked at. The note
+        of a removal stays as it is: the trash of the folder acted in, which `nsf nervous trash` reads by it."""
+        if env.kind not in environments.ROOTED or _folder(env) == _folder(self.env):
+            return effect
+        here, there = _folder(self.env), _folder(env)
+
+        def back(held: dict) -> dict:
+            return held | {k: os.path.relpath(os.path.join(there, held[k]), here) for k in ("path", "from", "to")
+                           if isinstance(held.get(k), str)}
+        undo = effect.undo
+        if undo is not None and str(undo.get("from") or "").startswith(TRASH + "/"):
+            self.trashed.append(back(undo)["from"])
+        elif undo is not None:
+            undo = back(undo)
+        return replace(effect, facts=back(effect.facts), undo=undo)
 
     def undo_checkpoint(self) -> dict:
         """The checkpoint that keeps the undo notes; with no step verified yet, without the episode, so a run after a
@@ -2343,8 +2387,10 @@ class Loop:
         rolled back (nothing is charged twice), and the Environment is built from the grant that decision chose, its
         network only when the operation needs it (O1, O2)."""
         env = self.env_for(pending.grant_id)
-        if env is None:
+        if env is None or self.env_for(self.env.grant_id) is None:      # (the folder looked at must be granted still)
             return None, "grant_revoked"
+        if env.kind in environments.ROOTED:
+            env = replace(env, root=self.env.root)
         self.db.execute("BEGIN IMMEDIATE")
         try:
             decision = authority.decide(self.db, self.context(performing=True), pending.op, env, self.now(),
@@ -2667,6 +2713,9 @@ class Loop:
             if not isinstance(first, dict) or not isinstance(last, dict):
                 return [], "not_read"
             first = dict(first)
+            # what a removal under the grant of a folder inside this one put in that folder's trash (`as_here`)
+            last = {k: v for k, v in last.items() if k in first or not any(
+                t == k or t.startswith(k + "/") or k.startswith(t + "/") for t in self.trashed)}
             # v1 F1 (review MEDIUM-2): the listing itself cut at its limit (not the percept's entity cap)
             cut = len(first) >= pc.MAX_FILES or len(last) >= pc.MAX_FILES
             explained, self.kind_whole = self.kind_moves(first, last)

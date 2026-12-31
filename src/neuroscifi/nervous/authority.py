@@ -687,6 +687,9 @@ def _permanent(op) -> bool:
     return isinstance(args, Mapping) and args.get("permanent") is True
 
 
+_CHANGES_PATHS = ("remove_path", "move_path", "write_file", "make_dir")
+
+
 def matches(grant: Grant, op, env) -> bool:
     """Whether `grant`'s scope admits the operation kind and matches every target of `op` (module doc)."""
     kind, level = getattr(op, "kind", None), getattr(op, "level", None)
@@ -696,6 +699,14 @@ def matches(grant: Grant, op, env) -> bool:
     if not pairs or any(k not in SCOPE_TARGETS[grant.scope_kind] for k, _ in pairs):
         return False
     value = grant.scope_value
+    own = _detail(grant).get("cwd") if grant.scope_kind == "command_family" else \
+        value if grant.scope_kind == "path_prefix" else None
+    if own is not None and kind == "run" and isinstance(at := getattr(env, "root", None), str) \
+            and os.path.realpath(at) != os.path.realpath(own):
+        return False        # a command runs in its place's folder and names paths from there: only that folder's grant
+    if grant.scope_kind == "path_prefix" and kind in _CHANGES_PATHS \
+            and any(_real(v) == _real(value) for k, v in pairs if k == "path"):
+        return False        # the folder itself is no entry of it: a grant of the folder around it may remove or move it
     if grant.scope_kind == "command_family":
         cwd = _detail(grant).get("cwd")
         if kind in ("list_dir", "read_file"):         # X2: only paths inside the grant's own folder, nothing else
