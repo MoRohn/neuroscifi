@@ -542,9 +542,9 @@ _NEW_ONE = re.compile(r"(?<![\w'])(?:new|separate|another|different|second)\s+(?
 
 
 def _in_path(text: str, verb) -> bool:
-    """The word is part of a file name or a path ("remove.txt", "/x/remove/a.txt"): a name, no verb."""
-    word = re.search(r"\S*$", text[:verb.start()]).group(0) + verb.group(0) + re.match(r"\S*", text[verb.end():]).group(0)
-    return re.search(r"/|\.\w", word.strip(_EDGE)) is not None
+    """The word begins or stands inside a file name ("remove.txt", "/x/remove/a.txt"), an extension following in the
+    same word: a name, no verb. What stands before it never makes it one ("old.txt,copy", "delete/remove a.txt")."""
+    return re.match(r"[\w./-]*\.\w", text[verb.end():]) is not None
 
 
 def asks_on(path: str, how: str | None, objective: str) -> bool:

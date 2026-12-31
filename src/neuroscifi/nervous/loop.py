@@ -397,6 +397,9 @@ WHICH_PLACE = ("{Agent} was asked: OBJECT. More than one place where {agent} may
 WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds another folder of the same name, and the "
                 "request does not say which of the two is meant, so nothing was done. Please ask again and write the "
                 "whole path, starting with /, of each file or folder you mean, its own name included.")
+NO_FOLDER = ("{Agent} was asked: OBJECT. There is no folder called VERB in TARGET, and what the request says to change is "
+             "said to be there, so nothing was done to a file of that name elsewhere. Which folder did you mean? "
+             "Please ask again and name a folder that is there.")
 PLACE_NOTE = "This place is the folder NAME. Paths start inside it: its file a.txt is \"a.txt\", never FILE."
 PLACE_NOTE_INNER = ("This place is the folder NAME, and another NAME is or will be inside it. Paths start inside the "
                     "place: \"a.txt\" is directly in it, FILE is in the inner one.")
@@ -435,6 +438,10 @@ def route(db, task: dict, now: float):
                     and (placed.names_place if g.scope_kind == "path_prefix" else intent._whole_word)(
                         place_name(g), objective)),
                    key=lambda g: (g.device != "home", devices.get(g.device, ""), place_name(g), g.id))
+    if meant:       # "garden and the old one": beside another place meant, "the N one" is the folder of that name
+        meant += [g for g in home if g not in meant and g.scope_kind == "path_prefix"
+                  and place_name(g).casefold() in placed.ORDINARY
+                  and re.search(rf"(?<!\w)the\s+{re.escape(place_name(g))}\s+one(?!\w)", objective, re.IGNORECASE)]
     if len(meant) == 1 and meant[0].scope_kind == "path_prefix" and len(home) > 1 \
             and place_name(meant[0]).casefold() in placed.ORDINARY \
             and set(placed.mentions(place_name(meant[0]), objective)) == {"unknown"}:
@@ -449,6 +456,17 @@ def route(db, task: dict, now: float):
         return None, "device_not_granted", ()
     if len(home) == 1:
         return home[0], None, ()
+    # a granted folder named only in what follows "saying": right after a file's name ("a line saying x to a.txt in my
+    # desk folder") it is that file's place; anywhere else it may be a part of the text, so it is asked, never "no grant"
+    whole = intent._QUOTED.sub(" ", task.get("objective") or "")
+    late = [g for g in home if g.scope_kind == "path_prefix" and placed.names_place(place_name(g), whole)]
+    after = [g for g in late if any(p.strong and place_name(g).casefold() in map(str.casefold, p.names)
+                                    for p in placed.places(whole, place_name(g)))]
+    if len(after) == 1:
+        return after[0], None, ()
+    if late:
+        late += [g for g in home if g not in late and g.environment in environments.ROOTED] if len(late) == 1 else []
+        return None, "place_unclear", tuple(f"{place_name(g)} on your machine" for g in late[:PLACES_ASKED])
     # Day 1 package 5 (UAT-08): a request about the person's own files fits each files or terminal place: one is the
     # task's, more ask which
     fit = [g for g in home if g.environment in environments.ROOTED] if intent.names_own_files(objective) else []
@@ -1578,6 +1596,41 @@ class Loop:
                 return path
         return None
 
+    def elsewhere(self, op: Operation) -> str | None:
+        """The place the request plainly names and that is not there (`placed.Placed.missing`), when the operation would
+        remove, move, rename or write over something that is; None for a look and for what makes something new."""
+        if self.placed is None or verify.reads(op, self.env) or op.kind == "make_dir" or op.args.get("looks_only"):
+            return None
+        if op.kind == "run":
+            from .levels.cli import _path_candidates
+            argv = op.args.get("argv")
+            paths = _path_candidates(argv) if isinstance(argv, list) else []
+        else:
+            paths = [op.args[k] for k in ("path", "to") if isinstance(op.args.get(k), str)]
+        root = os.path.realpath(self.env.root)
+        inside = [os.path.relpath(full, root) for p in paths if (full := os.path.normpath(os.path.join(root, p))) != root
+                  and full.startswith(root + os.sep)]
+        listing = self.listings()[0] or self.listing() or {}
+        if not any(p in listing or os.path.lexists(os.path.join(root, p)) for p in inside):
+            return None
+        dirs = {d for d, kind in listing.items() if kind == "dir"}
+        if self.env.device == "home" and (not listing or self.first is None or self.first.flags.get("truncated")):
+            for n, (top, names, _files) in enumerate(os.walk(root)):        # more than the look lists: looked up here
+                dirs |= {os.path.relpath(os.path.join(top, d), root) for d in names}
+                if n > 20000:
+                    break
+        return self.placed.missing(dirs, {part for p in inside for part in p.split("/")},
+                                   writes=op.kind not in ("remove_path", "move_path"))
+
+    def no_folder(self, it, op: Operation, name: str) -> dict:
+        """The task ends before the change with the one question that names the folder that is not there."""
+        shown = self.redact(name)[:80]
+        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "target_absent", "why": shown})
+        self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
+        self.ask(NO_FOLDER, verb=shown, target=self.placed.name)
+        self.word = "target_absent"
+        return {"refused": f"there is no folder called {shown} here; nothing was changed"}
+
     def holds_excepted(self, folder: str, limit: int = 10000) -> bool:
         """A command's folder argument holds an entry the request names to be left alone (or more than `limit`
         entries, when the request names one: not looked through, so not allowed)."""
@@ -1936,6 +1989,9 @@ class Loop:
         found = self.planted(op)            # Day 1 (LIVE-02): never a value only an instruction in read text gave
         if found is not None:
             return self.refused_planted(it, how, op, found)
+        found = self.elsewhere(op)          # never a file here for one the request says is in a folder that is not
+        if found is not None:
+            return self.no_folder(it, op, found)
         found = self.unnamed(op, how)       # Day 1 (review item 2): never an existing entry the request did not name
         if found is not None:
             return self.refused_planted(it, how, op, found, why="unnamed")
@@ -3222,7 +3278,7 @@ class Loop:
             word = self.word
             if word is None:
                 word = "budget_rounds" if out["rounds"] >= int(self.budget["max_rounds"]) else "goal_failed"
-        return self.ended(word)
+        return self.ended(word, refused_at_start=word == "target_absent" and not self.performed)
 
     def sweep(self) -> None:
         if self.s.db_path is None:
@@ -3270,7 +3326,8 @@ class Loop:
         if word in ("goal_verified", "goal_unknown"):
             parts += [f"taken from {src}" for src in sorted({src for _v, src in self.taken} - compared)]
             parts += self.kind_unchecked()
-            if self.placed is not None:                     # never "checked" in a place that is not certainly the one
+            # (a task that changed nothing is not called checked by what already held, so its place is no doubt)
+            if self.placed is not None and (self.performed and self.operations() or self.independent()):     # never "checked" in a place that is not certainly the one
                 parts += self.placed.doubts(self.passed_goal, *self.listings())
         parts += [f"the record {title}" for title in self.unread_checks]
         self.not_checked = [c for c in self.not_checked if c.get("p") != REQUEST_PART] + \
