@@ -541,6 +541,12 @@ _NEW_ONE = re.compile(r"(?<![\w'])(?:new|separate|another|different|second)\s+(?
                      r"(?<![\w'])a\s+copy(?![\w'])", re.IGNORECASE)
 
 
+def _in_path(text: str, verb) -> bool:
+    """The word is part of a file name or a path ("remove.txt", "/x/remove/a.txt"): a name, no verb."""
+    word = re.search(r"\S*$", text[:verb.start()]).group(0) + verb.group(0) + re.match(r"\S*", text[verb.end():]).group(0)
+    return re.search(r"/|\.\w", word.strip(_EDGE)) is not None
+
+
 def asks_on(path: str, how: str | None, objective: str) -> bool:
     """Security re-review P4-1 (above): whether the request asks for the change `how` (remove, move, or else a writing
     over) on the existing `path` it names."""
@@ -551,8 +557,8 @@ def asks_on(path: str, how: str | None, objective: str) -> bool:
         start = max([e.end() for e in re.finditer(_SENTENCE_END, text[:m.start()])] or [0])
         ends = [e.start() for e in re.finditer(_SENTENCE_END, text[m.end():])]
         sentence_end = m.end() + (ends[0] if ends else len(text) - m.end())
-        before = [v for v in _VERB_ANY.finditer(text, start, m.start())]
-        after = [v for v in _VERB_ANY.finditer(text, m.end(), sentence_end)]
+        before = [v for v in _VERB_ANY.finditer(text, start, m.start()) if not _in_path(text, v)]
+        after = [v for v in _VERB_ANY.finditer(text, m.end(), sentence_end) if not _in_path(text, v)]
         verb = before[-1] if before else after[0] if after else None
         if verb is None:
             continue

@@ -43,7 +43,6 @@ step rows are the same as in plan mode. Web, desktop and phone places keep the p
 from __future__ import annotations
 
 import json
-import os
 import posixpath
 
 from ..inference.jsonschema import check_schema
@@ -291,25 +290,24 @@ def step_messages(loop) -> list:
 
 # ---- one call ------------------------------------------------------------------------------------------------------
 
-def _rel(loop, path, *, looks: bool = False) -> str | None:
+def _rel(loop, path, *, looks: bool = False, by_kind: bool = False) -> str | None:
     """A path the model gave, relative to the place: '' and '/' are the place itself, an absolute path inside the
     place is made relative; None when it is no string or no text a record can hold (a lone surrogate), leaves the place by
     '..', or is an absolute path outside the place (security review T-1: it was once made relative by dropping its "/", and written inside the place). A relative
-    path that begins with the place's own name is read as `placed.Placed.at` says; `looks`: of a call that only reads."""
+    path that begins with the place's own name is read as `placed.Placed.at` says; `looks`: of a call that only reads;
+    `by_kind`: of a removal or a move, where a file code listed for the kind the request names is that file."""
     if not isinstance(path, str) or any("\ud800" <= c <= "\udfff" for c in path):
         return None
     path = path.strip()
     whole = bool(path.strip("/")) and path.startswith("/")
-    if whole:
-        roots = {r.rstrip("/") for r in (loop.env.root or "", os.path.realpath(loop.env.root or "/")) if r.strip("/")}
-        inside = [r for r in roots if path == r or path.startswith(r + "/")]
-        if not inside:
-            return None
-        path = path[len(inside[0]):]
-    path = posixpath.normpath(path.lstrip("/")) if path.strip("/") else "."
+    path = loop.inside(path) if whole else posixpath.normpath(path) if path.strip("/") else "."
+    if path is None:
+        return None
     if path == ".." or path.startswith("../") or len(path) > intent.MAX_PARAMETER:
         return None
-    return path if whole or loop.placed is None else loop.placed.at(path, looks=looks)
+    if whole or loop.placed is None or by_kind and path in loop.kind_set():
+        return path
+    return loop.placed.at(path, looks=looks)
 
 
 def intention_for(loop, name: str, args: dict):
@@ -334,7 +332,8 @@ def intention_for(loop, name: str, args: dict):
             {k: str(args[k]) for k in ("text", "ending") if args.get(k)} | {"count": str(args.get("what"))}
         return _intention(loop, "discover", path, {"path": path} | extra), "read", None
     keys = ("from", "to") if name == "move_file" else ("path",)
-    paths = {k: _rel(loop, args.get(k), looks=name in ("list_folder", "read_file")) for k in keys}
+    paths = {k: _rel(loop, args.get(k), looks=name in ("list_folder", "read_file"),
+                     by_kind=name == "remove_file" or k == "from") for k in keys}
     if name == "move_file" and paths["to"] == "." and paths["from"] not in (None, "."):     # to the place itself
         paths["to"] = posixpath.basename(paths["from"])
     if any(v is None or (v == "." and name != "list_folder") for v in paths.values()):
