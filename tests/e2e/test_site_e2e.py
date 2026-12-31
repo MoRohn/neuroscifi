@@ -194,7 +194,7 @@ def test_site_reduced_motion_stills_every_animation_but_the_figure(new_page, sit
         hero: document.getElementById('hero').className,
         gl: window.__site.heroGl,
         paused: document.getElementById('hero-pause').getAttribute('aria-pressed')})""")
-    assert state["built"] == 6 and not any(state["reduced"]), state
+    assert state["built"] == 7 and not any(state["reduced"]), state
     assert state["frames"] > 0, state
     assert page.evaluate("window.__site.figures.every(f => !!f.engine.skin)")       # the living body, not a drawn scene
     assert "gl-still" in state["hero"].split() and state["gl"] is None, state
@@ -745,6 +745,7 @@ def test_discover_full_size_links_follow_the_selected_theme(new_page, site):
             expect(link).to_be_visible()
             expect(link).to_have_attribute("href", re.compile(f"-{theme}\\.webp$"))
             assert link.get_attribute("href") == link.locator("img").get_attribute("src")
+        expect(page.locator(".away-shot a")).to_have_attribute("href", f"img/rest-card-{theme}.webp")
     page.get_by_role("link", name="Open full-size grocery comparison request").click()
     expect(page).to_have_url(re.compile(r"/img/omnimind-kept-light\.webp$"))
     assert page.locator("img").evaluate("img => img.naturalWidth") > 390

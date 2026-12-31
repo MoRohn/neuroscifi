@@ -246,7 +246,7 @@
         <li data-i="2"><b>Experience</b><span>It checks what happened after each task.</span></li>
         <li data-i="3"><b>Learning</b><span>It adapts to how you use it, within limits you can review.</span></li>
         <li data-i="4"><b>Consolidation</b><span>Sleep reviews the day and prepares a morning report.</span></li>
-        <li data-i="5"><b>Evolution</b><span>You decide whether to accept proposed new capabilities.</span></li>
+        <li data-i="5"><b>Evolution</b><span>New procedures are tried on a copy first. You can see each one and undo it.</span></li>
       </ol>
     </div>
   </div>
@@ -287,13 +287,17 @@
         <h3>Check the result</h3>
         <p>After renaming your list, Neuro looks in the folder again to confirm the new name. If it can’t verify the result, it tells you.</p>
       </li>
+      <li class="step" data-concept="thinking" data-word="Putting back">
+        <h3>Get a file back</h3>
+        <p>A file Neuro removes goes to a trash folder unless you chose to delete for good. For about a week, it also keeps the earlier version of a file it writes over, unless the file is large. When a file can be brought back, the report gives you the command. Changes made by a script or in a website, app or service can’t be undone this way.</p>
+      </li>
       <li class="step" data-concept="construction" data-word="Learning how">
-        <h3>Save a routine</h3>
-        <p>After several successful tries, Neuro can suggest a shortcut for a repeated task. It tests the steps before you decide whether to keep it as a skill.</p>
+        <h3>Turn repeats into a procedure</h3>
+        <p>When a request has worked three times in the same words, Neuro can turn it into a procedure. It tries the steps on a copy first and uses the procedure only for those words. You can undo it.</p>
       </li>
       <li class="step" data-concept="exploration" data-word="Reaching out">
         <h3>Take your questions with you</h3>
-        <p>In Pocket, you can ask a question, follow its progress or cancel it from your phone or tablet. If your computer is offline, Pocket can send your question when it reconnects. Start actions on your computer.</p>
+        <p>In Pocket, you can ask a question, follow its progress or cancel it from your phone or tablet. If your computer is offline, Pocket can send your question when it reconnects. You start actions on your computer. The one exception is <a href="#further">saving a public document</a>.</p>
       </li>
     </ol>
   </div>
@@ -309,6 +313,7 @@
   <div class="day wrap" id="day">
     <div class="day-track" aria-hidden="true">
       <div class="entity entity-small" data-concept="researching"></div>
+      <div class="entity entity-small" data-concept="construction"></div>
       <div class="entity entity-small" data-concept="resting"></div>
       <div class="entity entity-small" data-concept="growth"></div>
     </div>
@@ -318,6 +323,12 @@
         <h3>Answers you can check</h3>
         <p>Ask which bus goes to the park on Sunday. Neuro compares sources and shows you what it found. You choose which findings to keep for future answers.</p>
         <p class="tag tag-on">On in the standard install</p>
+      </li>
+      <li>
+        <p class="phase">In your breaks</p>
+        <h3>Rest</h3>
+        <p>While you’re away, Rest can turn a request you keep repeating into a procedure. It stops the moment you ask for something. <a href="#away">See how Rest works</a>.</p>
+        <p class="tag tag-off">Off until you turn it on</p>
       </li>
       <li>
         <p class="phase">By night</p>
@@ -334,6 +345,62 @@
     </ol>
   </div>
   <p class="aside wrap narrow">You can ask Neuro to forget a detail. It removes records based on that detail and marks any reports that still quote it. You can delete those reports too.</p>
+</section>
+
+<!-- 4b. Rest: what happens while you are away, beside the real card (site/img/rest-card-*.webp are the guide's own
+     reviewed pictures, docs/guide/assets, byte for byte: tests/test_site_replays.py) -->
+<section class="away" id="away" aria-labelledby="away-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Rest</p>
+    <h2 id="away-h">Step away. Neuro works on what you repeat.</h2>
+    <p class="body-l">Do you often ask for the same thing? With Rest on, Neuro can turn that request into a procedure of its own while you take a break.</p>
+    <p class="tag tag-off">Off until you turn it on</p>
+  </div>
+  <div class="away-in wrap">
+    <ol class="away-steps">
+      <li><h3>Ask as you always do</h3><p>Say you rename a list every week. Once the same request has worked three times in the same words, in a folder you allowed, Rest can pick it up.</p></li>
+      <li><h3>Take a break</h3><p>After about 30 minutes without you, Neuro tries the steps on a copy of the folder, never on your own files. The moment you ask for something, Rest stops.</p></li>
+      <li><h3>Ask again</h3><p>If the trials pass, Neuro uses the procedure the next time you ask in those words. Anything else is done the ordinary way.</p></li>
+      <li><h3>Keep it or undo it</h3><p>Each procedure is listed with the reason it’s there and an Undo button. Once you undo one, the same examples don’t bring it back.</p></li>
+    </ol>
+    <figure class="away-shot">
+      <a href="img/rest-card-light.webp" aria-label="Open full-size Rest card"><picture><source media="(prefers-color-scheme: dark)" srcset="img/rest-card-dark.webp"><img src="img/rest-card-light.webp" width="1800" height="1702" loading="lazy" decoding="async" class="shot" data-themed alt="The Rest card in the console. Rest is on. One procedure, to organize in your folders, is listed with the reason it was noticed and an Undo button."></picture></a>
+      <figcaption>The Rest card with one procedure, from three requests to rename a file.</figcaption>
+    </figure>
+  </div>
+  <div class="wrap narrow away-on">
+    <p>Turn Rest on with its switch under <b>Mind →&nbsp;Growth</b>, or run <code>nsf rest on</code>.</p>
+    <details class="tech">
+      <summary>How it works</summary>
+      <ul>
+        <li>Rest needs a folder you have allowed, and Neuro running on a computer that is awake. It is not available on a Mac yet.</li>
+        <li>It gives Neuro no new permission, asks you nothing and doesn’t use the language model.</li>
+        <li><code>nsf growth list</code> shows what Neuro noticed, what it put to use and what it left alone. <code>nsf growth undo ID</code> takes a procedure back.</li>
+        <li>Sleep can make such procedures at night too, even with Rest off.</li>
+        <li>While Rest is on, Neuro can also join two to four procedures for a request that needs them together. It tries the whole on a copy first.</li>
+        <li>If a procedure doesn’t work out, or none can be made, and Neuro may start web research by itself, Rest can look up how such a task is usually done. It sends only fixed, general words, never yours.</li>
+        <li>To find a good moment, your machine keeps the times of your breaks and when you last used Neuro. You can stop keeping breaks, or delete these times, on the same card. While Rest is on, your next use is noted again.</li>
+        <li>Prefer nights only? <code>nsf rest on --sleep-only</code> keeps this work inside Sleep (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/guide/REST.md">the Rest guide</a>).</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<!-- 4c. Six more things it does, in words: each one a row of docs/CAPABILITIES.md -->
+<section class="further" id="further" aria-labelledby="further-h">
+  <div class="wrap narrow">
+    <p class="eyebrow">Go further</p>
+    <h2 id="further-h">Make room for bigger plans.</h2>
+    <p class="body-l">When a picnic turns into a whole summer of plans, Neuro can keep each one in its place.</p>
+  </div>
+  <ul class="further-list wrap">
+    <li><h3>Keep projects apart</h3><p>Start a question with “for project Garden:” and Neuro keeps it, and what it finds, in that project. Details from one project stay out of answers in another.</p><p class="tag tag-on">On</p></li>
+    <li><h3>See what changed</h3><p>Ask “What changed since we last looked?” Neuro puts its earlier answer beside what’s new, names the source and says what isn’t settled yet.</p><p class="tag tag-on">On</p></li>
+    <li><h3>Look inside public files</h3><p>Point Neuro to a public PDF and a term to find, and it gives you the page numbers. From a public CSV file, ask for only the rows you need.</p><p class="tag tag-on">On</p></li>
+    <li><h3>Follow along on your phone</h3><p>Choose “Yes, share my history” when you add your phone to read what you asked on your computer. That phone can also ask Neuro to save a checked public document in a folder you allowed, unless you left Pocket out.</p><p class="tag tag-off">Off until you turn it on</p></li>
+    <li><h3>Run a script</h3><p>In a folder you allow, ask Neuro to run a script you trust. It runs in a closed space with no access to the network.</p><p class="tag tag-on">On, once you allow a place</p></li>
+    <li><h3>Answer once</h3><p>Asked the same kind of question again and again? For most kinds, you can choose “Skip the approval on these going forward” on your computer. Your limits still apply, and you can switch the question back on under <b>Autonomy →&nbsp;Approvals</b>.</p><p class="tag tag-on">On, asked until you choose</p></li>
+  </ul>
 </section>
 
 <!-- 7. Discover the rest: five things it does, each a short claim beside its real screens or recorded states. With
@@ -401,7 +468,7 @@
         <p>Prefer shorter replies? You can review how Neuro has adapted to your conversations and undo a change.</p>
         <h3>Sleep</h3>
         <p class="tag tag-on">On in the standard install</p>
-        <p>Leave Neuro running and your computer awake. Sleep is on by default from 11 pm to 6 am local time. Change the hours or turn it off in Mind → Growth → Sleep.</p>
+        <p>Leave Neuro running and your computer awake. Sleep is on by default from 11 pm to 6 am local time. If you ask for something at night, Sleep gives way to you. Change the hours or turn it off in Mind → Growth → Sleep.</p>
         <details class="tech"><summary>How it works</summary><ul>
           <li>Safety rules, privacy and permissions do not change. The separate <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/learning/STATUS.md">learning cycle</a> is marked “Experimental, off by default”.</li>
           <li>Sleep budgets 90 minutes of work and up to eight research tasks per cycle. Follow-ups share the daily research allowance and findings stay provisional (<a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/sleep/README.md">Sleep</a>; <a href="https://github.com/MoRohn/neuroscifi/blob/main/docs/mcs/README.md">the metaplastic system</a>).</li>

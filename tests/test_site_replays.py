@@ -212,6 +212,8 @@ def test_site_walkthrough_claims_stay_inside_what_the_release_shows(built):
     rest = _visible_text(html[html.index('id="rest"'):end])
     text = _visible_text(html[start:html.index('id="meet"')]) + " " + rest     # the sections between are not j2's
     assert _overclaims(text) == []
+    # Rest and the six further entries (2026-12-30) are held to the same rule
+    assert _overclaims(_visible_text(_section(html, "away") + _section(html, "further"))) == []
     assert "Experimental, off by default" in rest
     # the figures of the live run are in the register, not on the page; what a person needs to know before trying is
     status = _visible_text(html[html.index('id="action-status"'):html.index('id="evolves"')])
@@ -329,6 +331,22 @@ def test_site_rest_shows_real_screens_and_recorded_states_in_one_frame_each(buil
     assert all('loading="lazy"' in tag for tag in re.findall(r"<img [^>]*>", rest))      # lazy, as before
     for tag in ("On in the standard install", "On, once you allow a place", "Experimental, off by default"):
         assert tag in rest
+
+
+def test_site_rest_section_says_it_is_off_and_shows_the_guides_own_card(built):
+    """docs/CAPABILITIES.md's Rest row and docs/guide/REST.md: off until you turn it on, three times in the same words,
+    tried on a copy, stops when you ask, undo; the picture is the guide's reviewed one, never a copy that drifted."""
+    away = _section((built / "index.html").read_text(encoding="utf-8"), "away")
+    text = _visible_text(away)
+    for said in ("Off until you turn it on", "three times in the same words", "on a copy of the folder", "Rest stops",
+                 "Undo button", "is not available on a Mac yet"):
+        assert said in text, said
+    for command in ("nsf rest on", "nsf growth list", "nsf growth undo ID", "nsf rest on --sleep-only"):
+        assert f"<code>{command}</code>" in away, command
+    for theme in ("light", "dark"):
+        name = f"rest-card-{theme}.webp"
+        assert f"img/{name}" in away
+        assert (built / "img" / name).read_bytes() == (ROOT / "docs" / "guide" / "assets" / name).read_bytes(), name
 
 
 def html_escape(text: str) -> str:

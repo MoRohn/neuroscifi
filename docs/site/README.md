@@ -18,7 +18,7 @@ sandbox. The installer and the published page must still pass the qualification 
 
 | Path | What it is |
 |---|---|
-| [`site/index.html`](../../site/index.html) | the page: hero, then the walkthrough's `#work` and `#change`, the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` ("Download, open, say hello.": one Get NeuroSF button to `get/`, where it runs, no command), with the walkthrough's `#rest` before `#experience` |
+| [`site/index.html`](../../site/index.html) | the page: hero, then the walkthrough's `#work` and `#change`, the sections `#meet`, `#beyond`, `#action`, `#evolves`, `#experience`, `#begin` ("Download, open, say hello.": one Get NeuroSF button to `get/`, where it runs, no command), with the walkthrough's `#rest` before `#experience`. `#away` (Rest, off until turned on, beside its card) and `#further` (six more features, in words) stand between `#evolves` and `#rest` |
 | [`site/site.css`](../../site/site.css) | GitHub light and dark palettes, layout and controls over the product design files |
 | [`site/site.mjs`](../../site/site.mjs) | the choreography: the entity figures, the hero tour, the tabs and themed screenshots |
 | [`site/appearance.mjs`](../../site/appearance.mjs) | Light, Dark and Follow system in each header. The default follows the device. The app theme adapter keeps the footer, other tabs and future visits in sync using `nsf.theme` on the Pages origin. |
@@ -29,7 +29,7 @@ sandbox. The installer and the published page must still pass the qualification 
 | [`site/get/get.mjs`](../../site/get/get.mjs), [`get.css`](../../site/get/get.css), [`get-boot.js`](../../site/get/get-boot.js) | the switch, Copy and the figure; the layout; the download picked before first paint |
 | [`scripts/install/install.sh`](../../scripts/install/install.sh) | the installer, served at the site root as `install.sh` with `install.sh.sha256`, and the source of the two downloads |
 | [`site/404.html`](../../site/404.html), [`robots.txt`](../../site/robots.txt), [`sitemap.xml`](../../site/sitemap.xml) | the rest of what Pages serves |
-| [`site/img/`](../../site/img) | the hero picture, in three widths |
+| [`site/img/`](../../site/img) | the hero picture, in three widths, and the Rest card in light and dark (byte copies of `docs/guide/assets/rest-card-*.webp`) |
 | [`scripts/site/build_site.py`](../../scripts/site/build_site.py) | the build |
 | [`scripts/site/releases.py`](../../scripts/site/releases.py) | the installer's GitHub release (its files, checked through the API) and the downloads count |
 | [`scripts/site/check_links.py`](../../scripts/site/check_links.py) | the relative-link checker for the README and the guide |

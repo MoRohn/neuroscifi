@@ -279,7 +279,7 @@ if (cycle) {
 const reveal = new IntersectionObserver((es) => {
   for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); reveal.unobserve(e.target); }
 }, { rootMargin: '0px 0px -8% 0px' });
-for (const el of document.querySelectorAll('.beyond > *, .action > *, .evolves > *, .rest .seq, .experience > *, .begin .wrap > *')) {
+for (const el of document.querySelectorAll('.beyond > *, .action > *, .evolves > *, .away > *, .further > *, .rest .seq, .experience > *, .begin .wrap > *')) {
   el.classList.add('reveal');
   reveal.observe(el);
 }
@@ -318,7 +318,7 @@ function themedShots() {
   if (report) report.href = `img/console-research-${dark ? 'dark' : 'light'}.webp`;
   for (const img of document.querySelectorAll('img[data-themed]')) {
     const src = img.getAttribute('src').replace(/-(light|dark)\.webp$/, `-${dark ? 'dark' : 'light'}.webp`);
-    const fullSize = img.closest('a.frame');
+    const fullSize = img.closest('a.frame, .away-shot a');
     if (fullSize) fullSize.setAttribute('href', src);
     const source = img.parentElement.querySelector('source');
     if (source) source.remove();
