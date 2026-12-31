@@ -4,6 +4,31 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
+## 1.1.7 (2026-12-31)
+
+This release updates the website and the guides. The product's own code is the same as in 1.1.6 apart from the
+version number, so your Neuro agent works as before.
+
+- The [website](https://morohn.github.io/neuroscifi/) has a new section on Rest: what it does while you are away, that it
+  is off until you turn it on, and how to undo what it learned, beside a picture of the real card. Rest also has its own
+  column in the website's picture of the day, between your questions and Sleep.
+- A new section, *Go further*, shows six things Neuro could already do: keep projects apart, show what changed since you
+  last looked, look inside public PDF and CSV files, let your phone follow your computer's work, run a script you trust
+  in a folder you allow, and skip an approval you are asked for often.
+- The website now says how to get a file back that Neuro removed or wrote over, and when that is not possible. It also
+  says that Neuro puts a procedure to use itself once its trials pass, and that you can undo it.
+- The README's short overview now also covers approvals, following along on your phone, projects, the figure and Rest.
+  The [Rest guide](docs/guide/REST.md) shows the Rest card.
+- Corrected in the guide and in the list of capabilities: the earlier version of a file Neuro wrote over is kept for
+  about a week, or less when more than 256 MiB is kept in all, and not at all for a file over 8 MiB. The pages named no
+  limit before.
+- Corrected: a procedure that can be tried in a copy of the folder is put to use without you once enough trials pass.
+  The guide said it waited for you to adopt it. One that cannot be tried in a copy, such as one for a website, does wait.
+- Corrected: the console's **Trash** page can bring files back, with **Restore** for a removed file and **Put back** for
+  an earlier version. The pages said that no page could undo an action.
+- For the planned five-night test of Rest and Sleep, which has not been run: its requests and its worker now keep to a
+  settings folder of their own, and the check before the start refuses a worker that would use yours.
+
 ## 1.1.6 (2026-12-29)
 
 - Find wording in public PDFs, filter public CSV files and carry the verified source into a follow-up request.
