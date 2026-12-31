@@ -673,12 +673,15 @@ ELSEWHERE = ["in my Documents folder", "in the files folder", "in the folder tas
              'in the "Documents" folder', "from my Documents directory", "in ~/Documents", "in docs/old"]
 
 
-@pytest.mark.parametrize("where", ELSEWHERE)
-@pytest.mark.parametrize("said, goal, calls", [
+CHANGES = [
     ("Delete plan.txt WHERE.", [{"p": "file_absent", "path": "plan.txt"}], [("remove_file", {"path": "plan.txt"})]),
     ("Rename plan.txt WHERE to b.txt.", [moved("plan.txt", "b.txt")], [move("plan.txt", "b.txt")]),
     ("Write hello to plan.txt WHERE.", [{"p": "same_text", "path": "plan.txt", "text": "hello"}],
-     [("write_file", {"path": "plan.txt", "content": "hello"})])])
+     [("write_file", {"path": "plan.txt", "content": "hello"})])]
+
+
+@pytest.mark.parametrize("where", [w for w in ELSEWHERE if w != "in the gardens folder"])     # its own plural: below
+@pytest.mark.parametrize("said, goal, calls", CHANGES)
 def test_a_change_to_a_file_of_another_folder_is_not_made_here(garden, where, said, goal, calls):
     """B1 (b): nothing changes, and the one question names the folder that is not there."""
     db, _path, ws = garden
@@ -717,12 +720,12 @@ def test_a_folder_that_is_there_is_not_another_place(garden):
 
 
 @pytest.mark.parametrize("said, missing", [
-    ("Delete a.txt in my to do folder.", None), ("Delete a.txt in the Old Things folder.", None),
-    ("Delete a.txt in the Things folder.", "Things"), ("Delete a.txt in my folder called to do.", None),
+    ("Delete a.txt in my to do folder.", None), ("Delete a.txt in the Old Things folder.", "Old Things"),
+    ("Delete a.txt in the Things folder.", "Things"), ("Delete a.txt in my folder called to do.", "to do"),
     ("Delete a.txt in my new Documents folder.", "Documents"), ("Delete a.txt in the new folder Documents.", "Documents"),
     ("Delete a.txt in the new folder called Documents.", "Documents"), ("Delete a.txt in the same folder.", None),
     ("Delete a.txt in the folder and keep the rest.", None), ("Delete a.txt in the folder permanently.", None),
-    ("Delete a.txt from ~/old.", "~/old"), ("Delete a.txt from shed.", None), ("Delete a.txt in to do/x.", None),
+    ("Delete a.txt from ~/old.", "~/old"), ("Delete a.txt from shed.", "shed"), ("Delete shed/a.txt from shed.", None), ("Delete a.txt in to do/x.", None),
     ("Make a folder called Documents and move a.txt to the Documents folder.", None),
     ("Delete a.txt that says it is in the blue folder.", None),
     ("Delete the line saying go home from a.txt in my blue folder.", "blue"),
@@ -731,7 +734,8 @@ def test_a_folder_that_is_there_is_not_another_place(garden):
     ("Make an archive folder, then put a.txt in the archive folder.", None)])
 def test_which_place_is_missing(said, missing):
     found = placed.read(said, "garden", [ROOT], FLAT | {"Old Things": "dir", "to do": "dir"})
-    assert found.missing({"shed", "Old Things", "to do"}, {"a.txt"}, writes=False) == missing, placed.places(said, "garden")
+    assert found.missing({"shed", "Old Things", "to do"}, {next((t for t in said.split() if "a.txt" in t), "a.txt").rstrip(".")},
+                         writes=False) == missing, placed.places(said, "garden")
 
 
 @pytest.mark.parametrize("said", ["Change the folder from /usr/a to /usr/b in app.ini.", "Change 10/12 to 11/12 in app.ini.",
@@ -799,12 +803,33 @@ def test_a_verb_beside_a_slash_or_a_comma_is_still_the_verb(tmp_path, risk, said
     db.close()
 
 
+def took(call) -> float:
+    """The shortest of three runs, so a busy machine is no reason to fail."""
+    out = []
+    for _ in range(3):
+        start = time.perf_counter()
+        call()
+        out.append(time.perf_counter() - start)
+    return min(out)
+
+
 def test_the_verbs_of_a_long_request_are_found_quickly():
-    """B3: 0.77 s before, 0.05 s without the backward search."""
-    start = time.perf_counter()
-    intent.asks_on("a.txt", "move", ("a.txt move " * 190)[:2000])
-    placed.read(("a.txt in my x folder, " * 100)[:2000], "garden", [ROOT], FLAT).doubts([there("x")], FLAT)
-    assert time.perf_counter() - start < 3
+    """B3: the slow version searched the text before each verb from its start, so a request four times as long took
+    fourteen times as long; now it takes four. A comparison with the size, so the machine's speed does not matter."""
+    def one(size):
+        return took(lambda: [intent.asks_on("a.txt", "move", "a.txt move " * size) for _ in range(5)])
+    assert one(1600) < 8 * one(400)
+
+
+def test_many_folders_and_many_places_are_looked_up_quickly():
+    """S-L1: 160 places against 3,000 folders took 6.3 s in `_beside` alone, a pattern built for each pair."""
+    names = {f"folder number {n}": "dir" for n in range(3000)} | FLAT
+    said = "Make a folder called x. " + "next to the " * 160
+    found = placed.read(said, "garden", [ROOT], names)
+    assert took(lambda: found.doubts([there("x")], names, names | {"x": "dir"})) < 1.5
+    said = "Delete a.txt " + "in the x folder " * 120
+    found = placed.read(said, "garden", [ROOT], names)
+    assert took(lambda: found.missing(set(names), ["a.txt"], writes=False)) < 1.5
 
 
 @pytest.mark.parametrize("said", ["Delete ROOT>plan.txt.", "Delete ROOT'plan.txt.", "Delete ROOT<evil/plan.txt."])
@@ -935,3 +960,229 @@ def test_a_check_that_a_file_is_not_there_is_no_evidence_of_the_folder_it_names(
     action, _gateway, task = ask(garden, "Make a folder called receipts in my Documents folder.",
                                  [{"p": "file_absent", "path": "Documents/receipts"}, there("receipts")], [make("receipts")])
     assert action["outcome"] != "verified", task["result"]
+
+
+# ---- round three: the other folder is there -----------------------------------------------------------------------------
+
+THERE = [("in my Documents folder", "Documents"), ("in the documents folder", "documents"), ("in the files folder", "files"),
+         ("in the folder tasks", "tasks"), ("in the tasks folder", "tasks"), ("in the gardens folder", "gardens"),
+         ("in the gardening folder", "gardening"), ("in the folder called Music", "Music"), ('in the "Documents" folder', "Documents"),
+         ("from my Documents directory", "Documents"), ("in docs/old", "docs/old"), ("in tasks", "tasks"), ("in lists", "lists"),
+         ("at records", "records"), ("inside of the Documents folder", "Documents"), ("which is in the tasks folder", "tasks"),
+         ("in my old things folder", "old-things"), ("in shed", "shed")]
+
+
+@pytest.mark.parametrize("same", [True, False])
+@pytest.mark.parametrize("where, folder", THERE)
+@pytest.mark.parametrize("said, goal, calls", CHANGES)
+def test_a_file_that_is_not_in_the_folder_named_is_not_changed(garden, where, folder, same, said, goal, calls):
+    """F1: the folder is there, with a file of the same name in it or without."""
+    db, _path, ws = garden
+    (ws / folder).mkdir(parents=True, exist_ok=True)
+    (ws / folder / ("plan.txt" if same else "other.txt")).write_text("other\n")
+    before = tree(ws)
+    action, _gateway, task = ask(garden, said.replace("WHERE", where), goal, calls)
+    assert tree(ws) == before and (ws / "plan.txt").read_text() == "water on Monday\n", task["result"]
+    assert action["outcome"] == "refused", task["result"]
+    (question,) = rows(db, "pending")
+    assert folder.rsplit("/", 1)[-1] in question["question"], question["question"]
+
+
+WRITTEN = [t for t in THERE if t[1] != "old-things"]        # written otherwise than it is named, a change to it is refused
+
+
+@pytest.mark.parametrize("where, folder", WRITTEN)
+@pytest.mark.parametrize("said, goal, calls", [
+    ("Delete plan.txt WHERE.", lambda f: [{"p": "file_absent", "path": f + "/plan.txt"}],
+     lambda f: ("remove_file", {"path": f + "/plan.txt"})),
+    ("Rename plan.txt WHERE to b.txt.", lambda f: [moved(f + "/plan.txt", f + "/b.txt")],
+     lambda f: move(f + "/plan.txt", f + "/b.txt"))])
+def test_the_file_in_the_folder_named_is_changed(garden, where, folder, said, goal, calls):
+    """F1, the right step after the wrong one: the model is told which file is meant, and that one is changed."""
+    ws = garden[2]
+    (ws / folder).mkdir(parents=True, exist_ok=True)
+    (ws / folder / "plan.txt").write_text("other\n")
+    wrong = [("remove_file", {"path": "plan.txt"})] if said.startswith("Delete") else [move("plan.txt", "b.txt")]
+    action, gateway, task = ask(garden, said.replace("WHERE", where), goal(folder), [*wrong, calls(folder)])
+    assert (ws / "plan.txt").exists() and not (ws / folder / "plan.txt").exists(), task["result"]
+    assert f"{folder}/plan.txt" in json.dumps(gateway.requests[-2]["messages"])
+    if where not in ("in the gardens folder", "at records", "in docs/old"):       # (docs/old: said as one path, not covered)
+        assert action["outcome"] == "verified", task["result"]
+
+
+@pytest.mark.parametrize("where, folder", WRITTEN)
+def test_a_new_thing_beside_the_folder_named_is_not_checked(garden, where, folder):
+    ws = garden[2]
+    (ws / folder).mkdir(parents=True, exist_ok=True)
+    said = f"Make a folder called receipts {where}."
+    for goal in ([there("receipts")], [there("receipts"), there(folder)], [there("receipts"), {"p": "file_absent", "path": folder + "/receipts"}]):
+        action, _gateway, task = ask(garden, said, goal, [make("receipts")])
+        assert (ws / "receipts").is_dir() and action["outcome"] != "verified", task["result"]
+        (ws / "receipts").rmdir()
+    action, _gateway, task = ask(garden, said, [there(folder + "/receipts")], [make(folder + "/receipts")])
+    assert action["outcome"] == "verified" or where in ("in the gardens folder", "at records", "which is in the tasks folder"), task["result"]
+
+
+def test_two_results_that_changed_places_are_not_checked(garden):
+    for name in ("tasks", "records"):
+        (garden[2] / name).mkdir()
+    said = "Make a folder called one in the tasks folder and a folder called two in the records folder."
+    action, _gateway, task = ask(garden, said, [there("tasks/two"), there("records/one")], [make("tasks/two"), make("records/one")])
+    assert action["outcome"] != "verified", task["result"]
+
+
+# ---- round three: requests that name no other place for the file ---------------------------------------------------------
+
+@pytest.mark.parametrize("name, where, outcome", [
+    ("meeting-notes", "in my meeting notes folder", "verified"), ("meeting_notes", "in the meeting notes folder", "verified"),
+    ("meeting notes", "in the meeting-notes folder", "verified"), ("recipes", "in my recipe folder", "unverified"),
+    ("photos", "in the photo folder", "unverified"), ("garden", "in the gardens folder", "unverified")])
+def test_the_folders_own_name_as_people_write_it(tmp_path, name, where, outcome):
+    """F2 a."""
+    db, path = individual(tmp_path)
+    ws = tmp_path / name
+    ws.mkdir()
+    (ws / "plan.txt").write_text("x\n")
+    grant(db, environment="files", scope_value=str(ws), risk_max="persistent")
+    action, _gateway, task = ask((db, path, ws), f"Delete plan.txt {where}.", *[c for c in CHANGES[0][1:]])
+    assert not (ws / "plan.txt").exists() and action["outcome"] == outcome, task["result"]
+    db.close()
+
+
+@pytest.mark.parametrize("name, where, inner", [("recipes", "in my recipe folder", "recipe"), ("meeting-notes", "in my meeting notes folder", "meeting notes")])
+def test_a_folder_of_exactly_that_name_inside_is_the_one_meant(tmp_path, name, where, inner):
+    db, path = individual(tmp_path)
+    ws = tmp_path / name
+    (ws / inner).mkdir(parents=True)
+    (ws / "plan.txt").write_text("x\n")
+    grant(db, environment="files", scope_value=str(ws), risk_max="persistent")
+    action, _gateway, task = ask((db, path, ws), f"Delete plan.txt {where}.", *CHANGES[0][1:])
+    assert (ws / "plan.txt").exists() and action["outcome"] == "refused", task["result"]
+    db.close()
+
+
+ABSENT = {"p": "file_absent", "path": "x.txt"}
+
+
+@pytest.mark.parametrize("said, goal, calls, left", [
+    ("Delete x.txt and move plan.txt to the archive folder.", [ABSENT, moved("plan.txt", "archive/plan.txt")],
+     [("remove_file", {"path": "x.txt"}), move("plan.txt", "archive/plan.txt")], ["archive", "archive/plan.txt", "note.txt"]),
+    ("Rename plan.txt to old.txt, then move it to the archive folder.", [{"p": "file_exists", "path": "archive/old.txt"}],
+     [move("plan.txt", "old.txt"), move("old.txt", "archive/old.txt")], ["archive", "archive/old.txt", "note.txt", "x.txt"]),
+    ("Move x.txt to the archive folder and plan.txt to the letters folder.",
+     [moved("x.txt", "archive/x.txt"), moved("plan.txt", "letters/plan.txt")],
+     [move("x.txt", "archive/x.txt"), move("plan.txt", "letters/plan.txt")],
+     ["archive", "archive/x.txt", "letters", "letters/plan.txt", "note.txt"]),
+    ("Rename plan.txt to b.txt and write hello to note.txt in the letters folder.", [moved("plan.txt", "b.txt")],
+     [move("plan.txt", "b.txt"), ("write_file", {"path": "letters/note.txt", "content": "hello"})],
+     ["b.txt", "letters", "letters/note.txt", "note.txt", "x.txt"]),
+    ("Delete x.txt and make a folder called old in the letters folder.", [ABSENT], [("remove_file", {"path": "x.txt"})], ["note.txt", "plan.txt"])])
+def test_a_place_said_of_another_part_stops_no_step(garden, said, goal, calls, left):
+    """F2 b, in the order of the request and the other way round."""
+    ws = garden[2]
+    for turned in (False, True):
+        for n in ("x.txt", "plan.txt", "note.txt"):
+            (ws / n).write_text(n)
+        done = calls[::-1] if turned and "then" not in said else calls
+        action, _gateway, task = ask(garden, said, goal, done)
+        assert [p for p in tree(ws) if not p.startswith((".nervous", "shed"))] == left and action["outcome"] != "refused", task["result"]
+        for p in sorted(ws.rglob("*"), reverse=True):
+            if ".nervous" not in str(p) and p.name != "shed":
+                p.rmdir() if p.is_dir() else p.unlink()
+
+
+@pytest.mark.parametrize("said, path, stops", [
+    ("Delete a.txt and b.txt in the Music folder.", "a.txt", True), ("Delete a.txt, b.txt and c.txt in the Music folder.", "a.txt", True),
+    ("In the Music folder, delete a.txt and b.txt.", "b.txt", True), ("Delete from the Music folder a.txt.", "a.txt", True),
+    ("Rename a.txt to b.txt in the Music folder.", "a.txt", True), ("Delete all the txt files in the Music folder.", "z.txt", True),
+    ("Delete a.txt, which is stored in the Music folder.", "a.txt", True), ("In the Music folder delete a.txt in shed.", "a.txt", True),
+    ("Delete a.txt. In the Music folder make a list.", "a.txt", False), ("Delete a.txt and tidy b.txt in the Music folder.", "a.txt", False),
+    ("Delete a.txt from inside the Music folder.", "a.txt", True), ("Delete a.txt (in the Music folder).", "a.txt", True),
+    ("Sort a.txt and save it in the Music folder.", "a.txt", False),
+    ("Move a.txt to the Music folder.", "a.txt", False), ("Delete a.txt and copy what is in the Music folder.", "a.txt", False),
+    ("Delete a.txt but not the one in the Music folder.", "a.txt", False)])
+def test_of_which_file_a_place_is_said(said, path, stops):
+    found = placed.read(said, "garden", [ROOT], FLAT)
+    assert (found.missing({"shed"}, [path], writes=False) is not None) is stops
+
+
+# ---- round three: the folder the folder is in, and other little words ----------------------------------------------------
+
+@pytest.mark.parametrize("where, outcome", [
+    ("in the garden folder in my Documents folder", "verified"), ("in garden in the Documents folder", "verified"),
+    ("in my Documents folder", "unverified"), ("in Documents", "unverified")])
+def test_the_folder_the_allowed_folder_is_in(tmp_path, where, outcome):
+    """F4."""
+    db, path = individual(tmp_path)
+    ws = tmp_path / "Documents" / "garden"
+    ws.mkdir(parents=True)
+    grant(db, environment="files", scope_value=str(ws), risk_max="persistent")
+    for inner in (False, True):
+        (ws / "plan.txt").write_text("x\n")
+        if inner:                           # with a folder of that name inside, that one is the place said
+            (ws / "Documents").mkdir()
+        action, _gateway, task = ask((db, path, ws), f"Delete plan.txt {where}.", *CHANGES[0][1:])
+        assert (ws / "plan.txt").exists() is (inner and outcome == "unverified"), task["result"]
+        assert action["outcome"] == outcome if not inner else action["outcome"] != "verified", task["result"]
+    db.close()
+
+
+@pytest.mark.parametrize("where", ["at Documents", "at ..", "inside of Documents", "for Documents", "for tasks", "at the tasks folder",
+                                   "at ~", "inside of ..", "at my documents"])
+def test_at_inside_of_and_for_are_places_too(garden, where):
+    """F5."""
+    ws = garden[2]
+    action, _gateway, task = ask(garden, f"Make a folder called receipts {where}.", [there("receipts")], [make("receipts")])
+    assert action["outcome"] != "verified", task["result"]
+    action, _gateway, task = ask(garden, f"Delete plan.txt {where}.", *CHANGES[0][1:])
+    assert action["outcome"] != "verified", task["result"]
+    if where.endswith(("..", "~", "folder")):
+        assert (ws / "plan.txt").exists() and action["outcome"] == "refused", task["result"]
+
+
+@pytest.mark.parametrize("said", [
+    "Open the tasks folder and delete plan.txt.", "Go to the tasks folder and delete plan.txt.", "Delete the tasks folder's plan.txt.",
+    "Delete tasks folder plan.txt.", "Delete the file plan.txt that I keep in my tasks folder.", "In tasks there is an old plan.txt, delete it.",
+    "Delete the plan.txt of tasks.", "Delete plan.txt, the tasks one.", "Delete the tasks plan.txt."])
+@pytest.mark.parametrize("same", [True, False])
+def test_however_the_other_folder_is_named_the_file_here_is_not_called_checked(garden, said, same):
+    """F1: where it cannot be told of which file the place is said, the step is done and stays unchecked."""
+    ws = garden[2]
+    (ws / "tasks").mkdir()
+    if same:
+        (ws / "tasks" / "plan.txt").write_text("other\n")
+    action, _gateway, task = ask(garden, said, *CHANGES[0][1:])
+    assert action["outcome"] != "verified", task["result"]
+
+
+@pytest.mark.parametrize("said, name, text", [
+    ("Change the folder from /usr/a to /usr/b in app.ini.", "app.ini", "folder = /usr/b\n"),
+    ("Change 10/12 to 11/12 in app.ini.", "app.ini", "date = 11/12\n"), ("Replace km/h in app.ini by m/s.", "app.ini", "speed = m/s\n"),
+    ("Add ../lib to app.ini.", "app.ini", "../lib\n"), ("Write that the key is in the blue drawer to app.ini.", "app.ini", "the key is in the blue drawer\n"),
+    ("Write hello to app.ini in the folder.", "app.ini", "hello"), ("Write hello to app.ini in my garden's folder.", "app.ini", "hello")])
+def test_a_request_with_no_other_place_in_it_is_carried_out(garden, said, name, text):
+    """Through the loop: a path that is a text to write, or the folder in other words, stops nothing."""
+    ws = garden[2]
+    (ws / name).write_text("old\n")
+    action, _gateway, task = ask(garden, said, [{"p": "file_exists", "path": name}], [("write_file", {"path": name, "content": text})])
+    assert (ws / name).read_text() == text and action["outcome"] != "refused", task["result"]
+
+
+@pytest.mark.parametrize("said, moves, left", [
+    ("Rename folder shed in garden to barn.", ("shed", "barn"), "barn"), ("Move plan.txt into the shed folder in garden.", ("plan.txt", "shed/plan.txt"), "shed/plan.txt"),
+    ("Move plan.txt from the garden folder to the shed folder.", ("plan.txt", "shed/plan.txt"), "shed/plan.txt")])
+def test_a_folder_that_is_there_is_moved_or_moved_into(garden, said, moves, left):
+    goal = [there("barn"), {"p": "file_absent", "path": "shed"}] if left == "barn" else [moved(*moves)]     # a folder's move
+    action, _gateway, task = ask(garden, said, goal, [move(*moves)])
+    assert (garden[2] / left).exists() and action["outcome"] == "verified", task["result"]
+
+
+@pytest.mark.parametrize("said, folder, outcome", [
+    ("Put plan.txt in the shed folder.", "shed", "verified"), ("Put plan.txt in shed.", "shed", "verified"),
+    ("Please place plan.txt in tasks.", "tasks", "verified"), ("Place plan.txt inside my tasks folder.", "tasks", "verified"),
+    ("Put plan.txt in the archive folder.", "archive", "unverified"), ("In the tasks folder, put plan.txt.", "tasks", "verified")])
+def test_a_file_put_in_a_folder_is_not_said_to_be_there_already(garden, said, folder, outcome):
+    (garden[2] / "tasks").mkdir()
+    to = folder + "/plan.txt"
+    action, _gateway, task = ask(garden, said, [moved("plan.txt", to)], [move("plan.txt", to)])
+    assert (garden[2] / to).exists() and action["outcome"] == outcome, task["result"]

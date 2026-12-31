@@ -131,19 +131,54 @@ def names_place(name: str, objective: str) -> bool:
 @dataclass(frozen=True)
 class Place:
     """One place `places` found. `names`: what it may be called, the last as `shown`, the others with
-    words beside it; `shown`: as the request writes it; `strong`: said with the word folder, or a path a file is said to
-    be in; `source`: a path said after from, to or into (in a text to be written it is as often a value)."""
+    words beside it; `shown`: as the request writes it; `strong`: said with the word folder, a path, or a folder that is
+    there, and not as where something goes; `source`: a path said after from (in a text to be written it is as often a
+    value); `inside`: something is said to be in it (it is not the thing itself: "delete the shed folder"); `before`,
+    `after`: the request's words around it."""
     names: tuple
     shown: str
     strong: bool = False
     source: bool = False
+    inside: bool = True
+    before: str = ""
+    after: str = ""
+
+    def said_of(self, path: str, request: str) -> bool:
+        """The request says this place of the file `path`: right after its name ("a.txt in X", "a.txt and b.txt, which
+        are in X", "rename a.txt to b.txt in X"), before the act on it ("in X, delete a.txt", "delete from X a.txt"), or
+        of all the files of the one act there is, when it names none ("delete all the pdf files in X")."""
+        file = "|".join(re.escape(n) for n in dict.fromkeys((path, path.rsplit("/", 1)[-1])))
+        file = rf"(?<![\w./-])[\"'\u201c\u2018`]?(?:{file})(?![\w/-]|\.\w)"
+        before, after = self.before[-400:], re.split(r"[.!?;\n](?=\s|$)", self.after, maxsplit=1)[0]
+        link = r"[\"'\u201d\u2019`)]*\s*[,(]?\s*(?:(?:from|that|which|is|are|located|stored|found|saved|kept|file|document|folder" \
+               r"|currently|right|here|now|please|again|the\s+one|\w+ly)\s+)*$"
+        others = rf"(?:[\"'\u201d\u2019`]*\s*(?:,\s*(?:and\s+)?|and\s+|or\s+|&\s*)(?:the\s+)?(?:file\s+)?{_FILE})*"
+        if re.search(file + others + link, before, re.IGNORECASE) or re.search(
+                rf"(?<!\w)rename\s+(?:the\s+)?(?:file\s+)?{file}[\"'\u201d\u2019`]*\s+to\s+\S+\s*" + link, before, re.IGNORECASE):
+            return True
+        verb = intent._VERB_ANY.pattern
+        named = re.search(file + r"(?![\"'\u201d\u2019`]*\s+(?:in|inside|within|under|from|at)\s)", after, re.IGNORECASE)
+        if named and re.search(r"(?:^|[.!?;\n])\s*(?:(?:please|now|then|ok|hi|hello)[\s,]+)*$", before, re.IGNORECASE) \
+                and re.match(rf"\s*[,:]?\s*(?:(?:please|now|then|can\s+you|could\s+you)\s+)*{verb}", after, re.IGNORECASE):
+            return True
+        if re.search(verb + r"\s+$", before, re.IGNORECASE) and re.match(
+                rf"\s*,?\s*(?:the\s+)?(?:file\s+)?(?:(?:called|named)\s+)?{file}", after, re.IGNORECASE):
+            return True
+        acts = list(intent._VERB_ANY.finditer(self.before))
+        return re.search(file, request, re.IGNORECASE) is None and len(acts) == 1 \
+            and len(intent._VERB_ANY.findall(self.after)) == 0 and re.search(_FILE, self.before) is None \
+            and re.search(r"(?<!\w)(?:files?|images|pictures|photos|documents|everything|anything|all|every|each)(?!\w)",
+                          self.before[acts[0].end():], re.IGNORECASE) is not None
 
 
+_FILE = r"(?:[^\s,;:!?()\"']*\w\.\w{1,8}(?![\w/])|\"[^\"\n]+\"|'[^'\n]+')"
 _BESIDE = re.compile(r"(?<!\w)(beside|next\s+to|outside(?:\s+of)?|out\s+of)\s+(?:(?:the|my|our|your)\s+)?")
-_BEFORE = frozenset("in inside into within under to from of at on".split())
+_NAME_ENDS = re.compile(r"(?![\w/-]|\.\w)")
+_BEFORE = frozenset("in inside into within under to from of at on for".split())
+_GOES = frozenset("to into for".split())          # where something goes, or what it is for: no word of where a file is
 _DEFINITE = frozenset("the my our your this that".split())
 _STOP = _BEFORE | _DEFINITE | frozenset("""a an another each every any no its their his her one some both all which what
-and or then but with by for as called named is are""".split())
+and or then but with by as called named is are""".split())
 _GENERIC = frozenset("same current existing whole entire allowed granted own new".split())
 # a word after "the folder" that is no name of it ("leave the folder alone", "in the folder structure")
 _NO_NAME = frozenset("""alone untouched unchanged afterwards instead only together itself themselves each structure tree
@@ -162,11 +197,35 @@ def _plain(token: str) -> str:
     return token[:-1] if len(token) > 1 and token.endswith(".") and token not in ("..", "/.") else token
 
 
-def places(said: str, name: str) -> list[Place]:
+def _name(text: str) -> str:
+    """A folder's name as people say it: "meeting-notes" and "meeting_notes" are "meeting notes"."""
+    return " ".join(re.split(r"[\s_-]+", _same(text).rstrip("/").removesuffix("'s"))).strip()
+
+
+def _plural(a: str, b: str) -> bool:
+    """One of the two names is the plain plural of the other."""
+    return any(y in (x + "s", x + "es", x[:-1] + "ies" if x.endswith("y") else None) for x, y in ((a, b), (b, a)))
+
+
+def by_name(dirs) -> dict:
+    """What each name of a folder of `dirs` (listed paths) means: its last part, or its whole path."""
+    out: dict = {}
+    for d in dirs:
+        for n in {_name(d), _name(d.rsplit("/", 1)[-1])} - {""}:
+            out.setdefault(n, []).append(d)
+    return out
+
+
+def _held(place: "Place", named: dict) -> tuple:
+    """The listed folders (`by_name`) that the first of the place's names which is one there means."""
+    return tuple(next((named[n] for x in place.names if (n := _name(x)) in named), ()))
+
+
+def places(said: str, name: str, dirs=()) -> list[Place]:
     """Every place the request names, the folder itself included: "in [the/my] X folder", "[the] folder [called] X", a
     path after in, from, to ("~", "..", "docs/old", "/mnt/x"), and a bare word there that another reader takes for
-    nothing ("in Documents", "in tasks", or a word of the folder's own stem: "in gardens"). Quoted text is data unless
-    it is the X. In the text after "saying" only a place right after a file's name is `strong`."""
+    nothing ("in Documents", "in tasks", or a word of the folder's own stem: "in gardens") or that names a folder there (`dirs`: `by_name`).
+    Quoted text is data unless it is the X. In the text after "saying" only a place right after a file's name is `strong`."""
     text, held = unicodedata.normalize("NFC", said), []
 
     def mask(m) -> str:
@@ -180,7 +239,12 @@ def places(said: str, name: str) -> list[Place]:
 
     def owner(start: int) -> bool:
         return not any(a <= start < b for a, b in data) or re.search(r"\.\w{1,8}\s+$", text[:start]) is not None
-    out = []
+    out, seen = [], set()
+
+    def add(m_start: int, end: int, names, shown: str, strong=False, source=False, inside=True) -> None:
+        if m_start not in seen:
+            seen.add(m_start)
+            out.append(Place(tuple(names), shown, strong, source, inside, real(text[:m_start]), real(text[end:])))
     for m in re.finditer(r"(?<![\w/-])(?:sub-?)?(?:folder|directory|(?P<many>folders|directories))(?![\w/-])", text,
                          re.IGNORECASE):
         clause = re.search(r"[^,;:!?()\n]*$", text[:m.start()])
@@ -191,6 +255,9 @@ def places(said: str, name: str) -> list[Place]:
         stop = words[k - 1].group(0).casefold() if k else ""
         lead = words[k - 2].group(0).casefold() if k > 1 and stop in _DEFINITE else stop
         at = words[k - 2 if k > 1 and stop in _DEFINITE else k - 1].start() + clause.start() if k else m.start()
+        if lead == "of" and k > 1 and (of := next((w for w in reversed(words[:k]) if w.start() + clause.start() < at), None)) \
+                and of.group(0).casefold() in ("inside", "out", "outside"):
+            at, lead = of.start() + clause.start(), "beside" if of.group(0).casefold() == "outside" else lead
         x = [real(w.group(0)) for w in words[k:]]
         while x and x[0].casefold() in _GENERIC:
             x = x[1:]
@@ -202,7 +269,7 @@ def places(said: str, name: str) -> list[Place]:
             if not k or stop not in _BEFORE | _DEFINITE:
                 x = x[-1:]                                  # "Delete kitchen folder": the word before it
             wide = [real(w.group(0)) for w in words]
-            names = tuple(dict.fromkeys([" ".join(wide[i:]) for i in range(len(wide) - len(x))] + [" ".join(x)]))
+            names, end = dict.fromkeys([" ".join(wide[i:]) for i in range(len(wide) - len(x))] + [" ".join(x)]), m.end()
         else:
             after = text[m.end():]
             named = re.match(r"\s+(?:(?:that|which)\s+is\s+)?(?:named|called)\s+", after, re.IGNORECASE)
@@ -215,40 +282,46 @@ def places(said: str, name: str) -> list[Place]:
                             or re.match(rf"\s*(?:{_ENDS}|[,;:!?)])", after, re.IGNORECASE)):
                 continue                                    # "in the folder", "folders named after the month"
             x = [_plain(real(got.group(1)))] if got is not None else wide[:1]
-            names = tuple(dict.fromkeys([" ".join(wide[:i]) for i in range(len(wide), len(" ".join(x).split()), -1)] + x))
-        out.append(Place(names, " ".join(x), lead in _BEFORE and m.group("many") is None and owner(at)))
-    for m in re.finditer(rf"(?<![\w/-])(in|inside|within|under|from|to|into)\s+(?:{_THE}\s+)?"
-                         rf"(\x02\d+\x02|[^\s,;\"'\x02]+)(?!\s+{_FOLDER})", text, re.IGNORECASE):
-        token, prep = _plain(real(m.group(2))), m.group(1).casefold()
+            names = dict.fromkeys([" ".join(wide[:i]) for i in range(len(wide), len(" ".join(x).split()), -1)] + x)
+            end = m.end() + (named.end() if named else 0) + (got.end() if got is not None else len(wide[0]) + 1)
+        add(at, end, names, " ".join(x), lead in _BEFORE - _GOES and m.group("many") is None and owner(at),
+            inside=lead in _BEFORE)
+    lead = r"(?<![\w/-])(?P<prep>in|inside(?:\s+of)?|within|under|at|from|to|into|for)\s+"
+    for m in re.finditer(rf"{lead}(?:{_THE}\s+)?(\x02\d+\x02|[^\s,;\"'\x02]+)(?!\s+{_FOLDER})", text, re.IGNORECASE):
+        token, prep = _plain(real(m.group(2))), m.group("prep").casefold()
         if not token or re.search(r"\w\.\w{1,8}$", token) or token == HERE:
             continue                                        # a file, or the place itself
-        after_file = re.search(r"\.\w{1,8}\s+$", text[:m.start()]) is not None or not text[:m.start()].strip()
-        within = prep in ("in", "inside", "within", "under")
+        within = prep not in _GOES and prep != "from"
         if not re.search(r"\w", token):
             if not re.fullmatch(r"~/?|/\.?|\.{1,2}/?|(?:\.\./)+(?:\.\.)?", token):
                 continue
             here = token in (".", "./")
-            out.append(Place((token,), token, within and not here and owner(m.start()),
-                             not within and not here and (prep == "from" or not token.startswith("/"))))
+            add(m.start(), m.end(), (token,), token, within and not here and owner(m.start()), prep == "from" and not here)
         elif token.startswith(("/", "~/", "../")):
             if within or prep == "from" or token.startswith("../"):
-                out.append(Place((token,), token, within and owner(m.start()), not within))
-        elif "/" in token and prep not in ("to", "into") and not re.fullmatch(r"[\d/]+", token):
-            out.append(Place((token,), token, within and after_file, not within and after_file))
-    count = len(name.split())
-    stems = [verify._stem(w) for w in name.split()]
-    for m in re.finditer(rf"(?<![\w/-])(?:in|inside|into|within|under|from|to)\s+(?:({_THE})\s+)?"
-                         rf"(\x02\d+\x02|[^\W_][\w'-]*(?:\s+[\w'-]+){{{count - 1}}}){_ENDS}", text, re.IGNORECASE):
-        word = real(m.group(2))
-        if word != m.group(2) and re.fullmatch(_KINDS, word, re.IGNORECASE):
-            out.append(Place((word,), word))
-        if (_same(word) != _same(name) and [verify._stem(w) for w in word.split()] == stems
-                and not (m.group(1) and re.fullmatch(_ONE_KIND, word, re.IGNORECASE))):
-            out.append(Place((word,), word))
-    for m in re.finditer(r"(?<![\w/-])(?:in|inside|into|within|under|from|to)\s+"
-                         rf"(?:{_THE}\s+(?=(?:{_KINDS})(?!\w))|(?!\w+\s+{_FOLDER}))"
-                         rf"({_KINDS}|{_ONE_KIND}){_ENDS}", text, re.IGNORECASE):
-        out.append(Place((m.group(1),), m.group(1)))
+                add(m.start(), m.end(), (token,), token, within and owner(m.start()), prep == "from")
+        elif "/" in token and prep not in _GOES and not re.fullmatch(r"[\d/]+", token):
+            add(m.start(), m.end(), (token,), token, within, prep == "from")
+    # (a listed folder whose name another reader takes for nothing is a place wherever it stands: "the tasks plan.txt")
+    for m in re.finditer(r"(?<![\w./-])\w+(?![\w/-]|\.\w)", text) if dirs else ():
+        w = m.group(0)
+        if _name(w) in dirs and _same(w) != _same(name) and (
+                re.fullmatch(_KINDS, w, re.IGNORECASE) or verify._stem(w) == verify._stem(name)):
+            add(m.start(), m.end(), (w,), w, inside=False)
+    for m in re.finditer(rf"{lead}(?:(?P<the>{_THE})\s+)?", text, re.IGNORECASE):
+        prep, words = m.group("prep").casefold(), re.match(r"(?:(?:\x02\d+\x02|[\w'-]+)\s*){0,4}", text[m.end():]).group(0)
+        for w in reversed(list(re.finditer(r"\S+", words))):    # the longest name first: "in old things", "in old"
+            word = real(words[:w.end()])
+            if re.match(_ENDS, text[m.end() + w.end():], re.IGNORECASE) is None or _same(word) == _same(name):
+                continue
+            listed = _name(word) in dirs
+            kind = re.fullmatch(_KINDS, word, re.IGNORECASE) or \
+                not m.group("the") and re.fullmatch(_ONE_KIND, word, re.IGNORECASE)
+            stem = [verify._stem(x) for x in _name(word).split()] == [verify._stem(x) for x in _name(name).split()] \
+                and _name(word) != _name(name) and not (m.group("the") and re.fullmatch(_ONE_KIND, word, re.IGNORECASE))
+            if listed or kind or stem:
+                add(m.start(), m.end() + w.end(), (word,), word, listed and prep not in _GOES and owner(m.start()))
+                break
     return out
 
 
@@ -259,7 +332,8 @@ class Placed:
     itself); `how`: what the name means (`read`); `sure`: every mention of the name is one `mentions` knows, and they
     agree; `inner`: the paths the request gives evidence for, in `inner`; `exact`: only `inner` itself, not what is in
     it; `held`: the listed paths whose last part is the name; `rewritten`: the new forms of the paths `said` changed;
-    `outside`: the absolute paths the request names outside the folder."""
+    `outside`: the absolute paths the request names outside the folder; `above`: the folders the folder is in, by name and
+    by whole path; `listing`: the first look's paths."""
     name: str
     said: str
     how: str                    # "place" | "inner" | "unsaid" | "unclear"
@@ -269,6 +343,8 @@ class Placed:
     held: frozenset = frozenset()
     rewritten: tuple = ()
     outside: tuple = ()
+    above: frozenset = frozenset()
+    listing: dict | None = None
 
     def is_name(self, part: str) -> bool:
         return _same(part) == _same(self.name)
@@ -336,6 +412,9 @@ class Placed:
             if key in PATH_KEYS:
                 if self._astray(value):
                     return WHOLE_PATH
+                if key in ("path", "from") and (held := self.meant(
+                        posixpath.normpath(value), self.listing or {}, posixpath.normpath(str(pred.get("to") or ".")))):
+                    return f"the request says that file is {held}"
             elif any(re.search(rf"(?<![\w/]){re.escape(r)}(?!\w)", value) for r in self.rewritten):
                 return "the request writes that text as a longer path"
         return None
@@ -356,8 +435,10 @@ class Placed:
         - in `inner`, a result that is not one of the paths the request gives evidence for;
         - else a path that begins with the name, in a check or among what is new in the folder (`after` against
           `before`, its listings), or that holds it where no such folder was listed or written;
-        - a place the request names (`places`: "in my Documents folder", "in ..", "in tasks") that is neither the folder by
-          its exact name, nor a folder that was there, nor part of a checked path, nor asked for as new;
+        - a place the request names (`places`: "in my Documents folder", "in ..", "in tasks"): a folder that was there is
+          evidence only when a result that changed is in it, and is that of each thing said to be in it; any other must
+          be the folder itself by its name (a space, "-" and "_" alike) or, right after that name, a folder it is in,
+          part of a result's path, or asked for as new;
         - "beside", "next to", "outside" or "out of" a folder;
         - a folder that was not there, that a result lies in, and that the request mentions otherwise than as a new one,
           in a path it writes, or only as a bare destination ("move x into kitchen");
@@ -384,43 +465,99 @@ class Placed:
         else:
             out += [f"whether the folder {d}, which was not there, is the one meant"
                     for d in sorted(within - set(before)) if not self.is_name(d) and not self._asked_or_written(d)]
-        dirs = {_same(d) for d, kind in (before or {}).items() if kind == "dir"}
-        parts = {_same(part) for p in results for part in p.split("/")}      # not of a "file_absent": it proves no folder
-        out += [f"which folder {p.shown} means" for p in places(self.said, self.name)
-                if not self._is_there(p, dirs, parts)]
-        out += self._beside(passed, dirs)
+        dirs = {d for d, kind in (before or {}).items() if kind == "dir"}
+        out += self._elsewhere(passed, before or {}, after, dirs, {_same(x) for p in results for x in p.split("/")})
+        out += self._beside(passed, {_same(d) for d in dirs})
         return list(dict.fromkeys(out + [p for p in self.outside if not any(p in v for v in values)]))
 
-    def _is_there(self, place: "Place", dirs, parts) -> bool:
-        """A place the request names is the folder itself by its exact name, a folder of `dirs` (casefolded listed
-        paths), one of `parts` (of the paths a result or a step is about), or a new thing the request asks for."""
+    def _elsewhere(self, passed, before: dict, after: dict | None, dirs, parts) -> list[str]:
+        """The places the request names that no result shows to be the right ones (`doubts`)."""
+        def changed(p: str) -> bool:
+            if after is None or p not in before and p not in after:     # (a name the look redacted is in neither)
+                return True
+            return any(before.get(k) != after.get(k) for k in before.keys() | after.keys() if k == p or k.startswith(p + "/"))
+        shown = []                      # each passed check's paths that show where a result is
+        for g in passed:
+            at = {posixpath.normpath(g[k]) for k in PATH_KEYS if isinstance(g.get(k), str)}
+            if g["p"] == "file_absent":
+                at = {p for p in at if p in before}         # what was never there shows nothing
+            shown.append({p for p in at if changed(p) or p in (g.get("source"), g.get("folder"), g.get("from"))})
+        out, named_there = [], by_name(dirs)
+        for place in places(self.said, self.name, named_there):
+            held = () if self._itself(place) else _held(place, named_there)
+            if not held:
+                if not self._settled(place, parts, sure=True):
+                    out.append(f"which folder {place.shown} means")
+                continue
+
+            def within(p: str) -> bool:
+                return any(p.startswith(d + "/") or p == d and (not place.inside or any(d in (g.get("folder"), g.get("source"))
+                                                                                       for g in passed)) for d in held)
+            files = {p for at in shown for p in at}
+            named = {posixpath.basename(p) for p in files if place.inside and place.said_of(p, self.said)}
+            if not any(map(within, files)) or any(not any(within(p) for p in files if posixpath.basename(p) == n) for n in named):
+                out.append(f"whether the result is in the folder {place.shown}")
+        return out
+
+    def _itself(self, place: Place) -> bool:
+        return any(_same(n).rstrip("/").removesuffix("'s") in (_same(self.name), _same(HERE)) for n in place.names)
+
+    def _settled(self, place: Place, parts, *, sure: bool) -> bool:
+        """A place that is no folder listed is the folder itself, one the step or result makes (`parts` of its paths), or
+        one asked for; `sure`: for a checked result, else enough to go on: also the plural of the folder's name, and
+        any folder the folder is in."""
+        n = _name(place.shown)
+        if self._itself(place) or any(_name(x) == _name(self.name) for x in place.names) or _same(place.shown) in parts:
+            return True
+        above = _same(place.shown).rstrip("/")
+        if above in self.above:
+            if self.how == "place" and re.search(rf"(?<!\w){re.escape(self.name)}(?:\s+{_FOLDER})?\s*,?\s*(?:(?:that|which)\s+is\s+)?$",
+                                                 place.before, re.IGNORECASE):
+                return True                 # "in the garden folder in my Documents folder"
+            if not sure and "/" not in above and above != "~":
+                return True
+        if not sure and _plural(n, _name(self.name)):
+            return True
         # "in the new folder N" alone asks for none: something else must ("make a folder called N"), or the result is in N
         said = re.sub(r"(?<!\w)the\s+new\s+", "the ", self.said, flags=re.IGNORECASE)
-        for name in place.names:                            # the longer ones only as a folder that is there ("my to do")
-            n = _same(name).rstrip("/").removesuffix("'s")
-            if n in (_same(self.name), _same(HERE)) or any(d == n or d.endswith("/" + n) for d in dirs) or n in parts \
-                    or name == place.names[-1] and re.search(r"\w", n) and "/" not in n \
-                    and "asked" in mentions(n, said):
-                return True
-        return False
+        return re.search(r"\w", n) is not None and "/" not in place.shown and "asked" in mentions(place.shown, said)
 
-    def missing(self, dirs, parts, *, writes: bool) -> str | None:
-        """The first place the request plainly names (`Place.strong`) that is not there, before an existing file is
-        removed, moved, renamed or written over (`writes`): no act here can be the one asked for."""
-        dirs, parts = {_same(d) for d in dirs}, {_same(p) for p in parts}
-        return next((p.shown for p in places(self.said, self.name)
-                     if (p.strong or p.source and not writes) and not self._is_there(p, dirs, parts)), None)
+    def _against(self, dirs, paths, *, writes: bool, goes: str | None = None):
+        """(place, path, the listed folders it means) for the first place the request plainly says one of `paths` is in,
+        and it is not. A place said of another file, or of where something goes (a move's `goes` is in it: "put a.txt in
+        X"), is no reason to stop."""
+        parts, named_there = {_same(x) for p in (*paths, goes or "") for x in p.split("/")}, by_name(dirs)
+        for place in places(self.said, self.name, named_there):
+            if not (place.strong or place.source and not writes) or self._itself(place):
+                continue
+            held = _held(place, named_there)
+            if not held and self._settled(place, parts, sure=False) or goes and any(goes.startswith(d + "/") for d in held):
+                continue
+            for path in paths:
+                if place.said_of(path, self.said) and not any(path.startswith(d + "/") for d in held):
+                    return place, path, held
+        return None
+
+    def missing(self, dirs, paths, *, writes: bool, goes: str | None = None) -> str | None:
+        """The place the request says one of `paths` is in and that it is not in, before an existing file is removed,
+        moved, renamed or written over (`writes`): no act on that path can be the one asked for."""
+        found = self._against(dirs, paths, writes=writes, goes=goes)
+        return None if found is None else posixpath.basename(found[2][0]) if found[2] else found[0].shown
+
+    def meant(self, path: str, listing: dict, goes: str | None = None) -> str | None:
+        """The file of the same name in the folder the request says `path` is in, when it is there and `path` is not it."""
+        found = self._against({d for d, kind in listing.items() if kind == "dir"}, [path], writes=True, goes=goes)
+        return next((p for d in found[2] if (p := f"{d}/{posixpath.basename(path)}") in listing), None) if found else None
 
     def _beside(self, passed, dirs) -> list[str]:
         """"Beside", "next to", "outside" or "out of" a folder is no place in it: not checked, except a move that took
         its file out of that folder."""
         text = _same(intent._QUOTED.sub(" ", self.said))
         names = {_same(self.name), _same(HERE), "folder", "directory"} | dirs | {d.rsplit("/", 1)[-1] for d in dirs}
-        out = []
+        sizes, out = sorted({len(n) for n in names}, reverse=True), []
         for m in _BESIDE.finditer(text):
             rest = re.sub(rf"^{_FOLDER}\s+(?=\w)", "", text[m.end():])
-            d = next((n for n in sorted(names, key=len, reverse=True)
-                      if re.match(re.escape(n) + r"(?![\w/-]|\.\w)", rest)), None)
+            d = next((rest[:k] for k in sizes if rest[:k] in names and _NAME_ENDS.match(rest, k)), None)
             if d is not None and not (m.group(1).startswith("out") and any(
                     g["p"] == "moved" and d in map(_same, str(g.get("from")).split("/")[:-1])
                     and d not in map(_same, str(g.get("to")).split("/")[:-1]) for g in passed)):
@@ -524,9 +661,12 @@ def read(objective: str, name: str, roots, listing: dict | None, *, there: bool 
             sure, inner = kinds <= {"asked", "place", "bare"}, [name]
     else:
         sure = kinds <= {"place", "bare", "path", "inside"}
+    up = {posixpath.dirname(_same(r).rstrip("/")) for r in roots if r}
+    up |= {"/".join(u.split("/")[:k]) for u in up for k in range(1, len(u.split("/")))}
+    above = frozenset(x for u in up for x in (u, u.rsplit("/", 1)[-1]) if x)
     outside = tuple(m.group(0).rstrip(_EDGE) for m in _ELSEWHERE.finditer(intent.unquoted(said)))
     return Placed(name, said, how, sure, tuple(inner), how == "inner" and not written and not nested, held,
-                  tuple(rewritten), outside)
+                  tuple(rewritten), outside, above, listing)
 
 
 __all__ = ["HERE", "ORDINARY", "PATH_KEYS", "Place", "Placed", "WHOLE_PATH", "mentions", "names_place", "places", "read"]

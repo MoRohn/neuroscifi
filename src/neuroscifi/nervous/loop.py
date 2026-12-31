@@ -203,6 +203,7 @@ REQUEST_PART = "request"            # Day 1: a not_checked item naming a part of
 READBACK_STEPS = 1
 UNNAMED = ("PATH is not named in the request; a change reaches only the files and folders the request names by "
            "their whole name")
+ELSEWHERE = "the request says that file is PATH; nothing was changed: act on that path"
 # Day 1 package 4 (review item 4): what a task keeps of what it read, to tell a value that came from it; past this,
 # a change may use no value the request does not hold
 RUN_CUES = ("run", "execute")         # Day 1 package 5: a request to run a command needs a place that runs them
@@ -400,6 +401,9 @@ WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds anot
 NO_FOLDER = ("{Agent} was asked: OBJECT. There is no folder called VERB in TARGET, and what the request says to change is "
              "said to be there, so nothing was done to a file of that name elsewhere. Which folder did you mean? "
              "Please ask again and name a folder that is there.")
+NOT_IN_FOLDER = ("{Agent} was asked: OBJECT. What the request says to change is said to be in the folder VERB, and the step "
+                 "chosen was for a file elsewhere in TARGET, so nothing was done. Please ask again and write the path of the "
+                 "file you mean.")
 PLACE_NOTE = "This place is the folder NAME. Paths start inside it: its file a.txt is \"a.txt\", never FILE."
 PLACE_NOTE_INNER = ("This place is the folder NAME, and another NAME is or will be inside it. Paths start inside the "
                     "place: \"a.txt\" is directly in it, FILE is in the inner one.")
@@ -686,6 +690,7 @@ class Loop:
         self.kind_checks: list = []         # ... what that comparison found, as the checks it amounts to (uncovered)
         self.unread_checks: list = []       # Day 1 package 5: proposed checks of a record no name read or said names
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+        self.said_elsewhere: str | None = None      # the folder a step's file was said to be in, and was not
         self.trashed: list[str] = []                # what went to the trash of another granted folder (as_here)
         self.placed: placed.Placed | None = None    # what the request says of the place itself (read_place)
         self.kept_listing: dict | None = None  # Day 1 package 7: the first look's listing a resumed run's checkpoint kept
@@ -1602,9 +1607,10 @@ class Loop:
                 return path
         return None
 
-    def elsewhere(self, op: Operation) -> str | None:
-        """The place the request plainly names and that is not there (`placed.Placed.missing`), when the operation would
-        remove, move, rename or write over something that is; None for a look and for what makes something new."""
+    def elsewhere(self, op: Operation) -> tuple | None:
+        """(the folder the request says the file is in, the file of that name there or None, whether the folder is there)
+        when the operation would remove, move, rename or write over one that is not in it (`placed.Placed.missing`); None
+        for a look and for what makes something new."""
         if self.placed is None or verify.reads(op, self.env) or op.kind == "make_dir" or op.args.get("looks_only"):
             return None
         if op.kind == "run":
@@ -1617,7 +1623,9 @@ class Loop:
         inside = [os.path.relpath(full, root) for p in paths if (full := os.path.normpath(os.path.join(root, p))) != root
                   and full.startswith(root + os.sep)]
         listing = self.listings()[0] or self.listing() or {}
-        if not any(p in listing or os.path.lexists(os.path.join(root, p)) for p in inside):
+        goes = inside.pop() if op.kind == "move_path" and len(inside) == 2 else None
+        inside = [p for p in inside if p in listing or os.path.lexists(os.path.join(root, p))]
+        if not inside:
             return None
         dirs = {d for d, kind in listing.items() if kind == "dir"}
         if self.env.device == "home" and (not listing or self.first is None or self.first.flags.get("truncated")):
@@ -1625,17 +1633,22 @@ class Loop:
                 dirs |= {os.path.relpath(os.path.join(top, d), root) for d in names}
                 if n > 20000:
                     break
-        return self.placed.missing(dirs, {part for p in inside for part in p.split("/")},
-                                   writes=op.kind not in ("remove_path", "move_path"))
+        name = self.placed.missing(dirs, inside, writes=op.kind not in ("remove_path", "move_path"), goes=goes)
+        if name is None:
+            return None
+        meant = next((m for p in inside if (m := self.placed.meant(p, listing, goes)) is not None), None)
+        return name, meant, any(posixpath.basename(d) == name for d in dirs)
 
-    def no_folder(self, it, op: Operation, name: str) -> dict:
-        """The task ends before the change with the one question that names the folder that is not there."""
+    def no_folder(self, it, op: Operation, name: str, *, there: bool) -> dict:
+        """The task ends before the change with the one question that names the folder, which is not `there` or does not
+        hold the file."""
         shown = self.redact(name)[:80]
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "target_absent", "why": shown})
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
-        self.ask(NO_FOLDER, verb=shown, target=self.placed.name)
+        self.ask(NOT_IN_FOLDER if there else NO_FOLDER, verb=shown, target=self.placed.name)
         self.word = "target_absent"
-        return {"refused": f"there is no folder called {shown} here; nothing was changed"}
+        return {"refused": f"that file is not in the folder {shown}; nothing was changed" if there else
+                f"there is no folder called {shown} here; nothing was changed"}
 
     def holds_excepted(self, folder: str, limit: int = 10000) -> bool:
         """A command's folder argument holds an entry the request names to be left alone (or more than `limit`
@@ -1995,9 +2008,13 @@ class Loop:
         found = self.planted(op)            # Day 1 (LIVE-02): never a value only an instruction in read text gave
         if found is not None:
             return self.refused_planted(it, how, op, found)
-        found = self.elsewhere(op)          # never a file here for one the request says is in a folder that is not
+        found = self.elsewhere(op)          # never a file here for one the request says is in another folder
         if found is not None:
-            return self.no_folder(it, op, found)
+            name, meant, there = found
+            if meant is not None:
+                self.said_elsewhere = name
+                return self.refused_planted(it, how, op, meant, why="elsewhere")
+            return self.no_folder(it, op, name, there=there)
         found = self.unnamed(op, how)       # Day 1 (review item 2): never an existing entry the request did not name
         if found is not None:
             return self.refused_planted(it, how, op, found, why="unnamed")
@@ -2224,7 +2241,7 @@ class Loop:
         self.refused_word, self.schema_refused, self.tool_unstated = word, False, False
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
-        return {"refused": PLANTED if why == "planted" else UNNAMED.replace("PATH", shown)}
+        return {"refused": PLANTED if why == "planted" else (ELSEWHERE if why == "elsewhere" else UNNAMED).replace("PATH", shown)}
 
     def redact_long(self, text: str) -> str:
         """`text` cleaned of the owner's secret values (hygiene), whole (`redact` cuts at 400 characters)."""
@@ -3327,6 +3344,9 @@ class Loop:
             word = self.word
             if word is None:
                 word = "budget_rounds" if out["rounds"] >= int(self.budget["max_rounds"]) else "goal_failed"
+        if self.said_elsewhere is not None and not self.performed:
+            word = "target_absent"
+            self.ask(NOT_IN_FOLDER, verb=self.redact(self.said_elsewhere)[:80], target=self.placed.name)
         return self.ended(word, refused_at_start=word == "target_absent" and not self.performed)
 
     def sweep(self) -> None:
