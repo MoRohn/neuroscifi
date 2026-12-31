@@ -1,5 +1,7 @@
 """A folder and a folder inside it are both granted: whichever grant decides a step, the path acted on is the path that
 was decided on (nervous/loop.py `acted_in`), in the deciding grant's own folder and with its own trash settings."""
+from types import SimpleNamespace
+
 import pytest
 
 from nervous_loopkit import Scripted, T0, act_task, call, grant, individual, rows, run
@@ -67,6 +69,28 @@ def test_a_removal_takes_the_file_that_was_decided_on(nested, deciding):
     assert action["outcome"] == "verified", task["result"]
     (undo,) = action["undo"]
     assert (held[deciding] / undo["from"]).exists() and undo["to"] == entries[deciding][0]
+    # S-L4 b: the reply names the folder whose trash it is
+    said = task["result"]["limitations"]
+    folder = "shed/" if deciding == "inner" else ""
+    assert f"{folder}{undo['to']} (now {folder}{undo['from']})" in " ".join(said), said
+
+
+def test_a_trash_entry_whose_name_reads_as_a_card_number_is_no_other_change(nested, monkeypatch):
+    """F3: a look's paths are redacted, and about one entry's name in ten passes a card's check."""
+    from neuroscifi.nervous import hygiene
+    from neuroscifi.nervous.levels import cli
+    ws, ask, _db = nested
+    at = 1800000010000
+    end = next(f"{n:06d}" for n in range(1000) if hygiene.redact(f"{at}-{n:06d}")[1])
+    real = cli.to_trash
+
+    def to_trash(root, rel, now):
+        return real(root, rel, at / 1000)
+    monkeypatch.setattr(cli, "to_trash", to_trash)
+    monkeypatch.setattr(cli, "_secrets", SimpleNamespace(token_hex=lambda _n: end))
+    action, _step, _ids, task = ask("Remove a.txt from shed in ROOT.", [{"p": "file_absent", "path": "shed/a.txt"}],
+                                    [("remove_file", {"path": "shed/a.txt"})], "inner")
+    assert (ws / "shed" / TRASH / f"{at}-{end}" / "a.txt").exists() and action["outcome"] == "verified", task["result"]
 
 
 @BOTH
@@ -90,7 +114,7 @@ def test_a_task_in_the_inner_folder_stays_in_it(nested, deciding, said, goal, na
     ws, ask, _db = nested
     action, step, ids, task = ask(said, [goal], [(name, args)], deciding, place="inner")
     assert files(ws) == {"a.txt": "a.txt\n", "shed/shed/a.txt": "shed/shed/a.txt\n"} | left, task["result"]
-    assert step["grant_id"] == ids[deciding] and action["outcome"] in ("verified", "unverified"), task["result"]
+    assert step["grant_id"] == ids[deciding] and action["outcome"] == "verified", task["result"]
 
 
 @BOTH

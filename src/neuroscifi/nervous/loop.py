@@ -309,6 +309,7 @@ class Result:
     read: list = field(default_factory=list)        # Day 1 package 5: what typed reads returned, when nothing changed
     for_good: bool = False                          # Day 1 package 5: the refused removal passes if asked "for good"
     removed_final: list = field(default_factory=list)   # decision O-9: records removed in a service for good
+    trash_in: dict = field(default_factory=dict)    # a trash entry's name -> the other granted folder that holds it
     kind_unclear: tuple | None = None               # Day 1 package 5: (phrase, words) of a kind narrowed past knowing
     hooks: list = field(default_factory=list)       # Day 1 (ACT-01): a .git, .envrc or the like a command left,
     hooks_live: list = field(default_factory=list)  # renamed *.refused; and what could not be made harmless
@@ -691,6 +692,7 @@ class Loop:
         self.unread_checks: list = []       # Day 1 package 5: proposed checks of a record no name read or said names
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
         self.said_elsewhere: str | None = None      # the folder a step's file was said to be in, and was not
+        self.trash_in: dict[str, str] = {}          # the entry's name -> that folder, for the report
         self.trashed: list[str] = []                # what went to the trash of another granted folder (as_here)
         self.placed: placed.Placed | None = None    # what the request says of the place itself (read_place)
         self.kept_listing: dict | None = None  # Day 1 package 7: the first look's listing a resumed run's checkpoint kept
@@ -2366,6 +2368,8 @@ class Loop:
         undo = effect.undo
         if undo is not None and str(undo.get("from") or "").startswith(TRASH + "/"):
             self.trashed.append(back(undo)["from"])
+            at = os.path.relpath(there, here)
+            self.trash_in[undo["from"].split("/")[1]] = self.redact(there if at.startswith("..") else at)
         elif undo is not None:
             undo = back(undo)
         return replace(effect, facts=back(effect.facts), undo=undo)
@@ -2731,8 +2735,11 @@ class Loop:
                 return [], "not_read"
             first = dict(first)
             # what a removal under the grant of a folder inside this one put in that folder's trash (`as_here`)
+            # (each path cleaned as a look's are: the digits of an entry's name now and then read as a card number)
+            gone = [(self.redact_long(t), {self.redact_long("/".join(t.split("/")[:n + 1])) for n in range(t.count("/") + 1)})
+                    for t in self.trashed]
             last = {k: v for k, v in last.items() if k in first or not any(
-                t == k or t.startswith(k + "/") or k.startswith(t + "/") for t in self.trashed)}
+                k in on_the_way or k.startswith(t + "/") for t, on_the_way in gone)}
             # v1 F1 (review MEDIUM-2): the listing itself cut at its limit (not the percept's entity cap)
             cut = len(first) >= pc.MAX_FILES or len(last) >= pc.MAX_FILES
             explained, self.kind_whole = self.kind_moves(first, last)
@@ -3406,6 +3413,7 @@ class Loop:
         result.place_compared, result.reconciled = self.place_compared, self.reconciled
         result.operations = self.operations()
         result.undo += self.command_changes(result.operations)
+        result.trash_in = dict(self.trash_in)
         result.planted = list(self.planted_values)
         result.hooks, result.hooks_live = list(self.hooks_made), list(self.hooks_live)
         if self.typed and not result.operations:      # Day 1 package 5: a question about a file is answered by the read
