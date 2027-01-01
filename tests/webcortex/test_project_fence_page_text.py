@@ -163,6 +163,10 @@ def test_a_page_and_a_search_of_one_letter_repeated_are_compared_at_once(db, cli
 
 
 UNITS = ["s-", "aa-", "es-", "ies-", "ss_", "ses.", "aes-", "7-", "77.", "s7-", "es/", "s"]
+# The CI machine took 0.55 to 0.58 s for the slowest of these checks ("ses.") in two runs on 2027-01-01, against 0.26 s
+# on the development machine, with code unchanged since 1.1.6. The owner gave this one test room up to 1 s that day:
+# a name that makes a check slow takes seconds, so the test still catches it. BOUND stays 0.5 s for the other tests.
+REPEATED_BOUND = 1.0
 
 
 @pytest.mark.parametrize("own", [True, False])
@@ -181,4 +185,5 @@ def test_no_kept_name_of_repeated_units_makes_a_check_slow(monkeypatch, unit, ow
     projects.holds_token(None, "the first check reads what is kept")
     for words in asked:
         for check in (projects.holds_token, projects.holds_name):
-            assert min(timed(check, None, words)[1] for _ in range(2)) < BOUND, (check.__name__, words[:30], words[-5:])
+            took = min(timed(check, None, words)[1] for _ in range(2))
+            assert took < REPEATED_BOUND, (check.__name__, words[:30], words[-5:])
