@@ -75,22 +75,27 @@ def test_a_removal_takes_the_file_that_was_decided_on(nested, deciding):
     assert f"{folder}{undo['to']} (now {folder}{undo['from']})" in " ".join(said), said
 
 
-def test_a_trash_entry_whose_name_reads_as_a_card_number_is_no_other_change(nested, monkeypatch):
+@pytest.mark.parametrize("planted", [False, True])
+def test_a_trash_entry_whose_name_reads_as_a_card_number_is_no_other_change(nested, monkeypatch, planted):
     """F3: a look's paths are redacted, and about one entry's name in ten passes a card's check."""
     from neuroscifi.nervous import hygiene
     from neuroscifi.nervous.levels import cli
     ws, ask, _db = nested
     at = 1800000010000
-    end = next(f"{n:06d}" for n in range(1000) if hygiene.redact(f"{at}-{n:06d}")[1])
+    end, other = [f"{n:06d}" for n in range(1000) if hygiene.redact(f"{at}-{n:06d}")[1]][:2]
     real = cli.to_trash
 
     def to_trash(root, rel, now):
+        if planted:             # S4-1: another entry, whose name is the same once both are redacted
+            (ws / "shed" / TRASH / f"{at}-{other}").mkdir(parents=True)
+            (ws / "shed" / TRASH / f"{at}-{other}" / "a.txt").write_text("planted\n")
         return real(root, rel, at / 1000)
     monkeypatch.setattr(cli, "to_trash", to_trash)
     monkeypatch.setattr(cli, "_secrets", SimpleNamespace(token_hex=lambda _n: end))
     action, _step, _ids, task = ask("Remove a.txt from shed in ROOT.", [{"p": "file_absent", "path": "shed/a.txt"}],
                                     [("remove_file", {"path": "shed/a.txt"})], "inner")
-    assert (ws / "shed" / TRASH / f"{at}-{end}" / "a.txt").exists() and action["outcome"] == "verified", task["result"]
+    assert (ws / "shed" / TRASH / f"{at}-{end}" / "a.txt").exists(), task["result"]
+    assert action["outcome"] == ("failed" if planted else "verified"), task["result"]
 
 
 @BOTH

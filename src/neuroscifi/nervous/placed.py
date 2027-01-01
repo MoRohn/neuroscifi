@@ -193,6 +193,7 @@ _COUNTED = re.compile(r"(?<!\w)(?:other|both|all|these|those|some|any|every|each
 _A_FILE = r"(?:\x02\d+\x02|[^\s,;:!?()\"'\x02]*\w\.\w{1,8}(?![\w/]))"
 _THESE = re.compile(rf"\s+(?:(?:called|named)\s+)?({_A_FILE}(?:\s*(?:,\s*(?:and\s+)?|&\s*|and\s+)\s*{_A_FILE})+)", re.IGNORECASE)
 _IN_A_FILE = re.compile(rf"\s+(?P<to>in|inside|of|to|into)\s+(?:{_THE}\s+)?(?:file\s+)?{_A_FILE}", re.IGNORECASE)
+MANY = 40                       # places a request may name before it is no longer certain which is meant
 _FILES = "files|documents|docs|items|records|lists|pages|forms"
 # what is to stay as it is, right before its name: no place of what is changed ("keep a copy in X", "keep it in X" are)
 _KEPT = re.compile(r"(?<!\w)(?:leave|keep|except|(?:don['\u2019]?t|do\s+not|never|without)\s+touch(?:ing)?)"
@@ -218,6 +219,12 @@ def _plain(token: str) -> str:
 def _name(text: str) -> str:
     """A folder's name as people say it: "meeting-notes" and "meeting_notes" are "meeting notes"."""
     return " ".join(re.split(r"[\s_-]+", _same(text).rstrip("/").removesuffix("'s"))).strip()
+
+
+def _written_as(said: str, name: str) -> bool:
+    """`said` is `name`, a space for its "-" or "_" allowed: "my garden" is "my_garden", "my-garden" is another name."""
+    said, name = (" ".join(_same(x).split()).rstrip("/").removesuffix("'s") for x in (said, name))
+    return len(said) == len(name) and all(a == b or a == " " and b in "-_" for a, b in zip(said, name))
 
 
 def _plural(a: str, b: str) -> bool:
@@ -521,7 +528,10 @@ class Placed:
                 at = {p for p in at if p in before}         # what was never there shows nothing
             shown.append({p for p in at if changed(p) or p in (g.get("source"), g.get("folder"), g.get("from"))})
         out, named_there = [], by_name(dirs)
-        for place in places(self.said, self.name, named_there, before):
+        said = self._places(named_there, before)
+        if said is None:
+            return ["which of the many folders the request names is meant"]
+        for place in said:
             held = () if self._itself(place) else _held(place, named_there)
             if not held:
                 if not self._settled(place, parts, sure=True):
@@ -537,6 +547,13 @@ class Placed:
                 out.append(f"whether the result is in the folder {place.shown}")
         return out
 
+    def _places(self, named: dict, listing=()) -> list[Place] | None:
+        """`places` of the request; None when it names more than MANY: then none is looked at further."""
+        if len(re.findall(r"(?<!\w)(?:folder|folders|directory|directories)(?!\w)", self.said, re.IGNORECASE)) > MANY:
+            return None
+        found = places(self.said, self.name, named, listing)
+        return found if len(found) <= MANY else None
+
     def _itself(self, place: Place) -> bool:
         return any(_same(n).rstrip("/").removesuffix("'s") in (_same(self.name), _same(HERE)) for n in place.names)
 
@@ -545,8 +562,10 @@ class Placed:
         one asked for; `sure`: for a checked result, else enough to go on: also the plural of the folder's name,
         any folder the folder is in, the end of the folder's own path, and the vague names of it (_TOP, _SAID_OF_IT)."""
         n = _name(place.shown)
-        if self._itself(place) or any(_name(x) == _name(self.name) for x in place.names) or _same(place.shown) in parts:
+        if self._itself(place) or any(_written_as(x, self.name) for x in place.names) or _same(place.shown) in parts:
             return True
+        if not sure and any(_name(x) == _name(self.name) for x in place.names):
+            return True                     # "my-garden" for `my_garden`
         above = _same(place.shown).rstrip("/")
         if above in self.above:
             if self.how == "place" and re.search(rf"(?<!\w){re.escape(self.name)}(?:\s+{_FOLDER})?\s*,?\s*(?:(?:that|which)\s+is\s+)?$",
@@ -569,7 +588,7 @@ class Placed:
         and it is not. A place said of another file, or of where something goes (a move's `goes` is in it: "put a.txt in
         X"), is no reason to stop."""
         parts, named_there = {_same(x) for p in (*paths, goes or "") for x in p.split("/")}, by_name(dirs)
-        for place in places(self.said, self.name, named_there):
+        for place in self._places(named_there) or ():
             if not (place.strong or place.source and not writes) or self._itself(place):
                 continue
             held = _held(place, named_there)

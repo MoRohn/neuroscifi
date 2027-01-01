@@ -86,6 +86,7 @@ import posixpath
 import re
 import stat
 import time
+import unicodedata
 
 from ..inference import tools as itools
 from ..instance import ablation
@@ -1644,7 +1645,7 @@ class Loop:
     def no_folder(self, it, op: Operation, name: str, *, there: bool) -> dict:
         """The task ends before the change with the one question that names the folder, which is not `there` or does not
         hold the file."""
-        shown = self.redact(name)[:80]
+        shown = self.redact(seen(name))[:80]
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "target_absent", "why": shown})
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
         self.ask(NOT_IN_FOLDER if there else NO_FOLDER, verb=shown, target=self.placed.name)
@@ -2738,7 +2739,8 @@ class Loop:
             # (each path cleaned as a look's are: the digits of an entry's name now and then read as a card number)
             gone = [(self.redact_long(t), {self.redact_long("/".join(t.split("/")[:n + 1])) for n in range(t.count("/") + 1)})
                     for t in self.trashed]
-            last = {k: v for k, v in last.items() if k in first or not any(
+            others = self.other_trash()
+            last = {k: v for k, v in last.items() if k in first or k in others or not any(
                 k in on_the_way or k.startswith(t + "/") for t, on_the_way in gone)}
             # v1 F1 (review MEDIUM-2): the listing itself cut at its limit (not the percept's entity cap)
             cut = len(first) >= pc.MAX_FILES or len(last) >= pc.MAX_FILES
@@ -2798,6 +2800,17 @@ class Loop:
         one its checkpoint kept (kept_reading)."""
         files = self.first.facts.get("files") if self.first is not None else self.kept_listing
         return dict(files) if isinstance(files, dict) else None
+
+    def other_trash(self) -> set:
+        """What the trash folders of `trashed` hold besides those entries, by the names on disk (two of them may be one
+        once cleaned), each path then cleaned as a look's are."""
+        own = {"/".join(t.split("/")[:n + 1]) for t in self.trashed for n in range(t.count("/") + 1)}
+        out, root = set(), self.env.root or ""
+        for top in {t[:t.index(TRASH) + len(TRASH)] for t in self.trashed}:
+            for folder, names, files in os.walk(os.path.join(root, top)):
+                paths = [os.path.relpath(os.path.join(folder, n), root) for n in (*names, *files)]
+                out |= {self.redact_long(p) for p in paths if p not in own and not any(p.startswith(t + "/") for t in self.trashed)}
+        return out
 
     def listings(self) -> tuple[dict | None, dict | None]:
         """The place's listing before the acts and at the last look: a files place's percepts, a terminal's cwd."""
@@ -3353,7 +3366,7 @@ class Loop:
                 word = "budget_rounds" if out["rounds"] >= int(self.budget["max_rounds"]) else "goal_failed"
         if self.said_elsewhere is not None and not self.performed:
             word = "target_absent"
-            self.ask(NOT_IN_FOLDER, verb=self.redact(self.said_elsewhere)[:80], target=self.placed.name)
+            self.ask(NOT_IN_FOLDER, verb=self.redact(seen(self.said_elsewhere))[:80], target=self.placed.name)
         return self.ended(word, refused_at_start=word == "target_absent" and not self.performed)
 
     def sweep(self) -> None:
@@ -3513,8 +3526,11 @@ class Loop:
         return result
 
 
-# control characters but the line's end, and those that turn the direction of the text after them
-_UNSEEN = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+def seen(text: str) -> str:
+    """`text` without the signs nobody sees: controls but the line's end, formats (also those that turn the direction of
+    the text after them) and the line and paragraph separators. Before `hygiene.clean`, never after it: what stood
+    between two halves of a secret would hide it there and not in the answer."""
+    return "".join(c for c in text if c == "\n" or unicodedata.category(c) not in ("Cc", "Cf", "Zl", "Zp"))
 
 
 def question(db, task_id: str, objective: str, template: str, now: float, *, secrets=(), verb: str = "act",
@@ -3526,14 +3542,17 @@ def question(db, task_id: str, objective: str, template: str, now: float, *, sec
     DETAILS_MAX characters."""
     from .. import agent_words
     from . import intake, report
-    fill = {"VERB": verb, "REASON": report.reason_words(reason),
-            "TARGET": hygiene.clean(target or "-", secrets=tuple(secrets))[0][:80], "OBJECT": " ".join(objective.split())[:120]}
+    asked = " ".join(objective.split())
+    plain = seen(asked)
+    fill = {"VERB": seen(verb), "REASON": report.reason_words(reason),
+            "TARGET": hygiene.clean(seen(target or "-"), secrets=tuple(secrets))[0][:80],
+            "OBJECT": (asked if plain == asked else hygiene.clean(plain, secrets=tuple(secrets))[0])[:120]}
     if details is not None:
-        fill["DETAILS"] = hygiene.clean(details, secrets=tuple(secrets))[0][:DETAILS_MAX]
+        fill["DETAILS"] = hygiene.clean(seen(details), secrets=tuple(secrets))[0][:DETAILS_MAX]
     # each word of the template once, so a value that holds one ("a folder called TARGET") stays as it is
     order = list(fill)
     text = agent_words.words(re.sub("|".join(order), lambda m: f"\x02{order.index(m.group(0))}\x02", template))
-    text = re.sub("\x02(\\d)\x02", lambda m: _UNSEEN.sub("", fill[order[int(m.group(1))]]), text)
+    text = re.sub("\x02(\\d)\x02", lambda m: fill[order[int(m.group(1))]], text)
     with record.transaction(db):
         return intake.open_action_question(db, task_id, text, now)
 

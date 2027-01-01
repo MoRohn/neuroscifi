@@ -1041,7 +1041,8 @@ def test_two_results_that_changed_places_are_not_checked(garden):
 
 @pytest.mark.parametrize("name, where, outcome", [
     ("meeting-notes", "in my meeting notes folder", "verified"), ("meeting_notes", "in the meeting notes folder", "verified"),
-    ("meeting notes", "in the meeting-notes folder", "verified"), ("recipes", "in my recipe folder", "unverified"),
+    ("meeting notes", "in the meeting-notes folder", "unverified"), ("my_garden", "from the my-garden folder", "unverified"),
+    ("my-garden", "from the my_garden folder", "unverified"), ("my_garden", "from the my_garden folder", "verified"), ("recipes", "in my recipe folder", "unverified"),
     ("photos", "in the photo folder", "unverified"), ("garden", "in the gardens folder", "unverified")])
 def test_the_folders_own_name_as_people_write_it(tmp_path, name, where, outcome):
     """F2 a."""
@@ -1157,15 +1158,15 @@ def test_a_link_to_the_folder_itself_may_go(garden, said, kept):
     assert not os.path.lexists(ws / "loop") and (ws / "plan.txt").exists() and ws.is_dir(), task["result"]
 
 
-@pytest.mark.parametrize("where", ["TARGET OBJECT DETAILS", "VERB", "REASON\u202egnp"])
+@pytest.mark.parametrize("where", ["TARGET OBJECT DETAILS", "VERB", "REASON\u202egnp", "a\u200bb\u2028c\u2029d\ufeffe\U000e0041f"])
 def test_a_folders_name_is_quoted_as_it_is_written_in_the_question(garden, where):
     """S-L4 a: its words were replaced by other parts of the reply, and a sign that turns the text went through."""
     db = garden[0]
     ask(garden, f"Delete plan.txt in the {where} folder.", *CHANGES[0][1:])
     (question,) = rows(db, "pending")
-    shown = where.replace("\u202e", "")
+    shown = "".join(c for c in where.replace("\u2028", " ").replace("\u2029", " ") if c.isascii())      # (those end a word)
     assert f"There is no folder called {shown} in garden" in question["question"], question["question"]
-    assert f"Delete plan.txt in the {shown} folder." in question["question"] and "\u202e" not in question["question"]
+    assert f"Delete plan.txt in the {shown} folder." in question["question"] and question["question"].isascii()
 
 
 @pytest.mark.parametrize("path", ["", ".", "./", "/", "//", "../garden/", "loop/", "loop//", "loop/.", "shed/..", "../garden", "loop/../../garden", "shed/back", "../outside", "loop"])
@@ -1379,3 +1380,22 @@ def test_the_end_of_the_folders_own_path_is_the_folder(tmp_path, said):
 def test_a_path_that_is_no_end_of_the_folders_own_is_another_place(garden, said):
     action, _gateway, task = ask(garden, said, *CHANGES[0][1:])
     assert action["outcome"] == "refused" and (garden[2] / "plan.txt").exists(), task["result"]
+
+
+def test_a_request_with_more_places_than_can_be_told_apart_is_not_certain():
+    """S4-2: past placed.MANY the rest is not looked at; the time then does not grow with the square of the words."""
+    for word in ("folder ", "in gardens "):
+        few, lots = (placed.read(word * n, "garden", [ROOT], FLAT) for n in (30, 180))
+        assert lots.doubts([there("x")], FLAT, FLAT | {"x": "dir"})
+        assert took(partial(lots.doubts, [there("x")], FLAT, FLAT)) < 6 * took(partial(few.doubts, [there("x")], FLAT, FLAT))
+    many = placed.read("Delete plan.txt " + "in the tasks folder " * 50, "garden", [ROOT], FLAT)
+    assert many.doubts([{"p": "file_absent", "path": "plan.txt"}], FLAT, {"shed": "dir"}) and many.missing({"shed"}, ["plan.txt"], writes=False) is None
+
+
+def test_a_secret_split_by_a_sign_nobody_sees_is_still_taken_out(garden):
+    """S4-5: such signs go before the text is searched for secrets."""
+    db = garden[0]
+    ask(garden, "Delete plan.txt in the AKIA\u200bABCDEFGHIJKLMNOP folder.", *CHANGES[0][1:])
+    loop.question(db, "task", "x", "TARGET DETAILS", T0, target="AKIA\u200bABCDEFGHIJKLMNOP", details="AKIA\ufeffABCDEFGHIJKLMNOP")
+    shown = [q["question"] for q in rows(db, "pending")]
+    assert len(shown) == 2 and "ABCDEFGHIJKLMNOP" not in shown[-1] and "no folder called [redacted:aws_key]" in shown[0] and "ABCDEFGHIJKLMNOP" not in shown[0], shown
