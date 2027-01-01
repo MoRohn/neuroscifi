@@ -194,6 +194,14 @@ sentence the product says, one test assertion and one line of a test recorder.
 - When the rest of the folder could not be compared, a stray change already seen is left out of the report. Such a result
   is never reported checked.
 - A link swapped for a real folder just before the act is not noticed (also in 1.1.6).
+- **Here 1.1.7 does more than 1.1.6 did.** A verb joined to a file name by a slash is read as part of a path, no longer as
+  a verb. In "Remove old.txt, copy/plan.txt plan.txt" the word "remove" then counts for `plan.txt` too. If the model
+  chooses to remove `plan.txt`, 1.1.7 allows it; 1.1.6 refused. The file goes to the trash, unless the permission was
+  given with `--delete-for-good`.
+- Unquoted words after "says" or "saying" can decide which of two allowed folders is meant. This happens when the request
+  names no allowed folder before those words, and names one right after a file's name in them: "Write a note that says
+  see a.txt in the desk folder" is taken to the folder `desk`, though those words may be only the note's text. 1.1.6 did
+  nothing there, for want of a permission it could tie to the request. Put a text in quotes to keep it apart.
 
 The code review left one more open: with a folder and one inside it both allowed, a request of two parts can end without
 saying which part was not done.
