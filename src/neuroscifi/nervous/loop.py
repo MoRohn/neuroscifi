@@ -205,6 +205,7 @@ READBACK_STEPS = 1
 TRASH_WALK = 20000                 # the entries of an inner folder's trash looked at after a removal (other_trash)
 UNNAMED = ("PATH is not named in the request; a change reaches only the files and folders the request names by "
            "their whole name")
+STAYS = "PATH would be moved to PATH, where it already is; nothing was changed"
 ELSEWHERE = "the request says that file is PATH; nothing was changed: act on that path"
 # Day 1 package 4 (review item 4): what a task keeps of what it read, to tell a value that came from it; past this,
 # a change may use no value the request does not hold
@@ -404,6 +405,8 @@ WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds anot
 NO_FOLDER = ("{Agent} was asked: OBJECT. There is no folder called VERB in TARGET, and what the request says to change is "
              "said to be there, so nothing was done to a file of that name elsewhere. Which folder did you mean? "
              "Please ask again and name a folder that is there.")
+STAYS_THERE = ("{Agent} was asked: OBJECT. Read in the folder TARGET, that moves VERB to where it already is, so nothing was "
+               "done. Please ask again and write the whole path of the file you mean.")
 MANY_FOLDERS = ("{Agent} was asked: OBJECT. That names more folders than can be told apart, so nothing was done in TARGET. "
                 "Please ask again in fewer words and write the path of the file you mean.")
 NOT_IN_FOLDER = ("{Agent} was asked: OBJECT. What the request says to change is said to be in the folder VERB, and the step "
@@ -695,6 +698,7 @@ class Loop:
         self.kind_checks: list = []         # ... what that comparison found, as the checks it amounts to (uncovered)
         self.unread_checks: list = []       # Day 1 package 5: proposed checks of a record no name read or said names
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+        self.stays: str | None = None               # the path of a move to where it already is, which was refused
         self.said_elsewhere: str | None = None      # the folder a step's file was said to be in, and was not
         self.trash_in: dict[str, str] = {}          # the entry's name -> that folder, for the report
         self.trashed: list[str] = []                # what went to the trash of another granted folder (as_here)
@@ -2018,6 +2022,9 @@ class Loop:
         found = self.planted(op)            # Day 1 (LIVE-02): never a value only an instruction in read text gave
         if found is not None:
             return self.refused_planted(it, how, op, found)
+        if op.kind == "move_path" and posixpath.normpath(str(op.args.get("path"))) == posixpath.normpath(str(op.args.get("to"))):
+            self.stays = posixpath.normpath(op.args["path"])    # "move plan.txt to shed" in shed itself: nothing to do here
+            return self.refused_planted(it, how, op, self.stays, why="stays")
         found = self.elsewhere(op)          # never a file here for one the request says is in another folder
         if found is not None:
             name, meant, there = found
@@ -2251,7 +2258,8 @@ class Loop:
         self.refused_word, self.schema_refused, self.tool_unstated = word, False, False
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
-        return {"refused": PLANTED if why == "planted" else (ELSEWHERE if why == "elsewhere" else UNNAMED).replace("PATH", shown)}
+        told = {"planted": PLANTED, "elsewhere": ELSEWHERE, "stays": STAYS}.get(why, UNNAMED)
+        return {"refused": told.replace("PATH", shown)}
 
     def redact_long(self, text: str) -> str:
         """`text` cleaned of the owner's secret values (hygiene), whole (`redact` cuts at 400 characters)."""
@@ -3384,7 +3392,12 @@ class Loop:
         if self.said_elsewhere is not None and not self.performed:
             word = "target_absent"
             self.ask(NOT_IN_FOLDER, verb=self.redact(seen(self.said_elsewhere))[:80], target=self.placed.name)
-        return self.ended(word, refused_at_start=word == "target_absent" and not self.performed)
+        elif self.stays is not None and not self.performed:
+            if not os.path.lexists(os.path.join(self.env.root, self.stays)):
+                return self.target_not_found(self.stays)
+            word = "place_unclear"
+            self.ask(STAYS_THERE, verb=self.redact(seen(self.stays))[:80], target=self.placed.name if self.placed is not None else "-")
+        return self.ended(word, refused_at_start=word in ("target_absent", "place_unclear") and not self.performed)
 
     def sweep(self) -> None:
         if self.s.db_path is None:

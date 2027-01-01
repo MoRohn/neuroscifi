@@ -246,3 +246,31 @@ def test_a_link_beside_the_inner_folder_is_not_the_inner_grants(nested, deciding
     action, step, ids, task = ask("Remove loop in ROOT.", [{"p": "file_absent", "path": "loop"}],
                                   [("remove_file", {"path": "loop"})], deciding)
     assert files(ws) == before and not (ws / "loop").is_symlink() and step["grant_id"] == ids["outer"], task["result"]
+
+
+@pytest.mark.parametrize("order", [("garden", "garden/shed"), ("garden/shed", "garden")])
+@pytest.mark.parametrize("to", ["shed", "shed/plan.txt", "."])
+@pytest.mark.parametrize("held", [False, True])
+def test_a_move_to_the_inner_folder_read_inside_it_says_that_nothing_was_done(tmp_path, order, to, held):
+    """C5-2: the request names the inner folder, so it is the place, and the move is then one to where the file is."""
+    db, path = individual(tmp_path)
+    ws = tmp_path / "garden"
+    (ws / "shed").mkdir(parents=True)
+    (ws / "plan.txt").write_text("top\n")
+    if held:
+        (ws / "shed" / "plan.txt").write_text("in\n")
+    before = files(ws)
+    for name in order:
+        grant(db, environment="files", scope_value=str(tmp_path / name), risk_max="persistent")
+    task_id = act_task(db, "Move plan.txt to shed.")
+    run(db, path, task_id, Scripted({"goal": [{"p": "moved", "from": "plan.txt", "to": to}]},
+                                    [[call("move_file", **{"from": "plan.txt", "to": to})], DONE, DONE]), policy=TYPED)
+    result = state.task(db, task_id)["result"]
+    assert files(ws) == before and result["action"]["outcome"] == "refused", result
+    assert result["action"]["reason"] == ("place_unclear" if held else "target_absent"), result
+    assert "acted on the request" not in result["answer"][0]["text"], result
+    if held:
+        assert "where it already is" in rows(db, "pending")[0]["question"]
+    else:
+        assert result["answer"][0]["text"] == '"plan.txt" was not found in shed; nothing was changed.'
+    db.close()
