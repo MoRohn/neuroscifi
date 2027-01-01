@@ -186,6 +186,24 @@ list name names path i we you he she they""".split())
 _KINDS = ("files|folders|directories|documents|docs|items|records|entries|contacts|tickets|things|tasks|lists|bookings"
           "|events|pages|forms")
 _ONE_KIND = "file|document|doc|item|record|entry|contact|ticket|thing|task|list|booking|event|page|form"
+# everyday uses of a word of _KINDS that is a folder's name too, none of which says a place: "the other files", "both
+# documents", "the files a.txt and b.txt", "the tasks in todo.txt"
+_COUNTED = re.compile(r"(?<!\w)(?:other|both|all|these|those|some|any|every|each|no|\d+|two|three|four|five|six|seven|eight|nine|ten)"
+                      r"\s+$", re.IGNORECASE)
+_A_FILE = r"(?:\x02\d+\x02|[^\s,;:!?()\"'\x02]*\w\.\w{1,8}(?![\w/]))"
+_THESE = re.compile(rf"\s+(?:(?:called|named)\s+)?({_A_FILE}(?:\s*(?:,\s*(?:and\s+)?|&\s*|and\s+)\s*{_A_FILE})+)", re.IGNORECASE)
+_IN_A_FILE = re.compile(rf"\s+(?P<to>in|inside|of|to|into)\s+(?:{_THE}\s+)?(?:file\s+)?{_A_FILE}", re.IGNORECASE)
+_FILES = "files|documents|docs|items|records|lists|pages|forms"
+# what is to stay as it is, right before its name: no place of what is changed ("keep a copy in X", "keep it in X" are)
+_KEPT = re.compile(r"(?<!\w)(?:leave|keep|except|(?:don['\u2019]?t|do\s+not|never|without)\s+touch(?:ing)?)"
+                   r"(?:\s+(?:everything|anything|what\s+is|(?:the\s+|my\s+)?(?:(?:other\s+)?files|other\s+one|one))"
+                   r"(?:\s+(?:in|inside|within|under|from))?)?"
+                   rf"(?:\s+{_THE})?\s*$", re.IGNORECASE)
+# other names for the allowed folder, alone or with its own name ("the main folder", "the garden project folder"), and what
+# is said of it with its name ("my little garden folder"); never old, new, other or parent
+_TOP = frozenset("main root top base project".split())
+_SAID_OF_IT = frozenset("""little small tiny big large great nice lovely beautiful pretty dear favourite favorite personal
+private messy""".split())
 _LAST = _EDGE + "\u201d\u2019`"
 
 
@@ -221,10 +239,11 @@ def _held(place: "Place", named: dict) -> tuple:
     return tuple(next((named[n] for x in place.names if (n := _name(x)) in named), ()))
 
 
-def places(said: str, name: str, dirs=()) -> list[Place]:
+def places(said: str, name: str, dirs=(), listing=()) -> list[Place]:
     """Every place the request names, the folder itself included: "in [the/my] X folder", "[the] folder [called] X", a
     path after in, from, to ("~", "..", "docs/old", "/mnt/x"), and a bare word there that another reader takes for
     nothing ("in Documents", "in tasks", or a word of the folder's own stem: "in gardens") or that names a folder there (`dirs`: `by_name`).
+    None where the word is an everyday one (`everyday`; `listing`: the paths there), or what is to stay as it is (_KEPT).
     Quoted text is data unless it is the X. In the text after "saying" only a place right after a file's name is `strong`."""
     text, held = unicodedata.normalize("NFC", said), []
 
@@ -242,9 +261,21 @@ def places(said: str, name: str, dirs=()) -> list[Place]:
     out, seen = [], set()
 
     def add(m_start: int, end: int, names, shown: str, strong=False, source=False, inside=True) -> None:
-        if m_start not in seen:
+        if m_start not in seen and _KEPT.search(text[:m_start]) is None:
             seen.add(m_start)
             out.append(Place(tuple(names), shown, strong, source, inside, real(text[:m_start]), real(text[end:])))
+
+    def everyday(w, start: int, end: int) -> bool:
+        before, after = text[:start], text[end:]
+        if _COUNTED.search(before) or re.search(rf"(?<!\w)for\s+(?:{_THE}\s+)?$", before, re.IGNORECASE):
+            return True
+        if _IN_A_FILE.match(after) and not re.search(r"\.\w{1,8}\s+(?:of|in|from)\s+(?:\w+\s+)?$", before):
+            return True
+        these = _THESE.match(after) if re.fullmatch(_FILES, w, re.IGNORECASE) else None
+        if these is None:
+            return False                        # (one file may be the one in it: "the tasks plan.txt")
+        names = [real(x).strip() for x in re.findall(_A_FILE, these.group(1))]
+        return not any(all(f"{d}/{n}" in listing for n in names) for d in dirs[_name(w)])
     for m in re.finditer(r"(?<![\w/-])(?:sub-?)?(?:folder|directory|(?P<many>folders|directories))(?![\w/-])", text,
                          re.IGNORECASE):
         clause = re.search(r"[^,;:!?()\n]*$", text[:m.start()])
@@ -254,7 +285,7 @@ def places(said: str, name: str, dirs=()) -> list[Place]:
             k -= 1
         stop = words[k - 1].group(0).casefold() if k else ""
         lead = words[k - 2].group(0).casefold() if k > 1 and stop in _DEFINITE else stop
-        at = words[k - 2 if k > 1 and stop in _DEFINITE else k - 1].start() + clause.start() if k else m.start()
+        at = words[k - 2 if k > 1 and stop in _DEFINITE and lead in _BEFORE else k - 1].start() + clause.start() if k else m.start()
         if lead == "of" and k > 1 and (of := next((w for w in reversed(words[:k]) if w.start() + clause.start() < at), None)) \
                 and of.group(0).casefold() in ("inside", "out", "outside"):
             at, lead = of.start() + clause.start(), "beside" if of.group(0).casefold() == "outside" else lead
@@ -295,8 +326,8 @@ def places(said: str, name: str, dirs=()) -> list[Place]:
         if not re.search(r"\w", token):
             if not re.fullmatch(r"~/?|/\.?|\.{1,2}/?|(?:\.\./)+(?:\.\.)?", token):
                 continue
-            here = token in (".", "./")
-            add(m.start(), m.end(), (token,), token, within and not here and owner(m.start()), prep == "from" and not here)
+            if token not in (".", "./"):                    # (the folder itself)
+                add(m.start(), m.end(), (token,), token, within and owner(m.start()), prep == "from")
         elif token.startswith(("/", "~/", "../")):
             if within or prep == "from" or token.startswith("../"):
                 add(m.start(), m.end(), (token,), token, within and owner(m.start()), prep == "from")
@@ -306,14 +337,20 @@ def places(said: str, name: str, dirs=()) -> list[Place]:
     for m in re.finditer(r"(?<![\w./-])\w+(?![\w/-]|\.\w)", text) if dirs else ():
         w = m.group(0)
         if _name(w) in dirs and _same(w) != _same(name) and (
-                re.fullmatch(_KINDS, w, re.IGNORECASE) or verify._stem(w) == verify._stem(name)):
+                re.fullmatch(_KINDS, w, re.IGNORECASE) or verify._stem(w) == verify._stem(name)) \
+                and not everyday(w, m.start(), m.end()):
             add(m.start(), m.end(), (w,), w, inside=False)
     for m in re.finditer(rf"{lead}(?:(?P<the>{_THE})\s+)?", text, re.IGNORECASE):
+        if m.group("prep").casefold() == "for":
+            continue                                        # what it is for, unless it says folder or is a path
         prep, words = m.group("prep").casefold(), re.match(r"(?:(?:\x02\d+\x02|[\w'-]+)\s*){0,4}", text[m.end():]).group(0)
         for w in reversed(list(re.finditer(r"\S+", words))):    # the longest name first: "in old things", "in old"
             word = real(words[:w.end()])
             if re.match(_ENDS, text[m.end() + w.end():], re.IGNORECASE) is None or _same(word) == _same(name):
                 continue
+            if re.fullmatch(_KINDS, word, re.IGNORECASE) and (x := _IN_A_FILE.match(text[m.end() + w.end():])) \
+                    and x.group("to").casefold() in ("in", "inside"):
+                break                                       # "add milk to the tasks in todo.txt"
             listed = _name(word) in dirs
             kind = re.fullmatch(_KINDS, word, re.IGNORECASE) or \
                 not m.group("the") and re.fullmatch(_ONE_KIND, word, re.IGNORECASE)
@@ -333,7 +370,7 @@ class Placed:
     agree; `inner`: the paths the request gives evidence for, in `inner`; `exact`: only `inner` itself, not what is in
     it; `held`: the listed paths whose last part is the name; `rewritten`: the new forms of the paths `said` changed;
     `outside`: the absolute paths the request names outside the folder; `above`: the folders the folder is in, by name and
-    by whole path; `listing`: the first look's paths."""
+    by whole path; `tails`: the ends of the folder's own path ("Documents/garden"); `listing`: the first look's paths."""
     name: str
     said: str
     how: str                    # "place" | "inner" | "unsaid" | "unclear"
@@ -344,6 +381,7 @@ class Placed:
     rewritten: tuple = ()
     outside: tuple = ()
     above: frozenset = frozenset()
+    tails: frozenset = frozenset()
     listing: dict | None = None
 
     def is_name(self, part: str) -> bool:
@@ -483,7 +521,7 @@ class Placed:
                 at = {p for p in at if p in before}         # what was never there shows nothing
             shown.append({p for p in at if changed(p) or p in (g.get("source"), g.get("folder"), g.get("from"))})
         out, named_there = [], by_name(dirs)
-        for place in places(self.said, self.name, named_there):
+        for place in places(self.said, self.name, named_there, before):
             held = () if self._itself(place) else _held(place, named_there)
             if not held:
                 if not self._settled(place, parts, sure=True):
@@ -504,8 +542,8 @@ class Placed:
 
     def _settled(self, place: Place, parts, *, sure: bool) -> bool:
         """A place that is no folder listed is the folder itself, one the step or result makes (`parts` of its paths), or
-        one asked for; `sure`: for a checked result, else enough to go on: also the plural of the folder's name, and
-        any folder the folder is in."""
+        one asked for; `sure`: for a checked result, else enough to go on: also the plural of the folder's name,
+        any folder the folder is in, the end of the folder's own path, and the vague names of it (_TOP, _SAID_OF_IT)."""
         n = _name(place.shown)
         if self._itself(place) or any(_name(x) == _name(self.name) for x in place.names) or _same(place.shown) in parts:
             return True
@@ -516,7 +554,11 @@ class Placed:
                 return True                 # "in the garden folder in my Documents folder"
             if not sure and "/" not in above and above != "~":
                 return True
-        if not sure and _plural(n, _name(self.name)):
+        if not sure and (_plural(n, _name(self.name)) or above in self.tails):
+            return True
+        own = f" {_name(self.name)} "
+        rest = set(f" {n} ".replace(own, " ", 1).split())
+        if not sure and rest and rest <= (_TOP | _SAID_OF_IT if own in f" {n} " else _TOP):
             return True
         # "in the new folder N" alone asks for none: something else must ("make a folder called N"), or the result is in N
         said = re.sub(r"(?<!\w)the\s+new\s+", "the ", self.said, flags=re.IGNORECASE)
@@ -620,10 +662,14 @@ def read(objective: str, name: str, roots, listing: dict | None, *, there: bool 
             inner.append(rest)
         return rest or HERE
 
+    # the end of that path ("Documents/garden") is the folder too, unless such a path may begin in the folder itself
+    ends = {"/".join(_same(r).strip("/").split("/")[k:]) for r in roots if r.startswith("/") for k in range(_same(r).strip("/").count("/"))}
+    tops = {_same(k.split("/")[0]) for k in listing} | {n}
     said = bare = objective
-    for root in sorted({r.rstrip("/") for r in roots if r and r.strip("/")}, key=len, reverse=True):
+    for root in sorted({r.rstrip("/") for r in roots if r and r.strip("/")} | {e for e in ends if e.split("/")[0] not in tops},
+                       key=len, reverse=True):
         rx = re.compile(r"(?<![\w:/.~-])" + re.escape(root) + r"((?:/[^\s'\"<>]*)?)"
-                        "(?=[.,;:!?)\\]}'\"<>\u201d\u2019`]*(?:\\s|$))")
+                        "(?=[.,;:!?)\\]}'\"<>\u201d\u2019`]*(?:\\s|$))", re.IGNORECASE if root in ends else 0)
         said, bare = swap(rx, said, absolute), swap(rx, bare, lambda _rest: HERE)
     how_said = mentions(name, bare)
     kinds = set(how_said)
@@ -666,7 +712,7 @@ def read(objective: str, name: str, roots, listing: dict | None, *, there: bool 
     above = frozenset(x for u in up for x in (u, u.rsplit("/", 1)[-1]) if x)
     outside = tuple(m.group(0).rstrip(_EDGE) for m in _ELSEWHERE.finditer(intent.unquoted(said)))
     return Placed(name, said, how, sure, tuple(inner), how == "inner" and not written and not nested, held,
-                  tuple(rewritten), outside, above, listing)
+                  tuple(rewritten), outside, above, frozenset(ends), listing)
 
 
 __all__ = ["HERE", "ORDINARY", "PATH_KEYS", "Place", "Placed", "WHOLE_PATH", "mentions", "names_place", "places", "read"]
