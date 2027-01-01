@@ -540,7 +540,7 @@ def _bounded(needle, haystack: str, *, fold: bool) -> bool:
 def said_path(path: str, objective: str, listing: dict | None = None) -> bool:
     """A path the owner's words name (the whole path, or each of its parts as written) or the first look listed."""
     norm = posixpath.normpath(path)
-    if listing and norm in listing:
+    if norm == "." or listing and norm in listing:              # the place itself, which every request is about
         return True
     return _bounded(path, objective, fold=False) or all(_bounded(part, objective, fold=False)
                                                         for part in norm.split("/"))

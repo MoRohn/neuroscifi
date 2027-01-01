@@ -43,7 +43,6 @@ step rows are the same as in plan mode. Web, desktop and phone places keep the p
 from __future__ import annotations
 
 import json
-import os
 import posixpath
 
 from ..inference.jsonschema import check_schema
@@ -161,15 +160,28 @@ def goal_messages(loop, refused: str | None = None) -> list:
         f"\n\nThe checks for the {kind} request {json.dumps(request)}: {json.dumps(sample)}"
     content = {"request": loop.objective, "place": {"kind": kind, "class": p.env_class},
                "controls_by_role": dict(sorted(roles.items()))}
+    if loop.place_note() is not None:           # the owner's own grant, never a text of the place
+        content["place"]["paths"] = loop.place_note()
     messages = [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(content)}]
     if refused is not None:
         messages.append({"role": "user", "content": refused})
     return messages
 
 
-def goal_faults(goal, objective: str, kind: str, listing=None) -> list[str]:
+def placed_goal(loop, answer):
+    """A proposed goal with each path read as the place's (`placed.Placed.at`; an absolute path inside the place made
+    relative first). A check that says only that the place itself is there says nothing, and is dropped."""
+    if loop.placed is None or not isinstance(answer, dict) or not isinstance(answer.get("goal"), list):
+        return answer
+    goal = [loop.placed.goal(pred, loop.inside) for pred in answer["goal"]]
+    return answer | {"goal": [g for g in goal if not (isinstance(g, dict) and g.get("path") == "."
+                                                      and g.get("p") in ("file_exists", "folder_exists"))]}
+
+
+def goal_faults(goal, objective: str, kind: str, listing=None, place=None) -> list[str]:
     """Why a proposed goal is refused ([] when it is accepted): not a list, a predicate of no grammar of this kind of
-    place, or an argument the request does not say (verify.unsaid)."""
+    place, an argument the request does not say (verify.unsaid), or a path whose place cannot be told (`place`, the
+    task's placed.Placed)."""
     if not isinstance(goal, list) or len(goal) > pr.MAX_GOAL:
         return [f"goal {intent.fragment(goal)}: not a list of at most {pr.MAX_GOAL} checks"]
     out = []
@@ -185,6 +197,10 @@ def goal_faults(goal, objective: str, kind: str, listing=None) -> list[str]:
         if parsed["p"] in ("moved", "copied") and posixpath.normpath(str(parsed["from"]).strip()) == \
                 posixpath.normpath(str(parsed["to"]).strip()):          # Day 1 package 5: it could never hold
             out.append(f"{intent.fragment(pred)}: from and to are the same file")
+            continue
+        why = place.fault(parsed) if place is not None else None
+        if why is not None:
+            out.append(f"{intent.fragment(pred)}: {why}")
             continue
         key = verify.unsaid(parsed, objective, listing)
         if key is not None:
@@ -258,7 +274,8 @@ def first_listing(loop) -> list | None:
 
 def step_messages(loop) -> list:
     """The step prompt: the rules, the request, the place's kind and name, and its first listing as data."""
-    content = {"request": loop.objective, "place": {"kind": loop.env.kind, "name": loop.place_label()}}
+    content = {"request": loop.objective, "place": {"kind": loop.env.kind, "name": loop.place_label()}
+               | ({"paths": loop.place_note()} if loop.place_note() is not None else {})}
     listing = first_listing(loop)
     if listing is not None:
         content["listing"] = hygiene.untrusted(listing)
@@ -273,23 +290,24 @@ def step_messages(loop) -> list:
 
 # ---- one call ------------------------------------------------------------------------------------------------------
 
-def _rel(loop, path) -> str | None:
+def _rel(loop, path, *, looks: bool = False, by_kind: bool = False) -> str | None:
     """A path the model gave, relative to the place: '' and '/' are the place itself, an absolute path inside the
     place is made relative; None when it is no string or no text a record can hold (a lone surrogate), leaves the place by
-    '..', or is an absolute path outside the place (security review T-1: it was once made relative by dropping its "/", and written inside the place)."""
+    '..', or is an absolute path outside the place (security review T-1: it was once made relative by dropping its "/", and written inside the place). A relative
+    path that begins with the place's own name is read as `placed.Placed.at` says; `looks`: of a call that only reads;
+    `by_kind`: of a removal or a move, where a file code listed for the kind the request names is that file."""
     if not isinstance(path, str) or any("\ud800" <= c <= "\udfff" for c in path):
         return None
     path = path.strip()
-    if path.strip("/") and path.startswith("/"):
-        roots = {r.rstrip("/") for r in (loop.env.root or "", os.path.realpath(loop.env.root or "/")) if r.strip("/")}
-        inside = [r for r in roots if path == r or path.startswith(r + "/")]
-        if not inside:
-            return None
-        path = path[len(inside[0]):]
-    path = posixpath.normpath(path.lstrip("/")) if path.strip("/") else "."
+    whole = bool(path.strip("/")) and path.startswith("/")
+    path = loop.inside(path) if whole else posixpath.normpath(path) if path.strip("/") else "."
+    if path is None:
+        return None
     if path == ".." or path.startswith("../") or len(path) > intent.MAX_PARAMETER:
         return None
-    return path
+    if whole or loop.placed is None or by_kind and path in loop.kind_set():
+        return path
+    return loop.placed.at(path, looks=looks)
 
 
 def intention_for(loop, name: str, args: dict):
@@ -307,14 +325,17 @@ def intention_for(loop, name: str, args: dict):
         verb = "verify" if risks.get(name) == "observe" else "edit"
         return _intention(loop, verb, name, {"tool": name}), "call", {"text": json.dumps(args, ensure_ascii=False)}
     if name in ("count", "find_duplicates"):           # decision O-9: a read whose answer code makes
-        path = _rel(loop, args.get("path"))
+        path = _rel(loop, args.get("path"), looks=True)
         if path is None:
             return "out_of_scope", NO_PATH
         extra = {"duplicates": "yes"} if name == "find_duplicates" else \
             {k: str(args[k]) for k in ("text", "ending") if args.get(k)} | {"count": str(args.get("what"))}
         return _intention(loop, "discover", path, {"path": path} | extra), "read", None
     keys = ("from", "to") if name == "move_file" else ("path",)
-    paths = {k: _rel(loop, args.get(k)) for k in keys}
+    paths = {k: _rel(loop, args.get(k), looks=name in ("list_folder", "read_file"),
+                     by_kind=name == "remove_file" or k == "from") for k in keys}
+    if name == "move_file" and paths["to"] == "." and paths["from"] not in (None, "."):     # to the place itself
+        paths["to"] = posixpath.basename(paths["from"])
     if any(v is None or (v == "." and name != "list_folder") for v in paths.values()):
         return "out_of_scope", NO_PATH
     if name in ("list_folder", "read_file"):

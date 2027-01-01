@@ -249,7 +249,7 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
           checked=(), unchecked: bool = False, not_checked=(), not_found: str | None = None,
           place: str | None = None, other_changes=(), place_unchecked: str | None = None, operations=(),
           place_compared: bool = False, reconciled: dict | None = None, foresight=(), planted=(), hooks=(),
-          hooks_live=(), left=(), read=(), for_good=False, kind_unclear=None, removed_final=()) -> dict:
+          hooks_live=(), left=(), read=(), for_good=False, kind_unclear=None, removed_final=(), trash_in=None) -> dict:
     """The act report (see the module docstring). `checked`: the final check's claims (verify.claim; ruling R-12),
     said in plain words under `limitations` and kept under `action.checked`; `unchecked`: the goal passed on no
     read-back (outcome `unverified`); `not_checked`: the goal's relations code could not check (ruling R-18), said
@@ -300,7 +300,9 @@ def build(*, objective: str, outcome: str, channel: str, episode: str | None, st
         limitations.append(LIMITATIONS["untouched"])
     moved = trashed(undo)
     if moved:
-        shown = "; ".join(f"{path} (now {where})" for path, where in moved[:TRASH_SHOWN])
+        # (`trash_in`: another granted folder whose trash it is; the note's paths start there)
+        at = [f"{folder}/" if (folder := (trash_in or {}).get(where.split("/")[1])) else "" for _path, where in moved]
+        shown = "; ".join(f"{a}{path} (now {a}{where})" for a, (path, where) in zip(at, moved[:TRASH_SHOWN]))
         more = len(moved) - TRASH_SHOWN
         limitations.append(LIMITATIONS["trash"].replace("PATHS", shown + (f"; and {more} more" if more > 0 else "")))
     if outcome == "refused" and reason == "risk_above_grant" and not performed and intent.asks_permanence(objective):

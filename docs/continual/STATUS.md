@@ -175,14 +175,17 @@ gain.
 ### 10. The Omarchy five-night run
 
 - **What ran:** Nothing on a real night. The tools were tried on scratch profiles with a made-up clock; those
-  rehearsals are `simulated` (`docs/continual/FIVE_NIGHTS.md:3`).
+  rehearsals are `simulated` (`docs/continual/FIVE_NIGHTS.md:3`). The run was armed on 2026-12-31 for 20:30 that day, and
+  you stopped it that afternoon, before any request ([The five-night run, armed and
+  stopped](#the-five-night-run-armed-and-stopped)).
 - **Comparison:** None. It is a check of working order, and settles no learning gain even when it passes.
 - **Effect:** None measured.
 - **Uncertainty:** Everything about real nights is open. The verdict is `incomplete`.
-- **State:** untested; not armed, and nothing of it is installed or scheduled.
-- **Missing:** your decision D-C1; a build frozen for the run (one test file changed after the frozen commit of the
-  studies, and the run's check allows changes under `docs/` alone); a test profile with its own service; the sealed
-  requests; five nights.
+- **State:** untested; not armed, and nothing of it is installed or scheduled in the NeuroSciFi you use. A separate test
+  install is there, with its services stopped and its timers gone.
+- **Missing:** the follow-up work you ordered on 2027-01-01, released; then a new frozen build, a new addendum to the
+  registration with a new schedule, a new seal, a new D-C1 record written by you, and five nights. The second set of
+  sealed requests can still be used: it was never run and is unread.
 
 ## Sealed diagnostic runs
 
@@ -243,6 +246,15 @@ changes with Rest off).
 Your first answer to D-C1 was that the lead arms the run with the night limit at 0. That cannot be done: the seal is
 refused while the night limit is 0 (`src/neuroscifi/acceptance/continual/live.py:543`), only you raise that limit,
 and only you write the D-C1 file. The tools were left as they are.
+
+On 2027-01-01, after the five-night run was stopped and the fault behind it was repaired, you decided:
+
+| Question | Your decision of 2027-01-01 |
+|---|---|
+| The repair of requests that name a folder | Land it and release it as 1.1.7 |
+| A request that calls the allowed folder by another name | Keep the refusal; a clearer sentence comes later |
+| Work after the release | Four follow-ups: recognising file requests; a real copy step, and cleaning up what a failed check leaves; clearer answers; a newly made folder counts as checked when it has exactly the requested name |
+| The five-night run (D-C1) | It waits. It is armed only after those follow-ups are released |
 
 - **D-C1. Arming the five-night run on your machine.** Built: everything up to arming; nothing is armed. It means
   five days of machine time and real web searches from a test profile, through your own search service. A failed run
@@ -641,8 +653,25 @@ machine: 910 passed, 64 failed, 10 skipped, 1 error. A separate triage sorted th
   pixels of the ask box after Tab at 200 % text, and Pocket's "Paired." message stays while a mouse rests on it.
 - Nothing ran on Safari itself. 40 of the older failures were assigned by their identical message, not run again.
 
-The decisions D-C1 to D-C13 were answered on 2026-12-30 ([Decisions waiting for you](#decisions-waiting-for-you)). The
-five-night run is still not armed, and it needs a new frozen build.
+The decisions D-C1 to D-C13 were answered on 2026-12-30 ([Decisions waiting for you](#decisions-waiting-for-you)).
+
+### The five-night run, armed and stopped
+
+- **Prepared, 2026-12-30.** A test install with its own home, profile, project folders and services. A first set of sealed
+  requests was set aside unrun: its author had been told to write every folder as a full path, which is not how people
+  ask. A second set of 45 was sealed in plain wording.
+- **Armed, 2026-12-31.** You set the night limit and its cap on the test profile and wrote the D-C1 record yourself. The
+  first request was due at 20:30.
+- **Stopped, the same afternoon, before any request.** A small trial on a second install, with a real model and the same
+  build, gave 24 everyday requests. Three were reported done and checked although the new folder was in the wrong place,
+  and ten were refused as "not found". Only one ended right and checked. You chose to stop the run and repair this first.
+- **The repair is in 1.1.7** (commit `27a9ca87`). What it changes, how it was tested and what it still gets wrong is in
+  [the limitations of acting](../nervous/LIMITATIONS.md). It measures no learning.
+- **What is left of that arming.** Its seal is a record only: it names the build from before the repair, and a new build
+  needs a new seal. Its addendum to the registration is not on `main`. The second set was never run, and stays sealed
+  and unread.
+- **Next.** The run waits for the four follow-ups ([your decisions of 2027-01-01](#decisions-waiting-for-you)). Then it
+  needs a new frozen build, a new addendum, a new seal and a new D-C1 record from you.
 
 ## Research references
 

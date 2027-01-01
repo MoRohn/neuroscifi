@@ -162,7 +162,7 @@ def settle(db, task, services, result: loop.Result) -> dict:
         status = "failed"
     rep = report.build(objective=task["objective"], outcome=result.outcome, channel=result.channel,
                        episode=result.episode, steps=result.steps, levels=result.levels, reason=result.reason,
-                       performed=result.performed, undo=result.undo, checked=result.checked,
+                       performed=result.performed, undo=result.undo, trash_in=result.trash_in, checked=result.checked,
                        unchecked=result.unchecked, not_checked=result.not_checked, not_found=result.not_found,
                        place=result.place, other_changes=result.other_changes,
                        place_unchecked=result.place_unchecked, operations=result.operations,

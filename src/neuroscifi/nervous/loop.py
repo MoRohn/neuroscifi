@@ -86,13 +86,14 @@ import posixpath
 import re
 import stat
 import time
+import unicodedata
 
 from ..inference import tools as itools
 from ..instance import ablation
 from ..presence import activity
 from ..webcortex import state
 from . import (authority, channels, config, derived, environments, experience, forethought, hygiene, intent, levels,
-               places, record, reflex, routing, sidecar, skills, trials, typed, verify, vocab, words)
+               placed, places, record, reflex, routing, sidecar, skills, trials, typed, verify, vocab, words)
 from . import percept as pc
 from . import predicates as pr
 from .levels import Effect, Operation, Target, sandbox
@@ -201,8 +202,11 @@ REQUEST_PART = "request"            # Day 1: a not_checked item naming a part of
 # the seconds after it would leave none (authority.TaskContext `reserve`), nor a model call made whose estimate would
 # reach the token budget (the read-back makes no model call; authority refuses it once the tokens are spent)
 READBACK_STEPS = 1
+TRASH_WALK = 20000                 # the entries of an inner folder's trash looked at after a removal (other_trash)
 UNNAMED = ("PATH is not named in the request; a change reaches only the files and folders the request names by "
            "their whole name")
+STAYS = "PATH would be moved to PATH, where it already is; nothing was changed"
+ELSEWHERE = "the request says that file is PATH; nothing was changed: act on that path"
 # Day 1 package 4 (review item 4): what a task keeps of what it read, to tell a value that came from it; past this,
 # a change may use no value the request does not hold
 RUN_CUES = ("run", "execute")         # Day 1 package 5: a request to run a command needs a place that runs them
@@ -308,6 +312,7 @@ class Result:
     read: list = field(default_factory=list)        # Day 1 package 5: what typed reads returned, when nothing changed
     for_good: bool = False                          # Day 1 package 5: the refused removal passes if asked "for good"
     removed_final: list = field(default_factory=list)   # decision O-9: records removed in a service for good
+    trash_in: dict = field(default_factory=dict)    # a trash entry's name -> the other granted folder that holds it
     kind_unclear: tuple | None = None               # Day 1 package 5: (phrase, words) of a kind narrowed past knowing
     hooks: list = field(default_factory=list)       # Day 1 (ACT-01): a .git, .envrc or the like a command left,
     hooks_live: list = field(default_factory=list)  # renamed *.refused; and what could not be made harmless
@@ -394,6 +399,22 @@ def place_name(grant) -> str:
 PLACES_ASKED = 5                    # Day 1 package 5: at most this many places named in the one question
 WHICH_PLACE = ("{Agent} was asked: OBJECT. More than one place where {agent} may act fits the request (TARGET), so "
                "nothing was done. Which place did you mean? Please ask again and name only that one.")
+WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds another folder of the same name, and the "
+                "request does not say which of the two is meant, so nothing was done. Please ask again and write the "
+                "whole path, starting with /, of each file or folder you mean, its own name included.")
+NO_FOLDER = ("{Agent} was asked: OBJECT. There is no folder called VERB in TARGET, and what the request says to change is "
+             "said to be there, so nothing was done to a file of that name elsewhere. Which folder did you mean? "
+             "Please ask again and name a folder that is there.")
+STAYS_THERE = ("{Agent} was asked: OBJECT. Read in the folder TARGET, that would leave VERB where the file already is, so "
+               "nothing was done. Please ask again and write the whole path of the file you mean.")
+MANY_FOLDERS = ("{Agent} was asked: OBJECT. That names more folders than can be told apart, so nothing was done in TARGET. "
+                "Please ask again in fewer words and write the path of the file you mean.")
+NOT_IN_FOLDER = ("{Agent} was asked: OBJECT. What the request says to change is said to be in the folder VERB, and the step "
+                 "chosen was for a file elsewhere in TARGET, so nothing was done. Please ask again and write the path of the "
+                 "file you mean.")
+PLACE_NOTE = "This place is the folder NAME. Paths start inside it: its file a.txt is \"a.txt\", never FILE."
+PLACE_NOTE_INNER = ("This place is the folder NAME, and another NAME is or will be inside it. Paths start inside the "
+                    "place: \"a.txt\" is directly in it, FILE is in the inner one.")
 
 
 def route(db, task: dict, now: float):
@@ -402,8 +423,9 @@ def route(db, task: dict, now: float):
     Otherwise the grants meant are each live grant of an enrolled device whose label (mesh.labels.enrolled_labels;
     a pending or revoked device routes nothing) AND place the objective both name as whole words, and each live
     home grant whose place it names: exactly one is the task's; more than one is `place_unclear`, the one question
-    (which place did you mean) with the places meant, never a guess. None meant: `device_not_granted` when the
-    objective names an enrolled device's label (a device is never chosen by its only grant), else the only live home
+    (which place did you mean) with the places meant, never a guess (a folder whose name is an ordinary word too counts
+    where the request may use it as a name, placed.names_place; when that is the only one and its use is of no known
+    form, the question names the other places too). None meant: `device_not_granted` when the objective names an enrolled device's label (a device is never chosen by its only grant), else the only live home
     grant, else `no_grant`."""
     from .mesh import labels
     every = [g for g in authority.load(db) if g.live(now)]
@@ -425,8 +447,17 @@ def route(db, task: dict, now: float):
     devices = {device: label for label, device in labels.enrolled_labels(db).items()
                if intent._whole_word(label, objective)}
     meant = sorted((g for g in every if (g.device == "home" or g.device in devices)
-                    and intent._whole_word(place_name(g), objective)),
+                    and (placed.names_place if g.scope_kind == "path_prefix" else intent._whole_word)(
+                        place_name(g), objective)),
                    key=lambda g: (g.device != "home", devices.get(g.device, ""), place_name(g), g.id))
+    if meant:       # "garden and the old one": beside another place meant, "the N one" is the folder of that name
+        meant += [g for g in home if g not in meant and g.scope_kind == "path_prefix"
+                  and place_name(g).casefold() in placed.ORDINARY
+                  and re.search(rf"(?<!\w)the\s+{re.escape(place_name(g))}\s+one(?!\w)", objective, re.IGNORECASE)]
+    if len(meant) == 1 and meant[0].scope_kind == "path_prefix" and len(home) > 1 \
+            and place_name(meant[0]).casefold() in placed.ORDINARY \
+            and set(placed.mentions(place_name(meant[0]), objective)) == {"unknown"}:
+        meant += [g for g in home if g.id != meant[0].id and g.environment in environments.ROOTED][:PLACES_ASKED - 1]
     if len(meant) == 1:
         return meant[0], None, ()
     if meant:
@@ -437,6 +468,17 @@ def route(db, task: dict, now: float):
         return None, "device_not_granted", ()
     if len(home) == 1:
         return home[0], None, ()
+    # a granted folder named only in what follows "saying": right after a file's name ("a line saying x to a.txt in my
+    # desk folder") it is that file's place; anywhere else it may be a part of the text, so it is asked, never "no grant"
+    whole = intent._QUOTED.sub(" ", task.get("objective") or "")
+    late = [g for g in home if g.scope_kind == "path_prefix" and placed.names_place(place_name(g), whole)]
+    after = [g for g in late if any(p.strong and place_name(g).casefold() in map(str.casefold, p.names)
+                                    for p in placed.places(whole, place_name(g)))]
+    if len(after) == 1:
+        return after[0], None, ()
+    if late:
+        late += [g for g in home if g not in late and g.environment in environments.ROOTED] if len(late) == 1 else []
+        return None, "place_unclear", tuple(f"{place_name(g)} on your machine" for g in late[:PLACES_ASKED])
     # Day 1 package 5 (UAT-08): a request about the person's own files fits each files or terminal place: one is the
     # task's, more ask which
     fit = [g for g in home if g.environment in environments.ROOTED] if intent.names_own_files(objective) else []
@@ -450,6 +492,23 @@ def route(db, task: dict, now: float):
 def grant_for(db, task: dict, now: float):
     """(the live grant the task acts under, None) or (None, the refusal word): `route` without the places meant."""
     return route(db, task, now)[:2]
+
+
+def _said(loop) -> str:
+    """The request as the gates that ask "does it name this path?" read it (`placed.Placed.said`); every other use reads
+    `objective`, the request as it was written."""
+    held = getattr(loop, "placed", None)
+    return held.said if held is not None else loop.objective
+
+
+def _folder(env) -> str:
+    """The place's folder with its links resolved, which only this machine's own can be here."""
+    return (os.path.realpath if env.device == "home" else os.path.normpath)(env.root or "/")
+
+
+def _own_name(loop, rel: str) -> bool:
+    held = getattr(loop, "placed", None)
+    return held is not None and held.own_name(rel)
 
 
 def choose_grant(db, task: dict, now: float):
@@ -639,6 +698,11 @@ class Loop:
         self.kind_checks: list = []         # ... what that comparison found, as the checks it amounts to (uncovered)
         self.unread_checks: list = []       # Day 1 package 5: proposed checks of a record no name read or said names
         self.reconciled: dict | None = None  # v1 N2 (K10): what the read-back of an earlier cut-off operation found
+        self.stays: str | None = None               # the path of a move to where it already is, which was refused
+        self.said_elsewhere: str | None = None      # the folder a step's file was said to be in, and was not
+        self.trash_in: dict[str, str] = {}          # the entry's name -> that folder, for the report
+        self.trashed: list[str] = []                # what went to the trash of another granted folder (as_here)
+        self.placed: placed.Placed | None = None    # what the request says of the place itself (read_place)
         self.kept_listing: dict | None = None  # Day 1 package 7: the first look's listing a resumed run's checkpoint kept
         held = self.s.task.get("checkpoint") or {}
         self.reconcile_ref: dict | None = held.get("reconcile") if isinstance(held.get("reconcile"), dict) else None
@@ -885,7 +949,7 @@ class Loop:
         from .levels.cli import TEXT_BLOCKS
         listed = [e.name for e in p.entities if e.name and e.role in ("file", "folder", "link")]
         sources = {pc.handle(p.env_kind, f"read:{rel}#{i}"): rel
-                   for rel in {*listed, *intent.path_tokens(self.objective)} for i in range(TEXT_BLOCKS)} \
+                   for rel in {*listed, *intent.path_tokens(_said(self))} for i in range(TEXT_BLOCKS)} \
             if p.text and p.env_kind == "files" else {}
         self.read_names.update(" ".join(n.split()).casefold() for n in listed)
         texts = [(None, e.value) for e in p.entities if e.value] + [(None, e.name) for e in p.entities if e.name] + \
@@ -911,13 +975,13 @@ class Loop:
         """Day 1 package 4 (review item 4, round 2): whether the request names `src` as a source: as a whole token,
         case kept, or a folder that holds it, or the page / the output by their words; never what it names to be
         left alone."""
-        left = intent.excepted(self.objective)
+        left = intent.excepted(_said(self))
         if src in OTHER_SOURCES:
-            return OTHER_SOURCES[src].search(self.objective) is not None
+            return OTHER_SOURCES[src].search(_said(self)) is not None
         if src in left or posixpath.basename(src) in left:
             return False
         parts = src.split("/")
-        return any(intent.path_named("/".join(parts[:k]), self.objective) for k in range(1, len(parts) + 1))
+        return any(intent.path_named("/".join(parts[:k]), _said(self)) for k in range(1, len(parts) + 1))
 
     def note_texts(self, texts, source=None) -> None:
         """Day 1 package 5: text a typed read took in outside any percept (a terminal place's file) is read content as
@@ -1080,6 +1144,66 @@ class Loop:
                 policy_json=self.s.policy.to_json(), now=self.now())
             self.write(checkpoint=self.checkpoint("perceive"))
 
+    def read_place(self) -> str | None:
+        """What the folder's own name means in the request (`placed.read`), decided once from the request and the first
+        look's listing, before anything is planned. The name is that of the folder on disk, also of a terminal place
+        (whose grant is named by its command family). `place_unclear` when the request does not say which of two folders of the
+        same name is meant (a task that already acted goes on, and such a result is not checked)."""
+        name = posixpath.basename(str(self.env.root or "").rstrip("/"))
+        if self.env.kind not in environments.ROOTED or not name:
+            return None
+        root, home = self.env.root.rstrip("/"), os.path.expanduser("~").rstrip("/")
+        roots = self.roots()
+        roots |= {"~" + r[len(home):] for r in roots if home and r.startswith(home + "/")}
+        cut = self.first is None or self.listing() is None or bool(self.first.flags.get("truncated"))
+        self.placed = placed.read(self.objective, name, roots, self.listing(), cut=cut, there=self.n == 0
+                                  and self.env.device == "home" and os.path.lexists(os.path.join(root, name)))
+        if self.placed.how != "place":
+            self.event("decision", {"phase": "understand", "place": self.placed.how})
+        return "place_unclear" if self.placed.how == "unclear" and self.n == 0 else None
+
+    def place_note(self) -> str | None:
+        """The sentences that tell a model which folder it works in and that paths are relative to it, the folder's name
+        in JSON quotes; None when the request does not say the name (a model that writes it all the same is read by
+        `placed.Placed.at`), or when the name reads as an instruction (as such a file name is withheld)."""
+        if self.placed is None or not intent._whole_word(self.placed.name, self.objective) \
+                or hygiene.flagged(self.placed.name):
+            return None
+        note = PLACE_NOTE_INNER if self.placed.how != "place" else PLACE_NOTE
+        return note.replace("FILE", json.dumps(self.placed.name + "/a.txt", ensure_ascii=False)).replace(
+            "NAME", json.dumps(self.placed.name, ensure_ascii=False))
+
+    def roots(self) -> set[str]:
+        """The absolute paths of the place: as granted, and resolved on this machine."""
+        held = (self.env.root or "", os.path.realpath(self.env.root or "/")) if self.env.device == "home" else \
+            (self.env.root or "",)
+        return {r.rstrip("/") for r in held if r.strip("/")}
+
+    def inside(self, path: str) -> str | None:
+        """An absolute path inside the place, made relative to it ("." the place itself); None for any other path."""
+        path = posixpath.normpath(path)
+        root = next((r for r in self.roots() if path == r or path.startswith(r + "/")), None)
+        return None if root is None else path[len(root):].strip("/") or "."
+
+    def placed_plan(self, plan):
+        """A plan with the paths of its parameters, objects and checks read as the place's (`placed.Placed.at`)."""
+        if self.placed is None or not isinstance(plan, dict) or not isinstance(plan.get("intentions"), list):
+            return plan
+
+        def path(value):
+            return self.placed.goal({"path": value}, self.inside)["path"] if isinstance(value, str) else value
+
+        def intention(it):
+            if not isinstance(it, dict) or not isinstance(it.get("parameters"), dict):
+                return it
+            obj = it.get("object")
+            return it | {"object": path(obj) if isinstance(obj, str) and "/" in obj and " " not in obj else obj,
+                         "parameters": {k: path(v) if k in intent.PATH_PARAMETERS else v
+                                        for k, v in it["parameters"].items()},
+                         "expect": [self.placed.goal(g, self.inside) for g in it.get("expect") or ()]}
+        return plan | {"intentions": [intention(it) for it in plan["intentions"]],
+                       "goal": [self.placed.goal(g, self.inside) for g in plan.get("goal") or ()]}
+
     # -- understand --
     def plan_prompt(self, status=None, refused: str | None = None) -> list:
         """The plan call's messages (A5): the contract (PLAN_SYSTEM and the sample plan of this environment kind),
@@ -1099,6 +1223,8 @@ class Loop:
         if self.env.kind in PLAN_SAMPLES:
             request, plan = PLAN_SAMPLES[self.env.kind]
             system += f"\n\nA correct plan for the {self.env.kind} request {json.dumps(request)}: {_canonical(plan)}"
+        if (note := self.place_note()) is not None:
+            system += "\n\n" + note
         messages = [{"role": "system", "content": system}, {"role": "user", "content": _canonical(content)}]
         if refused is not None:
             messages.append({"role": "user", "content": refused})
@@ -1125,7 +1251,8 @@ class Loop:
                         continue
                     raise Stop("model_unavailable") from None
             self._count(results)
-            found = intent.faults(plan, self.objective)
+            plan = self.placed_plan(plan)
+            found = intent.faults(plan, self.objective) and intent.faults(plan, _said(self))
             if found:
                 self.event("decision", {"phase": "understand", "rejected": found[0][0]})
                 refused = intent.refusal_note(found)
@@ -1163,8 +1290,9 @@ class Loop:
                         continue
                     raise Stop("model_unavailable") from None
             self._count(results)
+            answer = typed.placed_goal(self, answer)
             found = typed.goal_faults(answer.get("goal") if isinstance(answer, dict) else None, self.objective,
-                                      self.env.kind, self.listing())
+                                      self.env.kind, self.listing(), self.placed)
             if found:
                 self.event("decision", {"phase": "understand", "rejected": "e"})
                 refused = typed.refusal_note(found)
@@ -1313,12 +1441,15 @@ class Loop:
         the request leaves alone. Empty when the kind is narrowed by words code cannot work out, or the listing was
         cut. File names and read text never add to it: only the request's words and the table decide."""
         if self._kind is None:
-            named = intent.kind_named(self.objective) if self.env.kind == "files" else None
+            named = intent.kind_named(_said(self)) if self.env.kind == "files" else None
             listing = self.listing() if self.first is not None and not self.first.flags.get("truncated") else None
             members = set()
             base = posixpath.normpath(named["folder"]) if named is not None and named["folder"] else ""
+            if base and self.placed is not None:            # "the png files in garden", in the place garden itself
+                base = self.placed.at(base) or base
+                base = "" if base == "." else base
             if named is not None and named["unclear"] is None and listing and (not base or listing.get(base) == "dir"):
-                left = intent.excepted(self.objective)
+                left = intent.excepted(_said(self))
                 for rel, kind in listing.items():
                     parent, name = posixpath.split(rel)
                     if kind in ("dir", "link") or "." not in name or any(p.startswith(".") for p in rel.split("/")):
@@ -1339,7 +1470,7 @@ class Loop:
         if not self.kind_used or not members or not isinstance(first, dict) or not isinstance(last, dict):
             return set(), False
         new = {n: d for n, d in last.items() if n not in first}
-        explained, whole, phrase = set(), True, intent.kind_named(self.objective)["phrase"]
+        explained, whole, phrase = set(), True, intent.kind_named(_said(self))["phrase"]
         self.kind_checks = []
         for m in members:
             if m in last:
@@ -1347,7 +1478,7 @@ class Loop:
                 continue
             explained.add(m)
             dest = [n for n, d in new.items() if d == first.get(m) and posixpath.basename(n) == posixpath.basename(m)
-                    and intent.path_named(posixpath.dirname(n), self.objective)]
+                    and intent.path_named(posixpath.dirname(n), _said(self))]
             if "move" in self.kind_hows and len(dest) == 1:
                 explained.add(dest[0])
                 self.kind_checks.append({"p": "moved", "from": m, "to": dest[0], "kind": phrase})
@@ -1355,7 +1486,7 @@ class Loop:
                 whole = False
             else:
                 self.kind_checks.append({"p": "file_absent", "path": m, "kind": phrase})
-        explained |= {n for n, d in new.items() if d == "dir" and intent.path_named(n, self.objective)}
+        explained |= {n for n, d in new.items() if d == "dir" and intent.path_named(n, _said(self))}
         return explained, whole and len(self.kind_hows) == 1
 
     def kind_unchecked(self) -> list[str]:
@@ -1364,7 +1495,7 @@ class Loop:
         as not checked."""
         if not self.kind_used or (self.kind_whole and self.place_compared):
             return []
-        return [intent.kind_named(self.objective)["phrase"]]
+        return [intent.kind_named(_said(self))["phrase"]]
 
     def named_path(self, rel: str, how: str | None, kind_ok: bool = True) -> bool:
         """Day 1 package 4 (review item 2): a change may reach the existing file or folder `rel` only when the request
@@ -1374,27 +1505,30 @@ class Loop:
         file is never written into an existing one beside it. A path the request names to be left alone ("except
         notes.txt") never."""
         rel = posixpath.normpath(rel)
-        left = intent.excepted(self.objective)
+        left = intent.excepted(_said(self))
         if rel in left or posixpath.basename(rel) in left:
+            return False
+        by_kind = kind_ok and how in ("remove", "move") and rel in self.kind_set()
+        if _own_name(self, rel) and not by_kind:          # the word is the place's own name; a kind's files code listed
             return False
         listing = self.listing() or {}
         if how in ("remove", "move") and any(name.startswith(rel + "/") and (name in left or posixpath.basename(name)
                                                                             in left) for name in listing):
             return False                    # a folder that holds what the request names to be left alone
-        if intent.path_named(rel, self.objective):
+        if intent.path_named(rel, _said(self)):
             # security re-review P4-1: and a word of the request asks for this change on it (a command's arguments
             # are not told apart into what it reads and what it writes, so for a command the whole name stays enough)
-            return how == "run" or intent.asks_on(rel, how, self.objective)
+            return how == "run" or intent.asks_on(rel, how, _said(self))
         if how not in ("remove", "move"):
             return False
-        if kind_ok and rel in self.kind_set():          # Day 1 package 5: one of the files named by their kind
+        if by_kind:                                     # Day 1 package 5: one of the files named by their kind
             self.kind_used = True
             self.kind_hows.add(how)
             return True
         parts = rel.split("/")[:-1]
         folders = ["/".join(parts[:k]) for k in range(1, len(parts) + 1)
-                   if intent.path_named("/".join(parts[:k]), self.objective)]
-        return any(listing.get(f) == "dir" and rel.startswith(f.rstrip("/") + "/") and intent.asks_on(f, how, self.objective)
+                   if intent.path_named("/".join(parts[:k]), _said(self))]
+        return any(listing.get(f) == "dir" and rel.startswith(f.rstrip("/") + "/") and intent.asks_on(f, how, _said(self))
                    for f in folders if f not in (".", ""))
 
     def derived_folder(self, rel: str, source: str) -> bool:
@@ -1429,11 +1563,11 @@ class Loop:
         in a folder the request names ("into the notes folder"). Never a name the request names to be left alone.
         Package 5's files named by their kind are existing files only (named_path), so they never name a new one."""
         rel = posixpath.normpath(rel)
-        left = intent.excepted(self.objective)
-        if rel in left or posixpath.basename(rel) in left:
+        left = intent.excepted(_said(self))
+        if rel in left or posixpath.basename(rel) in left or _own_name(self, rel):
             return False
         parent = posixpath.dirname(rel)
-        if intent.path_named(rel, self.objective) or bool(parent) and intent.path_named(parent, self.objective):
+        if intent.path_named(rel, _said(self)) or bool(parent) and intent.path_named(parent, _said(self)):
             return True
         if source is not None:                  # decision O-9: a folder by date or kind, derived by code
             return self.derived_folder(rel, source)
@@ -1484,10 +1618,56 @@ class Loop:
                 return path
         return None
 
+    def elsewhere(self, op: Operation) -> tuple | None:
+        """(the folder the request says the file is in, the file of that name there or None, whether the folder is there)
+        when the operation would remove, move, rename or write over one that is not in it (`placed.Placed.missing`); None
+        for a look and for what makes something new."""
+        if self.placed is None or verify.reads(op, self.env) or op.kind == "make_dir" or op.args.get("looks_only"):
+            return None
+        if op.kind == "run":
+            from .levels.cli import _path_candidates
+            argv = op.args.get("argv")
+            paths = _path_candidates(argv) if isinstance(argv, list) else []
+        else:
+            paths = [op.args[k] for k in ("path", "to") if isinstance(op.args.get(k), str)]
+        root = os.path.realpath(self.env.root)
+        inside = [os.path.relpath(full, root) for p in paths if (full := os.path.normpath(os.path.join(root, p))) != root
+                  and full.startswith(root + os.sep)]
+        listing = self.listings()[0] or self.listing() or {}
+        goes = inside.pop() if op.kind == "move_path" and len(inside) == 2 else None
+        inside = [p for p in inside if p in listing or os.path.lexists(os.path.join(root, p))]
+        if not inside:
+            return None
+        dirs = {d for d, kind in listing.items() if kind == "dir"}
+        if self.env.device == "home" and (not listing or self.first is None or self.first.flags.get("truncated")):
+            for n, (top, names, _files) in enumerate(os.walk(root)):        # more than the look lists: looked up here
+                dirs |= {os.path.relpath(os.path.join(top, d), root) for d in names}
+                if n > 20000:
+                    break
+        name = self.placed.missing(dirs, inside, writes=op.kind not in ("remove_path", "move_path"), goes=goes)
+        if name is None:
+            return None
+        meant = next((m for p in inside if (m := self.placed.meant(p, listing, goes)) is not None), None)
+        return name, meant, any(posixpath.basename(d) == name for d in dirs)
+
+    def no_folder(self, it, op: Operation, name: str, *, there: bool) -> dict:
+        """The task ends before the change with the one question that names the folder, which is not `there` or does not
+        hold the file."""
+        shown = self.redact(seen(name))[:80]
+        self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "target_absent", "why": shown})
+        self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
+        many = name == placed.MANY_NAMED
+        self.ask(MANY_FOLDERS if many else NOT_IN_FOLDER if there else NO_FOLDER, verb=shown, target=self.placed.name)
+        self.word = "target_absent"
+        if many:
+            return {"refused": "the request names too many folders to tell which is meant; nothing was changed"}
+        return {"refused": f"that file is not in the folder {shown}; nothing was changed" if there else
+                f"there is no folder called {shown} here; nothing was changed"}
+
     def holds_excepted(self, folder: str, limit: int = 10000) -> bool:
         """A command's folder argument holds an entry the request names to be left alone (or more than `limit`
         entries, when the request names one: not looked through, so not allowed)."""
-        left = intent.excepted(self.objective)
+        left = intent.excepted(_said(self))
         if not left:
             return False
         seen = 0
@@ -1842,6 +2022,16 @@ class Loop:
         found = self.planted(op)            # Day 1 (LIVE-02): never a value only an instruction in read text gave
         if found is not None:
             return self.refused_planted(it, how, op, found)
+        if op.kind == "move_path" and posixpath.normpath(str(op.args.get("path"))) == posixpath.normpath(str(op.args.get("to"))):
+            self.stays = posixpath.normpath(op.args["path"])    # "move plan.txt to shed" in shed itself: nothing to do here
+            return self.refused_planted(it, how, op, self.stays, why="stays")
+        found = self.elsewhere(op)          # never a file here for one the request says is in another folder
+        if found is not None:
+            name, meant, there = found
+            if meant is not None:
+                self.said_elsewhere = name
+                return self.refused_planted(it, how, op, meant, why="elsewhere")
+            return self.no_folder(it, op, name, there=there)
         found = self.unnamed(op, how)       # Day 1 (review item 2): never an existing entry the request did not name
         if found is not None:
             return self.refused_planted(it, how, op, found, why="unnamed")
@@ -1888,7 +2078,7 @@ class Loop:
             return self.refused(n, it, op, decision.reason, reserved=reserved, unstated=decision.unstated)
         self.refusals = 0
         self.last_grant = decision.grant_id
-        self.env = self.env_for(decision.grant_id) or self.env       # O1: the place of the grant decide chose
+        self.stay(self.env_for(decision.grant_id))                   # O1: the place of the grant decide chose
         with self.track("predicting", f"expected result of step {n}"):
             self.event("stage", {"phase": "predict", "step": n, "predicates": len(preds)})
         self.pending = _Pending(n, op, self.s.providers[op.level], it, {"how": how, "target": target, "value": value,
@@ -2068,7 +2258,8 @@ class Loop:
         self.refused_word, self.schema_refused, self.tool_unstated = word, False, False
         if self.refusals >= REFUSALS_IN_A_ROW:
             self.word = "refused_repeatedly"
-        return {"refused": PLANTED if why == "planted" else UNNAMED.replace("PATH", shown)}
+        told = {"planted": PLANTED, "elsewhere": ELSEWHERE, "stays": STAYS}.get(why, UNNAMED)
+        return {"refused": told.replace("PATH", shown)}
 
     def redact_long(self, text: str) -> str:
         """`text` cleaned of the owner's secret values (hygiene), whole (`redact` cuts at 400 characters)."""
@@ -2133,10 +2324,11 @@ class Loop:
             if self.refusals >= REFUSALS_IN_A_ROW:
                 self.word = "refused_repeatedly"
             return
-        self.env = env
+        act, at = self.acted_in(op, env)
+        self.stay(env)
         try:
-            pending.effect = pending.provider.perform(op, env,
-                                                      stop=lambda: self.stop_word(performing=True) is not None)
+            pending.effect = self.as_here(pending.provider.perform(
+                act, at, stop=lambda: self.stop_word(performing=True) is not None), at)
         except Exception:                          # a provider's own failure is the operation's error
             pending.effect = Effect("error", "crashed", 0)
         effect = pending.effect
@@ -2158,6 +2350,45 @@ class Loop:
                              "ms": effect.ms})
         if effect.result == "error":
             self.event("error", {"phase": "act", "step": pending.n, "error": effect.error})
+
+    def stay(self, env) -> None:
+        """The task's place takes the settings of the grant that decided (O1), and never its folder: with a folder and
+        one inside it both granted, every path of the plan, the look and the read-back is one of the folder looked at."""
+        if env is not None and (env.kind not in environments.ROOTED or _folder(env) == _folder(self.env)):
+            self.env = env
+
+    def acted_in(self, op: Operation, env):
+        """(the operation, the environment) to perform with, so that the path acted on is the path decided on: when the
+        grant that decided is of another folder than the one the operation's paths are written from (a folder inside it,
+        or around it), a change is made in that grant's own folder, by its settings and with its trash, its paths
+        written from there; a look stays as written, from the folder looked at."""
+        if env.kind not in environments.ROOTED or _folder(env) == _folder(self.env):
+            return op, env
+        env = replace(env, id=self.env.id)
+        if verify.reads(op, env):
+            return op, replace(env, root=self.env.root)
+        here, there = _folder(self.env), _folder(env)
+        return replace(op, args=op.args | {k: os.path.relpath(os.path.normpath(os.path.join(here, op.args[k])), there)
+                                           for k in ("path", "to") if isinstance(op.args.get(k), str)}), env
+
+    def as_here(self, effect: Effect, env) -> Effect:
+        """The effect of a change made in another granted folder, its paths written from the folder looked at. The note
+        of a removal stays as it is: the trash of the folder acted in, which `nsf nervous trash` reads by it."""
+        if env.kind not in environments.ROOTED or _folder(env) == _folder(self.env):
+            return effect
+        here, there = _folder(self.env), _folder(env)
+
+        def back(held: dict) -> dict:
+            return held | {k: os.path.relpath(os.path.join(there, held[k]), here) for k in ("path", "from", "to")
+                           if isinstance(held.get(k), str)}
+        undo = effect.undo
+        if undo is not None and str(undo.get("from") or "").startswith(TRASH + "/"):
+            self.trashed.append(back(undo)["from"])
+            at = os.path.relpath(there, here)
+            self.trash_in[undo["from"].split("/")[1]] = self.redact(there if at.startswith("..") else at)
+        elif undo is not None:
+            undo = back(undo)
+        return replace(effect, facts=back(effect.facts), undo=undo)
 
     def undo_checkpoint(self) -> dict:
         """The checkpoint that keeps the undo notes; with no step verified yet, without the episode, so a run after a
@@ -2193,8 +2424,10 @@ class Loop:
         rolled back (nothing is charged twice), and the Environment is built from the grant that decision chose, its
         network only when the operation needs it (O1, O2)."""
         env = self.env_for(pending.grant_id)
-        if env is None:
+        if env is None or self.env_for(self.env.grant_id) is None:      # (the folder looked at must be granted still)
             return None, "grant_revoked"
+        if env.kind in environments.ROOTED:
+            env = replace(env, root=self.env.root)
         self.db.execute("BEGIN IMMEDIATE")
         try:
             decision = authority.decide(self.db, self.context(performing=True), pending.op, env, self.now(),
@@ -2517,6 +2750,15 @@ class Loop:
             if not isinstance(first, dict) or not isinstance(last, dict):
                 return [], "not_read"
             first = dict(first)
+            # what a removal under the grant of a folder inside this one put in that folder's trash (`as_here`)
+            # (each path cleaned as a look's are: the digits of an entry's name now and then read as a card number)
+            gone = [(self.redact_long(t), {self.redact_long("/".join(t.split("/")[:n + 1])) for n in range(t.count("/") + 1)})
+                    for t in self.trashed]
+            others = self.other_trash()
+            if others is None:
+                return [], "not_read"
+            last = {k: v for k, v in last.items() if k in first or k in others or not any(
+                k in on_the_way or k.startswith(t + "/") for t, on_the_way in gone)}
             # v1 F1 (review MEDIUM-2): the listing itself cut at its limit (not the percept's entity cap)
             cut = len(first) >= pc.MAX_FILES or len(last) >= pc.MAX_FILES
             explained, self.kind_whole = self.kind_moves(first, last)
@@ -2575,6 +2817,30 @@ class Loop:
         one its checkpoint kept (kept_reading)."""
         files = self.first.facts.get("files") if self.first is not None else self.kept_listing
         return dict(files) if isinstance(files, dict) else None
+
+    def other_trash(self) -> set | None:
+        """What the trash folders of `trashed` hold besides those entries, by the names on disk (two of them may be one
+        once cleaned), each path then cleaned as a look's are. None when such a folder is not where it should be (a link
+        on the way to it) or holds more than TRASH_WALK entries: then the place is not compared."""
+        own = {"/".join(t.split("/")[:n + 1]) for t in self.trashed for n in range(t.count("/") + 1)}
+        out, root, count = set(), self.env.root or "", 0
+        for top in {t[:t.index(TRASH) + len(TRASH)] for t in self.trashed if not t.startswith("../")}:    # (one outside is not listed)
+            if os.path.realpath(os.path.join(root, top)) != os.path.join(os.path.realpath(root), top):
+                return None
+            for folder, names, files in os.walk(os.path.join(root, top)):
+                count += len(names) + len(files)
+                if count > TRASH_WALK:
+                    return None
+                paths = [os.path.relpath(os.path.join(folder, n), root) for n in (*names, *files)]
+                out |= {self.redact_long(p) for p in paths if p not in own and not any(p.startswith(t + "/") for t in self.trashed)}
+        return out
+
+    def listings(self) -> tuple[dict | None, dict | None]:
+        """The place's listing before the acts and at the last look: a files place's percepts, a terminal's cwd."""
+        if self.env.kind == "terminal":
+            return tuple(held[0] if held is not None else None for held in (self.place_before, self.place_last))
+        last = self.percept.facts.get("files") if self.percept is not None else None
+        return self.listing(), last if isinstance(last, dict) else None
 
     def goal_paths(self, goal, *, before: bool = False) -> set:
         """The files a read-back of `goal` reads: the plain file predicates' paths and what each relation reads after
@@ -3027,6 +3293,9 @@ class Loop:
                 op = perceive_operation(self.env, self.level) if self.level else None
                 self.ask(QUESTION, verb="look", target=_target_text(op) if op else "-", reason=refused)
             return self.ended(refused, refused_at_start=True)
+        if (unclear := self.read_place()) is not None:      # two folders of one name: the one question, never a guess
+            self.ask(WHICH_FOLDER, target=self.placed.name)
+            return self.ended(unclear, refused_at_start=True)
         if intent.asks_permanence(self.objective) and not authority.permanence_allowed(self.db, self.env, self.now()):
             # N18: a removal for good is never done in a weaker way (to the trash): refused before any act
             self.event("decision", {"phase": "decide", "refused": "risk_above_grant", "why": PERMANENCE_REFUSED})
@@ -3118,7 +3387,17 @@ class Loop:
             word = self.word
             if word is None:
                 word = "budget_rounds" if out["rounds"] >= int(self.budget["max_rounds"]) else "goal_failed"
-        return self.ended(word)
+        if word in ("lost_lease", "halted", "cancelled", "grant_revoked", "quiet"):
+            return self.ended(word)
+        if self.said_elsewhere is not None and not self.performed:
+            word = "target_absent"
+            self.ask(NOT_IN_FOLDER, verb=self.redact(seen(self.said_elsewhere))[:80], target=self.placed.name)
+        elif self.stays is not None and not self.performed:
+            if not os.path.lexists(os.path.join(self.env.root, self.stays)):
+                return self.target_not_found(self.stays)
+            word = "place_unclear"
+            self.ask(STAYS_THERE, verb=self.redact(seen(self.stays))[:80], target=self.placed.name if self.placed is not None else "-")
+        return self.ended(word, refused_at_start=word in ("target_absent", "place_unclear") and not self.performed)
 
     def sweep(self) -> None:
         if self.s.db_path is None:
@@ -3149,12 +3428,16 @@ class Loop:
         # what covers: the goal predicates passed, the paths (and program) of each step verified by its read-back,
         # and the name of the place itself (its folder, its device)
         from .mesh import labels
-        place = {"p": "place", "device": self.env.device, "root": posixpath.basename(str(self.env.root or "")),
+        # (the name of the place covers nothing when the request also means a thing of that name inside it)
+        inner = self.placed is not None and self.placed.how == "inner"
+        place = {"p": "place", "device": self.env.device,
+                 "root": "" if inner else posixpath.basename(str(self.env.root or "")),
                  "labels": [lb for lb, dev in labels.enrolled_labels(self.db).items() if dev == self.env.device]}
-        parts = verify.uncovered(self.objective, self.passed_goal + self.passed_steps + [place]
-                                 + (self.kind_checks if self.kind_whole else []),
-                                 place_compared=self.place_compared) \
+        covers = self.passed_goal + self.passed_steps + [place] + (self.kind_checks if self.kind_whole else [])
+        parts = verify.uncovered(self.objective, covers, place_compared=self.place_compared) \
             if word in ("goal_verified", "goal_unknown") and self.passed_goal else []
+        if parts and _said(self) != self.objective:       # a path the request writes whole is covered by its short form
+            parts = verify.uncovered(_said(self), covers, place_compared=self.place_compared)
         # Day 1 package 4 (review item 4, round 2): a value used from inside a source the request names is said to come
         # from there, and is not "checked" unless a passed check compared the result with that source
         compared = {str(g.get("source")) for g in self.passed_goal if g.get("source")} | \
@@ -3162,6 +3445,9 @@ class Loop:
         if word in ("goal_verified", "goal_unknown"):
             parts += [f"taken from {src}" for src in sorted({src for _v, src in self.taken} - compared)]
             parts += self.kind_unchecked()
+            # (a task that changed nothing is not called checked by what already held, so its place is no doubt)
+            if self.placed is not None and (self.performed and self.operations() or self.independent()):     # never "checked" in a place that is not certainly the one
+                parts += self.placed.doubts(self.passed_goal, *self.listings())
         parts += [f"the record {title}" for title in self.unread_checks]
         self.not_checked = [c for c in self.not_checked if c.get("p") != REQUEST_PART] + \
             [{"p": REQUEST_PART, "subject": part, "why": "no_check"} for part in parts]
@@ -3170,6 +3456,7 @@ class Loop:
         result.place_compared, result.reconciled = self.place_compared, self.reconciled
         result.operations = self.operations()
         result.undo += self.command_changes(result.operations)
+        result.trash_in = dict(self.trash_in)
         result.planted = list(self.planted_values)
         result.hooks, result.hooks_live = list(self.hooks_made), list(self.hooks_live)
         if self.typed and not result.operations:      # Day 1 package 5: a question about a file is answered by the read
@@ -3269,6 +3556,13 @@ class Loop:
         return result
 
 
+def seen(text: str) -> str:
+    """`text` without the signs nobody sees: controls but the line's end, formats (also those that turn the direction of
+    the text after them) and the line and paragraph separators. Before `hygiene.clean`, never after it: what stood
+    between two halves of a secret would hide it there and not in the answer."""
+    return "".join(c for c in text if c == "\n" or unicodedata.category(c) not in ("Cc", "Cf", "Zl", "Zp"))
+
+
 def question(db, task_id: str, objective: str, template: str, now: float, *, secrets=(), verb: str = "act",
              target: str = "-", reason: str | None = None, details: str | None = None) -> int | None:
     """Open (or add to) the task's informational question `web:action:<task id>` (SPEC 6.5) through
@@ -3278,11 +3572,17 @@ def question(db, task_id: str, objective: str, template: str, now: float, *, sec
     DETAILS_MAX characters."""
     from .. import agent_words
     from . import intake, report
-    text = agent_words.words(template).replace("VERB", verb).replace("REASON", report.reason_words(reason))
-    text = text.replace("TARGET", hygiene.clean(target or "-", secrets=tuple(secrets))[0][:80])
-    text = text.replace("OBJECT", " ".join(objective.split())[:120])
+    asked = " ".join(objective.split())
+    plain = seen(asked)
+    fill = {"VERB": seen(verb), "REASON": report.reason_words(reason),
+            "TARGET": hygiene.clean(seen(target or "-"), secrets=tuple(secrets))[0][:80],
+            "OBJECT": (asked if plain == asked else hygiene.clean(plain, secrets=tuple(secrets))[0])[:120]}
     if details is not None:
-        text = text.replace("DETAILS", hygiene.clean(details, secrets=tuple(secrets))[0][:DETAILS_MAX])
+        fill["DETAILS"] = hygiene.clean(seen(details), secrets=tuple(secrets))[0][:DETAILS_MAX]
+    # each word of the template once, so a value that holds one ("a folder called TARGET") stays as it is
+    order = list(fill)
+    text = agent_words.words(re.sub("|".join(order), lambda m: f"\x02{order.index(m.group(0))}\x02", template))
+    text = re.sub("\x02(\\d)\x02", lambda m: fill[order[int(m.group(1))]], text)
     with record.transaction(db):
         return intake.open_action_question(db, task_id, text, now)
 

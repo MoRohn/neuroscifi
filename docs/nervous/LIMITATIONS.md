@@ -119,6 +119,126 @@ says what each lane built.
 - **`nsf nervous status` counts results by level for your machine only**, so after a task on a device it says
   "nothing has acted yet", and `nsf nervous explain` names a device by its id ([TRACES.md](TRACES.md) trace 5).
 
+### Requests that name a folder (2027-01-01, 1.1.7, commit `27a9ca87`)
+
+Since 1.1.7 a file is meant to be changed only in the folder the request says it is in, and a result to be "done and
+checked" only when the request gives evidence for its place (`nervous/placed.py`). The exceptions known are listed here. In
+the examples the allowed folder is called `garden`.
+
+**How it was checked.** A separate tester wrote two sets of requests, each before seeing any result on it. They were run
+with a real model; most results are one run each. The last runs were on `973f335f`. `27a9ca87` differs from it in one
+sentence the product says, one test assertion and one line of a test recorder.
+
+| Outcome | Set 1 (30), 1.1.6 | Set 1, the fix | Set 2 (10), 1.1.6 | Set 2, the fix |
+|---|---|---|---|---|
+| right and checked | 0 | 16 | 0 | 2 |
+| right, reported failed or not fully checked | 8 | 5 | 4 | 2 |
+| wrong and checked | 5 | 0 | 0 | 0 |
+| wrong, not checked or reported failed | 3 | 0 | 0 | 1 |
+| nothing done | 9 | 4 | 4 | 3 |
+| not taken as file work | 5 | 5 | 2 | 2 |
+
+- Set 1 was run again on each later version of the fix, and three of its requests were described to the fix's author on
+  the way. It was unseen only for the first version, which gave the same six counts. On set 2 an earlier version had 3
+  right and checked.
+- No file outside the allowed folder changed in any of these runs.
+- The stop before a change to a file in the wrong folder never came into play with the real model, which never chose such
+  a file. Only scripted tests and the reviewers' probes show it.
+- A folder and one inside it, both allowed: 512 scripted cases on an earlier version of the fix and 216 on `973f335f`, 0
+  wrong. The same kind of probe on 1.1.6 gave 40 and 100 wrong in two sets of 256, and 114 in a later run of 512.
+- The whole test suite ran on `973f335f` (27,901 tests collected) and found two new failures, both repaired in
+  `27a9ca87`. On that commit the top-level, console and nervous-system tests ran again, and no failure was left that
+  `003a711b`, the commit before the fix, does not also have. The other groups and the browser tests (Chromium) were not
+  repeated.
+- Not covered when this was written: CI, WebKit, x86, macOS, paired devices, resumed tasks, skills run again, the plan
+  interface.
+
+**Refused, although the request names no other place.**
+
+- A vague name of the folder, or the end of its path, followed by words of time, manner or ownership: "in the main folder
+  at once", "in the project folder on Monday", "in Documents/garden of mine". Without those words the change is made and
+  reported not fully checked ("in the main folder"), or checked ("in Documents/garden").
+- An unrelated name for the allowed folder, when an existing file is to be changed: "in my Lists folder" when it is called
+  `workspace`. The owner decided on 2027-01-01 to keep this. A plural or singular of its name and a vague name ("in the
+  gardens folder", "in the main folder") are carried out, and reported not fully checked.
+- "From my files" or "from my documents" when a folder of that name is there.
+
+**A question instead of the change.**
+
+- Two files and one folder in one sentence, when one of the files is not in that folder: "Delete plan.txt and a.txt in the
+  shed folder." with `plan.txt` beside `shed`. The file that is in the folder may already have been removed by then; the
+  task is then reported failed. When both are in the folder, both are removed and the result is checked.
+- More than 40 folder words in one request, also when they are only in a text to be written over an existing file.
+
+**Done, but reported not fully checked where 1.1.6 said checked.**
+
+- A text to be written that names a folder, there or not: "Create new.txt with the text clean the tasks folder." Also
+  one with an everyday word (files, documents, tasks) while a folder of that name is there: "Create new.txt with the text
+  tasks for Monday."
+- "In the gardens folder" for `garden`, "in my recipe folder" for `recipes`; a hyphen in the request where the folder's name has a space or `_`.
+- "Delete note.txt so I can keep the tasks folder tidy.", while a folder `tasks` is there.
+- A result in a folder that had to be made, when the request does not plainly ask for a new one: "Put plan.txt in
+  archive", "into the archive folder". "Into a new folder called archive" and "into archive" can be checked. The owner
+  decided on 2027-01-01 that follow-up work will count the others when the new folder has exactly the requested name.
+
+**Done in the allowed folder itself, and not fully checked.**
+
+- "Open the tasks folder and delete plan.txt" and "the tasks folder's plan.txt" act on the `plan.txt` beside `tasks`.
+- Something new for a folder that is not there can be made in the allowed folder; the stop is for existing files.
+- Some other ways of naming another place still get through, as in 1.1.6: "from the root folder, on my USB stick".
+
+**Still reported checked, although the wording is loose** (accepted, low).
+
+- A bare "for documents"; "in my garden" when an inner folder is called `my garden`.
+- "In my home" and "at home" (also in 1.1.6).
+
+**Left open by the security review** (low).
+
+- A question can still open just after its task was lost.
+- When the rest of the folder could not be compared, a stray change already seen is left out of the report. Such a result
+  is never reported checked.
+- A link swapped for a real folder just before the act is not noticed (also in 1.1.6).
+- **Here 1.1.7 does more than 1.1.6 did.** A verb joined to a file name by a slash is read as part of a path, no longer as
+  a verb. In "Remove old.txt, copy/plan.txt plan.txt" the word "remove" then counts for `plan.txt` too. If the model
+  chooses to remove `plan.txt`, 1.1.7 allows it; 1.1.6 refused. The file goes to the trash, unless the permission was
+  given with `--delete-for-good`.
+- Unquoted words after "says" or "saying" can decide which of two allowed folders is meant. This happens when the request
+  names no allowed folder before those words, and names one right after a file's name in them: "Write a note that says
+  see a.txt in the desk folder" is taken to the folder `desk`, though those words may be only the note's text. 1.1.6 did
+  nothing there, for want of a permission it could tie to the request. Put a text in quotes to keep it apart.
+
+The code review left one more open: with a folder and one inside it both allowed, a request of two parts can end without
+saying which part was not done.
+
+### Faults in file requests that 1.1.7 does not change (2027-01-01)
+
+The owner ordered follow-up work on file requests on 2027-01-01. None of it is in 1.1.7.
+
+- **Some ordinary wordings are not taken as file work at all**: 5 of 30 and 2 of 10 requests in the sets above. Three
+  causes are plain in the code (`nervous/intent.py`, `act_cue`):
+  - **A full stop right after the file's name hides the name.** "Delete system.log." and "Please delete plan.txt." are not
+    taken; "Delete system.log", "Delete system.log, please." and "Could you delete plan.txt?" are. It matters only when
+    nothing else shows that a file of yours is meant. Another file name without a stop after it ("Rename plan.txt to
+    b.txt."), a whole path, or "my" before "file" or "folder" is enough. So is a request that opens with the verb and
+    names the allowed folder: "Delete plan.txt from garden." is taken, "In the garden folder, delete plan.txt." is not.
+  - **"Duplicate" is not known as a verb**, with or without the stop. "Copy plan.txt to b.txt." is taken.
+  - **A space for the hyphen or `_` in the folder's name**, when the request names no file: "Make a folder called x in the
+    meeting notes folder." for `meeting-notes` is not taken; with "meeting-notes" it is.
+- **A copy inside a request of two steps** usually comes out wrong: the model writes invented text into it (11 of 13
+  real-model runs of one request). The final check catches it and the task is reported failed. The original is intact; the
+  bad copy stays in the folder.
+- **An allowed folder that holds a folder of its own name**: a request that says the name is declined as unclear, unless
+  it writes the path. "Change the name of X to Y" is refused; "rename X to Y" works.
+- **Answers that say too little.** A missing file or folder can read as "acted on the request"; a refusal can say only that
+  steps "were not allowed"; the folders that could be meant are not named; the number of files changed is only in the
+  details. When a folder is not there, the answer says only that what the request names is not in the place; the name that
+  was looked for is in the separate question.
+- **Right, but not fully checked**, when a line is added, a short text is written, or a file "in docs/old" (a folder inside
+  a folder) is removed or renamed. Adding a line can lose the file's
+  final newline.
+- **A failed check puts nothing back by itself.** For a file that was removed or written over, you do that on the
+  console's Trash page.
+
 ## 4. Security posture
 
 **Controls.** One function decides every operation (`authority.decide`, 22 refusals in a fixed order, one grant per

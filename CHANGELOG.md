@@ -4,11 +4,28 @@ What changed between releases, newest first. What NeuroSciFi can do today, with 
 [docs/CAPABILITIES.md](docs/CAPABILITIES.md): it is the status register, and a claim here that it does not back is a
 mistake.
 
-## 1.1.7 (2026-12-31)
+## 1.1.7 (2027-01-01)
 
-This release updates the website and the guides. The product's own code is the same as in 1.1.6 apart from the
-version number, so your Neuro agent works as before.
+This release changes how Neuro carries out a request that names a folder, and what it then calls “done and checked”. It
+also updates the website and the guides.
 
+- “Done and checked” now needs evidence that the result is in the folder your request names. Before, Neuro could make a
+  new folder in the wrong place, or act on a file of the same name elsewhere in the allowed folder, and still report it
+  as done and checked. In a test with a real model, on 30 requests written by a separate tester, 5 ended wrong and
+  “checked” on 1.1.6 and none on 1.1.7; 16 ended right and checked, against none before. In a second set of 10, 2 ended
+  right and checked, against none before. Most requests were run only once on each version. Some loose wordings can still
+  be called checked; they are among the [known limits](docs/nervous/LIMITATIONS.md).
+- When you say that a file is in a certain folder, Neuro no longer removes, moves, renames or overwrites a file of that
+  name somewhere else. It takes the one in the folder you named, or leaves the file alone and asks.
+  A few wordings still get past this; the known limits name them.
+- New, and good to know: call the allowed folder by its own name. If the folder is `workspace` and you ask to rename,
+  move or delete a file “in my Lists folder”, Neuro now refuses and changes nothing; 1.1.6 carried it out. Capital
+  letters, “my”, and a space in place of `-` or `_` count as the same name. A near or vague name, such as “gardens” or
+  “the main folder” for `garden`, is usually still carried out, but not fully checked. Apart from this, some wordings
+  are still not taken as file work at all, and a space in place of the hyphen can be the reason.
+- When you allow a folder and also a folder inside it, Neuro now acts on the very file the permission was decided for. A
+  removed file goes to the trash folder of the permission that allowed it. A command needs permission for the folder it
+  runs in. Permission for what is inside a folder no longer covers removing or renaming that folder itself.
 - The [website](https://morohn.github.io/neuroscifi/) has a new section on Rest: what it does while you are away, that it
   is off until you turn it on, and how to undo what it learned, beside a picture of the real card. Rest also has its own
   column in the website's picture of the day, between your questions and Sleep.
@@ -26,8 +43,10 @@ version number, so your Neuro agent works as before.
   The guide said it waited for you to adopt it. One that cannot be tried in a copy, such as one for a website, does wait.
 - Corrected: the console's **Trash** page can bring files back, with **Restore** for a removed file and **Put back** for
   an earlier version. The pages said that no page could undo an action.
-- For the planned five-night test of Rest and Sleep, which has not been run: its requests and its worker now keep to a
-  settings folder of their own, and the check before the start refuses a worker that would use yours.
+- The planned five-night test of Rest and Sleep has still not been run. It was armed on 2026-12-31, and the owner
+  stopped it the same day, before its first request, after a small trial on a second install showed the faults above. It
+  now waits for follow-up work on file requests. Its requests and its worker now keep to a settings folder of their own,
+  and the check before the start refuses a worker that would use yours.
 
 ## 1.1.6 (2026-12-29)
 
