@@ -21,8 +21,8 @@ also updates the website and the guides.
 - New, and good to know: call the allowed folder by its own name. If the folder is `workspace` and you ask to rename,
   move or delete a file “in my Lists folder”, Neuro now refuses and changes nothing; 1.1.6 carried it out. Capital
   letters, “my”, and a space in place of `-` or `_` count as the same name. A near or vague name, such as “gardens” or
-  “the main folder” for `garden`, is still carried out, but not fully checked. Apart from this, some wordings are still
-  not taken as file work at all, and a space in place of the hyphen can be the reason.
+  “the main folder” for `garden`, is usually still carried out, but not fully checked. Apart from this, some wordings
+  are still not taken as file work at all, and a space in place of the hyphen can be the reason.
 - When you allow a folder and also a folder inside it, Neuro now acts on the very file the permission was decided for. A
   removed file goes to the trash folder of the permission that allowed it. A command needs permission for the folder it
   runs in. Permission for what is inside a folder no longer covers removing or renaming that folder itself.

@@ -172,7 +172,7 @@ sentence the product says, one test assertion and one line of a test recorder.
 
 **Done, but reported not fully checked where 1.1.6 said checked.**
 
-- A text to be written that speaks of a folder, there or not: "Create new.txt with the text clean the tasks folder." Also
+- A text to be written that names a folder, there or not: "Create new.txt with the text clean the tasks folder." Also
   one with an everyday word (files, documents, tasks) while a folder of that name is there: "Create new.txt with the text
   tasks for Monday."
 - "In the gardens folder" for `garden`, "in my recipe folder" for `recipes`; a hyphen in the request where the folder's name has a space or `_`.
