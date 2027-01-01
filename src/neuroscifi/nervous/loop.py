@@ -202,6 +202,7 @@ REQUEST_PART = "request"            # Day 1: a not_checked item naming a part of
 # the seconds after it would leave none (authority.TaskContext `reserve`), nor a model call made whose estimate would
 # reach the token budget (the read-back makes no model call; authority refuses it once the tokens are spent)
 READBACK_STEPS = 1
+TRASH_WALK = 20000                 # the entries of an inner folder's trash looked at after a removal (other_trash)
 UNNAMED = ("PATH is not named in the request; a change reaches only the files and folders the request names by "
            "their whole name")
 ELSEWHERE = "the request says that file is PATH; nothing was changed: act on that path"
@@ -403,6 +404,8 @@ WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds anot
 NO_FOLDER = ("{Agent} was asked: OBJECT. There is no folder called VERB in TARGET, and what the request says to change is "
              "said to be there, so nothing was done to a file of that name elsewhere. Which folder did you mean? "
              "Please ask again and name a folder that is there.")
+MANY_FOLDERS = ("{Agent} was asked: OBJECT. That names more folders than can be told apart, so nothing was done in TARGET. "
+                "Please ask again in fewer words and write the path of the file you mean.")
 NOT_IN_FOLDER = ("{Agent} was asked: OBJECT. What the request says to change is said to be in the folder VERB, and the step "
                  "chosen was for a file elsewhere in TARGET, so nothing was done. Please ask again and write the path of the "
                  "file you mean.")
@@ -1148,7 +1151,8 @@ class Loop:
         root, home = self.env.root.rstrip("/"), os.path.expanduser("~").rstrip("/")
         roots = self.roots()
         roots |= {"~" + r[len(home):] for r in roots if home and r.startswith(home + "/")}
-        self.placed = placed.read(self.objective, name, roots, self.listing(), there=self.n == 0
+        cut = self.first is None or self.listing() is None or bool(self.first.flags.get("truncated"))
+        self.placed = placed.read(self.objective, name, roots, self.listing(), cut=cut, there=self.n == 0
                                   and self.env.device == "home" and os.path.lexists(os.path.join(root, name)))
         if self.placed.how != "place":
             self.event("decision", {"phase": "understand", "place": self.placed.how})
@@ -1648,8 +1652,11 @@ class Loop:
         shown = self.redact(seen(name))[:80]
         self.event("decision", {"phase": "decide", "step": self.n + 1, "refused": "target_absent", "why": shown})
         self.history.append({"i": it.i, "how": op.how, "target": op.target, "verdict": "refused", "failed": []})
-        self.ask(NOT_IN_FOLDER if there else NO_FOLDER, verb=shown, target=self.placed.name)
+        many = name == placed.MANY_NAMED
+        self.ask(MANY_FOLDERS if many else NOT_IN_FOLDER if there else NO_FOLDER, verb=shown, target=self.placed.name)
         self.word = "target_absent"
+        if many:
+            return {"refused": "the request names too many folders to tell which is meant; nothing was changed"}
         return {"refused": f"that file is not in the folder {shown}; nothing was changed" if there else
                 f"there is no folder called {shown} here; nothing was changed"}
 
@@ -2740,6 +2747,8 @@ class Loop:
             gone = [(self.redact_long(t), {self.redact_long("/".join(t.split("/")[:n + 1])) for n in range(t.count("/") + 1)})
                     for t in self.trashed]
             others = self.other_trash()
+            if others is None:
+                return [], "not_read"
             last = {k: v for k, v in last.items() if k in first or k in others or not any(
                 k in on_the_way or k.startswith(t + "/") for t, on_the_way in gone)}
             # v1 F1 (review MEDIUM-2): the listing itself cut at its limit (not the percept's entity cap)
@@ -2801,13 +2810,19 @@ class Loop:
         files = self.first.facts.get("files") if self.first is not None else self.kept_listing
         return dict(files) if isinstance(files, dict) else None
 
-    def other_trash(self) -> set:
+    def other_trash(self) -> set | None:
         """What the trash folders of `trashed` hold besides those entries, by the names on disk (two of them may be one
-        once cleaned), each path then cleaned as a look's are."""
+        once cleaned), each path then cleaned as a look's are. None when such a folder is not where it should be (a link
+        on the way to it) or holds more than TRASH_WALK entries: then the place is not compared."""
         own = {"/".join(t.split("/")[:n + 1]) for t in self.trashed for n in range(t.count("/") + 1)}
-        out, root = set(), self.env.root or ""
-        for top in {t[:t.index(TRASH) + len(TRASH)] for t in self.trashed}:
+        out, root, count = set(), self.env.root or "", 0
+        for top in {t[:t.index(TRASH) + len(TRASH)] for t in self.trashed if not t.startswith("../")}:    # (one outside is not listed)
+            if os.path.realpath(os.path.join(root, top)) != os.path.join(os.path.realpath(root), top):
+                return None
             for folder, names, files in os.walk(os.path.join(root, top)):
+                count += len(names) + len(files)
+                if count > TRASH_WALK:
+                    return None
                 paths = [os.path.relpath(os.path.join(folder, n), root) for n in (*names, *files)]
                 out |= {self.redact_long(p) for p in paths if p not in own and not any(p.startswith(t + "/") for t in self.trashed)}
         return out
@@ -3364,6 +3379,8 @@ class Loop:
             word = self.word
             if word is None:
                 word = "budget_rounds" if out["rounds"] >= int(self.budget["max_rounds"]) else "goal_failed"
+        if word in ("lost_lease", "halted", "cancelled", "grant_revoked", "quiet"):
+            return self.ended(word)
         if self.said_elsewhere is not None and not self.performed:
             word = "target_absent"
             self.ask(NOT_IN_FOLDER, verb=self.redact(seen(self.said_elsewhere))[:80], target=self.placed.name)

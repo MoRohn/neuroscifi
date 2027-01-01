@@ -98,6 +98,39 @@ def test_a_trash_entry_whose_name_reads_as_a_card_number_is_no_other_change(nest
     assert action["outcome"] == ("failed" if planted else "verified"), task["result"]
 
 
+@pytest.mark.parametrize("case", ["a link", "a link above", "too many"])
+def test_a_trash_that_cannot_be_compared_is_said_and_not_checked(nested, monkeypatch, tmp_path, case):
+    """S5-5: the walk never leaves the folder and ends, and the result is then not verified."""
+    from neuroscifi.nervous import loop
+    from neuroscifi.nervous.levels import cli
+    ws, ask, _db = nested
+    (tmp_path / "far" / TRASH / "deep").mkdir(parents=True)
+    real, walked = cli.to_trash, []
+
+    def to_trash(root, rel, now):
+        out = real(root, rel, now)
+        if case == "a link":
+            (ws / "shed" / TRASH).rename(tmp_path / "old")
+            (ws / "shed" / TRASH).symlink_to(tmp_path / "far")
+        elif case == "a link above":
+            (ws / "shed").rename(tmp_path / "old")
+            (ws / "shed").symlink_to(tmp_path / "far")
+        return out
+
+    def walk(top, **options):
+        for one in os_walk(top, **options):
+            walked.append(one[0])
+            yield one
+    os_walk = loop.os.walk
+    monkeypatch.setattr(cli, "to_trash", to_trash)
+    monkeypatch.setattr(loop, "TRASH_WALK", 1 if case == "too many" else 20000, raising=False)
+    monkeypatch.setattr(loop.os, "walk", walk)
+    action, _step, _ids, task = ask("Remove a.txt from shed in ROOT.", [{"p": "file_absent", "path": "shed/a.txt"}],
+                                    [("remove_file", {"path": "shed/a.txt"})], "inner")
+    assert action["outcome"] in ("unverified", "failed") if case == "a link above" else action["outcome"] == "unverified", task["result"]
+    assert case == "too many" or not [w for w in walked if TRASH in str(w)], walked
+
+
 @BOTH
 def test_a_move_a_new_folder_and_a_new_file_are_made_where_they_were_decided(nested, deciding):
     ws, ask, _db = nested

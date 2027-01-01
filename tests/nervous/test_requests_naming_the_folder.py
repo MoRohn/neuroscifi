@@ -1389,7 +1389,7 @@ def test_a_request_with_more_places_than_can_be_told_apart_is_not_certain():
         assert lots.doubts([there("x")], FLAT, FLAT | {"x": "dir"})
         assert took(partial(lots.doubts, [there("x")], FLAT, FLAT)) < 6 * took(partial(few.doubts, [there("x")], FLAT, FLAT))
     many = placed.read("Delete plan.txt " + "in the tasks folder " * 50, "garden", [ROOT], FLAT)
-    assert many.doubts([{"p": "file_absent", "path": "plan.txt"}], FLAT, {"shed": "dir"}) and many.missing({"shed"}, ["plan.txt"], writes=False) is None
+    assert many.doubts([{"p": "file_absent", "path": "plan.txt"}], FLAT, {"shed": "dir"}) and many.missing({"shed"}, ["plan.txt"], writes=False) == placed.MANY_NAMED
 
 
 def test_a_secret_split_by_a_sign_nobody_sees_is_still_taken_out(garden):
@@ -1399,3 +1399,142 @@ def test_a_secret_split_by_a_sign_nobody_sees_is_still_taken_out(garden):
     loop.question(db, "task", "x", "TARGET DETAILS", T0, target="AKIA\u200bABCDEFGHIJKLMNOP", details="AKIA\ufeffABCDEFGHIJKLMNOP")
     shown = [q["question"] for q in rows(db, "pending")]
     assert len(shown) == 2 and "ABCDEFGHIJKLMNOP" not in shown[-1] and "no folder called [redacted:aws_key]" in shown[0] and "ABCDEFGHIJKLMNOP" not in shown[0], shown
+
+
+# ---- closing pass: what the exemptions of round four must not open -----------------------------------------------------
+
+@pytest.mark.parametrize("said, goal, calls", [
+    ("Delete plan.txt I keep in the tasks folder.", *gone("plan.txt")), ("Delete plan.txt I keep in Documents.", *gone("plan.txt")),
+    ("Delete the plan.txt we leave in my documents.", *gone("plan.txt")),
+    ("Make a folder called x to keep in Documents.", *made("x")), ("Make a folder called x and keep in the tasks folder.", *made("x")),
+    ("Rename plan.txt to b.txt, leave in tasks.", *moves(("plan.txt", "b.txt")))])
+def test_where_a_thing_is_kept_is_a_place(garden, said, goal, calls):
+    """S5-1."""
+    action, _gateway, task = ask(garden, said, goal, calls)
+    assert action["outcome"] != "verified" and action["not_checked"], task["result"]
+    assert any("folder" in x["subject"] and "means" in x["subject"] for x in action["not_checked"]), task["result"]
+
+
+def test_what_is_to_stay_ends_with_its_line(garden):
+    action, _gateway, task = ask(garden, "There is nothing to leave\nin the tasks folder, delete plan.txt.", *gone("plan.txt"))
+    assert action["outcome"] == "refused" and (garden[2] / "plan.txt").exists(), task["result"]
+
+
+@pytest.mark.parametrize("words", [38, 41])
+@pytest.mark.parametrize("said, calls", [
+    ("Delete plan.txt from the cellar folder.", [("remove_file", {"path": "plan.txt"})]),
+    ("Delete plan.txt from the cellar folder for good.", [("remove_file", {"path": "plan.txt"})])])
+def test_more_places_than_can_be_told_apart_stop_a_change(tmp_path, words, said, calls):
+    """S5-2."""
+    db, path = individual(tmp_path)
+    ws = tmp_path / "garden"
+    ws.mkdir()
+    (ws / "plan.txt").write_text("x\n")
+    grant(db, environment="files", scope_value=str(ws), risk_max="irreversible", trash=0)
+    action, _gateway, task = ask((db, path, ws), "Note: " + "folder " * words + ". " + said, gone("plan.txt")[0], calls, ceiling="irreversible")
+    assert action["outcome"] == "refused" and (ws / "plan.txt").exists(), task["result"]
+    (question,) = rows(db, "pending")
+    assert ("more folders than can be told apart" if words > 40 else "no folder called cellar") in question["question"]
+    db.close()
+
+
+@pytest.mark.skipif(sandbox.available() is not None, reason="no sandbox on this machine")
+def test_more_places_than_can_be_told_apart_stop_a_command(terminal):
+    said = "Note: " + "folder " * 41 + ". Rename plan.txt to b.txt in the cellar folder."
+    action, _gateway, task = ask(terminal, said, [moved("plan.txt", "b.txt")], [("run", {"command": "mv plan.txt b.txt"})])
+    assert (terminal[2] / "plan.txt").exists() and action["outcome"] == "refused", task["result"]
+
+
+@pytest.mark.parametrize("said, goal, calls, folder", [
+    ("Delete the documents plan.txt and note.txt.", *gone("plan.txt", "note.txt"), "documents"),
+    ("Delete plan.txt in these documents.", *gone("plan.txt"), "documents"),
+    ("Rename plan.txt of my own tasks to b.txt.", *moves(("plan.txt", "b.txt")), "tasks")])
+def test_one_of_the_files_in_the_folder_is_enough_to_be_unsure(garden, said, goal, calls, folder):
+    """S5-3."""
+    ws = garden[2]
+    (ws / folder).mkdir()
+    for path in ("note.txt", folder + "/plan.txt"):
+        (ws / path).write_text("x\n")
+    action, _gateway, task = ask(garden, said, goal, calls)
+    assert action["outcome"] == "unverified", task["result"]
+
+
+@pytest.mark.parametrize("where", ["from the root folder of my USB stick", "from the main folder of kitchen", "in the top folder on the disk",
+                                   "in p/garden on my USB stick", "in p/garden in the kitchen folder", "in the p/garden folder of my brother"])
+def test_a_vague_name_or_an_end_of_the_path_that_goes_on_is_another_place(garden, where):
+    """S5-4."""
+    action, _gateway, task = ask(garden, f"Delete plan.txt {where}.", *gone("plan.txt"))
+    assert action["outcome"] == "refused" and (garden[2] / "plan.txt").exists(), task["result"]
+
+
+@pytest.mark.parametrize("case", ["as it is", "another", "link", "cut"])
+def test_an_end_of_the_path_is_unsure_where_another_may_be_meant(garden, monkeypatch, case):
+    """S5-4."""
+    ws = garden[2]
+    if case == "another":
+        (ws / "tasks" / "p" / "garden").mkdir(parents=True)
+    elif case == "link":
+        (ws / "p").symlink_to(ws / "shed")
+    elif case == "cut":
+        from neuroscifi.nervous.levels import cli
+        monkeypatch.setattr(cli, "FILE_ENTITIES", 1)
+    action, _gateway, task = ask(garden, "Delete plan.txt in p/garden.", *gone("plan.txt"))
+    assert not (ws / "plan.txt").exists(), task["result"]
+    assert action["outcome"] == ("verified" if case == "as it is" else "unverified"), task["result"]
+
+
+BOTH_GONE = gone("plan.txt", "note.txt")
+NEW_TEXT = text("new.txt", "hello")
+
+
+@pytest.mark.parametrize("both", [True, False])
+@pytest.mark.parametrize("said, goal, calls", [
+    ("Remove from documents plan.txt and note.txt.", *BOTH_GONE), ("Please delete from my documents plan.txt, note.txt.", *BOTH_GONE),
+    ("Move from my documents plan.txt and note.txt to shed.", *moves(("plan.txt", "shed/plan.txt"), ("note.txt", "shed/note.txt"))),
+    ("In Documents plan.txt and note.txt should move to shed.", *moves(("plan.txt", "shed/plan.txt"), ("note.txt", "shed/note.txt"))),
+    ("Delete plan.txt in these documents.", *gone("plan.txt")), ("Delete plan.txt in those tasks.", *gone("plan.txt")),
+    ("Delete plan.txt in any tasks folder.", *gone("plan.txt")), ("Make a folder called x inside these documents.", *made("x")),
+    ("Delete plan.txt in my own tasks.", *gone("plan.txt")), ("Write hello in my documents in new.txt.", *NEW_TEXT),
+    ("Save hello in documents in the file new.txt.", *NEW_TEXT), ("Rename plan.txt from any documents to b.txt.", *moves(("plan.txt", "b.txt"))),
+    ("Make a folder called x to keep my files in the tasks folder.", *made("x")), ("Make a folder called x to keep the files in tasks.", *made("x")),
+    ("Make a folder called x and keep my files in the tasks folder.", *made("x")), ("Make a folder called x, keep everything in tasks.", *made("x"))])
+def test_a_word_for_a_place_before_an_everyday_word_makes_it_one(garden, both, said, goal, calls):
+    """C5-1. The step was done on the files at the top; the folder named holds both of those files, or one."""
+    ws = garden[2]
+    (ws / "note.txt").write_text("x\n")
+    for name in ("documents", "tasks", "files"):
+        (ws / name).mkdir()
+        for path in ("plan.txt", "note.txt") if both else ("plan.txt",):
+            (ws / name / path).write_text("x\n")
+    action, _gateway, task = ask(garden, said, goal, calls)
+    assert action["outcome"] != "verified", task["result"]
+
+
+@pytest.mark.parametrize("said", ["Remove milk from the tasks in todo.txt.", "Add milk to the tasks in todo.txt.",
+                                  "Write milk to todo.txt and leave everything in the tasks folder alone."])
+def test_things_in_a_file_and_what_is_left_alone_are_no_place(garden, said):
+    ws = garden[2]
+    (ws / "tasks").mkdir()
+    found = placed.read(said, "garden", [str(ws)], FLAT | {"tasks": "dir"})
+    assert found.doubts(text("todo.txt", "milk")[0], FLAT | {"tasks": "dir"}, FLAT | {"tasks": "dir", "todo.txt": "h"}) == []
+
+
+@pytest.mark.parametrize("change, status", [("cancel_requested=1", "cancelled"), ("lease_holder='another'", "acting")])
+def test_a_stop_after_a_step_on_the_wrong_file_stays_that_stop(garden, monkeypatch, change, status):
+    """A cancel is not told as a refusal, and a run that lost its task writes no result of it."""
+    db, _path, ws = garden
+    (ws / "tasks").mkdir()
+    (ws / "tasks" / "plan.txt").write_text("other\n")
+    real = loop.Loop.refused_planted
+
+    def refused(self, *args, **options):
+        out = real(self, *args, **options)
+        with db:
+            db.execute(f"UPDATE web_tasks SET {change} WHERE id=?", (self.task_id,))
+        return out
+    monkeypatch.setattr(loop.Loop, "refused_planted", refused)
+    task_id = act_task(db, "Delete plan.txt in the tasks folder.")
+    run(db, garden[1], task_id, Scripted({"goal": CHANGES[0][1]}, [[call("remove_file", path="plan.txt")], DONE, DONE]), policy=TYPED)
+    task = state.task(db, task_id)
+    assert task["status"] == status and rows(db, "pending") == [], task
+    assert status == "cancelled" or task["result"] is None, task
