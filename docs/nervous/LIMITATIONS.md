@@ -121,8 +121,9 @@ says what each lane built.
 
 ### Requests that name a folder (2027-01-01, 1.1.7, commit `27a9ca87`)
 
-Since 1.1.7 a file is changed only in the folder the request says it is in, and a result is "done and checked" only when
-the request gives evidence for its place (`nervous/placed.py`). In the examples the allowed folder is called `garden`.
+Since 1.1.7 a file is meant to be changed only in the folder the request says it is in, and a result to be "done and
+checked" only when the request gives evidence for its place (`nervous/placed.py`). The exceptions known are listed here. In
+the examples the allowed folder is called `garden`.
 
 **How it was checked.** A separate tester wrote two sets of requests, each before seeing any result on it. They were run
 with a real model; most results are one run each. The last runs were on `973f335f`. `27a9ca87` differs from it in one
@@ -157,21 +158,24 @@ sentence the product says, one test assertion and one line of a test recorder.
 - A vague name of the folder, or the end of its path, followed by words of time, manner or ownership: "in the main folder
   at once", "in the project folder on Monday", "in Documents/garden of mine". Without those words the change is made and
   reported not fully checked ("in the main folder"), or checked ("in Documents/garden").
-- Another name for the allowed folder: "in my Lists folder" when it is called `workspace`. The owner decided on 2027-01-01
-  to keep this.
+- An unrelated name for the allowed folder, when an existing file is to be changed: "in my Lists folder" when it is called
+  `workspace`. The owner decided on 2027-01-01 to keep this. A plural or singular of its name and a vague name ("in the
+  gardens folder", "in the main folder") are carried out, and reported not fully checked.
 - "From my files" or "from my documents" when a folder of that name is there.
 
 **A question instead of the change.**
 
-- Two files and one folder in one sentence: "Delete plan.txt and a.txt in the shed folder."
+- Two files and one folder in one sentence, when one of the files is not in that folder: "Delete plan.txt and a.txt in the
+  shed folder." with `plan.txt` beside `shed`. The file that is in the folder may already have been removed by then; the
+  task is then reported failed. When both are in the folder, both are removed and the result is checked.
 - More than 40 folder words in one request, also when they are only in a text to be written over an existing file.
 
 **Done, but reported not fully checked where 1.1.6 said checked.**
 
-- A text to be written that mentions a folder or an everyday word (files, documents, tasks), while a folder of that name
-  is there: "Create new.txt with the text tasks for Monday."
-- "In the gardens folder" for `garden`; a hyphen in the request where the folder's name has a space or `_`.
-- A change to a file "in docs/old". Making something new there can be checked.
+- A text to be written that speaks of a folder, there or not: "Create new.txt with the text clean the tasks folder." Also
+  one with an everyday word (files, documents, tasks) while a folder of that name is there: "Create new.txt with the text
+  tasks for Monday."
+- "In the gardens folder" for `garden`, "in my recipe folder" for `recipes`; a hyphen in the request where the folder's name has a space or `_`.
 - "Delete note.txt so I can keep the tasks folder tidy.", while a folder `tasks` is there.
 - A result in a folder that had to be made, when the request does not plainly ask for a new one: "Put plan.txt in
   archive", "into the archive folder". "Into a new folder called archive" and "into archive" can be checked. The owner
@@ -210,8 +214,16 @@ saying which part was not done.
 
 The owner ordered follow-up work on file requests on 2027-01-01. None of it is in 1.1.7.
 
-- **Some ordinary wordings are not taken as file work at all**: 5 of 30 and 2 of 10 requests in the sets above. Examples
-  are "duplicate" as the verb, and a folder's name written with a space for its hyphen.
+- **Some ordinary wordings are not taken as file work at all**: 5 of 30 and 2 of 10 requests in the sets above. Three
+  causes are plain in the code (`nervous/intent.py`, `act_cue`):
+  - **A full stop right after the file's name hides the name.** "Delete system.log." and "Please delete plan.txt." are not
+    taken; "Delete system.log", "Delete system.log, please." and "Could you delete plan.txt?" are. It matters only when
+    nothing else shows that a file of yours is meant. Another file name without a stop after it ("Rename plan.txt to
+    b.txt."), a whole path, or "my" before "file" or "folder" is enough. So is a request that opens with the verb and
+    names the allowed folder: "Delete plan.txt from garden." is taken, "In the garden folder, delete plan.txt." is not.
+  - **"Duplicate" is not known as a verb**, with or without the stop. "Copy plan.txt to b.txt." is taken.
+  - **A space for the hyphen or `_` in the folder's name**, when the request names no file: "Make a folder called x in the
+    meeting notes folder." for `meeting-notes` is not taken; with "meeting-notes" it is.
 - **A copy inside a request of two steps** usually comes out wrong: the model writes invented text into it (11 of 13
   real-model runs of one request). The final check catches it and the task is reported failed. The original is intact; the
   bad copy stays in the folder.
@@ -221,7 +233,8 @@ The owner ordered follow-up work on file requests on 2027-01-01. None of it is i
   steps "were not allowed"; the folders that could be meant are not named; the number of files changed is only in the
   details. When a folder is not there, the answer says only that what the request names is not in the place; the name that
   was looked for is in the separate question.
-- **Right, but not fully checked**, when a line is added or a short text is written. Adding a line can lose the file's
+- **Right, but not fully checked**, when a line is added, a short text is written, or a file "in docs/old" (a folder inside
+  a folder) is removed or renamed. Adding a line can lose the file's
   final newline.
 - **A failed check puts nothing back by itself.** For a file that was removed or written over, you do that on the
   console's Trash page.

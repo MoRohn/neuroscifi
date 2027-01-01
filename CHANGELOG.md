@@ -12,14 +12,17 @@ also updates the website and the guides.
 - “Done and checked” now needs evidence that the result is in the folder your request names. Before, Neuro could make a
   new folder in the wrong place, or act on a file of the same name elsewhere in the allowed folder, and still report it
   as done and checked. In a test with a real model, on 30 requests written by a separate tester, 5 ended wrong and
-  “checked” on 1.1.6 and none on 1.1.7; 16 ended right and checked, against none before. Some loose wordings can still
+  “checked” on 1.1.6 and none on 1.1.7; 16 ended right and checked, against none before. In a second set of 10, 2 ended
+  right and checked, against none before. Most requests were run only once on each version. Some loose wordings can still
   be called checked; they are among the [known limits](docs/nervous/LIMITATIONS.md).
 - When you say that a file is in a certain folder, Neuro no longer removes, moves, renames or overwrites a file of that
-  name somewhere else. It takes the one in the folder you named, or does nothing and asks which folder you meant.
+  name somewhere else. It takes the one in the folder you named, or leaves the file alone and asks.
   A few wordings still get past this; the known limits name them.
 - New, and good to know: call the allowed folder by its own name. If the folder is `workspace` and you ask to rename,
   move or delete a file “in my Lists folder”, Neuro now refuses and changes nothing; 1.1.6 carried it out. Capital
-  letters, “my”, and a space in place of `-` or `_` make no difference.
+  letters, “my”, and a space in place of `-` or `_` count as the same name. A near or vague name, such as “gardens” or
+  “the main folder” for `garden`, is still carried out, but not fully checked. Apart from this, some wordings are still
+  not taken as file work at all, and a space in place of the hyphen can be the reason.
 - When you allow a folder and also a folder inside it, Neuro now acts on the very file the permission was decided for. A
   removed file goes to the trash folder of the permission that allowed it. A command needs permission for the folder it
   runs in. Permission for what is inside a folder no longer covers removing or renaming that folder itself.

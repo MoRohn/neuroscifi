@@ -2,7 +2,7 @@
 
 **This run has not been run.** A test install exists beside the NeuroSciFi in use; nothing is scheduled or armed, and the run waits for
 follow-up work ([STATUS.md](STATUS.md#the-five-night-run-armed-and-stopped)). Its verdict today is `incomplete`; on personal timing it would say `inconclusive`.
-Only the steps up to arming were done for real, on 2026-12-31. The rest was tried on scratch profiles with a made-up clock: `simulated`, no evidence of a night.
+Only the steps up to arming were done for real, on 2026-12-30 and 2026-12-31. The rest was tried on scratch profiles with a made-up clock: `simulated`, no evidence of a night.
 
 The run is five Sleep cycles in a row, on five real nights, on a real Omarchy machine, with Rest in the days between and
 nobody helping. It uses a test profile, never your own. The rules come from [PREREGISTRATION.md](PREREGISTRATION.md),
