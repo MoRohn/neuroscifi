@@ -188,6 +188,7 @@ def permission(folder: Path) -> dict:
             mp.setattr(loop, "DEFAULT_POLICY", policy.ORIGINAL)
             p = e2e.Product(place, mp)
             try:
+                p.ws = p.ws.rename(place / "Lists")         # the folder the request names is the one that is granted
                 (p.ws / "notes.txt").rename(p.ws / "shopping.txt")
                 for name, body in OWNER_FILES.items():      # the owner's other work in the same folder
                     (p.ws / name).write_text(body)
