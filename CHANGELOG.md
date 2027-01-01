@@ -16,6 +16,7 @@ also updates the website and the guides.
   be called checked; they are among the [known limits](docs/nervous/LIMITATIONS.md).
 - When you say that a file is in a certain folder, Neuro no longer removes, moves, renames or overwrites a file of that
   name somewhere else. It takes the one in the folder you named, or does nothing and asks which folder you meant.
+  A few wordings still get past this; the known limits name them.
 - New, and good to know: call the allowed folder by its own name. If the folder is `workspace` and you ask to rename,
   move or delete a file “in my Lists folder”, Neuro now refuses and changes nothing; 1.1.6 carried it out. Capital
   letters, “my”, and a space in place of `-` or `_` make no difference.

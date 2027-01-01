@@ -664,12 +664,12 @@ The decisions D-C1 to D-C13 were answered on 2026-12-30 ([Decisions waiting for 
   first request was due at 20:30.
 - **Stopped, the same afternoon, before any request.** A small trial on a second install, with a real model and the same
   build, gave 24 everyday requests. Three were reported done and checked although the new folder was in the wrong place,
-  and ten were refused as "not found". Only one ended right and checked. You chose to
-  stop the run and repair this first.
+  and ten were refused as "not found". Only one ended right and checked. You chose to stop the run and repair this first.
 - **The repair is in 1.1.7** (commit `27a9ca87`). What it changes, how it was tested and what it still gets wrong is in
   [the limitations of acting](../nervous/LIMITATIONS.md). It measures no learning.
 - **What is left of that arming.** Its seal is a record only: it names the build from before the repair, and a new build
-  needs a new seal. Its addendum to the registration is not on `main`. The second set was never run, and stays sealed and unread.
+  needs a new seal. Its addendum to the registration is not on `main`. The second set was never run, and stays sealed
+  and unread.
 - **Next.** The run waits for the four follow-ups ([your decisions of 2027-01-01](#decisions-waiting-for-you)). Then it
   needs a new frozen build, a new addendum, a new seal and a new D-C1 record from you.
 
