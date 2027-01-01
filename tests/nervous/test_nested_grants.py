@@ -270,7 +270,7 @@ def test_a_move_to_the_inner_folder_read_inside_it_says_that_nothing_was_done(tm
     assert result["action"]["reason"] == ("place_unclear" if held else "target_absent"), result
     assert "acted on the request" not in result["answer"][0]["text"], result
     if held:
-        assert "where it already is" in rows(db, "pending")[0]["question"]
+        assert "where the file already is" in rows(db, "pending")[0]["question"]
     else:
         assert result["answer"][0]["text"] == '"plan.txt" was not found in shed; nothing was changed.'
     db.close()

@@ -405,8 +405,8 @@ WHICH_FOLDER = ("{Agent} was asked: OBJECT. The allowed folder TARGET holds anot
 NO_FOLDER = ("{Agent} was asked: OBJECT. There is no folder called VERB in TARGET, and what the request says to change is "
              "said to be there, so nothing was done to a file of that name elsewhere. Which folder did you mean? "
              "Please ask again and name a folder that is there.")
-STAYS_THERE = ("{Agent} was asked: OBJECT. Read in the folder TARGET, that moves VERB to where it already is, so nothing was "
-               "done. Please ask again and write the whole path of the file you mean.")
+STAYS_THERE = ("{Agent} was asked: OBJECT. Read in the folder TARGET, that would leave VERB where the file already is, so "
+               "nothing was done. Please ask again and write the whole path of the file you mean.")
 MANY_FOLDERS = ("{Agent} was asked: OBJECT. That names more folders than can be told apart, so nothing was done in TARGET. "
                 "Please ask again in fewer words and write the path of the file you mean.")
 NOT_IN_FOLDER = ("{Agent} was asked: OBJECT. What the request says to change is said to be in the folder VERB, and the step "
